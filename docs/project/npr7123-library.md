@@ -48,7 +48,7 @@ a `SemanticMetadata` keyword applying both at once:
 | --- | --- |
 | §3.2.2–3.2.18, the 17 common technical processes, three groups | `TechnicalProcess :> Action` with `group : TechnicalProcessGroup` (`systemDesign`, `productRealization`, `technicalManagement`), `requirementId`, `section`, `tailoring`; one definition, base usage and keyword per process (`StakeholderExpectationsDefinition` … `DecisionAnalysis`), each doc carrying the NPR's "is used to…" text and its SE id |
 | Ch. 2, Technical Authority, tailoring, waivers and deviations | `TechnicalAuthority :> Part` with `TechnicalAuthorityKind`; `@Waiver`, `@Deviation` (the NPR's own distinction: tailoring seeks relief by waiver or deviation, customizing selects how a requirement is implemented and needs neither) |
-| §5.1, life cycle and key decision points | `LifeCyclePhase` and `KeyDecisionPoint`, kept thin: NPR 7123.1D illustrates the life cycles and defers them to NPR 7120.5 |
+| §5.1, life cycle and key decision points | `LifeCyclePhase` and `KeyDecisionPoint`, kept thin: NPR 7123.1D illustrates the life cycles and defers them to NPR 7120.5, which the [NPR7120 library](npr7120-library.md) models |
 | §5.2.2, life-cycle and technical reviews | `TechnicalReview :> Action` (`entranceCriteria`, `successCriteria`, `reviewedProducts`, `items` for RFAs/RIDs/actions), `LifeCycleReview` (`kind : ReviewKind`, `phase`, `keyDecisionPoint`), `PeerReview`; `ReviewKind` enumerates every Appendix G review by acronym |
 | Appendix G, Tables G-1…G-21, entrance and success criteria | `ReviewCriteria::<acronym>::Entrance<n>` / `Success<n>` requirement definitions (`EntranceCriterion`, `SuccessCriterion`, `number`), one per criterion; a project subsets or redefines them — G.1.2 expects tailoring |
 | §5.2.2.2, Table 5-1, Appendix F, work products and maturity | `WorkProduct :> Item` with `maturity : WorkProductMaturity` (`initial`, `final`, `update`; `preliminary`, `baseline`, `approve`; `approach`); one item definition per Table 5-1 product carrying a `@MaturityExpectation { review; maturity; required; requirementId }` per table cell, `required = true` for the §5.2.2.2 minimum products |
@@ -123,7 +123,7 @@ is reachable through the model API, the REPL and the language server.
 
 - The life cycles themselves — phases, KDPs, which review closes which phase — are NPR 7120.5's
   and NPR 7120.8's; `LifeCyclePhase` and `KeyDecisionPoint` are placeholders a program library
-  fills in.
+  fills in, as the [NPR7120 library](npr7120-library.md) does for NPR 7120.5.
 - Table H-1 prints SE-59…SE-64 in one row with one rationale; the library gives each its own
   statement from §6.2.5–6.2.9 and the part of the shared rationale that speaks to it.
 - The pass audits the document that holds the compliance matrix; entries a project keeps in a

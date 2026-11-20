@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "files": 74,
+        "digest": "sha256:116868769e183b71435c453d657f33663e09b9cb85a40d16ccd5d5bd38ebd9ca"
       },
       {
         "name": "probes",
@@ -86,17 +86,17 @@
         "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-04"
   },
   "totals": {
-    "files": 945,
+    "files": 946,
     "filesFullyAgreeing": 545,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 147,
-    "pilotOnly": 2469,
+    "pilotOnly": 2470,
     "openSysMLDiagnostics": 1274,
-    "pilotDiagnostics": 3596
+    "pilotDiagnostics": 3597
   },
   "roots": [
     {
@@ -17729,14 +17729,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 73,
+        "files": 74,
         "filesFullyAgreeing": 62,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 88,
+        "pilotOnly": 89,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 92
+        "pilotDiagnostics": 93
       },
       "files": [
         {
@@ -17992,6 +17992,20 @@
             },
             {
               "line": 438,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "path": "npr7120-demo/npr7120-demo.sysml",
+          "agreement": [],
+          "severityMismatch": [],
+          "openSysMLOnly": [],
+          "pilotOnly": [
+            {
+              "line": 202,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -25513,14 +25527,14 @@
       }
     ],
     "totals": {
-      "files": 945,
+      "files": 946,
       "filesFullyAgreeing": 546,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 146,
-      "pilotOnly": 2469,
+      "pilotOnly": 2470,
       "openSysMLDiagnostics": 1273,
-      "pilotDiagnostics": 3596
+      "pilotDiagnostics": 3597
     },
     "findings": [
       {
