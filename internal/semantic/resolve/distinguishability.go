@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -120,7 +119,12 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 			return e.c
 		}
 	}
-	pending := slices.Collect(maps.Keys(r.resolvingImports))
+	var pending []*ast.Import
+	for _, imp := range imports {
+		if r.resolvingImports[imp] {
+			pending = append(pending, imp)
+		}
+	}
 	r.colliding[scope] = true
 	cut := r.collisionCut
 	r.collisionCut = false
@@ -151,7 +155,7 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 	return c
 }
 
-// provisionalCollisions are a namespace's collisions as computed while the imports in
+// provisionalCollisions are a namespace's collisions as computed while its imports in
 // pending were being resolved, each of which that computation passed over.
 type provisionalCollisions struct {
 	c       *importCollisions
