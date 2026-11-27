@@ -1081,6 +1081,33 @@ type lookupWalk struct {
 	skipped          bool
 	// aliases keeps whether an alias called name is registered at all: 1 yes, -1 no.
 	aliases int8
+	// shorts is aliases for an element called name that bears a second name.
+	shorts int8
+}
+
+// mayName is idx.mayName of walk.name, asking once whether a second name is in play.
+func (walk *lookupWalk) mayName(idx *Index, imp *ast.Import) bool {
+	if imp.Kind != ast.ImportMembership || imp.IsRecursive || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+		return idx.mayName(imp, walk.name)
+	}
+	if imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == walk.name {
+		return true
+	}
+	if walk.shorts == 0 {
+		walk.shorts = -1
+		idx.readSegment(walk.name)
+		short := func(fqn string) bool {
+			return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
+				_, ok := shortNamed(sym)
+				return ok
+			})
+		}
+		// bySegment omits root-level names.
+		if idx.anySegmentName(walk.name, short) || short(walk.name) {
+			walk.shorts = 1
+		}
+	}
+	return walk.shorts > 0 && idx.mayName(imp, walk.name)
 }
 
 // aliased reports whether some namespace may hold an alias called walk.name.
@@ -1131,7 +1158,7 @@ func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) 
 			continue
 		}
 		for _, imp := range sym.Scope.Imports() {
-			if (inside || VisibleOutside(imp.Visibility)) && idx.mayName(imp, walk.name) {
+			if (inside || VisibleOutside(imp.Visibility)) && walk.mayName(idx, imp) {
 				return true
 			}
 		}
