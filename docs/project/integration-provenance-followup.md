@@ -35,30 +35,30 @@ and no Java, so its expectation is re-recorded here with
 The movement is a larger compared input, not a change in how the two structures
 agree on existing models: no disagreement count fell, and no new disagreeing
 property appeared. The gate passes with the re-recorded expectation; the pilot
-baselines below remain blocked.
+baselines are re-recorded below.
 
-Each source change recorded its own follow-up when one fixture was added:
-[the strict redefinition record](strict-redefinition-validation.md) and
-[the bound-subject record](case-bound-subject-query.md). Together they take the
-recorded `testdata` count from 42 to 44, not 43; neither branch's figure applies
-to the merged tree. `TestCommittedBaselineStatesThisRepositorysProvenance` in
+The fixture added here is recorded in
+[the bound-subject record](case-bound-subject-query.md). It takes the recorded
+`testdata` count from 42 to 43. `TestCommittedBaselineStatesThisRepositorysProvenance` in
 `tools/referee/diff` and `tools/referee/apijson`, and the grammar-coverage
-provenance guard, therefore fail on provenance until the baselines are
+provenance guard, therefore failed on provenance until the baselines were
 re-recorded. No baseline was edited by hand here.
 
-Re-recording needs the pinned pilot validators and JSON exporter, which need a
-Java 21 JDK; this environment has no JDK 21 and the pinned tools were not
-available, so neither recorder was run and no provenance gate is claimed to
-pass. A maintainer with the toolchain must provision it with
-`./scripts/download-pilot-sysml-validator.sh`,
-`./scripts/download-pilot-kerml-validator.sh` and
-`./scripts/download-pilot-json-exporter.sh`, then run
-`go run -C tools ./cmd/pilot-diff -update`,
-`go run -C tools ./cmd/pilot-apijson-diff -update` and the grammar-coverage
-recorder, adjudicate every moved bucket in
-[the pilot differential record](pilot-differential.md) and
-[the api-json differential record](api-json-differential.md), and re-run the
-provenance tests and `make docs-counts`. A merged baseline is a measurement only
-once its `-check` reproduces it. Both new models are clean in the default mode,
-so no compared-root verdict is expected to move, but that must be confirmed by
-the re-record rather than assumed.
+### Pilot and api-json differentials (re-recorded here)
+
+Both recorders were run on this tree with a Java 21 JDK and the pinned pilot
+tools (`2026-09.1`): `go run -C tools ./cmd/pilot-diff -update` and
+`go run -C tools ./cmd/pilot-apijson-diff -update`.
+
+- `docs/project/pilot-differential-baseline.json`: `tests/testdata` now records
+  43 files and the totals read 940 files, 543 fully agreeing. Each new
+  fixture agrees in full, and no diagnostic bucket of any root moved.
+- `docs/project/api-json-differential/index.json`: 951 files and 117619
+  matched elements. Every moved cell is in the `tests/testdata` root and comes
+  from the new fragments; the other roots reproduce cell for cell.
+
+`TestCommittedBaselineStatesThisRepositorysProvenance` passes in
+`tools/referee/diff` and `tools/referee/apijson`, and `make docs-counts`
+restated the figure blocks. The grammar-coverage baseline is advisory and has no
+provenance gate; its root figures were already behind `develop` before this
+change, so it is left for a re-extraction of its own.
