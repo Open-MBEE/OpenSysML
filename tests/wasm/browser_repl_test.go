@@ -11,7 +11,7 @@ import (
 )
 
 // replGzipBudget bounds the gzipped RE (-tags sysml_re) js sysml the CLI page downloads for its in-browser REPL, as the gate links and
-// `make build-release-wasm` ships it (-trimpath, stripped, library snapshot embedded): 16,515,158 bytes under go1.27.4 on 2026-11-27 with the HDBK1009 library and checks over develop b7129d0f26.
+// `make build-release-wasm` ships it (-trimpath, stripped, library snapshot embedded): 16,537,888 bytes under go1.27.4 on 2026-11-27 with the HDBK1009 library and checks over develop 85e0880cf6.
 const replGzipBudget = 16600000
 
 // TestBrowserREPLWalkthroughs runs every walkthrough the CLI page offers
