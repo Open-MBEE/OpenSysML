@@ -246,8 +246,9 @@ type Resolver struct {
 	bringing map[*symbols.Scope]bool
 	// provisional holds, while collisions are being computed, those of the
 	// namespaces met on the way that could not be settled: each is computed
-	// once per outermost computation and dropped when it ends.
-	provisional map[*symbols.Scope]*importCollisions
+	// once per outermost computation and dropped when it ends, or computed
+	// again once an import it passed over as pending has resolved.
+	provisional map[*symbols.Scope]provisionalCollisions
 	// belowCut holds the namespaces whose hidesBelow walk a collision
 	// computation in progress cut; dropped, like provisional, when it ends.
 	belowCut map[*symbols.Scope]bool

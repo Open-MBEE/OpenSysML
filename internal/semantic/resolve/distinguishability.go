@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -103,9 +104,9 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 	}
 	if r.collisionsSettled() {
 		r.provisional = nil
-	} else if c, ok := r.provisional[scope]; ok {
+	} else if p, ok := r.provisional[scope]; ok && r.stillResolving(p.pending) {
 		r.collisionCut = true
-		return c
+		return p.c
 	}
 	imports := r.scopeImports(scope)
 	if len(imports) == 0 || r.idx.DocumentLibraryTier(symbols.DocNameOf(scope)).Library() {
@@ -119,6 +120,7 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 			return e.c
 		}
 	}
+	pending := slices.Collect(maps.Keys(r.resolvingImports))
 	r.colliding[scope] = true
 	cut := r.collisionCut
 	r.collisionCut = false
@@ -142,11 +144,29 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 		}
 	case !r.collisionsSettled():
 		if r.provisional == nil {
-			r.provisional = map[*symbols.Scope]*importCollisions{}
+			r.provisional = map[*symbols.Scope]provisionalCollisions{}
 		}
-		r.provisional[scope] = c
+		r.provisional[scope] = provisionalCollisions{c: c, pending: pending}
 	}
 	return c
+}
+
+// provisionalCollisions are a namespace's collisions as computed while the imports in
+// pending were being resolved, each of which that computation passed over.
+type provisionalCollisions struct {
+	c       *importCollisions
+	pending []*ast.Import
+}
+
+// stillResolving reports whether every import in pending is still being resolved: what
+// was computed while passing over one that has since resolved no longer holds.
+func (r *Resolver) stillResolving(pending []*ast.Import) bool {
+	for _, imp := range pending {
+		if !r.resolvingImports[imp] {
+			return false
+		}
+	}
+	return true
 }
 
 // collisionsSettled reports whether what every namespace's imports bring can
