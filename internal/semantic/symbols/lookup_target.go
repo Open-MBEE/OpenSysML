@@ -274,6 +274,9 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 					if !known {
 						return nil, false
 					}
+					if len(brought) != 0 && idx.gated(fqn, imp) {
+						return nil, false
+					}
 					if len(brought) != 0 {
 						members, visible = union(members, brought), visible || inside || !imp.private
 					}
@@ -285,6 +288,13 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 		return nil, true
 	}
 	return members, true
+}
+
+// gated reports whether a condition restricts what imp brings into the namespace under
+// fqn: its own filter clause, or a `filter` member of that namespace. Whether an element
+// satisfies one is the semantic model's to answer.
+func (idx *Index) gated(fqn string, imp statedImport) bool {
+	return !imp.filter.IsZero() || len(nonZeroFilters(idx.namespaceFiltersGating(fqn, imp.doc))) != 0
 }
 
 // boundByLookup lists what the namespace under fqn binds name to by itself: the target
