@@ -393,20 +393,67 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 }
 
 // mayName reports whether imp may bind name by itself: a named import of an element
-// called name, or that a short name may make so, or a recursive import, which binds
-// the names of every namespace below its target.
+// called name by its name or short name, or a recursive import that may reach one.
 func (idx *Index) mayName(imp *ast.Import, name string) bool {
 	if imp.Imported == nil || len(imp.Imported.Parts) == 0 {
 		return false
 	}
+	last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
 	if imp.IsRecursive {
-		return true
+		return idx.namedUnder(last, name)
 	}
 	if imp.Kind != ast.ImportMembership {
 		return false
 	}
-	last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
-	return last == name || idx.ShortNamed(name) || idx.ShortNamed(last)
+	return last == name || idx.namedBoth(last, name)
+}
+
+// namedUnder reports whether an element registered under name may lie below one a
+// path ending in last names: below a namespace called last, or last is an alias or a short name.
+func (idx *Index) namedUnder(last, name string) bool {
+	idx.readSegment(last)
+	idx.readName(last)
+	renames := func(fqn string) bool {
+		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
+			return sym.Kind == SymbolAlias || LastSegment(sym.Name) != last
+		})
+	}
+	if idx.anySegmentName(last, renames) || renames(last) {
+		return true
+	}
+	idx.readSegment(name)
+	return idx.anySegmentName(name, func(member string) bool {
+		return strings.HasPrefix(member, last+"::") || strings.Contains(member, "::"+last+"::")
+	})
+}
+
+// namedBoth reports whether one registered element carries a and b as its name and its
+// short name, in either order.
+func (idx *Index) namedBoth(a, b string) bool {
+	idx.readSegment(b)
+	key := [2]string{a, b}
+	generation := idx.generation.get()
+	if v, ok := idx.members.namedBothAt(generation, key); ok {
+		return v
+	}
+	both := func(fqn string) bool {
+		for _, sym := range idx.fqn.at(fqn) {
+			long := LastSegment(sym.Name)
+			if short, ok := shortNamed(sym); ok && ((long == a && short == b) || (long == b && short == a)) {
+				return true
+			}
+		}
+		return false
+	}
+	// bySegment omits root-level names.
+	v := idx.anySegmentName(b, both) || both(b)
+	idx.members.mu.Lock()
+	if idx.generation.get() == generation {
+		idx.members.resetLocked(generation)
+		idx.members.namedBoth[key] = v
+	}
+	idx.members.mu.Unlock()
+	return v
 }
 
 // bears reports whether the element declared under fqn is called name, by its name or

@@ -1240,6 +1240,12 @@ func (idx *Index) segmentNames(name string) []string {
 	return idx.bySegment.at(name)
 }
 
+// anySegmentName reports whether fn holds for a qualified name ending in the segment
+// name, without merging in the registrations still pending.
+func (idx *Index) anySegmentName(name string, fn func(string) bool) bool {
+	return slices.ContainsFunc(idx.bySegment.at(name), fn) || slices.ContainsFunc(idx.pendingSegments[name], fn)
+}
+
 // unregister drops fqn once no symbol is registered under it.
 func (idx *Index) unregister(fqn string) {
 	parent, _ := splitFQN(fqn)
@@ -2852,7 +2858,7 @@ func cachedAt[V any](idx *Index, generation uint64, get func() (V, bool)) (V, bo
 	return v, ok
 }
 
-// memberCache memoizes an index's direct-children and ShortNamed answers as of
+// memberCache memoizes an index's direct-children, ShortNamed and namedBoth answers as of
 // one index generation; views made by Recording share their index's.
 type memberCache struct {
 	mu         sync.RWMutex
@@ -2860,6 +2866,7 @@ type memberCache struct {
 	children   map[directChildrenKey][]*Symbol
 	byName     map[directChildrenKey]map[string][]*Symbol
 	shortNamed map[string]bool
+	namedBoth  map[[2]string]bool
 }
 
 func newMemberCache() *memberCache {
@@ -2867,6 +2874,7 @@ func newMemberCache() *memberCache {
 		children:   make(map[directChildrenKey][]*Symbol),
 		byName:     make(map[directChildrenKey]map[string][]*Symbol),
 		shortNamed: make(map[string]bool),
+		namedBoth:  make(map[[2]string]bool),
 	}
 }
 
@@ -2877,8 +2885,20 @@ func (m *memberCache) resetLocked(generation uint64) {
 		m.children = make(map[directChildrenKey][]*Symbol)
 		m.byName = make(map[directChildrenKey]map[string][]*Symbol)
 		m.shortNamed = make(map[string]bool)
+		m.namedBoth = make(map[[2]string]bool)
 		m.generation = generation
 	}
+}
+
+// namedBothAt is the memoized namedBoth answer for key as of generation, if any.
+func (m *memberCache) namedBothAt(generation uint64, key [2]string) (v, ok bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.generation != generation {
+		return false, false
+	}
+	v, ok = m.namedBoth[key]
+	return v, ok
 }
 
 // LookupDirectChildrenNamed returns the direct children of prefix whose leaf
