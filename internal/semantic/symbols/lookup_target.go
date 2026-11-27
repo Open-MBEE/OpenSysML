@@ -200,16 +200,28 @@ func (idx *Index) lookupTargets(fqn, path, of string, global bool, pending *ast.
 		fqn = ""
 	}
 	name, rest, more := strings.Cut(path, "::")
+	// filtered is the one element a filtered import may bring on the way out: the name
+	// is known all the same when it is what is found further out without that import.
+	filtered := ""
 	for prefix := fqn; ; prefix = prefix[:max(lastSeparator(prefix), 0)] {
-		members, known := idx.membersByLookup(prefix, name, true, pending, look)
+		members, maybe, known := idx.membersUnlessFiltered(prefix, name, true, pending, look)
 		if !known {
 			return nil, false
+		}
+		if len(maybe) != 0 {
+			if len(members) != 0 || len(maybe) != 1 || (filtered != "" && filtered != maybe[0]) {
+				return nil, false
+			}
+			filtered = maybe[0]
 		}
 		targets = union(targets, members)
 		// Members that hide each other bind nothing, and the name is sought further out.
 		if len(members) == 1 || prefix == "" {
 			break
 		}
+	}
+	if filtered != "" && (len(targets) != 1 || targets[0] != filtered) {
+		return nil, false
 	}
 	for more {
 		name, rest, more = strings.Cut(rest, "::")
@@ -231,6 +243,14 @@ func (idx *Index) lookupTargets(fqn, path, of string, global bool, pending *ast.
 // name, none when they bring several, which hide each other whatever their visibility.
 // Not known when the index cannot tell.
 func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Import, look *targetLookup) (members []string, known bool) {
+	members, filtered, known := idx.membersUnlessFiltered(fqn, name, inside, pending, look)
+	return members, known && len(filtered) == 0
+}
+
+// membersUnlessFiltered is membersByLookup with every filtered import bringing nothing,
+// beside the elements those imports would bring that then decide what name names:
+// whether one satisfies its filter is the semantic model's to answer.
+func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *ast.Import, look *targetLookup) (members, filtered []string, known bool) {
 	key := name
 	if fqn != "" {
 		key = fqn + "::" + name
@@ -239,15 +259,16 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 	idx.readName(key)
 	if idx.declaresUnder(key) {
 		if !inside && !idx.namedFromOutside(key) {
-			return nil, true
+			return nil, nil, true
 		}
 		member, ok := idx.wildcardTargetAt(key)
-		return []string{member}, ok
+		return []string{member}, nil, ok
 	}
 	members, visible, aliased, known := idx.boundByLookup(fqn, key, name, inside, pending, look)
 	if !known {
-		return nil, false
+		return nil, nil, false
 	}
+	seen := false
 	// An alias is a member, named before anything an import brings.
 	if !aliased {
 		// Past its named imports, what its wildcard imports bring: the members of the
@@ -255,7 +276,7 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 		leave, found := look.enter(namedIn{fqn, ofMember + name})
 		switch found {
 		case tooDeep:
-			return nil, false
+			return nil, nil, false
 		case entered:
 			defer leave()
 			stated, resolved := idx.imports(fqn), idx.lastTargets.at(fqn)
@@ -267,27 +288,35 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 				if i < len(resolved) && resolved[i].fqn != "" && !idx.leftBy(fqn, imp.target, look) {
 					targets = []string{resolved[i].fqn}
 				} else if targets, known = idx.lookupTargets(fqn, imp.target, ofWildcardImport, false, nil, look); !known {
-					return nil, false
+					return nil, nil, false
 				}
 				for _, target := range targets {
 					brought, known := idx.membersByLookup(target, name, false, nil, look)
 					if !known {
-						return nil, false
+						return nil, nil, false
 					}
-					if len(brought) != 0 && idx.gated(fqn, imp) {
-						return nil, false
-					}
-					if len(brought) != 0 {
+					switch {
+					case len(brought) == 0:
+					case idx.gated(fqn, imp):
+						filtered, seen = union(filtered, brought), seen || inside || !imp.private
+					default:
 						members, visible = union(members, brought), visible || inside || !imp.private
 					}
 				}
 			}
 		}
 	}
-	if len(members) != 1 || !visible {
-		return nil, true
+	if len(members) > 1 {
+		return nil, nil, true // they hide each other, whatever a filtered import adds
 	}
-	return members, true
+	filtered = slices.DeleteFunc(filtered, func(member string) bool { return slices.Contains(members, member) })
+	switch {
+	case len(members) == 1 && !visible && seen:
+		return nil, nil, false // a filtered import alone would make the name visible
+	case len(members) == 1 && !visible, len(members) == 0 && !seen:
+		return nil, nil, true
+	}
+	return members, filtered, true
 }
 
 // gated reports whether a condition restricts what imp brings into the namespace under
