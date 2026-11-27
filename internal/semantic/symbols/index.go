@@ -1082,9 +1082,7 @@ func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) 
 			continue
 		}
 		for _, imp := range sym.Scope.Imports() {
-			if imp.Kind == ast.ImportMembership && imp.Imported != nil && len(imp.Imported.Parts) > 0 &&
-				imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == walk.name &&
-				(inside || VisibleOutside(imp.Visibility)) {
+			if (inside || VisibleOutside(imp.Visibility)) && idx.mayName(imp, walk.name) {
 				return true
 			}
 		}

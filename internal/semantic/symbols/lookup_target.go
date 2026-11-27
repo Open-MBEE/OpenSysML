@@ -106,10 +106,11 @@ func (look *targetLookup) passes(key namedIn) bool {
 
 // The statements a targetLookup reads a qualified name of.
 const (
-	ofWildcardImport = ""
-	ofNamedImport    = "import "
-	ofAlias          = "alias "
-	ofMember         = "member "
+	ofWildcardImport  = ""
+	ofNamedImport     = "import "
+	ofRecursiveImport = "import all below "
+	ofAlias           = "alias "
+	ofMember          = "member "
 )
 
 // leftBrings reports whether a wildcard import the namespace under fqn leaves to
@@ -317,23 +318,97 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 			continue
 		}
 		for _, imp := range sym.Scope.Imports() {
-			if imp == pending || imp.Kind != ast.ImportMembership || imp.Imported == nil || len(imp.Imported.Parts) == 0 ||
-				imp.Imported.Parts[len(imp.Imported.Parts)-1].Text != name {
+			if imp == pending || !idx.mayName(imp, name) {
 				continue
 			}
-			if look.passes(namedIn{fqn, ofNamedImport + imp.Imported.Text()}) {
+			of := ofNamedImport
+			if imp.Kind != ast.ImportMembership {
+				of = ofRecursiveImport
+			}
+			if look.passes(namedIn{fqn, of + imp.Imported.Text()}) {
 				continue
 			}
-			targets, known := idx.lookupTargets(fqn, imp.Imported.Text(), ofNamedImport, imp.Imported.Global, imp, look)
+			targets, known := idx.lookupTargets(fqn, imp.Imported.Text(), of, imp.Imported.Global, imp, look)
 			if !known {
 				return nil, false, false, false
 			}
-			if len(targets) != 0 {
-				bound, visible = union(bound, targets), visible || inside || VisibleOutside(imp.Visibility)
+			var bears []string
+			for _, target := range targets {
+				if imp.Kind == ast.ImportMembership && idx.bears(target, name) {
+					bears = union(bears, []string{target})
+				}
+				if imp.IsRecursive {
+					below, known := idx.namedBelow(target, name)
+					if !known {
+						return nil, false, false, false
+					}
+					bears = union(bears, below)
+				}
+			}
+			if len(bears) != 0 {
+				bound, visible = union(bound, bears), visible || inside || VisibleOutside(imp.Visibility)
 			}
 		}
 	}
 	return bound, visible, false, true
+}
+
+// mayName reports whether imp may bind name by itself: a named import of an element
+// called name, or that a short name may make so, or a recursive import, which binds
+// the names of every namespace below its target.
+func (idx *Index) mayName(imp *ast.Import, name string) bool {
+	if imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+		return false
+	}
+	if imp.IsRecursive {
+		return true
+	}
+	if imp.Kind != ast.ImportMembership {
+		return false
+	}
+	last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
+	return last == name || idx.ShortNamed(name) || idx.ShortNamed(last)
+}
+
+// bears reports whether the element declared under fqn is called name, by its name or
+// its short name.
+func (idx *Index) bears(fqn, name string) bool {
+	idx.readName(fqn)
+	reexported := idx.reexported.at(fqn)
+	for _, sym := range idx.fqn.at(fqn) {
+		if reexported.has(sym) {
+			continue
+		}
+		if short, ok := shortNamed(sym); LastSegment(sym.Name) == name || (ok && short == name) {
+			return true
+		}
+	}
+	return false
+}
+
+// namedBelow lists the elements called name in the namespaces below the one under fqn
+// that are named from outside them; not known when one of those names is ambiguous.
+func (idx *Index) namedBelow(fqn, name string) (below []string, known bool) {
+	idx.readSegment(name)
+	for _, member := range idx.segmentNames(name) {
+		if !strings.HasPrefix(member, fqn+"::") {
+			continue
+		}
+		seen := true
+		for key := member; seen && len(key) > len(fqn); key = key[:lastSeparator(key)] {
+			idx.readName(key)
+			seen = idx.namedFromOutside(key)
+		}
+		if !seen {
+			continue
+		}
+		element, ok := idx.wildcardTargetAt(member)
+		if !ok {
+			return nil, false
+		}
+		below = union(below, []string{element})
+	}
+	return below, true
 }
 
 // union appends to names the ones of more it does not hold.
