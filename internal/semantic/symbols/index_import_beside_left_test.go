@@ -87,3 +87,33 @@ func TestWildcardImportBesideOneLeftToNameLookupFollowsEdits(t *testing.T) {
 		}
 	}
 }
+
+// An alias appearing in a namespace reached through a wildcard import rebinds the segment it names.
+func TestWildcardImportFollowsAnAliasAppearingThroughAWildcardImport(t *testing.T) {
+	const plain, aliased = "package M { part def Other; }", "package M { part def Other; alias X for R::X; }"
+	live := map[string]string{
+		"k.sysml": "package X { part def Outer; } package K { private import M::*; package N { public import X::*; } }",
+		"r.sysml": "package R { package X { part def Inner; } }",
+		"m.sysml": plain,
+	}
+	idx := NewIndex()
+	for _, name := range sortedNames(live) {
+		addDoc(t, idx, name, live[name])
+	}
+	idx.ExpandWildcardImports()
+	wantNamed(t, idx, "K::N::Outer", 1)
+	for stage, edit := range []struct {
+		m     string
+		outer int
+	}{{aliased, 0}, {plain, 1}, {aliased, 0}} {
+		idx.RemoveDocument("m.sysml")
+		live["m.sysml"] = edit.m
+		addDoc(t, idx, "m.sysml", edit.m)
+		idx.ExpandWildcardImports()
+		wantNamed(t, idx, "K::N::Outer", edit.outer)
+		wantNamed(t, idx, "K::N::Inner", 1-edit.outer)
+		if !holdsImportStateOfAFreshBuild(t, idx, live) {
+			t.Errorf("edit %d: the index differs from one built afresh", stage)
+		}
+	}
+}

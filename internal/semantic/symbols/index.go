@@ -1079,10 +1079,31 @@ type lookupWalk struct {
 	importer, target string
 	stated           []statedImport
 	skipped          bool
+	// aliases keeps whether an alias called name is registered at all: 1 yes, -1 no.
+	aliases int8
+}
+
+// aliased reports whether some namespace may hold an alias called walk.name.
+func (walk *lookupWalk) aliased(idx *Index) bool {
+	if walk.aliases == 0 {
+		walk.aliases = -1
+		idx.readSegment(walk.name)
+		if idx.anySegmentName(walk.name, func(fqn string) bool {
+			return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool { return sym.Kind == SymbolAlias })
+		}) {
+			walk.aliases = 1
+		}
+	}
+	return walk.aliases > 0
 }
 
 // states reports whether the i-th import of walk.importer is the one being resolved.
 func (walk *lookupWalk) states(idx *Index, i int) bool {
+	if byDoc := idx.wildcardMeta.at(walk.importer); len(byDoc) == 1 {
+		for _, imports := range byDoc {
+			return i < len(imports) && imports[i].Target == walk.target
+		}
+	}
 	if walk.stated == nil {
 		walk.stated = idx.imports(walk.importer)
 	}
@@ -1094,6 +1115,7 @@ type namedIn struct{ fqn, name string }
 
 // namesByLookup reports whether the namespace under fqn, where key is its member
 // walk.name, binds that name for name lookup only: from inside, or through a wildcard import.
+// An empty key stands for a member that is no alias.
 func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) bool {
 	if !inside && (walk.seen[fqn] || idx.unnamed[namedIn{fqn, walk.name}]) {
 		return false
@@ -1114,11 +1136,13 @@ func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) 
 			}
 		}
 	}
-	idx.readName(key)
-	reexported = idx.reexported.at(key)
-	for _, sym := range idx.fqn.at(key) {
-		if sym.Kind == SymbolAlias && !reexported.has(sym) && (inside || VisibleOutside(sym.Visibility)) {
-			return true
+	if key != "" {
+		idx.readName(key)
+		reexported = idx.reexported.at(key)
+		for _, sym := range idx.fqn.at(key) {
+			if sym.Kind == SymbolAlias && !reexported.has(sym) && (inside || VisibleOutside(sym.Visibility)) {
+				return true
+			}
 		}
 	}
 	own := inside && fqn == walk.importer
@@ -1130,7 +1154,11 @@ func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) 
 			walk.skipped = true
 			continue
 		}
-		if idx.namesByLookup(imp.fqn, imp.fqn+"::"+walk.name, false, walk) {
+		member := ""
+		if walk.aliased(idx) {
+			member = imp.fqn + "::" + walk.name
+		}
+		if idx.namesByLookup(imp.fqn, member, false, walk) {
 			return true
 		}
 	}
