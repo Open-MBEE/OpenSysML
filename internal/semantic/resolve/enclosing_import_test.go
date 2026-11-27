@@ -492,3 +492,35 @@ func TestIndexHoldsWhatNameLookupReadsBesideAnImportOnlyItFollows(t *testing.T) 
 		}
 	}
 }
+
+// A name an action definition imports is read in its own body's loop guards, branch
+// bodies and nested bodies before a same-named member owned further out (issue 2666).
+func TestActionBodyImportPrecedesOuterMemberInGuardsAndBranches(t *testing.T) {
+	const model = `
+		package Q { part def T { attribute q; } part k : T; }
+		package P {
+			part def U { attribute p; }
+			part k : U;
+			action def A {
+				private import Q::*;
+				%s
+			}
+		}
+	`
+	for _, line := range []string{
+		"attribute a = k.q;",
+		"while k.q < 3 { }",
+		"loop { } until k.q > 3;",
+		"if true { attribute b = k.q; }",
+		"if k.q < 3 { }",
+		"action n { attribute b = k.q; }",
+		"loop { attribute b = k.q; }",
+		"while true { attribute b = k.q; }",
+	} {
+		assertNoUnresolved(t, resolveDoc(t, "d.sysml", fmt.Sprintf(model, line)))
+		outer := strings.Replace(line, "k.q", "k.p", 1)
+		if r := resolveDoc(t, "d.sysml", fmt.Sprintf(model, outer)); len(r.Diagnostics) != 1 {
+			t.Errorf("%s: want one diagnostic for the outer member's feature, got %v", outer, r.Diagnostics)
+		}
+	}
+}
