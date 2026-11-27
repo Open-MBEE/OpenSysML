@@ -119,9 +119,9 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 			span = source.Span{Offset: d.Target.Span().Offset}
 		}
 		stated := span
-		if chain, ok := d.Target.(*ast.FeatureChainExpr); ok {
-			// The target a chain states is written where its operand is, as a terminate's occurrence.
-			base, parts.referent, stated = chain.Operand, chain.Member, chain.Operand.Span()
+		if start, links := ast.TargetChain(d.Target); len(links) > 0 {
+			// The target a chain states is the expression it starts from, written where that is.
+			base, parts.referent, stated = start, links[len(links)-1], start.Span()
 		} else {
 			_, parts.referent, _ = expressionReference(d.Target)
 		}

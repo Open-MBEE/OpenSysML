@@ -74,10 +74,27 @@ func expressionElementMetaclassName(sym *symbols.Symbol) string {
 			return "Package"
 		}
 	}
-	if isSatisfySubjectChainValue(sym) {
+	if isSatisfySubjectChainValue(sym) || assignmentTargetLinks(sym) != nil {
 		return "FeatureReferenceExpression"
 	}
 	return expressionMetaclassName(sym.Decl)
+}
+
+// assignmentTargetLinks are the features the chain an assignment writes as its target chains onto
+// its base, which the target parameter owns: the written target references them alone. Nil for any other element.
+func assignmentTargetLinks(sym *symbols.Symbol) []*ast.QualifiedName {
+	if sym == nil || sym.Expr == nil || sym.Expr.Role != symbols.ExpressionOperand || sym.Expr.Slot != "target" {
+		return nil
+	}
+	_, links := ast.TargetChain(sym.Decl)
+	return links
+}
+
+// assignmentTargetChained reports a written target naming more than one feature after its
+// base: a chain Feature the reference owns at `referent` stands for them.
+func assignmentTargetChained(sym *symbols.Symbol) bool {
+	links := assignmentTargetLinks(sym)
+	return len(links) > 1 || (len(links) == 1 && ast.QualifiedNameHasChain(links[0]))
 }
 
 // isSatisfySubjectChainValue reports a satisfy subject's `by a.b` value: a FeatureReferenceExpression
@@ -92,6 +109,12 @@ func isSatisfySubjectChainValue(sym *symbols.Symbol) bool {
 func (m *Model) expressionChainOf(expr *symbols.Symbol) (slot string, links []*ast.QualifiedName, leads bool) {
 	if isSatisfySubjectChainValue(expr) {
 		return "referent", ast.ReceiverChain(expr.Decl), true
+	}
+	if assignmentTargetChained(expr) {
+		return "referent", assignmentTargetLinks(expr), true
+	}
+	if assignmentTargetLinks(expr) != nil {
+		return "", nil, false
 	}
 	return expressionChain(expr.Decl)
 }
@@ -223,6 +246,15 @@ func (m *Model) specialFormParts(expr *symbols.Symbol, parts *expressionParts) b
 		// The subject's `by a.b` binds no parameter: its chain Feature leads its result.
 		parts.chain = m.expressionParameter(expr, symbols.ExpressionChainFeature, 0)
 		parts.chain.Expr.Slot = "referent"
+		parts.result = m.expressionParameter(expr, symbols.ExpressionResult, 0)
+		return true
+	}
+	if assignmentTargetLinks(expr) != nil {
+		// A written target binds no parameter: the target parameter owns the chain's base.
+		if assignmentTargetChained(expr) {
+			parts.chain = m.expressionParameter(expr, symbols.ExpressionChainFeature, 0)
+			parts.chain.Expr.Slot = "referent"
+		}
 		parts.result = m.expressionParameter(expr, symbols.ExpressionResult, 0)
 		return true
 	}
@@ -543,8 +575,7 @@ func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbo
 		out = appendOwningMembership(out, sym, value)
 	} else {
 		// A control action's parameter owns its value, then the feature an assignment's target nests.
-		if value := m.controlParameterValue(sym); value != nil && value.Expr.Slot != "target" {
-			// A chained target's base is owned by the chain the assignment writes whole.
+		if value := m.controlParameterValue(sym); value != nil {
 			out = appendOwningMembership(out, sym, value)
 		}
 		for _, feature := range m.accessFeatures(sym) {
@@ -559,9 +590,11 @@ func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbo
 func (m *Model) plainExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
 	slot, name, leads := expressionReference(sym.Decl)
-	if isSatisfySubjectChainValue(sym) {
+	if isSatisfySubjectChainValue(sym) || assignmentTargetChained(sym) {
 		// The chain Feature at `referent` stands for the name; no plain Membership names it.
 		name = nil
+	} else if links := assignmentTargetLinks(sym); links != nil {
+		slot, name, leads = "referent", links[0], true
 	}
 	chain := m.ExpressionChainFeature(sym)
 	_, _, chainLeads := m.expressionChainOf(sym)
@@ -1064,10 +1097,10 @@ func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol
 		if target == nil && path != nil {
 			target = path[i]
 		}
-		if target == nil && !isSatisfySubjectChainValue(owner) {
+		if target == nil && !isSatisfySubjectChainValue(owner) && !assignmentTargetChained(owner) {
 			continue
 		}
-		// A subject's `by a.b` chain owns one chaining per link whether or not it resolves (recordSatisfySubjectValue).
+		// A chain at `referent` owns one chaining per link whether or not it resolves (referentChain).
 		out = append(out, &symbols.Symbol{
 			Kind:       symbols.SymbolRelationship,
 			DocName:    chain.DocName,

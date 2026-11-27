@@ -1216,3 +1216,68 @@ func TestLoopBodyWrittenAsAnActionIsTheLoopsParameter(t *testing.T) {
 		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
 	}
 }
+
+// A chained assignment target is split as SysML.xtext TargetBinding splits it: the target
+// parameter owns the base through a FeatureValue, and the written target owns it no second time.
+func TestChainedAssignmentTargetOwnsItsBaseOnce(t *testing.T) {
+	src := "package R {\n    part def PQ {\n        attribute q;\n        part r {\n            attribute s;\n        }\n    }\n" +
+		"    action def A {\n        part p : PQ;\n        in v;\n        action two assign p.q := v;\n" +
+		"        action three assign p.r.s := v;\n        action one assign v := 1;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	text := string(turtle)
+	for _, want := range []string{
+		"expr:R__A__two_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
+		"expr:R__A__three_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
+		"expr:R__A__two_ptargetParameter_pvalue\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__two_ptarget\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__three_ptarget\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__three_ptarget_preferent\n    a sysml:Feature ;",
+		"expr:R__A__three_ptarget_preferent_pfc1\n    a sysml:FeatureChaining ;",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the graph should state %q", want)
+		}
+	}
+	for _, absent := range []string{
+		"expr:R__A__two_ptarget_pa0", "expr:R__A__three_ptarget_pa0",
+		"expr:R__A__one_ptargetParameter_pvalue", "expr:R__A__three_ptarget_preferent_pfc2",
+	} {
+		if strings.Contains(text, absent) {
+			t.Errorf("the graph should not state %q", absent)
+		}
+	}
+	if t.Failed() {
+		t.Fatalf("graph:\n%s", text)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation from the mapping alone: %v", err)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}
+
+// The chain a chained assignment target references is read after its base, so a chain in
+// the value ending in the same feature after another operand keeps its own spelling.
+func TestChainedAssignmentTargetBesideAChainOnAnInvocation(t *testing.T) {
+	src := "package T {\n    part def Counter {\n        attribute count : ScalarValues::Integer := 0;\n    }\n" +
+		"    state def Counting {\n        part counter : Counter;\n    }\n" +
+		"    calc def Increment {\n        in c : Counter;\n        return : Counter;\n        c\n    }\n" +
+		"    action a {\n        state counting : Counting;\n" +
+		"        assign counting.counter.count := Increment(counting.counter).count;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation from the mapping alone: %v", err)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}

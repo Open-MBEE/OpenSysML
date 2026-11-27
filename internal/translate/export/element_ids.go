@@ -269,6 +269,12 @@ func (ids *ElementIDs) recordStatementOperands(e *encoder, node ast.Node, subjec
 			target := ids.recordNodeParameter(e, n, subject, xTargetParameter, xTargetParameter)
 			feature := ids.recordNodeParameter(e, n, target, xTargetParameter+"."+xTargetFeature, xTargetFeature)
 			ids.recordNodeParameter(e, n, feature, xTargetParameter+"."+xTargetFeature+"."+xAccessedFeature, xAccessedFeature)
+			if base, links := ast.TargetChain(n.Target); len(links) > 0 {
+				ids.recordOwnedExpression(e, base, target, pValue)
+				ids.recordAssignmentTarget(e, n.Target, links, subject)
+				ids.recordNodeParameterValue(e, n, n.Value, subject, xValueParameter)
+				return
+			}
 		}
 		record(xTarget, n.Target)
 		ids.recordNodeParameterValue(e, n, n.Value, subject, xValueParameter)
@@ -310,6 +316,35 @@ func (ids *ElementIDs) recordNodeParameterValue(e *encoder, statement, value ast
 	if value != nil {
 		ids.recordOwnedExpression(e, value, ids.recordNodeParameter(e, statement, subject, slot, slot), pValue)
 	}
+}
+
+// recordAssignmentTarget records the ids of the reference an assignment writes for the links
+// chained onto its target's base (assignmentTarget): its referent Membership or chain Feature, and its result.
+func (ids *ElementIDs) recordAssignmentTarget(e *encoder, target ast.Node, links []*ast.QualifiedName, subject rdf.Term) {
+	written := e.ids.mintedNode(rdf.ExpressionIRI(subject, xTarget), subject, xTarget)
+	ids.byNode[target] = rdf.LocalName(written.Value)
+	ids.bySpan[spanKey{e.file.Name(), target.Span()}] = ids.byNode[target]
+	membership := rdf.LocalName(e.ids.minted(rdf.OwningMembershipIRIOf(written), written, rdf.OwningMembershipSuffix).Value)
+	ids.membershipByNode[target] = membership
+	ids.membershipBySpan[spanKey{e.file.Name(), target.Span()}] = membership
+	if len(links) == 1 && !ast.QualifiedNameHasChain(links[0]) {
+		referent := e.ids.mintedNode(rdf.ExpressionIRI(written, "referent"), written, "referent")
+		ids.recordPart(e, target, "referent", partIDs{membership: rdf.LocalName(referent.Value)})
+	} else {
+		e.registerExpressionPart(ids, written, target, "referent")
+		referent := e.ids.mintedNode(rdf.ExpressionIRI(written, "referent"), written, "referent")
+		count := 0
+		for _, link := range links {
+			_, dotted, _ := expressionChainSlot(&ast.FeatureChainExpr{Member: link})
+			count += max(dotted, 1)
+		}
+		for i := 0; i < count; i++ {
+			position := fmt.Sprintf("fc%d", i)
+			chaining := e.ids.mintedNode(rdf.ExpressionIRI(referent, position), referent, position)
+			ids.recordPart(e, target, "referent."+position, partIDs{element: rdf.LocalName(chaining.Value)})
+		}
+	}
+	e.registerExpressionPart(ids, written, target, "out")
 }
 
 // recordOwnedPart files element and the membership owning it under node at slot.
