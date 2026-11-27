@@ -891,6 +891,14 @@ seek:
 		// The nearest namespace binding the first segment binds the target. Past a
 		// segment a wildcard import brought, the rest is left to name lookup too.
 		if fqn, ok := idx.wildcardTargetAt(key); ok {
+			// Whether a filtered import brings the segment is the semantic model's to
+			// answer, so the target is left to name lookup.
+			if !owned && idx.conditional(key) {
+				if idx.leftToLookup != nil {
+					idx.leftToLookup[stated] = true
+				}
+				return ""
+			}
 			idx.noteUnnamed(&walk)
 			switch {
 			case !qualified:
@@ -936,6 +944,25 @@ seek:
 
 	// Target not found or ambiguous
 	return ""
+}
+
+// conditional reports whether every route to a re-export under key carries an
+// element-filter condition, so that none makes it a member there unconditionally.
+func (idx *Index) conditional(key string) bool {
+	reexported := idx.reexported.at(key)
+	for _, sym := range idx.fqn.at(key) {
+		if !reexported.has(sym) {
+			return false
+		}
+		for _, claim := range idx.reexportDocs.at(reexportKey{fqn: key, sym: sym}) {
+			for _, route := range claim.routes {
+				if !slices.ContainsFunc(route.filters, func(f ElementFilter) bool { return !f.IsZero() }) {
+					return false
+				}
+			}
+		}
+	}
+	return true
 }
 
 // leavesToLookup reports whether the namespace under fqn states a wildcard import
