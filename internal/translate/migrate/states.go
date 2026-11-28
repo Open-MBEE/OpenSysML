@@ -2361,6 +2361,10 @@ func (m *migration) writeInlineBody(kw string, b, owner *sysmlv1.Element, header
 // referencedBehavior writes `kw : ref` for a behavior written elsewhere, binding
 // its context and signal-carried parameters where it can and reporting why not.
 func (m *migration) referencedBehavior(kw, head string, b, owner *sysmlv1.Element) bool {
+	if op := m.methodOf[b]; op != nil {
+		// A method is written as its operation's def, whose context is the one to bind.
+		b = op
+	}
 	if !m.written(b) {
 		m.aside(kw + " " + qualifiedName(b) + " has no v2 declaration")
 		m.add(b, Unmapped, "", "the behavior is not written; "+describe(owner)+" names it as its "+kw)
