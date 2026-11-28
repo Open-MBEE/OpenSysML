@@ -404,6 +404,30 @@ func TestAPIJSONInterchangeSharedReferentsAreWalkedOnce(t *testing.T) {
 	}
 }
 
+// An answer a cycle cut short is not kept: f's body stops at x while x is being read, so a
+// later read of f on its own still meets the call the structure does not settle.
+func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {
+	t.Parallel()
+	const source = `package P {
+	function fn { in a; return : Anything = a; }
+	expr x { f }
+	expr f { x + fn(1) }
+	feature m = x + f;
+	feature n = f + x;
+}
+`
+	_, elements := interchangeElementsOf(t, source, export.APIJSONOptions{Interchange: true})
+	operators := interchangeTyped(t, elements, "OperatorExpression")
+	if len(operators) != 3 {
+		t.Fatalf("%d OperatorExpression elements, want 3", len(operators))
+	}
+	for _, operator := range operators {
+		if got, stated := operator["isModelLevelEvaluable"]; stated {
+			t.Errorf("OperatorExpression.isModelLevelEvaluable = %s, want it absent over an unsettled call", got)
+		}
+	}
+}
+
 // The interchange form writes no note, so no element of it references one.
 func TestAPIJSONInterchangeReferencesNoNote(t *testing.T) {
 	t.Parallel()

@@ -8,7 +8,7 @@ import (
 // structureExpressionModelLevelEvaluable derives Expression::isModelLevelEvaluable as
 // modelLevelEvaluable(Set{}) over the element's structure (KerML 8.3.4.7.3).
 func (e *Evaluator) structureExpressionModelLevelEvaluable(element Element) (Value, bool, bool) {
-	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]bool{}, settled: map[ElementKey]bool{}})
+	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]bool{}})
 	if !ok {
 		e.recordUnsupportedReason(element, "Expression", "isModelLevelEvaluable", Reason{
 			Category: ReasonIncompleteStructure,
@@ -41,11 +41,10 @@ func (e *Evaluator) structureFunctionModelLevelEvaluable(element Element) (Value
 	return booleanValue(semantics.ModelLevelFunction(name.String)), true, true
 }
 
-// modelLevelWalk is one evaluation of modelLevelEvaluable: the features on the current path,
-// and the answers of the referents already walked, so a shared referent is walked once.
+// modelLevelWalk is one evaluation of modelLevelEvaluable: the features on the current path
+// and how often the walk met one of them again.
 type modelLevelWalk struct {
 	visited map[ElementKey]bool
-	settled map[ElementKey]bool
 	cycles  int
 }
 
@@ -134,16 +133,22 @@ func (e *Evaluator) structureReferenceModelLevelEvaluable(expression Element, wa
 		walk.cycles++
 		return false, true
 	}
-	if evaluable, settled := walk.settled[key]; settled {
+	e.mu.RLock()
+	evaluable, settled := e.modelLevelSettled[key]
+	e.mu.RUnlock()
+	if settled {
 		return evaluable, true
 	}
 	walk.visited[key] = true
 	cycles := walk.cycles
 	evaluable, ok = e.structureReferentModelLevelEvaluable(feature, walk)
 	delete(walk.visited, key)
-	// A false that met a feature on the path holds for this path only.
-	if ok && (evaluable || walk.cycles == cycles) {
-		walk.settled[key] = evaluable
+	// An answer that met a feature on the path holds for this path only; any other holds
+	// on every path, so the evaluator keeps it and walks each referent of the model once.
+	if ok && walk.cycles == cycles {
+		e.mu.Lock()
+		e.modelLevelSettled[key] = evaluable
+		e.mu.Unlock()
 	}
 	return evaluable, ok
 }
