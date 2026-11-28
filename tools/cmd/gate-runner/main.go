@@ -190,7 +190,8 @@ type runner struct {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), interruptSignals()...)
+	// A signal the runner was started ignoring, as under nohup, stays ignored.
+	ctx, stop := signal.NotifyContext(context.Background(), slices.DeleteFunc(interruptSignals(), signal.Ignored)...)
 	defer stop()
 	if err := runCtx(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		var failed *FailureError
