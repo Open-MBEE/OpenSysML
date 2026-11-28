@@ -1,0 +1,1 @@
+- **The gate timing script now gives both arms the same package budget and Go flags.** The serial arm runs at `-p=2` and the runner as two shards at `-p 1`, whatever `-p` or `GOMAXPROCS` the caller set, and the script starts from `go env GOFLAGS`, so flags saved with `go env -w` reach the warmup and both arms.
