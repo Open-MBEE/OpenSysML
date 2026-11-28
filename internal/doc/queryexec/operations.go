@@ -1384,19 +1384,10 @@ func (e *executor) propertyReachWithSourceMode(row Value, property string, evide
 	return nil, reach, nil, nil
 }
 
-// propertyPathValues reads a dotted path of properties from an element row:
-// each segment but the last is read as a property holding elements, whose own
-// property the next segment names. A segment absent on every element it is
-// read of makes the path absent on this row.
-func (e *executor) propertyPathValues(row Value, property string) ([]Value, bool, error) {
-	values, present, _, err := e.propertyPathValuesWithSource(row, property)
-	return values, present, err
-}
-
-func (e *executor) propertyPathValuesWithSource(row Value, property string) ([]Value, bool, []valueSource, error) {
-	return e.propertyPathValuesWithSourceMode(row, property, false)
-}
-
+// propertyPathValuesWithSourceMode reads a dotted path of properties from an
+// element row: each segment but the last is read as a property holding
+// elements, whose own property the next segment names. A segment absent on
+// every element it is read of makes the path absent on this row.
 func (e *executor) propertyPathValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
 	segments := strings.Split(property, ".")
 	if len(segments) < 2 {
