@@ -115,10 +115,13 @@ execution cannot truncate a snapshot another shard is embedding.
 
 A shard's output is never held in full: it is streamed to the terminal with
 `-v`, and otherwise only the last `-log-tail` bytes are kept for a failing
-shard's diagnostic. The runner handles `SIGINT` and `SIGTERM` by putting each
-shard in its own session and signalling every process group still in it: a
+shard's diagnostic. The runner handles `SIGINT`, `SIGTERM`, `SIGHUP` and
+`SIGQUIT` by putting each shard in its own session and signalling every process group still in it: a
 descendant that starts a group of its own, as an analysis engine stand-in does,
-is found through `/proc` and stopped too. Unit tests cover large-log
+is found through `/proc` and stopped too, and so is one that left for a session
+of its own while its parent was still running. Whatever is still running two
+seconds after the signal is killed. A signal the runner was started
+ignoring, as under `nohup`, stays ignored. Unit tests cover large-log
 truncation, verbose streaming, bounded concurrency, the snapshot-once guard,
 descendant cleanup (including an own-group child), skip-banner status and the
 cgroup hierarchy with fixture trees for a limit at the process cgroup and one
@@ -247,8 +250,12 @@ GOMAXPROCS=2 scripts/gate-timing.sh
 ```
 
 The commands it times are
-`/usr/bin/time -f '%e s %M KB' make test-quick SHARDS="grpc rest"` and
-`/usr/bin/time -f '%e s %M KB' go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency 2`.
+`/usr/bin/time -f '%e s %M KB' env GOFLAGS="$GOFLAGS -p=2" make test-quick SHARDS="grpc rest"` and
+`/usr/bin/time -f '%e s %M KB' go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency 2 -p 1`.
+Both arms therefore run two package test binaries at once, the serial one as
+Go's `-p=2` and the runner as two shards of one package each, whatever `-p` or
+`GOMAXPROCS` the caller has set; the script starts from `go env GOFLAGS`, so
+flags saved with `go env -w` apply to both.
 Both use `GOMAXPROCS=2` and the home-filesystem `GOCACHE`, `GOTMPDIR` and
 `TMPDIR`. Both also export `GOFLAGS=-count=1`, which disables Go's successful
 test-result cache: neither arm can warm a cached replay for the other. The

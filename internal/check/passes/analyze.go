@@ -84,6 +84,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(OOSEMMethodPass{})
 	reg.Register(MOSAPass{})
 	reg.Register(NPR7123Pass{})
+	reg.Register(NPR7150Pass{})
 	reg.Register(NestedRedefinitionPass{})
 	return reg
 }
