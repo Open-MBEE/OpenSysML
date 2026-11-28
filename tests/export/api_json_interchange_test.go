@@ -404,6 +404,29 @@ func TestAPIJSONInterchangeSharedReferentsAreWalkedOnce(t *testing.T) {
 	}
 }
 
+// A referent whose answer a cycle cut short is still read once per path: each binding reads
+// the previous one twice, and every one of them reaches the expression that reads itself.
+func TestAPIJSONInterchangeCyclicReferentsAreReadOncePerPath(t *testing.T) {
+	t.Parallel()
+	var source strings.Builder
+	source.WriteString("package P {\n\texpr x { x }\n\tfeature a0 = x + x;\n")
+	const bindings = 60
+	for i := 1; i <= bindings; i++ {
+		fmt.Fprintf(&source, "\tfeature a%d = a%d + a%d;\n", i, i-1, i-1)
+	}
+	source.WriteString("}\n")
+	_, elements := interchangeElementsOf(t, source.String(), export.APIJSONOptions{Interchange: true})
+	operators := interchangeTyped(t, elements, "OperatorExpression")
+	if len(operators) != bindings+1 {
+		t.Fatalf("%d OperatorExpression elements, want %d", len(operators), bindings+1)
+	}
+	for _, operator := range operators {
+		if got := string(operator["isModelLevelEvaluable"]); got != "true" {
+			t.Errorf("OperatorExpression.isModelLevelEvaluable = %q, want true", got)
+		}
+	}
+}
+
 // An answer a cycle cut short is not kept: f's body stops at x while x is being read, so a
 // later read of f on its own still meets the call the structure does not settle.
 func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {

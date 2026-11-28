@@ -8,7 +8,7 @@ import (
 // structureExpressionModelLevelEvaluable derives Expression::isModelLevelEvaluable as
 // modelLevelEvaluable(Set{}) over the element's structure (KerML 8.3.4.7.3).
 func (e *Evaluator) structureExpressionModelLevelEvaluable(element Element) (Value, bool, bool) {
-	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]bool{}})
+	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]bool{}, read: map[ElementKey]modelLevelRead{}})
 	if !ok {
 		e.recordUnsupportedReason(element, "Expression", "isModelLevelEvaluable", Reason{
 			Category: ReasonIncompleteStructure,
@@ -41,11 +41,21 @@ func (e *Evaluator) structureFunctionModelLevelEvaluable(element Element) (Value
 	return booleanValue(semantics.ModelLevelFunction(name.String)), true, true
 }
 
-// modelLevelWalk is one evaluation of modelLevelEvaluable: the features on the current path
-// and how often the walk met one of them again.
+// modelLevelWalk is one evaluation of modelLevelEvaluable: the features on the current path,
+// how many times the path met itself, and the answers read under the current path.
 type modelLevelWalk struct {
 	visited map[ElementKey]bool
 	cycles  int
+	frame   int
+	frames  int
+	read    map[ElementKey]modelLevelRead
+}
+
+// modelLevelRead is a referent's answer under the path of one frame, which ends at parent.
+type modelLevelRead struct {
+	parent        int
+	evaluable, ok bool
+	cyclic        bool
 }
 
 // structureModelLevelEvaluable is Expression::modelLevelEvaluable(visited) and its
@@ -139,13 +149,26 @@ func (e *Evaluator) structureReferenceModelLevelEvaluable(expression Element, wa
 	if settled {
 		return evaluable, true
 	}
+	// A sibling read under the same frame saw the same path, so its answer holds here too.
+	parent := walk.frame
+	if read, again := walk.read[key]; again && read.parent == parent {
+		if read.cyclic {
+			walk.cycles++
+		}
+		return read.evaluable, read.ok
+	}
 	walk.visited[key] = true
 	cycles := walk.cycles
+	walk.frames++
+	walk.frame = walk.frames
 	evaluable, ok = e.structureReferentModelLevelEvaluable(feature, walk)
+	walk.frame = parent
 	delete(walk.visited, key)
 	// An answer that met a feature on the path holds for this path only; any other holds
 	// on every path, so the evaluator keeps it and walks each referent of the model once.
-	if ok && walk.cycles == cycles {
+	if cyclic := walk.cycles != cycles; cyclic || !ok {
+		walk.read[key] = modelLevelRead{parent: parent, evaluable: evaluable, ok: ok, cyclic: cyclic}
+	} else {
 		e.mu.Lock()
 		e.modelLevelSettled[key] = evaluable
 		e.mu.Unlock()
