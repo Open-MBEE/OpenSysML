@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -607,6 +608,54 @@ func TestCancellationKillsDescendantsThatIgnoreTheSignal(t *testing.T) {
 	}
 	for _, pid := range pids {
 		requireProcessGone(t, pid)
+	}
+}
+
+// TestRunnerAsAProcess is the runner itself, for the test below to signal.
+func TestRunnerAsAProcess(t *testing.T) {
+	root := os.Getenv("GATE_TEST_RUNNER_ROOT")
+	if root == "" {
+		t.Skip("only runs as the child of TestEverySignalStopsTheShards")
+	}
+	os.Args = []string{"gate-runner", "-root", root, "-shards", "cli", "-concurrency", "1"}
+	main()
+}
+
+// TestEverySignalStopsTheShards sends the runner each signal a terminal or a
+// supervisor can: a shard in its own session sees none of them directly.
+func TestEverySignalStopsTheShards(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("the descendant scan needs /proc")
+	}
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
+		t.Run(sig.String(), func(t *testing.T) {
+			root := fakeRoot(t, "printf '%s\n' cli\n")
+			bin := t.TempDir()
+			script := "#!/usr/bin/env bash\n[ \"$1\" = stdlib-snapshot ] && exit 0\n" +
+				"sleep 60 &\nprintf '%s\\n' $! > \"$GATE_TEST_DIR/child\"\nwait\n"
+			if err := os.WriteFile(filepath.Join(bin, "make"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			runner := exec.Command(os.Args[0], "-test.run=^TestRunnerAsAProcess$")
+			runner.Env = append(os.Environ(), "GATE_TEST_RUNNER_ROOT="+root, "GATE_TEST_DIR="+root,
+				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			if err := runner.Start(); err != nil {
+				t.Fatal(err)
+			}
+			exited := make(chan error, 1)
+			go func() { exited <- runner.Wait() }()
+			t.Cleanup(func() { _ = runner.Process.Kill() })
+			pids := awaitPIDs(t, root, "child")
+			if err := runner.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-exited:
+			case <-time.After(2 * stopGrace):
+				t.Error("the runner did not exit after the signal")
+			}
+			requireProcessGone(t, pids[0])
+		})
 	}
 }
 

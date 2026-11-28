@@ -16,8 +16,10 @@ import (
 	"time"
 )
 
+// interruptSignals includes the hangup and quit a terminal sends: a shard in a
+// session of its own receives neither, so the runner must pass them on.
 func interruptSignals() []os.Signal {
-	return []os.Signal{os.Interrupt, syscall.SIGTERM}
+	return []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT}
 }
 
 // setProcessGroup puts the shard in a session of its own. A descendant that
