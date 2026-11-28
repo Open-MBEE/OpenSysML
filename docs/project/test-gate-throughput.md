@@ -115,10 +115,12 @@ execution cannot truncate a snapshot another shard is embedding.
 
 A shard's output is never held in full: it is streamed to the terminal with
 `-v`, and otherwise only the last `-log-tail` bytes are kept for a failing
-shard's diagnostic. The runner handles `SIGINT` and `SIGTERM` by putting each
-shard in its own session and signalling every process group still in it: a
+shard's diagnostic. The runner handles `SIGINT`, `SIGTERM`, `SIGHUP` and
+`SIGQUIT` by putting each shard in its own session and signalling every process group still in it: a
 descendant that starts a group of its own, as an analysis engine stand-in does,
-is found through `/proc` and stopped too. Unit tests cover large-log
+is found through `/proc` and stopped too, and so is one that left for a session
+of its own while its parent was still running. Whatever is still running two
+seconds after the signal is killed. Unit tests cover large-log
 truncation, verbose streaming, bounded concurrency, the snapshot-once guard,
 descendant cleanup (including an own-group child), skip-banner status and the
 cgroup hierarchy with fixture trees for a limit at the process cgroup and one

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -476,7 +477,7 @@ func TestCancellationKillsDescendantsInTheirOwnGroup(t *testing.T) {
 	script := `#!/usr/bin/env bash
 set -m
 printf '%s\n' "$$" > "$GATE_TEST_MAKE_PID"
-bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
+bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"; exit 0" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
 wait
 `
 	if err := os.WriteFile(filepath.Join(dir, "make"), []byte(script), 0o755); err != nil {
@@ -518,10 +519,10 @@ wait
 		cancel()
 		t.Fatalf("bad make pid %q: %v", rawMake, err)
 	}
-	pgid, session, ok := statSession(filepath.Join("/proc", strconv.Itoa(child), "stat"))
-	if !ok || pgid != child || session != leader || pgid == leader {
+	proc, ok := readProcStat(filepath.Join("/proc", strconv.Itoa(child), "stat"))
+	if !ok || proc.pgid != child || proc.session != leader || proc.pgid == leader {
 		cancel()
-		t.Fatalf("child %d: pgid=%d session=%d, make=%d; want its own group in the shard's session", child, pgid, session, leader)
+		t.Fatalf("child %d: pgid=%d session=%d, make=%d; want its own group in the shard's session", child, proc.pgid, proc.session, leader)
 	}
 	cancel()
 	select {
@@ -529,13 +530,133 @@ wait
 	case <-time.After(4 * time.Second):
 		t.Fatal("the executor did not return after cancellation")
 	}
+	if _, err := os.Stat(killed); err != nil {
+		t.Errorf("the own-group descendant was not signalled: %v", err)
+	}
+	requireProcessGone(t, child)
+}
+
+// requireProcessGone fails when pid is still running, and stops it so a
+// failing run leaves nothing behind.
+func requireProcessGone(t *testing.T, pid int) {
+	t.Helper()
+	stat := filepath.Join("/proc", strconv.Itoa(pid), "stat")
 	for i := 0; i < 200; i++ {
-		if _, err := os.Stat(killed); err == nil {
+		if _, err := os.Stat(stat); err != nil {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("the own-group descendant was not signalled")
+	if process, err := os.FindProcess(pid); err == nil {
+		_ = process.Kill()
+	}
+	t.Errorf("process %d outlived the cancelled shard", pid)
+}
+
+// stubbornShard is a make stand-in with two descendants a polite stop misses:
+// one ignores SIGTERM, the other left for a session of its own.
+const stubbornShard = `#!/usr/bin/env bash
+bash -c 'trap "" TERM; printf "%s\n" $$ > "$GATE_TEST_DIR/deaf"; while :; do sleep 1; done' &
+setsid bash -c 'trap "" TERM; printf "%s\n" $$ > "$GATE_TEST_DIR/away"; while :; do sleep 1; done' &
+wait
+`
+
+// awaitPIDs reads the pids the stand-in's descendants wrote under dir.
+func awaitPIDs(t *testing.T, dir string, names ...string) []int {
+	t.Helper()
+	pids := make([]int, len(names))
+	for i, name := range names {
+		for try := 0; try < 500 && pids[i] == 0; try++ {
+			raw, _ := os.ReadFile(filepath.Join(dir, name))
+			if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err == nil {
+				pids[i] = pid
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if pids[i] == 0 {
+			t.Fatalf("the fake shard never started its %s descendant", name)
+		}
+	}
+	return pids
+}
+
+// TestCancellationKillsDescendantsThatIgnoreTheSignal covers the escalation:
+// what is still running when the grace period ends is killed, not left behind.
+func TestCancellationKillsDescendantsThatIgnoreTheSignal(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("the descendant scan needs /proc")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "make"), []byte(stubbornShard), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GATE_TEST_DIR", dir)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- processExecutor(dir, 0, 0, "")(ctx, []string{"make", "--no-print-directory", "test-quick", "SHARDS=cli"}, io.Discard)
+	}()
+	pids := awaitPIDs(t, dir, "deaf", "away")
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * stopGrace):
+		t.Error("the executor did not return after cancellation")
+	}
+	for _, pid := range pids {
+		requireProcessGone(t, pid)
+	}
+}
+
+// TestRunnerAsAProcess is the runner itself, for the test below to signal.
+func TestRunnerAsAProcess(t *testing.T) {
+	root := os.Getenv("GATE_TEST_RUNNER_ROOT")
+	if root == "" {
+		t.Skip("only runs as the child of TestEverySignalStopsTheShards")
+	}
+	os.Args = []string{"gate-runner", "-root", root, "-shards", "cli", "-concurrency", "1"}
+	main()
+}
+
+// TestEverySignalStopsTheShards sends the runner each signal a terminal or a
+// supervisor can: a shard in its own session sees none of them directly.
+func TestEverySignalStopsTheShards(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("the descendant scan needs /proc")
+	}
+	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
+		t.Run(sig.String(), func(t *testing.T) {
+			root := fakeRoot(t, "printf '%s\n' cli\n")
+			bin := t.TempDir()
+			script := "#!/usr/bin/env bash\n[ \"$1\" = stdlib-snapshot ] && exit 0\n" +
+				"sleep 60 &\nprintf '%s\\n' $! > \"$GATE_TEST_DIR/child\"\nwait\n"
+			if err := os.WriteFile(filepath.Join(bin, "make"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			runner := exec.Command(os.Args[0], "-test.run=^TestRunnerAsAProcess$")
+			runner.Env = append(os.Environ(), "GATE_TEST_RUNNER_ROOT="+root, "GATE_TEST_DIR="+root,
+				"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			if err := runner.Start(); err != nil {
+				t.Fatal(err)
+			}
+			exited := make(chan error, 1)
+			go func() { exited <- runner.Wait() }()
+			t.Cleanup(func() { _ = runner.Process.Kill() })
+			pids := awaitPIDs(t, root, "child")
+			if err := runner.Process.Signal(sig); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-exited:
+			case <-time.After(2 * stopGrace):
+				t.Error("the runner did not exit after the signal")
+			}
+			requireProcessGone(t, pids[0])
+		})
+	}
 }
 
 func TestListAndSubsetValidation(t *testing.T) {
