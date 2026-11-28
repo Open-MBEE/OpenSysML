@@ -609,8 +609,12 @@ func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly boo
 		defer func() { idx.unnamed, idx.lookup = nil, nil }()
 	}
 
+	library := idx.libraryTargetsHeld()
 	for _, pkgFQN := range pkgFQNs {
-		now := idx.resolveImports(pkgFQN)
+		now, held := library[pkgFQN]
+		if !held {
+			now = idx.resolveImports(pkgFQN)
+		}
 		last, expanded := idx.lastTargets.get(pkgFQN)
 		if !expanded {
 			derive = append(derive, pkgFQN)
