@@ -206,18 +206,17 @@ func (r *Resolver) unqualifiedCandidates(scope *symbols.Scope, name string) []*s
 			}
 			continue
 		}
-		if out := r.importedCandidates(s, name, true); len(out) > 0 {
+		if out := r.importedCandidates(s, name); len(out) > 0 {
 			return out
 		}
-		// A loop's condition is the loop's own expression: the body's imports do not reach it.
-		for fromGuard, enclosing := s.GuardView(), s.Parent(); enclosing != nil; fromGuard, enclosing = enclosing.GuardView(), enclosing.Parent() {
+		for enclosing := s.Parent(); enclosing != nil; enclosing = enclosing.Parent() {
 			if out, ok := r.localBindingCandidates(enclosing, name); ok {
 				return out
 			}
 			if out, ok := one(r.acceptPayload(enclosing, name)); ok {
 				return out
 			}
-			if imported = r.importedCandidates(enclosing, name, !fromGuard); len(imported) > 0 {
+			if imported = r.importedCandidates(enclosing, name); len(imported) > 0 {
 				importer = enclosing
 				break
 			}
@@ -235,8 +234,8 @@ func (r *Resolver) unqualifiedCandidates(scope *symbols.Scope, name string) []*s
 }
 
 // importedCandidates is importedName over every match the imports of scope yield.
-func (r *Resolver) importedCandidates(scope *symbols.Scope, name string, own bool) []*symbols.Symbol {
-	if out := r.namingSomething(r.inheritedImportCandidates(scope, name)); len(out) > 0 || !own {
+func (r *Resolver) importedCandidates(scope *symbols.Scope, name string) []*symbols.Symbol {
+	if out := r.namingSomething(r.inheritedImportCandidates(scope, name)); len(out) > 0 {
 		return out
 	}
 	return r.importMatches(scope, name)

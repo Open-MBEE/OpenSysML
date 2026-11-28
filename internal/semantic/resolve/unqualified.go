@@ -57,7 +57,7 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 			continue
 		}
 
-		if sym, ok := r.importedName(s, name, hide, true); ok {
+		if sym, ok := r.importedName(s, name, hide); ok {
 			return resolution{sym: sym, ok: true}
 		}
 
@@ -83,30 +83,26 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 }
 
 // enclosingLocal finds name among the scopes around from, nearest first: a binding one
-// declares, or else the first to import it (KerML 8.2.3.5.4). A loop's condition is the
-// loop's own expression, so the imports of the loop's body do not reach it.
+// declares, or else the first to import it (KerML 8.2.3.5.4).
 func (r *Resolver) enclosingLocal(from *symbols.Scope, name string, hide *refFilter) (local *symbols.Symbol, importer *symbols.Scope, imported *symbols.Symbol) {
-	for fromGuard, scope := from.GuardView(), from.Parent(); scope != nil; fromGuard, scope = scope.GuardView(), scope.Parent() {
+	for scope := from.Parent(); scope != nil; scope = scope.Parent() {
 		if sym, ok := r.localBinding(scope, name, hide); ok {
 			return sym, nil, nil
 		}
 		if sym, ok := r.acceptPayload(scope, name); ok && !hide.hides(sym) {
 			return sym, nil, nil
 		}
-		if sym, ok := r.importedName(scope, name, hide, !fromGuard); ok {
+		if sym, ok := r.importedName(scope, name, hide); ok {
 			return nil, scope, sym
 		}
 	}
 	return nil, nil, nil
 }
 
-// importedName finds name among the imports scope inherits, then, with own, its own.
-func (r *Resolver) importedName(scope *symbols.Scope, name string, hide *refFilter, own bool) (*symbols.Symbol, bool) {
+// importedName finds name among the imports scope inherits, then its own.
+func (r *Resolver) importedName(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, bool) {
 	if sym, ok := r.lookupInheritedImports(scope, name); ok && !hide.hides(sym) {
 		return sym, true
-	}
-	if !own {
-		return nil, false
 	}
 	if sym, ok := r.lookupImports(scope, name); ok && !hide.hides(sym) {
 		return sym, true
@@ -701,6 +697,8 @@ func importsOf(node ast.Node) []*ast.Import {
 	case *ast.Usage:
 		members = n.Members
 	case *ast.WhileLoopActionNode:
+		members = n.Body
+	case *ast.IfBranchNode:
 		members = n.Body
 	default:
 		return nil
