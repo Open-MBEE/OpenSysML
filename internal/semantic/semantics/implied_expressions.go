@@ -60,20 +60,15 @@ func (m *Model) TriggerFunction(kind string) *symbols.Symbol {
 	if m == nil {
 		return nil
 	}
-	var function *symbols.Symbol
 	switch kind {
 	case "when":
-		function = m.libSymbol("Triggers::TriggerWhen")
+		return m.librarySymbol("Triggers::TriggerWhen")
 	case "at":
-		function = m.libSymbol("Triggers::TriggerAt")
+		return m.librarySymbol("Triggers::TriggerAt")
 	case "after":
-		function = m.libSymbol("Triggers::TriggerAfter")
+		return m.librarySymbol("Triggers::TriggerAfter")
 	}
-	if function == nil || !m.libraryDeclared(function) {
-		// libSymbol answers a sole model declaration of the name where the library is absent.
-		return nil
-	}
-	return function
+	return nil
 }
 
 // expressionParameterRedefinitions returns what an expression's parameter or result redefines in each
