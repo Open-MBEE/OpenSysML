@@ -57,12 +57,12 @@ At `4d67c7a98f` (nightly of 2026-11-18, based on v0.12.1) and at v0.12.1:
   ordered `sysml:connectorEnd` links reach, in `sysx:endElement`, so a reader
   follows `connectorEnd[0]` → `sysx:endElement` to find `p#(1)` while a reader of
   the standard vocabulary still sees `p` connected.
-- The analysis model form writes each end name and selector from their source
-  extents in the end's declaration scope, the way every other expression is
-  read. `ConnectionForm.Selectors` records, in end order, the position and the
+- The analysis model form writes each indexed end's name and selector from
+  their source extents in the end's declaration scope, the way every other
+  expression is read; an end with no index stays the name path it always was. `ConnectionForm.Selectors` records, in end order, the position and the
   index of every indexed end, so the selector survives even where no source
-  text is available to spell it. `Ends` carries the written spelling when it
-  can be read: `p#({ in i : Integer; i + 1 })` and `'a.b'#(1)` stay distinct from
+  text is available to spell it. `Ends` carries an indexed end's written
+  spelling when it can be read: `p#({ in i : Integer; i + 1 })` and `'a.b'#(1)` stay distinct from
   `a.b#(1)`.
 - Routing, the formatter and the decoder are otherwise unchanged. The decoder
   continues to ignore derived connector properties when writing notation, and
@@ -92,8 +92,10 @@ At `4d67c7a98f` (nightly of 2026-11-18, based on v0.12.1) and at v0.12.1:
   structured selector keeps the index when the extent cannot be read.
 - **Additive change to the analysis form.** `graphs:1` keeps its version: `Ends`
   still lists one string per end, and the new `selectors` field adds the index
-  at its end position. Existing readers see the written end where it can be
-  spelled; readers needing the expression read it structurally with its span.
+  at its end position. An end with no index is unchanged, the name path a send
+  target and a port are written as. Existing readers see an indexed end as
+  written where it can be spelled; readers needing the expression read it
+  structurally with its span.
 - **No wire or protobuf change.** The selector travels in the existing RDF and
   API-JSON element form under the `sysx:` extension namespace and in the
   in-process Go lowering and model form; no RPC, client method, capability flag
@@ -118,8 +120,9 @@ At `4d67c7a98f` (nightly of 2026-11-18, based on v0.12.1) and at v0.12.1:
   version bump.
 - Analysis model form (`graphs:1`): a connection carries `selectors`, one entry
   per indexed end with its end position and an index `{text, span}` read from
-  source. `ends` carries the written spelling, including quoted names and body
-  indices, when the source text is available. Routing still uses the paths.
+  source. `ends` carries an indexed end's written spelling, including quoted
+  names and body indices, when the source text is available, and every other
+  end's name path as before. Routing still uses the paths.
 - Notation: byte-identical. No formatter or parser change.
 
 The RDF and API-JSON mappings are documented as experimental in
@@ -138,6 +141,7 @@ inside that status and does not establish a compatibility promise.
 | Routing still addresses the port, not the selected element | `internal/exec/runtime/routing_test.go:TestIndexedEndStillRoutesToItsPort` |
 | A body index is written from its source extent, with its span, in the analysis form | `internal/exec/analysis/modelform/graphs_test.go:TestGraphsCarriesIndexedEndSelectorsFromTheirExtent` |
 | A quoted indexed port stays distinct from a nested chain of the same segments | `internal/exec/analysis/modelform/graphs_test.go:TestGraphsDistinguishesAQuotedIndexedPortFromANestedOne` |
+| An end with no index keeps its name path in the analysis form, however it is spelled | `internal/exec/analysis/modelform/graphs_test.go:TestGraphsKeepsUnindexedEndsAsNamePaths` |
 | Written form stays byte-identical through Turtle and API JSON | `tests/export/indexed_connector_ends_test.go:TestIndexedConnectorEndsCarryTheirIndexAsSysxEndElement`, `TestIndexedConnectorEndsRoundTripThroughAPIJSON`, and both element forms in the parity test |
 | The existing end-index contract still holds | `tests/export/indexed_connector_ends_test.go:TestIndexedConnectorEndsCarryTheirIndexAsSysxEndElement`, `TestIndexedConnectorEndsRoundTripThroughAPIJSON` |
 

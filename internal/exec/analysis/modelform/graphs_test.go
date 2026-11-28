@@ -762,3 +762,36 @@ func TestRefuseRDFFormIsTyped(t *testing.T) {
 		t.Errorf("refusal %q does not name the forms that are served", err)
 	}
 }
+
+// An end with no index keeps the name path the form has always carried, the
+// one a send target and a port are written as, however the source spells it.
+func TestGraphsKeepsUnindexedEndsAsNamePaths(t *testing.T) {
+	const fixture = `package plain {
+	action run {
+		part a { port b; }
+		port 'y out';
+		port q;
+		connect 'y out' to q;
+		connect a .
+			b to q;
+	}
+}
+`
+	model, idx := graphsModelOf(t, fixture)
+	g, _ := exportGraphs(t, model, idx, "plain::run")
+	if len(g.Actions) != 1 || g.Actions[0].Error != "" {
+		t.Fatalf("actions %+v, want the subject lowered", g.Actions)
+	}
+	conns := g.Actions[0].Connections
+	if len(conns) != 2 {
+		t.Fatalf("connections = %+v, want the two of the body", conns)
+	}
+	for i, want := range []string{"y out", "a.b"} {
+		if got := conns[i].Ends[0]; got != want {
+			t.Errorf("connection %d end = %q, want the name path %q", i, got, want)
+		}
+		if len(conns[i].Selectors) != 0 {
+			t.Errorf("connection %d selectors = %+v, want none without an index", i, conns[i].Selectors)
+		}
+	}
+}
