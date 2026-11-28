@@ -34,7 +34,7 @@ func scratch(name string) string {
 // bump increments one of the runner's counting files and returns the new value.
 func bump(name string) int {
 	path := scratch(name)
-	data, _ := os.ReadFile(path)
+	data, _ := os.ReadFile(path) // #nosec G304 -- the name is one of the runner's own counters, under its scratch directory
 	n, _ := strconv.Atoi(strings.TrimSpace(string(data)))
 	n++
 	_ = os.WriteFile(path, []byte(strconv.Itoa(n)), 0o600)
