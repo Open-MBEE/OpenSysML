@@ -11,6 +11,7 @@
 ;;; Code:
 
 (require 'ert)
+(require 'ert-x)
 (require 'sysml-lsp)
 (require 'sysml-test)
 
@@ -39,8 +40,93 @@
           (write-region "" nil exe)
           (set-file-modes exe #o755)
           (cl-letf (((symbol-function 'sysml-lsp--project-root) (lambda () root)))
-            (let ((sysml-lsp-server-path nil))
-              (should (equal (sysml-lsp--find-server) exe)))))
+            (let ((sysml-lsp-server-path nil)
+                  (exec-path nil)
+                  (sysml-project-builds (list (cons root t))))
+              (should (equal (sysml-lsp--find-server) exe)))
+            (let ((sysml-lsp-server-path nil)
+                  (exec-path nil)
+                  (sysml-project-builds (list (cons root nil))))
+              (should-not (sysml-lsp--find-server))
+              (should-not (sysml-lsp--find-tool)))))
+      (delete-directory root t))))
+
+(ert-deftest sysml-lsp-says-which-build-it-may-not-start ()
+  ;; lsp-mode reports a client whose server is missing as no server at all.
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (exe (expand-file-name "bin/sysml-lsp" root))
+         (sysml-lsp-server-path nil)
+         (exec-path nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'sysml-lsp--project-root) (lambda () root)))
+          (ert-with-message-capture said
+            (should-not (sysml-lsp--server-found-p))
+            (should (string-empty-p said)))
+          (make-directory (file-name-directory exe))
+          (write-region "" nil exe)
+          (set-file-modes exe #o755)
+          (let ((sysml-project-builds (list (cons root nil))))
+            (ert-with-message-capture said
+              (should-not (sysml-lsp--server-found-p))
+              (should (string-search (file-name-directory exe) said))
+              (should (string-search "not allowed" said))
+              (should (string-search "sysml-project-builds" said))))
+          (let ((sysml-project-builds (list (cons root t))))
+            (ert-with-message-capture said
+              (should (sysml-lsp--server-found-p))
+              (should (string-empty-p said)))))
+      (delete-directory root t))))
+
+(ert-deftest sysml-lsp-starts-a-configured-server-in-a-refused-project ()
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (exe (expand-file-name "bin/sysml-lsp" root))
+         (tool (expand-file-name "bin/sysml" root))
+         (sysml-lsp-server-path exe)
+         (exec-path nil)
+         (noninteractive t))
+    (unwind-protect
+        (cl-letf (((symbol-function 'sysml-lsp--project-root) (lambda () root))
+                  ((symbol-function 'y-or-n-p)
+                   (lambda (&rest _) (ert-fail "asked about the project build"))))
+          (make-directory (file-name-directory exe))
+          (dolist (f (list exe tool))
+            (write-region "" nil f)
+            (set-file-modes f #o755))
+          (dolist (sysml-project-builds (list nil (list (cons root nil))))
+            (ert-with-message-capture said
+              (should (sysml-lsp--server-found-p))
+              (should (equal (sysml-lsp--server-command) (list exe)))
+              (should (equal (sysml-find-tool (sysml-lsp--find-server) root) tool))
+              (should (equal said "")))))
+      (delete-directory root t))))
+
+(ert-deftest sysml-lsp-does-not-restart-a-build-no-longer-allowed ()
+  ;; lsp-mode asks for the command again each time it starts the server.
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (exe (expand-file-name "bin/sysml-lsp" root))
+         (sysml-lsp-server-path nil)
+         (exec-path nil)
+         (sysml-project-builds (list (cons root t)))
+         (connection (lsp--client-new-connection (gethash 'sysml-lsp lsp-clients)))
+         (started nil))
+    (unwind-protect
+        (cl-letf (((symbol-function 'sysml-lsp--project-root) (lambda () root))
+                  ((symbol-function 'make-process)
+                   (lambda (&rest args) (push args started) (error "Started"))))
+          (make-directory (file-name-directory exe))
+          (write-region "" nil exe)
+          (set-file-modes exe #o755)
+          (should (funcall (plist-get connection :test?)))
+          (should-error (funcall (plist-get connection :connect)
+                                 #'ignore #'ignore "sysml-lsp" nil nil))
+          (should (equal (plist-get (car started) :command) (list exe)))
+          (setq started nil
+                sysml-project-builds (list (cons root nil)))
+          (should-not (funcall (plist-get connection :test?)))
+          (should-error (funcall (plist-get connection :connect)
+                                 #'ignore #'ignore "sysml-lsp" nil nil)
+                        :type 'user-error)
+          (should-not started))
       (delete-directory root t))))
 
 (ert-deftest sysml-lsp-falls-back-to-exec-path ()
@@ -143,16 +229,6 @@ serves no `workspace/executeCommand'."
         "{\"title\":\"0 references\",\"command\":\"editor.action.showReferences\",\"arguments\":[\"file:///m.sysml\",{\"line\":0,\"character\":9},[]]}")))
     (should-not shown)))
 
-(ert-deftest sysml-lsp-run-arguments-name-the-check ()
-  (cl-letf (((symbol-function 'sysml-lsp--run-paths) (lambda (_) '("/ws"))))
-    (dolist (case '(("action" . "-action") ("state" . "-state") ("calc" . "-calc")
-                    ("constraint" . "-constraint") ("requirement" . "-requirement")))
-      (should (equal (sysml-lsp--run-arguments
-                      (lsp--read-json (format "{\"uri\":\"file:///ws/m.sysml\",\"element\":\"Demo::X\",\"kind\":\"%s\"}" (car case))))
-                     (list (cdr case) "Demo::X" "/ws"))))
-    (should-not (sysml-lsp--run-arguments
-                 (lsp--read-json "{\"uri\":\"file:///ws/m.sysml\",\"element\":\"Demo::X\",\"kind\":\"part\"}")))))
-
 (ert-deftest sysml-lsp-run-paths-are-every-folder-when-one-holds-the-file ()
   (cl-letf (((symbol-function 'lsp-session) (lambda () (make-lsp-session :folders '("/ws/" "/other")))))
     ;; The server indexes every root together, so a run loads them all.
@@ -174,6 +250,16 @@ serves no `workspace/executeCommand'."
           (let ((sysml-lsp-server-path server))
             (should (equal (sysml-lsp--find-tool) tool))))
       (delete-directory dir t))))
+
+(ert-deftest sysml-lsp-does-not-run-a-lens-naming-nothing ()
+  (let (started)
+    (cl-letf (((symbol-function 'sysml-lsp--find-tool) (lambda () "/bin/sysml"))
+              ((symbol-function 'sysml-lsp--run-paths) (lambda (_) '("/ws")))
+              ((symbol-function 'compilation-start) (lambda (&rest _) (setq started t))))
+      (dolist (json '("{\"command\":\"opensysml.runElement\",\"arguments\":[]}"
+                      "{\"command\":\"opensysml.runElement\",\"arguments\":[{\"uri\":\"file:///ws/m.sysml\",\"element\":\"Demo::X\",\"kind\":\"part\"}]}"))
+        (should-error (sysml-lsp--run-element (lsp--read-json json)) :type 'user-error)))
+    (should-not started)))
 
 (ert-deftest sysml-lsp-runs-a-lens-element ()
   (let (started)
@@ -322,6 +408,38 @@ serves no `workspace/executeCommand'."
             (should (string-match-p "datatype Integer"
                                     (buffer-substring (line-beginning-position) (line-end-position)))))
         (kill-buffer buffer)))))
+
+(ert-deftest sysml-lsp-live-goes-to-a-library-definition ()
+  (sysml-lsp-test--with-session
+      (sysml-test--fixture "package P {\n    private import ScalarValues::*;\n    attribute x : Integer;\n}\n")
+    (goto-char (point-min))
+    (search-forward ": Integer")
+    (backward-char 2)
+    (let* ((item (car (xref-backend-definitions 'xref-lsp (xref-backend-identifier-at-point 'xref-lsp))))
+           (marker (xref-location-marker (xref-item-location item)))
+           (buffer (marker-buffer marker)))
+      (unwind-protect
+          (with-current-buffer buffer
+            (should (sysml-library-uri-p sysml-library-uri))
+            (should-not buffer-file-name)
+            (should buffer-read-only)
+            ;; Only an item with a match length is offered for replacement.
+            (should-not (xref-match-length item))
+            (should (string-match-p "datatype Integer" (xref-item-summary item)))
+            (goto-char marker)
+            (should (string-match-p "datatype Integer"
+                                    (buffer-substring (line-beginning-position) (line-end-position)))))
+        (kill-buffer buffer)))))
+
+(ert-deftest sysml-lsp-live-keeps-file-definitions ()
+  (sysml-lsp-test--with-session
+      (sysml-test--fixture "package P {\n    part def Engine;\n    part e : Engine;\n}\n")
+    (goto-char (point-min))
+    (search-forward ": Engine")
+    (backward-char 2)
+    (let ((location (xref-item-location
+                     (car (xref-backend-definitions 'xref-lsp (xref-backend-identifier-at-point 'xref-lsp))))))
+      (should (= (xref-location-line location) 2)))))
 
 (ert-deftest sysml-lsp-live-change-notification-is-handled ()
   "Editing with no view open must not warn about an unknown notification."
