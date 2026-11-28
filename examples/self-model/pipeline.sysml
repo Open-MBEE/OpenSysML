@@ -319,6 +319,7 @@ package OpenSysMLPipeline {
         part mosa : ConstraintCheck { attribute :>> goType = "MOSAPass"; }
         part npr7123 : ConstraintCheck { attribute :>> goType = "NPR7123Pass"; }
         part nasastd7009 : ConstraintCheck { attribute :>> goType = "NASASTD7009Pass"; }
+        part npr7150 : ConstraintCheck { attribute :>> goType = "NPR7150Pass"; }
         part nestedRedefinitions : ConstraintCheck { attribute :>> goType = "NestedRedefinitionPass"; }
 
         in item typed : TypeTable;
