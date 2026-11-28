@@ -518,10 +518,10 @@ wait
 		cancel()
 		t.Fatalf("bad make pid %q: %v", rawMake, err)
 	}
-	pgid, session, ok := statSession(filepath.Join("/proc", strconv.Itoa(child), "stat"))
-	if !ok || pgid != child || session != leader || pgid == leader {
+	proc, ok := readProcStat(filepath.Join("/proc", strconv.Itoa(child), "stat"))
+	if !ok || proc.pgid != child || proc.session != leader || proc.pgid == leader {
 		cancel()
-		t.Fatalf("child %d: pgid=%d session=%d, make=%d; want its own group in the shard's session", child, pgid, session, leader)
+		t.Fatalf("child %d: pgid=%d session=%d, make=%d; want its own group in the shard's session", child, proc.pgid, proc.session, leader)
 	}
 	cancel()
 	select {
@@ -550,6 +550,64 @@ func requireProcessGone(t *testing.T, pid int) {
 		_ = process.Kill()
 	}
 	t.Errorf("process %d outlived the cancelled shard", pid)
+}
+
+// stubbornShard is a make stand-in with two descendants a polite stop misses:
+// one ignores SIGTERM, the other left for a session of its own.
+const stubbornShard = `#!/usr/bin/env bash
+bash -c 'trap "" TERM; printf "%s\n" $$ > "$GATE_TEST_DIR/deaf"; while :; do sleep 1; done' &
+setsid bash -c 'trap "" TERM; printf "%s\n" $$ > "$GATE_TEST_DIR/away"; while :; do sleep 1; done' &
+wait
+`
+
+// awaitPIDs reads the pids the stand-in's descendants wrote under dir.
+func awaitPIDs(t *testing.T, dir string, names ...string) []int {
+	t.Helper()
+	pids := make([]int, len(names))
+	for i, name := range names {
+		for try := 0; try < 500 && pids[i] == 0; try++ {
+			raw, _ := os.ReadFile(filepath.Join(dir, name))
+			if pid, err := strconv.Atoi(strings.TrimSpace(string(raw))); err == nil {
+				pids[i] = pid
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if pids[i] == 0 {
+			t.Fatalf("the fake shard never started its %s descendant", name)
+		}
+	}
+	return pids
+}
+
+// TestCancellationKillsDescendantsThatIgnoreTheSignal covers the escalation:
+// what is still running when the grace period ends is killed, not left behind.
+func TestCancellationKillsDescendantsThatIgnoreTheSignal(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("the descendant scan needs /proc")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "make"), []byte(stubbornShard), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("GATE_TEST_DIR", dir)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- processExecutor(dir, 0, 0, "")(ctx, []string{"make", "--no-print-directory", "test-quick", "SHARDS=cli"}, io.Discard)
+	}()
+	pids := awaitPIDs(t, dir, "deaf", "away")
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * stopGrace):
+		t.Error("the executor did not return after cancellation")
+	}
+	for _, pid := range pids {
+		requireProcessGone(t, pid)
+	}
 }
 
 func TestListAndSubsetValidation(t *testing.T) {

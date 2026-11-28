@@ -32,6 +32,8 @@ const (
 	logTailEnv      = "OPENSYSML_GATE_LOG_TAIL"
 	defaultLogTail  = 64 << 10
 	skipBanner      = "GATE NOT RUN"
+	// stopGrace is how long a cancelled shard's processes get to exit before they are killed.
+	stopGrace = 2 * time.Second
 	// One package binary at a time keeps Go's package concurrency from
 	// multiplying the shard's CPU allowance.
 	defaultPackageParallel = 1
@@ -640,9 +642,19 @@ func processExecutor(root string, p, procs int, flags string) executor {
 		cmd.Env = childEnv(p, procs, flags)
 		cmd.Stdout, cmd.Stderr = out, out
 		setProcessGroup(cmd)
-		cmd.Cancel = func() error { return killProcessGroup(cmd) }
-		cmd.WaitDelay = 2 * time.Second
-		return cmd.Run()
+		var sessions []int
+		var cancelled time.Time
+		cmd.Cancel = func() (err error) {
+			cancelled = time.Now()
+			sessions, err = terminateShard(cmd)
+			return err
+		}
+		cmd.WaitDelay = stopGrace
+		err := cmd.Run()
+		if !cancelled.IsZero() {
+			err = errors.Join(err, killShardSurvivors(cmd.Process.Pid, sessions, cancelled.Add(stopGrace)))
+		}
+		return err
 	}
 }
 
