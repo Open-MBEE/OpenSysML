@@ -247,8 +247,12 @@ GOMAXPROCS=2 scripts/gate-timing.sh
 ```
 
 The commands it times are
-`/usr/bin/time -f '%e s %M KB' make test-quick SHARDS="grpc rest"` and
-`/usr/bin/time -f '%e s %M KB' go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency 2`.
+`/usr/bin/time -f '%e s %M KB' env GOFLAGS="$GOFLAGS -p=2" make test-quick SHARDS="grpc rest"` and
+`/usr/bin/time -f '%e s %M KB' go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency 2 -p 1`.
+Both arms therefore run two package test binaries at once, the serial one as
+Go's `-p=2` and the runner as two shards of one package each, whatever `-p` or
+`GOMAXPROCS` the caller has set; the script starts from `go env GOFLAGS`, so
+flags saved with `go env -w` apply to both.
 Both use `GOMAXPROCS=2` and the home-filesystem `GOCACHE`, `GOTMPDIR` and
 `TMPDIR`. Both also export `GOFLAGS=-count=1`, which disables Go's successful
 test-result cache: neither arm can warm a cached replay for the other. The
