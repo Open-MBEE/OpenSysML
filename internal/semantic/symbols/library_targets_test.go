@@ -18,6 +18,12 @@ func TestModelChangingWhatALibraryImportReadResolvesItAnew(t *testing.T) {
 		package Awaits { public import Later::*; }
 		package Deep { public import Std::Sub::*; }
 		package Out { public import Later::*; package In { public import Brought::*; } }
+		package Src { package Sub { part def Deep; } }
+		package Hub { package Slot { package Inner { } } }
+		package Feed { private import Hub::*; package Mid { public import Aside::Thing; package Q { private import Src::*; public import Slot::Inner::*; } } }
+		package Veiled { private import Src::*; public import Feed::Mid::Q::*; }
+		package Unveiled { public import Veiled::Sub::*; }
+		package Named { public import Apart::Thing; package In { public import Short::*; } }
 	`
 	cases := []struct {
 		name, user string
@@ -84,6 +90,20 @@ func TestModelChangingWhatALibraryImportReadResolvesItAnew(t *testing.T) {
 			name:    "brings a nested short name a library import read",
 			user:    "package Mine { package <Std> Other { part def FromOther; } }",
 			present: []string{"Reads::FromStd", "Mine::Other::FromOther"},
+		},
+		{
+			// Nothing the library registers or looked up by its qualified name changes:
+			// only a name ending in the segment the named import was asked for arrives.
+			name:    "gives a short name to the element a library import names",
+			user:    "package Apart { package <Short> Thing { part def Through; } }",
+			present: []string{"Named::In::Through"},
+		},
+		{
+			// Feed::Mid::Q reads more than single names, so it is resolved anew and what
+			// it read is not held: only Veiled::Sub, no longer private, tells of the change.
+			name:    "exports through a library import a name another one keeps private",
+			user:    "package Aside { package <Slot> Thing { alias Inner for Src; } }",
+			present: []string{"Unveiled::Deep"},
 		},
 		{
 			name:    "imports privately a name a library import reads",
