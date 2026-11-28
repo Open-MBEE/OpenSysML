@@ -86,10 +86,10 @@
         "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
       }
     ],
-    "recorded": "2026-11-27"
+    "recorded": "2026-11-28"
   },
   "totals": {
-    "files": 940,
+    "files": 941,
     "filesFullyAgreeing": 543,
     "agreement": 1119,
     "severityMismatch": 8,
@@ -17890,27 +17890,6 @@
         {
           "path": "npr7150-demo/npr7150-demo.sysml",
           "agreement": [],
-          ],
-          "pilotOnly": [
-            {
-              "line": 186,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 194,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 202,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            }
-          ]
           "severityMismatch": [],
           "openSysMLOnly": [
             {
@@ -17943,6 +17922,27 @@
               "category": "unmapped",
               "count": 1
             }
+          ],
+          "pilotOnly": [
+            {
+              "line": 186,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 194,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 202,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            }
+          ]
         },
         {
           "path": "qvts/duplicates.sysml",
@@ -17971,9 +17971,9 @@
               "category": "unmapped",
               "count": 1
             }
+          ],
           "severityMismatch": [],
           "openSysMLOnly": [],
-          ],
           "pilotOnly": []
         },
         {
@@ -25287,7 +25287,7 @@
       }
     ],
     "totals": {
-      "files": 940,
+      "files": 941,
       "filesFullyAgreeing": 544,
       "agreement": 1119,
       "severityMismatch": 8,
