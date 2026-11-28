@@ -1,0 +1,1 @@
+- **The analysis model form keeps a connection end with no index as its name path.** `sysml -graphs` wrote every connection end as its source text, so `connect 'y out' to q` gave `'y out'` where the send target and the port in the same output read `y out`, and a chain broken across lines kept its line break. Only an indexed end is written as spelled.

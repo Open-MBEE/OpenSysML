@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 69,
-        "digest": "sha256:0567650102d4fa7e4acdfe89e54ba48d1949eb92717a1806fdda6386a30937c5"
+        "files": 70,
+        "digest": "sha256:1864b107c51890ef24e477fd0df99e99d95aaa7bc96f0a23f44ec437214225b9"
       },
       {
         "name": "probes",
@@ -81,8 +81,8 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 18,
-        "digest": "sha256:8ef6d80c9983abb0af6edc68d26de9a25be15f16561ca3b9e9387ed2b070a7ec"
+        "files": 19,
+        "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
       }
     ],
     "recorded": "2026-11-28"
@@ -171,13 +171,13 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 69,
+      "files": 70,
       "rejected": 0,
-      "elements": 55057,
-      "implied": 31937,
-      "pilotElements": 57546,
+      "elements": 56688,
+      "implied": 32975,
+      "pilotElements": 59184,
       "pilotImplied": 0,
-      "pilotDuplicates": 102097,
+      "pilotDuplicates": 102167,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:3162c24fe65e400f9d2acaf3d4e58755d05c5b9ba6a2f6a602d8fdcd616a216d"
+  "pilotRecords": "sha256:154873f07cad8b789d208835ad4b463359e21ddfcf8169e48b285590918b88b0"
 }
