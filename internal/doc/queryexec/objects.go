@@ -228,12 +228,6 @@ func splitLabel(label string) (before, sep, segment string) {
 	return label[:last], label[last : last+width], label[last+width:]
 }
 
-// objectPropertyValues reads an object row's property and reports the value
-// source from the branch that answered, without probing a feature again.
-func (e *executor) objectPropertyValues(row Value, property string) ([]Value, bool, valueSource, error) {
-	return e.objectPropertyValuesMode(row, property, false)
-}
-
 // objectPropertyValuesMode reads an object row, probing held features instead
 // of materializing them when the read is only collecting operand evidence.
 func (e *executor) objectPropertyValuesMode(row Value, property string, evidence bool) ([]Value, bool, valueSource, error) {
