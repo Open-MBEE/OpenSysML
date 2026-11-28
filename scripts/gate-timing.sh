@@ -74,6 +74,8 @@ export TMPDIR="$base/temp"
 
 # Both arms must execute tests: without this, the first arm caches successful
 # test results and the second replays them, mixing execution with cache hits.
+# Start from the flags Go itself reads, so ones saved with `go env -w` survive.
+GOFLAGS=$(go env GOFLAGS)
 if [[ -n "${GOFLAGS:-}" ]]; then
   export GOFLAGS="$GOFLAGS -count=1"
 else

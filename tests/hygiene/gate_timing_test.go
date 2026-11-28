@@ -111,6 +111,9 @@ func TestGateTimingForcesUncachedRuns(t *testing.T) {
 			t.Errorf("timing script lacks %q", want)
 		}
 	}
+	if saved := strings.Index(source, "GOFLAGS=$(go env GOFLAGS)"); saved < 0 || saved > flags {
+		t.Errorf("GOFLAGS is not read from go env before -count=1 is appended (saved=%d flags=%d)", saved, flags)
+	}
 	doc := readRepoFile(t, "docs/project/test-gate-throughput.md")
 	for _, want := range []string{"GOFLAGS=-count=1", "not cache hits"} {
 		if !strings.Contains(doc, want) {
