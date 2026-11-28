@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -629,6 +630,9 @@ func TestEverySignalStopsTheShards(t *testing.T) {
 	}
 	for _, sig := range []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
 		t.Run(sig.String(), func(t *testing.T) {
+			if signal.Ignored(sig) {
+				t.Skip("this run was started ignoring the signal, and so is its runner")
+			}
 			root := fakeRoot(t, "printf '%s\n' cli\n")
 			bin := t.TempDir()
 			script := "#!/usr/bin/env bash\n[ \"$1\" = stdlib-snapshot ] && exit 0\n" +
@@ -657,6 +661,52 @@ func TestEverySignalStopsTheShards(t *testing.T) {
 			requireProcessGone(t, pids[0])
 		})
 	}
+}
+
+// TestAnIgnoredHangupDoesNotStopTheShards: a run started under nohup must
+// outlive its terminal, so the runner may not start heeding the hangup.
+func TestAnIgnoredHangupDoesNotStopTheShards(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("the descendant scan needs /proc")
+	}
+	root := fakeRoot(t, "printf '%s\\n' cli\n")
+	bin := t.TempDir()
+	script := "#!/usr/bin/env bash\n[ \"$1\" = stdlib-snapshot ] && exit 0\n" +
+		"sleep 60 &\nprintf '%s\\n' $! > \"$GATE_TEST_DIR/child\"\nwait\n"
+	if err := os.WriteFile(filepath.Join(bin, "make"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// #nosec G204 -- the test binary re-runs itself.
+	runner := exec.Command("sh", "-c", `trap "" HUP; exec "$0" -test.run='^TestRunnerAsAProcess$'`, os.Args[0])
+	runner.Env = append(os.Environ(), "GATE_TEST_RUNNER_ROOT="+root, "GATE_TEST_DIR="+root,
+		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err := runner.Start(); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan error, 1)
+	go func() { exited <- runner.Wait() }()
+	t.Cleanup(func() { _ = runner.Process.Kill() })
+	pids := awaitPIDs(t, root, "child")
+	if err := runner.Process.Signal(syscall.SIGHUP); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-exited:
+		t.Error("the runner stopped on a hangup it was started ignoring")
+	case <-time.After(500 * time.Millisecond):
+	}
+	if _, err := os.Stat(filepath.Join("/proc", strconv.Itoa(pids[0]), "stat")); err != nil {
+		t.Error("the shard was stopped by a hangup the runner was started ignoring")
+	}
+	if err := runner.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-exited:
+	case <-time.After(2 * stopGrace):
+		t.Error("the runner did not exit after the termination signal")
+	}
+	requireProcessGone(t, pids[0])
 }
 
 func TestListAndSubsetValidation(t *testing.T) {

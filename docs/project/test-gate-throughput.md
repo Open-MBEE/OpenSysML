@@ -120,7 +120,8 @@ shard's diagnostic. The runner handles `SIGINT`, `SIGTERM`, `SIGHUP` and
 descendant that starts a group of its own, as an analysis engine stand-in does,
 is found through `/proc` and stopped too, and so is one that left for a session
 of its own while its parent was still running. Whatever is still running two
-seconds after the signal is killed. Unit tests cover large-log
+seconds after the signal is killed. A signal the runner was started
+ignoring, as under `nohup`, stays ignored. Unit tests cover large-log
 truncation, verbose streaming, bounded concurrency, the snapshot-once guard,
 descendant cleanup (including an own-group child), skip-banner status and the
 cgroup hierarchy with fixture trees for a limit at the process cgroup and one

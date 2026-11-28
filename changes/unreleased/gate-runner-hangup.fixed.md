@@ -1,1 +1,1 @@
-- **Closing the terminal now stops a gate run.** The gate runner handles `SIGHUP` and `SIGQUIT` the way it handles `SIGINT` and `SIGTERM`; its shards run in sessions of their own, so a hangup used to end the runner and leave every shard running.
+- **Closing the terminal now stops a gate run.** The gate runner handles `SIGHUP` and `SIGQUIT` the way it handles `SIGINT` and `SIGTERM`; its shards run in sessions of their own, so a hangup used to end the runner and leave every shard running. A hangup the runner was started ignoring, as under `nohup`, stays ignored.
