@@ -413,7 +413,7 @@ Definition::ownedItem	pilot-examples	728	101	627	0	697	97	600	0	0
 Definition::ownedItem	pilot-validation	386	17	369	0	360	17	343	0	0
 Definition::ownedItem	spec-examples	226	56	170	0	264	58	206	0	0
 Definition::ownedItem	testdata	129	29	100	0	126	29	97	0	0
-Definition::ownedItem	examples	728	148	579	0	728	148	579	0	0
+Definition::ownedItem	examples	728	148	580	0	728	148	580	0	0
 Definition::ownedItem	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedItem	manual-examples	164	12	152	0	164	12	152	0	0
 Definition::ownedMetadata	training	346	1	345	0	336	1	335	0	0
@@ -429,7 +429,7 @@ Definition::ownedOccurrence	pilot-examples	728	199	529	0	697	192	505	0	0
 Definition::ownedOccurrence	pilot-validation	386	59	327	0	360	58	302	0	0
 Definition::ownedOccurrence	spec-examples	226	144	82	0	264	161	103	0	0
 Definition::ownedOccurrence	testdata	129	38	91	0	126	38	88	0	0
-Definition::ownedOccurrence	examples	728	295	432	0	728	295	432	0	0
+Definition::ownedOccurrence	examples	728	295	433	0	728	295	433	0	0
 Definition::ownedOccurrence	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedOccurrence	manual-examples	164	29	135	0	164	29	135	0	0
 Definition::ownedPart	training	346	31	315	0	336	31	305	0	0
@@ -437,7 +437,7 @@ Definition::ownedPart	pilot-examples	728	65	663	0	697	61	636	0	0
 Definition::ownedPart	pilot-validation	386	16	370	0	360	16	344	0	0
 Definition::ownedPart	spec-examples	226	39	187	0	264	41	223	0	0
 Definition::ownedPart	testdata	129	27	102	0	126	27	99	0	0
-Definition::ownedPart	examples	728	82	645	0	728	82	645	0	0
+Definition::ownedPart	examples	728	82	646	0	728	82	646	0	0
 Definition::ownedPart	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedPart	manual-examples	164	12	152	0	164	12	152	0	0
 Definition::ownedPort	training	346	10	336	0	336	10	326	0	0
