@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 70,
-        "digest": "sha256:b68ca89dc9b3312b5f458a514ea7ca2300eda5a3d1549f8184648d6542847370"
+        "files": 71,
+        "digest": "sha256:c7011f6f1ae912a191933bcd012ee56297e40d5373cc892c123522d72d3bef21"
       },
       {
         "name": "probes",
@@ -81,11 +81,11 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 19,
-        "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
+        "files": 20,
+        "digest": "sha256:92251ec8f428ccb1f0ca4aff2492f50343f407260766b2f23f7f9445aea4b659"
       }
     ],
-    "recorded": "2026-11-27"
+    "recorded": "2026-11-28"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -171,13 +171,13 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 70,
+      "files": 71,
       "rejected": 0,
-      "elements": 56678,
-      "implied": 32969,
-      "pilotElements": 59174,
+      "elements": 58734,
+      "implied": 34229,
+      "pilotElements": 61294,
       "pilotImplied": 0,
-      "pilotDuplicates": 102097,
+      "pilotDuplicates": 102167,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:01308d6a3e65f5e6345efd1ca500fa9bca43ecbcdea72c7e4cd376c452449b6f"
+  "pilotRecords": "sha256:30d80908bb42eac4cc70f3f67746196bdb27719ebc14e205587a94c97bd88898"
 }
