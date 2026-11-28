@@ -114,7 +114,7 @@ AttributeUsage::attributeDefinition	pilot-examples	662	654	2	6	650	650	0	0	0
 AttributeUsage::attributeDefinition	pilot-validation	222	222	0	0	212	212	0	0	0
 AttributeUsage::attributeDefinition	spec-examples	63	52	0	11	65	64	1	0	0
 AttributeUsage::attributeDefinition	testdata	56	54	1	1	56	56	0	0	0
-AttributeUsage::attributeDefinition	examples	1861	1861	0	0	1861	1861	0	0	0
+AttributeUsage::attributeDefinition	examples	1862	1862	0	0	1862	1862	0	0	0
 AttributeUsage::attributeDefinition	manual-examples	143	143	0	0	143	143	0	0	0
 Behavior::parameter	training	85	64	21	0	85	65	20	0	0
 Behavior::parameter	pilot-examples	142	120	22	0	142	120	22	0	0
@@ -2038,7 +2038,7 @@ Usage::nestedAttribute	pilot-validation	2064	29	2035	0	2012	29	1983	0	0
 Usage::nestedAttribute	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::nestedAttribute	spec-examples	1571	13	1558	0	2002	13	1989	0	0
 Usage::nestedAttribute	testdata	358	3	355	0	377	3	374	0	0
-Usage::nestedAttribute	examples	8734	304	8429	0	8737	304	8432	0	0
+Usage::nestedAttribute	examples	8734	305	8429	0	8737	305	8432	0	0
 Usage::nestedAttribute	probes	1	0	1	0	1	0	1	0	0
 Usage::nestedAttribute	manual-examples	789	84	705	0	789	84	705	0	0
 Usage::nestedCalculation	training	1835	6	1829	0	1821	6	1815	0	0
