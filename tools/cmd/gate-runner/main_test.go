@@ -476,7 +476,7 @@ func TestCancellationKillsDescendantsInTheirOwnGroup(t *testing.T) {
 	script := `#!/usr/bin/env bash
 set -m
 printf '%s\n' "$$" > "$GATE_TEST_MAKE_PID"
-bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
+bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"; exit 0" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
 wait
 `
 	if err := os.WriteFile(filepath.Join(dir, "make"), []byte(script), 0o755); err != nil {
@@ -529,13 +529,27 @@ wait
 	case <-time.After(4 * time.Second):
 		t.Fatal("the executor did not return after cancellation")
 	}
+	if _, err := os.Stat(killed); err != nil {
+		t.Errorf("the own-group descendant was not signalled: %v", err)
+	}
+	requireProcessGone(t, child)
+}
+
+// requireProcessGone fails when pid is still running, and stops it so a
+// failing run leaves nothing behind.
+func requireProcessGone(t *testing.T, pid int) {
+	t.Helper()
+	stat := filepath.Join("/proc", strconv.Itoa(pid), "stat")
 	for i := 0; i < 200; i++ {
-		if _, err := os.Stat(killed); err == nil {
+		if _, err := os.Stat(stat); err != nil {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("the own-group descendant was not signalled")
+	if process, err := os.FindProcess(pid); err == nil {
+		_ = process.Kill()
+	}
+	t.Errorf("process %d outlived the cancelled shard", pid)
 }
 
 func TestListAndSubsetValidation(t *testing.T) {
