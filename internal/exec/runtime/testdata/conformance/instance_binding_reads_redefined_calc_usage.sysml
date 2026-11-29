@@ -2,7 +2,8 @@
 // specialization redefines the usage, under the same name or another, at any
 // depth or in a usage body, the inherited binding reads the redefining usage,
 // not a new usage declared under the name the redefinition gave up, and a
-// member the inherited path names is read under the name the redefining usage gives it.
+// member the inherited path names is read under the name the redefining usage gives it,
+// the rest of the path still naming the features it was written for.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -27,6 +28,21 @@ package test {
 		return :>> result = n * 10;
 	}
 
+	part def Reading {
+		attribute level : Integer default = 1;
+	}
+	part def Relabelled :> Reading {
+		attribute corrected :>> level = 2;
+		attribute level : Integer = 3;
+	}
+	part relabelled : Relabelled;
+	calc def Probe {
+		return result : Reading;
+	}
+	calc def RenamedProbe :> Probe {
+		return reading :>> result = relabelled;
+	}
+
 	part def Operator {
 		attribute id : Integer default = 7;
 	}
@@ -38,6 +54,8 @@ package test {
 
 	part def Base {
 		verification check : Check { subject n = 3; }
+		calc probe : Probe;
+		attribute probed : Integer = probe.result.level;
 		attribute gearId : Integer = check.gear.id;
 		calc computation : Label;
 		attribute value : String = computation.result;
@@ -53,6 +71,7 @@ package test {
 		verification :>> check : Check {
 			part cog :>> gear { attribute :>> id = 9; }
 		}
+		calc :>> probe : RenamedProbe;
 		calc concrete :>> computation : Ok;
 	}
 	part def Deeper :> Derived;
