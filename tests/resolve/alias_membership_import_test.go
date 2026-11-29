@@ -1,0 +1,163 @@
+package resolve_test
+
+import (
+	"strings"
+	"testing"
+)
+
+// A membership import of an alias imports the alias membership, whose name then
+// reaches the aliased element's members (KerML 8.2.3.2, 8.2.3.5.2).
+func TestMembershipImportOfAnAlias(t *testing.T) {
+	aliasImportClean(t, "qualified-from-outside", `package R { package X { part def EX; } }
+package P {
+	private alias A for R::X;
+	public import A;
+}
+package Q { part q : P::A::EX; }`)
+	aliasImportClean(t, "import-after-the-use", `package Q { part q : P::A::EX; }
+package R { package X { part def EX; } }
+package P {
+	public import A;
+	private alias A for R::X;
+}`)
+	aliasImportClean(t, "through-a-namespace-import", `package R { package X { part def EX; } }
+package P {
+	private alias A for R::X;
+	public import A;
+}
+package Q {
+	private import P::*;
+	part q : A::EX;
+}`)
+	aliasImportClean(t, "imported-onward", `package R { package X { part def EX; } }
+package P {
+	private alias A for R::X;
+	public import A;
+}
+package P2 { public import P::A; }
+package Q {
+	private import P::A::*;
+	part q : EX;
+	part q2 : P2::A::EX;
+}`)
+	aliasImportClean(t, "alias-chain", `package R { package X { part def EX; } }
+package P {
+	private alias B for R::X;
+	private alias A for B;
+	public import A;
+}
+package Q { part q : P::A::EX; }`)
+	aliasImportClean(t, "through-the-enclosing-package", `package Outer {
+	package R { package X { part def EX; } }
+	package P {
+		private alias A for R::X;
+		public import A;
+	}
+}
+package Q { part q : Outer::P::A::EX; }`)
+	t.Run("kerml", func(t *testing.T) {
+		r, _, _ := resolvedDocNamed(t, "app.kerml", `package R { package X { class EX; } }
+package P {
+	private alias A for R::X;
+	public import A;
+}
+package Q { feature q : P::A::EX; }`)
+		for _, d := range r.Diagnostics {
+			t.Errorf("unexpected diagnostic: %s", d.Message)
+		}
+	})
+}
+
+// The alias may name what a sibling import brings in, wherever that import stands:
+// reading the alias while its own target resolves does not settle it as naming nothing.
+func TestMembershipImportOfAnAliasOfASiblingImport(t *testing.T) {
+	aliasImportClean(t, "namespace-import-first", `package R { package X { part def EX; } }
+package P {
+	private import R::*;
+	private alias A for X;
+	public import A;
+	part p : A::EX;
+}
+package Q { part q : P::A::EX; }`)
+	aliasImportClean(t, "membership-import-first", `package R { package X { part def EX; } }
+package P {
+	private import R::X;
+	private alias A for X;
+	public import A;
+}
+package Q { part q : P::A::EX; }`)
+	aliasImportClean(t, "namespace-import-last", `package R { package X { part def EX; } }
+package P {
+	private alias A for X;
+	public import A;
+	private import R::*;
+}
+package Q { part q : P::A::EX; }`)
+	aliasImportClean(t, "through-a-namespace-import", `package R { package X { part def EX; } }
+package P {
+	private import R::*;
+	private alias A for X;
+	public import A;
+}
+package Q {
+	private import P::*;
+	part q : A::EX;
+}`)
+}
+
+// What the import does not make visible, and what the alias does not name, stay unresolved.
+func TestMembershipImportOfAnAliasKeepsItsLimits(t *testing.T) {
+	unresolved := func(name, src string, want ...string) {
+		t.Run(name, func(t *testing.T) {
+			r, _, _ := resolvedDoc(t, src)
+			got := map[string]bool{}
+			for _, d := range r.Diagnostics {
+				got[d.Message] = true
+			}
+			for _, w := range want {
+				found := false
+				for m := range got {
+					found = found || strings.HasPrefix(m, "unresolved reference: "+w)
+				}
+				if !found {
+					t.Errorf("expected unresolved reference %s, got %v", w, got)
+				}
+			}
+			if len(r.Diagnostics) != len(want) {
+				t.Errorf("expected %d diagnostics, got %v", len(want), got)
+			}
+		})
+	}
+	unresolved("private-import", `package R { package X { part def EX; } }
+package P {
+	private alias A for R::X;
+	private import A;
+}
+package Q { part q : P::A::EX; }`, "P::A::EX")
+	unresolved("target-name-is-not-imported", `package R { package X { part def EX; } }
+package P {
+	private alias A for R::X;
+	public import A;
+}
+package Q { part q : P::X::EX; }`, "P::X::EX")
+	unresolved("missing-member", `package R { package X { part def EX; } }
+package P {
+	private import R::*;
+	private alias A for X;
+	public import A;
+}
+package Q { part q : P::A::Missing; }`, "P::A::Missing")
+	unresolved("alias-naming-nothing", `package R { package X { part def EX; } }
+package P {
+	private import R::*;
+	private alias A for Missing;
+	public import A;
+}
+package Q { part q : P::A::EX; }`, "Missing", "A", "P::A::EX")
+	unresolved("alias-cycle", `package P {
+	private alias A for B;
+	private alias B for A;
+	public import A;
+}
+package Q { part q : P::A::EX; }`, "P::A::EX")
+}

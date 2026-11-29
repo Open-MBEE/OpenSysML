@@ -54,10 +54,12 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	r.resolvingAlias[sym] = true
 	defer delete(r.resolvingAlias, sym)
 
+	r.Enter()
 	target, ok := r.resolveAliasTarget(sym)
-	// A miss while an import's target is read may only mean that import was
-	// suspended: it answers that read, not the alias for good.
-	if ok || len(r.resolvingImports) == 0 {
+	settled := r.Leave()
+	// A miss while an import's target is read, or cut short by a lookup under
+	// way, may only mean that one was suspended: it answers this read only.
+	if ok || (settled && len(r.resolvingImports) == 0) {
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
 	}

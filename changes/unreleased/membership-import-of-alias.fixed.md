@@ -1,0 +1,1 @@
+- A membership import of an alias makes the names under the aliased element resolve through it: with `private alias A for R::X; public import A;` in `P`, `P::A::EX` resolves to `R::X::EX`, also when the alias names what a sibling import brings in (`private import R::*; private alias A for X; public import A;`). It was reported unresolved.
