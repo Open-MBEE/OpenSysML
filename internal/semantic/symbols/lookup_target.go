@@ -371,9 +371,11 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 			if !known {
 				return nil, false, false, false
 			}
+			// An import written under name binds it whatever its target is called: an alias.
+			written := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == name
 			var bears []string
 			for _, target := range targets {
-				if imp.Kind == ast.ImportMembership && idx.bears(target, name) {
+				if imp.Kind == ast.ImportMembership && (written || idx.bears(target, name)) {
 					bears = union(bears, []string{target})
 				}
 				if imp.IsRecursive {

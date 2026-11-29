@@ -175,17 +175,20 @@ func TestWildcardImportBelowMutuallyHidingImports(t *testing.T) {
 func TestWildcardImportBelowAnAlias(t *testing.T) {
 	r := resolveDoc(t, "d.sysml", `
 		package Q { package X { part def B; } }
-		package M { alias X for Q::X; }
+		package M { alias X for Q::X; alias W for Q::X; }
 		package P {
 			package X { part def A; }
+			package W { part def A; }
 			package Declared { private alias X for Q::X; package N { public import X::*; } }
 			package Imported { private import M::X; package N { public import X::*; } }
+			package Renamed { private import M::W; package N { public import W::*; } }
 		}
 	`)
 	assertNoUnresolved(t, r)
+	r.idx.ExpandWildcardImports()
 
 	scope := scopeNamed(t, r, "d.sysml", "P")
-	for _, importer := range []string{"Declared", "Imported"} {
+	for _, importer := range []string{"Declared", "Imported", "Renamed"} {
 		sym, ok := r.ResolveQualified(scope, qn(false, importer, "N", "B"))
 		if !ok {
 			t.Errorf("%s::N::B does not resolve", importer)
@@ -194,6 +197,9 @@ func TestWildcardImportBelowAnAlias(t *testing.T) {
 		}
 		if sym, ok := r.ResolveQualified(scope, qn(false, importer, "N", "A")); ok {
 			t.Errorf("%s::N::A resolves to %s, want it unresolved", importer, r.registeredFQN(sym))
+		}
+		for _, sym := range r.idx.LookupQualified("P::" + importer + "::N::A") {
+			t.Errorf("the index holds %s under P::%s::N::A", symbols.FQNOf(sym), importer)
 		}
 	}
 }
