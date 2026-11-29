@@ -216,6 +216,7 @@ func (s *Service) editModel(cached *CachedModel, edited *CachedDocument) edit.Mo
 		ParseDiags: edited.ParseDiags,
 		SemDiags:   edited.Diagnostics,
 		Analysis:   passes.Options{Conformance: cached.Mode},
+		Text:       cachedSourceText(cached),
 		// The edited notation is analyzed in an index of its own, over the
 		// libraries and every document of the model the edit did not rewrite.
 		NewIndex: func() *symbols.Index {

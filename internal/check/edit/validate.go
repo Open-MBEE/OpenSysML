@@ -118,11 +118,14 @@ func (m Model) validate(edited rewrites) error {
 		rr.before = append(errorsOnly(rr.baseline(rr.editedParse)), rr.before...)
 	}
 	var idx *symbols.Index
+	rewritten := make(map[string]*source.SourceFile, len(rereads))
 	for _, rr := range rereads {
 		idx = m.reindex.analyzedIn(rr.sf, rr.root)
+		rewritten[rr.sf.Name()] = rr.sf
 	}
+	text := source.TextOf(rewritten, m.Text)
 	for _, rr := range rereads {
-		after := errorsOnly(passes.AnalyzeWithOptions(rr.sf.Name(), rr.sf.Kind(), rr.root, rr.editedParse, idx, m.Analysis))
+		after := errorsOnly(passes.AnalyzeWithSource(rr.sf.Name(), rr.sf.Kind(), rr.root, rr.editedParse, idx, m.Analysis, text))
 		if introduced := introduced(rr.before, after); len(introduced) > 0 {
 			return invalidResult(own, rr.sf, introduced, "is not valid")
 		}
@@ -160,7 +163,8 @@ func (m Model) baseline(gate []diag.Diagnostic) []diag.Diagnostic {
 	root := p.ParseFile()
 	idx := m.reindex.analyzedIn(m.Source, root)
 	own := append(errorsOnly(gate), parser.AsDiagnostics(nil, p.Warnings)...)
-	return passes.AnalyzeWithOptions(m.Source.Name(), m.Source.Kind(), root, own, idx, m.Analysis)
+	text := source.TextOf(map[string]*source.SourceFile{m.Source.Name(): m.Source}, m.Text)
+	return passes.AnalyzeWithSource(m.Source.Name(), m.Source.Kind(), root, own, idx, m.Analysis, text)
 }
 
 // errorsOnly keeps the diagnostics that say the model is wrong.
