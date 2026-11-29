@@ -228,9 +228,9 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 				}
 			}
 			// featuringType answers what is derived, a held chain's first link's types among them.
-			var derived []*symbols.Symbol
+			derived := slices.Clone(m.FeaturingTypes(sym))
 			for _, featuring := range m.DerivedFeaturingTypes(sym) {
-				if target := m.featuringElement(featuring); !slices.Contains(derived, target) {
+				if target := m.featuringElement(featuring); target != nil && !slices.Contains(derived, target) {
 					derived = append(derived, target)
 				}
 			}
@@ -275,5 +275,32 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 		if seen[kind] == 0 {
 			t.Errorf("no fixture exercises a %s", kind)
 		}
+	}
+}
+
+// A declared `featured by Base::Anything` stays a featuringType beside another declared type
+// when implied relationships are included, as it is by default.
+func TestIncludedImpliedRelationshipsKeepDeclaredAnythingFeaturing(t *testing.T) {
+	const src = "package P { classifier C; feature f featured by Base::Anything, C; }"
+	names := func(included bool) []string {
+		m, root := buildModelWithLibraryNamedKind(t, "anything.kerml", source.KindKerML, src)
+		if included {
+			m.IncludeImpliedRelationships()
+		}
+		var out []string
+		walkWithHeld(m, root, func(sym *symbols.Symbol) {
+			if sym.Name != "f" {
+				return
+			}
+			featuring, _ := m.ReflectiveElements(sym, "featuringType")
+			for _, t := range featuring {
+				out = append(out, t.Name)
+			}
+		})
+		return out
+	}
+	plain, included := names(false), names(true)
+	if !slices.Equal(plain, []string{"Anything", "C"}) || !slices.Equal(included, plain) {
+		t.Errorf("featuringType: by default %v, with implied relationships %v", plain, included)
 	}
 }

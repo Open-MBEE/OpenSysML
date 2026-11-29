@@ -1823,6 +1823,12 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		if m.includesImplied {
 			// With the implied TypeFeaturings included, the derivation they come from answers,
 			// a chain's first link included; a feature it says nothing of answers as by default.
+			// The derivation holds a declared Base::Anything as no type, so the declared ones come first.
+			for _, declared := range m.FeaturingTypes(sym) {
+				if m.reflectiveMetaclassConforms(declared, "Type") && !containsElement(out, declared) {
+					out = append(out, declared)
+				}
+			}
 			for _, featuring := range m.DerivedFeaturingTypes(sym) {
 				if target := m.featuringElement(featuring); target != nil && !containsElement(out, target) {
 					out = append(out, target)
