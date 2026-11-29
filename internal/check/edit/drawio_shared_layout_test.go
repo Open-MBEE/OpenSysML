@@ -59,7 +59,7 @@ func TestDrawioImportMovesOnlyTheMovedElementOfASharedLayout(t *testing.T) {
 			content := string(res.Content)
 			for _, want := range []string{
 				"metadata Layout about " + c.shared + " { x = 400; y = 300; }",
-				"metadata DiagramLayout::Layout about Plant::pump { x = 440; y = 300; }",
+				"metadata Layout about Plant::pump { x = 440; y = 300; }",
 			} {
 				if !strings.Contains(content, want) {
 					t.Errorf("%q is not written:\n%s", want, content)
@@ -82,5 +82,35 @@ func TestDrawioImportMovesOnlyTheMovedElementOfASharedLayout(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestSetLayoutSplitsASharedLayoutForOneOccurrence places one occurrence of a member a shared
+// Layout names through two owners: the copy keeps what the Layout hides, the rest stay named.
+func TestSetLayoutSplitsASharedLayoutForOneOccurrence(t *testing.T) {
+	const model = `package P {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    part def A { part m; }
+    part def B :> A;
+    view v : GeneralView {
+        expose P::**;
+        metadata Layout about A::m, B::m, A { x = 1; y = 2; showParts = false; }
+    }
+}
+`
+	const shared = "        metadata Layout about A::m, B::m, A { x = 1; y = 2; showParts = false; }\n"
+	for _, c := range []struct{ target, kept, split string }{
+		{"P::A::m", "B::m, A", "A::m"},
+		{"P::B::m", "A::m, A", "B::m"},
+		{"P::A", "A::m, B::m", "A"},
+	} {
+		got := applyLayout(t, model, SetLayout(c.target, "P::v", at(30, 40)))
+		requireReplaced(t, model, shared,
+			"        metadata Layout about "+c.kept+" { x = 1; y = 2; showParts = false; }\n"+
+				"        metadata Layout about "+c.split+" { x = 30; y = 40; showParts = false; }\n", got)
+		got = applyLayout(t, model, SetLayout(c.target, "P::v", nil))
+		requireReplaced(t, model, shared,
+			"        metadata Layout about "+c.kept+" { x = 1; y = 2; showParts = false; }\n", got)
 	}
 }

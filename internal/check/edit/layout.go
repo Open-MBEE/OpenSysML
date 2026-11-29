@@ -68,7 +68,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	case shared != nil:
 		splices = in.dropAboutRefs(site, shared)
 		if bindings != nil {
-			splices = append(splices, in.splitAnnotation(site, shared[0], bindings))
+			splices = append(splices, in.splitAnnotation(site, shared[0], bindings, features))
 		}
 	case bindings == nil:
 		if site == nil {
@@ -756,18 +756,21 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 	return naming
 }
 
-// aboutOwnerIs reports whether the `about` name qn positions member as a member of
-// owner, by the rule MemberLayoutOwner resolves by; any owner does when owner is nil.
+// aboutOwnerIs reports whether the `about` name qn positions member as a member of owner,
+// by the rule MemberLayoutOwner resolves by; of its declaring owner when owner is nil.
 func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member, owner *symbols.Symbol) bool {
 	if owner == nil {
-		return true
+		owner = member.Owner()
 	}
 	named := &semantics.LayoutSite{About: true, Scope: site.Scope}
 	if n := len(qn.Parts); n > 1 {
 		named.Via, _ = r.PartSymbol(qn, n-2)
 	}
 	via := sem.MemberLayoutOwner(named, member)
-	return via != nil && via.Decl == owner.Decl
+	if via == nil || owner == nil {
+		return via == owner
+	}
+	return via.Decl == owner.Decl
 }
 
 // dropAboutRefs removes the names dropped from site's `about` clause, with the
@@ -794,11 +797,23 @@ func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.Qualifie
 	return out
 }
 
-// splitAnnotation states bindings in an annotation of its own about the element
-// site's clause names as name, on the line after site, so it applies where site does.
-func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedName, bindings []MetadataValue) splice {
-	about := string(m.Source.Bytes()[name.Span().Offset:m.tokenSpan(name.Span()).End()])
-	ins := m.memberInsertionAfter(site.Node, "metadata "+site.TypeFQN+" about "+about+" "+writeBindings(bindings))
+// splitAnnotation restates site about the element its clause names as name alone, with
+// bindings written into the copy, on the line after site, so it applies where site does.
+func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedName, bindings []MetadataValue, features []string) splice {
+	content := m.Source.Bytes()
+	node := m.tokenSpan(site.Node.Span())
+	refs := symbols.MetadataAboutRefs(site.Node)
+	clause := source.Span{Offset: refs[0].Span().Offset}
+	clause.Len = m.tokenSpan(refs[len(refs)-1].Span()).End() - clause.Offset
+	edits := append(m.updateAnnotation(site, bindings, features),
+		splice{span: clause, text: string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])})
+	slices.SortStableFunc(edits, func(a, b splice) int { return b.span.Offset - a.span.Offset })
+	text := string(content[node.Offset:node.End()])
+	for _, e := range edits {
+		at := e.span.Offset - node.Offset
+		text = text[:at] + e.text + text[at+e.span.Len:]
+	}
+	ins := m.memberInsertionAfter(site.Node, text)
 	return splice{span: ins.span, text: ins.text}
 }
 
