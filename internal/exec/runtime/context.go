@@ -391,9 +391,9 @@ type Context struct {
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
-	// readingSubsettersFirst holds the subsetters read for a value whose derivation gave
-	// way to them (see materializeDerived), so no derivation nested in that read does again.
-	readingSubsettersFirst map[featureValueRef]bool
+	// readingHoldersOf holds the features whose holders are being read ahead of them
+	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
+	readingHoldersOf map[featureValueRef]bool
 
 	// resolvingNamespaceClasses holds the namespace binding classes being resolved, so
 	// a member read while one is under way resolves as usual rather than recursing.
@@ -485,7 +485,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		collectingSubsets:       make(map[featureValueRef]bool),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
-		readingSubsettersFirst:  make(map[featureValueRef]bool),
+		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
 		resolvingNamespaceClasses: make(map[*namespaceClass]bool),

@@ -23,6 +23,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a subsetter named by a value draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
 	t.Run("a subsetter named by a value stays among its values when another of them is rewritten", testSubsettedValuedBySubsetterMemberRewritten)
 	t.Run("a subsetter draws again once the value naming it turns to a branch that does not", testSubsettedValueTurnsFromSubsetter)
+	t.Run("a subsetter of the value naming it and of another feature is a multiplicity violation in either order", testSubsettedValuedBySubsetterAndAnother)
 }
 
 const subsettedOccurrences = `package P {
@@ -398,5 +399,32 @@ func testSubsettedValueTurnsFromSubsetter(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+const subsettedValuedBySubsetterAndAnother = `package P {
+	part def Node;
+	part def Holder {
+		part x : Node;
+		part pool : Node [*] = selected;
+		part fixed : Node [*] = x;
+		part selected [1] subsets pool, fixed;
+	}
+}`
+
+// testSubsettedValuedBySubsetterAndAnother reads a subsetter of a feature valued by it and of one
+// holding another object: no value is in both, which either first read reports rather than answers.
+func testSubsettedValuedBySubsetterAndAnother(t *testing.T) {
+	for _, first := range []string{"selected", "pool"} {
+		t.Run(first+" first", func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-valued-by-subsetter-and-another>", parseAndBuild(t, subsettedValuedBySubsetterAndAnother))
+			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			if fv, err := inst.GetFeatureValue(ctx, first); !errors.Is(err, ErrMultiplicityViolation) {
+				t.Fatalf("%s = %v, %v; want %v", first, fv, err, ErrMultiplicityViolation)
+			}
+		})
 	}
 }

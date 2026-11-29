@@ -1395,17 +1395,15 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 	}
 	held, err := inst.holdDerived(ctx, fv, name, func() (Value, error) { return ctx.evalFeatureValueDefault(inst, fv, name) })
 	// A subsetter this value reads draws from it: read first, its draw derives this value, each once.
+	// One whose own read is reading this value ahead of it draws next: the cycle is left to that read.
 	var read []featureValueRef
 	for first := (*subsetterFirstError)(nil); errors.As(err, &first) && first.subsetted == fv; {
 		key := featureValueRef{instance: first.holder.ID, feature: first.subsetter}
-		if ctx.readingSubsettersFirst[key] || slices.Contains(read, key) {
+		if ctx.readingHoldersOf[key] || slices.Contains(read, key) {
 			break
 		}
 		read = append(read, key)
-		ctx.readingSubsettersFirst[key] = true
-		_, err = first.holder.GetFeatureValue(ctx, first.subsetter)
-		delete(ctx.readingSubsettersFirst, key)
-		if err != nil {
+		if _, err := first.holder.GetFeatureValue(ctx, first.subsetter); err != nil {
 			return nil, err
 		}
 		if fv.Materialized {

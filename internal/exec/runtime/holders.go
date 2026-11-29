@@ -443,7 +443,7 @@ func (ctx *Context) materializeHolders(inst *Instance, name string) {
 	if fv, ok := inst.FeatureValues[name]; !ok || ctx.holdsData(fv.Feature) {
 		return
 	}
-	path := name
+	path, key := name, featureValueRef{instance: inst.ID, feature: name}
 	for holding := inst; holding != nil; {
 		for _, typ := range holding.types() {
 			for _, holder := range ctx.holdingFeatures(typ, path) {
@@ -451,6 +451,10 @@ func (ctx *Context) materializeHolders(inst *Instance, name string) {
 				if !ok || fv.Materialized ||
 					ctx.derivingFeatureValues[featureValueRef{instance: holding.ID, feature: holder}] {
 					continue
+				}
+				if !ctx.readingHoldersOf[key] {
+					ctx.readingHoldersOf[key] = true
+					defer delete(ctx.readingHoldersOf, key)
 				}
 				_, _ = holding.GetFeatureValue(ctx, holder)
 			}
