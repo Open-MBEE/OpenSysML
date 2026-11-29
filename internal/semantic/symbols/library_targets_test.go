@@ -19,10 +19,10 @@ func TestModelChangingWhatALibraryImportReadResolvesItAnew(t *testing.T) {
 		package Deep { public import Std::Sub::*; }
 		package Out { public import Later::*; package In { public import Brought::*; } }
 		package Src { package Sub { part def Deep; } }
-		package Hub { package Slot { package Inner { } } }
-		package Feed { private import Hub::*; package Mid { public import Aside::Thing; package Q { private import Src::*; public import Slot::Inner::*; } } }
-		package Veiled { private import Src::*; public import Feed::Mid::Q::*; }
-		package Unveiled { public import Veiled::Sub::*; }
+		package Relay { public import Src::*; }
+		package Hub { package Slot { } }
+		package Outer { private import Hub::*; package Veiled { private import Src::*; public import Slot::Deeper::*; public import Model::Gate::*; } }
+		package Unveiled { public import Outer::Veiled::Sub::*; }
 		package Named { public import Apart::Thing; package In { public import Short::*; } }
 	`
 	cases := []struct {
@@ -99,10 +99,10 @@ func TestModelChangingWhatALibraryImportReadResolvesItAnew(t *testing.T) {
 			present: []string{"Named::In::Through"},
 		},
 		{
-			// Feed::Mid::Q reads more than single names, so it is resolved anew and what
-			// it read is not held: only Veiled::Sub, no longer private, tells of the change.
+			// Outer::Veiled reads a namespace's members, so what it read is not held: only
+			// Outer::Veiled::Sub, no longer private, tells Unveiled of the change.
 			name:    "exports through a library import a name another one keeps private",
-			user:    "package Aside { package <Slot> Thing { alias Inner for Src; } }",
+			user:    "package Model { alias Gate for Relay; }",
 			present: []string{"Unveiled::Deep"},
 		},
 		{
