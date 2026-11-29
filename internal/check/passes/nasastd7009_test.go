@@ -250,6 +250,37 @@ func TestNASASTD7009MatrixMissingRequirement(t *testing.T) {
 	}
 }
 
+// A matrix whose table reads its rows below a root is held to the entries below that root:
+// an entry elsewhere in the document is no row of the generated matrix.
+func TestNASASTD7009MatrixCountsOnlyTheEntriesItsRegisterReads(t *testing.T) {
+	src := nasastd7009Model(`
+		private import DocumentQueries::*;
+		part entries {
+			requirement a : MS40 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/intended-use.md"; } }
+		}
+		part elsewhere {
+			requirement b : MS6 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/critical-decisions.md"; } }
+		}
+		part def Matrix :> RequirementsIdentificationMatrix {
+			part rows : Section {
+				part table : Table { calc register : RequirementsIdentificationRegister { in :>> root = entries; } }
+			}
+		}
+		part matrix : Matrix;`)
+	w8dWantLines(t, src, CodeNASASTD7009MatrixMissingReq, 16)
+	for _, d := range w8dDiags(t, src) {
+		if d.Code != CodeNASASTD7009MatrixMissingReq {
+			continue
+		}
+		if !strings.Contains(d.Message, "42 of the 43 requirements of NASA-STD-7009B: [M&S 6],") {
+			t.Errorf("finding credits an entry outside the register's root: %s", d.Message)
+		}
+		if strings.Contains(d.Message, "[M&S 40]") {
+			t.Errorf("finding names a requirement with an entry below the register's root: %s", d.Message)
+		}
+	}
+}
+
 // A model that never uses the library, and a workspace package that merely reuses its
 // name, get no finding.
 func TestNASASTD7009SilentWithoutTheLibrary(t *testing.T) {

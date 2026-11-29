@@ -96,7 +96,7 @@ to an element of the kind the Standard speaks about:
 | `nasastd7009-warning-missing-impact` | a `ResultsWarning` states a non-empty `impact` | [M&S 32] |
 | `nasastd7009-criticality-rating-differs-from-matrix` | a `@CriticalityAssessment` whose `rating` is not the cell of Figure 1 states its `method` | §4.1.1.2, Appendix D |
 | `nasastd7009-requirement-entry-incomplete` | an `@Applicability` marked not applicable states its `comments`; one marked applicable on a requirement states its `recordLocation` | Appendix A.1, §4.3.8.8 |
-| `nasastd7009-matrix-missing-requirement` | the document holding a `RequirementsIdentificationMatrix` usage has an `@Applicability`-annotated usage of every requirement definition; one finding per matrix, naming the missing ids | Table 1 |
+| `nasastd7009-matrix-missing-requirement` | a `RequirementsIdentificationMatrix` usage has an `@Applicability`-annotated usage of every requirement definition below the `root` its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows; one finding per matrix, naming the missing ids | Table 1 |
 
 Classification follows the typing or the keyword, so `item a : MSCapabilityAssessment`,
 `#capabilityAssessment item a` and a usage of a project's own definition specialising it are all

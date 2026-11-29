@@ -2019,7 +2019,7 @@ A transition's `accept when <name>` or `when <name>` trigger names something no 
 | [`mosa-proprietary-no-rationale`](#mosa-proprietary-no-rationale) | warning | an element marked `@Proprietary` with no rationale |
 | [`nasastd7009-assessment-missing-factor`](#nasastd7009-assessment-missing-factor) | warning | an M&S capability or results assessment recording no level for one of its factors |
 | [`nasastd7009-criticality-rating-differs-from-matrix`](#nasastd7009-criticality-rating-differs-from-matrix) | warning | a criticality rating that differs from Figure 1 with no method recorded |
-| [`nasastd7009-matrix-missing-requirement`](#nasastd7009-matrix-missing-requirement) | warning | a Requirements Identification Matrix whose document has no entry for a requirement |
+| [`nasastd7009-matrix-missing-requirement`](#nasastd7009-matrix-missing-requirement) | warning | a Requirements Identification Matrix with no entry for a requirement |
 | [`nasastd7009-report-missing-content`](#nasastd7009-report-missing-content) | warning | a report of M&S results omitting something section 4.3.8 has it include |
 | [`nasastd7009-report-missing-warning`](#nasastd7009-report-missing-warning) | warning | a report of M&S results with a factor assessed below its threshold and no warning of it |
 | [`nasastd7009-requirement-entry-incomplete`](#nasastd7009-requirement-entry-incomplete) | warning | a matrix entry not applicable with no comments, or applicable with no record location |
@@ -2162,9 +2162,9 @@ Specification: NASASTD7009 extension library (NASA-STD-7009B)
 
 #### `nasastd7009-matrix-missing-requirement`
 
-**warning** · Method rules · a Requirements Identification Matrix whose document has no entry for a requirement
+**warning** · Method rules · a Requirements Identification Matrix with no entry for a requirement
 
-Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects its document to hold an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements`. Add the missing entries, marking each applicable or not.
+Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` below the `root` its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows. Add the missing entries below that root, marking each applicable or not.
 
 Specification: NASASTD7009 extension library (NASA-STD-7009B)
 

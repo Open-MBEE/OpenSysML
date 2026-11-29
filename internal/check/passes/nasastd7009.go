@@ -2,6 +2,7 @@ package passes
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
@@ -72,6 +73,7 @@ const (
 	nasastd7009MSRequirement              = "NASASTD7009::MSRequirement"
 	nasastd7009MSRequirements             = "NASASTD7009::MSRequirements"
 	nasastd7009IdentificationMatrix       = "NASASTD7009::RequirementsIdentificationMatrix"
+	nasastd7009IdentificationRegister     = "NASASTD7009::RequirementsIdentificationRegister"
 )
 
 // nasastd7009Assessment is one of the two Appendix E assessments: its record, the
@@ -108,7 +110,7 @@ func newNASASTD7009Audit(ctx *Context) *nasastd7009Audit {
 		nasastd7009CapabilityFactorAssessment, nasastd7009ResultsFactorAssessment, nasastd7009CapabilityAssessment,
 		nasastd7009ResultsAssessment, nasastd7009ResultsWarning, nasastd7009WarningOccurrence, nasastd7009ResultsReport,
 		nasastd7009UncertaintyEstimateKind, nasastd7009Applicability, nasastd7009Applicable, nasastd7009MSRequirement,
-		nasastd7009MSRequirements, nasastd7009IdentificationMatrix)
+		nasastd7009MSRequirements, nasastd7009IdentificationMatrix, nasastd7009IdentificationRegister)
 	if base == nil {
 		return nil
 	}
@@ -431,23 +433,30 @@ func (a *nasastd7009Audit) loadRequirements() {
 	})
 }
 
-// checkMatrix expects the document holding a Requirements Identification Matrix to state
-// an entry for every requirement of the Standard (Appendix A, Table 1).
-func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, root *symbols.Scope) {
+// checkMatrix expects a Requirements Identification Matrix to have an entry for every
+// requirement of the Standard (Appendix A, Table 1): below the roots its register rows read,
+// or anywhere in the document when its rows come from no RequirementsIdentificationRegister.
+func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols.Scope) {
 	a.loadRequirements()
+	roots := a.registerRoots(matrix)
+	if len(roots) == 0 {
+		roots = []*symbols.Scope{document}
+	}
 	covered := map[*symbols.Symbol]bool{}
-	kit.WalkSymbols(a.ctx, root, func(sym *symbols.Symbol) {
-		if !sym.IsFeature() || !a.hasApplicability(sym) {
-			return
-		}
-		for _, t := range a.model.FeatureTypeSet(sym) {
-			for _, req := range a.requirements {
-				if t == req || a.model.Conforms(t, req) {
-					covered[req] = true
+	for _, root := range roots {
+		kit.WalkSymbols(a.ctx, root, func(sym *symbols.Symbol) {
+			if !sym.IsFeature() || !a.hasApplicability(sym) {
+				return
+			}
+			for _, t := range a.model.FeatureTypeSet(sym) {
+				for _, req := range a.requirements {
+					if t == req || a.model.Conforms(t, req) {
+						covered[req] = true
+					}
 				}
 			}
-		}
-	})
+		})
+	}
 	var missing []string
 	for _, req := range a.requirements {
 		if covered[req] {
@@ -465,6 +474,28 @@ func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, root *symbols.Sco
 	a.report(matrix, CodeNASASTD7009MatrixMissingReq, fmt.Sprintf(
 		"This Requirements Identification Matrix has no entry for %d of the %d requirements of NASA-STD-7009B: %s. Table 1 lists every requirement, so add an `@Applicability` usage of each from `NASASTD7009::MSRequirements`.",
 		len(missing), len(a.requirements), strings.Join(missing, ", ")))
+}
+
+// registerRoots returns the scopes of the elements the matrix's
+// RequirementsIdentificationRegister rows bind `root` to.
+func (a *nasastd7009Audit) registerRoots(matrix *symbols.Symbol) []*symbols.Scope {
+	var roots []*symbols.Scope
+	for _, register := range a.nested(matrix) {
+		if !a.isA(register, nasastd7009IdentificationRegister) {
+			continue
+		}
+		for _, parameter := range a.features(register) {
+			usage, _ := parameter.Decl.(*ast.Usage)
+			if usage == nil || usage.Value == nil || a.model.EffectiveNameOf(parameter) != "root" {
+				continue
+			}
+			target, _ := a.ctx.Resolver().ResolveTarget(parameter.OwnerScope, usage.Value)
+			if target != nil && target.Scope != nil && !slices.Contains(roots, target.Scope) {
+				roots = append(roots, target.Scope)
+			}
+		}
+	}
+	return roots
 }
 
 // hasApplicability reports whether sym carries an @Applicability annotation.
