@@ -409,6 +409,14 @@ func (e *Evaluator) structureMetadataConforms(metadata Element, target ElementKe
 
 // structureConformsTo reports whether element is target or specializes it, directly or not.
 func (e *Evaluator) structureConformsTo(element Element, target ElementKey, visited map[ElementKey]bool) (bool, bool) {
+	return e.structureConformsThrough(element, target, visited, e.structureOwnedSupertypes)
+}
+
+// structureConformsThrough is structureConformsTo over the supertypes the caller reads
+// for a type in the structure.
+func (e *Evaluator) structureConformsThrough(
+	element Element, target ElementKey, visited map[ElementKey]bool, supertypes func(Element) ([]Element, bool),
+) (bool, bool) {
 	key := e.structureFeatureKey(element)
 	if key == target {
 		return true, true
@@ -430,12 +438,12 @@ func (e *Evaluator) structureConformsTo(element Element, target ElementKey, visi
 		}
 		return false, true
 	}
-	bases, ok := e.structureOwnedSupertypes(element)
+	bases, ok := supertypes(element)
 	if !ok {
 		return false, false
 	}
 	for _, base := range bases {
-		conforms, ok := e.structureConformsTo(base, target, visited)
+		conforms, ok := e.structureConformsThrough(base, target, visited, supertypes)
 		if !ok || conforms {
 			return conforms, ok
 		}

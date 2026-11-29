@@ -29,6 +29,16 @@ const semanticMetadataBaseModel = `package Probe {
 		:>> baseType = if annotatedElement istype SysML::Systems::PartDefinition ?
 			Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
 	}
+	metadata def Narrowed :> SemanticMetadata {
+		:>> annotatedElement : SysML::Systems::PartDefinition, SysML::Systems::PartUsage;
+		:>> baseType = if annotatedElement istype SysML::Systems::PartDefinition ?
+			Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
+	}
+	metadata def Looped :> SemanticMetadata {
+		@LoopedSub;
+		:>> baseType = Base meta SysML::Systems::PartDefinition;
+	}
+	metadata def LoopedSub :> Looped;
 	metadata def Unrelated;
 	alias MarkerAlias for Marker;
 	part def Explicit :> Base;
@@ -41,6 +51,10 @@ const semanticMetadataBaseModel = `package Probe {
 	part subsetting { @UsageMarker; }
 	part def EitherDefinition { @Either; }
 	part eitherUsage { @Either; }
+	part def NarrowedDefinition { @Narrowed; }
+	part narrowedUsage { @Narrowed; }
+	part def ByLooped { @Looped; }
+	part def ByLoopedSub { @LoopedSub; }
 	part def SubOfMarked :> Marked;
 	part typedByMarked : Marked;
 	part usageOfDefinition { @Marker; }
@@ -85,6 +99,10 @@ func TestGRPCElementPropertiesInheritThroughSemanticMetadataBaseType(t *testing.
 		{"Probe::subsetting", []string{viaUsage, other}},
 		{"Probe::EitherDefinition", []string{child}},
 		{"Probe::eitherUsage", []string{viaUsage, other}},
+		{"Probe::NarrowedDefinition", []string{child}},
+		{"Probe::narrowedUsage", []string{viaUsage, other}},
+		{"Probe::ByLooped", []string{child}},
+		{"Probe::ByLoopedSub", []string{child}},
 		{"Probe::SubOfMarked", []string{child}},
 		{"Probe::typedByMarked", []string{child}},
 		{"Probe::usageOfDefinition", nil},
@@ -108,5 +126,65 @@ func TestGRPCElementPropertiesInheritThroughSemanticMetadataBaseType(t *testing.
 	}
 	if owned := elementPropertyIDs(t, srv, parsed.ModelHash, "Probe::Marked", "ownedSpecialization"); len(owned) != 0 {
 		t.Errorf("Marked.ownedSpecialization = %v, want none for the implied general", owned)
+	}
+}
+
+// Semantic metadata that annotates its own definition, alone or through a second one,
+// ends: GetElementProperties answers what the symbol's inherited members do.
+func TestGRPCElementPropertiesEndOnSemanticMetadataAnnotatingItself(t *testing.T) {
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: `package Cycle {
+	private import Metaobjects::SemanticMetadata;
+	#Self metadata def Self :> SemanticMetadata {
+		:>> baseType = Self meta SysML::Systems::MetadataDefinition;
+	}
+	#Second metadata def First :> SemanticMetadata {
+		:>> baseType = Second meta SysML::Systems::MetadataDefinition;
+	}
+	#First metadata def Second :> SemanticMetadata {
+		:>> baseType = First meta SysML::Systems::MetadataDefinition;
+	}
+	part def ByFirst { @First; }
+	part def BySelf { @Self; }
+	#First part usage;
+}`}, Language: "sysml"})
+	if err != nil || parsed.GetError() != "" {
+		t.Fatalf("ParseFile: %v %s", err, parsed.GetError())
+	}
+	named := func(ids []string) []string {
+		var kept []string
+		for _, id := range ids {
+			if strings.HasPrefix(id, "Cycle::") && !strings.Contains(id, "@") {
+				kept = append(kept, id)
+			}
+		}
+		return kept
+	}
+	for _, tc := range []struct {
+		id               string
+		owned, inherited []string
+	}{
+		{"Cycle::Self", []string{"Cycle::Self::baseType"}, nil},
+		{"Cycle::First", []string{"Cycle::First::baseType"}, nil},
+		{"Cycle::Second", []string{"Cycle::Second::baseType"}, nil},
+		{"Cycle::usage", nil, nil},
+		{"Cycle::ByFirst", nil, []string{"Cycle::Second::baseType"}},
+		{"Cycle::BySelf", nil, []string{"Cycle::Self::baseType"}},
+	} {
+		for property, want := range map[string][]string{"inheritedFeature": tc.inherited, "feature": slices.Concat(tc.owned, tc.inherited)} {
+			got := named(elementPropertyIDs(t, srv, parsed.ModelHash, tc.id, property))
+			if again := named(elementPropertyIDs(t, srv, parsed.ModelHash, tc.id, property)); !slices.Equal(got, again) {
+				t.Errorf("%s.%s = %v, then %v", tc.id, property, got, again)
+			}
+			if !slices.Equal(got, want) {
+				t.Errorf("%s.%s = %v, want %v", tc.id, property, got, want)
+			}
+		}
+		if got, want := named(memberIDs(t, srv, parsed.ModelHash, tc.id)), slices.Concat(tc.owned, tc.inherited); !slices.Equal(got, want) {
+			t.Errorf("%s symbol members = %v, want %v", tc.id, got, want)
+		}
 	}
 }

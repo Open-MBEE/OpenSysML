@@ -1,7 +1,9 @@
 package export
 
 import (
+	"bytes"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -173,9 +175,23 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 		metadata def UsageMarker :> Metaobjects::SemanticMetadata {
 			:>> baseType = baseUsage meta SysML::Systems::PartUsage;
 		}
+		metadata def Narrowed :> Metaobjects::SemanticMetadata {
+			:>> annotatedElement : SysML::Systems::PartDefinition, SysML::Systems::PartUsage;
+			:>> baseType = if annotatedElement istype SysML::Systems::PartDefinition ?
+				Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
+		}
+		metadata def Looped :> Metaobjects::SemanticMetadata {
+			@LoopedSub;
+			:>> baseType = Base meta SysML::Systems::PartDefinition;
+		}
+		metadata def LoopedSub :> Looped;
 		part def Explicit :> Base;
 		part def Marked { @Marker; }
 		#Sub part def Prefixed;
+		part def NarrowedDefinition { @Narrowed; }
+		part narrowedUsage { @Narrowed; }
+		part def ByLooped { @Looped; }
+		part def ByLoopedSub { @LoopedSub; }
 		part def FromUsage { @UsageMarker; }
 		part subsetting { @UsageMarker; }
 		part explicitUsage :> baseUsage;
@@ -189,7 +205,9 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 	elements := booleansElements(t, document)
 	for annotated, declared := range map[string]string{
 		"Probe__Marked": "Probe__Explicit", "Probe__Prefixed": "Probe__Explicit", "Probe__FromUsage": "Probe__Explicit",
-		"Probe__subsetting": "Probe__explicitUsage",
+		"Probe__subsetting":         "Probe__explicitUsage",
+		"Probe__NarrowedDefinition": "Probe__Explicit", "Probe__narrowedUsage": "Probe__explicitUsage",
+		"Probe__ByLooped": "Probe__Explicit", "Probe__ByLoopedSub": "Probe__Explicit",
 	} {
 		for _, property := range []string{"inheritedFeature", "feature", "inheritedMembership"} {
 			got, want := referenceIDs(t, elements[annotated], property), referenceIDs(t, elements[declared], property)
@@ -218,5 +236,62 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 	}
 	if missing, added := tripleDiff(graph, back); len(missing)+len(added) > 0 {
 		t.Errorf("the graph changed through the element form:\nmissing: %v\nadded: %v", missing, added)
+	}
+}
+
+// Semantic metadata that annotates its own definition, alone or through a second one,
+// ends: a definition inherits nothing through the cycle, and what it annotates inherits
+// through the baseType as it does without one (SysML v2 7.27.3).
+func TestAPIJSONSemanticMetadataAnnotatingItselfEnds(t *testing.T) {
+	const src = `package Cycle {
+		private import Metaobjects::SemanticMetadata;
+		#Self metadata def Self :> SemanticMetadata {
+			:>> baseType = Self meta SysML::Systems::MetadataDefinition;
+		}
+		#Second metadata def First :> SemanticMetadata {
+			:>> baseType = Second meta SysML::Systems::MetadataDefinition;
+		}
+		#First metadata def Second :> SemanticMetadata {
+			:>> baseType = First meta SysML::Systems::MetadataDefinition;
+		}
+		part def ByFirst { @First; }
+		part def BySelf { @Self; }
+		#First part usage;
+	}`
+	graph := duplicateGraph(t, src, IDQualifiedName)
+	if !bytes.Equal(rdf.WriteTurtle(graph), rdf.WriteTurtle(duplicateGraph(t, src, IDQualifiedName))) {
+		t.Error("two Turtle exports of the model differ")
+	}
+	var elements map[string]map[string]any
+	for _, options := range []APIJSONOptions{{}, {InheritedMembers: true}} {
+		document, err := WriteAPIJSONWithOptions(graph, options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := WriteAPIJSONWithOptions(duplicateGraph(t, src, IDQualifiedName), options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(document, again) {
+			t.Errorf("two element-form exports of the model differ (inherited members %t)", options.InheritedMembers)
+		}
+		elements = booleansElements(t, document)
+	}
+	own := func(id string) []string {
+		var kept []string
+		for _, inherited := range referenceIDs(t, elements[id], "inheritedFeature") {
+			if strings.HasPrefix(inherited, "Cycle__") {
+				kept = append(kept, inherited)
+			}
+		}
+		return kept
+	}
+	for id, want := range map[string][]string{
+		"Cycle__Self": nil, "Cycle__First": nil, "Cycle__Second": nil, "Cycle__usage": nil,
+		"Cycle__ByFirst": {"Cycle__Second__baseType"}, "Cycle__BySelf": {"Cycle__Self__baseType"},
+	} {
+		if got := own(id); !slices.Equal(got, want) {
+			t.Errorf("%s inherits %v of the model's features, want %v", id, got, want)
+		}
 	}
 }
