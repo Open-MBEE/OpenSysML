@@ -112,6 +112,13 @@ func besideImportModels(yield func(key, lib, src, ns string, want map[string]str
 			`, imported, visibility), "Far", want)
 		}
 	}
+	// A quoted name is one name whatever it spells: `'pkg::T'` is not the T its importer owns.
+	yield("own member beside an import of a quoted name ending in it", "", `
+		package Lib { part def <Spare> 'pkg::T'; }
+		package Rec { public import Lib::*; part def T; }
+		package Far { public import Rec::*; }
+		package S { }
+	`, "Far", map[string]string{"Spare": "Lib::pkg::T"})
 }
 
 // A reader of the index alone reads each name below a namespace as name lookup
@@ -154,7 +161,7 @@ func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 			}
 		}
 	})
-	if models != 85 {
-		t.Errorf("%d models, want 85", models)
+	if models != 86 {
+		t.Errorf("%d models, want 86", models)
 	}
 }

@@ -2902,7 +2902,7 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 		owned = make(map[string]bool, owns)
 		for i, child := range children {
 			if declared[i] {
-				owned[LastSegment(child.Name)] = true
+				owned[memberName(child)] = true
 				if child.HasShortName() {
 					owned[child.ShortName] = true
 				}
@@ -2916,11 +2916,20 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 			if all || VisibleOutside(child.Visibility) {
 				out = append(out, child)
 			}
-		case !owned[LastSegment(child.Name)] && !(child.HasShortName() && owned[child.ShortName]):
+		case !owned[memberName(child)] && !(child.HasShortName() && owned[child.ShortName]):
 			out = append(out, child)
 		}
 	}
 	return out
+}
+
+// memberName is the name sym is a member under. A symbol of a document bears it whole, a
+// quoted name with `::` in it too; one restored without its scope may bear a qualified name.
+func memberName(sym *Symbol) string {
+	if sym.OwnerScope != nil {
+		return sym.Name
+	}
+	return LastSegment(sym.Name)
 }
 
 // DeclaredIn reports whether the namespace registered under prefix declares
