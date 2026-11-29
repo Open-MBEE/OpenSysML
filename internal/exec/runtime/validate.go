@@ -120,6 +120,8 @@ type validatedObject struct {
 	inst     *Instance
 	path     []string
 	holdings []holding
+	// holdersRead records that the holders of a root above the walk were looked up.
+	holdersRead bool
 }
 
 // holding is one feature an object was read through, by name and declaration,
@@ -652,8 +654,10 @@ func (ctx *Context) reachedBy(obj *validatedObject, path []string, root *symbols
 	if len(path) == 0 {
 		return ctx.occursAs(obj, root)
 	}
-	if len(obj.holdings) == 0 {
-		obj.holdings = ctx.holdersOf(obj.inst)
+	// A validated root is held from above the walk, whatever references reached it within.
+	if len(obj.path) == 0 && !obj.holdersRead {
+		obj.holdings = append(obj.holdings, ctx.holdersOf(obj.inst)...)
+		obj.holdersRead = true
 	}
 	last := path[len(path)-1]
 	for _, h := range obj.holdings {
