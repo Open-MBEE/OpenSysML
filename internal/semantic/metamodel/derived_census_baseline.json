@@ -61,7 +61,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 70,
-        "digest": "sha256:2015d80c373be97ddbcba0042393424968c00ec0d2e1a7aff1f4de90de35c3b4"
+        "digest": "sha256:b68ca89dc9b3312b5f458a514ea7ca2300eda5a3d1549f8184648d6542847370"
       },
       {
         "name": "probes",
@@ -173,11 +173,11 @@
       "dir": "examples",
       "files": 70,
       "rejected": 0,
-      "elements": 56748,
-      "implied": 33012,
-      "pilotElements": 59244,
+      "elements": 56678,
+      "implied": 32969,
+      "pilotElements": 59174,
       "pilotImplied": 0,
-      "pilotDuplicates": 102497,
+      "pilotDuplicates": 102097,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:e0ddc585173a0387bb8049ef3581cb923b616ff79d4e826853bd92dc8b1fe0ee"
+  "pilotRecords": "sha256:cb24d1521f05ea7ed8aceecd5a3d614a564aae16b4024ebc536d1d348860876f"
 }
