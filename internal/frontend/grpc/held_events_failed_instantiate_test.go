@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -61,7 +62,7 @@ func heldLamps(t *testing.T, events int) (*Service, string, string) {
 // An Instantiate refused at the held-objects bound leaves the event history as it
 // was, though the rack started lamps enough to push every record past the bound.
 func TestInstantiateRefusedAtTheBoundLeavesTheEventHistory(t *testing.T) {
-	t.Setenv(HeldObjectsEnvVar, "12")
+	t.Setenv(HeldObjectsEnvVar, "26")
 	srv, hash, history := heldLamps(t, 2)
 	_, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Lamps::rack"})
 	if connect.CodeOf(err) != connect.CodeResourceExhausted {
@@ -105,5 +106,106 @@ func TestCancelledInstantiateLeavesTheEventHistory(t *testing.T) {
 			t.Fatalf("%v: the rack that was made left no records of its own:\n%s", cause, made)
 		}
 		history = made
+	}
+}
+
+// heldCallModel is a server whose machine leaves idle for busy on a Ping, running
+// effect on the way, and a client that sends the Ping as it starts.
+func heldCallModel(effect string) string {
+	return `package Net {
+	item def Ping;
+	state def Serve {
+		attribute n : ScalarValues::Integer := 0;
+		entry; then idle;
+		state idle;
+		state busy;
+		transition first idle
+			accept Ping
+			do action { ` + effect + ` }
+			then busy;
+	}
+	part def Server { exhibit state sm : Serve; }
+	part server : Server;
+	state def Call {
+		entry; then calling;
+		state calling { entry send new Ping() to server; }
+	}
+	part def Client { exhibit state cm : Call; }
+	part client : Client;
+}`
+}
+
+// endlessEffect is a transition effect no bound lets finish: it runs until the
+// held-objects bound refuses it or its caller is gone.
+const endlessEffect = `first start; then while n >= 0 { assign n := n + 1; } done;`
+
+// heldServer holds a server of heldCallModel and answers its history.
+func heldServer(t *testing.T, effect string) (*Service, string, string) {
+	t.Helper()
+	srv := mustNewService(t, 8)
+	t.Cleanup(srv.Close)
+	hash := mustParse(t, srv, heldCallModel(effect))
+	holdObject(t, srv, hash, "Net::server")
+	history := heldHistory(srv, hash)
+	if !strings.HasSuffix(history, "enter: idle") {
+		t.Fatalf("the server did not start in idle:\n%s", history)
+	}
+	return srv, hash, history
+}
+
+// An Instantiate refused while an older object is between two states puts the
+// object back in the state it had left, with no record of the transition begun.
+func TestInstantiateRefusedMidTransitionRestoresTheOlderObject(t *testing.T) {
+	t.Setenv(HeldObjectsEnvVar, "200")
+	srv, hash, history := heldServer(t, endlessEffect)
+	_, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Net::client"})
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("a client whose call never ends: code = %v, want RESOURCE_EXHAUSTED: %v", connect.CodeOf(err), err)
+	}
+	if after := heldHistory(srv, hash); after != history {
+		t.Errorf("history after the refused client:\n%s\nbefore it:\n%s", after, history)
+	}
+}
+
+// An Instantiate whose caller leaves while an older object is between two states
+// restores the object too, so a later client still finds it in idle.
+func TestInstantiateStoppedMidTransitionRestoresTheOlderObject(t *testing.T) {
+	srv, hash, history := heldServer(t, endlessEffect)
+	for _, patience := range []time.Duration{time.Millisecond, 5 * time.Millisecond, 25 * time.Millisecond} {
+		ctx, cancel := context.WithTimeout(context.Background(), patience)
+		_, err := srv.Instantiate(ctx, &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Net::client"})
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("a caller gone after %v: %v, want its deadline", patience, err)
+		}
+		if after := heldHistory(srv, hash); after != history {
+			t.Fatalf("history after a caller gone after %v:\n%s\nbefore the call:\n%s", patience, after, history)
+		}
+	}
+}
+
+// An Instantiate cancelled once an older object has answered it undoes the
+// answer: the object is where it was, and the next client's Ping is its first.
+func TestCancelledInstantiateUndoesWhatOlderObjectsDid(t *testing.T) {
+	srv, hash, history := heldServer(t, "first start; then done;")
+	stopped := 0
+	for live := 0; ; live++ {
+		if live > 10_000 {
+			t.Fatalf("Instantiate still stops after %d looks", live)
+		}
+		_, err := srv.Instantiate(cancelAfter(live, context.Canceled), &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Net::client"})
+		if err == nil {
+			break
+		}
+		stopped++
+		if after := heldHistory(srv, hash); after != history {
+			t.Fatalf("after %d looks, history:\n%s\nbefore the call:\n%s", live, after, history)
+		}
+	}
+	if stopped < 3 {
+		t.Fatalf("Instantiate stopped %d calls, want one at each look", stopped)
+	}
+	if made := heldHistory(srv, hash); strings.Count(made, "enter: busy") != 1 {
+		t.Errorf("the client that was made did not move the server to busy once:\n%s", made)
 	}
 }

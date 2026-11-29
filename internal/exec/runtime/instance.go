@@ -220,33 +220,26 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
+// the context to its snapshot, undoing what older objects did and the trace recorded.
+func (ctx *Context) InstantiateWhole(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
+	before, err := ctx.Snapshot()
+	if err != nil {
+		return nil, err
+	}
+	defer before.Release()
+	inst, err := ctx.InstantiateRead(sym, read)
+	if err != nil {
+		before.Restore()
+		return nil, err
+	}
+	return inst, nil
+}
+
 // InstantiateRead is Instantiate with read run over the new object before it is
 // returned, as one creation: a read that fails abandons the object with all it
 // materialized, so a context under a bound is left as it was.
 func (ctx *Context) InstantiateRead(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
-	hold := ctx.holdTrace()
-	inst, err := ctx.instantiateRead(sym, read)
-	if err != nil {
-		ctx.trace.withdraw(hold, func(obj *Instance) bool { return ctx.instances[obj.ID] != obj })
-		return nil, err
-	}
-	ctx.trace.endHold(hold)
-	return inst, nil
-}
-
-// holdTrace opens a creation in the trace, for a failure to withdraw the records
-// of the objects it abandons; nil when nothing is traced.
-func (ctx *Context) holdTrace() *traceHold {
-	if ctx.trace == nil {
-		return nil
-	}
-	first := ctx.ids.next
-	return ctx.trace.beginHold(func(obj *Instance) bool { return obj.ID < first })
-}
-
-// instantiateRead is InstantiateRead but for the event history, which keeps the
-// records of the objects a failure abandons until InstantiateRead withdraws them.
-func (ctx *Context) instantiateRead(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
 	mark, attached := len(ctx.created), len(ctx.objectBehaviors)
 	inst, err := ctx.materialize(sym, 0, nil, "")
 	if err != nil {

@@ -42,6 +42,20 @@ type executorCaptures struct {
 	states    []stateCapture
 	runStates []runStateCapture
 	behaviors []behaviorCapture
+	// seen is what was captured, so a population is captured in time linear in its size.
+	seen map[any]bool
+}
+
+// first reports whether key (an executor, run state or behavior) is yet to be captured, noting it.
+func (s *executorCaptures) first(key any) bool {
+	if s.seen[key] {
+		return false
+	}
+	if s.seen == nil {
+		s.seen = map[any]bool{}
+	}
+	s.seen[key] = true
+	return true
 }
 
 type behaviorCapture struct {
@@ -179,9 +193,9 @@ func (ctx *Context) snapshotWith(actions []*ActionExecutor, states []*StateExecu
 	}
 	for _, behavior := range ctx.objectBehaviors {
 		switch {
-		case behavior.State != nil && !slices.Contains(states, behavior.State):
+		case behavior.State != nil:
 			states = append(states, behavior.State)
-		case behavior.Action != nil && !slices.Contains(actions, behavior.Action):
+		case behavior.Action != nil:
 			actions = append(actions, behavior.Action)
 		}
 	}
@@ -233,7 +247,7 @@ func (s *Snapshot) Restore() {
 // captureAction captures an action executor once, with the executors the work of
 // its paused bodies performs.
 func (s *executorCaptures) captureAction(e *ActionExecutor) {
-	if slices.ContainsFunc(s.actions, func(c actionCapture) bool { return c.exec == e }) {
+	if !s.first(e) {
 		return
 	}
 	at := len(s.actions)
@@ -247,7 +261,7 @@ func (s *executorCaptures) captureAction(e *ActionExecutor) {
 
 // captureState captures a state executor once, with the do behaviors it has paused.
 func (s *executorCaptures) captureState(e *StateExecutor) {
-	if slices.ContainsFunc(s.states, func(c stateCapture) bool { return c.exec == e }) {
+	if !s.first(e) {
 		return
 	}
 	at := len(s.states)
@@ -260,7 +274,7 @@ func (s *executorCaptures) captureState(e *StateExecutor) {
 }
 
 func (s *executorCaptures) captureBehavior(behavior *ObjectBehavior) {
-	if slices.ContainsFunc(s.behaviors, func(c behaviorCapture) bool { return c.behavior == behavior }) {
+	if !s.first(behavior) {
 		return
 	}
 	s.behaviors = append(s.behaviors, behaviorCapture{
@@ -487,7 +501,7 @@ func (c runCapture) restore(ctx *Context) {
 
 // captureRunState captures a run's state once, however many executors share it.
 func (s *executorCaptures) captureRunState(state *runState) {
-	if state == nil || slices.ContainsFunc(s.runStates, func(c runStateCapture) bool { return c.state == state }) {
+	if state == nil || !s.first(state) {
 		return
 	}
 	s.runStates = append(s.runStates, runStateCapture{

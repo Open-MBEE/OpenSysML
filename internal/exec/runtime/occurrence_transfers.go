@@ -232,17 +232,24 @@ func (ctx *Context) forgetRecordsNaming(abandoned map[int64]bool) {
 		}
 		return id
 	}
-	kept := ctx.transfers[:0]
-	for _, record := range ctx.transfers {
-		if abandoned[record.id] {
-			continue
+	names := func(id int64) bool { return abandoned[id] }
+	if slices.ContainsFunc(ctx.transfers, func(r transferRecord) bool {
+		return abandoned[r.id] || slices.ContainsFunc(r.sources, names) || slices.ContainsFunc(r.targets, names)
+	}) {
+		// Built apart and journaled: the undos of the records made since index the slice as it was.
+		before := ctx.transfers
+		ctx.noteProbeUndo(func() { ctx.transfers = before })
+		ctx.transfers = make([]transferRecord, 0, len(before))
+		for _, record := range before {
+			if abandoned[record.id] {
+				continue
+			}
+			record.source, record.target = drop(record.source), drop(record.target)
+			record.sources = slices.DeleteFunc(slices.Clone(record.sources), names)
+			record.targets = slices.DeleteFunc(slices.Clone(record.targets), names)
+			ctx.transfers = append(ctx.transfers, record)
 		}
-		record.source, record.target = drop(record.source), drop(record.target)
-		record.sources = slices.DeleteFunc(record.sources, func(id int64) bool { return abandoned[id] })
-		record.targets = slices.DeleteFunc(record.targets, func(id int64) bool { return abandoned[id] })
-		kept = append(kept, record)
 	}
-	ctx.transfers = kept
 	for i := range ctx.messages {
 		ctx.messages[i].Transfer = drop(ctx.messages[i].Transfer)
 	}
