@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -189,5 +190,45 @@ func TestDrawioInlineImportRewritesWhatTheOuterViewDrawsAmongNestedNodes(t *test
 				t.Errorf("no %q, the outer view's annotation being the one to rewrite:\n%s", c.want, content)
 			}
 		})
+	}
+}
+
+// TestDrawioInlineImportPinsADroppedNestedNodeInline moves a node of a nested view in a file that
+// dropped its child: the child is pinned as the nested view drew it, not through the outer view's Layout.
+func TestDrawioInlineImportPinsADroppedNestedNodeInline(t *testing.T) {
+	const outer = "\t\tmetadata Layout about Plant::pump::rotor { x = 400; y = 300; }\n"
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Plant {
+		part pump { part rotor; }
+	}
+	view v : GeneralView {
+		view n : GeneralView {
+			expose Plant::**;
+		}
+` + outer + `	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+	rotor := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump::rotor" })
+	if pump == nil || rotor == nil {
+		t.Fatal("the export draws no pump or no rotor")
+	}
+	dropped := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(rotor.ID) + `".*?</object>\s*`)
+	if !dropped.MatchString(document) {
+		t.Fatalf("no cell %s to drop", rotor.ID)
+	}
+	edited := drawioMutate(t, dropped.ReplaceAllString(document, ""), pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply %+v: %v", imp.Edits, err)
+	}
+	content := string(res.Content)
+	if !strings.Contains(content, outer) || !strings.Contains(content, "part rotor {\n\t\t\t@DiagramLayout::Layout") {
+		t.Errorf("the rotor was not pinned inline, the outer view's Layout left as written:\n%s", content)
 	}
 }
