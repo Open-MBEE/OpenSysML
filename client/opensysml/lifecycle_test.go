@@ -102,6 +102,36 @@ func TestAContextDoneMidParseStopsTheEngine(t *testing.T) {
 	}
 }
 
+// A query takes a look before its candidates, its plan and its rows, beyond the boundary's two.
+func TestAContextDoneMidQueryStopsTheEngine(t *testing.T) {
+	client := newClient(t)
+	model := parseVehicle(t, client)
+	for _, c := range []struct {
+		cause error
+		code  opensysml.Code
+	}{{context.Canceled, opensysml.CodeCanceled}, {context.DeadlineExceeded, opensysml.CodeDeadlineExceeded}} {
+		for live := int64(0); ; live++ {
+			ctx := &doneAfter{Context: context.Background(), live: live, err: c.cause}
+			elements, err := client.Query(ctx, model, opensysml.Query{Select: []string{"name"}})
+			if ctx.looks.Load() <= live {
+				if err != nil {
+					t.Fatalf("a query whose context stayed live failed: %v", err)
+				}
+				if live <= 2 {
+					t.Errorf("%v: the query took %d looks at its context, want more than the boundary's two", c.cause, live)
+				}
+				break
+			}
+			if !errors.Is(err, c.code) {
+				t.Fatalf("%v at look %d: err = %v, want %v", c.cause, live+1, err, c.code)
+			}
+			if elements != nil {
+				t.Fatalf("%v at look %d: elements came back with the error", c.cause, live+1)
+			}
+		}
+	}
+}
+
 func TestAnExpiredDeadlineIsDeadlineExceeded(t *testing.T) {
 	bothImplementations(t, func(t *testing.T, client opensysml.Client) {
 		model := parseVehicle(t, client)

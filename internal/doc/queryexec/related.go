@@ -92,6 +92,9 @@ func (e *executor) evaluateRelated(expression queryplan.Expression) (sequence, e
 	}
 	seeds := make([]*symbols.Symbol, len(source.values))
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seeds[i], _ = value.Element()
 	}
 	var result sequence
@@ -164,8 +167,8 @@ func (e *executor) traverseRelated(
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return err
 			}
 			seen[key] = struct{}{}
 			if !visit(neighbor) {

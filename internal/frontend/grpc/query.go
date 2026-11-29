@@ -125,6 +125,9 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	// The held objects are locked first, as every request that looks a symbol up under them does.
 	held := s.objects(cached)
 	defer held.lock(ctx)()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	sc := cached.SymbolContext()
 	defer sc.Lock()()
 	qctx := held.queryContext()
@@ -161,7 +164,10 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	}
 	bindings := queryexec.Bindings{}
 	if !plan.Objects {
-		candidates, err := eval.candidates(cached, parsed.Scope)
+		candidates, err := eval.candidates(ctx, cached, parsed.Scope)
+		if gone := callerGone(ctx, err); gone != nil {
+			return nil, gone
+		}
 		if err != nil {
 			return nil, queryStatus(err)
 		}
@@ -171,7 +177,10 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 		}
 		bindings[querytranslate.SourceParameter] = values
 	}
-	result, err := queryexec.Execute(plan.Program, qctx, bindings, queryexec.Options{})
+	result, err := queryexec.Execute(plan.Program, qctx, bindings, queryexec.Options{Context: ctx})
+	if gone := callerGone(ctx, err); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		status := held.queryExecStatus(err)
 		if req.AsView {
@@ -179,9 +188,17 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 		}
 		return nil, status
 	}
-	response := &pb.QueryResponse{Elements: eval.resultElements(qctx, result)}
+	elements, err := eval.resultElements(ctx, qctx, result)
+	if err != nil {
+		return nil, err
+	}
+	response := &pb.QueryResponse{Elements: elements}
 	if req.AsView {
 		response.ResultView, _ = spec.Write(qctx, result, nil)
+	}
+	// A caller gone during the writing gets no answer.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	return response, nil
 }
@@ -192,11 +209,15 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 // selected property as text — an empty string included, an expression element
 // as written — omitting the properties the row has no value of and an element
 // this service has no identity for.
-func (e *queryEval) resultElements(qctx queryexec.Context, result *queryexec.RowSet) []*pb.QueryResultElement {
+func (e *queryEval) resultElements(ctx context.Context, qctx queryexec.Context, result *queryexec.RowSet) ([]*pb.QueryResultElement, error) {
 	rows := result.Rows()
 	columns := result.Columns()
 	out := make([]*pb.QueryResultElement, 0, len(rows))
+	pace := pacedContext{ctx: ctx}
 	for _, row := range rows {
+		if err := pace.step(); err != nil {
+			return nil, err
+		}
 		value := row.Element()
 		element := &pb.QueryResultElement{Properties: make(map[string]string, len(columns))}
 		if decl := value.Declaration(); decl != nil {
@@ -220,7 +241,7 @@ func (e *queryEval) resultElements(qctx queryexec.Context, result *queryexec.Row
 		}
 		out = append(out, element)
 	}
-	return out
+	return out, nil
 }
 
 // apiQuery reads the standard's Query message into the translator's form,
@@ -423,11 +444,16 @@ type queryEval struct {
 // candidates returns the elements a query considers, in declaration order: every
 // loaded document of the model when the scope is empty, else each scoped element
 // and everything nested inside it.
-func (e *queryEval) candidates(cached *CachedModel, scope []string) ([]*symbols.Symbol, error) {
+func (e *queryEval) candidates(ctx context.Context, cached *CachedModel, scope []string) ([]*symbols.Symbol, error) {
+	pace := &pacedContext{ctx: ctx}
 	if len(scope) == 0 {
 		var out []*symbols.Symbol
 		for _, root := range cached.DocumentRoots() {
-			out = append(out, e.collect(root)...)
+			collected, err := e.collect(pace, root)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, collected...)
 		}
 		return out, nil
 	}
@@ -454,7 +480,11 @@ func (e *queryEval) candidates(cached *CachedModel, scope []string) ([]*symbols.
 			}
 			seen[root] = true
 			out = append(out, root)
-			for _, nested := range e.nested(root) {
+			nested, err := e.nested(pace, root)
+			if err != nil {
+				return nil, err
+			}
+			for _, nested := range nested {
 				if !seen[nested] {
 					seen[nested] = true
 					out = append(out, nested)
@@ -494,23 +524,26 @@ func (m *CachedModel) queryTable(qctx queryexec.Context) *querytranslate.Table {
 
 // nested returns every element declared inside an element, in declaration
 // order. It is what a scope entry expands to.
-func (e *queryEval) nested(sym *symbols.Symbol) []*symbols.Symbol {
-	w := &elementWalk{eval: e, seen: map[*symbols.Symbol]bool{sym: true}, walked: map[*symbols.Scope]bool{}}
+func (e *queryEval) nested(pace *pacedContext, sym *symbols.Symbol) ([]*symbols.Symbol, error) {
+	w := &elementWalk{eval: e, pace: pace, seen: map[*symbols.Symbol]bool{sym: true}, walked: map[*symbols.Scope]bool{}}
 	w.members(sym)
-	return w.out
+	return w.out, w.err
 }
 
 // collect returns every element declared in a scope tree, in declaration order,
 // parents before the elements they own.
-func (e *queryEval) collect(scope *symbols.Scope) []*symbols.Symbol {
-	w := &elementWalk{eval: e, seen: map[*symbols.Symbol]bool{}, walked: map[*symbols.Scope]bool{}}
+func (e *queryEval) collect(pace *pacedContext, scope *symbols.Scope) ([]*symbols.Symbol, error) {
+	w := &elementWalk{eval: e, pace: pace, seen: map[*symbols.Symbol]bool{}, walked: map[*symbols.Scope]bool{}}
 	w.scope(scope)
-	return w.out
+	return w.out, w.err
 }
 
-// elementWalk enumerates elements over the scope tree, without duplicates.
+// elementWalk enumerates elements over the scope tree, without duplicates,
+// until its context is done: err is then the context's error.
 type elementWalk struct {
 	eval   *queryEval
+	pace   *pacedContext
+	err    error
 	out    []*symbols.Symbol
 	seen   map[*symbols.Symbol]bool
 	walked map[*symbols.Scope]bool
@@ -519,7 +552,7 @@ type elementWalk struct {
 // scope walks a scope's members. A scope no symbol owns — a loop body, a body
 // expression's parameters — is walked through, since it still declares elements.
 func (w *elementWalk) scope(s *symbols.Scope) {
-	if s == nil || w.walked[s] {
+	if s == nil || w.walked[s] || w.err != nil {
 		return
 	}
 	w.walked[s] = true
@@ -535,7 +568,10 @@ func (w *elementWalk) scope(s *symbols.Scope) {
 // identity is walked through but not reported: the standard identifies an
 // element by `@id`, and it has none to be told apart or named by.
 func (w *elementWalk) visit(sym *symbols.Symbol) {
-	if w.seen[sym] {
+	if w.seen[sym] || w.err != nil {
+		return
+	}
+	if w.err = w.pace.step(); w.err != nil {
 		return
 	}
 	w.seen[sym] = true
