@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -151,6 +152,57 @@ func TestIndexReaderAsksNameLookupForANameAnotherImportAlsoRegisters(t *testing.
 			if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
 				t.Errorf("%s: a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", imports, held, member, want)
 			}
+		}
+	}
+}
+
+// The index registers nothing a recursive or a named import brings, in the namespace
+// stating it or in one importing that namespace's members, so a reader of the index
+// alone is answered by name lookup there: it finds what such an import brings, and
+// not a name another import brings a different element under.
+func TestIndexReaderAsksNameLookupBelowAnImportOfARecursiveImporter(t *testing.T) {
+	m, root := buildModel(t, `
+		package X { part def Top; part def Twice; package Inner { part def Nested; } }
+		package A { part def Twice; part def Only; }
+		package M { public import X::**; }
+		package Hidden { private import X::**; }
+		package App { public import M::*; public import A::*; }
+		package Far { public import App::*; }
+		package Past { public import Hidden::*; }
+		package Named { public import M::Nested; }
+		package Beside { public import M::Nested; public import A::*; }
+		package B { part def Only; }
+		package Pair { public import B::Only; public import A::*; }
+		package S { }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	from := sym(t, root, "S").Scope
+	for fqn, want := range map[string]bool{
+		"M::Nested":   true,
+		"App::Top":    true,
+		"App::Nested": true,
+		"App::Only":   true,
+		"App::Twice":  false,
+		"Far::Nested": true,
+		"Far::Twice":  false,
+		"Past::Top":   false,
+		// A named import, which the index does not follow either.
+		"Named::Nested":  true,
+		"Beside::Nested": true,
+		"Beside::Only":   true,
+		"Pair::Only":     false,
+		"Pair::Twice":    true,
+	} {
+		name := &ast.QualifiedName{}
+		for part := range strings.SplitSeq(fqn, "::") {
+			name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+		}
+		if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
+			t.Errorf("%s resolves = %v, want %v", fqn, ok, want)
+		}
+		if held := len(idx.LookupQualified(fqn)); (held == 1) != want {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want found = %v", held, fqn, want)
 		}
 	}
 }

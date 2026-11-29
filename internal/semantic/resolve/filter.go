@@ -283,17 +283,15 @@ func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*s
 }
 
 // namesLeftToLookup lists the names below ns only name lookup reads: those the index
-// holds candidates for, and those of what a recursive import of ns brings, none of
-// which the index registers.
+// holds candidates for, and where a recursive import reaches ns, of which the index
+// registers nothing, those of what the imports of ns bring.
 func (r *Resolver) namesLeftToLookup(ns *symbols.Symbol) []string {
-	names := r.idx.NamesLeftToLookup(r.idx.GetFQN(ns))
-	if ns.Scope == nil {
+	fqn := r.idx.GetFQN(ns)
+	names := r.idx.NamesLeftToLookup(fqn)
+	if ns.Scope == nil || !r.idx.ReachesRecursiveImport(fqn) {
 		return names
 	}
 	for _, imp := range ns.Scope.Imports() {
-		if !imp.IsRecursive {
-			continue
-		}
 		r.aside(func() {
 			for _, sym := range r.importedMembersInto(ns.Scope, ns.Scope, imp, false) {
 				if name := localNameOf(sym); name != "" && !slices.Contains(names, name) {

@@ -2477,7 +2477,7 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	if read, ok := idx.pastFilterByNameLookup(fqn, syms); ok {
 		return read
 	}
-	if read, ok := idx.belowRecursiveImportByNameLookup(fqn); ok {
+	if read, ok := idx.pastUnfollowedImportByNameLookup(fqn); ok {
 		return read
 	}
 	return syms
@@ -2958,7 +2958,7 @@ type memberCache struct {
 	byName     map[directChildrenKey]map[string][]*Symbol
 	shortNamed map[string]bool
 	namedBoth  map[[2]string]bool
-	// candidates is nil until a reader of the index alone misses a name.
+	// candidates is nil until a reader of the index alone asks for a name.
 	candidates *candidateNames
 	// lookup is nil until such a reader asks for a name the candidates hold.
 	lookup *sharedNameLookup
