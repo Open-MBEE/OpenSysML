@@ -288,7 +288,7 @@ func TestIndexReaderKeepsWhatNameLookupReadsUntilTheIndexChanges(t *testing.T) {
 			return lookup(ns, name)
 		}
 	})
-	defer symbols.RegisterNameLookup(over)
+	t.Cleanup(func() { symbols.RegisterNameLookup(over) })
 	for range 3 {
 		if held := idx.LookupQualified("Rec::Deep"); len(held) != 1 || idx.GetFQN(held[0]) != "Lib::Inner::Deep" {
 			t.Fatalf("a reader of the index alone finds %d elements under Rec::Deep, want Lib::Inner::Deep", len(held))
