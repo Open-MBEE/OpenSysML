@@ -78,10 +78,8 @@ func ToObjectConnections(decl ast.Node, scope *symbols.Scope) []Connection {
 	return lowerConnections(members, OwnerObject, scope)
 }
 
-// ToNamespaceConnections lowers the connectors a package or namespace declares at
-// its own level (`interface wire connect a.p to b.q;`). They join ports of the
-// objects the namespace's usages stand for, which no object owns: a `send … via p`
-// of one of those objects routes through them as through the connections of a type.
+// ToNamespaceConnections lowers the connectors a package or namespace declares at its own level,
+// which join ports of the objects its usages stand for, as a type's join those of its parts.
 func ToNamespaceConnections(decl ast.Node, scope *symbols.Scope) []Connection {
 	switch n := decl.(type) {
 	case *ast.Package:

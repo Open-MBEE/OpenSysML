@@ -34,9 +34,8 @@ const namespaceConnectionHead = `
 		}
 `
 
-// TestRuntimeRobustnessSendViaNamespaceConnection: a `send … via p` of a part declared in a
-// package routes over the connections that package declares at its own level, as it routes
-// over those a type declares; with none, the send stays unroutable.
+// A `send … via p` of a part declared in a package routes over the connections that package
+// declares at its own level, as over those a type declares; with none it stays unroutable.
 func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 	t.Run("a_package_level_interface_delivers_the_send", func(t *testing.T) {
 		src := namespaceConnectionHead + `
@@ -70,9 +69,8 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 	})
 }
 
-// TestRuntimeRobustnessSendViaNamespaceVariantConnection: of the connections a package-level
-// `variation interface` offers, only the selected variant's routes a send (SysML v2 §7.20), as
-// for the connections a type declares; with no selection none does.
+// Of the connections a package-level `variation interface` offers, only the selected variant's
+// routes a send (SysML v2 §7.20), as for those a type declares; with no selection none does.
 func TestRuntimeRobustnessSendViaNamespaceVariantConnection(t *testing.T) {
 	src := namespaceConnectionHead + `
 	part other {
