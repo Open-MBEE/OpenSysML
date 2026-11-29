@@ -1,0 +1,21 @@
+{
+  "type": "instance",
+  "instantiate": "test::direct",
+  "libraries": true,
+  "slots": {
+    "cx": {"type": "Integer", "value": 5},
+    "cr": {"type": "Integer", "value": 5},
+    "dx": {"type": "Integer", "value": 6},
+    "dr": {"type": "Integer", "value": 6},
+    "call": {"type": "Integer", "value": 5},
+    "nx": {"type": "Integer", "value": 5},
+    "ncall": {"type": "Integer", "value": 5},
+    "second": {"type": "Integer", "value": 17},
+    "secondArguments": {"type": "Integer", "value": 34},
+    "supplied": {"type": "Integer", "value": 9},
+    "deeper": {"type": "Integer", "value": 5},
+    "mixed": {"type": "Integer", "value": 37},
+    "positional": {"type": "Integer", "value": 3},
+    "er": {"type": "Integer", "value": 47}
+  }
+}

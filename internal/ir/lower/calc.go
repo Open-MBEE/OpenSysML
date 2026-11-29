@@ -452,15 +452,19 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			if !ok {
 				continue
 			}
-			name, _ := ast.EffectiveName(usage)
-			if name == "" {
-				continue
-			}
 			actor := usage.Kind == ast.UsageActor
 			if !actor && usage.Direction != ast.DirIn && usage.Direction != ast.DirInOut {
 				continue
 			}
 			sym := memberSymbol(declScope(link), usage)
+			name, _ := ast.EffectiveName(usage)
+			if name == "" {
+				// An unnamed input answers to the name of the parameter its position redefines.
+				name = env.Semantics.EffectiveNameOf(sym)
+			}
+			if name == "" {
+				continue
+			}
 			param := program.CalcParam{
 				Name: name, Default: trees.intern(usage.Value, link), Owner: link,
 				Sym: sym, IsActor: actor,
