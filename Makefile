@@ -239,11 +239,15 @@ build-sysml-wasm: stdlib-snapshot ## Build bin/sysml-wasm natively (opt-in; not 
 	$(GO_BUILD) -o $(BIN_DIR)/sysml-wasm ./cmd/sysml-wasm
 	@echo "✓ Built $(BIN_DIR)/sysml-wasm ($(VERSION))"
 
+# The browser REPL builds compile the module's own packages without inlining (-l): the page downloads
+# the module once, and inlined copies are about 15% of its gzipped size for about 13% of its speed.
+REPL_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
+
 build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-wasm.wasm,sysml-prod.wasm.gz,wasm_exec.js}
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
 	gzip -9nf $(WASM_DIR)/release/sysml-prod.wasm
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/release/wasm_exec.js
 	@echo "✓ Built $(WASM_DIR)/release/sysml-wasm.wasm, sysml-prod.wasm.gz and wasm_exec.js ($(VERSION))"
@@ -988,7 +992,7 @@ docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets i
 	@mkdir -p docs/assets
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
 	gzip -9nf docs/assets/sysml-wasm.wasm
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re -o docs/assets/sysml-repl.wasm ./cmd/sysml
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
 	gzip -9nf docs/assets/sysml-repl.wasm
 	@mkdir -p docs/assets/repl-examples
 	@cp examples/runtime-showcase/*.sysml docs/assets/repl-examples/
