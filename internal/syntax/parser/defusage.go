@@ -5070,8 +5070,13 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			p.parsePayloadFlags(payloadUsage)
 			p.parsePayloadSpecializations(payloadUsage, &seen)
 			p.parseUsageValue(payloadUsage)
-			if len(payloadUsage.Relationships) == 0 && payloadUsage.Value == nil && len(p.Diagnostics) == reported {
-				p.error(p.peek().Span, "expected what the payload is after its name: a typing (`of p : T`), a subsetting or redefinition (`of p :>> payload`) or a value (SysML.xtext Payload)")
+			if len(payloadUsage.Relationships) == 0 && len(p.Diagnostics) == reported {
+				if payloadUsage.Value == nil {
+					p.error(p.peek().Span, "expected what the payload is after its name: a typing (`of p : T`), a subsetting or redefinition (`of p :>> payload`) or a value (SysML.xtext Payload)")
+				} else if payloadUsage.Multiplicity != nil || payloadUsage.IsOrdered || payloadUsage.IsNonunique {
+					// The multiplicity part belongs to the specialization part, which a payload stating only a value has not.
+					p.error(payloadUsage.ValueOperatorSpan, "a payload states a multiplicity, `ordered` or `nonunique` with a specialization: write its typing, subsetting or redefinition (`of p [1] : T = v`) or leave them out (SysML.xtext Payload, PayloadFeatureSpecializationPart)")
+				}
 			}
 
 			// The declaration is a member like any other, so it carries its own
