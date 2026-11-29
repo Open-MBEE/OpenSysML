@@ -630,3 +630,23 @@ func TestCompletionOffersWhatAnImportBelowAFilteredNameBrings(t *testing.T) {
 		t.Error("completion offered 'Rejected', a member of the namespace K's filter rejects")
 	}
 }
+
+// The index registers nothing a recursive import brings, so completion asks name
+// lookup for the names of what such an import brings: it offers a member nested
+// below the imported namespace, and not a name two imports bring different
+// elements under.
+func TestCompletionOffersWhatARecursiveImportBrings(t *testing.T) {
+	src := "package A { part def Twice; part def Only; }\n" +
+		"package X { part def Twice; package Inner { part def Nested; } }\n" +
+		"package App { public import A::*; public import X::**; }\n" +
+		"package P {\n\tpart p : App::\n}\n"
+	items := completionAt(t, src, "part p : App::")
+	for _, name := range []string{"Only", "Inner", "Nested"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q, which App's imports bring; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["Twice"]; ok {
+		t.Error("completion offered 'Twice', which A and X each declare")
+	}
+}

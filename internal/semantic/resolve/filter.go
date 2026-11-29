@@ -272,7 +272,7 @@ func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*s
 		return nil
 	}
 	var out []*symbols.Symbol
-	for _, name := range r.idx.NamesLeftToLookup(r.idx.GetFQN(ns)) {
+	for _, name := range r.namesLeftToLookup(ns) {
 		r.aside(func() {
 			for _, sym := range r.membersNamed(scope, ns, name, false, nil) {
 				out = appendSymbol(out, sym)
@@ -280,6 +280,29 @@ func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*s
 		})
 	}
 	return out
+}
+
+// namesLeftToLookup lists the names below ns only name lookup reads: those the index
+// holds candidates for, and those of what a recursive import of ns brings, none of
+// which the index registers.
+func (r *Resolver) namesLeftToLookup(ns *symbols.Symbol) []string {
+	names := r.idx.NamesLeftToLookup(r.idx.GetFQN(ns))
+	if ns.Scope == nil {
+		return names
+	}
+	for _, imp := range ns.Scope.Imports() {
+		if !imp.IsRecursive {
+			continue
+		}
+		r.aside(func() {
+			for _, sym := range r.importedMembersInto(ns.Scope, ns.Scope, imp, false) {
+				if name := localNameOf(sym); name != "" && !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+			}
+		})
+	}
+	return names
 }
 
 // LeftToLookup returns what a qualified reference from outside the namespace ns reads

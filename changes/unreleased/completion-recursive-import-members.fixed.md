@@ -1,0 +1,1 @@
+- Completion after `Namespace::` now offers the members a recursive import of that namespace brings: under `package App { public import X::**; }`, `App::` offers the members of `X` and of the namespaces nested in it, where it offered none of them.
