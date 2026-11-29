@@ -138,3 +138,36 @@ func TestValidateNestedObjectReferencingItself(t *testing.T) {
 		"✗ T::car.engine is not valid: 1 of 2 assertions fails",
 	)
 }
+
+const validateLaterHolderModel = `
+package T {
+    private import ScalarValues::Integer;
+    part def Engine { attribute power : Integer = 1; }
+    requirement opening { subject e : Engine; require constraint { car.e.power > 0 } }
+    requirement strong { subject e : Engine; require constraint { e.power > 5 } }
+    part engine : Engine;
+    part zed {
+        ref e : Engine;
+        satisfy opening by zed.e;
+    }
+    part other {
+        satisfy opening by engine;
+    }
+    part car {
+        ref e : Engine = engine;
+        satisfy strong by car.e;
+    }
+}
+`
+
+// TestValidateFindsAHolderMadeDuringValidation checks that a root nothing held when one
+// satisfaction was matched is looked up again once checking another made its holder.
+func TestValidateFindsAHolderMadeDuringValidation(t *testing.T) {
+	s := checkSession(t, validateLaterHolderModel)
+	run(t, s, "%instantiate T::engine")
+	wantsInOrder(t, run(t, s, "%validate engine"),
+		"✓ satisfy opening by engine holds (on T::engine ID: 1)",
+		"✗ satisfy strong by car.e fails (on T::engine ID: 1)",
+		"✗ T::engine is not valid: 1 of 2 assertions fails",
+	)
+}
