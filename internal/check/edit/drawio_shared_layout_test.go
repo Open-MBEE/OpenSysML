@@ -130,6 +130,13 @@ func TestSetLayoutSplitsASharedLayoutForOneOccurrence(t *testing.T) {
 	got := applyLayout(t, placed, SetLayout("P::A::m", "P::v", at(30, 40)))
 	requireReplaced(t, placed, "        metadata both : Layout about Q::m, A { x = 1; y = 2; }\n",
 		"        metadata both : Layout about A { x = 1; y = 2; }\n        metadata Layout about Q::m { x = 30; y = 40; }\n", got)
+	// Every name the element has stays on its copy, the type as the shared one spells it.
+	for _, form := range []string{"@", "metadata "} {
+		twice := strings.Replace(named, "metadata both : Layout about Q::m, ABODY", form+"$::DiagramLayout::Layout about Q::m, A, A::m { x = 1; y = 2; }", 1)
+		got = applyLayout(t, twice, SetLayout("P::A::m", "P::v", at(30, 40)))
+		requireReplaced(t, twice, "        "+form+"$::DiagramLayout::Layout about Q::m, A, A::m { x = 1; y = 2; }\n",
+			"        "+form+"$::DiagramLayout::Layout about A { x = 1; y = 2; }\n        metadata $::DiagramLayout::Layout about Q::m, A::m { x = 30; y = 40; }\n", got)
+	}
 	for _, end := range []string{";", ""} {
 		bodyless := strings.Replace(named, "BODY", end, 1)
 		res, err := Apply(loadContent(t, "plant.sysml", bodyless), []Operation{SetLayout("P::A::m", "P::v", at(30, 40))})

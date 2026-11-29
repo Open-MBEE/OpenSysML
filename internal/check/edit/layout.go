@@ -68,7 +68,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	case shared != nil:
 		splices = in.dropAboutRefs(site, shared)
 		if bindings != nil {
-			splices = append(splices, in.splitAnnotation(site, shared[0], bindings, features))
+			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
 		}
 	case bindings == nil:
 		if site == nil {
@@ -795,9 +795,9 @@ func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.Qualifie
 	return out
 }
 
-// splitAnnotation restates site, unnamed, about the element its clause names as name alone, with
+// splitAnnotation restates site, unnamed, about the element alone under each of its names, with
 // bindings written into the copy's body, on the line after site, so it applies where site does.
-func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedName, bindings []MetadataValue, features []string) splice {
+func (m Model) splitAnnotation(site *semantics.LayoutSite, names []*ast.QualifiedName, bindings []MetadataValue, features []string) splice {
 	content := m.Source.Bytes()
 	body := writeBindings(bindings)
 	if lbrace, rbrace := m.bodyBraces(site.Node.Span()); rbrace.Len > 0 {
@@ -810,18 +810,35 @@ func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedNa
 		}
 	}
 	typed := site.TypeFQN
-	if usage, ok := site.Node.(*ast.Usage); ok {
-		for _, rel := range usage.Relationships {
-			if rel != nil && rel.Kind == ast.RelTyping && rel.Target != nil {
-				span := m.tokenSpan(rel.Target.Span())
-				typed = string(content[span.Offset:span.End()])
-				break
+	if qn := annotationType(site.Node); qn != nil {
+		span := m.tokenSpan(qn.Span())
+		typed = string(content[span.Offset:span.End()])
+		if qn.Global && !strings.HasPrefix(typed, "$") {
+			typed = "$::" + typed
+		}
+	}
+	about := make([]string, len(names))
+	for k, name := range names {
+		about[k] = string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])
+	}
+	ins := m.memberInsertionAfter(site.Node, "metadata "+typed+" about "+strings.Join(about, ", ")+" "+body)
+	return splice{span: ins.span, text: ins.text}
+}
+
+// annotationType is the type an annotation is written with, nil when it names none.
+func annotationType(node ast.Node) *ast.QualifiedName {
+	switch d := node.(type) {
+	case *ast.PrefixMetadata:
+		return d.Type
+	case *ast.Usage:
+		for _, rel := range d.Relationships {
+			if rel != nil && rel.Kind == ast.RelTyping {
+				qn, _ := rel.Target.(*ast.QualifiedName)
+				return qn
 			}
 		}
 	}
-	about := string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])
-	ins := m.memberInsertionAfter(site.Node, "metadata "+typed+" about "+about+" "+body)
-	return splice{span: ins.span, text: ins.text}
+	return nil
 }
 
 // writeBindings spells an annotation body on one line.
