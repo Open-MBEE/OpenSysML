@@ -128,9 +128,9 @@ func writeOverlay(path string, replace map[string]string) (string, error) {
 	return path, nil
 }
 
-// artifactKey names one linked command: a target, a command and its build tags.
+// artifactKey names one linked command: a target, a command, its build tags and its compiler flags.
 type artifactKey struct {
-	goos, name, tags string
+	goos, name, tags, gcflags string
 }
 
 // artifact is one linked command and the outcome of linking it.
@@ -168,7 +168,7 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// link builds cmd/<name> for the target under the build tags (none when empty),
+// link builds cmd/<name> for the target under the build tags and the -gcflags (none when empty),
 // stamped, once per run, and checks the artifact is a WebAssembly module: the four
 // bytes every runtime dispatches on. The binary is returned for the run gate to
 // execute; a test asking after a failed link fails with the same report.
@@ -177,9 +177,9 @@ func TestMain(m *testing.M) {
 // process it starts credits the coverage profile, and a WebAssembly process has
 // nowhere to write Go's counters to — instrumenting these would buy nothing and make
 // the link slower.
-func link(t *testing.T, target wasmTarget, name, tags string) string {
+func link(t *testing.T, target wasmTarget, name, tags, gcflags string) string {
 	t.Helper()
-	key := artifactKey{goos: target.goos, name: name, tags: tags}
+	key := artifactKey{goos: target.goos, name: name, tags: tags, gcflags: gcflags}
 	artifacts.mu.Lock()
 	a, ok := artifacts.done[key]
 	if !ok {
@@ -193,6 +193,10 @@ func link(t *testing.T, target wasmTarget, name, tags string) string {
 		what += " -tags " + tags
 		file += "-" + strings.ReplaceAll(tags, ",", "-")
 	}
+	if gcflags != "" {
+		what += " " + gcflags
+		file += "-gcflags"
+	}
 	a.once.Do(func() {
 		a.path = filepath.Join(artifacts.dir, target.goos, file+".wasm")
 		if a.err = os.MkdirAll(filepath.Dir(a.path), 0o755); a.err != nil {
@@ -201,6 +205,9 @@ func link(t *testing.T, target wasmTarget, name, tags string) string {
 		args := []string{"-trimpath"}
 		if tags != "" {
 			args = append(args, "-tags", tags)
+		}
+		if gcflags != "" {
+			args = append(args, gcflags)
 		}
 		args = append(args, "-ldflags", ldflags, "-o", a.path, "./cmd/"+name)
 		started := time.Now()
@@ -253,13 +260,13 @@ func TestWasmBuilds(t *testing.T) {
 			})
 			for _, name := range commands {
 				t.Run("links "+name, func(t *testing.T) {
-					link(t, target, name, "")
+					link(t, target, name, "", "")
 				})
 			}
 			if target.goos == "js" {
-				// The CLI page's in-browser REPL ships this build (make build-wasm-re).
-				t.Run("links sysml -tags sysml_re", func(t *testing.T) {
-					link(t, target, "sysml", "sysml_re")
+				// The CLI page's in-browser REPL ships this build (make build-release-wasm).
+				t.Run("links the browser REPL", func(t *testing.T) {
+					linkBrowserREPL(t)
 				})
 			}
 		})
