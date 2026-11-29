@@ -1,0 +1,1 @@
+- **A flow's payload declaration may now open with a subsetting or a redefinition.** `flow f of :>> payload : Fuel from a.o to b.i;` was rejected with `expected '{' or ';' after declaration`, although the payload feature the grammar describes takes a specialization part, with or without a name, as the OMG pilot implementation accepts (#2736).

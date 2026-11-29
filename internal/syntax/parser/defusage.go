@@ -4946,6 +4946,11 @@ func (p *Parser) pastBracketed(from int) int {
 // alternative carrying a PayloadFeatureSpecializationPart (SysML.xtext:1303),
 // whose multiplicity may precede the typing.
 func (p *Parser) atPayloadDeclaration() bool {
+	// A PayloadFeature may open with its specialization part instead of a name:
+	// `of :>> payload : T` (SysML-textual-bnf FlowDeclaration, PayloadFeature).
+	if p.atFlowPayloadSpecializationAt(0) {
+		return true
+	}
 	if !p.atName() {
 		return false
 	}
@@ -4955,7 +4960,43 @@ func (p *Parser) atPayloadDeclaration() bool {
 	for tok := p.peekN(at); tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique"); tok = p.peekN(at) {
 		at++
 	}
-	return p.peekN(at).Kind == lexer.Colon
+	return p.peekN(at).Kind == lexer.Colon || p.atFlowPayloadSpecializationAt(at)
+}
+
+// atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting,
+// redefinition or reference subsetting of a declared payload. Typing is left to
+// the `:` the declaration already reads, and `default` and `=>` open no part of it.
+func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
+	t := p.peekN(i)
+	switch t.Kind {
+	case lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+		return true
+	case lexer.Keyword:
+		switch t.KeywordID {
+		case "subsets", "redefines", "references":
+			return true
+		}
+	}
+	return false
+}
+
+// payloadSpecializedName copies the name of the first feature a declared payload
+// subsets, redefines or references, so the flow's payload reference has a name
+// when the declaration states none. It is an empty name if the clause has none.
+func payloadSpecializedName(u *ast.Usage) *ast.QualifiedName {
+	for _, r := range u.Relationships {
+		switch r.Kind {
+		case ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
+			target, ok := r.Target.(*ast.QualifiedName)
+			if !ok || target == nil {
+				continue
+			}
+			qn := &ast.QualifiedName{Parts: slices.Clone(target.Parts)}
+			qn.NodeSpan = target.NodeSpan
+			return qn
+		}
+	}
+	return &ast.QualifiedName{}
 }
 
 // parsePayloadFlags reads the `ordered` and `nonunique` of a declared payload's
@@ -5005,6 +5046,14 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			}
 			p.parsePayloadFlags(payloadUsage)
 
+			// Subsetting and redefinition (`of :>> payload : T`), which may open the
+			// declaration. Their clauses also read a typing that follows them.
+			if p.atFlowPayloadSpecializationAt(0) {
+				var seen relClauseState
+				payloadUsage.Relationships = append(payloadUsage.Relationships,
+					p.parseRelationshipsInto(declFeature, &seen)...)
+			}
+
 			// Parse typing relationship
 			if p.accept2(lexer.Colon) {
 				typeName := p.parseQualifiedName()
@@ -5041,6 +5090,11 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 				},
 			}
 			qn.NodeSpan = payloadUsage.Ident.NameSpan
+			if payloadUsage.Ident.Name == "" {
+				// An unnamed payload (`of :>> payload : T`) is known by the feature it
+				// specializes, so the reference reads that name.
+				qn = payloadSpecializedName(payloadUsage)
+			}
 			fe.Payload = qn
 		} else if p.at(lexer.LBracket) {
 			// `of [1] Publish` — the multiplicity may precede the typing
