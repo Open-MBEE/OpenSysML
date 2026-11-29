@@ -628,7 +628,7 @@ func TestPictureOutsideItsModelDirectoryIsRefusedByForms(t *testing.T) {
 		}
 	}
 	for i := range within {
-		if !strings.Contains(dot, dotQuote(dotPictureID(i))+" [shape=none") || !strings.Contains(mermaid, fmt.Sprintf("picture%d@{", i)) {
+		if !strings.Contains(dot, dotQuote(dotPictureID(i))+" [shape=none") || !strings.Contains(mermaid, fmt.Sprintf("picture%d[", i)) {
 			t.Errorf("picture %q under the model's directory is not drawn:\nDOT:\n%s\nMermaid:\n%s", within[i], dot, mermaid)
 		}
 	}
