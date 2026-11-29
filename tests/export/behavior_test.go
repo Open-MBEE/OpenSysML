@@ -1304,3 +1304,54 @@ func TestChainedAssignmentTargetKeepsItsBaseParentheses(t *testing.T) {
 		})
 	}
 }
+
+// A link of a chained target whose qualification selects its feature is never rebuilt as
+// another feature: written from the mapping alone, the target either keeps the feature or
+// the conversion is refused.
+func TestChainedAssignmentTargetNeverWritesAnotherFeature(t *testing.T) {
+	const r = "    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n"
+	const b = "    part def B {\n        part r : R;\n    }\n"
+	models := []struct{ name, defs, target string }{
+		{"redundant qualifier", r + b + "    part def P specializes B {\n        attribute q : ScalarValues::Integer := 0;\n    }\n", "p.B::r.s"},
+		{"diamond", r + b + "    part def C {\n        part r : R;\n    }\n    part def P specializes B, C {\n    }\n", "p.C::r.s"},
+		{"shadowed", r + b + "    part def P specializes B {\n        part r : R;\n    }\n", "p.B::r.s"},
+		{"redefined under the same name", r + b + "    part def P specializes B {\n        part r redefines B::r;\n    }\n", "p.B::r.s"},
+		{"redefined under a new name", r + b + "    part def R2 specializes R {\n        attribute t : ScalarValues::Integer := 0;\n    }\n" +
+			"    part def P specializes B {\n        part r2 : R2 redefines r;\n    }\n", "p.B::r.s"},
+	}
+	for _, m := range models {
+		t.Run(m.name, func(t *testing.T) {
+			src := "package T {\n" + m.defs + "    action a {\n        part p : P;\n        assign " + m.target + " := 1;\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				var unsupported *export.UnsupportedError
+				if !errors.As(err, &unsupported) {
+					t.Fatalf("back to notation: got %v, want the notation or an UnsupportedError", err)
+				}
+				return
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("the rebuilt notation to turtle: %v\n%s", err, back)
+			}
+			if want, got := chainingFeatures(turtle), chainingFeatures(again); got != want {
+				t.Fatalf("the rebuilt target chains other features\n--- want ---\n%s\n--- got ---\n%s\n--- notation ---\n%s", want, got, back)
+			}
+		})
+	}
+}
+
+// chainingFeatures are the sysml:chainingFeature statements of a Turtle document, in order.
+func chainingFeatures(turtle []byte) string {
+	var lines []string
+	for _, line := range strings.Split(string(turtle), "\n") {
+		if strings.Contains(line, "sysml:chainingFeature ") {
+			lines = append(lines, strings.TrimSpace(line))
+		}
+	}
+	return strings.Join(lines, "\n")
+}

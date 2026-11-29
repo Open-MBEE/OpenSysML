@@ -1376,13 +1376,7 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 		d.recordSegment(d.operandElement(node), name, target.qname, owners)
 		return nil
 	}
-	operand := ""
-	if written, ok := d.graph.Object(node, rdf.SysML+pOwner); ok {
-		if _, chained := d.assignmentTargetBase(written); chained {
-			// The chain an assignment's target references is written after its base.
-			operand = d.operandElement(written)
-		}
-	}
+	operand := d.chainOperand(node)
 	for _, segment := range segments {
 		if segment.IsLiteral() {
 			operand = ""
@@ -1559,6 +1553,19 @@ func (d *decoder) assignmentTargetBase(node rdf.Term) (rdf.Term, bool) {
 		return rdf.Term{}, false
 	}
 	return d.graph.Object(owner, rdf.OpenSysML+xTargetBase)
+}
+
+// chainOperand is the element the first segment of chain is written after: the base of the
+// chain an assignment's target references, else "" for a chain written from its own root.
+func (d *decoder) chainOperand(chain rdf.Term) string {
+	written, ok := d.graph.Object(chain, rdf.SysML+pOwner)
+	if !ok {
+		return ""
+	}
+	if _, chained := d.assignmentTargetBase(written); !chained {
+		return ""
+	}
+	return d.operandElement(written)
 }
 
 // assignmentTargetMember is the one feature an assignment's written target reaches from its
