@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -1427,7 +1428,36 @@ func (ec *EvalContext) calcUsageOperand(operand ast.Node) (*symbols.Symbol, bool
 	if !ok || !lower.IsCalcUsageSymbol(sym) {
 		return nil, false, nil
 	}
+	if len(ref.Name.Parts) == 1 {
+		// An inherited expression names the usage as the type it is evaluated for redefines it.
+		sym = ec.redefiningCalcUsage(sym)
+	}
 	return sym, true, nil
+}
+
+// redefiningCalcUsage is the calc usage the running behavior, else the type of the object
+// being evaluated, has in place of the inherited sym by redefining it under any name.
+func (ec *EvalContext) redefiningCalcUsage(sym *symbols.Symbol) *symbols.Symbol {
+	sem := ec.ctx.model.semantics
+	for _, typ := range []*symbols.Symbol{ec.runningBehavior(), ec.selfType()} {
+		if typ == nil || !sem.InheritanceMasked(typ, sym) {
+			continue
+		}
+		for _, member := range sem.MembersOf(typ) {
+			if lower.IsCalcUsageSymbol(member) && slices.Contains(ec.ctx.redefinedFeatures(member, typ), sym) {
+				return member
+			}
+		}
+	}
+	return sym
+}
+
+// selfType is the type of the object the expression is bound to, nil when it is bound to none.
+func (ec *EvalContext) selfType() *symbols.Symbol {
+	if ec.self == nil {
+		return nil
+	}
+	return ec.self.Type
 }
 
 // namesValue reports whether name is a local binding or a valued feature of the

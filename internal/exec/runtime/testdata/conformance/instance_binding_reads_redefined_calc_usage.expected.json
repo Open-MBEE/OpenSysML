@@ -1,0 +1,16 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "sample.value": {"type": "String", "value": "ok"},
+    "sample.scaledValue": {"type": "Integer", "value": 40},
+    "renamed.value": {"type": "String", "value": "ok"},
+    "renamed.scaledValue": {"type": "Integer", "value": 5},
+    "deeper.value": {"type": "String", "value": "ok"},
+    "twice.value": {"type": "String", "value": "other"},
+    "local.value": {"type": "String", "value": "other"},
+    "unredefined.value": {"error": "calc test::Base::computation has no return expression"},
+    "viaSample": {"type": "String", "value": "ok"}
+  }
+}
