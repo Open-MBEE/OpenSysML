@@ -1457,12 +1457,12 @@ func (ec *EvalContext) redefiningCalcUsage(operand ast.Node, sym *symbols.Symbol
 	return sym, first
 }
 
-// redefiningMemberName is the name redefining gives the member usage holds as name, where
-// it has that member under another name.
+// redefiningMemberName is the name redefining gives the member usage holds as name; a
+// member it declares anew under name is another feature and does not stand for that one.
 func (ec *EvalContext) redefiningMemberName(usage, redefining *symbols.Symbol, name string) string {
 	sem := ec.ctx.model.semantics
 	written, found := sem.LookupMember(usage, name)
-	if _, kept := sem.LookupMember(redefining, name); !found || kept {
+	if !found {
 		return name
 	}
 	for _, member := range sem.MembersOf(redefining) {

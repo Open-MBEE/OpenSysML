@@ -3,7 +3,8 @@
 // depth or in a usage body, the inherited binding reads the redefining usage,
 // not a new usage declared under the name the redefinition gave up, and a
 // member the inherited path names is read under the name the redefining usage gives it,
-// the rest of the path still naming the features it was written for.
+// not a new member declared under the name it gave up, the rest of the path still naming
+// the features it was written for.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -42,6 +43,10 @@ package test {
 	calc def RenamedProbe :> Probe {
 		return reading :>> result = relabelled;
 	}
+	calc def ShadowedProbe :> Probe {
+		return reading :>> result = relabelled;
+		part result : Reading;
+	}
 
 	part def Operator {
 		attribute id : Integer default = 7;
@@ -74,6 +79,18 @@ package test {
 		calc :>> probe : RenamedProbe;
 		calc concrete :>> computation : Ok;
 	}
+	part def Shadowed :> Base {
+		verification :>> check : Check {
+			part cog redefines Check::gear { attribute :>> id = 9; }
+			part gear : Operator { attribute :>> id = 11; }
+		}
+		calc :>> probe : ShadowedProbe;
+		calc concrete :>> computation : Ok;
+		calc computation : Other;
+		attribute cogId : Integer = check.cog.id;
+		attribute newGearId : Integer = check.gear.id;
+		attribute newValue : String = computation.result;
+	}
 	part def Deeper :> Derived;
 	part def Twice :> Derived {
 		calc :>> computation : Other;
@@ -82,6 +99,7 @@ package test {
 	part rig {
 		part sample : Derived;
 		part renamed : Renamed;
+		part shadowed : Shadowed;
 		part deeper : Deeper;
 		part twice : Twice;
 		part local : Derived {
