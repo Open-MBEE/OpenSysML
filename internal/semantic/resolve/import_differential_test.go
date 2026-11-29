@@ -100,7 +100,9 @@ func importDifferentialModels(yield func(key, src string)) {
 // enumerated combination of imports and aliases. The models that still disagree
 // are the known gap of a private and a public wildcard import of one name. Where
 // a filter decides the target, the index registers nothing for name lookup to read
-// and a reader of the index alone finds every candidate's members: counted apart.
+// and a reader of the index alone is answered by name lookup. A member K's own
+// filtered wildcard import rejects is still read from the index alone: the second
+// known gap, counted apart.
 //
 // With OPENSYSML_IMPORT_DIFFERENTIAL_OUT the observations are written to that
 // file; with OPENSYSML_IMPORT_DIFFERENTIAL_BASE, a file another revision wrote,
@@ -136,8 +138,8 @@ func TestWildcardImportDifferential(t *testing.T) {
 	}
 
 	leaveNamesToAModel(t, markedJudge{})
-	models, regressed, overExposed := 0, 0, 0
-	wrong, exposing := map[string]bool{}, map[string]bool{}
+	models, regressed, overExposed, pastFilter := 0, 0, 0, 0
+	wrong, exposing, showing := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	importDifferentialModels(func(key, src string) {
 		models++
 		p := parser.New(source.New("d.sysml", []byte(src)))
@@ -151,6 +153,18 @@ func TestWildcardImportDifferential(t *testing.T) {
 		r.SetModel(markedJudge{})
 		r.ResolveDocument("d.sysml", root)
 		outside, inN := scopeNamed(t, r, "d.sysml", "S"), scopeNamed(t, r, "d.sysml", "N")
+		// What K's own filtered import brings: the index alone still answers past the filter.
+		read := ""
+		if sym, ok := r.ResolveQualified(outside, qn(true, "P", "K", "X")); ok && sym != nil {
+			read = symbols.FQNOf(sym)
+		}
+		filtered := strings.Contains(key, "::*; filter @Meta::Mark;") || strings.Contains(key, "::*[@Meta::Mark];")
+		for _, sym := range idx.LookupQualified("P::K::X") {
+			if filtered && symbols.FQNOf(sym) != read {
+				pastFilter++
+				showing[key] = true
+			}
+		}
 		target := key[strings.LastIndex(key, "|")+1:]
 		targetSym, targetOK := r.ResolveQualified(inN, qn(false, strings.Split(target, "::")...))
 		for _, member := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "Y", "Z"} {
@@ -234,6 +248,12 @@ func TestWildcardImportDifferential(t *testing.T) {
 	if overExposed != wantOverExposed || len(exposing) != wantExposing {
 		t.Errorf("a reader of the index alone finds %d names in %d models that name lookup does not read, want %d in %d",
 			overExposed, len(exposing), wantOverExposed, wantExposing)
+	}
+	// Known gap: a member the filter of a wildcard import rejects, read from the index alone.
+	const wantPastFilter, wantShowing = 160, 160
+	if pastFilter != wantPastFilter || len(showing) != wantShowing {
+		t.Errorf("a reader of the index alone finds %d names in %d models past the filter of the import bringing them, want %d in %d",
+			pastFilter, len(showing), wantPastFilter, wantShowing)
 	}
 	if len(base) != 0 {
 		t.Logf("%d models; %d disagree here; %d names the base revision read as expected are read otherwise", models, len(wrong), regressed)
