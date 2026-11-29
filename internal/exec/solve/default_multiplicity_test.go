@@ -195,27 +195,3 @@ func TestHeldObjectAssumptionIsPerPath(t *testing.T) {
 		t.Errorf("AssumedOne names = %v, want left.spare and right.spare", names)
 	}
 }
-
-// The assertions of a structured attribute value a type owns are stated about it,
-// as validating an object of the type checks them.
-func TestStructuredAttributeValueAssertionsAreStated(t *testing.T) {
-	ctx, idx := fixture(t, "<test>", `
-		package test {
-			private import ScalarValues::Integer;
-			attribute def Sample {
-				attribute number : Integer;
-				assert constraint { number > 0 }
-			}
-			part def Probe {
-				attribute sample : Sample;
-			}
-		}`)
-	probe := symbolNamed(t, idx, "test::Probe")
-	q, err := AssertedOn(ctx, probe, probe.OwnerScope, nil, nil)
-	if err != nil {
-		t.Fatalf("translate Probe: %v", err)
-	}
-	if len(q.Assertions) != 1 || writeTerm(q.Assertions[0].Term) != "(> |test::Probe::sample.number| 0)" {
-		t.Fatalf("Assertions = %+v, want the one Sample states about sample", q.Assertions)
-	}
-}

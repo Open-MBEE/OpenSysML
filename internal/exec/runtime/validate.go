@@ -788,7 +788,7 @@ func (ctx *Context) HeldFeatures(typ *symbols.Symbol) []HeldFeature {
 	var out []HeldFeature
 	for _, feat := range ctx.FeaturesOf(typ) {
 		feature := feat
-		if feature.Name == "" || feature.Symbol == nil || !ctx.holdsObjectValues(&feature) || ctx.libraryDeclared(feature.Symbol) {
+		if feature.Name == "" || feature.Symbol == nil || !holdsObjects(&feature) || ctx.libraryDeclared(feature.Symbol) {
 			continue
 		}
 		held := HeldFeature{Feature: feature, Composite: ctx.CompositeTypeOf(&feature)}
