@@ -5,8 +5,10 @@
   "slots": {
     "sample.value": {"type": "String", "value": "ok"},
     "sample.scaledValue": {"type": "Integer", "value": 40},
+    "sample.gearId": {"type": "Integer", "value": 7},
     "renamed.value": {"type": "String", "value": "ok"},
     "renamed.scaledValue": {"type": "Integer", "value": 5},
+    "renamed.gearId": {"type": "Integer", "value": 9},
     "deeper.value": {"type": "String", "value": "ok"},
     "twice.value": {"type": "String", "value": "other"},
     "local.value": {"type": "String", "value": "other"},

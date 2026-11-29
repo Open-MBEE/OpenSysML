@@ -54,7 +54,8 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	if sym, ok, err := ec.calcUsageOperand(base); err != nil {
 		return Value{}, err
 	} else if ok {
-		return ec.evalCalcUsageMembers(sym, parts)
+		// An inherited expression names the usage as the type it is evaluated for redefines it.
+		return ec.evalCalcUsageMembers(ec.redefiningCalcUsage(base, sym, parts))
 	}
 
 	// A constraint usage of the object being evaluated is the predicate it enacts,

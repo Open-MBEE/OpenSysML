@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -1427,16 +1428,16 @@ func (ec *EvalContext) calcUsageOperand(operand ast.Node) (*symbols.Symbol, bool
 	if !ok || !lower.IsCalcUsageSymbol(sym) {
 		return nil, false, nil
 	}
-	if len(ref.Name.Parts) == 1 {
-		// An inherited expression names the usage as the type it is evaluated for redefines it.
-		sym = ec.redefiningCalcUsage(sym)
-	}
 	return sym, true, nil
 }
 
 // redefiningCalcUsage is the calc usage the running behavior, else the type of the object
-// being evaluated, has in place of the inherited sym by redefining it under any name.
-func (ec *EvalContext) redefiningCalcUsage(sym *symbols.Symbol) *symbols.Symbol {
+// being evaluated, has in place of the inherited sym by redefining it under any name, and
+// the member path an inherited expression wrote after sym as that usage names its members.
+func (ec *EvalContext) redefiningCalcUsage(operand ast.Node, sym *symbols.Symbol, parts []ast.NameSegment) (*symbols.Symbol, []ast.NameSegment) {
+	if ref, ok := operand.(*ast.FeatureReference); !ok || len(ref.Name.Parts) != 1 {
+		return sym, parts
+	}
 	sem := ec.ctx.model.semantics
 	for _, typ := range []*symbols.Symbol{ec.runningBehavior(), ec.selfType()} {
 		if typ == nil || !sem.InheritanceMasked(typ, sym) {
@@ -1444,11 +1445,32 @@ func (ec *EvalContext) redefiningCalcUsage(sym *symbols.Symbol) *symbols.Symbol 
 		}
 		for _, member := range sem.MembersOf(typ) {
 			if lower.IsCalcUsageSymbol(member) && ec.ctx.redefinesTransitively(member, sym) {
-				return member
+				return member, ec.redefiningMemberPath(sym, member, parts)
 			}
 		}
 	}
-	return sym
+	return sym, parts
+}
+
+// redefiningMemberPath is parts, written for a member of usage, with its first segment
+// renamed to the member redefining has in its place under another name.
+func (ec *EvalContext) redefiningMemberPath(usage, redefining *symbols.Symbol, parts []ast.NameSegment) []ast.NameSegment {
+	sem := ec.ctx.model.semantics
+	if len(parts) == 0 {
+		return parts
+	}
+	written, found := sem.LookupMember(usage, parts[0].Text)
+	if _, kept := sem.LookupMember(redefining, parts[0].Text); !found || kept {
+		return parts
+	}
+	for _, member := range sem.MembersOf(redefining) {
+		if ec.ctx.redefinesTransitively(member, written) {
+			renamed := slices.Clone(parts)
+			renamed[0].Text = member.Name
+			return renamed
+		}
+	}
+	return parts
 }
 
 // selfType is the type of the object the expression is bound to, nil when it is bound to none.

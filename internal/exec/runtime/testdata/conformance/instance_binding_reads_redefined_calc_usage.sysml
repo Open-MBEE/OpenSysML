@@ -1,9 +1,11 @@
 // A binding a part inherits names the calc usage the part has: where a
 // specialization redefines the usage, under the same name or another, at any
 // depth or in a usage body, the inherited binding reads the redefining usage,
-// not a new usage declared under the name the redefinition gave up.
+// not a new usage declared under the name the redefinition gave up, and a
+// member the inherited path names is read under the name the redefining usage gives it.
 package test {
 	private import ScalarValues::*;
+	private import VerificationCases::*;
 
 	abstract calc def Label {
 		return result : String;
@@ -25,7 +27,18 @@ package test {
 		return :>> result = n * 10;
 	}
 
+	part def Operator {
+		attribute id : Integer default = 7;
+	}
+	verification def Check {
+		subject n : Integer;
+		part gear : Operator;
+		return verdict : VerdictKind = PassIf(n > 0);
+	}
+
 	part def Base {
+		verification check : Check { subject n = 3; }
+		attribute gearId : Integer = check.gear.id;
 		calc computation : Label;
 		attribute value : String = computation.result;
 		attribute x : Integer = 4;
@@ -37,6 +50,9 @@ package test {
 		calc :>> scaled : Tenfold;
 	}
 	part def Renamed :> Base {
+		verification :>> check : Check {
+			part cog :>> gear { attribute :>> id = 9; }
+		}
 		calc concrete :>> computation : Ok;
 	}
 	part def Deeper :> Derived;
