@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -62,7 +63,13 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		site = in.layoutSite(sem, target, op.Annotation)
 	}
 	var splices []splice
+	shared := in.sharedAboutRefs(r, sem, site, target)
 	switch {
+	case shared != nil:
+		splices = in.dropAboutRefs(site, shared)
+		if bindings != nil {
+			splices = append(splices, in.splitAnnotation(site, shared[0], bindings))
+		}
 	case bindings == nil:
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
@@ -722,6 +729,76 @@ func (m Model) insertAnnotation(typeFQN string, bindings []MetadataValue, target
 		text = "metadata " + typeFQN + " about " + about
 	}
 	ins := m.memberInsertion(owner.Decl, text+" "+writeBindings(bindings))
+	return splice{span: ins.span, text: ins.text}
+}
+
+// sharedAboutRefs are the names site's `about` clause gives target when it also names
+// another element, which a rewrite in place would move too; nil when it names none.
+func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) []*ast.QualifiedName {
+	if site == nil || !site.About || target.site != nil {
+		return nil
+	}
+	var naming []*ast.QualifiedName
+	others := false
+	for _, qn := range symbols.MetadataAboutRefs(site.Node) {
+		sym, ok := r.ResolveQualified(site.Scope, qn)
+		switch {
+		case !ok || sym == nil:
+		case sym.Decl == target.sym.Decl && m.aboutOwnerIs(r, sem, site, qn, sym, target.owner):
+			naming = append(naming, qn)
+		default:
+			others = true
+		}
+	}
+	if !others {
+		return nil
+	}
+	return naming
+}
+
+// aboutOwnerIs reports whether the `about` name qn positions member as a member of
+// owner, by the rule MemberLayoutOwner resolves by; any owner does when owner is nil.
+func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member, owner *symbols.Symbol) bool {
+	if owner == nil {
+		return true
+	}
+	named := &semantics.LayoutSite{About: true, Scope: site.Scope}
+	if n := len(qn.Parts); n > 1 {
+		named.Via, _ = r.PartSymbol(qn, n-2)
+	}
+	via := sem.MemberLayoutOwner(named, member)
+	return via != nil && via.Decl == owner.Decl
+}
+
+// dropAboutRefs removes the names dropped from site's `about` clause, with the
+// comma separating each from the names kept.
+func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.QualifiedName) []splice {
+	refs := symbols.MetadataAboutRefs(site.Node)
+	var out []splice
+	keptBefore := false
+	for j, qn := range refs {
+		if !slices.Contains(dropped, qn) {
+			keptBefore = true
+			continue
+		}
+		var span source.Span
+		if keptBefore {
+			prev := m.tokenSpan(refs[j-1].Span()).End()
+			span = source.Span{Offset: prev, Len: m.tokenSpan(qn.Span()).End() - prev}
+		} else {
+			start := qn.Span().Offset
+			span = source.Span{Offset: start, Len: refs[j+1].Span().Offset - start}
+		}
+		out = append(out, splice{span: span})
+	}
+	return out
+}
+
+// splitAnnotation states bindings in an annotation of its own about the element
+// site's clause names as name, on the line after site, so it applies where site does.
+func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedName, bindings []MetadataValue) splice {
+	about := string(m.Source.Bytes()[name.Span().Offset:m.tokenSpan(name.Span()).End()])
+	ins := m.memberInsertionAfter(site.Node, "metadata "+site.TypeFQN+" about "+about+" "+writeBindings(bindings))
 	return splice{span: ins.span, text: ins.text}
 }
 
