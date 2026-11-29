@@ -106,7 +106,7 @@ func (m *Model) impliedSpecializationKind(sym, general *symbols.Symbol) ast.Rela
 	case general == m.ImpliedCrossedChain(sym):
 		// checkFeatureCrossingSpecialization.
 		return ast.RelCrosses
-	case general == m.impliedTransitionSourceEnd(sym):
+	case general == m.impliedSuccessionSourceEnd(sym):
 		// checkTransitionUsageSuccessionSourceSpecialization.
 		return ast.RelReferences
 	case !m.reflectiveMetaclassConforms(sym, "Feature"):
