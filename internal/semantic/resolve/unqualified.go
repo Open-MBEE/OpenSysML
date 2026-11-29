@@ -786,11 +786,11 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 	}
 	// An owned member of the target hides what its imports bring under its name
 	// (KerML 7.2.5.4), visible through this import or not.
-	if target.Scope != nil && r.ownsName(target.Scope, name) {
-		if !r.eachOwnedMatchOfImport(target, imp, name, admit, yield) {
-			return
-		}
-	} else if !r.eachScopeMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield) {
+	owned, more := r.eachOwnedMatchOfImport(target, imp, name, admit, yield)
+	if !more {
+		return
+	}
+	if !owned && (!r.eachImportedMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield)) {
 		return
 	}
 	if imp.IsRecursive {
@@ -822,35 +822,44 @@ func (r *Resolver) eachMatchOfMembershipImport(target *symbols.Symbol, imp *ast.
 	}
 }
 
-// eachScopeMatchOfImport yields the members of the target's scope a namespace import surfaces under
-// name; it reports false once yield stops the iteration.
-func (r *Resolver) eachScopeMatchOfImport(
+// eachOwnedMatchOfImport yields the members the target's scope declares that a namespace import
+// surfaces under name. It reports whether the scope declares a member of that name, surfaced
+// or not, and false for more once yield stops the iteration.
+func (r *Resolver) eachOwnedMatchOfImport(target *symbols.Symbol, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool) (owned, more bool) {
+	if target.Scope == nil {
+		return false, true
+	}
+	for _, sym := range symbols.PreferDeclared(target.Scope.LookupLocalAll(name)) {
+		owned = owned || r.declaresName(sym)
+		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
+			return owned, false
+		}
+	}
+	for _, sym := range r.shortNamedMembers(target.Scope, name, nil) {
+		owned = owned || r.declaresName(sym)
+		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
+			return owned, false
+		}
+	}
+	return owned, true
+}
+
+// declaresName reports whether sym, a member its namespace declares, is one of the
+// distinguishable members whose names hide an import's (as ownsName counts them).
+func (r *Resolver) declaresName(sym *symbols.Symbol) bool {
+	return contributesName(sym) && r.BindsName(sym)
+}
+
+// eachImportedMatchOfImport yields what the target's own imports bring it under name that a
+// namespace import surfaces; it reports false once yield stops the iteration.
+func (r *Resolver) eachImportedMatchOfImport(
 	target *symbols.Symbol, scope *symbols.Scope, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool,
 ) bool {
 	if target.Scope == nil {
 		return true
 	}
-	if !r.eachOwnedMatchOfImport(target, imp, name, admit, yield) {
-		return false
-	}
 	if sym, ok := r.lookupImportedMember(target, target.Scope, importReader(imp, scope), name, importAllowsPrivate(imp)); ok && admit(sym) {
 		if !yield(sym) {
-			return false
-		}
-	}
-	return true
-}
-
-// eachOwnedMatchOfImport yields the members the target's scope declares that a namespace import
-// surfaces under name; it reports false once yield stops the iteration.
-func (r *Resolver) eachOwnedMatchOfImport(target *symbols.Symbol, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool) bool {
-	for _, sym := range symbols.PreferDeclared(target.Scope.LookupLocalAll(name)) {
-		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
-			return false
-		}
-	}
-	for _, sym := range r.shortNamedMembers(target.Scope, name, nil) {
-		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
 			return false
 		}
 	}

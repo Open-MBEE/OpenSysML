@@ -2885,22 +2885,23 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 	} else {
 		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
-	declared, brought := 0, false
-	for _, child := range children {
+	// Which children prefix declares, asked once each: the rest an import brought.
+	declared := make([]bool, len(children))
+	owns := 0
+	for i, child := range children {
 		if idx.DeclaredIn(prefix, child) {
-			declared++
-		} else {
-			brought = true
+			declared[i] = true
+			owns++
 		}
 	}
-	if all && (!brought || declared == 0) {
+	if owns == 0 || (all && owns == len(children)) {
 		return children
 	}
 	var owned map[string]bool
-	if declared > 0 && brought {
-		owned = make(map[string]bool, declared)
-		for _, child := range children {
-			if idx.DeclaredIn(prefix, child) {
+	if owns < len(children) {
+		owned = make(map[string]bool, owns)
+		for i, child := range children {
+			if declared[i] {
 				owned[LastSegment(child.Name)] = true
 				if child.HasShortName() {
 					owned[child.ShortName] = true
@@ -2909,14 +2910,13 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 		}
 	}
 	out := make([]*Symbol, 0, len(children))
-	for _, child := range children {
-		if idx.DeclaredIn(prefix, child) {
+	for i, child := range children {
+		switch {
+		case declared[i]:
 			if all || VisibleOutside(child.Visibility) {
 				out = append(out, child)
 			}
-			continue
-		}
-		if !owned[LastSegment(child.Name)] && !(child.HasShortName() && owned[child.ShortName]) {
+		case !owned[LastSegment(child.Name)] && !(child.HasShortName() && owned[child.ShortName]):
 			out = append(out, child)
 		}
 	}
