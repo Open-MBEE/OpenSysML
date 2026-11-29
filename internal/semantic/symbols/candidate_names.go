@@ -65,7 +65,7 @@ func RegisterNameLookup(over func(*Index) NameLookup) (replaced func(*Index) Nam
 // candidates for it: an import it left to name lookup may bring an element there.
 func (idx *Index) leftToNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
-	if idx.registeredOnly || sep < 0 {
+	if sep < 0 {
 		return nil, false
 	}
 	ns, name := fqn[:sep], fqn[sep+len("::"):]
@@ -80,7 +80,7 @@ func (idx *Index) leftToNameLookup(fqn string) ([]*Symbol, bool) {
 // it satisfies one is the semantic model's to answer.
 func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
-	if idx.registeredOnly || sep < 0 {
+	if sep < 0 {
 		return nil, false
 	}
 	reexported := idx.reexported.at(fqn)
@@ -102,7 +102,7 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 // the index registers nothing either brings, which may hide what it does register.
 func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
-	if idx.registeredOnly || sep < 0 {
+	if sep < 0 {
 		return nil, false
 	}
 	ns, name := fqn[:sep], fqn[sep+len("::"):]

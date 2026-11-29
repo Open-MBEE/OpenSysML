@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -266,5 +267,42 @@ func TestIndexReaderFindsANamespacesOwnMemberBesideAnImportLeftToNameLookup(t *t
 		if held := idx.LookupQualified(fqn); len(held) != 1 || idx.GetFQN(held[0]) != fqn {
 			t.Errorf("a reader of the index alone finds %d elements under %s, want the namespace's own", len(held), fqn)
 		}
+	}
+}
+
+// What name lookup reads a name as is kept for the index as it stands: reading the
+// name again asks nothing of name lookup, and a change to the index drops the answer.
+func TestIndexReaderKeepsWhatNameLookupReadsUntilTheIndexChanges(t *testing.T) {
+	m, _ := buildModel(t, `
+		package Lib { part def Top; package Inner { part def Deep; } }
+		package Rec { public import Lib::**; }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	asked := 0
+	over := symbols.RegisterNameLookup(nil)
+	symbols.RegisterNameLookup(func(view *symbols.Index) symbols.NameLookup {
+		lookup := over(view)
+		return func(ns *symbols.Symbol, name string) []*symbols.Symbol {
+			asked++
+			return lookup(ns, name)
+		}
+	})
+	defer symbols.RegisterNameLookup(over)
+	for range 3 {
+		if held := idx.LookupQualified("Rec::Deep"); len(held) != 1 || idx.GetFQN(held[0]) != "Lib::Inner::Deep" {
+			t.Fatalf("a reader of the index alone finds %d elements under Rec::Deep, want Lib::Inner::Deep", len(held))
+		}
+	}
+	if asked != 1 {
+		t.Errorf("three reads of Rec::Deep ask name lookup %d times, want once", asked)
+	}
+	if allocs := testing.AllocsPerRun(100, func() { idx.LookupQualified("Rec::Deep") }); allocs != 0 {
+		t.Errorf("a repeated read of Rec::Deep allocates %.2f objects, want none", allocs)
+	}
+	addTestDoc(t, idx, "more.sysml", "package More { part def Extra; }")
+	idx.ExpandWildcardImports()
+	if idx.LookupQualified("Rec::Deep"); asked != 2 {
+		t.Errorf("a read of Rec::Deep after the index changed asks name lookup %d times in all, want twice", asked)
 	}
 }

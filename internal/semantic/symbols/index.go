@@ -2467,14 +2467,27 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 // registered only through imports past an element filter, which name lookup evaluates.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	syms := idx.LookupQualifiedFrom(fqn, "")
-	// A recorder is told of registered names only, which what name lookup reads is not.
-	if idx.reads != nil {
+	// A recorder and a view of registered names are told of those only, which what
+	// name lookup reads is not.
+	if idx.reads != nil || idx.registeredOnly {
 		return syms
 	}
 	// The namespace's own member shadows whatever an import brings under the name.
 	if imported := idx.reexported.at(fqn); slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
 		return syms
 	}
+	generation := idx.generation.get()
+	if read, ok := idx.members.pastIndexAt(generation, fqn); ok {
+		return read
+	}
+	read := idx.readPastIndex(fqn, syms)
+	idx.members.setPastIndex(generation, fqn, read)
+	return read
+}
+
+// readPastIndex returns what a name no namespace owns reads as: what name lookup
+// reads where an import the index does not decide may bring it, else syms.
+func (idx *Index) readPastIndex(fqn string, syms []*Symbol) []*Symbol {
 	if read, ok := idx.leftToNameLookup(fqn); ok {
 		return read
 	}
@@ -2966,6 +2979,8 @@ type memberCache struct {
 	candidates *candidateNames
 	// lookup is nil until such a reader asks for a name the candidates hold.
 	lookup *sharedNameLookup
+	// pastIndex memoizes what such a reader reads a name no namespace owns as.
+	pastIndex map[string][]*Symbol
 }
 
 func newMemberCache() *memberCache {
@@ -2985,9 +3000,31 @@ func (m *memberCache) resetLocked(generation uint64) {
 		m.byName = make(map[directChildrenKey]map[string][]*Symbol)
 		m.shortNamed = make(map[string]bool)
 		m.namedBoth = make(map[[2]string]bool)
-		m.candidates, m.lookup = nil, nil
+		m.candidates, m.lookup, m.pastIndex = nil, nil, nil
 		m.generation = generation
 	}
+}
+
+// pastIndexAt is the memoized read of fqn past the index as of generation, if any.
+func (m *memberCache) pastIndexAt(generation uint64, fqn string) (read []*Symbol, ok bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.generation != generation {
+		return nil, false
+	}
+	read, ok = m.pastIndex[fqn]
+	return read, ok
+}
+
+// setPastIndex memoizes the read of fqn past the index as of generation.
+func (m *memberCache) setPastIndex(generation uint64, fqn string, read []*Symbol) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.resetLocked(generation)
+	if m.pastIndex == nil {
+		m.pastIndex = make(map[string][]*Symbol)
+	}
+	m.pastIndex[fqn] = read
 }
 
 // namedBothAt is the memoized namedBoth answer for key as of generation, if any.
