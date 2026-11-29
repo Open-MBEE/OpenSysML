@@ -342,3 +342,53 @@ func TestValidateAndVerifyLabelASubsettingObjectByItsDeclaration(t *testing.T) {
 		t.Errorf("VerifySatisfaction paths = %q, want %q", swept, want)
 	}
 }
+
+// TestValidateInstanceReachesStructuredAttributeValues verifies the asserted constraints
+// of an attribute value the object owns are swept, agreeing with a direct verification.
+func TestValidateInstanceReachesStructuredAttributeValues(t *testing.T) {
+	const source = `attribute def Sample {
+	attribute number : ScalarValues::Integer = 0;
+	assert constraint positive { number > 0 }
+}
+part example {
+	assert constraint rootRule { true }
+	attribute sample : Sample;
+}
+`
+	srv := mustNewService(t, 10)
+	hash := mustVerifyModel(t, srv, source, "validate-attribute-value")
+
+	resp, err := srv.ValidateInstance(context.Background(), &pb.ValidateInstanceRequest{ModelHash: hash, SymbolId: "example"})
+	if err != nil {
+		t.Fatalf("ValidateInstance: %v", err)
+	}
+	if resp.Error != "" {
+		t.Fatalf("ValidateInstance reported %q", resp.Error)
+	}
+	if len(resp.Verdicts) != 2 {
+		t.Fatalf("got %d verdicts, want the root's and the attribute value's: %v", len(resp.Verdicts), resp.Verdicts)
+	}
+	if got := resp.Verdicts[0]; got.ElementId != "example::rootRule" || got.InstancePath != "" || !got.Holds {
+		t.Errorf("verdict 0 = %q at %q holds=%v, want example::rootRule holding on the root", got.ElementId, got.InstancePath, got.Holds)
+	}
+	if got := resp.Verdicts[1]; got.ElementId != "Sample::positive" || got.InstancePath != "sample" || got.Holds || got.Error != "" {
+		t.Errorf("verdict 1 = %q at %q holds=%v error=%q, want Sample::positive violated on sample",
+			got.ElementId, got.InstancePath, got.Holds, got.Error)
+	}
+	if resp.Summary == nil || resp.Summary.Holds || resp.Summary.Status != statusViolated {
+		t.Errorf("summary = %v, want the object violated", resp.Summary)
+	}
+	if resp.Bounded {
+		t.Error("bounded = true, want the finite object walked whole")
+	}
+
+	direct, err := srv.VerifyConstraint(context.Background(), &pb.VerifyConstraintRequest{
+		ModelHash: hash, SymbolId: "Sample::positive", SubjectSymbolId: "example.sample",
+	})
+	if err != nil {
+		t.Fatalf("VerifyConstraint: %v", err)
+	}
+	if direct.Verdict == nil || direct.Verdict.Holds != resp.Verdicts[1].Holds {
+		t.Errorf("direct verdict = %v, want the sweep's answer", direct.Verdict)
+	}
+}

@@ -286,7 +286,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	}
 	for _, of := range w.ctx.FeaturesOfObject(inst) {
 		feat := of.Feature
-		if of.Name == "" || !holdsObjects(feat) {
+		if of.Name == "" || !w.ctx.holdsObjectValues(feat) {
 			continue
 		}
 		// A part of a type being expanded above, or deeper than the walk descends,
@@ -351,7 +351,7 @@ func (w *validationWalk) cuts(inst *Instance, of ObjectFeature, depth int, seen 
 	}
 	for _, feat := range w.ctx.subsettingFeaturesOf(inst, of.Name) {
 		sub := feat
-		if holdsObjects(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
+		if w.ctx.holdsObjectValues(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
 			return true
 		}
 	}
@@ -788,7 +788,7 @@ func (ctx *Context) HeldFeatures(typ *symbols.Symbol) []HeldFeature {
 	var out []HeldFeature
 	for _, feat := range ctx.FeaturesOf(typ) {
 		feature := feat
-		if feature.Name == "" || feature.Symbol == nil || !holdsObjects(&feature) || ctx.libraryDeclared(feature.Symbol) {
+		if feature.Name == "" || feature.Symbol == nil || !ctx.holdsObjectValues(&feature) || ctx.libraryDeclared(feature.Symbol) {
 			continue
 		}
 		held := HeldFeature{Feature: feature, Composite: ctx.CompositeTypeOf(&feature)}

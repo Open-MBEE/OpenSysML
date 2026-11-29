@@ -1261,6 +1261,12 @@ func holdsObjects(feat *EffectiveFeature) bool {
 	return objectFeature(feat.Symbol)
 }
 
+// holdsObjectValues reports whether a feature's values are objects a walk of held
+// objects reaches: an object usage's, or the structured values of an attribute.
+func (ctx *Context) holdsObjectValues(feat *EffectiveFeature) bool {
+	return holdsObjects(feat) || feat.Symbol != nil && ctx.namesStructuredValue(feat.Symbol)
+}
+
 // objectFeature reports whether sym declares a feature whose values are objects.
 func objectFeature(sym *symbols.Symbol) bool {
 	if sym == nil {
