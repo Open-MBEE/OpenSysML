@@ -35,6 +35,9 @@ type Evaluator struct {
 	internedStrings              map[string]string
 	memos                        map[ElementKey][]memoEntry
 	structureImported            map[ElementKey]structureImportedEntry
+	modelLevelSettled            map[ElementKey]bool
+	modelLevelRooted             map[ElementKey]modelLevelRoot
+	modelLevelUnkept             map[ElementKey]bool
 	structureRedefined           map[ElementKey]structureElementsCacheEntry
 	qualifiedNameNamespaceCaches map[ElementKey]structureQualifiedNameNamespaceCache
 }
@@ -54,6 +57,9 @@ func New(res *resolve.Resolver, model *semantics.Model, options ...Options) *Eva
 		internedStrings:              make(map[string]string),
 		memos:                        make(map[ElementKey][]memoEntry),
 		structureImported:            make(map[ElementKey]structureImportedEntry),
+		modelLevelSettled:            make(map[ElementKey]bool),
+		modelLevelRooted:             make(map[ElementKey]modelLevelRoot),
+		modelLevelUnkept:             make(map[ElementKey]bool),
 		structureRedefined:           make(map[ElementKey]structureElementsCacheEntry),
 		qualifiedNameNamespaceCaches: make(map[ElementKey]structureQualifiedNameNamespaceCache),
 	}
@@ -1042,6 +1048,22 @@ func (e *Evaluator) typedDefinitionProperty(
 	return elementValue(ElementOf(definitions[0])), true
 }
 
+// statedOperator is the operator an OperatorExpression without syntax states in the structure,
+// which names the library function it instantiates (KerML 8.3.4.8.17 OperatorExpression).
+func (e *Evaluator) statedOperator(element Element) (string, bool) {
+	if expressionNodeOf(element) != nil || e.options.Structure == nil || e.model == nil {
+		return "", false
+	}
+	if isOperator, known := e.isMetaclass(element, "OperatorExpression"); !known || !isOperator {
+		return "", false
+	}
+	operator, ok := e.options.Structure.Attribute(element, "operator")
+	if !ok || operator.Kind != StringValue || operator.String == "" {
+		return "", false
+	}
+	return operator.String, true
+}
+
 func (e *Evaluator) instantiationExpressionProperty(element Element, name string) (Value, bool) {
 	unsupported := func(reason Reason) (Value, bool) {
 		return e.unsupported(element, "InstantiationExpression", name, reason)
@@ -1053,6 +1075,13 @@ func (e *Evaluator) instantiationExpressionProperty(element Element, name string
 		})
 	}
 	expressionNode := expressionNodeOf(element)
+	if operator, stated := e.statedOperator(element); stated {
+		function := e.model.OperatorFunctionNamed(operator)
+		if function == nil || !semantics.IsType(function) {
+			return e.unresolvedInstantiationOperator(element, operator)
+		}
+		return elementValue(ElementOf(function)), true
+	}
 	if operator, ok := expressionNode.(*ast.OperatorExpr); ok {
 		if e.model == nil {
 			return unsupported(Reason{
@@ -1138,36 +1167,28 @@ func (e *Evaluator) instantiationExpressionProperty(element Element, name string
 				Detail:   "TriggerInvocationExpression::kind is unavailable",
 			})
 		}
-		triggerType := map[string]string{
-			"when":  "TriggerWhen",
-			"at":    "TriggerAt",
-			"after": "TriggerAfter",
-		}[kind.String]
-		if triggerType == "" {
+		if !slices.Contains([]string{"when", "at", "after"}, kind.String) {
 			return unsupported(Reason{
 				Category: ReasonNotApplicable,
 				Detail:   "TriggerInvocationExpression has an unsupported kind",
 			})
 		}
-		var scope *symbols.Scope
-		if element.Container != nil {
-			scope = element.Container.Scope
-		}
-		if scope == nil && element.Symbol != nil {
-			if owner := element.Symbol.Owner(); owner != nil {
-				scope = owner.Scope
-			}
-		}
-		name := ast.QualifiedNameOf("Triggers", triggerType)
-		name.Global = true
-		target, ok := e.resolver.ResolveQualified(scope, name)
-		if !ok || target == nil || !semantics.IsType(target) {
+		target := e.model.TriggerFunction(kind.String)
+		if target == nil || !semantics.IsType(target) {
 			return unsupported(Reason{
 				Category: ReasonUnresolvedReference,
-				Detail:   "Triggers::" + triggerType + " is unresolved",
+				Detail:   "the Triggers function of a '" + kind.String + "' trigger is unresolved",
 			})
 		}
 		return elementValue(ElementOf(target)), true
+	}
+	if expressionNode == nil && e.options.Structure != nil && e.model != nil {
+		// A chain expression read from the graph instantiates the '.' function, as one read from its node does.
+		if metaclass, _ := e.options.Structure.Metaclass(element); metaclass == "FeatureChainExpression" {
+			if function := e.statedExpressionFunction(element); function != nil && semantics.IsType(function) {
+				return elementValue(ElementOf(function)), true
+			}
+		}
 	}
 	if e.options.Structure != nil {
 		if invocation, ok := expressionNode.(*ast.InvocationExpr); ok {

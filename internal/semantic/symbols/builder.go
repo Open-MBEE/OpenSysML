@@ -362,26 +362,16 @@ func buildStateNode(scope *Scope, d *ast.StateNode, vis ast.Visibility, trivia [
 // buildLoopNode gives a loop its anonymous action namespace, declaring a `for` loop's iteration variable in it.
 func buildLoopNode(scope *Scope, d *ast.WhileLoopActionNode) {
 	// A loop is an anonymous action namespace: its body's declarations (and a
-	// `for` iteration variable) are members visible to the body and condition.
+	// `for` iteration variable) are members visible to the body; its conditions read LoopGuard.
 	child := NewScope(scope, d)
 	child.markBodyLocal()
 	scope.AddChild(child)
 	if d.Kind == ast.LoopFor && d.Variable.Declared() {
 		// The variable's own span, not the whole loop's: the editor renames
 		// through NameSpan and jumps to DeclSpan.
-		name, span := d.Variable.DeclaredName()
-		sym := &Symbol{
-			Name:       name,
-			Kind:       SymbolReferenceUsage,
-			Decl:       d,
-			DeclSpan:   span,
-			NameSpan:   span,
-			OwnerScope: child,
-		}
-		if name == "" {
-			sym.EmptyNames = EmptyName
-		}
-		child.define(name, sym)
+		sym := newSymbol(d.Variable, SymbolReferenceUsage, d, ast.VisibilityDefault, nil, child, nil)
+		sym.DeclSpan = sym.NameSpan
+		defineIdent(child, d.Variable, sym)
 	}
 	buildMembers(child, d.Body)
 }

@@ -1,0 +1,1 @@
+- **A cancelled gate run no longer leaves processes behind.** The gate runner kills whatever is still running two seconds after it asks a shard to stop, so a descendant that ignores `SIGTERM` is stopped too, and it now also finds a descendant that started a session of its own.

@@ -37,7 +37,7 @@ New grammar features require a **four-layer test contract**:
 **Purpose:** Ensure standard library continues to parse cleanly
 
 - **Test:** `TestStdlibConformance` (internal/workspace/libs/)
-- **Coverage:** 112/112 bundled library files — the 94 official SysML v2 standard library files and eighteen non-normative OpenSysML extensions
+- **Coverage:** 114/114 bundled library files — the 94 official SysML v2 standard library files and twenty non-normative OpenSysML extensions
 - **Acceptance:** All stdlib files parse without errors
 - **Allowlist:** `testdata/stdlib_known_failures.txt` (currently empty)
 - **Documented figures:** `TestDocumentationStatesTheBundledLibraryCount` (tests/hygiene/) holds each sentence stating this count, and each list naming the extensions, to the files under `internal/workspace/libs/stdlib/`; `TestDocumentationStatesTheGoFloor` holds each stated minimum Go version to `go.mod`
@@ -205,6 +205,13 @@ go test -v -run TestRuntimeRobustness -timeout 60s ./internal/exec/runtime
 ```bash
 go test ./...
 ```
+
+When more than one worktree runs the gate on the same host, use the bounded
+shard runner (`go run -C tools ./cmd/gate-runner`) and one warm shared
+`GOCACHE`/`GOTMPDIR` instead of concurrent whole-tree runs; see
+[test gate throughput](https://github.com/Open-MBEE/OpenSysML/blob/develop/docs/project/test-gate-throughput.md). The opt-in
+`OPENSYSML_TEST_BUDGET_SCALE` stretches wall-clock deadlines only, never an
+assertion, and is not set in CI.
 
 **Run tests with coverage:**
 ```bash

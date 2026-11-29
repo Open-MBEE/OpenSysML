@@ -31,6 +31,8 @@ const (
 	specMOSA  = "MOSA extension library"
 	specOOSEM = "OOSEM extension library"
 	specNPR   = "NPR7123 extension library (NASA NPR 7123.1D)"
+	specHDBK  = "HDBK1009 extension library (NASA-HDBK-1009A)"
+	specSWE   = "NPR7150 extension library (NASA NPR 7150.2D)"
 )
 
 // methodCodes are the codes of the method rules: findings of the MOSA and OOSEM
@@ -112,6 +114,90 @@ var methodCodes = []Entry{
 		Meaning: "NPR 7123.1D section 6.2.3 (SE-58) has the SEMP define how each of the 17 common technical processes, as tailored, is applied, so a `SEMP` usage expects one nested usage per process definition of the library. " +
 			"Nest the missing processes (`#technicalPlanning action plan;`) with their `tailoring`.",
 		Spec: specNPR,
+	},
+	{
+		Code: "hdbk1009-requirement-not-derived", Tier: TierMethod, Severity: "warning",
+		Summary: "a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it",
+		Meaning: "Figure 7-1 of NASA-HDBK-1009A derives goals from needs, objectives from goals, system requirements from objectives, subsystem and component requirements from system or subsystem requirements, and measures of performance from measures of effectiveness. The rule fires once the model declares the level above. Subsystem requirements with no system requirement above them answer to each other: among several, one that neither derives from another nor is another's origin is reported. " +
+			"Add a `#derivation connection` with the element at a `#derive` end and its origin at an `#original` end.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-expectation-not-traced", Tier: TierMethod, Severity: "warning",
+		Summary: "a stakeholder expectation statement, need, goal or objective with no trace",
+		Meaning: "Figure 7-1 of NASA-HDBK-1009A traces each stakeholder expectation statement to its stakeholders and each need, goal and objective to the expectation statements. The rule fires once the model declares stakeholders or expectation statements. " +
+			"Add a `dependency` from the element to the stakeholder or expectation statement.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-measure-not-refining", Tier: TierMethod, Severity: "warning",
+		Summary: "a measure of effectiveness refining no objective, or a measure of performance refining no requirement",
+		Meaning: "Figure 7-1 of NASA-HDBK-1009A has measures of effectiveness refine the objectives and measures of performance refine the system/subsystem requirements. The rule fires once the model declares the refined level. " +
+			"Add a `#refinement dependency` from the measure to what it refines.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-requirement-not-verified", Tier: TierMethod, Severity: "warning",
+		Summary: "a technical requirement no verification verifies",
+		Meaning: "Figure 7-2 of NASA-HDBK-1009A has the verification requirements verify the requirements; in SysML v2 the `verify` is stated in the objective of a verification case. The rule fires once the model declares verification requirements. " +
+			"Name the requirement in a `verify` in the objective of a V&V case.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-vv-requirement-not-refined", Tier: TierMethod, Severity: "warning",
+		Summary: "a verification or validation requirement no V&V case refines",
+		Meaning: "Figure 7-2 of NASA-HDBK-1009A has each V&V case refine a verification or validation requirement. The rule fires once the model declares V&V cases. " +
+			"Add a `#refinement dependency` from the V&V case to the requirement.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-vv-requirement-missing-method", Tier: TierMethod, Severity: "warning",
+		Summary: "a verification or validation requirement stating no method",
+		Meaning: "The verification and validation matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each verification and validation requirement. " +
+			"Give the requirement a `verifyMethod`.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "hdbk1009-objective-not-validated", Tier: TierMethod, Severity: "warning",
+		Summary: "an objective no validation requirement satisfies, or a validation requirement satisfying no objective",
+		Meaning: "Figure 7-2 of NASA-HDBK-1009A has the validation requirements satisfy the objectives. The rule fires once the model declares both. " +
+			"State `satisfy <objective> by <validation requirement>;`.",
+		Spec: specHDBK,
+	},
+	{
+		Code: "npr7150-software-missing-classification", Tier: TierMethod, Severity: "warning",
+		Summary: "a system containing software, or a Requirements Mapping Matrix, stating no software class",
+		Meaning: "NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, and Appendix C invokes each requirement by that class, so a `SoftwareSystem` usage and a `RequirementsMappingMatrix` usage are expected to state a `softwareClass`. " +
+			"State it on the usage or on its definition (`:>> softwareClass = SoftwareClass::C;`).",
+		Spec: specSWE,
+	},
+	{
+		Code: "npr7150-class-e-safety-critical", Tier: TierMethod, Severity: "warning",
+		Summary: "a Class E system marked safety-critical",
+		Meaning: "NPR 7150.2D Appendix D states that Class E software cannot be safety-critical software: software classified as safety-critical has to be classified as Class D or higher. " +
+			"Raise the `softwareClass` of the `SoftwareSystem`, or correct its `safetyCritical` determination.",
+		Spec: specSWE,
+	},
+	{
+		Code: "npr7150-mapping-missing-justification", Tier: TierMethod, Severity: "warning",
+		Summary: "a mapping entry marked tailored or not applicable with no justification",
+		Meaning: "NPR 7150.2D Appendix C has a requirement that is tailored out of the Requirements Mapping Matrix carry its justification, and section 2.2.5 asks a request for relief for its rationale. " +
+			"Give the `@RequirementMapping` annotation a `justification`.",
+		Spec: specSWE,
+	},
+	{
+		Code: "npr7150-mapping-matrix-missing-requirement", Tier: TierMethod, Severity: "warning",
+		Summary: "a Requirements Mapping Matrix whose document has no mapping entry for a requirement invoked for its class",
+		Meaning: "Appendix C of NPR 7150.2D has each requirement marked 'X' for the project's software classification addressed in the Requirements Mapping Matrix, so a `RequirementsMappingMatrix` usage expects its document to hold a `@RequirementMapping`-annotated usage of each definition in `NPR7150::SWERequirements` that Table 2 marks for one of the matrix's classes. " +
+			"Add the missing entries, marking each fully compliant, tailored or not applicable.",
+		Spec: specSWE,
+	},
+	{
+		Code: "npr7150-safety-critical-requirement-not-applicable", Tier: TierMethod, Severity: "warning",
+		Summary: "a safety-critical software requirement mapped not applicable beside safety-critical software",
+		Meaning: "NPR 7150.2D sections 3.7.2 to 3.7.5 (SWE-023, SWE-134, SWE-219, SWE-220) apply to a project that has safety-critical software, so a document stating a `SoftwareSystem` with `safetyCritical = true` is not expected to map one of them `notApplicable`. " +
+			"Map the requirement as complied with, or as tailored with the Technical Authority's approval.",
+		Spec: specSWE,
 	},
 	{
 		Code: "oosem-requirement-not-derived", Tier: TierMethod, Severity: "warning",

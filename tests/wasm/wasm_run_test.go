@@ -568,7 +568,7 @@ func TestWasmRuns(t *testing.T) {
 			bins := make(map[string]string, len(commands))
 			if !t.Run("links the commands", func(t *testing.T) {
 				for _, name := range commands {
-					bins[name] = link(t, target, name, "")
+					bins[name] = link(t, target, name, "", "")
 				}
 			}) {
 				return
@@ -729,7 +729,7 @@ func TestWasmRuns(t *testing.T) {
 					{"sysml-mcp", []string{"-http", "127.0.0.1:0"}, []string{"-http 127.0.0.1:0 binds an address", "leave -http out"}},
 					{"sysml-jupyter-kernel", []string{"-connection-file", "connection.json"}, []string{"binds the addresses", "run a native build"}},
 				} {
-					got := r.run(t, link(t, target, refusal.name, ""), refusal.args...)
+					got := r.run(t, link(t, target, refusal.name, "", ""), refusal.args...)
 					if got.code != 2 {
 						t.Errorf("%s %v exited %d, want 2:\n%s", refusal.name, refusal.args, got.code, got.output)
 					}

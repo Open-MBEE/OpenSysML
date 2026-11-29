@@ -68,26 +68,34 @@ const (
 // Property names for the parts of a behavioral node that the SysML vocabulary
 // has no predicate for; see docs/reference/rdf-mapping.md § Behavior.
 const (
-	xGuard            = "guard"
-	xExpression       = "expression"
-	xIsElse           = "isElse"
-	xWhileCondition   = "whileCondition"
-	xUntilCondition   = "untilCondition"
-	xLoopVariable     = "loopVariable"
-	xCollection       = "collection"
-	xBranchKind       = "branchKind"
-	xSubactionKind    = "subactionKind"
-	xPseudostateKind  = "pseudostateKind"
-	xTransitionSyntax = "transitionSyntax"
-	xTrigger          = "trigger"
-	xTriggerKeyword   = "triggerKeyword"
-	xEffectMember     = "effectMember"
-	xHasEffect        = "hasEffect"
-	xBracedEffect     = "bracedEffect" // an older mapping's flat braced effect, refused
-	xBodyMember       = "bodyMember"
-	xAssignOperator   = "assignmentOperator"
-	xPayload          = "payload"
-	xTarget           = "target"
+	xGuard               = "guard"
+	xExpression          = "expression"
+	xIsElse              = "isElse"
+	xWhileCondition      = "whileCondition"
+	xUntilCondition      = "untilCondition"
+	xLoopVariable        = "loopVariable"
+	xCollection          = "collection"
+	xBranchKind          = "branchKind"
+	xSubactionKind       = "subactionKind"
+	xPseudostateKind     = "pseudostateKind"
+	xTransitionSyntax    = "transitionSyntax"
+	xTrigger             = "trigger"
+	xTriggerKeyword      = "triggerKeyword"
+	xEffectMember        = "effectMember"
+	xHasEffect           = "hasEffect"
+	xBracedEffect        = "bracedEffect" // an older mapping's flat braced effect, refused
+	xBodyMember          = "bodyMember"
+	xAssignOperator      = "assignmentOperator"
+	xPayload             = "payload"
+	xTarget              = "target"
+	xTargetParameter     = "targetParameter"
+	xTargetFeature       = "targetFeature"
+	xAccessedFeature     = "accessedFeature"
+	xValueParameter      = "valueParameter"
+	xAssignedValue       = "assignedValue"
+	xCollectionParameter = "collectionParameter"
+	xEmptyParameter      = "emptyParameter"
+	xIsLoopBody          = "isLoopBody"
 )
 
 // libraryDone is the library feature a `done;` member names.
@@ -180,10 +188,16 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 		if operator := e.between(n.Target, n.Value); operator != "" && operator != ":=" {
 			e.graph.Add(subject, e.sysx(xAssignOperator), rdf.String(operator))
 		}
+		if n.Target != nil {
+			// The target parameter nests the feature assigned and the one accessed
+			// (SysML.xtext TargetParameter, TargetFeature).
+			target := e.nodeParameter(subject, xTargetParameter, mParameterMembership)
+			e.nodeParameter(e.nodeParameter(target, xTargetFeature, mFeatureMembership), xAccessedFeature, mFeatureMembership)
+		}
 		if err := e.expression(subject, e.sysx(xTarget), xTarget, owner, n.Target); err != nil {
 			return true, err
 		}
-		return true, e.expression(subject, e.sysml(pValue), pValue, owner, n.Value)
+		return true, e.nodeParameterValue(subject, xValueParameter, e.sysx(xAssignedValue), owner, n.Value)
 
 	case *ast.SendStatement:
 		head(rdf.SysMLTerm(mSend))
@@ -434,8 +448,8 @@ func (e *encoder) encodeLoop(n *ast.WhileLoopActionNode, head func(rdf.Term), su
 				Note: "its iteration variable has no name, so the variable the body binds cannot be written back",
 			}
 		}
-		e.graph.Add(subject, e.sysx(xLoopVariable), rdf.String(n.Variable.Name))
-		if err := e.expression(subject, e.sysx(xCollection), xCollection, owner, n.Collection); err != nil {
+		e.loopVariable(subject, owner, n)
+		if err := e.nodeParameterValue(subject, xCollectionParameter, e.sysx(xCollection), owner, n.Collection); err != nil {
 			return err
 		}
 	} else {
@@ -446,15 +460,95 @@ func (e *encoder) encodeLoop(n *ast.WhileLoopActionNode, head func(rdf.Term), su
 		if n.Kind == ast.LoopWhile {
 			while, until = n.Condition, n.Until
 		}
-		if err := e.expression(subject, e.sysx(xWhileCondition), xWhileCondition, fqn, while); err != nil {
+		if while == nil {
+			// A `loop` holds an empty parameter where a while condition would be
+			// (SysML.xtext EmptyParameterMember).
+			e.nodeParameter(subject, xEmptyParameter, mParameterMembership)
+		}
+		if err := e.expressionAs(subject, e.sysx(xWhileCondition), xWhileCondition, fqn, while, mParameterMembership); err != nil {
 			return err
 		}
-		if err := e.expression(subject, e.sysx(xUntilCondition), xUntilCondition, fqn, until); err != nil {
+		if err := e.loopBody(n, subject, fqn); err != nil {
 			return err
+		}
+		return e.expressionAs(subject, e.sysx(xUntilCondition), xUntilCondition, fqn, until, mParameterMembership)
+	}
+	return e.loopBody(n, subject, fqn)
+}
+
+// loopBodySuffix lengthens a loop's id to its body's.
+const loopBodySuffix = "_loopBody"
+
+// loopBody emits a loop's body as the ActionUsage the loop owns as a parameter
+// (SysML.xtext ActionBodyParameterMember), which owns what the body declares.
+func (e *encoder) loopBody(n *ast.WhileLoopActionNode, subject rdf.Term, fqn string) error {
+	e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(e.bracedBody(n, n.Body)))
+	if len(n.Body) == 1 {
+		written, _ := naming.UnwrapMember(n.Body[0])
+		if usage, isUsage := written.(*ast.Usage); isUsage && usage.IsBodyParameter {
+			// A body written as `action a { … }` is that action, which the loop owns as it stands.
+			e.loopBodies[usage] = true
+			return e.encode(n.Body, fqn, subject)
 		}
 	}
-	e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(e.bracedBody(n, n.Body)))
-	return e.encode(n.Body, fqn, subject)
+	body := e.ids.minted(rdf.IRI(subject.Value+loopBodySuffix), subject, loopBodySuffix)
+	e.typed(body, usageMetaclass[ast.UsageAction])
+	e.graph.Add(body, e.sysml(pElementID), rdf.String(rdf.LocalName(body.Value)))
+	e.graph.Add(body, e.sysx(xIsLoopBody), rdf.Bool(true))
+	membership := e.bodyMembership(subject, body, mParameterMembership)
+	e.graph.Add(membership, e.sysml(pOwnedMemberParameter), body)
+	e.graph.Add(body, e.sysml(pDirection), rdf.String("in"))
+	// A parameter is referential, and nested in the loop it varies over.
+	if e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction) {
+		e.flags(body, []boolProperty{{"isVariable", true}, {"mayTimeVary", true}})
+	}
+	return e.encode(n.Body, fqn, body)
+}
+
+// nodeParameter emits the ReferenceUsage an assignment or loop owns at slot for a
+// part of its statement, through a membership of the given metaclass.
+func (e *encoder) nodeParameter(subject rdf.Term, slot, metaclass string) rdf.Term {
+	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
+	param := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+	e.typed(param, mReferenceUsage)
+	e.graph.Add(param, e.sysml(pElementID), rdf.String(rdf.LocalName(param.Value)))
+	membership := e.bodyMembership(subject, param, metaclass)
+	if metaclass == mParameterMembership {
+		e.graph.Add(param, e.sysml(pDirection), rdf.String("in"))
+		e.graph.Add(membership, e.sysml(pOwnedMemberParameter), param)
+	}
+	// It is referential and nested in an occurrence it varies over: the action node, or the parameter nesting it.
+	if e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction) {
+		e.flags(param, []boolProperty{{"isVariable", true}, {"mayTimeVary", true}})
+	}
+	return param
+}
+
+// nodeParameterValue emits the parameter at slot bound to value (SysML.xtext
+// NodeParameterMember), which the statement names through link to write it back.
+func (e *encoder) nodeParameterValue(subject rdf.Term, slot string, link rdf.Term, owner string, value ast.Node) error {
+	if value == nil {
+		return nil
+	}
+	param := e.nodeParameter(subject, slot, mParameterMembership)
+	target := e.ids.mintedNode(rdf.ExpressionIRI(param, pValue), param, pValue)
+	e.graph.Add(subject, link, target)
+	if err := e.expressionNode(target, owner, value); err != nil {
+		return err
+	}
+	return e.expressionOwnership(target, param, mFeatureValue)
+}
+
+// loopVariable emits a `for` loop's variable as the ReferenceUsage the loop owns first
+// (SysML.xtext ForVariableDeclarationMember), its declared type as structure.
+func (e *encoder) loopVariable(subject rdf.Term, owner string, n *ast.WhileLoopActionNode) {
+	node := e.ids.mintedNode(rdf.ExpressionIRI(subject, xLoopVariable), subject, xLoopVariable)
+	e.graph.Add(node, rdf.IRI(rdf.RDFType), rdf.SysMLTerm(keywordMetaclass["ref"]))
+	e.graph.Add(node, e.sysml(pElementID), rdf.String(rdf.LocalName(node.Value)))
+	e.ident(node, n.Variable)
+	e.relationships(node, owner, n.VariableRelationships)
+	e.bodyMembership(subject, node, mFeatureMembership)
+	e.graph.Add(subject, e.sysml(pLoopVariable), node)
 }
 
 // encodeSubaction emits one of a state's entry/do/exit subactions. The kind is
@@ -1001,19 +1095,7 @@ var sendArgumentLinks = [...]string{pPayloadArgument, pSenderArgument, pReceiver
 // standing in for a sender a `to` alone leaves out, or a payload left out. The
 // send names each value as its payloadArgument, senderArgument or receiverArgument.
 func (e *encoder) encodeSendArguments(n *ast.SendStatement, subject rdf.Term, fqn string) error {
-	var arguments [3]ast.Node
-	written := [3]bool{true}
-	arguments[0] = n.Message
-	switch {
-	case n.IsVia:
-		arguments[1], written[1] = n.Target, true
-		if n.Receiver != nil {
-			arguments[2], written[2] = n.Receiver, true
-		}
-	case n.Target != nil:
-		written[1] = true
-		arguments[2], written[2] = n.Target, true
-	}
+	arguments, written := naming.SendArguments(n)
 	var params []ast.Node
 	for i, argument := range arguments {
 		if !written[i] {
@@ -1354,11 +1436,18 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 
 	case mAssignment:
 		target, hasTarget := d.stringOf(el, rdf.OpenSysML+xTarget)
-		value, hasValue := d.stringOf(el, rdf.SysML+pValue)
-		if !hasTarget || !hasValue {
-			return "", true, d.missing(el, "sysx:"+xTarget+" and sysml:"+pValue, "an assignment states what it assigns to what")
+		value, hasValue := d.stringOf(el, rdf.OpenSysML+xAssignedValue)
+		if !hasValue {
+			// A graph written before the value parameter was states the value on the assignment.
+			value, hasValue = d.stringOf(el, rdf.SysML+pValue)
 		}
-		words := nodeDeclaration(d, el)
+		if !hasTarget || !hasValue {
+			return "", true, d.missing(el, "sysx:"+xTarget+" and sysx:"+xAssignedValue, "an assignment states what it assigns to what")
+		}
+		words, err := nodeDeclaration(d, el)
+		if err != nil {
+			return "", true, err
+		}
 		if keyword, ok := d.stringOf(el, rdf.OpenSysML+xDeclaredKeyword); ok {
 			words = append(words, keyword)
 		} else if len(words) > 0 {
@@ -1421,7 +1510,11 @@ func (d *decoder) sendHead(el *element) (string, error) {
 	if texts == [3]string{} && len(d.sendArgumentParams(el)) == 0 {
 		return "", d.missing(el, "sysml:"+pPayloadArgument+", sysml:"+pSenderArgument+" or sysml:"+pReceiverArgument, "a send states what it sends or where")
 	}
-	words := append(nodeDeclaration(d, el), "send")
+	words, err := nodeDeclaration(d, el)
+	if err != nil {
+		return "", err
+	}
+	words = append(words, "send")
 	if texts[0] != "" {
 		words = append(words, texts[0])
 	}
@@ -2032,8 +2125,8 @@ func (d *decoder) printBehavior(b *strings.Builder, el *element, indent string, 
 	annotations := d.identityAnnotations(el)
 	switch el.metaclass {
 	case mWhileLoop, mForLoop:
-		if len(annotations) > 0 {
-			return true, d.behaviorUnannotatable(el, "loop")
+		if err := d.identityStatedByOwner(el, "loop"); err != nil {
+			return true, err
 		}
 		text, err := d.loopText(el, depth)
 		if err != nil {
@@ -2043,8 +2136,8 @@ func (d *decoder) printBehavior(b *strings.Builder, el *element, indent string, 
 		return true, nil
 
 	case mIfAction:
-		if len(annotations) > 0 {
-			return true, d.behaviorUnannotatable(el, "if action")
+		if err := d.identityStatedByOwner(el, "if action"); err != nil {
+			return true, err
 		}
 		text, err := d.conditionalText(el, depth)
 		if err != nil {
@@ -2102,17 +2195,45 @@ func (d *decoder) behaviorUnannotatable(el *element, form string) error {
 	}
 }
 
+// loopVariableWords writes the variable a `for` loop declares, after `for`: the name and
+// head of its sysml:loopVariable, or the name alone an older graph states as sysx:loopVariable.
+func (d *decoder) loopVariableWords(el *element) ([]string, error) {
+	stated, ok := d.graph.Object(rdf.IRI(el.iri), rdf.SysML+pLoopVariable)
+	if !ok {
+		if name, ok := d.nameOf(el, rdf.OpenSysML+xLoopVariable); ok {
+			return []string{nameText(name)}, nil
+		}
+		return nil, nil
+	}
+	variable := d.expressionElement(stated, el)
+	words := d.identWords(variable)
+	if _, named := d.graph.Lexical(stated, rdf.SysML+pDeclaredName); !named {
+		return nil, &UnsupportedError{
+			What: fmt.Sprintf("the loop variable <%s>", stated.Value),
+			Note: "a for loop's variable is named, and this one states no sysml:declaredName",
+		}
+	}
+	relationships, err := d.relationshipWords(variable, "")
+	if err != nil {
+		return nil, err
+	}
+	return append(words, relationships...), nil
+}
+
 // loopText writes a loop and the conditions around its body.
 func (d *decoder) loopText(el *element, depth int) (string, error) {
 	var head string
 	switch el.metaclass {
 	case mForLoop:
-		variable, hasVariable := d.nameOf(el, rdf.OpenSysML+xLoopVariable)
-		collection, hasCollection := d.stringOf(el, rdf.OpenSysML+xCollection)
-		if !hasVariable || !hasCollection {
-			return "", d.missing(el, "sysx:"+xLoopVariable+" and sysx:"+xCollection, "a for loop binds a variable over a collection")
+		variable, err := d.loopVariableWords(el)
+		if err != nil {
+			return "", err
 		}
-		head = "for " + nameText(variable) + " in " + collection
+		collection, hasCollection := d.stringOf(el, rdf.OpenSysML+xCollection)
+		if len(variable) == 0 || !hasCollection {
+			return "", d.missing(el, "sysml:"+pLoopVariable+" and sysx:"+xCollection, "a for loop binds a variable over a collection")
+		}
+		head = "for " + strings.Join(variable, " ") + " in " + collection
 	default:
 		if condition, ok := d.stringOf(el, rdf.OpenSysML+xWhileCondition); ok {
 			head = "while " + condition
@@ -2120,17 +2241,34 @@ func (d *decoder) loopText(el *element, depth int) (string, error) {
 			head = "loop"
 		}
 	}
-	body, err := d.bodyText(el, depth)
+	block := el
+	for _, child := range el.children {
+		// The body is the action the loop owns as a parameter; a graph written
+		// before it was has the loop own the body's members itself.
+		if d.boolOf(child, rdf.OpenSysML+xIsLoopBody) {
+			block = child
+			break
+		}
+	}
+	children, err := d.bodyMembers(block)
 	if err != nil {
 		return "", err
 	}
-	text := strings.Join(append(nodeDeclaration(d, el), head), " ") + " " + body
+	body, err := d.membersText(children, d.boolOf(el, rdf.OpenSysML+xHasBody), depth)
+	if err != nil {
+		return "", err
+	}
+	declaration, err := nodeDeclaration(d, el)
+	if err != nil {
+		return "", err
+	}
+	text := strings.Join(append(declaration, head), " ") + " " + body
 	// An `until` clause states the condition tested after each iteration, and
 	// terminates the loop; so does a body written without braces.
 	if until, ok := d.stringOf(el, rdf.OpenSysML+xUntilCondition); ok {
 		return text + " until " + until + ";", nil
 	}
-	if !d.boolOf(el, rdf.OpenSysML+xHasBody) && !strings.HasSuffix(text, ";") && el.metaclass != mForLoop {
+	if !d.boolOf(el, rdf.OpenSysML+xHasBody) && !strings.HasSuffix(text, ";") && !strings.HasSuffix(text, "}") && el.metaclass != mForLoop {
 		return text + ";", nil
 	}
 	return text, nil
@@ -2144,7 +2282,7 @@ func (d *decoder) conditionalText(el *element, depth int) (string, error) {
 		return "", d.missing(el, "sysx:"+xCondition, "an if action states the condition it branches on")
 	}
 	var then, otherwise *element
-	for _, child := range el.children {
+	for _, child := range d.bodyChildren(el) {
 		if !d.ifBranch(child) {
 			return "", &UnsupportedError{
 				What: fmt.Sprintf("the member <%s> of the if action <%s>", child.iri, el.iri),
@@ -2165,7 +2303,11 @@ func (d *decoder) conditionalText(el *element, depth int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text := strings.Join(append(nodeDeclaration(d, el), "if", condition), " ") + " " + thenText
+	declaration, err := nodeDeclaration(d, el)
+	if err != nil {
+		return "", err
+	}
+	text := strings.Join(append(declaration, "if", condition), " ") + " " + thenText
 	if otherwise == nil {
 		return text, nil
 	}
@@ -2826,19 +2968,17 @@ func (d *decoder) transitionFeatureKind(el *element) string {
 	return kind
 }
 
-// nodeDeclaration is the `action <name>`, after its visibility, a named send or
-// assignment node is declared with (SysML.xtext ActionNodeUsageDeclaration), or nothing for one
-// written as the bare statement.
-func nodeDeclaration(d *decoder, el *element) []string {
-	ident := d.identWords(el)
-	if len(ident) == 0 {
-		return nil
+// nodeDeclaration is the prefix, `action`, name, typing, multiplicity and specializations a statement node
+// opens with (SysML.xtext ActionNodePrefix, ActionNodeUsageDeclaration), or nothing for the bare statement.
+func nodeDeclaration(d *decoder, el *element) ([]string, error) {
+	head, err := d.usageHeadAs(el, ast.UsageAction, "action")
+	if err != nil {
+		return nil, err
 	}
-	var words []string
-	if keyword := d.visibility(el); keyword != "" {
-		words = append(words, keyword)
+	if head == "action" {
+		return nil, nil
 	}
-	return append(append(words, "action"), ident...)
+	return []string{head}, nil
 }
 
 // triggerPayload is the payload parameter of a trigger action: the one
@@ -3136,6 +3276,13 @@ func (d *decoder) membersText(members []*element, braced bool, depth int, lead .
 		memberDepth = depth + 1
 	}
 	var b strings.Builder
+	if braced {
+		about, err := d.memberNodeAnnotations(members)
+		if err != nil {
+			return "", err
+		}
+		lead = append(lead, about...)
+	}
 	for _, line := range lead {
 		b.WriteString(strings.Repeat("    ", memberDepth) + line + d.nl)
 	}

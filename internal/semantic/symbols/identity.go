@@ -31,6 +31,15 @@ func KeyOf(sym *Symbol) ElementKey {
 		key := KeyOf(sym.Implicit.Owner)
 		key.ordinal = sym.Implicit.Ordinal + 1
 		key.form = int(sym.Implicit.Form)
+		if sym.Implicit.Implied {
+			// Implied relationships are numbered per kind, apart from the written ones.
+			key.part = fmt.Sprintf("%s/implied:%d", key.part, sym.Implicit.Kind)
+		}
+		return key
+	case sym.Inclusion != nil:
+		// A held element shares its owner's span, so its role and position tell it from its siblings.
+		key := KeyOf(sym.Inclusion.Owner)
+		key.part = fmt.Sprintf("%s/held:%d:%d", key.part, sym.Inclusion.Role, sym.Inclusion.Index)
 		return key
 	case sym.Chain != nil && sym.Chain.Flow != nil:
 		key := KeyOf(sym.Chain.Flow)

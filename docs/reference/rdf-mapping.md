@@ -721,7 +721,7 @@ The `sysx:` properties:
 | `sysx:endForm` | The notation an end-binding head writes its ends in — `to`, `nary`, `equals`, `firstThen`, `fromTo`, `flowTo`, `satisfy`, `then` — so the head is rebuilt from the graph rather than read back from its text. See [End-binding heads](#end-binding-heads). |
 | `sysx:endVerb` | The verb a head writes ahead of its ends when its own keyword is the noun form (`connection c connect a to b`, `connector c from a to b`). Without it the verb would be missing or doubled. |
 | `sysx:endReferencesKeyword` | On a named end, the ReferencesKeyword written between the name and the feature when it is the word `references` (`bind e1 references a = …`). Absent, the end is written with `::>`; a value other than the two spellings is refused. |
-| `sysx:endElement` | On an indexed connector end (`connect s.y#(1) to k.u`, an OpenSysML extension), the expression node of the index the end selects one element of its feature with, encoded as any other expression. The end's `ReferenceSubsetting` reaches the whole feature as a standard end's does, so a reader of the standard vocabulary sees `s.y` connected; the index is what the decoder writes back as `#( … )`, and without it the end comes back attaching the whole feature. |
+| `sysx:endElement` | On an indexed connector end (`connect s.y#(1) to k.u`, an OpenSysML extension), the expression node of the index the end selects one element of its feature with, encoded as any other expression. The end's `ReferenceSubsetting` reaches the whole feature as a standard end's does, so a reader of the standard vocabulary sees `s.y` connected; the index is what the decoder writes back as `#( … )`, and without it the end comes back attaching the whole feature. The connector's derived `sysml:relatedFeature`, `sysml:sourceFeature`, `sysml:targetFeature`, `sysml:source` and `sysml:target` keep naming the referenced feature, as metamodel reflection derives it; the selector is found from the ordered `sysml:connectorEnd` links, whose end elements carry `sysx:endElement`. The lower IR keeps the selector beside the port path routing addresses, and the analysis model form writes the end from its source extent, including quoted names and body indices. |
 | `sysx:sourceMember`, `sysx:targetMember` | The member a succession sequences from or to where the notation names no end (`then b;`, or a `then` beside an unnamed member), or where the name the notation supplies for an end links no element (a `then` after `action redefines walk;` whose `walk` is inherited). The end is the element itself rather than only a name, so a same-named member elsewhere cannot be mistaken for it. |
 | `sysx:condition` | The condition a condition member states, as its notation. |
 | `sysx:resultExpression` | The expression an expression body (`{ in y : Real; y + x }`) ends in, after its parameters. The bare expression a calculation or case body computes is not an extension: it is the Expression its `sysml:ResultExpressionMembership` owns. See [Result expressions](#result-expressions). |
@@ -893,6 +893,7 @@ sees the same relationships SysML.xtext produces.
 | `disjoint from A, B`, `inverse of f`, `featured by A, B` | one `sysml:Disjoining`/`sysml:FeatureInverting`/`sysml:TypeFeaturing` per target, in target order (`<S>_dj<i>`/`<S>_iv<i>`/`<S>_tf<i>`), with `typeDisjoined`/`disjoiningType`, `featureInverted`/`invertingFeature` and `featureOfType`/`featuringType`, owning the chain `Feature` of a chain target |
 | `unions A, B`, `intersects A, B`, `differences A, B` | one `sysml:Unioning`/`sysml:Intersecting`/`sysml:Differencing` per operand, in operand order (`<S>_un<i>`/`<S>_is<i>`/`<S>_df<i>`), with `typeUnioned`/`unioningType` and their counterparts |
 | `specializes Base`, `:>> Base` on a definition | a `sysml:Subclassification` (`<S>_sc<i>`) |
+| `: A, A`, `specializes A, A`, and any other head clause naming a target again | one relationship element per name, as the notation states one per clause: the repeat is numbered after the kind's distinct targets (`part t : A, A, B` owns `<S>_ft0`, `<S>_ft2`, `<S>_ft1`, in that order), so an id never moves when a name is repeated; the collapsed property states the target once, and the names read back from the elements |
 | `part p : ~P;` | a `sysml:ConjugatedPortDefinition` (`<S>_conjugated`) typed by `P`, and a `sysml:PortConjugation` (`<S>_pc`) joining it to `P`; the conjugate states no `declaredName` or `declaredShortName` — `~P` is its derived `name` (SysML v2.1 §8.3.12.2 `effectiveName`), addressing it as `P::'~P'`, while the conjugate of an unnamed `P` is addressed positionally as `<owner>::@conjugated`, so `port p`'s `FeatureTyping` reads `type: ~P` |
 | `subject v : Vehicle;` in a requirement | a `sysml:SubjectMembership` owning `v`, with `sysml:subjectParameter` on the membership's owner |
 | `require constraint { v.mass < 1500 [kg] }` | a `sysml:RequirementConstraintMembership` owning the `sysml:ConstraintUsage`, with `sysml:kind "requirement"`/`"assumption"` by keyword; the constraint carries `sysml:isVariable`/`sysml:mayTimeVary` as the model derives them (a feature of an Occurrence varies) |
@@ -1595,7 +1596,7 @@ the node, that name is used; the rest are `sysx:` terms, marked below.
 | `then done;`, `[m] then done;`, `then [m] done;` | `sysml:SuccessionAsUsage` with `sysx:endForm "then"` | its target end's `ReferenceSubsetting` reaches the library's `Actions::Action::done` — `sysml:targetFeature` states the same — and no member is declared for the node. A source-end multiplicity (`[m] then`) is carried on the empty source connector end; a target-end crossing multiplicity (`then [m] done`) on the target connector end, as `succession first a then [m] done;` carries it. Read, an older graph's `done` Membership targeted through `sysx:targetMember` writes back as `then done;` |
 | `action a;`, `action a { x + 1 }` | `sysx:ActionExecutionNode` | `sysml:references` or `sysx:expression` |
 | `perform a;` | `sysml:PerformActionUsage` | `sysx:expression` (the action performed) |
-| `assign x := 1;`, `action a assign x := 1;` | `sysml:AssignmentActionUsage` (a named node is the one element, carrying the name) | `sysx:target`, `sysml:value`, `sysx:assignmentOperator` when it is not `:=` |
+| `assign x := 1;`, `action a assign x := 1;` | `sysml:AssignmentActionUsage` (a named node is the one element, carrying the name) | `sysx:target`, `sysx:assignedValue`, `sysx:assignmentOperator` when it is not `:=`. It owns through `sysml:ParameterMembership`s the target's `sysml:ReferenceUsage` (which nests the assigned feature's and the accessed feature's, each through a `sysml:FeatureMembership`) and, after the target, the value's `sysml:ReferenceUsage`, which owns the value through a `sysml:FeatureValue` (SysML.xtext `AssignmentTargetMember`, `NodeParameterMember`). A graph stating the value as `sysml:value` still reads |
 | `send M(x) to p;`, `… via p;`, `action s send M(x) to p;` | `sysml:SendActionUsage` (a named node is the one element, carrying the name) | none: the payload, `via` sender and `to` receiver are `in` `sysml:ReferenceUsage` parameters the send owns through `sysml:ParameterMembership`s, in that order, each valued by its expression through a `sysml:FeatureValue`; the send names the values as `sysml:payloadArgument`, `sysml:senderArgument` and `sysml:receiverArgument` (SysML v2 §8.3.17.15). A `to` with no `via` leaves an empty sender parameter between the payload and the receiver, and `send via p` an empty payload parameter, as the pilot writes them. |
 | `terminate;`, `terminate x;` | `sysml:TerminateActionUsage` | `sysx:expression` |
 | `action stop terminate;` (a declared terminate action usage) | `sysml:TerminateActionUsage` | the usage's own properties, `sysx:hasBody` among them — which is what tells a declaration from the statement above, since a statement never states it |
@@ -1604,8 +1605,8 @@ the node, that name is used; the rest are `sysx:` terms, marked below.
 | `succession first a then b;`, and a state body's keyword-less `first a then b;` (a succession between two vertices, no initial node) | `sysml:SuccessionAsUsage` | `sysml:sourceFeature`, `sysml:targetFeature`, `sysx:declaredKeyword`; the keyword-less spelling comes back as `succession first a then b;` from the graph alone, the same succession |
 | `if g then b;`, `else b;` after a decision in an action body | `sysml:TransitionUsage` (SysML.xtext `GuardedTargetSuccession`, `DefaultTargetSuccession`) | its guard owned through a `sysml:TransitionFeatureMembership` of `sysml:kind "guard"` (none for `else`, which `sysx:isElse` marks), the `then` succession it owns as any transition does, `sysml:source` the decision ahead of it and `sysml:target`, and `sysx:transitionSyntax "target"`. A branch whose target is bound by position rather than named stays a `sysml:SuccessionAsUsage` with `sysx:guard`; graphs written with that form for every branch still read. Reading back, a branch the notation cannot state — one stating a source (`sysml:source` or `sysml:sourceFeature`) that is not the member before it, one stating a trigger, an effect or a body, or one with neither a guard nor `sysx:isElse`, which `then` alone would write as a succession — is refused rather than written as a different branch |
 | `public succession S first a if g then b;` (a guarded succession, which is a transition) | `sysml:TransitionUsage` | as a transition, with `sysx:declaredKeyword "succession"` for the keyword written; `sysx:transitionSyntax` is derived from where the AST places the source, not from the words ahead of it, so a visibility or a name does not change it. Written back, a named form always writes `first` (`succession S first a …`, `transition T first a …`), since only a nameless `transition` may state a bare source |
-| `while c { … }`, `loop { … } until c;` | `sysml:WhileLoopActionUsage` | `sysx:whileCondition`, `sysx:untilCondition` |
-| `for x in c { … }` | `sysml:ForLoopActionUsage` | `sysx:loopVariable`, `sysx:collection` |
+| `while c { … }`, `loop { … } until c;` | `sysml:WhileLoopActionUsage` | `sysx:whileCondition`, `sysx:untilCondition`, each owned through a `sysml:ParameterMembership`, as is the body between them: a `sysml:ActionUsage` stating `sysx:isLoopBody`, which owns what the braces declare (SysML.xtext `ActionBodyParameterMember`). A body written as an action (`while c action a { … }`) is that `sysml:ActionUsage` itself, owned through the `sysml:ParameterMembership` and stating no `sysx:isLoopBody`. A `loop` owns an undeclared `sysml:ReferenceUsage` where the while condition would be (`EmptyParameterMember`). A graph whose loop owns the body's members itself still reads |
+| `for x : T in c { … }` | `sysml:ForLoopActionUsage` | `sysml:loopVariable`, the `sysml:ReferenceUsage` the loop owns first through a `sysml:FeatureMembership`, carrying the variable's name and typing (a graph stating the name alone as `sysx:loopVariable` still reads); `sysx:collection`, the expression bound through a `sysml:FeatureValue` to the `sysml:ReferenceUsage` the loop owns through a `sysml:ParameterMembership` (`NodeParameterMember`); then the body, as a while loop's |
 | `if c { … } else { … }` | `sysml:IfActionUsage`, owning through `sysml:ParameterMembership`s its condition and then a `sysml:ActionUsage` per branch | `sysx:condition`, and `sysx:branchKind` and `sysx:hasBody` on each branch; a `sysx:IfBranch` from an older graph reads as the same branch |
 | `state s { … }`, `state s parallel { … }`, `entry; then s; state s;` | `sysml:StateUsage` | `sysml:declaredName`, `sysx:declaredKeyword`, `sysml:isParallel`, its members |
 | `entry`/`do`/`exit`, `entry do { … }` (whatever separates the `do` from the body) | `sysml:StateSubactionMembership` | `sysml:kind` (`entry`, `do`, `exit`) beside `sysx:subactionKind`, `sysx:declaredKeyword`, the one action it performs, which a `perform a;` states as a `sysml:PerformActionUsage` and an empty `entry;` as an anonymous `sysml:ActionUsage` with no name and no body; a braced block `entry { … }` is an anonymous `sysml:ActionUsage` with `sysx:isKindImplicit` (no `action` keyword was written) whose `sysx:hasBody` is the braces. A graph from an older mapping that wrote a braced block as its statements under the membership, `sysx:hasBody` on the membership itself, is refused as unsupported: it holds no anonymous action to read the block back as |
@@ -1649,6 +1650,75 @@ members it sequences, as `sysx:sourceMember` and `sysx:targetMember`
 ([End-binding heads](#end-binding-heads)). Nothing under `examples/` is refused
 today; the per-file verdicts are in
 [rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md).
+
+## Verbatim equation mapping annotations
+
+A model can carry an equation that the engine has no expression form for — a
+Modelica medium-state call, a stream value, or an event-regularising conditional
+— as the String value of a metadata annotation on the element that states it.
+The annotation is an ordinary user-defined metadata definition; the engine adds
+no reserved vocabulary. A minimal definition and a constraint body that uses it
+are:
+
+```sysml
+package ModelicaMapping {
+    private import ScalarValues::*;
+    metadata def EquationMapping {
+        attribute body : String;
+    }
+}
+
+package Steam {
+    private import ScalarValues::*;
+    private import ModelicaMapping::*;
+    part def SteamGenerator {
+        attribute state_a;
+        attribute m_flow : Real = 2.0;
+        port port_a;
+        port port_b;
+        constraint steamEquations {
+            @EquationMapping { body = "Medium.temperature(state_a)"; }
+            @EquationMapping { body = "inStream(port_a.h_outflow)"; }
+            @EquationMapping { body = "noEvent(if abs(m_flow) > 1.0 then m_flow else 1.0)"; }
+            m_flow > 0.0
+        }
+    }
+}
+```
+
+The `body` binding is text. Its `Medium`, `inStream`, `noEvent` and `then` are
+not resolved, typed or evaluated as SysML expressions, so the model analyses
+cleanly even though none of those names is declared. They are the payload a
+downstream generator consumes. The constraint's own condition (`m_flow > 0.0`)
+is an ordinary expression and decides the constraint, exactly as a constraint
+body with no annotations does.
+
+Reading the equations back uses the ordinary metadata access expression:
+`SteamGenerator::steamEquations.metadata#(1).body` evaluates to the String
+`"Medium.temperature(state_a)"`, and the annotations are answered in the order
+they were stated. An annotation that states no `body`, or a constraint body
+whose only members are annotations, is not a condition: evaluating it fails with
+the typed no-value error, never a vacuous verdict.
+
+In the graph each binding is a `sysml:ReferenceUsage` whose `sysml:value` is a
+literal holding the equation verbatim; in the API element form the same literal
+is the `value` property of that element (`"value": "inStream(port_a.h_outflow)"`).
+Neither writer rewrites the equation: quotes, backslashes, ampersands, angle
+brackets, newlines and non-ASCII characters survive both formats and the
+graph-to-notation reader. The API element form HTML-escapes `<`, `>` and `&` as
+`\u003c`, `\u003e` and `\u0026`; the Turtle writer emits those three characters
+as ordinary literal characters. Both decode to the same string.
+
+What this surface does **not** do is give those three Modelica forms a SysML
+expression spelling. The engine's conditional expression is
+`if c ? a else b`, not Modelica's `if c then a else b`; there is no `inStream`
+or `noEvent` builtin and no thermodynamic-state package call form. That route
+would need new grammar, evaluation and export and is a known limitation,
+recorded by a skipped test in `internal/translate/export/verbatim_equation_test.go`.
+Generating a class body from these annotations, and the `omc` differential
+against a hand-written golden, belong to the consuming generator, not to the
+engine. The rationale and the acceptance mapping are recorded in
+[constraint-body metadata equations](../project/constraint-body-metadata-equations.md).
 
 ## Limitations
 
@@ -1869,7 +1939,13 @@ by the memberships' side (`sysml:membershipOwningNamespace`); when both shapes
 appear for one message, `sysx:memberIndex` on the memberships orders the ends,
 or the flow's `sysml:sourceFeature`/`sysml:targetFeature` does, and a message
 whose ends neither source can order is refused rather than reversed. Named ends carry `sysml:declaredName` and `sysml:name`; multiplicity
-bounds are on the end. A qualified target such as `rover.telemetry` is an
+bounds are on the end. An indexed end (`s.y#(1)`) states its selector as
+`sysx:endElement` on the end element the ordered `sysml:connectorEnd` links
+reach, and keeps its `ReferenceSubsetting` to the whole port; the connector's
+derived `sysml:sourceFeature`, `sysml:targetFeature`,
+`sysml:relatedFeature`, `sysml:source` and `sysml:target` keep naming that
+referenced port, as metamodel reflection derives them. A qualified
+target such as `rover.telemetry` is an
 owned `sysml:Feature` — a *chain feature* — that owns one `sysml:FeatureChaining`
 relationship per link, in order, and keeps the derived `sysml:chainingFeature`
 list beside it; the end's `ReferenceSubsetting` owns the chain as its

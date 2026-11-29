@@ -51,6 +51,14 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 			return resolution{sym: sym, ok: true}
 		}
 
+		// A loop body or if branch has no owner symbol to ask for its imported members, and
+		// they are found before the search moves outward (KerML 8.2.3.5.4).
+		if importingBody(s) {
+			if sym, ok := r.lookupImports(s, name); ok && !hide.hides(sym) {
+				return resolution{sym: sym, ok: true}
+			}
+		}
+
 		if sym, ok := r.enclosingLocal(s.Parent(), name, hide); ok {
 			return resolution{sym: sym, ok: true}
 		}
@@ -72,6 +80,16 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 		return resolution{sym: sym, ok: true}
 	}
 	return resolution{}
+}
+
+// importingBody reports whether s is a loop body or if branch: a scope with no owner symbol
+// whose imports the walk reads itself. A loop's conditions are not resolved in a `{ … }` body (Scope.LoopGuard).
+func importingBody(s *symbols.Scope) bool {
+	switch s.Node().(type) {
+	case *ast.WhileLoopActionNode, *ast.IfBranchNode:
+		return true
+	}
+	return false
 }
 
 // enclosingLocal finds name among the bindings the enclosing scopes declare, an
@@ -673,6 +691,10 @@ func importsOf(node ast.Node) []*ast.Import {
 		members = n.Members
 	case *ast.Usage:
 		members = n.Members
+	case *ast.WhileLoopActionNode:
+		members = n.Body
+	case *ast.IfBranchNode:
+		members = n.Body
 	default:
 		return nil
 	}
