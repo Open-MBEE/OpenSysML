@@ -689,3 +689,18 @@ func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
 		t.Errorf("completion missing 'Integer', which the library declares alone; got %v", labelsOf(items))
 	}
 }
+
+// Below such a model package, completion offers an alias under the alias's name and not its
+// target's, which the package has no member under, and a request keeps nothing in the resolver.
+func TestCompletionBelowAModelPackageOfALibraryNameOffersAnAliasAsItself(t *testing.T) {
+	src := "package Other { part def Custom; }\n" +
+		"package ScalarValues { alias Real for Other::Custom; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	if item, ok := items["Real"]; !ok || optString(item.Detail) != "alias" {
+		t.Errorf("completion offers Real as %q (offered: %t), want the alias; got %v", optString(item.Detail), ok, labelsOf(items))
+	}
+	if _, ok := items["Custom"]; ok {
+		t.Errorf("completion offers 'Custom', which ScalarValues::Custom does not resolve to; got %v", labelsOf(items))
+	}
+}

@@ -273,12 +273,21 @@ func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*s
 	}
 	var out []*symbols.Symbol
 	for _, name := range r.namesLeftToLookup(ns) {
-		r.aside(func() {
-			for _, sym := range r.membersNamed(scope, ns, name, false, nil) {
-				out = appendSymbol(out, sym)
-			}
-		})
+		for _, sym := range r.MembersNamedIn(scope, ns, name) {
+			out = appendSymbol(out, sym)
+		}
 	}
+	return out
+}
+
+// MembersNamedIn returns the members of the namespace ns a lookup made in scope reads
+// under name, an alias as itself; it records and reports nothing.
+func (r *Resolver) MembersNamedIn(scope *symbols.Scope, ns *symbols.Symbol, name string) []*symbols.Symbol {
+	if ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	r.aside(func() { out = r.membersNamed(scope, ns, name, false, nil) })
 	return out
 }
 

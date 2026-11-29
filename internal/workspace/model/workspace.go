@@ -5,7 +5,6 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
@@ -852,8 +851,10 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
 		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
-			if read := w.readBelow(resolver, scope, fqn, sym, child); !slices.Contains(members, read) {
-				members = append(members, read)
+			for _, read := range w.readBelow(resolver, scope, sym, child) {
+				if !slices.Contains(members, read) {
+					members = append(members, read)
+				}
 			}
 		}
 		// Where a filter decides an import's target the index registers no child,
@@ -869,20 +870,16 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
 }
 
-// readBelow returns what child's name reads as below sym: not child, a library's member,
-// where sym is a model namespace of the library's name that brings another under it.
-func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, fqn string, sym, child *symbols.Symbol) *symbols.Symbol {
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
+// sym a model namespace of the library's name with members of its own under that name, then those.
+func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
 	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
-		return child
+		return []*symbols.Symbol{child}
 	}
-	name := &ast.QualifiedName{Global: true}
-	for part := range strings.SplitSeq(fqn+"::"+symbols.LastSegment(child.Name), "::") {
-		name.Parts = append(name.Parts, ast.NameSegment{Text: part})
-	}
-	if read, ok := resolver.ResolveQualified(scope, name); ok && read != nil {
+	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
 		return read
 	}
-	return child
+	return []*symbols.Symbol{child}
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made
