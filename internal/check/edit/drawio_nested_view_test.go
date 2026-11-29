@@ -184,3 +184,41 @@ func TestDrawioImportWritesTheRouteOfTheViewThatDrewTheAssociation(t *testing.T)
 	}
 	t.Errorf("the redrawn association does not follow the imported route:\n%s", got)
 }
+
+// A nested view is drawn in the kind of the view it is nested in, so a node a nested table
+// view drew in a diagram is placed in the nested view's body though its own rendering has none.
+func TestDrawioImportPlacesTheNodeOfANestedViewOfAnotherKind(t *testing.T) {
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Plant { part pump; part tank; }
+	view v : GeneralView {
+		view n : GridView {
+			expose Plant::*;
+		}
+	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+	if pump == nil {
+		t.Fatal("the export draws no node for P::Plant::pump")
+	}
+	edited := drawioMutate(t, document, pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, false))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	got := string(res.Content)
+	if nested, _, _ := nestedViewBody(got); !strings.Contains(nested, "Plant::pump {") {
+		t.Fatalf("the nested view's body states no Layout about the pump:\n%s", got)
+	}
+	_, redrawn, _ := drawioModel(t, got, "P::v")
+	_, again := drawioExport(t, redrawn, options)
+	moved := drawioFirst(again, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+	if moved == nil || moved.Geometry.X != pump.Geometry.X+40 {
+		t.Errorf("the redrawn pump is not where the import put it: %+v, exported at x=%v\n%s", moved, pump.Geometry.X, got)
+	}
+}
