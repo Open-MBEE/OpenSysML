@@ -167,3 +167,45 @@ func assertHeldTargetsResolve(t *testing.T, idx *Index) {
 		}
 	}
 }
+
+// A library import's resolution reads how a name is exported as well as whether it
+// is registered. A model's expansion writing a name's claim and marks always
+// registers or deregisters a name the resolution read too, so no model tells the
+// two apart; these write each alone, the way the expansion writes it.
+func TestLibraryTargetsAreHeldOnlyOverTheReexportsTheyRead(t *testing.T) {
+	const library = `
+		package Hub { package Slot { package Deeper { part def Reached; } } }
+		package Outer { private import Hub::*; }
+		package Reader { public import Outer::Slot::Deeper::*; }
+	`
+	base := frozenBase(t, map[string]string{baseDoc: library})
+	slot := base.LookupQualified("Hub::Slot")
+	if len(slot) != 1 {
+		t.Fatalf("Hub::Slot = %d symbols, want 1", len(slot))
+	}
+	held := func(idx *Index) bool { return idx.libraryTargetsHeld() != nil }
+
+	t.Run("a claim widened on a name an import reads", func(t *testing.T) {
+		over := NewOverlay(base)
+		if !held(over) {
+			t.Fatal("an overlay changing nothing does not hold the library's import targets")
+		}
+		// Outer::Slot stays registered as it was: only its claim and its hidden mark change.
+		over.reexportGated("Outer::Slot", slot[0], baseDoc, []importHop{{from: "Hub", all: true}}, []gateRoute{{}})
+		if over.fqn.touches("Outer::Slot") {
+			t.Fatal("exporting Outer::Slot registered the name anew: the row no longer tells the claim apart")
+		}
+		if held(over) {
+			t.Error("the library's import targets are held over a re-export that is exported otherwise")
+		}
+	})
+
+	t.Run("every importer derived afresh", func(t *testing.T) {
+		over := NewOverlay(base)
+		// As expandToFixpoint leaves it for the rounds that bind each import as they go.
+		over.leftToLookup = map[namedIn]bool{}
+		if held(over) {
+			t.Error("the library's import targets are held while every importer is derived afresh")
+		}
+	})
+}
