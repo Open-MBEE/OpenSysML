@@ -34,6 +34,15 @@ func (m *Model) SemanticMetadataBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.semanticMetadataBases(sym)
 }
 
+// SemanticMetadataBaseType is the type def binds baseType to for annotated, nil when def
+// is not semantic metadata or binds none; a nil annotated leaves a conditional undecided.
+func (m *Model) SemanticMetadataBaseType(def, annotated *symbols.Symbol) *symbols.Symbol {
+	if m == nil || def == nil || !m.isSemanticMetadata(def) {
+		return nil
+	}
+	return m.baseTypeOf(def, annotated)
+}
+
 func (m *Model) semanticMetadataBases(sym *symbols.Symbol) []*symbols.Symbol {
 	switch sym.Decl.(type) {
 	case *ast.Definition, *ast.Usage, *ast.SubjectMember, *ast.AssumeMember, *ast.RequireMember:

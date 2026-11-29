@@ -252,15 +252,24 @@ func (e *Evaluator) structureIncludeAsMember(element Element, conditions []Eleme
 // structureMetadataFeatures lists the metadata features annotating element (KerML
 // 8.3.2.3.2): those it owns that state no annotation, and those annotations make about it.
 func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool) {
-	var candidates []Element
 	if symbol := e.structureLibrarySymbol(element); symbol != nil {
 		// A library element's own metadata is not in the structure; only an annotation
 		// the model states `about` it is.
 		if e.model == nil || len(e.model.AnnotatingMetadataOf(symbol)) != 0 {
 			return nil, false
 		}
-		return e.structureAnnotatingMetadata(element, candidates)
+		return e.structureAnnotatingMetadata(element, nil)
 	}
+	candidates, ok := e.structureOwnedMetadataFeatures(element)
+	if !ok {
+		return nil, false
+	}
+	return e.structureAnnotatingMetadata(element, candidates)
+}
+
+// structureOwnedMetadataFeatures lists the metadata features element owns that annotate
+// it, written as a prefix or in its body with no `about`.
+func (e *Evaluator) structureOwnedMetadataFeatures(element Element) ([]Element, bool) {
 	if !e.structureKnows(element) {
 		return nil, false
 	}
@@ -268,6 +277,7 @@ func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool)
 	if !handled || !ok {
 		return nil, false
 	}
+	var candidates []Element
 	key := e.structureFeatureKey(element)
 	for _, membership := range owned.Values {
 		members, ok := e.structureMembershipMembers(Element{Membership: membership.Membership, IsMembership: true})
@@ -293,7 +303,7 @@ func (e *Evaluator) structureMetadataFeatures(element Element) ([]Element, bool)
 			}
 		}
 	}
-	return e.structureAnnotatingMetadata(element, candidates)
+	return candidates, true
 }
 
 // structureAnnotatingMetadata adds to candidates the metadata features annotating element

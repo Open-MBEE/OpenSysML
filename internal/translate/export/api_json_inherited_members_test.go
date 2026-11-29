@@ -158,3 +158,65 @@ func TestAPIJSONDiamondInheritanceReachesTheSharedBaseFromEverySubtype(t *testin
 		}
 	}
 }
+
+// A type annotated with semantic metadata inherits through the baseType it implicitly
+// specializes (SysML v2 7.27.3), with no specialization element written for it.
+func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
+	graph := duplicateGraph(t, `package Probe {
+		part def Leaf;
+		part def Base { part child : Leaf [0..1]; }
+		part baseUsage : Base { part viaUsage : Leaf; }
+		metadata def Marker :> Metaobjects::SemanticMetadata {
+			:>> baseType = Base meta SysML::Systems::PartDefinition;
+		}
+		metadata def Sub :> Marker;
+		metadata def UsageMarker :> Metaobjects::SemanticMetadata {
+			:>> baseType = baseUsage meta SysML::Systems::PartUsage;
+		}
+		part def Explicit :> Base;
+		part def Marked { @Marker; }
+		#Sub part def Prefixed;
+		part def FromUsage { @UsageMarker; }
+		part subsetting { @UsageMarker; }
+		part explicitUsage :> baseUsage;
+		part usageOfDefinition { @Marker; }
+		part def Plain;
+	}`, IDQualifiedName)
+	document, err := WriteAPIJSONWithOptions(graph, APIJSONOptions{InheritedMembers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for annotated, declared := range map[string]string{
+		"Probe__Marked": "Probe__Explicit", "Probe__Prefixed": "Probe__Explicit", "Probe__FromUsage": "Probe__Explicit",
+		"Probe__subsetting": "Probe__explicitUsage",
+	} {
+		for _, property := range []string{"inheritedFeature", "feature", "inheritedMembership"} {
+			got, want := referenceIDs(t, elements[annotated], property), referenceIDs(t, elements[declared], property)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s.%s has %d entries, want the %d of %s", annotated, property, len(got), len(want), declared)
+			}
+		}
+		if got, stated := elements[annotated]["ownedSpecialization"].([]any); stated && len(got) != 0 {
+			t.Errorf("%s.ownedSpecialization = %v, want no implied specialization written", annotated, got)
+		}
+	}
+	if got := referenceIDs(t, elements["Probe__Marked"], "inheritedFeature"); len(got) == 0 || got[0] != "Probe__Base__child" {
+		t.Errorf("Marked.inheritedFeature does not start with Base's child (%d entries)", len(got))
+	}
+	if got := referenceIDs(t, elements["Probe__subsetting"], "inheritedFeature"); !slices.Contains(got, "Probe__baseUsage__viaUsage") {
+		t.Errorf("subsetting.inheritedFeature lacks baseUsage's viaUsage (%d entries)", len(got))
+	}
+	for _, unaffected := range []string{"Probe__Plain", "Probe__usageOfDefinition"} {
+		if got := referenceIDs(t, elements[unaffected], "inheritedFeature"); slices.Contains(got, "Probe__Base__child") {
+			t.Errorf("%s.inheritedFeature lists Base's child, which no baseType of its kind gives it", unaffected)
+		}
+	}
+	back, err := ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing, added := tripleDiff(graph, back); len(missing)+len(added) > 0 {
+		t.Errorf("the graph changed through the element form:\nmissing: %v\nadded: %v", missing, added)
+	}
+}
