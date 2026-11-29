@@ -1,7 +1,6 @@
 package docplan
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -238,22 +237,5 @@ func TestValidateWarnsOfItsOwnBodiesOnly(t *testing.T) {
 		if len(warnings) != 1 || warnings[0].Document != fqn || warnings[0].Bodies != 1 || !strings.HasPrefix(warnings[0].Content, fqn) {
 			t.Errorf("Validate %s: warnings %v, want one over its own body", name, warnings)
 		}
-	}
-}
-
-// A compilation under a done context fails with the context's own error, not a converter failure.
-func TestCompileContextStopsAtAnAsciiDocBody(t *testing.T) {
-	fixture := loadPlanningFixture(t, `
-		part def Report :> Document {
-			attribute redefines title = "Report";
-			rep language "AsciiDoc" /* A body. */
-		}
-	`)
-	useRecordedAsciiDoc(t)
-	done, cancel := context.WithCancel(context.Background())
-	cancel()
-	plan, err := CompileContext(done, fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Report"))
-	if err != context.Canceled || plan != nil {
-		t.Fatalf("plan %v, error %v; want context.Canceled itself", plan, err)
 	}
 }

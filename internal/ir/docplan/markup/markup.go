@@ -4,7 +4,6 @@
 package markup
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -20,13 +19,6 @@ type Parser interface {
 	// External reports whether Parse runs a converter of the host rather than
 	// code of this process, so that what it answers is the host's.
 	External() bool
-}
-
-// ContextParser is a Parser whose parse stops once a context is done.
-type ContextParser interface {
-	Parser
-	// ParseContext is Parse, abandoned once ctx is done.
-	ParseContext(ctx context.Context, body string) ([]Block, error)
 }
 
 // For returns the parser for a textual representation's language, matched

@@ -2,7 +2,6 @@ package markup
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -11,7 +10,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup/markuptest"
 )
@@ -390,26 +388,6 @@ func TestAsciiDocConverterFailure(t *testing.T) {
 	}
 }
 
-// A context done while the converter runs stops it: the parse fails with the context's error.
-func TestAsciiDocConverterStopsWithItsContext(t *testing.T) {
-	fakeConverter(t, "", "", 0) // skips where no shell script runs
-	path := filepath.Join(t.TempDir(), "asciidoctor-json")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexec sleep 60\n"), 0o700); err != nil { // #nosec G306 -- an executable test double
-		t.Fatal(err)
-	}
-	t.Setenv(AsciiDocEnv, path)
-	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(50*time.Millisecond, cancel)
-	started := time.Now()
-	_, err := AsciiDoc{}.ParseContext(ctx, "a\n")
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("error = %v, want context.Canceled", err)
-	}
-	if waited := time.Since(started); waited > 30*time.Second {
-		t.Fatalf("the parse waited %s for a converter its context had stopped", waited)
-	}
-}
-
 // Through the registry, the converter's answer is mapped exactly as the recorded fixture is.
 func TestAsciiDocParsesThroughTheConverter(t *testing.T) {
 	converter, err := markuptest.RecordedConverter(t.TempDir(), markuptest.RecordingsDir)
@@ -440,7 +418,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		t.Fatalf("no recorded bodies: %v", err)
 	}
 	for _, name := range bodies {
-		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
+		output, err := runAsciiDoc(readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
 			if required := os.Getenv(toolchainRequiredEnv); required != "" {

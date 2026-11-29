@@ -1,7 +1,6 @@
 package docplan
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -55,9 +54,7 @@ type compiler struct {
 	outlines map[*symbols.Symbol]*markupOutline
 	// lenient leaves a body whose converter is missing unchecked, warning once per
 	// language and scanned document (entry, or another whose outline is read).
-	lenient bool
-	// ctx stops an external converter parsing a body once it is done.
-	ctx         context.Context
+	lenient     bool
 	scanned     *symbols.Symbol
 	unchecked   []*Error
 	uncheckedBy map[uncheckedKey]*Error
@@ -143,16 +140,7 @@ func QueryTarget(index *symbols.Index, model *semantics.Model, resolver *resolve
 
 // Compile compiles a document definition into an immutable document plan.
 func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
-	return CompileContext(context.Background(), index, model, resolver, entry)
-}
-
-// CompileContext is Compile, failing with ctx's own error once ctx is done:
-// an external converter parsing a body is stopped with it.
-func CompileContext(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
-	plan, _, err := compile(ctx, index, model, resolver, entry, false)
-	if gone := ctx.Err(); gone != nil {
-		return nil, gone
-	}
+	plan, _, err := compile(index, model, resolver, entry, false)
 	return plan, err
 }
 
@@ -161,11 +149,11 @@ func CompileContext(ctx context.Context, index *symbols.Index, model *semantics.
 // language, so the rest of the document is still checked. A rendering needs
 // every body parsed and uses Compile, which stops at such a body.
 func Validate(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
-	_, warnings, err = compile(context.Background(), index, model, resolver, entry, true)
+	_, warnings, err = compile(index, model, resolver, entry, true)
 	return warnings, err
 }
 
-func compile(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
+func compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
 	if index == nil || model == nil || resolver == nil {
 		return nil, nil, &Error{Kind: ErrorInvalidContext}
 	}
@@ -210,7 +198,6 @@ func compile(ctx context.Context, index *symbols.Index, model *semantics.Model, 
 		outlines: make(map[*symbols.Symbol]*markupOutline),
 
 		lenient:     lenient,
-		ctx:         ctx,
 		scanned:     entry,
 		uncheckedBy: make(map[uncheckedKey]*Error),
 	}
