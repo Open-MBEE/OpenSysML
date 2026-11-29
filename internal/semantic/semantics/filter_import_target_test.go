@@ -32,7 +32,7 @@ func TestWildcardImportBelowANameAFilteredImportRejects(t *testing.T) {
 
 // A filtered import that rejects the one namespace it would bring under a name leaves
 // the name to an outer namespace: a wildcard import of it re-exports the outer one's
-// members, in the index as by name lookup.
+// members by name lookup, which the index leaves the import to.
 func TestWildcardImportBelowTheOnlyNameAFilteredImportRejects(t *testing.T) {
 	m, root := buildModel(t, `
 		package Meta { metadata def T; }
@@ -50,8 +50,13 @@ func TestWildcardImportBelowTheOnlyNameAFilteredImportRejects(t *testing.T) {
 		if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
 			t.Errorf("P::K::N::%s resolves = %v, want %v", member, ok, want)
 		}
-		if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); held != 0 && !want {
-			t.Errorf("the index holds P::K::N::%s", member)
+		// The index registers neither for name lookup to read; a reader of the index
+		// alone finds both candidates, the filter being the semantic model's to judge.
+		if held := len(m.resolver.Index().LookupQualifiedFrom("P::K::N::"+member, "")); held != 0 {
+			t.Errorf("the index registers P::K::N::%s", member)
+		}
+		if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); held != 1 {
+			t.Errorf("a reader of the index alone finds %d elements under P::K::N::%s, want 1", held, member)
 		}
 	}
 }

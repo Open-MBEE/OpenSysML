@@ -610,3 +610,23 @@ func TestCompletionDocumentsAStandardLibraryCandidate(t *testing.T) {
 		t.Errorf("Anything documentation = %q, want its own doc only", doc.Value)
 	}
 }
+
+// Where a filter decides which namespace a wildcard import's target names, the
+// index registers nothing under the importer for name lookup to read, so completion
+// asks name lookup for the names the import may bring: it offers the one the
+// import does bring, and not the one of the namespace the filter rejects.
+func TestCompletionOffersWhatAnImportBelowAFilteredNameBrings(t *testing.T) {
+	src := "package Meta { metadata def Mark; }\n" +
+		"package R { package X { part def Rejected; } }\n" +
+		"package P {\n\tpackage X { part def Brought; }\n" +
+		"\tpackage K {\n\t\tprivate import R::X;\n\t\tfilter @Meta::Mark;\n" +
+		"\t\tpackage N { public import X::*; }\n\t}\n" +
+		"\tpart p : K::N::\n}\n"
+	items := completionAt(t, src, "part p : K::N::")
+	if _, ok := items["Brought"]; !ok {
+		t.Errorf("completion missing 'Brought', which N's import brings; got %v", labelsOf(items))
+	}
+	if _, ok := items["Rejected"]; ok {
+		t.Error("completion offered 'Rejected', a member of the namespace K's filter rejects")
+	}
+}

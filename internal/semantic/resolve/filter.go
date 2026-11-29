@@ -264,6 +264,24 @@ func (r *Resolver) AdmittedChildrenOf(scope *symbols.Scope, fqn string, children
 	return kept
 }
 
+// LeftToLookupIn returns what a lookup made in scope reads under the names of the
+// namespace ns the index left to name lookup, for an enumeration of ns to offer
+// beside the children the index registers.
+func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*symbols.Symbol {
+	if r.idx == nil || ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, name := range r.idx.NamesLeftToLookup(r.idx.GetFQN(ns)) {
+		r.aside(func() {
+			for _, sym := range r.membersNamed(scope, ns, name, false, nil) {
+				out = appendSymbol(out, sym)
+			}
+		})
+	}
+	return out
+}
+
 // AdmittedTopLevel keeps the root-level names a lookup made in doc reaches, so
 // an enumeration of them (completion) offers only names resolution then admits:
 // a name another document's import borrowed, or one this document's import

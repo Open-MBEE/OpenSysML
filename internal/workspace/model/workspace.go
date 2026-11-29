@@ -851,6 +851,13 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
 		members = append(members, resolver.AdmittedChildrenOf(scope, fqn, children)...)
+		// Where a filter decides an import's target the index registers no child,
+		// and name lookup tells what each name it may bring is read as.
+		for _, left := range resolver.LeftToLookupIn(scope, sym) {
+			if !slices.Contains(members, left) {
+				members = append(members, left)
+			}
+		}
 	}
 	// A feature `featured by` a type sym conforms to, visible in scope through an
 	// import (StateActivity::isActive), is read as sym's member, so it is offered.

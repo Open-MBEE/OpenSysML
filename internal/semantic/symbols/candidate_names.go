@@ -55,6 +55,12 @@ func (idx *Index) candidatesNamed(fqn string) []*Symbol {
 	return out
 }
 
+// NamesLeftToLookup lists the names below the namespace fqn that the index holds
+// candidates for: only name lookup tells which element each names, if any.
+func (idx *Index) NamesLeftToLookup(fqn string) []string {
+	return slices.Clone(idx.candidates().under[fqn])
+}
+
 // candidates returns the candidate names of the index as it stands, built once per
 // generation.
 func (idx *Index) candidates() *candidateNames {
