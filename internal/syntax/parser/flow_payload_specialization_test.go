@@ -31,17 +31,26 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 		{"multiplicity_last", "of :>> payload : Fuel [1]", []ast.RelationshipKind{ast.RelRedefines, ast.RelTyping}, ""},
 		{"default_value", "of :>> payload default new Fuel()", []ast.RelationshipKind{ast.RelRedefines}, ""},
 		{"initial_value", "of :>> payload := new Fuel()", []ast.RelationshipKind{ast.RelRedefines}, ""},
+		{"typing_list_first", "of p : Fuel, Cargo :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelTyping, ast.RelRedefines}, "p"},
+		{"typing_keyword_first", "of p defined by Fuel :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelRedefines}, "p"},
+		{"unnamed_typing_keyword", "of defined by Fuel :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelRedefines}, ""},
+		{"short_name_ordered", "of <pl> ordered : Fuel", []ast.RelationshipKind{ast.RelTyping}, ""},
+		{"ordered_alone", "of ordered : Fuel", []ast.RelationshipKind{ast.RelTyping}, ""},
+		{"named_ordered", "of p [1] ordered : Fuel", []ast.RelationshipKind{ast.RelTyping}, "p"},
+		{"value_only", "of p = new Fuel()", nil, "p"},
+		{"unnamed_value_only", "of = new Fuel()", nil, ""},
+		{"default_value_only", "of p default new Fuel()", nil, "p"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			src := "package Repro { item def Fuel; part def P { action a { out o : Fuel; } action b { in i : Fuel; } " +
+			src := "package Repro { item def Fuel; item def Cargo; part def P { action a { out o : Fuel; } action b { in i : Fuel; } " +
 				"flow f " + tt.decl + " from a.o to b.i; } }"
 			root, diags := parseFeatureFix(t, tt.name+".sysml", src)
 			if len(diags) != 0 {
 				t.Fatalf("unexpected diagnostics: %v", diags)
 			}
 			pkg := root.Members[0].(*ast.Membership).Member.(*ast.Package)
-			def := pkg.Members[1].(*ast.Membership).Member.(*ast.Definition)
+			def := pkg.Members[2].(*ast.Membership).Member.(*ast.Definition)
 			var flow *ast.Usage
 			for _, m := range def.Members {
 				if u, ok := m.(*ast.Membership).Member.(*ast.Usage); ok && u.Kind == ast.UsageFlow {
@@ -71,6 +80,12 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 			}
 			if decl.ValueIsDefault != strings.Contains(tt.decl, "default") || decl.ValueIsInitial != strings.Contains(tt.decl, ":=") {
 				t.Errorf("payload value operator: default %t, initial %t", decl.ValueIsDefault, decl.ValueIsInitial)
+			}
+			if decl.IsOrdered != strings.Contains(tt.decl, "ordered") {
+				t.Errorf("payload ordered = %t, want %t", decl.IsOrdered, !decl.IsOrdered)
+			}
+			if wantShort := strings.Contains(tt.decl, "<pl>"); (decl.Ident.ShortName == "pl") != wantShort {
+				t.Errorf("payload short name = %q", decl.Ident.ShortName)
 			}
 			if flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {
 				t.Error("flow ends were not parsed after the payload")

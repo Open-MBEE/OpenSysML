@@ -4948,15 +4948,35 @@ func (p *Parser) atPayloadDeclaration() bool {
 		return true
 	}
 	at := 0
-	if p.atNameAt(0) {
+	if p.atNameAt(0) && !p.atPayloadFlagAt(0) {
 		at = 1
 	}
 	// The multiplicity part, with its `ordered` and `nonunique`, may come before the specializations.
 	at = p.pastBracketed(at)
-	for tok := p.peekN(at); tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique"); tok = p.peekN(at) {
+	for p.atPayloadFlagAt(at) {
 		at++
 	}
-	return p.peekN(at).Kind == lexer.Colon || p.atFlowPayloadSpecializationAt(at)
+	return p.peekN(at).Kind == lexer.Colon || p.atFlowPayloadSpecializationAt(at) ||
+		p.atPayloadTypingKeywordAt(at) || p.atPayloadValueAt(at)
+}
+
+// atPayloadFlagAt reports whether the token i ahead is the `ordered` or `nonunique` of a multiplicity part.
+func (p *Parser) atPayloadFlagAt(i int) bool {
+	t := p.peekN(i)
+	return t.Kind == lexer.Keyword && (t.KeywordID == "ordered" || t.KeywordID == "nonunique")
+}
+
+// atPayloadTypingKeywordAt reports whether the token i ahead opens a typing spelled `defined by` or `typed by`.
+func (p *Parser) atPayloadTypingKeywordAt(i int) bool {
+	t, by := p.peekN(i), p.peekN(i+1)
+	return t.Kind == lexer.Keyword && (t.KeywordID == "defined" || t.KeywordID == "typed") &&
+		by.Kind == lexer.Keyword && by.KeywordID == "by"
+}
+
+// atPayloadValueAt reports whether the token i ahead opens a payload's value part: `=`, `:=` or `default`.
+func (p *Parser) atPayloadValueAt(i int) bool {
+	t := p.peekN(i)
+	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq || t.Kind == lexer.Keyword && t.KeywordID == "default"
 }
 
 // atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition
@@ -4981,11 +5001,13 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage, seen *relClauseState)
 	for {
 		at := p.peek().Span.Offset
 		switch {
-		case p.atFlowPayloadSpecializationAt(0):
+		case p.atFlowPayloadSpecializationAt(0) || p.atPayloadTypingKeywordAt(0):
 			u.Relationships = append(u.Relationships, p.parseRelationshipsInto(declFeature, seen)...)
 		case p.accept2(lexer.Colon):
-			if typeName := p.parseQualifiedName(); typeName != nil {
-				u.Relationships = append(u.Relationships, &ast.Relationship{Kind: ast.RelTyping, Target: typeName})
+			for more := true; more; more = p.accept2(lexer.Comma) {
+				if typeName := p.parseQualifiedName(); typeName != nil {
+					u.Relationships = append(u.Relationships, &ast.Relationship{Kind: ast.RelTyping, Target: typeName})
+				}
 			}
 		}
 		if p.peek().Span.Offset == at {
@@ -5030,7 +5052,8 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			payloadUsage := &ast.Usage{
 				Kind: ast.UsageAttribute, // default to attribute
 			}
-			payloadUsage.Ident = p.parseIdentification()
+			// `ordered` and `nonunique` belong to the multiplicity part, so they do not name the payload.
+			payloadUsage.Ident = p.parseIdentificationStopping("ordered", "nonunique")
 
 			// The multiplicity part comes before the specializations or among them, once, with its
 			// `ordered` and `nonunique` after it (SysML.xtext PayloadFeatureSpecializationPart).
