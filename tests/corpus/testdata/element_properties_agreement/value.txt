@@ -66,7 +66,6 @@ AttributeUsage::inheritedMembership	218	symbol-51
 AttributeUsage::isConjugated	1	export-56
 AttributeUsage::member	218	symbol-51
 AttributeUsage::membership	218	symbol-51
-AttributeUsage::ownedMember	749	symbol-08
 AttributeUsage::ownedRelationship	78	symbol-03
 AttributeUsage::ownedSpecialization	3	export-07
 AttributeUsage::ownedSubsetting	3	export-57
@@ -182,16 +181,13 @@ FlowUsage::input	6	symbol-53
 FlowUsage::isAbstract	19	export-56
 FlowUsage::member	6	symbol-51
 FlowUsage::membership	6	symbol-51
-FlowUsage::ownedMember	32	symbol-08
 FlowUsage::relatedElement	2	symbol-80
 FlowUsage::relatedFeature	2	export-57
 FlowUsage::sourceFeature	1	export-09
 FlowUsage::target	1	symbol-80
 FlowUsage::targetFeature	1	export-10
 FlowUsage::type	2	export-01
-ForLoopActionUsage::ownedMember	2	symbol-08
 IfActionUsage::ownedFeature	7	symbol-53
-IfActionUsage::ownedMember	7	symbol-08
 IncludeUseCaseUsage::declaredName	4	symbol-01
 InterfaceDefinition::relatedElement	10	export-64
 InvocationExpression::argument	7	symbol-72
@@ -199,7 +195,6 @@ InvocationExpression::function	42	export-57
 InvocationExpression::input	104	symbol-53
 InvocationExpression::operand	15	symbol-52
 InvocationExpression::parameter	105	symbol-54
-ItemUsage::ownedMember	13	symbol-08
 ItemUsage::ownedRelationship	6	symbol-03
 ItemUsage::type	5	export-01
 Membership::memberElement	38	export-56
@@ -219,7 +214,6 @@ MetadataUsage::type	26	symbol-71
 Multiplicity::ownedRelationship	3	symbol-03
 Multiplicity::ownedSpecialization	3	export-07
 Multiplicity::ownedSubsetting	3	export-57
-MultiplicityRange::ownedMember	2	symbol-08
 Namespace::documentation	2	export-57
 Namespace::member	1	symbol-82
 Namespace::membership	1	symbol-82
@@ -276,7 +270,6 @@ OperatorExpression::parameter	16	symbol-54
 OwningMembership::visibility	1	export-05
 Package::documentation	2	export-57
 Package::ownedElement	3	symbol-02
-Package::ownedMember	2	symbol-63
 ParameterMembership::memberName	3459	symbol-85
 ParameterMembership::visibility	15	export-05
 PartDefinition::feature	1	symbol-51
@@ -300,7 +293,7 @@ PartUsage::nestedUsage	14	symbol-53
 PartUsage::ownedElement	14	symbol-02
 PartUsage::ownedFeature	14	symbol-53
 PartUsage::ownedFeatureMembership	14	symbol-53
-PartUsage::ownedMember	32	symbol-08
+PartUsage::ownedMember	14	symbol-08
 PartUsage::ownedMembership	14	symbol-09
 PartUsage::ownedRelationship	23	symbol-03
 PartUsage::qualifiedName	10	export-56
@@ -357,7 +350,7 @@ ReferenceUsage::nestedUsage	1	symbol-53
 ReferenceUsage::ownedElement	8	symbol-02
 ReferenceUsage::ownedFeature	1	symbol-53
 ReferenceUsage::ownedFeatureMembership	1	symbol-53
-ReferenceUsage::ownedMember	20	symbol-08
+ReferenceUsage::ownedMember	8	symbol-08
 ReferenceUsage::ownedMembership	8	symbol-09
 ReferenceUsage::ownedReferenceSubsetting	2	export-57
 ReferenceUsage::ownedRelationship	38	symbol-03
@@ -433,7 +426,6 @@ StateDefinition::member	7	symbol-51
 StateDefinition::membership	7	symbol-51
 StateDefinition::ownedFeature	6	symbol-53
 StateDefinition::ownedFeatureMembership	6	symbol-53
-StateDefinition::ownedMember	6	symbol-08
 StateDefinition::usage	7	symbol-51
 StateSubactionMembership::owningNamespace	46	symbol-69
 StateUsage::feature	15	symbol-51
@@ -444,7 +436,6 @@ StateUsage::member	15	symbol-51
 StateUsage::membership	15	symbol-51
 StateUsage::ownedFeature	4	symbol-53
 StateUsage::ownedFeatureMembership	4	symbol-53
-StateUsage::ownedMember	4	symbol-08
 StateUsage::usage	15	symbol-51
 Step::feature	1	symbol-51
 Step::featureMembership	1	symbol-51
@@ -480,7 +471,7 @@ SuccessionAsUsage::targetFeature	40	export-10
 TransitionUsage::member	15	symbol-51
 TransitionUsage::membership	16	symbol-51
 TransitionUsage::ownedElement	2	symbol-02
-TransitionUsage::ownedMember	86	symbol-08
+TransitionUsage::ownedMember	2	symbol-08
 TransitionUsage::ownedMembership	16	symbol-09
 TransitionUsage::ownedRelationship	16	symbol-03
 TransitionUsage::source	13	export-57
@@ -518,7 +509,6 @@ ViewDefinition::inheritedFeature	1	symbol-51
 ViewDefinition::inheritedMembership	1	symbol-51
 ViewDefinition::member	1	symbol-83
 ViewDefinition::membership	1	symbol-83
-ViewDefinition::ownedMember	2	symbol-08
 ViewDefinition::usage	1	symbol-51
 ViewRenderingMembership::ownedMemberName	2	export-56
 ViewUsage::feature	27	symbol-51
@@ -528,7 +518,5 @@ ViewUsage::inheritedFeature	27	symbol-51
 ViewUsage::inheritedMembership	27	symbol-51
 ViewUsage::member	18	symbol-51
 ViewUsage::membership	18	symbol-51
-ViewUsage::ownedMember	1	symbol-08
 ViewUsage::usage	27	symbol-51
 WhileLoopActionUsage::ownedFeature	7	symbol-53
-WhileLoopActionUsage::ownedMember	3	symbol-08
