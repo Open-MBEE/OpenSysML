@@ -92,10 +92,13 @@ func DeclaredNameAndMembers(node ast.Node) (Name, []ast.Node) {
 		if ShorthandRelationship(n) {
 			return Name{}, BodyMembers(n)
 		}
-		// A named send node is the statement it is written as, whose body
+		// A named send or assignment node is the statement it is written as, whose body
 		// declares the node's own members.
-		if send, ok := NodeStatement(n).(*ast.SendStatement); ok {
-			return identName(n.Ident), send.Members
+		switch statement := NodeStatement(n).(type) {
+		case *ast.SendStatement:
+			return identName(n.Ident), statement.Members
+		case *ast.AssignmentActionNode:
+			return identName(n.Ident), statement.Members
 		}
 		return identName(n.Ident), BodyMembers(n)
 	case *ast.Import:

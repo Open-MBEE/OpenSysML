@@ -56,7 +56,7 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 	}
 	switch owner.Decl.(type) {
 	case *ast.Definition, *ast.Usage, *ast.SubstateMember, *ast.TransitionMember,
-		*ast.SendStatement, *ast.AssumeMember, *ast.RequireMember:
+		*ast.SendStatement, *ast.AssignmentActionNode, *ast.AssumeMember, *ast.RequireMember:
 	case *ast.SuccessionEdge:
 		if !owner.DeclaresTransition() {
 			return ""

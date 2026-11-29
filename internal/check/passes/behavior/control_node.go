@@ -146,6 +146,9 @@ func (c *controlNodeChecker) walkNode(scope *symbols.Scope, owner, decl ast.Node
 	case *ast.SendStatement:
 		c.checkAction(scope, n, n.Members)
 		c.walk(child, n, n.Members)
+	case *ast.AssignmentActionNode:
+		c.checkAction(scope, n, n.Members)
+		c.walk(child, n, n.Members)
 	case *ast.WhileLoopActionNode:
 		c.checkBlock(child, n.Body)
 		c.walk(child, n, n.Body)

@@ -259,6 +259,7 @@ func (tc *typeChecker) checkBehaviorMember(scope *symbols.Scope, n ast.Node) {
 		tc.walk(childScopeOr(scope, m), ast.NodeBodyMembers(m))
 	case *ast.AssignmentActionNode:
 		tc.expr.checkAssignmentValue(scope, m)
+		tc.walk(childScopeOr(scope, m), m.Members)
 	case *ast.ActionExecutionNode:
 		tc.expr.infer(scope, m.Expression)
 	case *ast.PerformActionNode:
