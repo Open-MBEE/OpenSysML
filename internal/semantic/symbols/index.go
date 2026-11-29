@@ -2447,8 +2447,17 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 // through it, as in SI::min, which is SI's minute and not the imported min
 // function, and a name only a *private* import surfaced is not reachable at all:
 // it is a member of the namespace, but not a visible one (KerML 8.2.3.3).
+//
+// Where the index registers nothing under the name, a wildcard import whose target
+// it left to name lookup may still bring one there: the answer is then every element
+// such an import may bring, whatever a filter says of it. Name lookup, which walks
+// the import itself, reads LookupQualifiedFrom and never these.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
-	return idx.LookupQualifiedFrom(fqn, "")
+	// A recorder is told of registered names only, which these are not.
+	if syms := idx.LookupQualifiedFrom(fqn, ""); len(syms) != 0 || idx.reads != nil {
+		return syms
+	}
+	return idx.candidatesNamed(fqn)
 }
 
 // LookupQualifiedFrom is LookupQualified as seen from the namespace named by
@@ -2668,7 +2677,7 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 // readingAs is LookupQualified(fqn) less the symbols segments do not name: once a
 // name holding `::` is involved, fqn's boundaries are checked against them name by name.
 func (idx *Index) readingAs(fqn string, segments []string) []*Symbol {
-	return slices.DeleteFunc(slices.Clone(idx.LookupQualified(fqn)), func(sym *Symbol) bool {
+	return slices.DeleteFunc(slices.Clone(idx.LookupQualifiedFrom(fqn, "")), func(sym *Symbol) bool {
 		return (holdsSeparator(segments) || holdsSeparator(NameChain(sym))) && !idx.keyReadsAs(fqn, sym, segments)
 	})
 }
@@ -2691,7 +2700,7 @@ func (idx *Index) keyReadsAs(fqn string, sym *Symbol, segments []string) bool {
 	if !ok {
 		return false
 	}
-	return slices.ContainsFunc(idx.LookupQualified(prefix), func(namespace *Symbol) bool {
+	return slices.ContainsFunc(idx.LookupQualifiedFrom(prefix, ""), func(namespace *Symbol) bool {
 		return idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
 	})
 }
@@ -2926,6 +2935,8 @@ type memberCache struct {
 	byName     map[directChildrenKey]map[string][]*Symbol
 	shortNamed map[string]bool
 	namedBoth  map[[2]string]bool
+	// candidates is nil until a reader of the index alone misses a name.
+	candidates *candidateNames
 }
 
 func newMemberCache() *memberCache {
@@ -2945,6 +2956,7 @@ func (m *memberCache) resetLocked(generation uint64) {
 		m.byName = make(map[directChildrenKey]map[string][]*Symbol)
 		m.shortNamed = make(map[string]bool)
 		m.namedBoth = make(map[[2]string]bool)
+		m.candidates = nil
 		m.generation = generation
 	}
 }
@@ -3291,7 +3303,7 @@ func (idx *Index) QualifiedIdentity(sym *Symbol) string {
 		}
 	}
 	fqn := idx.GetFQN(sym)
-	if !slices.Contains(idx.LookupQualified(fqn), sym) {
+	if !slices.Contains(idx.LookupQualifiedFrom(fqn, ""), sym) {
 		return ""
 	}
 	return fqn

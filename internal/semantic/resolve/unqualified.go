@@ -991,7 +991,7 @@ func (r *Resolver) importPrefixAvailable(scope *symbols.Scope, imp *ast.Import, 
 			return true
 		}
 	}
-	if r.idx != nil && len(r.idx.LookupQualified(prefix)) > 0 {
+	if r.idx != nil && len(r.idx.LookupQualifiedFrom(prefix, "")) > 0 {
 		return true
 	}
 	return false

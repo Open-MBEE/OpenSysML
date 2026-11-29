@@ -235,7 +235,7 @@ func (r *Resolver) AdmittedChildrenOf(scope *symbols.Scope, fqn string, children
 	// 7.2.5.4), though the index still holds the name under it.
 	var hiding []*symbols.Scope
 	if r.idx != nil {
-		for _, ns := range symbols.PreferDeclared(r.idx.LookupQualified(fqn)) {
+		for _, ns := range symbols.PreferDeclared(r.idx.LookupQualifiedFrom(fqn, "")) {
 			if ns != nil && ns.Scope != nil {
 				hiding = append(hiding, ns.Scope)
 			}

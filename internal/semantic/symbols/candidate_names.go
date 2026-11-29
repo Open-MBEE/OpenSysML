@@ -1,0 +1,221 @@
+package symbols
+
+import (
+	"slices"
+	"sort"
+	"strings"
+)
+
+// candidateNames holds, for the wildcard imports whose target the index left to name
+// lookup, what each may bring under its importing namespace: the members of every
+// namespace the target may name. Name lookup walks such an import itself; a reader
+// of the index alone finds here the names it would otherwise miss.
+type candidateNames struct {
+	byName map[string][]candidateName
+	// under lists the names held below each namespace.
+	under map[string][]string
+}
+
+// candidateName is one element an import may bring under a name; private when only
+// a private import may, which keeps it from a reader outside the namespace.
+type candidateName struct {
+	sym     *Symbol
+	private bool
+}
+
+// add records sym under parent::name and reports whether that widened what is held.
+func (c *candidateNames) add(parent, name string, sym *Symbol, private bool) bool {
+	key := joinFQN(parent, name)
+	held := c.byName[key]
+	for i, have := range held {
+		if have.sym == sym {
+			if have.private && !private {
+				held[i].private = false
+				return true
+			}
+			return false
+		}
+	}
+	if len(held) == 0 {
+		c.under[parent] = append(c.under[parent], name)
+	}
+	c.byName[key] = append(held, candidateName{sym, private})
+	return true
+}
+
+// candidatesNamed returns the elements the imports left to name lookup may bring
+// under fqn, as a reader outside its namespace sees them.
+func (idx *Index) candidatesNamed(fqn string) []*Symbol {
+	var out []*Symbol
+	for _, held := range idx.candidates().byName[fqn] {
+		if !held.private {
+			out = append(out, held.sym)
+		}
+	}
+	return out
+}
+
+// candidates returns the candidate names of the index as it stands, built once per
+// generation.
+func (idx *Index) candidates() *candidateNames {
+	generation := idx.generation.get()
+	idx.members.mu.RLock()
+	held := idx.members.candidates
+	current := idx.members.generation == generation
+	idx.members.mu.RUnlock()
+	if current && held != nil {
+		return held
+	}
+	built := idx.buildCandidates()
+	idx.members.mu.Lock()
+	if idx.generation.get() == generation {
+		idx.members.resetLocked(generation)
+		idx.members.candidates = built
+	}
+	idx.members.mu.Unlock()
+	return built
+}
+
+// buildCandidates derives the candidate names: the members of every namespace an
+// unresolved import's target may name, then what a resolved import of a namespace
+// holding some carries onward, until nothing is added.
+func (idx *Index) buildCandidates() *candidateNames {
+	names := &candidateNames{byName: map[string][]candidateName{}, under: map[string][]string{}}
+	importers := idx.wildcardMeta.keys()
+	sort.Strings(importers)
+	left := false
+	for _, importer := range importers {
+		if slices.ContainsFunc(idx.lastTargets.at(importer), func(imp resolvedImport) bool { return imp.fqn == "" }) {
+			left = true
+			break
+		}
+	}
+	if !left {
+		return names
+	}
+	look := &targetLookup{leaving: map[string]bool{}}
+	for widened := true; widened; {
+		widened = false
+		for _, importer := range importers {
+			stated, resolved := idx.imports(importer), idx.lastTargets.at(importer)
+			if len(resolved) != len(stated) {
+				continue // not expanded since its imports changed
+			}
+			// Beside an import a filter decides, the namespace's other unresolved imports
+			// are read the same way: the index left them for what that one may bring.
+			decided := len(names.under[importer]) != 0
+			targets := make([][]string, len(stated))
+			for i, imp := range stated {
+				if resolved[i].fqn == "" {
+					var conditional bool
+					targets[i], conditional = idx.candidateTargets(names, importer, imp.target, look)
+					decided = decided || conditional
+				}
+			}
+			for i, imp := range stated {
+				if resolved[i].fqn != "" {
+					widened = idx.carryCandidates(names, importer, resolved[i].fqn, imp) || widened
+					continue
+				}
+				if !decided {
+					continue
+				}
+				for _, target := range targets[i] {
+					if target == importer {
+						continue
+					}
+					for _, child := range idx.importedChildren(target, imp.all) {
+						widened = idx.addCandidate(names, importer, child, imp.private) || widened
+					}
+					widened = idx.carryCandidates(names, importer, target, imp) || widened
+				}
+			}
+		}
+	}
+	return names
+}
+
+// addCandidate records child under the names it bears below importer, unless the
+// index registers it there already.
+func (idx *Index) addCandidate(names *candidateNames, importer string, child *Symbol, private bool) bool {
+	added := false
+	name := LastSegment(child.Name)
+	bears := []string{name}
+	if child.HasShortName() && child.ShortName != name {
+		bears = append(bears, child.ShortName)
+	}
+	for _, name := range bears {
+		if !slices.Contains(idx.fqn.at(joinFQN(importer, name)), child) {
+			added = names.add(importer, name, child, private) || added
+		}
+	}
+	return added
+}
+
+// carryCandidates records below importer the candidate names held below target that
+// imp takes: the public ones, every one under `import all`.
+func (idx *Index) carryCandidates(names *candidateNames, importer, target string, imp statedImport) bool {
+	added := false
+	for _, name := range names.under[target] {
+		for _, held := range names.byName[joinFQN(target, name)] {
+			if (imp.all || !held.private) && !slices.Contains(idx.fqn.at(joinFQN(importer, name)), held.sym) {
+				added = names.add(importer, name, held.sym, imp.private) || added
+			}
+		}
+	}
+	return added
+}
+
+// candidateTargets lists every namespace path may name from the namespace under fqn:
+// at each namespace on the way out what binds the first segment there, what a filter
+// may or may not let through included, up to the first that binds it whatever a
+// filter says. conditional reports that a filter decides among them.
+func (idx *Index) candidateTargets(names *candidateNames, fqn, path string, look *targetLookup) (targets []string, conditional bool) {
+	name, rest, more := strings.Cut(path, "::")
+	for prefix := fqn; ; prefix = prefix[:max(lastSeparator(prefix), 0)] {
+		at, settled, decided := idx.candidatesAt(names, prefix, name, true, look)
+		targets, conditional = union(targets, at), conditional || decided
+		if settled || prefix == "" {
+			break
+		}
+	}
+	for more {
+		name, rest, more = strings.Cut(rest, "::")
+		var below []string
+		for _, target := range targets {
+			at, _, decided := idx.candidatesAt(names, target, name, false, look)
+			below, conditional = union(below, at), conditional || decided
+		}
+		targets = below
+	}
+	return targets, conditional
+}
+
+// candidatesAt lists what name may name in the namespace under fqn: settled when it
+// names one element there whatever a filter says, decided when a filter has a say.
+func (idx *Index) candidatesAt(names *candidateNames, fqn, name string, inside bool, look *targetLookup) (at []string, settled, decided bool) {
+	members, filtered, known := idx.membersUnlessFiltered(fqn, name, inside, nil, look)
+	if known {
+		at = union(members, filtered)
+	}
+	var held []*Symbol
+	for _, candidate := range names.byName[joinFQN(fqn, name)] {
+		if inside || !candidate.private {
+			held = append(held, candidate.sym)
+		}
+	}
+	at = union(at, idx.declaredFQNs(held))
+	decided = len(filtered) != 0 || len(names.under[fqn]) != 0
+	return at, known && len(members) == 1 && !decided, decided
+}
+
+// declaredFQNs lists the names syms were declared under.
+func (idx *Index) declaredFQNs(syms []*Symbol) []string {
+	var out []string
+	for _, sym := range syms {
+		if declared, ok := idx.declaredAt.get(sym); ok {
+			out = union(out, []string{declared})
+		}
+	}
+	return out
+}

@@ -206,7 +206,8 @@ func TestWildcardImportBelowAnAlias(t *testing.T) {
 
 // A named import past a `filter` member of its namespace binds a wildcard target's
 // first segment only when the filter admits what it names: the segment is otherwise
-// the one found further out.
+// the one found further out. Name lookup reads the one the filter decides for, never
+// the candidates the index holds for its other readers.
 func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
 	const src = `
 		package Meta { metadata def Mark; }
@@ -241,10 +242,14 @@ func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s::N::%s reads %q, want %q", c.importer, c.member, got, c.want)
 		}
-		for _, sym := range idx.LookupQualified("P::" + c.importer + "::N::" + c.member) {
-			if held := symbols.FQNOf(sym); held != c.want {
-				t.Errorf("the index holds %s under P::%s::N::%s", held, c.importer, c.member)
-			}
+		// The index registers neither candidate for name lookup to read, and a reader
+		// of the index alone finds both.
+		fqn := "P::" + c.importer + "::N::" + c.member
+		if registered := idx.LookupQualifiedFrom(fqn, ""); len(registered) != 0 {
+			t.Errorf("the index registers %s under %s", symbols.FQNOf(registered[0]), fqn)
+		}
+		if held := idx.LookupQualified(fqn); len(held) != 1 {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want 1", len(held), fqn)
 		}
 	}
 }
