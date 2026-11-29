@@ -20,6 +20,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a subsetted feature valued by its subsetter reads in either order", testSubsettedValuedBySubsetter)
 	t.Run("a data subsetter valuing what it subsets is a cycle", testSubsettedValueCycle)
 	t.Run("a subsetter passed over by the value naming it draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
+	t.Run("a subsetter named by a value keeps its object when another object of that value is rewritten", testSubsettedValuedBySubsetterKeepsObject)
 }
 
 const subsettedOccurrences = `package P {
@@ -209,6 +210,7 @@ const subsettedValuedBySubsetter = `package P {
 		part x : Node;
 		part members : Node [*] = (x, extra);
 		part extra [1] subsets members;
+		part y : Node;
 		attribute vals : ScalarValues::Integer [*] = (1, pick);
 		attribute pick : ScalarValues::Integer [1] :> vals;
 	}
@@ -284,6 +286,40 @@ func testSubsettedValuedBySubsetterRewritten(t *testing.T) {
 			}
 			if got := object("myComponent"); !ctx.equalValues(got, x) {
 				t.Errorf("myComponent = %s after components := (x), want x, the one value components now holds", FormatValue(got))
+			}
+		})
+	}
+}
+
+// testSubsettedValuedBySubsetterKeepsObject rewrites x, which members' value names beside the
+// subsetter: the subsetter keeps the object it made, and members holds the new x and that object.
+func testSubsettedValuedBySubsetterKeepsObject(t *testing.T) {
+	for _, order := range [][2]string{{"members", "extra"}, {"extra", "members"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-valued-by-subsetter-keeps-object>", parseAndBuild(t, subsettedValuedBySubsetter))
+			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			object := func(name string) Value {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				return fv.HeldValue()
+			}
+			object(order[0])
+			object(order[1])
+			extra, y := object("extra"), object("y")
+			if err := inst.SetFeatureValue(ctx, "x", y); err != nil {
+				t.Fatalf("write x: %v", err)
+			}
+			if got := object("extra"); !ctx.equalValues(got, extra) {
+				t.Errorf("extra = %s after x := y, want %s, the object it held", FormatValue(got), FormatValue(extra))
+			}
+			members := elementsOf(object("members"))
+			if len(members) != 2 || !ctx.equalValues(members[0], y) || !ctx.equalValues(members[1], extra) {
+				t.Errorf("members = %v after x := y, want y and the object extra held", members)
 			}
 		})
 	}

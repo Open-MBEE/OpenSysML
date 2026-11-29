@@ -1160,9 +1160,8 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 				continue
 			}
 			// A subsetted feature valued by fv holds the object fv makes; a data fv, which only draws, is a cycle.
-			// fv stays listed, to draw from that feature once it is rewritten.
 			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
-				ctx.listRead(subFV, fv)
+				ctx.passOver(subFV, fv)
 				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
@@ -1193,6 +1192,46 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
+}
+
+// passOver lists fv, a subsetter that made its own object while sub was derived, on sub.
+func (ctx *Context) passOver(sub, fv *FeatureValue) {
+	if !slices.Contains(sub.passedOver, fv) {
+		ctx.noteProbeWrite(sub)
+		sub.passedOver = append(slices.Clip(sub.passedOver), fv)
+	}
+}
+
+// passedOverOutside unmaterializes and delists each subsetter valued passed over whose object
+// val does not hold, naming the first; a subsetter assigned or bound since is delisted alone.
+func (ctx *Context) passedOverOutside(valued *FeatureValue, val Value) string {
+	if len(valued.passedOver) == 0 {
+		return ""
+	}
+	held, err := ctx.HeldElements(val)
+	outside := ""
+	kept := make([]*FeatureValue, 0, len(valued.passedOver))
+	for _, fv := range valued.passedOver {
+		if !fv.Materialized || fv.Written || fv.BindingDerived {
+			continue
+		}
+		own := fv.HeldValue()
+		if made := elementsOf(own); err == nil && len(ctx.valuesAlsoIn(made, held)) == len(made) {
+			kept = append(kept, fv)
+			continue
+		}
+		if outside == "" {
+			outside = fv.Feature.Name
+		}
+		ctx.noteProbeWrite(fv)
+		ctx.noteFeatureWrite(fv)
+		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
+		ctx.releaseStandIns(own)
+		ctx.invalidateDependents(fv)
+	}
+	ctx.noteProbeWrite(valued)
+	valued.passedOver = slices.Clip(kept)
+	return outside
 }
 
 // poolAdmits reports whether fv may hold v drawn from what it subsets: an object its types classify,

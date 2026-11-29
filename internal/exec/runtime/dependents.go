@@ -196,15 +196,17 @@ func (ctx *Context) beforeWrite(fv *FeatureValue) held {
 	return p
 }
 
-// afterWrite unmaterializes what depended on fv before the write unless fv holds
-// what it held; what read fv during the write read what it holds now and stays listed.
+// afterWrite unmaterializes what depended on fv before the write unless fv holds what it
+// held, and the subsetters fv passed over that it no longer holds; what read fv during the write stays listed.
 func (ctx *Context) afterWrite(fv *FeatureValue, p held) {
-	if !p.taken {
-		return
+	if p.taken {
+		ctx.noteProbeWrite(fv)
+		fv.changing = false
 	}
-	ctx.noteProbeWrite(fv)
-	fv.changing = false
-	if p.dependents == nil {
+	if !fv.changing && fv.Materialized && (fv.Written || fv.BindingDerived) {
+		ctx.passedOverOutside(fv, fv.HeldValue())
+	}
+	if !p.taken || p.dependents == nil {
 		return
 	}
 	if p.materialized != fv.Materialized || (fv.Materialized && !heldSame(p.val, fv.HeldValue())) {

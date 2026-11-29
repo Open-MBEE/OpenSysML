@@ -103,6 +103,9 @@ type FeatureValue struct {
 	// reads are the feature values a `=` value listed itself on, to delist from when
 	// derived again; nil until it is derived.
 	reads []*FeatureValue
+	// passedOver are the subsetters that made their own objects while this value was derived,
+	// to redraw once it no longer holds them (see passedOverOutside).
+	passedOver []*FeatureValue
 	// changing is set while a write to this value is under way, so a write nested
 	// in it counts as part of it (see beforeWrite).
 	changing bool
