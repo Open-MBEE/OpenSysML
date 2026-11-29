@@ -19,6 +19,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a value is drawn no more times than each subsetted feature holds it", testSubsettedOccurrencesOfEach)
 	t.Run("a subsetted feature valued by its subsetter reads in either order", testSubsettedValuedBySubsetter)
 	t.Run("a data subsetter valuing what it subsets is a cycle", testSubsettedValueCycle)
+	t.Run("a subsetter passed over by the value naming it draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
 }
 
 const subsettedOccurrences = `package P {
@@ -255,5 +256,35 @@ func testSubsettedValueCycle(t *testing.T) {
 	}
 	if fv, err := inst.GetFeatureValue(ctx, "vals"); !errors.Is(err, ErrCyclicFeatureValue) {
 		t.Fatalf("vals = %v, %v; want %v", fv, err, ErrCyclicFeatureValue)
+	}
+}
+
+// testSubsettedValuedBySubsetterRewritten writes the subsetted feature after either read order:
+// the subsetter then holds what the feature now holds, not the object it made for the old value.
+func testSubsettedValuedBySubsetterRewritten(t *testing.T) {
+	for _, order := range [][2]string{{"components", "myComponent"}, {"myComponent", "components"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-valued-by-subsetter-rewritten>", parseAndBuild(t, subsettedValuedBySubsetter))
+			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			object := func(name string) Value {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				return fv.HeldValue()
+			}
+			object(order[0])
+			object(order[1])
+			x := object("x")
+			if err := inst.SetFeatureValue(ctx, "components", sequenceOf([]Value{x})); err != nil {
+				t.Fatalf("write components: %v", err)
+			}
+			if got := object("myComponent"); !ctx.equalValues(got, x) {
+				t.Errorf("myComponent = %s after components := (x), want x, the one value components now holds", FormatValue(got))
+			}
+		})
 	}
 }

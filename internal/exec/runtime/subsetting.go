@@ -1160,7 +1160,9 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 				continue
 			}
 			// A subsetted feature valued by fv holds the object fv makes; a data fv, which only draws, is a cycle.
+			// fv stays listed, to draw from that feature once it is rewritten.
 			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
+				ctx.listRead(subFV, fv)
 				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
