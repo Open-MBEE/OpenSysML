@@ -138,12 +138,12 @@ It is nil for a server on another host or reached over a socket."
   "Return the `sysml' executable to run elements with, or nil.
 The project root is the first of the workspace FOLDERS.  The language
 server is the one SERVER runs, which may be one entered at the prompt
-of \\[eglot], and otherwise the one found from the project root; see
-`sysml-find-tool'."
+of \\[eglot], and otherwise the one found from the project root, on
+the host of `default-directory'; see `sysml-find-tool'."
   (let ((root (car folders)))
     (sysml-find-tool (or (sysml-eglot--running-server server root)
-                         (sysml--find-server root))
-                     root)))
+                         (sysml--find-server root t))
+                     root t)))
 
 (defun sysml-eglot-run-element (&optional choose)
   "Run or evaluate an executable element of the current buffer with `sysml'.

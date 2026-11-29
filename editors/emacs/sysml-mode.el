@@ -566,14 +566,25 @@ to get one, is given."
         (if (equal name sysml--server-executable) ", set `sysml-lsp-server-path'" ""))
      advice)))
 
+(defun sysml--on-host (name remote)
+  "Return the file name NAME as Emacs reaches it.
+With REMOTE non-nil, a NAME without a remote prefix is one on the host
+of `default-directory', as `executable-find' returns it there."
+  (if (and remote (not (file-remote-p name)))
+      (concat (file-remote-p default-directory) name)
+    name))
+
 (defun sysml--find-server (root &optional remote)
   "Return the language server executable, or nil when none is found.
 ROOT is the project root to look for a build in, or nil; a build there
 is used only when `sysml-project-builds' allows it.  With REMOTE
-non-nil, variable `exec-path' is that of the host of `default-directory'."
+non-nil, variable `exec-path' and `sysml-lsp-server-path' are those of
+the host of `default-directory', and a server found on that path is
+named as that host names it."
   (cond
    (sysml-lsp-server-path
-    (and (file-executable-p sysml-lsp-server-path) sysml-lsp-server-path))
+    (and (file-executable-p (sysml--on-host sysml-lsp-server-path remote))
+         sysml-lsp-server-path))
    ((sysml--project-build sysml--server-executable root))
    (t (sysml--instead-of-project-build
        sysml--server-executable root
@@ -662,29 +673,37 @@ a match: the buffer is read-only, so a replacement must pass it by."
     ("requirement" . "-requirement"))
   "The `sysml' flag that runs each kind of element a lens names.")
 
-(defun sysml-find-tool (server root)
+(defun sysml-find-tool (server root &optional remote)
   "Return the `sysml' executable to run Run and Evaluate lenses with, or nil.
 It is looked for beside the language server executable SERVER, then in
 the `bin/' of the project root ROOT when `sysml-project-builds' allows
 it, then on the variable `exec-path', as the VS Code extension looks.
-SERVER and ROOT may be nil."
+SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
+`exec-path' are those of the host of `default-directory', as for
+`sysml--find-server', and so is a tool found on that path."
   (or (when-let* ((server)
-                  (sibling (expand-file-name sysml--tool (file-name-directory server))))
+                  (sibling (expand-file-name
+                            sysml--tool (file-name-directory (sysml--on-host server remote)))))
         (and (file-executable-p sibling) sibling))
       (sysml--project-build sysml--tool root)
-      (sysml--instead-of-project-build sysml--tool root (executable-find sysml--tool))))
+      (sysml--instead-of-project-build sysml--tool root
+                                       (executable-find sysml--tool remote))))
 
 (defun sysml-run-paths (file folders)
   "Return the model paths to load when running an element declared in FILE.
 When one of the workspace FOLDERS holds FILE these are all the folders,
 which the server indexes together, so a name another root declares
-resolves as it does in the editor; FILE alone when no folder holds it."
-  (if (seq-some (lambda (folder)
-                  (or (string= folder file)
-                      (string-prefix-p (file-name-as-directory folder) file)))
-                folders)
-      (copy-sequence folders)
-    (list file)))
+resolves as it does in the editor; FILE alone when no folder holds it.
+A folder on another host than FILE is left out: `sysml' runs on FILE's."
+  (let* ((host (file-remote-p file))
+         (folders (seq-filter (lambda (folder) (equal (file-remote-p folder) host))
+                              folders)))
+    (if (seq-some (lambda (folder)
+                    (or (string= folder file)
+                        (string-prefix-p (file-name-as-directory folder) file)))
+                  folders)
+        folders
+      (list file))))
 
 (defun sysml--unsaved-model-buffers ()
   "Return the model buffers holding edits not yet saved to their file."
@@ -701,7 +720,9 @@ KIND and ELEMENT are the kind and qualified name a Run or Evaluate lens
 names, and PATHS the model paths to load; see `sysml-run-paths'.  Model
 buffers are saved first, since `sysml' reads the files on disk; nothing
 runs while one stays unsaved.  The output is shown in a compilation
-buffer.  When TOOL is nil, the error names the build the project root
+buffer.  PATHS on another host are run there, with TOOL an executable
+of that host; the command names each as that host does.  When TOOL is
+nil, the error names the build the project root
 ROOT may not run, if that is why."
   (let ((flag (cdr (assoc kind sysml--run-flags))))
     (unless (and flag (stringp element) (not (string-empty-p element)) paths)
@@ -718,7 +739,9 @@ ROOT may not run, if that is why."
                               (let ((path (car (last paths))))
                                 (if (file-directory-p path) path (file-name-directory path))))))
       (compilation-start (mapconcat #'shell-quote-argument
-                                    (append (list tool flag element) paths) " ")
+                                    (append (list (file-local-name tool) flag element)
+                                            (mapcar #'file-local-name paths))
+                                    " ")
                          nil
                          (lambda (_mode) (format "*SysML Run: %s*" element))))))
 

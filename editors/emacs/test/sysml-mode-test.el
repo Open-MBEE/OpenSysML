@@ -14,6 +14,7 @@
 (require 'ert-x)
 (require 'imenu)
 (require 'sysml-mode)
+(require 'sysml-test)
 
 ;; No test reads or writes the answers of whoever runs the suite.
 (setq sysml-project-builds-file
@@ -539,6 +540,76 @@ user's other settings."
             (should (equal (sysml-find-tool nil nil) (expand-file-name "sysml" beside)))))
       (delete-directory root t)
       (delete-directory beside t))))
+
+;;;; Running on another host
+
+(ert-deftest sysml-mode-finds-the-tool-on-the-host-of-a-remote-directory ()
+  (sysml-test--with-remote-host root path
+    (let ((tool (expand-file-name "sysml" path))
+          (default-directory root)
+          (exec-path nil))
+      (sysml-test--executable tool)
+      ;; On that host's `exec-path', named as the host names it.
+      (should (equal (sysml-find-tool nil nil t) tool))
+      (should-not (sysml-find-tool nil nil))
+      ;; Beside a server the host names, which is where Emacs must look.
+      (cl-letf (((symbol-function 'executable-find) #'ignore))
+        (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                       (concat (file-remote-p root) tool))))
+      ;; In the remote project's own build.
+      (let ((build (expand-file-name "bin/sysml" root))
+            (sysml-project-builds (list (cons root t))))
+        (sysml-test--executable build)
+        (should (equal (sysml-find-tool nil root t) build))))))
+
+(ert-deftest sysml-mode-checks-a-configured-server-on-the-host-it-runs-on ()
+  (sysml-test--with-remote-host root path
+    (let* ((default-directory root)
+           (sysml-lsp-server-path (expand-file-name "sysml-lsp" path))
+           (checked nil))
+      (sysml-test--executable sysml-lsp-server-path)
+      (cl-letf* ((executable-p (symbol-function 'file-executable-p))
+                 ((symbol-function 'file-executable-p)
+                  (lambda (file) (push file checked) (funcall executable-p file))))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))
+        (should (equal checked (list (concat (file-remote-p root) sysml-lsp-server-path))))))))
+
+(ert-deftest sysml-mode-run-paths-are-those-of-the-host-of-the-file ()
+  (let ((file "/sysmlmock:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/work/a" "/sysmlmock:far:/work/a"
+                                           "/sysmlmock:other:/work/b" "/sysmlmock:far:/lib"))
+                   '("/sysmlmock:far:/work/a" "/sysmlmock:far:/lib")))
+    ;; The same directory of this machine does not hold a file of that host.
+    (should (equal (sysml-run-paths file '("/work/a")) (list file)))
+    (should (equal (sysml-run-paths "/work/a/m.sysml" '("/work/a" "/sysmlmock:far:/work/a"))
+                   '("/work/a")))))
+
+(ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
+  (sysml-test--with-remote-host root path
+    (let* ((tool (expand-file-name "sysml" path))
+           (model (expand-file-name "model.sysml" root))
+           (ran (expand-file-name "ran" root))
+           (exec-path nil)
+           (compilation-buffer nil))
+      ;; Stands for `sysml': records where it ran and what it was given.
+      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      (write-region "package Demo { action def Fly; }\n" nil model)
+      (unwind-protect
+          (progn
+            (setq compilation-buffer
+                  (sysml-run-element "action" "Demo::Fly" (list root)
+                                     (let ((default-directory root))
+                                       (sysml-find-tool nil root t))))
+            (sysml-test--wait (lambda () (file-exists-p ran)))
+            (should (equal (with-temp-buffer
+                             (insert-file-contents ran)
+                             (split-string (buffer-string) "\n" t))
+                           (list (directory-file-name (file-local-name root))
+                                 "-action" "Demo::Fly" (file-local-name root)))))
+        (when (buffer-live-p compilation-buffer)
+          (when-let* ((process (get-buffer-process compilation-buffer)))
+            (delete-process process))
+          (kill-buffer compilation-buffer))))))
 
 ;;;; Files and imenu
 

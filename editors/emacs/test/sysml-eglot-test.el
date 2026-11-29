@@ -22,10 +22,6 @@
 
 ;;;; Server resolution
 
-(defvar tramp-methods)
-(defvar tramp-default-host-alist)
-(declare-function tramp-cleanup-all-connections "tramp-cmds")
-
 (defmacro sysml-eglot-test--with-project-build (root exe &rest body)
   "Run BODY with ROOT bound to a fresh project and EXE to its `bin/sysml-lsp'.
 The user has allowed the project's build to be run."
@@ -101,38 +97,34 @@ The user has allowed the project's build to be run."
       (delete-directory empty t))))
 
 (ert-deftest sysml-eglot-names-a-remote-build-as-its-host-does ()
-  (skip-unless (not (eq system-type 'windows-nt)))
-  (require 'tramp)
-  ;; A TRAMP method that reaches this machine through a local shell.
-  (add-to-list 'tramp-methods
-               '("sysmlmock"
-                 (tramp-login-program "sh")
-                 (tramp-login-args (("-i")))
-                 (tramp-remote-shell "/bin/sh")
-                 (tramp-remote-shell-args ("-c"))
-                 (tramp-connection-timeout 10)))
-  (let* ((tramp-default-host-alist `(("\\`sysmlmock\\'" nil ,(system-name))))
-         (root (file-name-as-directory
-                (make-temp-file (concat "/sysmlmock::" temporary-file-directory "proj") t)))
-         (exe (expand-file-name "bin/sysml-lsp" root))
-         (sysml-lsp-server-path nil)
-         (sysml-lsp-server-args nil))
-    (unwind-protect
-        (progn
-          (should (file-remote-p exe))
-          (make-directory (file-name-directory exe))
-          (write-region "" nil exe)
-          (set-file-modes exe #o755)
-          ;; The answer on record for the same directory of this machine is not its.
-          (let ((sysml-project-builds (list (cons (file-local-name root) t))))
-            (should-error (sysml-eglot--server-command nil (cons 'transient root))
-                          :type 'user-error))
-          (let ((sysml-project-builds (list (cons root t))))
-            (should (equal (sysml-eglot--server-command nil (cons 'transient root))
-                           (list 'sysml-eglot-project-server (file-local-name exe)
-                                 :project-root root)))))
-      (delete-directory root t)
-      (tramp-cleanup-all-connections))))
+  (sysml-test--with-remote-host root _path
+    (let ((exe (expand-file-name "bin/sysml-lsp" root))
+          (sysml-lsp-server-path nil)
+          (sysml-lsp-server-args nil))
+      (should (file-remote-p exe))
+      (sysml-test--executable exe)
+      ;; The answer on record for the same directory of this machine is not its.
+      (let ((sysml-project-builds (list (cons (file-local-name root) t))))
+        (should-error (sysml-eglot--server-command nil (cons 'transient root))
+                      :type 'user-error))
+      (let ((sysml-project-builds (list (cons root t))))
+        (should (equal (sysml-eglot--server-command nil (cons 'transient root))
+                       (list 'sysml-eglot-project-server (file-local-name exe)
+                             :project-root root)))))))
+
+(ert-deftest sysml-eglot-finds-the-tool-on-the-host-of-a-remote-buffer ()
+  ;; Eglot's process for a server on another host is the connection to it,
+  ;; so the server is looked up again, on that host.
+  (sysml-test--with-remote-host root path
+    (dolist (f '("sysml-lsp" "sysml"))
+      (sysml-test--executable (expand-file-name f path)))
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (should (equal (sysml-eglot--find-tool 'server (list root))
+                     (concat (file-remote-p root) (expand-file-name "sysml" path))))
+      (should (equal (sysml-eglot--server-command nil (cons 'transient root))
+                     (list (expand-file-name "sysml-lsp" path)))))))
 
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe
