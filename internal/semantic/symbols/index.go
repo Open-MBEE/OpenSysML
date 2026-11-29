@@ -510,7 +510,17 @@ func (idx *Index) AddRecordedDocument(name string, kind source.Kind, rs *Scope, 
 // namespace registered under pkgFQN, and marks that namespace for expansion.
 func (idx *Index) setWildcardImports(pkgFQN, doc string, imports []WildcardImport) {
 	writableMap(idx.wildcardMeta, pkgFQN)[doc] = imports
-	idx.lastTargets.del(pkgFQN) // its import set changed: expand it again
+	idx.importSetChanged(pkgFQN)
+}
+
+// importSetChanged marks the namespace under pkgFQN for expansion because the imports
+// stated through it changed. What its other imports name may have changed with them,
+// so what an earlier expansion derived is dropped rather than added to.
+func (idx *Index) importSetChanged(pkgFQN string) {
+	if _, expanded := idx.lastTargets.get(pkgFQN); expanded {
+		idx.purgeReexportsUnder(pkgFQN)
+	}
+	idx.lastTargets.del(pkgFQN)
 	idx.changedNamespace(pkgFQN)
 }
 
@@ -1459,9 +1469,8 @@ func (idx *Index) removeDocument(name string, expand bool) {
 		if len(byDoc) == 0 {
 			idx.wildcardMeta.del(pkgFQN)
 		}
-		idx.lastTargets.del(pkgFQN) // its import set changed: expand it again
+		idx.importSetChanged(pkgFQN)
 		idx.noteExpanded(pkgFQN).anew = true
-		idx.changedNamespace(pkgFQN)
 	}
 
 	for key := range idx.docReexports.at(name) {
