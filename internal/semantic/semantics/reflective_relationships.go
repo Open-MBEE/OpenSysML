@@ -821,6 +821,7 @@ var (
 	crossSubsetting           = map[string]bool{"CrossSubsetting": true}
 	typeFeaturingMetaclass    = map[string]bool{"TypeFeaturing": true}
 	featureInvertingMetaclass = map[string]bool{"FeatureInverting": true}
+	featureChainingMetaclass  = map[string]bool{"FeatureChaining": true}
 	subclassificationKinds    = map[string]bool{"Subclassification": true}
 )
 

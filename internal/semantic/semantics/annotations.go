@@ -1820,7 +1820,8 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 			return nil, false
 		}
 		var out []*symbols.Symbol
-		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
+		// With the implied TypeFeaturings included, they state what features sym, after the written ones.
+		if owner := m.ownerOf(sym); !m.includesImplied && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
 			out = append(out, m.variantFeaturingTypes(sym, owner)...)
 		}
 		if sym.Recorded() {
@@ -1838,6 +1839,11 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				if target != nil && m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
 					out = append(out, target)
 				}
+			}
+		}
+		for _, rel := range m.includedImpliedRelationships(sym) {
+			if rel.Implicit.Kind == ast.RelFeaturedBy && !containsElement(out, rel.Implicit.Member) {
+				out = append(out, rel.Implicit.Member)
 			}
 		}
 		return out, true
@@ -1864,6 +1870,10 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		if !m.reflectiveMetaclassConforms(sym, metaclass) {
 			return nil, false
+		}
+		if held, _, ok := m.ImpliedBinding(sym); ok {
+			// An implied binding connector owns the two ends held for it.
+			return held[:], true
 		}
 		// An end with no symbol of its own holds its position as a nil entry.
 		var ends []*symbols.Symbol
@@ -2044,6 +2054,10 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 	case "ownedFeatureChaining":
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
+		}
+		if m.impliedChainingFeatures(sym) != nil {
+			// A held chain owns the implied relationships of a feature beside its chainings.
+			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}
 		if m.reflectiveMetaclassConforms(sym, "Feature") {
 			return []*symbols.Symbol{}, true, true
@@ -2905,6 +2919,10 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 	}
 	switch feature {
 	case "isImplied":
+		if sym.Inclusion != nil && sym.Inclusion.Role == symbols.InclusionBindingConnector {
+			// A binding connector held for an implied relationship is itself the implied relationship.
+			return boolValue(true), true
+		}
 		if _, ok := sym.RelationshipDecl(); ok || sym.Kind == symbols.SymbolAlias ||
 			m.reflectiveMetaclassConforms(sym, "Relationship") {
 			return boolValue(false), true
@@ -3136,7 +3154,8 @@ func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (s
 	switch feature {
 	case "isEnd":
 		_, impliedEnd := symbols.ImpliedConnectorEndIndex(sym)
-		return boolValue(flags.isEnd || impliedEnd), true
+		heldEnd := sym.Inclusion != nil && sym.Inclusion.Role == symbols.InclusionConnectorEnd
+		return boolValue(flags.isEnd || impliedEnd || heldEnd), true
 	case "isPortion":
 		return boolValue(flags.isPortion), true
 	case "isConstant":

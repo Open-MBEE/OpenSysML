@@ -193,3 +193,59 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 		}
 	}
 }
+
+// With implied relationships included, the properties derived from them answer from the same
+// elements: a held chain's chaining, a held connector's ends, featuringType, crossFeature.
+func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
+	seen := map[string]int{}
+	for name, kind := range impliedElementFixtures {
+		m, root := impliedFixtureModel(t, name, kind)
+		m.IncludeImpliedRelationships()
+		elements := func(sym *symbols.Symbol, feature string) []*symbols.Symbol {
+			out, _ := m.ReflectiveElements(sym, feature)
+			return out
+		}
+		walkWithHeld(m, root, func(sym *symbols.Symbol) {
+			key := symbols.KeyOf(sym)
+			if links := m.impliedChainingFeatures(sym); links != nil {
+				seen["chain"]++
+				if !slices.Equal(elements(sym, "chainingFeature"), links) || len(elements(sym, "ownedFeatureChaining")) != len(links) {
+					t.Errorf("%s: held chain %v does not reflect its %d chaining features", name, key, len(links))
+				}
+			}
+			if ends, _, ok := m.ImpliedBinding(sym); ok {
+				seen["connector"]++
+				if !reflectedBool(t, m, sym, "isImplied") {
+					t.Errorf("%s: implied binding connector %v does not state isImplied", name, key)
+				}
+				if !slices.Equal(elements(sym, "connectorEnd"), ends[:]) || !slices.Equal(elements(sym, "ownedEndFeature"), ends[:]) {
+					t.Errorf("%s: implied binding connector %v does not reflect its ends", name, key)
+				}
+				for _, end := range ends {
+					if !reflectedBool(t, m, end, "isEnd") {
+						t.Errorf("%s: end %v of an implied binding connector is no end", name, symbols.KeyOf(end))
+					}
+				}
+			}
+			for _, rel := range m.ImpliedRelationships(sym) {
+				switch m.implicitMetaclassName(rel) {
+				case "TypeFeaturing":
+					seen["featuring"]++
+					if !slices.Contains(elements(sym, "featuringType"), rel.Implicit.Member) {
+						t.Errorf("%s: featuringType of %v omits its implied TypeFeaturing's", name, key)
+					}
+				case "CrossSubsetting":
+					seen["crossing"]++
+					if len(elements(sym, "crossFeature")) != 1 {
+						t.Errorf("%s: %v has an implied CrossSubsetting and no crossFeature", name, key)
+					}
+				}
+			}
+		})
+	}
+	for _, kind := range []string{"chain", "connector", "featuring", "crossing"} {
+		if seen[kind] == 0 {
+			t.Errorf("no fixture exercises a %s", kind)
+		}
+	}
+}
