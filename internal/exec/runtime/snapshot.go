@@ -497,8 +497,14 @@ func (s *Snapshot) Release() {
 	ctx.journals--
 	if ctx.journals == 0 {
 		// Snapshots release in any order; the last one out empties the journal.
-		ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:0], ctx.journalUndos[:0]
+		ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, 0), dropFrom(ctx.journalUndos, 0)
 	}
+}
+
+// dropFrom cuts a journal back to n entries and zeroes the rest, so the array kept holds no object.
+func dropFrom[T any](journal []T, n int) []T {
+	clear(journal[n:])
+	return journal[:n]
 }
 
 // markJournal marks where a change begins in the journal, with what it keeps by value.
@@ -521,11 +527,11 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 	for i := len(ctx.journalWrites) - 1; i >= mark.writes; i-- {
 		*ctx.journalWrites[i].fv = ctx.journalWrites[i].prior
 	}
-	ctx.journalWrites = ctx.journalWrites[:mark.writes]
+	ctx.journalWrites = dropFrom(ctx.journalWrites, mark.writes)
 	for i := len(ctx.journalUndos) - 1; i >= mark.undos; i-- {
 		ctx.journalUndos[i]()
 	}
-	ctx.journalUndos = ctx.journalUndos[:mark.undos]
+	ctx.journalUndos = dropFrom(ctx.journalUndos, mark.undos)
 	ctx.messages = slices.Clone(mark.messages)
 	ctx.bus.cuts++
 	ctx.writes++

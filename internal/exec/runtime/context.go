@@ -1065,7 +1065,7 @@ func (ctx *Context) beginJournal() (commit, rollback func()) {
 	commit = func() {
 		ctx.journals--
 		if ctx.journals == 0 {
-			ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:mark.writes], ctx.journalUndos[:mark.undos]
+			ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, mark.writes), dropFrom(ctx.journalUndos, mark.undos)
 		}
 	}
 	rollback = func() {
