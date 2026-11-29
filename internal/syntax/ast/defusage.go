@@ -727,10 +727,8 @@ type FlowEnds struct {
 	From    Node // Flow source (qualified name or feature chain)
 	To      Node // Flow target (qualified name or feature chain)
 	Payload Node // optional; from the `of` clause (qualified name or feature chain)
-	// PayloadDecl is set when the `of` clause declares the payload feature
-	// (`of name : Type`) instead of referring to an existing one. That usage is
-	// also a member of the owning flow, and Payload names it; Payload is nil
-	// where the declaration states no name (`of :>> payload : Type`).
+	// PayloadDecl is the payload feature an `of` clause declares (`of p : T`), a member of the flow.
+	// Payload names it, and is nil where the declaration states no name (`of :>> payload : T`).
 	PayloadDecl *Usage
 	// PayloadMultiplicity is the multiplicity stated with a payload type that
 	// declares no feature of its own (`of Publish[1]`, `of [1] Publish`). Where

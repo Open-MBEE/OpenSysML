@@ -3032,7 +3032,13 @@ func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) 
 
 	// `flow of engineTorque from a to b` names the feature that flows rather
 	// than a pin of each end, so it names the pin at both ends.
-	if payload := ast.SimpleName(flow.FlowEnds.Payload); payload != "" {
+	payload := ast.SimpleName(flow.FlowEnds.Payload)
+	if payload == "" {
+		// A payload declared without a name goes by the one it takes from the feature it redefines
+		// (`flow of :>> torque from a to b`), and names the pins as a declared name does.
+		payload, _ = ast.EffectiveName(flow.FlowEnds.PayloadDecl)
+	}
+	if payload != "" {
 		if sourcePin == "" {
 			sourcePin = payload
 		}

@@ -7,10 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 )
 
-// A payload declared without a name (`of :>> cargo : Fuel`) names the feature it
-// redefines once, in that redefinition. The flow holds no second reference to the
-// same name, which would resolve in the flow itself and be reported twice when it
-// names nothing, as here.
+// A payload declared without a name (`of :>> cargo : Fuel`) names the feature it redefines once,
+// in that redefinition, so a name that resolves to nothing is reported once.
 func TestUnnamedFlowPayloadNamesItsRedefinedFeatureOnce(t *testing.T) {
 	walk, root, rootScope := resolvedDoc(t, `package P {
 	item def Fuel;

@@ -754,9 +754,8 @@ func TestSequenceRenderingDrawsSuccessionChainInCausalOrder(t *testing.T) {
 	}
 }
 
-// A payload declared without a name is labeled by the name it takes from the
-// feature it redefines; one that only subsets a feature takes no name, and is
-// labeled by its type as `of T` is.
+// A payload declared without a name is labeled by the name of the feature it redefines; one that
+// only subsets a feature takes no name, and is labeled by its type as `of T` is.
 func TestSequenceLabelsAPayloadDeclaredWithoutAName(t *testing.T) {
 	src := `package Signals {
 	item def Ping;

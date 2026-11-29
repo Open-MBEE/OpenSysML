@@ -273,6 +273,11 @@ func TestNegative(t *testing.T) {
 		{"end_unclosed_multiplicity", "connection def C { end [1 part bead : T; }"},
 		{"connector_end_no_reference_target", "part p { connection : C connect bead references to rim; }"},
 		{"flow_source_without_target", "part def C { item Fuel; part a; flow f of Fuel from a; }"},
+		// A declared payload states what it is after its name, and a specialization names its
+		// target (SysML.xtext Payload, PayloadFeatureSpecializationPart).
+		{"flow_payload_short_name_alone", "part def C { part a; part b; flow f of <p>; }"},
+		{"flow_payload_redefinition_without_target", "part def C { part a; part b; flow f of :>> ; }"},
+		{"flow_payload_multiplicity_without_specialization", "part def C { part a; part b; flow f of [1] :>> ; }"},
 		{"nary_connect_unclosed", "part def C { part a; part b; connection conn connect (a, b; }"},
 		{"nary_connect_trailing_comma", "part def C { part a; part b; connection conn connect (a, b, ); }"},
 		{"nary_connect_empty", "part def C { connection conn connect (); }"},

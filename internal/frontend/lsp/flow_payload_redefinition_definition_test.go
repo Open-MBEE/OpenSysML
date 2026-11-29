@@ -11,9 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// TestDefinitionUnnamedFlowPayloadRedefinition covers navigation from the feature
-// a payload declared without a name redefines (`of :>> cargo : T`): it leads to
-// that feature, not back to the payload, which only borrows its name.
+// Navigation from the feature a payload declared without a name redefines (`of :>> cargo : T`)
+// leads to that feature, not back to the payload, which only borrows its name.
 func TestDefinitionUnnamedFlowPayloadRedefinition(t *testing.T) {
 	src := `package P {
 	item def FuelCommand;

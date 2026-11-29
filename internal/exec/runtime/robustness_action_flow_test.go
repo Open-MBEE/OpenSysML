@@ -776,6 +776,30 @@ func testFlowNamingNoPin(t *testing.T) {
 	}
 }
 
+// Between ends naming nodes alone, a payload declared without a name names the pin at each end by
+// the feature it redefines; one that only subsets a feature takes no name, and names no pin.
+func TestRuntimeRobustnessFlowOfAnUnnamedRedefiningPayload(t *testing.T) {
+	const model = `package test {
+		action driveTrain {
+			first start;
+			action generate { out payload : Integer; assign payload := 1; }
+			action amplify { in payload : Integer; }
+			done;
+			succession first start then generate;
+			succession first generate then amplify;
+			succession first amplify then done;
+			flow generateToAmplify of %s payload : Integer from generate to amplify;
+		}
+	}`
+	if _, err := executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>>", 1)); err != nil {
+		t.Errorf("redefining payload: %v", err)
+	}
+	_, err := executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>", 1))
+	if err == nil || !strings.Contains(err.Error(), "names no feature to carry") {
+		t.Errorf("subsetting payload: error = %v, want the flow reported as naming no feature", err)
+	}
+}
+
 // testFlowFromANodeThatProducedNothing: a flow out of a node that left its
 // source pin empty carries nothing, which is reported rather than silently
 // leaving the target pin unwritten.

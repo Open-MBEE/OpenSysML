@@ -1,14 +1,14 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// A flow's payload is a PayloadFeature, whose declaration may state a subsetting,
-// a redefinition or a reference subsetting, with or without a name and with or
-// without a typing (SysML-textual-bnf FlowDeclaration, PayloadFeature).
+// A flow's payload declaration states its specializations and its multiplicity in any order the
+// grammar gives them, with or without a name (SysML.xtext Payload, PayloadFeatureSpecializationPart).
 func TestFlowPayloadSpecialization(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -22,6 +22,15 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 		{"subsetting_typed", "of :> payload : Fuel", []ast.RelationshipKind{ast.RelSubsets, ast.RelTyping}, ""},
 		{"named_redefinition", "of p :>> payload : Fuel", []ast.RelationshipKind{ast.RelRedefines, ast.RelTyping}, "p"},
 		{"typed_only", "of p : Fuel", []ast.RelationshipKind{ast.RelTyping}, "p"},
+		{"typing_then_redefinition", "of p : Fuel :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelRedefines}, "p"},
+		{"unnamed_typing_then_redefinition", "of : Fuel :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelRedefines}, ""},
+		{"short_name", "of <pl> p :>> payload : Fuel", []ast.RelationshipKind{ast.RelRedefines, ast.RelTyping}, "p"},
+		{"short_name_typed", "of <pl> p : Fuel", []ast.RelationshipKind{ast.RelTyping}, "p"},
+		{"multiplicity_first", "of [1] :>> payload", []ast.RelationshipKind{ast.RelRedefines}, ""},
+		{"multiplicity_between", "of :>> payload [1] : Fuel", []ast.RelationshipKind{ast.RelRedefines, ast.RelTyping}, ""},
+		{"multiplicity_last", "of :>> payload : Fuel [1]", []ast.RelationshipKind{ast.RelRedefines, ast.RelTyping}, ""},
+		{"default_value", "of :>> payload default new Fuel()", []ast.RelationshipKind{ast.RelRedefines}, ""},
+		{"initial_value", "of :>> payload := new Fuel()", []ast.RelationshipKind{ast.RelRedefines}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,11 +63,19 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 					t.Errorf("relationship %d = %v, want %v", i, got, want)
 				}
 			}
+			if wantMultiplicity := strings.Contains(tt.decl, "[1]"); (decl.Multiplicity != nil) != wantMultiplicity {
+				t.Errorf("payload multiplicity present = %t, want %t", decl.Multiplicity != nil, wantMultiplicity)
+			}
+			if wantValue := strings.Contains(tt.decl, "new Fuel()"); (decl.Value != nil) != wantValue {
+				t.Errorf("payload value present = %t, want %t", decl.Value != nil, wantValue)
+			}
+			if decl.ValueIsDefault != strings.Contains(tt.decl, "default") || decl.ValueIsInitial != strings.Contains(tt.decl, ":=") {
+				t.Errorf("payload value operator: default %t, initial %t", decl.ValueIsDefault, decl.ValueIsInitial)
+			}
 			if flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {
 				t.Error("flow ends were not parsed after the payload")
 			}
-			// The reference names a payload by its declared name. One declaring none has
-			// no reference: the feature it specializes is named by that relationship alone.
+			// The flow refers to a payload by its declared name, so one declaring none has no reference.
 			if named := flow.FlowEnds.Payload != nil; named != (tt.named != "") {
 				t.Errorf("flow payload reference present = %t, want %t", named, tt.named != "")
 			}
