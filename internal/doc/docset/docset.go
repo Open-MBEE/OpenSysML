@@ -6,6 +6,7 @@
 package docset
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -138,6 +139,9 @@ type Options struct {
 	// WithoutGraphviz records that no Graphviz draws DOT for this render, so a
 	// positioned diagram is written as Mermaid, the output stating so.
 	WithoutGraphviz bool
+	// Context stops the document's queries once it is done, and Render then
+	// fails wrapping the context's error. Nil never stops them.
+	Context context.Context
 }
 
 // Rendered is one document's text in one form and the file a set rendered in
@@ -150,6 +154,10 @@ type Rendered struct {
 // Evaluate compiles sym's document definition and evaluates its queries in
 // qctx, over the objects qctx holds: the document tree every form is written from.
 func Evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText) (*docir.Document, error) {
+	return evaluate(qctx, sym, text, queryexec.Options{})
+}
+
+func evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, options queryexec.Options) (*docir.Document, error) {
 	if !docplan.IsDocumentDefinition(qctx.Index, qctx.Model, sym) {
 		return nil, &NotDocumentError{Name: symbols.FQNOf(sym)}
 	}
@@ -159,7 +167,7 @@ func Evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText)
 	}
 	return docir.EvaluateLinked(plan,
 		SiblingPlans(qctx.Index, qctx.Model, qctx.Resolver, sym),
-		qctx, queryexec.Options{}, text)
+		qctx, options, text)
 }
 
 // Render evaluates sym's document and writes it in opts.Form, linking the
@@ -172,9 +180,14 @@ func Render(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, o
 	if !slices.Contains(Forms(), form) {
 		return Rendered{}, &UnknownFormError{Form: string(opts.Form)}
 	}
-	document, err := Evaluate(qctx, sym, text)
+	document, err := evaluate(qctx, sym, text, queryexec.Options{Context: opts.Context})
 	if err != nil {
 		return Rendered{}, err
+	}
+	if opts.Context != nil {
+		if err := opts.Context.Err(); err != nil {
+			return Rendered{}, err
+		}
 	}
 	files, err := Files(Names(qctx.Index, qctx.Model), form.extension())
 	if err != nil {
