@@ -282,6 +282,17 @@ func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*s
 	return out
 }
 
+// LeftToLookup returns what a qualified reference from outside the namespace ns reads
+// under name there, for a reader of the index alone where the index left it to this.
+func (r *Resolver) LeftToLookup(ns *symbols.Symbol, name string) []*symbols.Symbol {
+	if r.idx == nil || ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	r.aside(func() { out = r.membersNamed(nil, ns, name, false, nil) })
+	return out
+}
+
 // AdmittedTopLevel keeps the root-level names a lookup made in doc reaches, so
 // an enumeration of them (completion) offers only names resolution then admits:
 // a name another document's import borrowed, or one this document's import

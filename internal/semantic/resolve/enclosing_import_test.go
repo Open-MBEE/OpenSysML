@@ -206,8 +206,8 @@ func TestWildcardImportBelowAnAlias(t *testing.T) {
 
 // A named import past a `filter` member of its namespace binds a wildcard target's
 // first segment only when the filter admits what it names: the segment is otherwise
-// the one found further out. Name lookup reads the one the filter decides for, never
-// the candidates the index holds for its other readers.
+// the one found further out. Name lookup reads the one the filter decides for, and
+// answers a reader of the index alone with it.
 func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
 	const src = `
 		package Meta { metadata def Mark; }
@@ -223,6 +223,7 @@ func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
 	if len(p.Diagnostics) != 0 {
 		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
 	}
+	leaveNamesToAModel(t, markedJudge{})
 	idx := symbols.NewIndexFromDoc("d.sysml", root)
 	idx.ExpandWildcardImports()
 	r := New(idx)
@@ -243,13 +244,17 @@ func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
 			t.Errorf("%s::N::%s reads %q, want %q", c.importer, c.member, got, c.want)
 		}
 		// The index registers neither candidate for name lookup to read, and a reader
-		// of the index alone finds both.
+		// of the index alone is answered as name lookup is.
 		fqn := "P::" + c.importer + "::N::" + c.member
 		if registered := idx.LookupQualifiedFrom(fqn, ""); len(registered) != 0 {
 			t.Errorf("the index registers %s under %s", symbols.FQNOf(registered[0]), fqn)
 		}
-		if held := idx.LookupQualified(fqn); len(held) != 1 {
-			t.Errorf("a reader of the index alone finds %d elements under %s, want 1", len(held), fqn)
+		held := ""
+		for _, sym := range idx.LookupQualified(fqn) {
+			held += symbols.FQNOf(sym)
+		}
+		if held != c.want {
+			t.Errorf("a reader of the index alone finds %q under %s, want %q", held, fqn, c.want)
 		}
 	}
 }
@@ -579,4 +584,16 @@ func TestActionBodyImportPrecedesOuterMemberInGuardsAndBranches(t *testing.T) {
 			t.Errorf("%s: want one diagnostic for the outer member's feature, got %v", outer, r.Diagnostics)
 		}
 	}
+}
+
+// leaveNamesToAModel registers for the test a name lookup judging filters with model,
+// as the semantic model registers itself.
+func leaveNamesToAModel(t *testing.T, model MemberLookup) {
+	t.Helper()
+	replaced := symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		r := New(idx)
+		r.SetModel(model)
+		return r.LeftToLookup
+	})
+	t.Cleanup(func() { symbols.RegisterNameLookup(replaced) })
 }

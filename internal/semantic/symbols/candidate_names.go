@@ -4,12 +4,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // candidateNames holds, for the wildcard imports whose target the index left to name
 // lookup, what each may bring under its importing namespace: the members of every
-// namespace the target may name. Name lookup walks such an import itself; a reader
-// of the index alone finds here the names it would otherwise miss.
+// namespace the target may name. Name lookup walks such an import itself, and a
+// reader of the index alone is answered by it for the names held here.
 type candidateNames struct {
 	byName map[string][]candidateName
 	// under lists the names held below each namespace.
@@ -43,16 +44,75 @@ func (c *candidateNames) add(parent, name string, sym *Symbol, private bool) boo
 	return true
 }
 
-// candidatesNamed returns the elements the imports left to name lookup may bring
-// under fqn, as a reader outside its namespace sees them.
-func (idx *Index) candidatesNamed(fqn string) []*Symbol {
+// NameLookup reads name below the namespace ns as a reference from outside it does.
+type NameLookup func(ns *Symbol, name string) []*Symbol
+
+// nameLookupOver makes the name lookup over an index; nil until one is registered.
+var nameLookupOver func(*Index) NameLookup
+
+// RegisterNameLookup installs what makes the name lookup a reader of the index
+// alone is answered by where the index left a name to it. The semantic model
+// registers it, being what judges the filters deciding such a name. The one it
+// replaces is returned, for a test to put back.
+func RegisterNameLookup(over func(*Index) NameLookup) (replaced func(*Index) NameLookup) {
+	replaced, nameLookupOver = nameLookupOver, over
+	return replaced
+}
+
+// leftToNameLookup returns what name lookup reads fqn as, when the index holds
+// candidates for it and so registers no element under it.
+func (idx *Index) leftToNameLookup(fqn string) []*Symbol {
+	sep := lastSeparator(fqn)
+	if idx.registeredOnly || sep < 0 {
+		return nil
+	}
+	ns, name := fqn[:sep], fqn[sep+len("::"):]
+	if !slices.Contains(idx.candidates().under[ns], name) {
+		return nil
+	}
+	lookup := idx.nameLookup()
+	if lookup == nil {
+		return nil
+	}
 	var out []*Symbol
-	for _, held := range idx.candidates().byName[fqn] {
-		if !held.private {
-			out = append(out, held.sym)
+	for _, owner := range idx.LookupQualified(ns) {
+		for _, sym := range lookup.read(owner, name) {
+			if !slices.Contains(out, sym) {
+				out = append(out, sym)
+			}
 		}
 	}
 	return out
+}
+
+// sharedNameLookup is one name lookup the readers of an index generation share.
+type sharedNameLookup struct {
+	mu     sync.Mutex
+	lookup NameLookup
+}
+
+func (s *sharedNameLookup) read(ns *Symbol, name string) []*Symbol {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lookup(ns, name)
+}
+
+// nameLookup returns the registered name lookup over the index as it stands, made
+// once per generation over a view that answers with registered names only.
+func (idx *Index) nameLookup() *sharedNameLookup {
+	if nameLookupOver == nil {
+		return nil
+	}
+	generation := idx.generation.get()
+	idx.members.mu.Lock()
+	defer idx.members.mu.Unlock()
+	idx.members.resetLocked(generation)
+	if idx.members.lookup == nil {
+		view := *idx
+		view.registeredOnly, view.reads = true, nil
+		idx.members.lookup = &sharedNameLookup{lookup: nameLookupOver(&view)}
+	}
+	return idx.members.lookup
 }
 
 // NamesLeftToLookup lists the names below the namespace fqn that the index holds

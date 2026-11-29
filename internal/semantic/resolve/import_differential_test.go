@@ -135,6 +135,7 @@ func TestWildcardImportDifferential(t *testing.T) {
 		}
 	}
 
+	leaveNamesToAModel(t, markedJudge{})
 	models, regressed, overExposed := 0, 0, 0
 	wrong, exposing := map[string]bool{}, map[string]bool{}
 	importDifferentialModels(func(key, src string) {
@@ -176,8 +177,9 @@ func TestWildcardImportDifferential(t *testing.T) {
 			for _, sym := range registered {
 				agrees = agrees && symbols.FQNOf(sym) == want
 			}
-			// A reader of the index alone finds what name lookup reads; where a filter
-			// decides the import's target, it finds the other candidates' members beside it.
+			// A reader of the index alone finds what name lookup reads: where a filter
+			// decides the import's target, the index asks name lookup rather than answer
+			// with every candidate's members.
 			found, others := want == "", 0
 			for _, sym := range held {
 				reads = append(reads, symbols.FQNOf(sym))
@@ -210,9 +212,8 @@ func TestWildcardImportDifferential(t *testing.T) {
 		}
 	})
 
-	// Where a filter decides what an import's target names, a reader of the index alone
-	// finds under N the members of every candidate, name lookup those of the one it reads.
-	const wantModels, knownGap, wantOverExposed, wantExposing = 62160, 16, 108, 72
+	// A reader of the index alone finds under N no name that name lookup does not read.
+	const wantModels, knownGap, wantOverExposed, wantExposing = 62160, 16, 0, 0
 	if models != wantModels {
 		t.Errorf("enumerated %d models, want %d", models, wantModels)
 	}

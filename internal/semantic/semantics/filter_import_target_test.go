@@ -50,13 +50,13 @@ func TestWildcardImportBelowTheOnlyNameAFilteredImportRejects(t *testing.T) {
 		if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
 			t.Errorf("P::K::N::%s resolves = %v, want %v", member, ok, want)
 		}
-		// The index registers neither for name lookup to read; a reader of the index
-		// alone finds both candidates, the filter being the semantic model's to judge.
+		// The index registers neither for name lookup to read, and answers a reader
+		// of the index alone as name lookup does, with the model judging the filter.
 		if held := len(m.resolver.Index().LookupQualifiedFrom("P::K::N::"+member, "")); held != 0 {
 			t.Errorf("the index registers P::K::N::%s", member)
 		}
-		if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); held != 1 {
-			t.Errorf("a reader of the index alone finds %d elements under P::K::N::%s, want 1", held, member)
+		if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
+			t.Errorf("a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", held, member, want)
 		}
 	}
 }

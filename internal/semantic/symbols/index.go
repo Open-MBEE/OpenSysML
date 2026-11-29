@@ -173,6 +173,9 @@ type Index struct {
 	// its first write since the last TakeChanges (noteBefore).
 	changesBefore map[string]registration
 	reads         ReadRecorder
+	// registeredOnly marks the view name lookup reads on behalf of LookupQualified,
+	// which answers with registered names alone.
+	registeredOnly bool
 }
 
 // reexportClaim is one document's claim on a re-export: whether its imports
@@ -2458,15 +2461,14 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 // it is a member of the namespace, but not a visible one (KerML 8.2.3.3).
 //
 // Where the index registers nothing under the name, a wildcard import whose target
-// it left to name lookup may still bring one there: the answer is then every element
-// such an import may bring, whatever a filter says of it. Name lookup, which walks
-// the import itself, reads LookupQualifiedFrom and never these.
+// it left to name lookup may still bring one there: the answer is then what the
+// registered name lookup reads, which walks the import itself.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	// A recorder is told of registered names only, which these are not.
 	if syms := idx.LookupQualifiedFrom(fqn, ""); len(syms) != 0 || idx.reads != nil {
 		return syms
 	}
-	return idx.candidatesNamed(fqn)
+	return idx.leftToNameLookup(fqn)
 }
 
 // LookupQualifiedFrom is LookupQualified as seen from the namespace named by
@@ -2946,6 +2948,8 @@ type memberCache struct {
 	namedBoth  map[[2]string]bool
 	// candidates is nil until a reader of the index alone misses a name.
 	candidates *candidateNames
+	// lookup is nil until such a reader asks for a name the candidates hold.
+	lookup *sharedNameLookup
 }
 
 func newMemberCache() *memberCache {
@@ -2965,7 +2969,7 @@ func (m *memberCache) resetLocked(generation uint64) {
 		m.byName = make(map[directChildrenKey]map[string][]*Symbol)
 		m.shortNamed = make(map[string]bool)
 		m.namedBoth = make(map[[2]string]bool)
-		m.candidates = nil
+		m.candidates, m.lookup = nil, nil
 		m.generation = generation
 	}
 }
