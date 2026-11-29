@@ -203,32 +203,47 @@ func TestDrawioInlineImportPinsADroppedNestedNodeInline(t *testing.T) {
 	part def Plant {
 		part pump { part rotor; }
 	}
+	part def Site;
 	view v : GeneralView {
+		expose Site;
 		view n : GeneralView {
 			expose Plant::**;
 		}
 ` + outer + `	}
 }
 `
-	m, rendering, options := drawioModel(t, model, "P::v")
-	document, exported := drawioExport(t, rendering, options)
-	pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
-	rotor := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump::rotor" })
-	if pump == nil || rotor == nil {
-		t.Fatal("the export draws no pump or no rotor")
-	}
-	dropped := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(rotor.ID) + `".*?</object>\s*`)
-	if !dropped.MatchString(document) {
-		t.Fatalf("no cell %s to drop", rotor.ID)
-	}
-	edited := drawioMutate(t, dropped.ReplaceAllString(document, ""), pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
-	res, err := Apply(m, DrawioOperations(imp, true))
-	if err != nil {
-		t.Fatalf("apply %+v: %v", imp.Edits, err)
-	}
-	content := string(res.Content)
-	if !strings.Contains(content, outer) || !strings.Contains(content, "part rotor {\n\t\t\t@DiagramLayout::Layout") {
-		t.Errorf("the rotor was not pinned inline, the outer view's Layout left as written:\n%s", content)
+	for _, c := range []struct {
+		name string
+		// reused gives the dropped cell's id to a node the outer view draws.
+		reused bool
+	}{{"its id gone from the file", false}, {"its id on a node the outer view draws", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			m, rendering, options := drawioModel(t, model, "P::v")
+			document, exported := drawioExport(t, rendering, options)
+			pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+			rotor := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump::rotor" })
+			site := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Site" })
+			if pump == nil || rotor == nil || site == nil {
+				t.Fatal("the export draws no pump, no rotor or no site")
+			}
+			dropped := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(rotor.ID) + `".*?</object>\s*`)
+			if !dropped.MatchString(document) {
+				t.Fatalf("no cell %s to drop", rotor.ID)
+			}
+			document = dropped.ReplaceAllString(document, "")
+			if c.reused {
+				document = strings.ReplaceAll(document, `"`+site.ID+`"`, `"`+rotor.ID+`"`)
+			}
+			edited := drawioMutate(t, document, pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+			res, err := Apply(m, DrawioOperations(imp, true))
+			if err != nil {
+				t.Fatalf("apply %+v: %v", imp.Edits, err)
+			}
+			content := string(res.Content)
+			if !strings.Contains(content, outer) || !strings.Contains(content, "part rotor {\n\t\t\t@DiagramLayout::Layout") {
+				t.Errorf("the rotor was not pinned inline, the outer view's Layout left as written:\n%s", content)
+			}
+		})
 	}
 }
