@@ -1281,3 +1281,26 @@ func TestChainedAssignmentTargetBesideAChainOnAnInvocation(t *testing.T) {
 		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
 	}
 }
+
+// A chained target's base that binds more loosely than the chain keeps its parentheses when the
+// notation is rebuilt from the mapping alone.
+func TestChainedAssignmentTargetKeepsItsBaseParentheses(t *testing.T) {
+	for _, target := range []string{"(p ?? f).q", "(p ?? f).r.s", "(if true ? p else f).q"} {
+		t.Run(target, func(t *testing.T) {
+			src := "package T {\n    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n" +
+				"    part def P {\n        part r : R;\n        attribute q : ScalarValues::Integer := 0;\n    }\n" +
+				"    action a {\n        part p : P;\n        part f : P;\n        assign " + target + " := 1;\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation from the mapping alone: %v", err)
+			}
+			if string(back) != src {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+			}
+		})
+	}
+}
