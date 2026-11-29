@@ -106,6 +106,8 @@ type FeatureValue struct {
 	// passedOver are the subsetters that made their own objects while this value was derived,
 	// to redraw once it no longer holds them (see passedOverOutside).
 	passedOver []*FeatureValue
+	// passedOverBy are the subsetted features that passed this subsetter over.
+	passedOverBy []subsetterSlot
 	// changing is set while a write to this value is under way, so a write nested
 	// in it counts as part of it (see beforeWrite).
 	changing bool
@@ -1152,6 +1154,9 @@ func valuesName(vars map[string]Value, objects map[int64]bool) bool {
 // checked against the multiplicity governing its feature the first time it is read.
 func (inst *Instance) materializeFeatureValue(ctx *Context, name string, open *openPopulation) (*FeatureValue, error) {
 	fv := inst.FeatureValues[name]
+	if err := ctx.derivePassedOverBy(fv); err != nil {
+		return nil, err
+	}
 	err := ctx.storedBeforeStarting(func() error {
 		before := ctx.beforeWrite(fv)
 		err := inst.materializeBoundOrIntrinsic(ctx, fv, name, open)
@@ -1977,11 +1982,25 @@ func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, na
 		return Value{}, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
 	}
 	ctx.derivingFeatureValues[key] = true
+	// The subsetters passed over before keep their objects while the value still holds them.
+	before := fv.passedOver
+	if before != nil {
+		ctx.noteProbeWrite(fv)
+		fv.passedOver = nil
+	}
 	defer func() {
 		delete(ctx.derivingFeatureValues, key)
 		// A value that read a passed-over subsetter's object yet does not hold it chose by that object.
-		if outside := ctx.passedOverOutside(fv, val); err == nil && outside != "" {
-			val, err = Value{}, fmt.Errorf("%w: %s.%s holds no object its subsetter %s made for it", ErrCyclicFeatureValue, inst.Type.Name, name, outside)
+		made, outside := ctx.passedOverOutside(fv.passedOver, val)
+		if err == nil {
+			before, _ = ctx.passedOverOutside(before, val)
+			if outside != "" {
+				val, err = Value{}, fmt.Errorf("%w: %s.%s holds no object its subsetter %s made for it", ErrCyclicFeatureValue, inst.Type.Name, name, outside)
+			}
+		}
+		if len(before)+len(made) > 0 || fv.passedOver != nil {
+			ctx.noteProbeWrite(fv)
+			fv.passedOver = append(slices.Clip(before), made...)
 		}
 	}()
 	if fv.body != nil {

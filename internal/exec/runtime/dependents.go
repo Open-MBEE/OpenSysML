@@ -203,8 +203,9 @@ func (ctx *Context) afterWrite(fv *FeatureValue, p held) {
 		ctx.noteProbeWrite(fv)
 		fv.changing = false
 	}
-	if !fv.changing && fv.Materialized && (fv.Written || fv.BindingDerived) {
-		ctx.passedOverOutside(fv, fv.HeldValue())
+	if !fv.changing && fv.Materialized && (fv.Written || fv.BindingDerived) && fv.passedOver != nil {
+		ctx.noteProbeWrite(fv)
+		fv.passedOver, _ = ctx.passedOverOutside(fv.passedOver, fv.HeldValue())
 	}
 	if !p.taken || p.dependents == nil {
 		return

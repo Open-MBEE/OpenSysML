@@ -22,6 +22,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a data subsetter valuing what it subsets is a cycle", testSubsettedValueCycle)
 	t.Run("a subsetter passed over by the value naming it draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
 	t.Run("a subsetter named by a value keeps its object when another object of that value is rewritten", testSubsettedValuedBySubsetterKeepsObject)
+	t.Run("a subsetter draws again once the value naming it turns to a branch that does not", testSubsettedValueTurnsFromSubsetter)
 }
 
 const subsettedOccurrences = `package P {
@@ -214,6 +215,9 @@ const subsettedValuedBySubsetter = `package P {
 		part y : Node;
 		part chosen : Node [*] = if sel == x ? x else y;
 		part sel [1] subsets chosen;
+		attribute flag : ScalarValues::Boolean = true;
+		part switched : Node [*] = if flag ? picked else x;
+		part picked [1] subsets switched;
 		attribute vals : ScalarValues::Integer [*] = (1, pick);
 		attribute pick : ScalarValues::Integer [1] :> vals;
 	}
@@ -341,5 +345,42 @@ func testSubsettedValuedBySubsetterKeepsObject(t *testing.T) {
 				t.Errorf("members = %v after x := y, want y and the object extra held", members)
 			}
 		})
+	}
+}
+
+// testSubsettedValueTurnsFromSubsetter rewrites the condition of a value naming its subsetter in one
+// branch only: in either read order, the value then holds x and the subsetter draws x from it.
+func testSubsettedValueTurnsFromSubsetter(t *testing.T) {
+	for _, order := range [][2]string{{"switched", "picked"}, {"picked", "switched"}} {
+		for _, after := range [][2]string{{"switched", "picked"}, {"picked", "switched"}} {
+			t.Run(order[0]+" first, then "+after[0]+" first", func(t *testing.T) {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-turns-from-subsetter>", parseAndBuild(t, subsettedValuedBySubsetter))
+				inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				object := func(name string) Value {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("%s: %v", name, err)
+					}
+					return fv.HeldValue()
+				}
+				object(order[0])
+				object(order[1])
+				if err := inst.SetFeatureValue(ctx, "flag", boolValue(false)); err != nil {
+					t.Fatalf("write flag: %v", err)
+				}
+				object(after[0])
+				object(after[1])
+				x := object("x")
+				if got := object("picked"); !ctx.equalValues(got, x) {
+					t.Errorf("picked = %s after flag := false, want x, the one object switched now holds", FormatValue(got))
+				}
+				if got := elementsOf(object("switched")); len(got) != 1 || !ctx.equalValues(got[0], x) {
+					t.Errorf("switched = %v after flag := false, want x alone", got)
+				}
+			})
+		}
 	}
 }
