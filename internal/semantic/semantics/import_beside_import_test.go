@@ -14,7 +14,8 @@ import (
 // member of the same name below both, and the element each name of the namespace
 // reads from outside it ("" for none).
 func besideImportModels(yield func(key, src, ns string, want map[string]string)) {
-	// The first series: App imports A beside X past a filter, in the import or a filter member.
+	// The first series, 64 models: App imports A beside X past a filter, in the import
+	// or a filter member, and names Radio and Brake from inside.
 	for _, filtered := range []struct{ target, member string }{
 		{"X::*[@Meta::Safety]", ""},
 		{"X::**[@Meta::Safety]", ""},
@@ -52,7 +53,7 @@ func besideImportModels(yield func(key, src, ns string, want map[string]string))
 							package Meta { metadata def Safety; }
 							package A { part def Radio; part def Only; }
 							package X { %spart def Radio; #Meta::Safety part def Brake; part def Plain; }
-							package App { %s %s }
+							package App { %s %s part inR : Radio; part inB : Brake; }
 							package S { }
 						`, mark, imports, filtered.member), "App", want)
 					}
