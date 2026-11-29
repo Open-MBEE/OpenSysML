@@ -869,9 +869,8 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
 }
 
-// readBelow returns what the name of child, a library's member registered under sym's
-// name, reads as below sym: another element where sym is a workspace namespace of the
-// library's name bringing one under it, else child.
+// readBelow returns what child's name reads as below sym: not child, a library's member,
+// where sym is a model namespace of the library's name that brings another under it.
 func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, fqn string, sym, child *symbols.Symbol) *symbols.Symbol {
 	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
 		return child

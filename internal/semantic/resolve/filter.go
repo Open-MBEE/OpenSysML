@@ -425,6 +425,8 @@ func (r *Resolver) importedMembersAdmitting(into, scope *symbols.Scope, imp *ast
 		}
 	}()
 	cut := r.enumCut
+	undecided := r.collisionCut
+	r.collisionCut = false
 	mark := r.markRoute()
 	var members []*symbols.Symbol
 	reads := r.capturing(func() {
@@ -432,9 +434,12 @@ func (r *Resolver) importedMembersAdmitting(into, scope *symbols.Scope, imp *ast
 			members = r.enumerateImported(scope, imp, includeUnnamed, admission)
 		})
 	})
-	// An answer cut at a namespace the route excludes is that route's alone.
+	// An answer cut at a namespace the route excludes is that route's alone, as is
+	// one read past a namespace whose hidden imports were still being computed.
 	route := r.routeDepsSince(mark, scope)
-	if r.enumCut == cut && len(route.cut) == 0 && len(r.resolvingImports) == 0 && r.inCondition == 0 && r.settled() {
+	decided := !r.collisionCut
+	r.collisionCut = undecided || r.collisionCut
+	if decided && r.enumCut == cut && len(route.cut) == 0 && len(r.resolvingImports) == 0 && r.inCondition == 0 && r.settled() {
 		journalNew(r, r.enumResults, key, imp)
 		r.enumResults[key] = keptMembers{members: members, reads: reads, route: route}
 	}
@@ -590,6 +595,8 @@ func (r *Resolver) edgeMembers(scope *symbols.Scope, childImp *ast.Import, inclu
 		return kept.members
 	}
 	cut := r.enumCut
+	undecided := r.collisionCut
+	r.collisionCut = false
 	mark := r.markRoute()
 	var members []*symbols.Symbol
 	r.importStack[childImp] = true
@@ -598,8 +605,11 @@ func (r *Resolver) edgeMembers(scope *symbols.Scope, childImp *ast.Import, inclu
 	})
 	delete(r.importStack, childImp)
 	route := r.routeDepsSince(mark, scope)
-	// An answer cut at an import in progress is this read's alone.
-	if r.enumCut != cut {
+	decided := !r.collisionCut
+	r.collisionCut = undecided || r.collisionCut
+	// An answer cut at an import in progress, or read past a namespace whose hidden
+	// imports were still being computed, is this read's alone.
+	if r.enumCut != cut || !decided {
 		return members
 	}
 	r.enumMembers[edge] = append(r.enumMembers[edge], keptMembers{members: members, route: route})

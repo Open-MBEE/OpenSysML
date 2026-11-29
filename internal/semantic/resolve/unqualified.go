@@ -786,11 +786,11 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 	}
 	// An owned member of the target hides what its imports bring under its name
 	// (KerML 7.2.5.4), visible through this import or not.
-	member := admit
 	if target.Scope != nil && r.ownsName(target.Scope, name) {
-		member = func(sym *symbols.Symbol) bool { return sym.OwnerScope == target.Scope && admit(sym) }
-	}
-	if !r.eachScopeMatchOfImport(target, scope, imp, name, member, yield) || !r.eachIndexedMatchOfImport(target, imp, name, member, yield) {
+		if !r.eachOwnedMatchOfImport(target, imp, name, admit, yield) {
+			return
+		}
+	} else if !r.eachScopeMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield) {
 		return
 	}
 	if imp.IsRecursive {
@@ -830,6 +830,20 @@ func (r *Resolver) eachScopeMatchOfImport(
 	if target.Scope == nil {
 		return true
 	}
+	if !r.eachOwnedMatchOfImport(target, imp, name, admit, yield) {
+		return false
+	}
+	if sym, ok := r.lookupImportedMember(target, target.Scope, importReader(imp, scope), name, importAllowsPrivate(imp)); ok && admit(sym) {
+		if !yield(sym) {
+			return false
+		}
+	}
+	return true
+}
+
+// eachOwnedMatchOfImport yields the members the target's scope declares that a namespace import
+// surfaces under name; it reports false once yield stops the iteration.
+func (r *Resolver) eachOwnedMatchOfImport(target *symbols.Symbol, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool) bool {
 	for _, sym := range symbols.PreferDeclared(target.Scope.LookupLocalAll(name)) {
 		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
 			return false
@@ -837,11 +851,6 @@ func (r *Resolver) eachScopeMatchOfImport(
 	}
 	for _, sym := range r.shortNamedMembers(target.Scope, name, nil) {
 		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
-			return false
-		}
-	}
-	if sym, ok := r.lookupImportedMember(target, target.Scope, importReader(imp, scope), name, importAllowsPrivate(imp)); ok && admit(sym) {
-		if !yield(sym) {
 			return false
 		}
 	}

@@ -73,7 +73,8 @@ var importCycleShapes = []importCycleShape{
 		},
 	},
 	{
-		// Each filter names a member that does not exist, so a filtered import brings nothing; B is no type.
+		// Each filter names a member that does not exist, so a filtered import brings nothing. N3 declares B,
+		// which hides the B its imports bring round the cycle (7.2.5.4), so O3 reads N3::B.
 		name: "filtered and recursive imports with a hidden name",
 		packages: []string{
 			"package N0 { private import N1::*; public import N3::*[@N3::M3]; }",
@@ -86,15 +87,15 @@ var importCycleShapes = []importCycleShape{
 		anyOrder: true,
 		unresolved: []string{
 			"part s_A : A; -> A",
-			"part s_B : B; -> B",
 			"public import N3::*[@N3::M3]; -> N3::M3",
 			"public import all N3::*[@N3::M3]; -> N3::M3",
 			"public import all N4::*[@N4::M4]; -> N4::M4",
 		},
 	},
 	{
-		// B is hidden in O0 by N0::B and N1::B. Whether C is hidden in O1 depends on whether a namespace in the
-		// cycle that hides a name passes it on, which the operations leave open: the answer in this order is kept.
+		// N0 declares B, which hides the B that N1 brings it (7.2.5.4), so O0 reads N0::B. Whether C is hidden in
+		// O1 depends on whether a namespace in the cycle that hides a name passes it on, which the operations
+		// leave open: the answer in this order is kept.
 		name: "hiding inside the cycle, recursive imports",
 		packages: []string{
 			"package N0 { part def B; attribute def C; public import N1::*; }",
@@ -107,12 +108,12 @@ var importCycleShapes = []importCycleShape{
 		},
 		anyOrder: false,
 		unresolved: []string{
-			"part s_B : B; -> B",
 			"public import all N4::*[@N4::M4]; -> N4::M4",
 		},
 	},
 	{
-		// N1::A and N2::A reach N0 and O2 by two imports each and hide one another (7.2.5.4).
+		// N1 and N2 each declare A, which hides the A their imports bring back round the cycle (7.2.5.4):
+		// O2 reads N2::A, N4 is brought both and has neither as a member, and N0 reads the N1::A it imports.
 		name: "two definitions of one name hidden around the cycle",
 		packages: []string{
 			"package N0 { private import N1::*[@N1::M1]; public import all N4::*; part q_A : A; }",
@@ -124,16 +125,13 @@ var importCycleShapes = []importCycleShape{
 		},
 		anyOrder: true,
 		unresolved: []string{
-			"part q_A : A; -> A",
-			"part s_A : A; -> A",
 			"private import N1::*[@N1::M1]; -> N1::M1",
 			"private import all N3::*[@N3::M3]; -> N3::M3",
 			"public import N4::*[@N4::M4]; -> N4::M4",
 		},
 	},
 	{
-		// Whether N2, which hides C, passes N0::C on to N4's importers is left open by the operations:
-		// the answer in this order is kept.
+		// N4 declares C, which hides the N0::C that N2 brings it (7.2.5.4), so N1 and O4 read N4::C.
 		name: "hiding inside the cycle, filtered imports",
 		packages: []string{
 			"package N0 { part def C; }",
@@ -142,17 +140,15 @@ var importCycleShapes = []importCycleShape{
 			"package N4 { part def C; public import N1::*[@N1::M1]; public import N2::*[@N2::M2]; }",
 			"package O4 { private import N4::*; part s_C : C; }",
 		},
-		anyOrder: false,
+		anyOrder: true,
 		unresolved: []string{
-			"part q_C : C; -> C",
 			"private import N4::*[@N4::M4]; -> N4::M4",
 			"public import N1::*[@N1::M1]; -> N1::M1",
 			"public import N2::*[@N2::M2]; -> N2::M2",
 		},
 	},
 	{
-		// Whether A is hidden where N2 brings it through the cycle is left open by the operations:
-		// the answer in this order is kept.
+		// N2 declares A, which hides the A its import brings round the cycle (7.2.5.4), so O2 reads N2::A.
 		name: "hiding inside the cycle, import all",
 		packages: []string{
 			"package N0 { public part def A; private import N2::**; }",
@@ -162,9 +158,8 @@ var importCycleShapes = []importCycleShape{
 			"package O2 { private import N2::*; part s_A : A; }",
 			"package N3 { public import all N1::**; }",
 		},
-		anyOrder: false,
+		anyOrder: true,
 		unresolved: []string{
-			"part s_A : A; -> A",
 			"part s_C : C; -> C",
 			"public import N0::*[@N0::M0]; -> N0::M0",
 		},
