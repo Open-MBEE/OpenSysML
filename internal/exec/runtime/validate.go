@@ -164,8 +164,8 @@ func notAnObject(sym *symbols.Symbol) error {
 	return fmt.Errorf("%w: %s is %s %s, which has no object to validate", ErrNotAnObject, sym.Name, diag.IndefiniteArticle(kind), kind)
 }
 
-// ValidateObject checks every assertion about root and the objects it holds: asserted
-// constraints, carried requirements, and satisfactions (in scopes or the types) about them.
+// ValidateObject checks every assertion about root and the objects it holds or references:
+// asserted constraints, carried requirements, and satisfactions (in scopes or the types).
 func (ctx *Context) ValidateObject(root *Instance, scopes []*symbols.Scope) (ValidationReport, error) {
 	return ctx.validateObjectWithin(root, scopes, maxMaterializeBudget)
 }
@@ -263,7 +263,7 @@ func declarationKeyOf(sym *symbols.Symbol) declarationKey {
 	return declarationKey{symbol: sym}
 }
 
-// walkHeldObjects reaches the objects root holds, directly or through them, with
+// walkHeldObjects reaches the objects root holds or references, directly or through them, with
 // room for budget feature reads and objects reached beyond the root.
 func (ctx *Context) walkHeldObjects(root *Instance, budget int) *validationWalk {
 	obj := &validatedObject{inst: root}
@@ -286,7 +286,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	}
 	for _, of := range w.ctx.FeaturesOfObject(inst) {
 		feat := of.Feature
-		if of.Name == "" || !w.ctx.holdsObjectValues(feat) {
+		if of.Name == "" || !w.ctx.reachesObjects(feat) {
 			continue
 		}
 		// A part of a type being expanded above, or deeper than the walk descends,
@@ -351,7 +351,7 @@ func (w *validationWalk) cuts(inst *Instance, of ObjectFeature, depth int, seen 
 	}
 	for _, feat := range w.ctx.subsettingFeaturesOf(inst, of.Name) {
 		sub := feat
-		if w.ctx.holdsObjectValues(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
+		if w.ctx.reachesObjects(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
 			return true
 		}
 	}
