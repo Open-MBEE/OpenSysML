@@ -206,3 +206,40 @@ func TestIndexReaderAsksNameLookupBelowAnImportOfARecursiveImporter(t *testing.T
 		}
 	}
 }
+
+// A known gap, pinned so a change moves this test: name lookup reads Far::Nested, which
+// a named import of Both brings from what M reaches only through a recursive import,
+// and a reader of the index alone, asked below a wildcard import of Both, does not.
+func TestIndexReaderMissesANamedImportOfARecursivelyImportedMemberBelowAWildcardImport(t *testing.T) {
+	m, root := buildModel(t, `
+		package X { part def Top; package Inner { part def Nested; } }
+		package M { public import X::**; }
+		package A { part def Only; }
+		package Both { public import M::Nested; public import A::*; }
+		package Far { public import Both::*; }
+		package S { }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	from := sym(t, root, "S").Scope
+	for _, c := range []struct {
+		fqn             string
+		resolves, found bool
+	}{
+		{"Both::Nested", true, true},
+		{"Far::Only", true, true},
+		{"Far::Nested", true, false},
+		{"Far::Top", false, false},
+	} {
+		name := &ast.QualifiedName{}
+		for part := range strings.SplitSeq(c.fqn, "::") {
+			name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+		}
+		if _, ok := m.resolver.ResolveQualified(from, name); ok != c.resolves {
+			t.Errorf("%s resolves = %v, want %v", c.fqn, ok, c.resolves)
+		}
+		if held := len(idx.LookupQualified(c.fqn)); (held == 1) != c.found {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want found = %v", held, c.fqn, c.found)
+		}
+	}
+}
