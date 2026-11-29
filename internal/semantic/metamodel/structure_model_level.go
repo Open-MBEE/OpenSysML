@@ -8,7 +8,7 @@ import (
 // structureExpressionModelLevelEvaluable derives Expression::isModelLevelEvaluable as
 // modelLevelEvaluable(Set{}) over the element's structure (KerML 8.3.4.7.3).
 func (e *Evaluator) structureExpressionModelLevelEvaluable(element Element) (Value, bool, bool) {
-	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]*modelLevelFrame{}, read: map[ElementKey]modelLevelRead{}})
+	evaluable, ok := e.structureModelLevelEvaluable(element, &modelLevelWalk{visited: map[ElementKey]*modelLevelFrame{}, read: map[ElementKey]modelLevelRead{}, clear: map[*modelLevelAnswer]int{}})
 	if !ok {
 		e.recordUnsupportedReason(element, "Expression", "isModelLevelEvaluable", Reason{
 			Category: ReasonIncompleteStructure,
@@ -47,27 +47,41 @@ type modelLevelWalk struct {
 	visited map[ElementKey]*modelLevelFrame
 	path    []*modelLevelFrame
 	read    map[ElementKey]modelLevelRead
+	// pushes counts the referents put on the path, suspect is its value when one that some
+	// answer may depend on last was, and clear is its value when an answer was last found clear.
+	pushes, suspect int
+	clear           map[*modelLevelAnswer]int
 }
 
 // modelLevelFrame is one referent on the path: the outer frames its answer was cut short at,
-// and the referents under it that were cut short at this frame.
+// and the path-dependent answers read under it.
 type modelLevelFrame struct {
-	key     ElementKey
-	cuts    map[*modelLevelFrame]bool
-	members map[ElementKey]bool
+	key   ElementKey
+	cuts  map[*modelLevelFrame]bool
+	under []*modelLevelAnswer
 }
 
-// modelLevelRead is a referent's answer that holds while every frame in cuts is on the path.
+// modelLevelAnswer is a referent's answer that depends on the path: it holds while neither
+// the referent nor any referent of the answers read under it is on the path.
+type modelLevelAnswer struct {
+	key   ElementKey
+	under []*modelLevelAnswer
+	// A kept answer states the referents under it outright, down to the kept answers there.
+	kept      bool
+	referents map[ElementKey]bool
+}
+
+// modelLevelRead is such an answer that also holds only while every frame in cuts is on the path.
 type modelLevelRead struct {
 	evaluable, ok bool
 	cuts          []*modelLevelFrame
+	answer        *modelLevelAnswer
 }
 
-// modelLevelRoot is the answer of a referent that cycles end at, read with none of the
-// referents on those cycles on the path.
+// modelLevelRoot is such an answer that was cut at no outer referent, which the evaluator keeps.
 type modelLevelRoot struct {
 	evaluable bool
-	members   []ElementKey
+	answer    *modelLevelAnswer
 }
 
 // cut records that the answer of the innermost referent depends on frame being on the path.
@@ -165,61 +179,128 @@ func (e *Evaluator) structureReferenceModelLevelEvaluable(expression Element, wa
 	e.mu.RLock()
 	evaluable, settled := e.modelLevelSettled[key]
 	root, rooted := e.modelLevelRooted[key]
+	unkept := e.modelLevelUnkept[key]
 	e.mu.RUnlock()
 	if settled {
 		return evaluable, true
 	}
-	if rooted && !walk.anyVisited(root.members) {
+	if rooted && walk.clearOf([]*modelLevelAnswer{root.answer}) {
+		walk.under(root.answer)
 		return root.evaluable, true
 	}
-	if read, again := walk.read[key]; again && walk.stands(read.cuts) {
+	if read, again := walk.read[key]; again && walk.stands(read.cuts) && walk.clearOf(read.answer.under) {
 		for _, frame := range read.cuts {
 			walk.cut(frame)
 		}
+		walk.under(read.answer)
 		return read.evaluable, read.ok
 	}
-	frame := &modelLevelFrame{key: key, cuts: map[*modelLevelFrame]bool{}, members: map[ElementKey]bool{}}
+	frame := &modelLevelFrame{key: key, cuts: map[*modelLevelFrame]bool{}}
 	walk.visited[key] = frame
 	walk.path = append(walk.path, frame)
+	walk.pushes++
+	if unkept {
+		walk.suspect = walk.pushes
+	}
 	evaluable, ok = e.structureReferentModelLevelEvaluable(feature, walk)
 	walk.path = walk.path[:len(walk.path)-1]
 	delete(walk.visited, key)
-	// A cut at this referent itself ends here; a cut at an outer one makes this one part of its cycle.
+	// A cut at this referent itself ends here; a cut at an outer one reaches the referent above.
 	delete(frame.cuts, frame)
 	cuts := make([]*modelLevelFrame, 0, len(frame.cuts))
 	for outer := range frame.cuts {
-		outer.members[key] = true
 		walk.cut(outer)
 		cuts = append(cuts, outer)
 	}
-	// An answer cut at no outer referent holds wherever the cycles ending here are off the
-	// path, so the evaluator keeps it; any other holds while the referents it was cut at stand.
-	if len(cuts) != 0 || !ok || rooted {
-		walk.read[key] = modelLevelRead{evaluable: evaluable, ok: ok, cuts: cuts}
+	// An answer cut at no outer referent that read no path-dependent answer holds on every path.
+	if len(cuts) == 0 && ok && !rooted && len(frame.under) == 0 {
+		e.mu.Lock()
+		e.modelLevelSettled[key] = evaluable
+		e.mu.Unlock()
 		return evaluable, ok
 	}
+	// Any other holds while the path is the same over the referents it read; the evaluator
+	// keeps the first one cut at no outer referent, and the walk keeps the rest.
+	answer := &modelLevelAnswer{key: key, under: frame.under}
+	keep := len(cuts) == 0 && ok && !rooted
+	if keep {
+		answer.keep()
+	}
 	e.mu.Lock()
-	if len(frame.members) == 0 {
-		e.modelLevelSettled[key] = evaluable
-	} else {
-		members := make([]ElementKey, 0, len(frame.members))
-		for member := range frame.members {
-			members = append(members, member)
-		}
-		e.modelLevelRooted[key] = modelLevelRoot{evaluable: evaluable, members: members}
+	e.modelLevelUnkept[key] = true
+	if keep {
+		e.modelLevelRooted[key] = modelLevelRoot{evaluable: evaluable, answer: answer}
 	}
 	e.mu.Unlock()
+	if !keep {
+		walk.read[key] = modelLevelRead{evaluable: evaluable, ok: ok, cuts: cuts, answer: answer}
+	}
+	walk.under(answer)
 	return evaluable, ok
 }
 
-// anyVisited reports whether one of keys is on the path.
-func (walk *modelLevelWalk) anyVisited(keys []ElementKey) bool {
-	for _, key := range keys {
-		if walk.visited[key] != nil {
+// under records that the answer of the innermost referent was read from answer.
+func (walk *modelLevelWalk) under(answer *modelLevelAnswer) {
+	if len(walk.path) != 0 {
+		frame := walk.path[len(walk.path)-1]
+		frame.under = append(frame.under, answer)
+	}
+}
+
+// clearOf reports whether no referent of answers, or of the answers read under them, is on the path.
+func (walk *modelLevelWalk) clearOf(answers []*modelLevelAnswer) bool {
+	for _, answer := range answers {
+		// An answer found clear stays so until a referent some answer depends on joins the path.
+		if at, found := walk.clear[answer]; found && at >= walk.suspect {
+			continue
+		}
+		if walk.visited[answer.key] != nil || answer.kept && walk.anyVisited(answer.referents) || !walk.clearOf(answer.under) {
+			return false
+		}
+		walk.clear[answer] = walk.pushes
+	}
+	return true
+}
+
+// anyVisited reports whether one of referents is on the path, which the innermost ones tell first.
+func (walk *modelLevelWalk) anyVisited(referents map[ElementKey]bool) bool {
+	if len(referents) < len(walk.path) {
+		for referent := range referents {
+			if walk.visited[referent] != nil {
+				return true
+			}
+		}
+		return false
+	}
+	for at := len(walk.path) - 1; at >= 0; at-- {
+		if referents[walk.path[at].key] {
 			return true
 		}
 	}
 	return false
+}
+
+// keep replaces the answers read under answer by their referents and the kept answers among them.
+func (answer *modelLevelAnswer) keep() {
+	var kept []*modelLevelAnswer
+	referents := map[ElementKey]bool{}
+	seen := map[*modelLevelAnswer]bool{}
+	pending := answer.under
+	for len(pending) != 0 {
+		under := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if seen[under] {
+			continue
+		}
+		seen[under] = true
+		if under.kept {
+			kept = append(kept, under)
+			continue
+		}
+		referents[under.key] = true
+		pending = append(pending, under.under...)
+	}
+	answer.kept, answer.referents, answer.under = true, referents, kept
 }
 
 // stands reports whether every one of frames is still on the path.

@@ -482,6 +482,141 @@ func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {
 	}
 }
 
+// TestAPIJSONInterchangeCycleAnswersFollowThePath exports models whose cycles overlap, where a
+// referent is read again with another referent it reads on the path, and compares every
+// expression's isModelLevelEvaluable (t, f, or - when absent) with a walk that keeps no answer.
+func TestAPIJSONInterchangeCycleAnswersFollowThePath(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ name, source, want string }{
+		{
+			name: "shared referent read deeper",
+			source: "" +
+				"feature top = s + 1;\n" +
+				"feature s = p + q;\n" +
+				"feature q = w + 1;\n" +
+				"feature p = e + q;\n" +
+				"expr w { p + fn(1) }\n" +
+				"expr e { s }\n",
+			want: "ftttttttttt--t-tt",
+		},
+		{
+			name: "three cycles",
+			source: "" +
+				"feature top = s + 1;\n" +
+				"feature s = p + q + r;\n" +
+				"feature q = w + 1;\n" +
+				"feature p = e + q;\n" +
+				"feature r = g + p;\n" +
+				"expr w { p + fn(1) }\n" +
+				"expr e { s }\n" +
+				"expr g { s + q }\n",
+			want: "fttttttttttttttt--t-tttttt",
+		},
+		{
+			name: "read before and after the cut",
+			source: "" +
+				"feature before = s + 1;\n" +
+				"feature top = s + 1;\n" +
+				"feature s = p + q;\n" +
+				"feature q = w + 1;\n" +
+				"feature p = e + q;\n" +
+				"expr w { p + fn(1) }\n" +
+				"expr e { s }\n" +
+				"feature after = s + q;\n" +
+				"feature last = p + s;\n",
+			want: "ftttttttttttt--t-tttttttt",
+		},
+		{
+			name: "declarations reversed",
+			source: "" +
+				"expr e { s }\n" +
+				"expr w { p + fn(1) }\n" +
+				"feature p = e + q;\n" +
+				"feature q = w + 1;\n" +
+				"feature s = p + q;\n" +
+				"feature top = s + 1;\n",
+			want: "ftt--t-tttttttttt",
+		},
+		{
+			name: "three cycles reversed",
+			source: "" +
+				"expr g { s + q }\n" +
+				"expr e { s }\n" +
+				"expr w { p + fn(1) }\n" +
+				"feature r = g + p;\n" +
+				"feature p = e + q;\n" +
+				"feature q = w + 1;\n" +
+				"feature s = p + q + r;\n" +
+				"feature top = s + 1;\n" +
+				"feature after = q + s;\n",
+			want: "ftttttt--t-tttttttttttttttttt",
+		},
+		{
+			name: "deeper referent first",
+			source: "" +
+				"feature top = s + 1;\n" +
+				"feature s = q + p;\n" +
+				"feature q = w + 1;\n" +
+				"feature p = q + e;\n" +
+				"expr w { p + fn(1) }\n" +
+				"expr e { s }\n",
+			want: "ftttttttttt--t-tt",
+		},
+		{
+			name: "expressions only",
+			source: "" +
+				"feature top = s + 1;\n" +
+				"expr s { p + q }\n" +
+				"expr q { w + 1 }\n" +
+				"expr p { e + q }\n" +
+				"expr w { p + fn(1) }\n" +
+				"expr e { s }\n",
+			want: "f----t----------t---",
+		},
+		{
+			name: "mixed",
+			source: "" +
+				"expr e0 { f1 + f5 }\n" +
+				"expr e2 { f0 + 1 }\n" +
+				"feature f0 = e1 + e1;\n" +
+				"feature f2 = e3 + e3;\n" +
+				"expr e4 { f6 }\n" +
+				"feature f3 = f5 + e1;\n" +
+				"feature f6 = e0 + e3;\n" +
+				"feature f4 = e4 + e1;\n" +
+				"expr e3 { f4 + e3 }\n" +
+				"feature f1 = e4 + e3;\n" +
+				"expr e5 { fn(1) + e4 }\n" +
+				"feature f5 = fn(1) + f3;\n" +
+				"expr e1 { f1 + e3 }\n",
+			want: "f--t-ttttttttt----t--ttttttttttt---t---tttt",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			source := "package P {\nfunction fn { in a; return : Anything = a; }\n" + test.source + "}\n"
+			_, elements := interchangeElementsOf(t, source, export.APIJSONOptions{Interchange: true})
+			var got strings.Builder
+			for _, element := range elements {
+				if !strings.HasSuffix(string(element["@type"]), `Expression"`) {
+					continue
+				}
+				switch string(element["isModelLevelEvaluable"]) {
+				case "true":
+					got.WriteByte('t')
+				case "false":
+					got.WriteByte('f')
+				default:
+					got.WriteByte('-')
+				}
+			}
+			if got.String() != test.want {
+				t.Errorf("isModelLevelEvaluable over the expressions = %s, want %s", got.String(), test.want)
+			}
+		})
+	}
+}
+
 // The interchange form writes no note, so no element of it references one.
 func TestAPIJSONInterchangeReferencesNoNote(t *testing.T) {
 	t.Parallel()
