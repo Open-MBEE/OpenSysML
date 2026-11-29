@@ -38,6 +38,22 @@ internal readonly record struct WatchedProcess(int Id, DateTime? Started)
         }
     }
 
+    /// <summary>What a failed assertion says of it: when it was found to have started, and what has its id now.</summary>
+    /// <returns>The description.</returns>
+    internal string Describe()
+    {
+        var found = Started is { } started ? $"found started {started:O}" : "found when no process had its id";
+        try
+        {
+            using var process = Process.GetProcessById(Id);
+            return $"process {Id}, {found}; the process with that id now {(process.HasExited ? "has exited" : $"started {process.StartTime:O}")}";
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
+        {
+            return $"process {Id}, {found}; the process with that id now could not be read ({error.GetType().Name}: {error.Message})";
+        }
+    }
+
     /// <inheritdoc/>
     public override string ToString() => Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

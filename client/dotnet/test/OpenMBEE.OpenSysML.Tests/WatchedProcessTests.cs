@@ -19,8 +19,8 @@ public sealed class WatchedProcessTests
         var itself = WatchedProcess.Find(Environment.ProcessId);
         var another = itself with { Started = itself.Started!.Value.AddSeconds(-1) };
 
-        Assert.True(itself.IsRunning, "a running process was not seen as itself");
-        Assert.False(another.IsRunning, "a process was taken for one that started at another time");
+        Assert.True(itself.IsRunning, $"a running process was not seen as itself: {itself.Describe()}");
+        Assert.False(another.IsRunning, $"a process was taken for one that started at another time: {another.Describe()}");
     }
 
     [Fact]
@@ -33,11 +33,15 @@ public sealed class WatchedProcessTests
 
         another.Kill();
         await FakeChild.AssertGoneAsync(another);
-        Assert.True(itself.IsRunning, "killing a process that started at another time killed the one that has its id");
+        Assert.True(itself.IsRunning, $"killing a process that started at another time killed the one that has its id: {itself.Describe()}");
 
         itself.Kill();
         await FakeChild.AssertGoneAsync(itself);
-        Assert.True(process.HasExited);
+
+        // It is gone once it has ended; this process learns of that when it has reaped its child, a moment later.
+        var exited = process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        var first = await Task.WhenAny(exited, Task.Delay(FakeChild.Patience, TestContext.Current.CancellationToken));
+        Assert.True(first == exited, $"a process taken for gone had not exited: {itself.Describe()}");
     }
 
     [Fact]
@@ -48,7 +52,8 @@ public sealed class WatchedProcessTests
         process.Kill(entireProcessTree: true);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
 
-        Assert.False(WatchedProcess.Find(process.Id).IsRunning);
+        var found = WatchedProcess.Find(process.Id);
+        Assert.False(found.IsRunning, $"a process found once it had ended was taken to run: {found.Describe()}");
     }
 
     [Fact]
@@ -59,11 +64,14 @@ public sealed class WatchedProcessTests
         using var process = Start(child);
         try
         {
-            // Another copy's wait for this id ends at once: the process is not that copy's. This copy's wait does not.
+            // Another copy's wait for this id ends while the process runs: it is not that copy's. This copy's wait does not.
             await other.AssertGoneAsync(process.Id);
             var waiting = child.AssertGoneAsync(process.Id);
             await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
-            Assert.False(waiting.IsCompleted, "a copy's running process was taken for gone");
+            if (waiting.IsCompleted)
+            {
+                Assert.Fail($"a copy's running process {process.Id}, started {process.StartTime:O}, was taken for gone: {await waiting}");
+            }
 
             process.Kill(entireProcessTree: true);
             await waiting;
