@@ -228,6 +228,13 @@ type Model struct {
 	bindingOfConnector map[*symbols.Symbol]*impliedBinding
 	impliedChains      map[*symbols.Symbol]*impliedChain
 	impliedFeatures    map[*symbols.Symbol]*impliedFeatures
+	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
+	includesImplied bool
+	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
+	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
+	// impliedMemberships memoizes ImpliedMemberships.
+	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
 	ownedAnnotations   map[*symbols.Symbol][]*symbols.Symbol
 	annotatingRels     map[*symbols.Symbol][]*symbols.Symbol
 	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
