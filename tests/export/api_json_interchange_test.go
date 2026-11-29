@@ -639,3 +639,56 @@ func TestAPIJSONInterchangeReferencesNoNote(t *testing.T) {
 		t.Error("the default form states no note for the pseudostate")
 	}
 }
+
+// externalInterchangeElements writes a toolkit export, read as a graph in the external form.
+func externalInterchangeElements(t *testing.T, name string, options export.APIJSONOptions) []map[string]json.RawMessage {
+	t.Helper()
+	graph, err := export.ReadAPIJSON(toolkitFixture(t, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := export.WriteAPIJSONWithOptions(graph, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]json.RawMessage
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	return elements
+}
+
+func TestAPIJSONInterchangeStatesDerivedPropertiesOfAnExternalGraph(t *testing.T) {
+	t.Parallel()
+	elements := externalInterchangeElements(t, "states.toolkit.compact.json", export.APIJSONOptions{Interchange: true})
+	for _, element := range elements {
+		for name, want := range map[string]string{"documentation": "[]", "shortName": "null"} {
+			if got := string(element[name]); got != want {
+				t.Errorf("%s %s: %s = %q, want %s", element["@type"], element["@id"], name, got, want)
+			}
+		}
+		for _, name := range []string{"ownedElement", "textualRepresentation", "qualifiedName"} {
+			if _, stated := element[name]; !stated {
+				t.Errorf("%s %s: %s is not stated", element["@type"], element["@id"], name)
+			}
+		}
+	}
+	definitions := interchangeTyped(t, elements, "StateDefinition")
+	for _, name := range []string{"ownedMember", "ownedFeature", "state"} {
+		var references []json.RawMessage
+		if err := json.Unmarshal(definitions[0][name], &references); err != nil || len(references) == 0 {
+			t.Errorf("StateDefinition %s = %s, want the references the graph's memberships give", name, definitions[0][name])
+		}
+	}
+}
+
+func TestAPIJSONInterchangeLeavesTheDefaultFormOfAnExternalGraphAlone(t *testing.T) {
+	t.Parallel()
+	for _, element := range externalInterchangeElements(t, "states.toolkit.compact.json", export.APIJSONOptions{}) {
+		for _, name := range []string{"documentation", "shortName", "ownedFeature", "textualRepresentation"} {
+			if _, stated := element[name]; stated {
+				t.Errorf("%s %s: the default form states %s", element["@type"], element["@id"], name)
+			}
+		}
+	}
+}

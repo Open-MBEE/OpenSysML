@@ -248,11 +248,11 @@ func apiJSONCompletedPropertiesOf(metaclass string) []apiJSONMetaclassCompletion
 	return cached.([]apiJSONMetaclassCompletion)
 }
 
-// completionElement is the semantic element the writer completes subject's derived
-// properties from; a library reference and an external-form graph are not completed.
+// completionElement is the semantic element subject's derived properties are completed from:
+// none for a library reference, or for an external-form graph outside the interchange form.
 func (w *apiJSONElementWriter) completionElement(subject rdf.Term, metaclass string) (metamodel.Element, bool) {
 	if metaclass == "" || w.evaluation == nil || w.evaluation.evaluator == nil || w.evaluation.structure == nil ||
-		LibraryReference(w.graph, subject) || apiJSONExternalForm(w.graph, w.scratch) {
+		LibraryReference(w.graph, subject) || (!w.options.Interchange && apiJSONExternalForm(w.graph, w.scratch)) {
 		return metamodel.Element{}, false
 	}
 	return w.evaluation.structure.element(subject)
