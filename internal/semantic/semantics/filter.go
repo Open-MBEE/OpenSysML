@@ -101,6 +101,9 @@ func (m *Model) EvalElementFilter(f symbols.ElementFilter, cand *symbols.Symbol)
 	if pred == nil {
 		return true, &FilterError{Err: ErrFilterUnevaluable, Reason: "the condition is empty", Span: f.Span}
 	}
+	// A condition is evaluated on the memberElement of the membership, which for
+	// an alias is the element it names (KerML 8.3.4.13.4 importedMemberships).
+	cand = m.aliasTarget(cand)
 	defer m.own(cand).LeaveDoc()
 	key := filterKey{pred: pred, cand: cand}
 	if v, ok := m.filterVerdicts[key]; ok {
