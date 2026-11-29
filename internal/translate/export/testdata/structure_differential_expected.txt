@@ -8,10 +8,10 @@ root examples: models 71, skipped 0, matched 57654, unmatched 29
   AllocationUsage::allocationDefinition: equal 1, different 69, symbol-missing 0, symbol-extra 0
   AnalysisCaseUsage::analysisCaseDefinition: equal 9, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::annotation: equal 762, different 9, symbol-missing 0, symbol-extra 0
-  AnnotatingElement::owningAnnotatingRelationship: equal 681, different 2, symbol-missing 0, symbol-extra 0
+  AnnotatingElement::owningAnnotatingRelationship: equal 762, different 9, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 1616, different 102, symbol-missing 0, symbol-extra 275
   Behavior::step: equal 220, different 2, symbol-missing 0, symbol-extra 0
-  BooleanExpression::predicate: equal 293, different 156, symbol-missing 0, symbol-extra 13
+  BooleanExpression::predicate: equal 293, different 174, symbol-missing 0, symbol-extra 24
   CalculationUsage::calculationDefinition: equal 80, different 18, symbol-missing 0, symbol-extra 8
   CaseUsage::caseDefinition: equal 32, different 6, symbol-missing 0, symbol-extra 0
   ConnectionUsage::connectionDefinition: equal 65, different 95, symbol-missing 0, symbol-extra 0
@@ -33,7 +33,7 @@ root examples: models 71, skipped 0, matched 57654, unmatched 29
   Element::shortName: equal 57649, different 5, symbol-missing 0, symbol-extra 0
   EnumerationUsage::enumerationDefinition: equal 0, different 30, symbol-missing 0, symbol-extra 0
   Expression::function: equal 5930, different 192, symbol-missing 0, symbol-extra 32
-  Expression::isModelLevelEvaluable: equal 5989, different 3, symbol-missing 0, symbol-extra 56
+  Expression::isModelLevelEvaluable: equal 6095, different 3, symbol-missing 0, symbol-extra 56
   Feature::direction: equal 22988, different 14, symbol-missing 0, symbol-extra 0
   Feature::featuringType: equal 22997, different 5, symbol-missing 0, symbol-extra 0
   Feature::isComposite: equal 22981, different 21, symbol-missing 0, symbol-extra 0

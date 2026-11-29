@@ -82,7 +82,7 @@ AnnotatingElement::owningAnnotatingRelationship	pilot-validation	210	0	210	0	219
 AnnotatingElement::owningAnnotatingRelationship	kerml-examples	153	0	153	0	154	0	0	154	0
 AnnotatingElement::owningAnnotatingRelationship	spec-examples	62	12	50	0	84	0	0	84	0
 AnnotatingElement::owningAnnotatingRelationship	testdata	17	0	17	0	17	0	0	17	0
-AnnotatingElement::owningAnnotatingRelationship	examples	668	2	666	0	683	0	0	683	0
+AnnotatingElement::owningAnnotatingRelationship	examples	755	9	746	0	771	0	0	771	0
 AnnotatingElement::owningAnnotatingRelationship	manual-examples	71	6	65	0	71	0	0	71	0
 Annotation::annotatedElement	training	6	6	0	0	8	8	0	0	0
 Annotation::annotatedElement	pilot-examples	14	14	0	0	14	14	0	0	0
@@ -128,7 +128,7 @@ AssertConstraintUsage::assertedConstraint	training	12	12	0	0	12	12	0	0	0
 AssertConstraintUsage::assertedConstraint	pilot-examples	38	38	0	0	38	38	0	0	0
 AssertConstraintUsage::assertedConstraint	pilot-validation	22	22	0	0	22	22	0	0	0
 AssertConstraintUsage::assertedConstraint	spec-examples	16	12	0	4	17	17	0	0	0
-AssertConstraintUsage::assertedConstraint	examples	67	67	0	0	67	67	0	0	0
+AssertConstraintUsage::assertedConstraint	examples	75	75	0	0	75	75	0	0	0
 AssertConstraintUsage::assertedConstraint	manual-examples	25	8	0	17	25	25	0	0	0
 AttributeUsage::attributeDefinition	training	120	120	0	0	118	118	0	0	0
 AttributeUsage::attributeDefinition	pilot-examples	662	654	2	6	650	650	0	0	0
@@ -159,7 +159,7 @@ BooleanExpression::predicate	pilot-validation	78	78	0	0	77	77	0	0	0
 BooleanExpression::predicate	kerml-examples	2	2	0	0	2	2	0	0	0
 BooleanExpression::predicate	spec-examples	75	41	1	33	74	74	0	0	0
 BooleanExpression::predicate	testdata	10	10	0	0	10	10	0	0	0
-BooleanExpression::predicate	examples	462	462	0	0	462	462	0	0	0
+BooleanExpression::predicate	examples	491	491	0	0	491	491	0	0	0
 BooleanExpression::predicate	manual-examples	122	122	0	0	122	122	0	0	0
 CalculationDefinition::calculation	training	14	14	0	0	14	0	14	0	0
 CalculationDefinition::calculation	pilot-examples	57	57	0	0	57	0	57	0	0
@@ -769,7 +769,7 @@ Expression::isModelLevelEvaluable	pilot-validation	1146	982	0	164	1124	1124	0	0	
 Expression::isModelLevelEvaluable	kerml-examples	773	757	0	16	796	796	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	949	648	0	301	1060	1060	0	0	0
 Expression::isModelLevelEvaluable	testdata	215	189	0	26	230	230	0	0	0
-Expression::isModelLevelEvaluable	examples	6048	5599	0	449	6090	6090	0	0	0
+Expression::isModelLevelEvaluable	examples	6154	5701	0	453	6196	6196	0	0	0
 Expression::isModelLevelEvaluable	probes	3	1	0	2	3	3	0	0	0
 Expression::isModelLevelEvaluable	manual-examples	1249	1237	0	12	1280	1280	0	0	0
 Expression::result	training	851	848	0	3	838	838	0	0	0
@@ -1251,7 +1251,7 @@ MetadataFeature::metaclass	pilot-validation	36	36	0	0	36	36	0	0	0
 MetadataFeature::metaclass	kerml-examples	73	73	0	0	73	73	0	0	0
 MetadataFeature::metaclass	spec-examples	24	1	0	23	29	29	0	0	0
 MetadataFeature::metaclass	testdata	10	10	0	0	10	10	0	0	0
-MetadataFeature::metaclass	examples	470	470	0	0	470	470	0	0	0
+MetadataFeature::metaclass	examples	539	539	0	0	539	539	0	0	0
 MetadataFeature::metaclass	manual-examples	21	21	0	0	21	21	0	0	0
 MetadataUsage::metadataDefinition	training	23	23	0	0	23	23	0	0	0
 MetadataUsage::metadataDefinition	pilot-examples	130	130	0	0	110	110	0	0	0
@@ -1401,7 +1401,7 @@ Package::filterCondition	pilot-validation	159	10	149	0	157	10	147	0	0
 Package::filterCondition	kerml-examples	96	3	93	0	95	3	92	0	0
 Package::filterCondition	spec-examples	480	8	472	0	517	9	508	0	0
 Package::filterCondition	testdata	99	14	85	0	97	14	83	0	0
-Package::filterCondition	examples	137	11	126	0	137	11	126	0	0
+Package::filterCondition	examples	146	11	135	0	146	11	135	0	0
 Package::filterCondition	probes	4	0	4	0	4	0	4	0	0
 Package::filterCondition	manual-examples	17	0	17	0	17	0	17	0	0
 ParameterMembership::ownedMemberParameter	training	1257	1257	0	0	1250	1250	0	0	0
