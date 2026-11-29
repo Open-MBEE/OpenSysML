@@ -716,7 +716,8 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A feature that took its name from qn is never what qn names.
 	res := r.walkQualified(scope, qn, hide.hiding(qn))
 	delete(r.resolving, qn)
-	if !r.Leave() {
+	// An alias standing for itself until its target is known answers this read only.
+	if !r.Leave() || r.aliasPending(res.sym) {
 		return r.found(res)
 	}
 	// A failure met during a semantic query is not memoized: the reference it

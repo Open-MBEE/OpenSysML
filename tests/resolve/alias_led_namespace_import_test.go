@@ -85,6 +85,77 @@ package P {
 }`)
 }
 
+// An alias may name what an earlier sibling import brings in: reading that
+// import first does not settle the alias as the import's own target.
+func TestNamespaceImportLedByAnAliasOfAnEarlierImport(t *testing.T) {
+	aliasImportClean(t, "membership-import", `package R { package X { part def EX; } }
+package P {
+	private import R::X;
+	private alias A for X;
+	public import A::*;
+	part p : EX;
+}
+package Q { part q : P::EX; }`)
+	aliasImportClean(t, "namespace-import", `package R { package X { part def EX; } }
+package P {
+	private import R::*;
+	private alias A for X;
+	public import A::*;
+	part p : EX;
+}
+package Q { part q : P::EX; }`)
+	aliasImportClean(t, "alias-chain", `package R { package X { part def EX; } }
+package P {
+	private import R::X;
+	private alias X2 for X;
+	private alias A for X2;
+	public import A::*;
+}
+package Q { part q : P::EX; }`)
+	aliasImportClean(t, "alias-of-a-definition", `package R { part def X { part def EX; } }
+package P {
+	private import R::X;
+	private alias A for X;
+	public import A::*;
+	part p : EX;
+}`)
+	aliasImportClean(t, "through-the-enclosing-package", `package Outer {
+	package R { package X { part def EX; } }
+	package P {
+		private import R::X;
+		private alias A for X;
+		public import A::*;
+		part p : EX;
+	}
+	package Q { part q : P::EX; }
+}`)
+	t.Run("kerml", func(t *testing.T) {
+		r, _, _ := resolvedDocNamed(t, "app.kerml", `package R { package X { class EX; } }
+package P {
+	private import R::X;
+	private alias A for X;
+	public import A::*;
+}
+package Q { feature q : P::EX; }`)
+		for _, d := range r.Diagnostics {
+			t.Errorf("unexpected diagnostic: %s", d.Message)
+		}
+	})
+}
+
+// An alias that names nothing is still reported after an earlier import.
+func TestAliasOfAnEarlierImportNamingNothing(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package R { package X { part def EX; } }
+package P {
+	private import R::X;
+	private alias A for Missing;
+	public import A::*;
+}`)
+	if len(r.Diagnostics) == 0 {
+		t.Fatal("expected the unresolved alias to be reported")
+	}
+}
+
 // The same in KerML.
 func TestNamespaceImportLedByAnAliasKerML(t *testing.T) {
 	t.Run("kerml", func(t *testing.T) {
