@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 70,
-        "digest": "sha256:5a1d325441037c8fca42d942d1c0f9e46d691e791c885bd418f43e8d84e16819"
+        "files": 71,
+        "digest": "sha256:c4a82223beca57d9b871e56cd007031d8d75274055563e0cc38e15fec96ab6b4"
       },
       {
         "name": "probes",
@@ -82,21 +82,21 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 19,
-        "digest": "sha256:013942c63d7ba7f6f29ae5b2a102110c69eb415289ebed84bd1b7709eea8040a"
+        "files": 20,
+        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-24"
+    "recorded": "2026-11-29"
   },
   "totals": {
-    "files": 940,
+    "files": 941,
     "filesFullyAgreeing": 542,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 135,
-    "pilotOnly": 2461,
-    "openSysMLDiagnostics": 1262,
-    "pilotDiagnostics": 3588
+    "openSysMLOnly": 140,
+    "pilotOnly": 2464,
+    "openSysMLDiagnostics": 1267,
+    "pilotDiagnostics": 3591
   },
   "roots": [
     {
@@ -17729,14 +17729,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 70,
+        "files": 71,
         "filesFullyAgreeing": 61,
         "agreement": 4,
         "severityMismatch": 0,
-        "openSysMLOnly": 22,
-        "pilotOnly": 80,
-        "openSysMLDiagnostics": 26,
-        "pilotDiagnostics": 84
+        "openSysMLOnly": 27,
+        "pilotOnly": 83,
+        "openSysMLDiagnostics": 31,
+        "pilotDiagnostics": 87
       },
       "files": [
         {
@@ -17956,6 +17956,63 @@
           "pilotOnly": [
             {
               "line": 436,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "path": "npr7150-demo/npr7150-demo.sysml",
+          "agreement": [],
+          "severityMismatch": [],
+          "openSysMLOnly": [
+            {
+              "line": 39,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 43,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 85,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 87,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 207,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            }
+          ],
+          "pilotOnly": [
+            {
+              "line": 186,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 194,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 202,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18594,6 +18651,11 @@
     },
     {
       "side": "opensysml",
+      "message": "This Requirements Mapping Matrix has no mapping entry for 1 NPR 7150.2D requirement(s) Table 2 marks for Class C: SWE058. Appendix C has each requirement marked 'X' for the project's software classification addressed in the matrix, so add a `@RequirementMapping` usage of each from `NPR7150::SWERequirements`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This SEMP does not address 13 of the 17 common technical processes: ProductImplementation, ProductIntegration, ProductVerification, ProductValidation, ProductTransition, TechnicalPlanning, RequirementsManagement, InterfaceManagement, TechnicalRiskManagement, ConfigurationManagement, TechnicalDataManagement, TechnicalAssessment, DecisionAnalysis. NPR 7123.1D section 6.2.3 (SE-58) has the SEMP define how each process, as tailored, is applied, so nest one usage per process (e.g. `#productImplementation action ...`).",
       "count": 1
     },
@@ -18639,6 +18701,16 @@
     },
     {
       "side": "opensysml",
+      "message": "This mapping entry is marked tailored with no justification: NPR 7150.2D Appendix C has a requirement tailored out of the Requirements Mapping Matrix carry its justification, and section 2.2.5 asks a request for relief for its rationale, so give the `@RequirementMapping` annotation a `justification`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This mapping entry marks SWE219 not applicable, but `imagerFlightSoftware` is safety-critical software: NPR 7150.2D section 3.7 applies the requirement to a project that has safety-critical software, so map it as complied with or tailored, with the Technical Authority's approval.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This measure of performance derives from no measure of effectiveness: the model declares measures of effectiveness, so Figure 7-1 of NASA-HDBK-1009A expects a #derivation connection naming it at a #derive end and a measure of effectiveness at an #original end.",
       "count": 1
     },
@@ -18665,6 +18737,16 @@
     {
       "side": "opensysml",
       "message": "This objective is traced to no stakeholder expectation statement: the model declares stakeholder expectation statements, so Figure 7-1 of NASA-HDBK-1009A expects a dependency from it to one.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This system containing software states no software class: NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, so state it (`:\u003e\u003e softwareClass = SoftwareClass::C;`).",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This system is Class E and safety-critical: NPR 7150.2D Appendix D states that Class E software cannot be safety-critical software and that safety-critical software has to be classified as Class D or higher, so raise the `softwareClass`.",
       "count": 1
     },
     {
@@ -25320,14 +25402,14 @@
       }
     ],
     "totals": {
-      "files": 940,
+      "files": 941,
       "filesFullyAgreeing": 543,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 134,
-      "pilotOnly": 2461,
-      "openSysMLDiagnostics": 1261,
-      "pilotDiagnostics": 3588
+      "openSysMLOnly": 139,
+      "pilotOnly": 2464,
+      "openSysMLDiagnostics": 1266,
+      "pilotDiagnostics": 3591
     },
     "findings": [
       {

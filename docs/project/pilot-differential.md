@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 940 files)
+## Results (pilot `2026-09.1`, 941 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 151 | 1092 | 3391 | 1042 | 4 | 46 | 2345 |
 | `tests/testdata` | 42 | 28 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 70 | 61 | 26 | 84 | 4 | 0 | 22 | 80 |
+| `examples` | 71 | 61 | 31 | 87 | 4 | 0 | 27 | 83 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **940** | **542** | **1262** | **3588** | **1119** | **8** | **135** | **2461** |
+| **Total** | **941** | **542** | **1267** | **3591** | **1119** | **8** | **140** | **2464** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -314,20 +314,44 @@ errors — the pair sits in severity-only rather than either side changing what 
 Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-examples` 4
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
 3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
-1 `unresolved-reference`, 2 `multiplicity`; `examples` 18
+1 `unresolved-reference`, 2 `multiplicity`; `examples` 23
 `unmapped`, 1 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 6 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 56 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 59 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
 
+### NPR7150 library round
+
+`examples/npr7150-demo/npr7150-demo.sysml` is one file added to the `examples` root, and
+`NPR7150.sysml` one library added to the supplied `OpenSysML Libraries` (18 → **19** files). Our
+diagnostics rise by the five warnings the demo draws on purpose from the warning-only NPR 7150.2D
+checks, all only-ours: the reference has no such rules. The pilot adds three
+`Bound features should have conforming types` warnings, on the demo's lines 186, 194 and 202, where
+`in :>> root = mappingEntries;`, `in :>> root = assuranceTasks;` and
+`in :>> root = softwareInventory;` bind a part to a query parameter typed by the metaclass
+`KerML::Root::Element` — the same one-sided warning the `in :>> root = complianceEntries;` of
+`npr7123-demo.sysml` draws, a reflective binding the document queries are built on.
+`fully agreeing` and `agreed` do not move, and no other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 939 | **940** |
+| overall: fully agreeing | 542 | **542** |
+| overall: our diagnostics | 1254 | **1259** |
+| overall: only ours | 127 | **132** |
+| only pilot | 2454 | **2457** |
+| pilot diagnostics | 3581 | **3584** |
+| `examples`: only ours | 14 | **19** |
+| `examples`: only pilot | 73 | **76** |
+
 ### HDBK1009 library round
 
 `examples/hdbk1009-demo/hdbk1009-demo.sysml` is one file added to the `examples` root, and
-`HDBK1009.sysml` one library added to the supplied `OpenSysML Libraries` (18 → **19** files). Our
+`HDBK1009.sysml` one library added to the supplied `OpenSysML Libraries` (19 → **20** files). Our
 diagnostics rise by the eight warnings the demo draws on purpose from the warning-only
 NASA-HDBK-1009A checks (lines 53, 78, 109 and 172), all only-ours: the reference has no such rules.
 The pilot adds seven `Bound features should have conforming types` warnings, on the demo's lines
@@ -339,14 +363,14 @@ entry moves.
 
 | Count | Before | Now |
 |---|---:|---:|
-| files | 939 | **940** |
+| files | 940 | **941** |
 | overall: fully agreeing | 542 | **542** |
-| overall: our diagnostics | 1254 | **1262** |
-| overall: only ours | 127 | **135** |
-| only pilot | 2454 | **2461** |
-| pilot diagnostics | 3581 | **3588** |
-| `examples`: only ours | 14 | **22** |
-| `examples`: only pilot | 73 | **80** |
+| overall: our diagnostics | 1259 | **1267** |
+| overall: only ours | 132 | **140** |
+| only pilot | 2457 | **2464** |
+| pilot diagnostics | 3584 | **3591** |
+| `examples`: only ours | 19 | **27** |
+| `examples`: only pilot | 76 | **83** |
 
 ### Keyword named by a SysML usage round
 
@@ -1140,8 +1164,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2461** |
-| pilot diagnostics | 123 | **3588** |
+| only pilot | 82 | **2464** |
+| pilot diagnostics | 123 | **3591** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1386,14 +1410,14 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **542 / 135 / 1262** |
-| only pilot | **2461** |
-| pilot diagnostics | **3588** |
+| overall: fully agreeing / only ours / our diagnostics | **542 / 140 / 1267** |
+| only pilot | **2464** |
+| pilot diagnostics | **3591** |
 | severity-only | **8** |
-| unmapped, our side | **79** |
+| unmapped, our side | **84** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **80** |
+| examples: only pilot | **83** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and

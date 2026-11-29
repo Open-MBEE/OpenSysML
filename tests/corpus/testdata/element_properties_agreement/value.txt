@@ -137,7 +137,7 @@ FeatureChaining::relatedElement	2	symbol-59
 FeatureChaining::target	2	symbol-59
 FeatureInverting::ownedRelatedElement	1	export-06
 FeatureInverting::ownedRelationship	1	symbol-03
-FeatureMembership::memberName	272	export-69
+FeatureMembership::memberName	441	export-69
 FeatureMembership::ownedMemberName	13	export-56
 FeatureMembership::visibility	2	export-05
 FeatureReferenceExpression::directedFeature	2	symbol-53
@@ -208,7 +208,7 @@ Membership::owningNamespace	53	symbol-69
 MembershipExpose::owningNamespace	86	symbol-69
 MembershipImport::importedMembership	6	export-56
 MembershipImport::ownedRelatedElement	1	export-60
-MembershipImport::owningNamespace	174	symbol-69
+MembershipImport::owningNamespace	177	symbol-69
 MembershipImport::target	6	export-14
 MembershipImport::visibility	1	export-05
 MetadataUsage::annotation	9	export-57
@@ -230,7 +230,7 @@ Namespace::ownedRelationship	1	symbol-82
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
 NamespaceImport::owningMembership	2	export-02
-NamespaceImport::owningNamespace	311	symbol-69
+NamespaceImport::owningNamespace	316	symbol-69
 NamespaceImport::owningRelatedElement	2	export-56
 NamespaceImport::owningRelationship	2	export-04
 NamespaceImport::visibility	2	export-05
@@ -277,7 +277,7 @@ OwningMembership::visibility	1	export-05
 Package::documentation	2	export-57
 Package::ownedElement	3	symbol-02
 Package::ownedMember	2	symbol-63
-ParameterMembership::memberName	3242	symbol-85
+ParameterMembership::memberName	3459	symbol-85
 ParameterMembership::visibility	15	export-05
 PartDefinition::feature	1	symbol-51
 PartDefinition::featureMembership	1	symbol-51
@@ -395,7 +395,7 @@ RequirementUsage::membership	6	symbol-51
 RequirementUsage::shortName	5	export-57
 RequirementUsage::usage	6	symbol-51
 RequirementVerificationMembership::memberShortName	5	export-57
-ReturnParameterMembership::memberName	3808	symbol-85
+ReturnParameterMembership::memberName	3913	symbol-85
 ReturnParameterMembership::membershipOwningNamespace	2	export-56
 ReturnParameterMembership::owner	2	export-56
 ReturnParameterMembership::owningRelatedElement	2	export-56
