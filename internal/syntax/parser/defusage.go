@@ -4979,16 +4979,16 @@ func (p *Parser) atPayloadValueAt(i int) bool {
 	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq || t.Kind == lexer.Keyword && t.KeywordID == "default"
 }
 
-// atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition
-// or reference subsetting of a declared payload; its typing opens with the `:` read beside them.
+// atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition,
+// reference subsetting or cross subsetting of a declared payload; its typing opens with `:`.
 func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 	t := p.peekN(i)
 	switch t.Kind {
-	case lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+	case lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.EqGt:
 		return true
 	case lexer.Keyword:
 		switch t.KeywordID {
-		case "subsets", "redefines", "references":
+		case "subsets", "redefines", "references", "crosses":
 			return true
 		}
 	}
@@ -4996,22 +4996,16 @@ func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 }
 
 // parsePayloadSpecializations reads the feature specializations of a declared payload at the
-// cursor, a typing among them in any position (SysML.xtext PayloadFeatureSpecializationPart).
-func (p *Parser) parsePayloadSpecializations(u *ast.Usage, seen *relClauseState) {
-	for {
-		at := p.peek().Span.Offset
-		switch {
-		case p.atFlowPayloadSpecializationAt(0) || p.atPayloadTypingKeywordAt(0):
-			u.Relationships = append(u.Relationships, p.parseRelationshipsInto(declFeature, seen)...)
-		case p.accept2(lexer.Colon):
-			for more := true; more; more = p.accept2(lexer.Comma) {
-				if typeName := p.parseQualifiedName(); typeName != nil {
-					u.Relationships = append(u.Relationships, &ast.Relationship{Kind: ast.RelTyping, Target: typeName})
-				}
-			}
-		}
-		if p.peek().Span.Offset == at {
-			return
+// cursor, and no other clause of a feature (SysML.xtext PayloadFeatureSpecializationPart).
+func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
+	for p.at(lexer.Colon) || p.atFlowPayloadSpecializationAt(0) || p.atPayloadTypingKeywordAt(0) {
+		clauseTok := p.peek()
+		kind, _ := p.relationshipClauseKind(true)
+		typedBy := p.typedBySpan(clauseTok)
+		for more := true; more; more = p.accept2(lexer.Comma) {
+			r := p.parseRelationshipClauseTarget(kind)
+			r.TypedBy, typedBy = typedBy, source.Span{}
+			u.Relationships = append(u.Relationships, r)
 		}
 	}
 }
@@ -5061,14 +5055,13 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 				payloadUsage.Multiplicity = p.parseMultiplicity()
 			}
 			p.parsePayloadFlags(payloadUsage)
-			var seen relClauseState
 			reported := len(p.Diagnostics)
-			p.parsePayloadSpecializations(payloadUsage, &seen)
+			p.parsePayloadSpecializations(payloadUsage)
 			if payloadUsage.Multiplicity == nil && p.at(lexer.LBracket) {
 				payloadUsage.Multiplicity = p.parseMultiplicity()
 			}
 			p.parsePayloadFlags(payloadUsage)
-			p.parsePayloadSpecializations(payloadUsage, &seen)
+			p.parsePayloadSpecializations(payloadUsage)
 			p.parseUsageValue(payloadUsage)
 			if len(payloadUsage.Relationships) == 0 && len(p.Diagnostics) == reported {
 				if payloadUsage.Value == nil {

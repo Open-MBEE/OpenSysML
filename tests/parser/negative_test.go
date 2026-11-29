@@ -280,6 +280,7 @@ func TestNegative(t *testing.T) {
 		{"flow_payload_multiplicity_without_specialization", "part def C { part a; part b; flow f of [1] :>> ; }"},
 		{"flow_payload_multiplicity_with_value_only", "part def C { part a; part b; flow f of p [1] = a from a to b; }"},
 		{"flow_payload_flag_with_value_only", "part def C { part a; part b; flow f of <s> ordered default a from a to b; }"},
+		{"flow_payload_featuring_clause", "part def C { part a; part b; flow f of p defined by A featured by C from a to b; }"},
 		{"nary_connect_unclosed", "part def C { part a; part b; connection conn connect (a, b; }"},
 		{"nary_connect_trailing_comma", "part def C { part a; part b; connection conn connect (a, b, ); }"},
 		{"nary_connect_empty", "part def C { connection conn connect (); }"},

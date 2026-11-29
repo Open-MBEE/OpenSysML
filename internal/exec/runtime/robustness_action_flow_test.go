@@ -781,9 +781,10 @@ func testFlowNamingNoPin(t *testing.T) {
 func TestRuntimeRobustnessFlowOfAnUnnamedRedefiningPayload(t *testing.T) {
 	const model = `package test {
 		action driveTrain {
+			attribute received : Integer = 0;
 			first start;
 			action generate { out payload : Integer; assign payload := 1; }
-			action amplify { in payload : Integer; }
+			action amplify { in payload : Integer; assign received := payload; }
 			done;
 			succession first start then generate;
 			succession first generate then amplify;
@@ -791,10 +792,12 @@ func TestRuntimeRobustnessFlowOfAnUnnamedRedefiningPayload(t *testing.T) {
 			flow generateToAmplify of %s payload : Integer from generate to amplify;
 		}
 	}`
-	if _, err := executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>>", 1)); err != nil {
-		t.Errorf("redefining payload: %v", err)
+	outputs, err := executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>>", 1))
+	if err != nil {
+		t.Fatalf("redefining payload: %v", err)
 	}
-	_, err := executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>", 1))
+	assertIntOutput(t, outputs, "received", 1)
+	_, err = executeActionSource(t, "driveTrain", strings.Replace(model, "%s", ":>", 1))
 	if err == nil || !strings.Contains(err.Error(), "names no feature to carry") {
 		t.Errorf("subsetting payload: error = %v, want the flow reported as naming no feature", err)
 	}

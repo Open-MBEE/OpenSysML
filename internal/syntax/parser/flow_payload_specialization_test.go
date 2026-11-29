@@ -40,6 +40,11 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 		{"value_only", "of p = new Fuel()", nil, "p"},
 		{"unnamed_value_only", "of = new Fuel()", nil, ""},
 		{"default_value_only", "of p default new Fuel()", nil, "p"},
+		{"typing_by_chain", "of p : a.o :>> payload", []ast.RelationshipKind{ast.RelTyping, ast.RelRedefines}, "p"},
+		{"typing_keyword_by_chain", "of p [1] defined by a.o", []ast.RelationshipKind{ast.RelTyping}, "p"},
+		{"typing_list_with_chain", "of : Fuel, a.o", []ast.RelationshipKind{ast.RelTyping, ast.RelTyping}, ""},
+		{"cross_subsetting", "of p => a.o : Fuel", []ast.RelationshipKind{ast.RelCrosses, ast.RelTyping}, "p"},
+		{"cross_subsetting_keyword", "of : Fuel crosses a.o", []ast.RelationshipKind{ast.RelTyping, ast.RelCrosses}, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -72,6 +77,11 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 					t.Errorf("relationship %d = %v, want %v", i, got, want)
 				}
 			}
+			if strings.HasSuffix(tt.name, "by_chain") {
+				if _, chain := decl.Relationships[0].Target.(*ast.FeatureChainExpr); !chain {
+					t.Errorf("typing target = %T, want a feature chain", decl.Relationships[0].Target)
+				}
+			}
 			if wantMultiplicity := strings.Contains(tt.decl, "[1]"); (decl.Multiplicity != nil) != wantMultiplicity {
 				t.Errorf("payload multiplicity present = %t, want %t", decl.Multiplicity != nil, wantMultiplicity)
 			}
@@ -93,6 +103,27 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 			// The flow refers to a payload by its declared name, so one declaring none has no reference.
 			if named := flow.FlowEnds.Payload != nil; named != (tt.named != "") {
 				t.Errorf("flow payload reference present = %t, want %t", named, tt.named != "")
+			}
+		})
+	}
+}
+
+// A payload declaration that the grammar does not admit is reported at the payload, not at the ends.
+func TestFlowPayloadRejection(t *testing.T) {
+	for _, tt := range []struct{ name, decl, want string }{
+		{"multiplicity_with_value_only", "of p [1] = a", "a payload states a multiplicity"},
+		{"flag_with_value_only", "of <s> ordered default a", "a payload states a multiplicity"},
+		{"short_name_alone", "of <s>", "expected what the payload is"},
+		{"featuring_after_keyword_typing", "of p defined by Fuel featured by P", "after declaration"},
+		{"featuring_after_typing", "of p : Fuel featured by P", "after declaration"},
+		{"chaining_after_subsetting", "of p :> payload chains a.o", "after declaration"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			src := "package Repro { item def Fuel; part def P { action a { out o : Fuel; } action b { in i : Fuel; } " +
+				"flow f " + tt.decl + " from a.o to b.i; } }"
+			_, diags := parseFeatureFix(t, tt.name+".sysml", src)
+			if len(diags) == 0 || !strings.Contains(diags[0].Message, tt.want) {
+				t.Fatalf("diagnostics = %v, want the first to say %q", diags, tt.want)
 			}
 		})
 	}
