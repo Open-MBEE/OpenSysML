@@ -1466,9 +1466,14 @@ func (ec *EvalContext) redefiningMemberName(usage, redefining *symbols.Symbol, n
 		return name
 	}
 	for _, member := range sem.MembersOf(redefining) {
-		if ec.ctx.redefinesTransitively(member, written) {
-			return member.Name
+		if !ec.ctx.redefinesTransitively(member, written) {
+			continue
 		}
+		// An unnamed redefining member answers to the name of the one it redefines.
+		if effective := sem.EffectiveNameOf(member); effective != "" {
+			return effective
+		}
+		return name
 	}
 	return name
 }

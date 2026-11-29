@@ -16,6 +16,8 @@
     "shadowed.probed": {"type": "Integer", "value": 2},
     "shadowed.value": {"type": "String", "value": "ok"},
     "shadowed.newValue": {"type": "String", "value": "other"},
+    "anonymous.value": {"type": "String", "value": "unnamed"},
+    "inline.value": {"type": "String", "value": "inline"},
     "deeper.value": {"type": "String", "value": "ok"},
     "twice.value": {"type": "String", "value": "other"},
     "local.value": {"type": "String", "value": "other"},
