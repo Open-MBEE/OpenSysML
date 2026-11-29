@@ -1635,11 +1635,13 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 	json := strings.HasPrefix(triple.Predicate.Value, rdf.AnnotationJSON)
 	if json && (memberCollections[local] || membershipEnds[local] ||
 		derivedCollections(local) && d.impliedIncluded(triple.Subject) ||
-		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject) ||
-		local == "featuringType" && d.dropsAFeaturingType(triple.Subject)) {
+		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
 		// A collection restated under json: agrees with the typed triples
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false
+	}
+	if json && local == "featuringType" {
+		return d.statedFeaturingTypes(triple.Subject, object)
 	}
 	if referenceNameProps[local] && object.Datatype() != rdf.OpenSysML+dtExpression && !json {
 		object = rdf.String(canonicalName(object.Value))
@@ -1655,14 +1657,34 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 	return object, !d.dropsLiteral(triple.Subject, local, object)
 }
 
-// dropsAFeaturingType reports a subject one of whose featuring types is derived, and so dropped.
-func (d *defaultDropper) dropsAFeaturingType(subject rdf.Term) bool {
+// statedFeaturingTypes is a featuringType list less the derived members its typed triples are
+// dropped for, in the order it states, and whether any member is left to state.
+func (d *defaultDropper) statedFeaturingTypes(subject rdf.Term, list rdf.Term) (rdf.Term, bool) {
+	derived := map[string]bool{}
 	for _, object := range d.graph.Objects(subject, rdf.SysML+"featuringType") {
-		if d.dropsDerivedEdge(subject, "featuringType", object) {
-			return true
+		if !d.dropsDerivedEdge(subject, "featuringType", object) {
+			continue
+		}
+		if spelled, err := rdf.ValueJSON(subject, object); err == nil {
+			derived[spelled] = true
 		}
 	}
-	return false
+	members, err := rdf.ParseCollectionJSON(list.Value)
+	if len(derived) == 0 || err != nil {
+		// Nothing is dropped, or the list is malformed and is refused where it is reconciled.
+		return list, true
+	}
+	var stated []string
+	for _, member := range members {
+		spelled, err := member.JSON()
+		if err != nil {
+			return list, true
+		}
+		if !derived[spelled] {
+			stated = append(stated, spelled)
+		}
+	}
+	return rdf.String("[" + strings.Join(stated, ",") + "]"), len(stated) > 0
 }
 
 // dropsLiteral reports a literal that states a default or a derivable value.

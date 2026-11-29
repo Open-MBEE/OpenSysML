@@ -3,11 +3,14 @@ package export_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // interchangeReadBack is the notation a toolkit export reads back as once written in the interchange form.
@@ -97,42 +100,57 @@ func TestAPIJSONInterchangeReadsBackAsTheExportDoes(t *testing.T) {
 	}
 }
 
-// engineFeaturing is the satisfy_by export with `engine` declared `featured by Engine` when
-// declared is set, and its featuringType stated as the given element ids, or left out for none.
-func engineFeaturing(t *testing.T, declared bool, featuringTypes ...string) []byte {
+// The definitions and the usage of the satisfy_by export the featuring tests state featurings over.
+const (
+	satisfyEngine             = "ee07e7cd-9d04-587e-a211-c7fb4dabbbde"
+	satisfyVehicleDefinition  = "f7e7d98d-2960-5f44-88a5-f76924c19597"
+	satisfyEngineDefinition   = "2d014161-d2a0-590a-9330-3f63dacbab49"
+	satisfyMissionRequirement = "9591768d-756a-55a2-a746-66a99cebffad"
+)
+
+// engineFeaturing is the satisfy_by export with `engine` declared `featured by` each of the
+// declared types, and its featuringType stated as the given element ids, or left out for none.
+func engineFeaturing(t *testing.T, declared []string, featuringTypes ...string) []byte {
 	t.Helper()
-	const engine, engineDefinition = "ee07e7cd-9d04-587e-a211-c7fb4dabbbde", "2d014161-d2a0-590a-9330-3f63dacbab49"
-	const featuring = "aaaaaaaa-0000-4000-8000-000000000001"
 	reference := func(id string) map[string]string { return map[string]string{"@id": id} }
+	references := func(ids []string) []map[string]string {
+		out := make([]map[string]string, len(ids))
+		for i, id := range ids {
+			out[i] = reference(id)
+		}
+		return out
+	}
+	featurings := make([]string, len(declared))
+	for i := range declared {
+		featurings[i] = fmt.Sprintf("aaaaaaaa-0000-4000-8000-%012d", i+1)
+	}
 	var elements []map[string]any
 	if err := json.Unmarshal(toolkitFixture(t, "satisfy_by.toolkit.full.json"), &elements); err != nil {
 		t.Fatal(err)
 	}
 	for _, element := range elements {
-		if element["@id"] != engine {
+		if element["@id"] != satisfyEngine {
 			continue
 		}
 		delete(element, "featuringType")
 		if len(featuringTypes) > 0 {
-			stated := make([]map[string]string, len(featuringTypes))
-			for i, id := range featuringTypes {
-				stated[i] = reference(id)
-			}
-			element["featuringType"] = stated
+			element["featuringType"] = references(featuringTypes)
 		}
-		if declared {
-			element["ownedRelationship"] = append(element["ownedRelationship"].([]any), reference(featuring))
-			element["ownedTypeFeaturing"] = []map[string]string{reference(featuring)}
+		owned := element["ownedRelationship"].([]any)
+		for _, featuring := range featurings {
+			owned = append(owned, reference(featuring))
 		}
+		element["ownedRelationship"] = owned
+		element["ownedTypeFeaturing"] = references(featurings)
 	}
-	if declared {
+	for i, featuring := range featurings {
+		ends := []string{satisfyEngine, declared[i]}
 		elements = append(elements, map[string]any{
 			"@id": featuring, "@type": "TypeFeaturing", "elementId": featuring,
-			"featureOfType": reference(engine), "featuringType": reference(engineDefinition),
-			"owningFeatureOfType": reference(engine), "owningRelatedElement": reference(engine),
-			"source": []map[string]string{reference(engine)}, "target": []map[string]string{reference(engineDefinition)},
-			"relatedElement": []map[string]string{reference(engine), reference(engineDefinition)},
-			"isImplied":      false, "isImpliedIncluded": true, "isLibraryElement": false,
+			"featureOfType": reference(satisfyEngine), "featuringType": reference(declared[i]),
+			"owningFeatureOfType": reference(satisfyEngine), "owningRelatedElement": reference(satisfyEngine),
+			"source": references(ends[:1]), "target": references(ends[1:]), "relatedElement": references(ends),
+			"isImplied": false, "isImpliedIncluded": true, "isLibraryElement": false,
 		})
 	}
 	document, err := json.Marshal(elements)
@@ -169,15 +187,15 @@ func statedFeaturingTypes(t *testing.T, document []byte) []string {
 // as the declared one alone: the list restated beside it is dropped with the derived member.
 func TestAPIJSONReadsADeclaredFeaturingBesideADerivedOne(t *testing.T) {
 	t.Parallel()
-	const vehicleDefinition, engineDefinition = "f7e7d98d-2960-5f44-88a5-f76924c19597", "2d014161-d2a0-590a-9330-3f63dacbab49"
+	declared := []string{satisfyEngineDefinition}
 	for name, test := range map[string]struct {
 		document    []byte
 		interchange bool
 		want        string
 	}{
-		"derived by the interchange form": {engineFeaturing(t, true), true, "part engine : Engine featured by Engine;"},
-		"stated beside the declared one":  {engineFeaturing(t, true, vehicleDefinition, engineDefinition), false, "part engine : Engine featured by Engine;"},
-		"stated with none declared":       {engineFeaturing(t, false, vehicleDefinition, engineDefinition), false, "part engine : Engine;"},
+		"derived by the interchange form": {engineFeaturing(t, declared), true, "part engine : Engine featured by Engine;"},
+		"stated beside the declared one":  {engineFeaturing(t, declared, satisfyVehicleDefinition, satisfyEngineDefinition), false, "part engine : Engine featured by Engine;"},
+		"stated with none declared":       {engineFeaturing(t, nil, satisfyVehicleDefinition, satisfyEngineDefinition), false, "part engine : Engine;"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -206,5 +224,39 @@ func TestAPIJSONReadsADeclaredFeaturingBesideADerivedOne(t *testing.T) {
 				t.Errorf("the notation read back does not state %q:\n%s", test.want, out)
 			}
 		})
+	}
+}
+
+// The featuringType list keeps the order of the declared featurings it states once its derived
+// member is dropped, whatever order the graph holds the typed triples in.
+func TestAPIJSONReadsDeclaredFeaturingsInTheOrderTheirListStates(t *testing.T) {
+	t.Parallel()
+	declared := []string{satisfyEngineDefinition, satisfyMissionRequirement}
+	graph, err := export.ReadAPIJSON(engineFeaturing(t, declared, satisfyVehicleDefinition, satisfyEngineDefinition, satisfyMissionRequirement))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var engine rdf.Term
+	for _, subject := range graph.Subjects() {
+		if id, _ := graph.Lexical(subject, rdf.SysML+"elementId"); id == satisfyEngine {
+			engine = subject
+		}
+	}
+	// Only the list is left to state the order: the owned relationships go, the triples reverse.
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		return triple.Subject != engine || rdf.LocalName(triple.Predicate.Value) != "ownedRelationship"
+	})
+	typed := graph.Objects(engine, rdf.SysML+"featuringType")
+	if len(typed) != 3 {
+		t.Fatalf("engine has %d typed featuring types, want the derived one and the two declared", len(typed))
+	}
+	slices.Reverse(typed)
+	graph.ReorderObjects(engine, rdf.SysML+"featuringType", typed)
+	out, err := export.ToSysMLWarn(graph, nil)
+	if err != nil {
+		t.Fatalf("the graph does not read back: %v", err)
+	}
+	if want := "part engine : Engine featured by Engine, MissionRequirement;"; !strings.Contains(string(out), want) {
+		t.Errorf("the notation read back does not state %q:\n%s", want, out)
 	}
 }
