@@ -2,17 +2,17 @@
 # served properties the two disagree on. Re-record with
 #   go test ./internal/translate/export -run TestSymbolStructureMatchesGraphStructure -update-structure-differential
 # after adjudicating every movement; the downloaded roots need their corpora present.
-root examples: models 71, skipped 0, matched 59774, unmatched 29
-  ActionDefinition::action: equal 145, different 2, symbol-missing 0, symbol-extra 0
-  ActionUsage::actionDefinition: equal 221, different 827, symbol-missing 0, symbol-extra 11
+root examples: models 72, skipped 0, matched 59774, unmatched 29
+  ActionDefinition::action: equal 150, different 2, symbol-missing 0, symbol-extra 0
+  ActionUsage::actionDefinition: equal 228, different 827, symbol-missing 0, symbol-extra 11
   AllocationUsage::allocationDefinition: equal 1, different 70, symbol-missing 0, symbol-extra 0
   AnalysisCaseUsage::analysisCaseDefinition: equal 10, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::annotation: equal 844, different 9, symbol-missing 0, symbol-extra 0
-  AnnotatingElement::owningAnnotatingRelationship: equal 762, different 9, symbol-missing 0, symbol-extra 0
+  AnnotatingElement::owningAnnotatingRelationship: equal 844, different 9, symbol-missing 0, symbol-extra 0
   AttributeUsage::attributeDefinition: equal 1627, different 102, symbol-missing 0, symbol-extra 275
   Behavior::step: equal 225, different 2, symbol-missing 0, symbol-extra 0
-  BooleanExpression::predicate: equal 293, different 174, symbol-missing 0, symbol-extra 24
-  CalculationUsage::calculationDefinition: equal 80, different 18, symbol-missing 0, symbol-extra 8
+  BooleanExpression::predicate: equal 339, different 174, symbol-missing 0, symbol-extra 24
+  CalculationUsage::calculationDefinition: equal 87, different 18, symbol-missing 0, symbol-extra 8
   CaseUsage::caseDefinition: equal 33, different 6, symbol-missing 0, symbol-extra 0
   ConnectionUsage::connectionDefinition: equal 66, different 96, symbol-missing 0, symbol-extra 0
   Connector::association: equal 174, different 561, symbol-missing 0, symbol-extra 0
@@ -33,7 +33,7 @@ root examples: models 71, skipped 0, matched 59774, unmatched 29
   Element::shortName: equal 59769, different 5, symbol-missing 0, symbol-extra 0
   EnumerationUsage::enumerationDefinition: equal 0, different 30, symbol-missing 0, symbol-extra 0
   Expression::function: equal 6208, different 192, symbol-missing 0, symbol-extra 32
-  Expression::isModelLevelEvaluable: equal 6100, different 3, symbol-missing 0, symbol-extra 56
+  Expression::isModelLevelEvaluable: equal 6373, different 3, symbol-missing 0, symbol-extra 56
   Feature::direction: equal 23781, different 14, symbol-missing 0, symbol-extra 0
   Feature::featuringType: equal 23790, different 5, symbol-missing 0, symbol-extra 0
   Feature::isComposite: equal 23774, different 21, symbol-missing 0, symbol-extra 0
