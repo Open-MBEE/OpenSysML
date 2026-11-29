@@ -889,9 +889,16 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	var target *symbols.Symbol
 	var ok bool
 	r.resolvingImports[imp] = true
+	r.Enter()
 	// The target is read on its own, apart from the lookup that needs it.
 	r.aside(func() { target, ok = r.resolveImportTarget(scope, imp) })
+	settled := r.Leave()
 	delete(r.resolvingImports, imp)
+	// A name led by an alias whose own target is still resolving names
+	// nothing yet (KerML 8.2.3.5.1): a miss, like a suspended sibling import.
+	if !settled {
+		return nil, false
+	}
 	if ok && remember {
 		journalNew(r, r.importTargets, imp, imp)
 		r.importTargets[imp] = resolution{sym: target, ok: true}
