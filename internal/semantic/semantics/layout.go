@@ -498,14 +498,18 @@ func (m *Model) CanvasOf(view *symbols.Symbol) (*LayoutSite, bool) {
 	return nil, false
 }
 
-// resolveSite picks the site of one type that positions elem in view: a
-// view-local one first, then one applying in every view, each first-wins.
+// resolveSite picks the site of one type that positions elem in view: view-local first, then
+// one applying in every view, each first-wins; none naming elem as an inheriting owner's member.
 func (m *Model) resolveSite(view, elem *symbols.Symbol, typeFQN string) (*LayoutSite, bool) {
 	var sites []*LayoutSite
 	for _, site := range m.LayoutSitesOf(elem) {
-		if site.TypeFQN == typeFQN {
-			sites = append(sites, site)
+		if site.TypeFQN != typeFQN {
+			continue
 		}
+		if via := m.memberSiteOwner(site, elem, elem.Name); via != nil && elem.Owner() != nil && !sameElement(via, elem.Owner()) {
+			continue
+		}
+		sites = append(sites, site)
 	}
 	return pickSite(view, sites)
 }

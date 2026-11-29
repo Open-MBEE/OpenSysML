@@ -663,10 +663,13 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		if site.TypeFQN != typeFQN || site.General != nil || symbols.DocNameOf(site.Scope) != m.Source.Name() {
 			continue
 		}
-		if target.owner != nil {
-			if via := sem.MemberLayoutOwner(site, sym); via == nil || via.Decl != target.owner.Decl {
-				continue
-			}
+		via := sem.MemberLayoutOwner(site, sym)
+		if target.owner != nil && (via == nil || via.Decl != target.owner.Decl) {
+			continue
+		}
+		// A site naming the member as an inheriting owner's is that owner's, not the element's own.
+		if declaring := sym.Owner(); target.owner == nil && via != nil && declaring != nil && via.Decl != declaring.Decl {
+			continue
 		}
 		if viewSym == nil && (site.View == nil || typeFQN == semantics.NoteFQN && site.View.Decl == sym.Decl) {
 			return site

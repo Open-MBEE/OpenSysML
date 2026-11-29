@@ -234,6 +234,8 @@ type drawioMatcher struct {
 	paired  map[string]*DrawioCell
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// restPlaced is set once the import places the roots the file left alone.
+	restPlaced bool
 }
 
 // match pairs the file's semantic cells with the baseline's — by the exported
@@ -804,17 +806,16 @@ func (m *drawioMatcher) pin(id string) {
 	}
 }
 
-// placesEveryRoot reports whether the import places every root the file shows: the view places
-// nothing but swimlanes, or the file moved one.
-func (m *drawioMatcher) placesEveryRoot() bool {
-	return !m.positioned && (m.laneMoved() || m.lanePlaced())
+// sparesUnnamed reports whether the import leaves a node with no name the file left alone
+// unplaced: beside a swimlane placed or moved, and in a root placed only for the file showing it.
+func (m *drawioMatcher) sparesUnnamed() bool {
+	return !m.positioned && (m.restPlaced || m.laneMoved() || m.lanePlaced())
 }
 
-// placeRoots places every root of a view placing nothing but swimlanes, once the file moves a
-// swimlane or a node beside a placed one and so places a node: a view placing some nodes
-// leaves the rest undrawn, and the file shows all.
+// placeRoots places every root of a view placing no node, once the file's change places one:
+// a view placing some nodes leaves the rest undrawn, and the file shows all.
 func (m *drawioMatcher) placeRoots() {
-	if !m.placesEveryRoot() {
+	if m.positioned {
 		return
 	}
 	placed, stated := map[string]bool{}, map[layoutTarget]bool{}
@@ -830,13 +831,18 @@ func (m *drawioMatcher) placeRoots() {
 		return
 	}
 	moved := len(m.out.Edits)
-	// A node drawn twice has one Layout: the one the file's own change states stands.
+	m.restPlaced = true
+	// A node drawn twice has one Layout: the one the file's own change states stands, else its first.
 	defer func() {
 		kept := m.out.Edits[:moved]
 		for _, e := range m.out.Edits[moved:] {
-			if e.Kind != DrawioEditLayout || !stated[layoutTargetOf(e)] {
-				kept = append(kept, e)
+			if e.Kind == DrawioEditLayout {
+				if stated[layoutTargetOf(e)] {
+					continue
+				}
+				stated[layoutTargetOf(e)] = true
 			}
+			kept = append(kept, e)
 		}
 		m.out.Edits = kept
 	}()
@@ -845,6 +851,9 @@ func (m *drawioMatcher) placeRoots() {
 		node, edited := m.nodes[root.ID], m.editedOf(root)
 		if node == nil || !root.Vertex || root.Relative || m.nodes[m.frameOf(root)] != nil || m.framed[root.ID] || placed[edited.ID] {
 			continue
+		}
+		if viewNode(node) {
+			continue // a nested view is laid out by itself and drawn whether or not it has a place
 		}
 		if m.framesChildren(root.ID) {
 			m.pin(root.ID)
@@ -907,7 +916,7 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if base.FQN == "" && cell.FQN == "" && !origin.Located() {
 		return // a section of a node's box, standing for no declaration
 	}
-	if name == "" && m.placesEveryRoot() && m.leftAlone(cell, base) {
+	if name == "" && m.sparesUnnamed() && m.leftAlone(cell, base) {
 		// Only a Layout on its declaration places a node with no name, in every view; the file left
 		// it alone, and it is placed here only because the import places every root.
 		if frame := m.frameOf(base); !m.unnamed[frame] {
