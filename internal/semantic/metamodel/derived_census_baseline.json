@@ -85,7 +85,7 @@
         "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
       }
     ],
-    "recorded": "2026-11-28"
+    "recorded": "2026-11-29"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:01308d6a3e65f5e6345efd1ca500fa9bca43ecbcdea72c7e4cd376c452449b6f"
+  "pilotRecords": "sha256:cb24d1521f05ea7ed8aceecd5a3d614a564aae16b4024ebc536d1d348860876f"
 }
