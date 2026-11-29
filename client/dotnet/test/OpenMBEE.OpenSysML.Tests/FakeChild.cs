@@ -1,6 +1,4 @@
 using System;
-using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -111,75 +109,8 @@ internal sealed class FakeChild : IDisposable
         }
     }
 
-    /// <summary>
-    /// Waits for a process of this copy to be gone, by an id learned only once it had failed to start, which is too
-    /// late to find when it started: a process with the id is this copy's while it runs this copy's binary.
-    /// </summary>
-    /// <param name="processId">The id the failed start named.</param>
-    /// <returns>When it is gone, what was read of the id that showed it.</returns>
-    internal async Task<string> AssertGoneAsync(int processId)
-    {
-        var asked = DateTime.Now;
-        var deadline = DateTime.UtcNow + Patience;
-        while (true)
-        {
-            var (runs, read) = Read(processId, asked);
-            if (!runs)
-            {
-                return read;
-            }
-
-            Assert.True(DateTime.UtcNow < deadline, $"process {processId} is still running: {read}");
-            await Task.Delay(20, CancellationToken.None);
-        }
-    }
-
     /// <summary>How long a process that was ended is given to be gone.</summary>
     internal static TimeSpan Patience { get; } = TimeSpan.FromSeconds(15);
-
-    // Whether a process with the id runs this copy's binary, and what was read to tell.
-    private (bool Runs, string Read) Read(int processId, DateTime asked)
-    {
-        var expected = System.IO.Path.GetFileName(Directory);
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            if (process.HasExited)
-            {
-                return (false, "it has exited");
-            }
-
-            var started = process.StartTime;
-            string? binary;
-            try
-            {
-                binary = process.MainModule?.FileName;
-            }
-            catch (Win32Exception error)
-            {
-                // Its binary cannot be read, as on Windows in the moment after a process starts: it may be this
-                // copy's, unless it started after the wait for the copy's began.
-                return (started <= asked, $"started {started:O}, asked {asked:O}; its binary could not be read (Win32Exception {error.NativeErrorCode}: {error.Message}); expected one in {expected}");
-            }
-
-            if (binary is null)
-            {
-                return (started <= asked, $"started {started:O}, asked {asked:O}; its binary could not be read (no main module); expected one in {expected}");
-            }
-
-            var runs = string.Equals(System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(binary)), expected, StringComparison.Ordinal);
-            return (runs, $"started {started:O}; its binary is {binary}; expected one in {expected}");
-        }
-        catch (Exception error) when (error is ArgumentException or InvalidOperationException)
-        {
-            return (false, $"no process has the id, or it ended while it was read ({error.GetType().Name}: {error.Message})");
-        }
-        catch (Win32Exception error)
-        {
-            // Nothing of it can be read: it cannot be told from this copy's, so the wait goes on.
-            return (true, $"nothing of it could be read (Win32Exception {error.NativeErrorCode}: {error.Message}); expected a binary in {expected}");
-        }
-    }
 
     public void Dispose()
     {

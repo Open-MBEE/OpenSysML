@@ -56,32 +56,6 @@ public sealed class WatchedProcessTests
         Assert.False(found.IsRunning, $"a process found once it had ended was taken to run: {found.Describe()}");
     }
 
-    [Fact]
-    public async Task AnIdAFailedStartNamedIsTheCopysOnlyWhileItRunsTheCopysBinary()
-    {
-        using var child = FakeChild.Create(_ => new FakeScript { Report = "127.0.0.1:50051" });
-        using var other = FakeChild.Create(_ => new FakeScript { Report = "127.0.0.1:50051" });
-        using var process = Start(child);
-        try
-        {
-            // Another copy's wait for this id ends while the process runs: it is not that copy's. This copy's wait does not.
-            await other.AssertGoneAsync(process.Id);
-            var waiting = child.AssertGoneAsync(process.Id);
-            await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
-            if (waiting.IsCompleted)
-            {
-                Assert.Fail($"a copy's running process {process.Id}, started {process.StartTime:O}, was taken for gone: {await waiting}");
-            }
-
-            process.Kill(entireProcessTree: true);
-            await waiting;
-        }
-        finally
-        {
-            WatchedProcess.Find(process.Id).Kill();
-        }
-    }
-
     private static Process Start(FakeChild child) =>
         Process.Start(new ProcessStartInfo(child.Path)
         {

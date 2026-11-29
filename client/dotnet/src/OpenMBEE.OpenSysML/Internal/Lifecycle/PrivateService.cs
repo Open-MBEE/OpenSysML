@@ -44,6 +44,9 @@ internal sealed partial class PrivateService : IServiceProcess
     private int inputClosed;
     private int killed;
 
+    // When the process started, which with its id tells it from a later process given that id; null if it had ended.
+    private readonly DateTime? started;
+
     private PrivateService(Process process, ServiceIdentity identity, ILogger logger)
     {
         this.process = process;
@@ -51,6 +54,7 @@ internal sealed partial class PrivateService : IServiceProcess
         shutdownTimeout = identity.ShutdownTimeout;
         this.logger = logger;
         ProcessId = process.Id;
+        started = StartOf(process);
         pumps = Task.WhenAll(
             Pump(process.StandardOutput.BaseStream, "stdout", reportsAddress: true),
             Pump(process.StandardError.BaseStream, "stderr", reportsAddress: false));
@@ -123,8 +127,25 @@ internal sealed partial class PrivateService : IServiceProcess
 
         await service.StopQuietlyAsync().ConfigureAwait(false);
         var ending = service.Exited.IsCompleted ? $" It {await service.Exited.ConfigureAwait(false)}." : string.Empty;
-        throw new ServiceStartException($"sysml-grpc at {identity.Path} (process {service.ProcessId}) {failure}.{ending}{service.DescribeTail()}");
+        throw new ServiceStartException($"sysml-grpc at {identity.Path} ({service.DescribeProcess()}) {failure}.{ending}{service.DescribeTail()}");
     }
+
+    private static DateTime? StartOf(Process process)
+    {
+        try
+        {
+            return process.StartTime.ToUniversalTime();
+        }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private string DescribeProcess() =>
+        started is { } at
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {ProcessId}, started {at:O}")
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"process {ProcessId}");
 
     /// <summary>
     /// Starts the process. Linux refuses to execute a file any process holds open for writing

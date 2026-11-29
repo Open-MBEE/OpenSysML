@@ -56,7 +56,7 @@ public sealed partial class PrivateServiceTests
         Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         Assert.Contains(child.Path, error.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(child.ExitMarker), "the child is stopped in order");
-        await child.AssertGoneAsync(ProcessIdIn(error));
+        await FakeChild.AssertGoneAsync(ChildIn(error));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("ended its output without reporting the address it listens on. It exited with code 2.", error.Message, StringComparison.Ordinal);
         Assert.Contains("it last wrote:\n    flag provided but not defined: -report-address", error.Message, StringComparison.Ordinal);
-        await child.AssertGoneAsync(ProcessIdIn(error));
+        await FakeChild.AssertGoneAsync(ChildIn(error));
     }
 
     [Fact]
@@ -80,7 +80,21 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("ended its output without reporting", error.Message, StringComparison.Ordinal);
         Assert.Contains("It was killed, not having exited within 00:00:00.3000000 of its input closing.", error.Message, StringComparison.Ordinal);
-        await child.AssertGoneAsync(ProcessIdIn(error));
+        await FakeChild.AssertGoneAsync(ChildIn(error));
+    }
+
+    [Fact]
+    public async Task AFailedStartNamesItsChildByItsIdAndWhenItStarted()
+    {
+        using var child = FakeChild.Create(fake => new FakeScript { ProcessIdFile = fake.ProcessIdFile });
+
+        var starting = StartAsync(child, startup: TimeSpan.FromSeconds(2));
+        var running = WatchedProcess.Find(await child.ProcessIdAsync());
+        var error = await Assert.ThrowsAsync<ServiceStartException>(() => starting);
+
+        Assert.NotNull(running.Started);
+        Assert.Equal(running, ChildIn(error));
+        await FakeChild.AssertGoneAsync(running);
     }
 
     [Fact]
@@ -93,7 +107,7 @@ public sealed partial class PrivateServiceTests
         Assert.Contains("did not report the address it listens on within 00:00:00.5000000, and was stopped. It exited with code 0.", error.Message, StringComparison.Ordinal);
         Assert.Contains("loading", error.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(child.ExitMarker));
-        await child.AssertGoneAsync(ProcessIdIn(error));
+        await FakeChild.AssertGoneAsync(ChildIn(error));
     }
 
     [Fact]
@@ -148,7 +162,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("1…\" where the address it listens on belongs", error.Message, StringComparison.Ordinal);
         Assert.True(error.Message.Length < 2 * PrivateService.MaxLineLength, "the message quotes the line only up to its bound");
-        await child.AssertGoneAsync(ProcessIdIn(error));
+        await FakeChild.AssertGoneAsync(ChildIn(error));
     }
 
     [Fact]
@@ -302,9 +316,18 @@ public sealed partial class PrivateServiceTests
     private static Task<IServiceProcess> StartAsync(FakeChild child, TimeSpan? startup = null, TimeSpan? shutdown = null) =>
         PrivateService.StartAsync(Identity(child, startup, shutdown), NullLogger.Instance, Token);
 
-    private static int ProcessIdIn(ServiceStartException error) =>
-        int.Parse(ProcessIdPattern().Match(error.Message).Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    // The child a failed start names, by its id and when it started; one that had ended by then has no start.
+    private static WatchedProcess ChildIn(ServiceStartException error)
+    {
+        var named = ChildPattern().Match(error.Message);
+        Assert.True(named.Success, $"the failed start names no process: {error.Message}");
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        DateTime? started = named.Groups[2].Success
+            ? DateTime.Parse(named.Groups[2].Value, culture, System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime()
+            : null;
+        return new WatchedProcess(int.Parse(named.Groups[1].Value, culture), started);
+    }
 
-    [GeneratedRegex(@"\(process (\d+)\)")]
-    private static partial Regex ProcessIdPattern();
+    [GeneratedRegex(@"\(process (\d+)(?:, started ([^)]+))?\)")]
+    private static partial Regex ChildPattern();
 }
