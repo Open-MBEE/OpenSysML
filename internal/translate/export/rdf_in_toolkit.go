@@ -1635,7 +1635,8 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 	json := strings.HasPrefix(triple.Predicate.Value, rdf.AnnotationJSON)
 	if json && (memberCollections[local] || membershipEnds[local] ||
 		derivedCollections(local) && d.impliedIncluded(triple.Subject) ||
-		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject)) {
+		collapsedProps[local] && !relationshipLike(d.meta(triple.Subject)) && d.impliedIncluded(triple.Subject) ||
+		local == "featuringType" && d.dropsAFeaturingType(triple.Subject)) {
 		// A collection restated under json: agrees with the typed triples
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false
@@ -1652,6 +1653,16 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		}
 	}
 	return object, !d.dropsLiteral(triple.Subject, local, object)
+}
+
+// dropsAFeaturingType reports a subject one of whose featuring types is derived, and so dropped.
+func (d *defaultDropper) dropsAFeaturingType(subject rdf.Term) bool {
+	for _, object := range d.graph.Objects(subject, rdf.SysML+"featuringType") {
+		if d.dropsDerivedEdge(subject, "featuringType", object) {
+			return true
+		}
+	}
+	return false
 }
 
 // dropsLiteral reports a literal that states a default or a derivable value.
