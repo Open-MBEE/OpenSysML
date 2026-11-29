@@ -161,7 +161,7 @@ func (m *Model) ImpliedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	if cached, ok := m.impliedMemberships[sym]; ok {
 		return cached
 	}
-	held := m.ImpliedBindingConnectors(sym)
+	held := slices.Clone(m.ImpliedBindingConnectors(sym))
 	if ends, _, ok := m.ImpliedBinding(sym); ok {
 		held = append(held, ends[:]...)
 	}
