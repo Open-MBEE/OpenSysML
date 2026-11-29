@@ -116,6 +116,45 @@ public sealed class GrpcTransportTests
     [Theory]
     [InlineData(Grpc.Core.StatusCode.Internal)]
     [InlineData(Grpc.Core.StatusCode.Unavailable)]
+    public void AnHttp2ConnectionNeverEstablishedSaysSoAndOffersConnectWhateverStatusGrpcAssigned(Grpc.Core.StatusCode status)
+    {
+        var cause = new HttpRequestException(
+            "An HTTP/2 connection could not be established because the server did not complete the HTTP/2 handshake.");
+        var error = new RpcException(new Status(status, "Error starting gRPC call.", cause));
+
+        var mapped = Assert.IsType<TransportException>(GrpcTransport.Map(error, serverStatus: null, GetSymbol, Address, CredentialSource.None, CancellationToken.None));
+
+        Assert.Equal(StatusCode.Internal, mapped.StatusCode);
+        Assert.Equal(GetSymbol, mapped.Method);
+        Assert.Same(cause, mapped.InnerException);
+        Assert.Contains("did not establish an HTTP/2 gRPC connection (handshake not completed)", mapped.Message, StringComparison.Ordinal);
+        Assert.Contains("ConnectionOptions.Protocol set to Protocol.Connect", mapped.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("did not answer as an HTTP/2 gRPC endpoint", mapped.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARequestFailureWithAKindACauseOrAResponseIsNotAConnectionNeverEstablished()
+    {
+        Exception[] causes =
+        [
+            new HttpRequestException(HttpRequestError.ConnectionError, "Connection refused"),
+            new HttpRequestException("An error occurred while sending the request.", new System.IO.IOException("Connection reset by peer")),
+            new HttpRequestException("Response status code does not indicate success: 502.", inner: null, System.Net.HttpStatusCode.BadGateway),
+        ];
+
+        Assert.All(causes, cause =>
+        {
+            var error = new RpcException(new Status(Grpc.Core.StatusCode.Internal, "Error starting gRPC call.", cause));
+
+            var mapped = Assert.IsType<TransportException>(GrpcTransport.Map(error, serverStatus: null, GetSymbol, Address, CredentialSource.None, CancellationToken.None));
+
+            Assert.DoesNotContain("Protocol.Connect", mapped.Message, StringComparison.Ordinal);
+        });
+    }
+
+    [Theory]
+    [InlineData(Grpc.Core.StatusCode.Internal)]
+    [InlineData(Grpc.Core.StatusCode.Unavailable)]
     public void AnHttp2NegotiationFailureNamesAnHttp11EndpointWhateverStatusGrpcAssigned(Grpc.Core.StatusCode status)
     {
         var cause = new HttpRequestException(

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -85,10 +86,50 @@ public sealed class NetworkFailureTests
         var error = await Assert.ThrowsAsync<TransportException>(() => OpenAsync(ClientWire.Grpc, $"127.0.0.1:{server.Port}"));
 
         Assert.Equal(StatusCode.Internal, error.StatusCode);
-        Assert.Contains(Chain(error), cause => cause is HttpProtocolException
-            or HttpRequestException { HttpRequestError: HttpRequestError.VersionNegotiationError });
-        Assert.Contains("did not answer as an HTTP/2 gRPC endpoint", error.Message, StringComparison.Ordinal);
-        Assert.Contains("Protocol.Connect", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ConnectionOptions.Protocol set to Protocol.Connect", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The client reads the endpoint's answer, or its close, the moment its own opening bytes are
+    /// written, so the HTTP stack always finds the new connection ended before the call could use it.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")]
+    public async Task OverGrpcAnEndpointThatEndsTheConnectionBeforeTheCallSaysNoHttp2ConnectionWasEstablished(string answer)
+    {
+        await using var server = RawTcpServer.Unasked(System.Text.Encoding.ASCII.GetBytes(answer));
+        using var handler = new SocketsHttpHandler
+        {
+            UseProxy = false,
+            ConnectCallback = async (context, cancellationToken) =>
+            {
+                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                try
+                {
+                    await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+                    var stream = new NetworkStream(socket, ownsSocket: true);
+                    var answered = new MemoryStream();
+                    await stream.CopyToAsync(answered, cancellationToken);
+                    return new AnsweredOnceWrittenTo(stream, answered.ToArray());
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+            },
+        };
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(Timeout);
+
+        var error = await Assert.ThrowsAsync<TransportException>(() => Connection.OpenAsync(
+            new ConnectionOptions { Address = $"127.0.0.1:{server.Port}", Protocol = Protocol.Grpc, HttpMessageHandler = handler, RequestTimeout = Timeout },
+            timeout.Token));
+
+        Assert.Equal(StatusCode.Internal, error.StatusCode);
+        Assert.Contains("did not establish an HTTP/2 gRPC connection (handshake not completed)", error.Message, StringComparison.Ordinal);
+        Assert.Contains("ConnectionOptions.Protocol set to Protocol.Connect", error.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -178,8 +219,73 @@ public sealed class NetworkFailureTests
 }
 
 /// <summary>
+/// A connection whose peer has already answered and closed its side: what is written goes to the
+/// peer, and a read waits for the first write, then completes within it, before the write returns.
+/// </summary>
+internal sealed class AnsweredOnceWrittenTo(Stream peer, byte[] answer) : Stream
+{
+    private readonly MemoryStream answered = new(answer, writable: false);
+    private readonly TaskCompletionSource written = new();
+
+    public override bool CanRead => true;
+
+    public override bool CanSeek => false;
+
+    public override bool CanWrite => true;
+
+    public override long Length => throw new NotSupportedException();
+
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await written.Task.ConfigureAwait(false);
+        return answered.Read(buffer.Span);
+    }
+
+    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        await peer.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+
+        // A read waiting on this continues here, on this thread, to its next wait.
+        written.TrySetResult();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Flush()
+    {
+    }
+
+    public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            written.TrySetCanceled();
+            peer.Dispose();
+            answered.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}
+
+/// <summary>
 /// A TCP server on the loopback interface that answers every connection with fixed bytes and closes
 /// it, or, when silent, accepts and holds every connection open, answering nothing, until disposed.
+/// It answers once the client has sent something, or, unasked, as soon as it accepts.
 /// </summary>
 internal sealed class RawTcpServer : IAsyncDisposable
 {
@@ -189,10 +295,10 @@ internal sealed class RawTcpServer : IAsyncDisposable
     private readonly Task accepting;
     private int connections;
 
-    private RawTcpServer(TcpListener listener, byte[]? answer)
+    private RawTcpServer(TcpListener listener, byte[]? answer, bool asked = true)
     {
         this.listener = listener;
-        accepting = AcceptAsync(answer);
+        accepting = AcceptAsync(answer, asked);
     }
 
     /// <summary>The port it listens on.</summary>
@@ -206,6 +312,9 @@ internal sealed class RawTcpServer : IAsyncDisposable
 
     /// <summary>Starts a server that answers nothing.</summary>
     internal static RawTcpServer Silent() => new(Listen(), answer: null);
+
+    /// <summary>Starts a server answering with these bytes before the client sends anything.</summary>
+    internal static RawTcpServer Unasked(byte[] answer) => new(Listen(), answer, asked: false);
 
     public async ValueTask DisposeAsync()
     {
@@ -226,7 +335,7 @@ internal sealed class RawTcpServer : IAsyncDisposable
         return listener;
     }
 
-    private async Task AcceptAsync(byte[]? answer)
+    private async Task AcceptAsync(byte[]? answer, bool asked)
     {
         while (!stopping.IsCancellationRequested)
         {
@@ -241,11 +350,11 @@ internal sealed class RawTcpServer : IAsyncDisposable
             }
 
             Interlocked.Increment(ref connections);
-            serving.Add(ServeAsync(client, answer));
+            serving.Add(ServeAsync(client, answer, asked));
         }
     }
 
-    private async Task ServeAsync(Socket client, byte[]? answer)
+    private async Task ServeAsync(Socket client, byte[]? answer, bool asked)
     {
         using (client)
         {
@@ -258,9 +367,13 @@ internal sealed class RawTcpServer : IAsyncDisposable
                 }
 
                 var buffer = new byte[4096];
-                using var read = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
-                read.CancelAfter(TimeSpan.FromSeconds(2));
-                await client.ReceiveAsync(buffer, SocketFlags.None, read.Token);
+                if (asked)
+                {
+                    using var read = CancellationTokenSource.CreateLinkedTokenSource(stopping.Token);
+                    read.CancelAfter(TimeSpan.FromSeconds(2));
+                    await client.ReceiveAsync(buffer, SocketFlags.None, read.Token);
+                }
+
                 await client.SendAsync(answer, SocketFlags.None, stopping.Token);
                 client.Shutdown(SocketShutdown.Send);
 

@@ -151,9 +151,10 @@ internal sealed class GrpcTransport : ITransport
         var protocolFailure = Causes.Find<HttpProtocolException>(cause);
         var requestError = Causes.RequestError(cause);
         var negotiationFailed = requestError == HttpRequestError.VersionNegotiationError;
+        var neverEstablished = Causes.Http2NeverEstablished(cause);
 
         // Malformed responses and failed HTTP/2 negotiation are INTERNAL, regardless of the library's status.
-        if (Causes.Find<InvalidProtocolBufferException>(cause) is not null || negotiationFailed)
+        if (Causes.Find<InvalidProtocolBufferException>(cause) is not null || negotiationFailed || neverEstablished)
         {
             status = StatusCode.Internal;
         }
@@ -179,6 +180,13 @@ internal sealed class GrpcTransport : ITransport
             message = $"{method}: {address} did not answer as an HTTP/2 gRPC endpoint ({detail}). "
                 + "A server or proxy that speaks only HTTP/1.1 answers gRPC this way; "
                 + "if it serves the Connect protocol, connect with ConnectionOptions.Protocol set to Protocol.Connect.";
+        }
+        else if (status == StatusCode.Internal && neverEstablished)
+        {
+            // The same endpoints as above, when the connection ended before the call reached it.
+            message = $"{method}: {address} did not establish an HTTP/2 gRPC connection (handshake not completed). "
+                + "If the server speaks only HTTP/1.1 (Connect or REST), "
+                + "connect with ConnectionOptions.Protocol set to Protocol.Connect.";
         }
         else if (requestFailure is not null || Causes.Find<SocketException>(cause) is not null)
         {

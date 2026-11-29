@@ -57,6 +57,15 @@ internal static class Causes
     }
 
     /// <summary>
+    /// Whether a failure is the untyped one the HTTP stack reports for a new HTTP/2 connection that
+    /// ended before any request could use it: a request failure of no kind, cause or response.
+    /// </summary>
+    /// <param name="error">The failure, or null.</param>
+    /// <returns>Whether no HTTP/2 connection was established.</returns>
+    internal static bool Http2NeverEstablished(Exception? error) =>
+        error is HttpRequestException { HttpRequestError: HttpRequestError.Unknown, InnerException: null, StatusCode: null };
+
+    /// <summary>
     /// Whether the endpoint could not be reached at all: its name did not resolve, the connection or its TLS handshake
     /// failed, or a proxy would not tunnel to it. gRPC calls that <see cref="StatusCode.Unavailable"/>, whatever an HTTP
     /// library says, and so does this client over either protocol.
