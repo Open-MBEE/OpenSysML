@@ -316,15 +316,15 @@ public sealed partial class PrivateServiceTests
     private static Task<IServiceProcess> StartAsync(FakeChild child, TimeSpan? startup = null, TimeSpan? shutdown = null) =>
         PrivateService.StartAsync(Identity(child, startup, shutdown), NullLogger.Instance, Token);
 
-    // The child a failed start names, by its id and when it started; one that had ended by then has no start.
+    // The child a failed start names, by its id and when it started. A start that names no start time fails the test:
+    // the id alone would not tell the child from a later process.
     private static WatchedProcess ChildIn(ServiceStartException error)
     {
         var named = ChildPattern().Match(error.Message);
         Assert.True(named.Success, $"the failed start names no process: {error.Message}");
+        Assert.True(named.Groups[2].Success, $"the failed start names its child without when it started: {error.Message}");
         var culture = System.Globalization.CultureInfo.InvariantCulture;
-        DateTime? started = named.Groups[2].Success
-            ? DateTime.Parse(named.Groups[2].Value, culture, System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime()
-            : null;
+        var started = DateTime.Parse(named.Groups[2].Value, culture, System.Globalization.DateTimeStyles.RoundtripKind).ToLocalTime();
         return new WatchedProcess(int.Parse(named.Groups[1].Value, culture), started);
     }
 
