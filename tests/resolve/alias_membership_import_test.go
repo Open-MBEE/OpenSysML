@@ -161,3 +161,60 @@ package Q { part q : P::A::EX; }`, "Missing", "A", "P::A::EX")
 }
 package Q { part q : P::A::EX; }`, "P::A::EX")
 }
+
+// A name an alias-led import and another import both bring in collides wherever
+// the imports stand, as it does when the import names the namespace itself.
+func TestAliasLedImportCollidesWithAnotherImport(t *testing.T) {
+	collides := func(name, src string) {
+		t.Run(name, func(t *testing.T) {
+			r, _, _ := resolvedDoc(t, src)
+			want := map[string]bool{"EX": false, "P::EX": false}
+			for _, d := range r.Diagnostics {
+				for w := range want {
+					if strings.HasPrefix(d.Message, "unresolved reference: "+w) {
+						want[w] = true
+					}
+				}
+			}
+			for w, found := range want {
+				if !found {
+					t.Errorf("expected %s to be hidden by the collision, got %v", w, r.Diagnostics)
+				}
+			}
+		})
+	}
+	const lib = `package R { package X { part def EX; } }
+package S { part def EX; }
+`
+	collides("alias-of-a-sibling-import-first", lib+`package P {
+	private import R::*;
+	private alias A for X;
+	public import A::*;
+	public import S::*;
+	part p : EX;
+}
+package Q { part q : P::EX; }`)
+	collides("alias-of-a-sibling-import-last", lib+`package P {
+	public import S::*;
+	private import R::*;
+	private alias A for X;
+	public import A::*;
+	part p : EX;
+}
+package Q { part q : P::EX; }`)
+	collides("alias-of-a-qualified-name", lib+`package P {
+	private alias A for R::X;
+	public import A::*;
+	public import S::*;
+	part p : EX;
+}
+package Q { part q : P::EX; }`)
+	collides("use-before-the-imports", lib+`package Q { part q : P::EX; }
+package P {
+	part p : EX;
+	private import R::*;
+	private alias A for X;
+	public import A::*;
+	public import S::*;
+}`)
+}
