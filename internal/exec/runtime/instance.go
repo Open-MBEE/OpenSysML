@@ -1971,13 +1971,19 @@ func restatedFeatureName(usage *ast.Usage) string {
 // evalFeatureValueDefault evaluates a feature value's default-value expression bound to the
 // owning instance. Recursion back through the feature value being computed is reported
 // as ErrCyclicFeatureValue rather than recursing until the step budget runs out.
-func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (Value, error) {
+func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (val Value, err error) {
 	key := featureValueRef{instance: inst.ID, feature: name}
 	if ctx.derivingFeatureValues[key] {
 		return Value{}, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
 	}
 	ctx.derivingFeatureValues[key] = true
-	defer delete(ctx.derivingFeatureValues, key)
+	defer func() {
+		delete(ctx.derivingFeatureValues, key)
+		// A value that read a passed-over subsetter's object yet does not hold it chose by that object.
+		if outside := ctx.passedOverOutside(fv, val); err == nil && outside != "" {
+			val, err = Value{}, fmt.Errorf("%w: %s.%s holds no object its subsetter %s made for it", ErrCyclicFeatureValue, inst.Type.Name, name, outside)
+		}
+	}()
 	if fv.body != nil {
 		value, ok, err := ctx.readBodyCell(fv.body.owner, fv.body.name)
 		if err != nil {
@@ -2007,7 +2013,7 @@ func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, na
 		}
 		return val, nil
 	}
-	val, err := ec.reading(ctx.model.exprs).evalPayload(fv.Feature.DefaultValueID)
+	val, err = ec.reading(ctx.model.exprs).evalPayload(fv.Feature.DefaultValueID)
 	if err != nil {
 		return Value{}, fmt.Errorf("feature value %s.%s: %w", inst.Type.Name, name, err)
 	}

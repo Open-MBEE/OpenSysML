@@ -18,6 +18,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("false and 0 are two values to draw", testSubsettedFalseAndZero)
 	t.Run("a value is drawn no more times than each subsetted feature holds it", testSubsettedOccurrencesOfEach)
 	t.Run("a subsetted feature valued by its subsetter reads in either order", testSubsettedValuedBySubsetter)
+	t.Run("a value that reads its subsetter to pick another object is a cycle", testSubsettedValuePicksAnother)
 	t.Run("a data subsetter valuing what it subsets is a cycle", testSubsettedValueCycle)
 	t.Run("a subsetter passed over by the value naming it draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
 	t.Run("a subsetter named by a value keeps its object when another object of that value is rewritten", testSubsettedValuedBySubsetterKeepsObject)
@@ -211,6 +212,8 @@ const subsettedValuedBySubsetter = `package P {
 		part members : Node [*] = (x, extra);
 		part extra [1] subsets members;
 		part y : Node;
+		part chosen : Node [*] = if sel == x ? x else y;
+		part sel [1] subsets chosen;
 		attribute vals : ScalarValues::Integer [*] = (1, pick);
 		attribute pick : ScalarValues::Integer [1] :> vals;
 	}
@@ -258,6 +261,22 @@ func testSubsettedValueCycle(t *testing.T) {
 	}
 	if fv, err := inst.GetFeatureValue(ctx, "vals"); !errors.Is(err, ErrCyclicFeatureValue) {
 		t.Fatalf("vals = %v, %v; want %v", fv, err, ErrCyclicFeatureValue)
+	}
+}
+
+// testSubsettedValuePicksAnother reads a feature whose value tests its subsetter and names
+// another object: read first, it is still a cycle rather than an answer read order decides.
+func testSubsettedValuePicksAnother(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-picks-another>", parseAndBuild(t, subsettedValuedBySubsetter))
+	inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	if _, err := inst.GetFeatureValue(ctx, "chosen"); !errors.Is(err, ErrCyclicFeatureValue) {
+		t.Fatalf("chosen: err = %v, want ErrCyclicFeatureValue", err)
+	}
+	if fv := inst.FeatureValues["sel"]; fv.Materialized {
+		t.Errorf("sel = %s after the cycle, want it unmaterialized rather than holding an object chosen lacks", FormatValue(fv.HeldValue()))
 	}
 }
 
