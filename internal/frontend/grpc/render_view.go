@@ -71,7 +71,11 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		if err := s.requireCapability(CapabilityQueryResultView); err != nil {
 			return nil, err
 		}
-		if response.Text, err = queryResultDocument(rendering, document); err != nil {
+		response.Text, err = queryResultDocument(rendering, document)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
+		}
+		if err != nil {
 			return nil, documentStatus(err)
 		}
 		return response, nil

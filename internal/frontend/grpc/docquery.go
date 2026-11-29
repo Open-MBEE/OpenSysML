@@ -229,7 +229,8 @@ func (s *Service) RenderDocument(ctx context.Context, req *pb.RenderDocumentRequ
 		return nil, err
 	}
 	rendered, err := docset.Render(qctx, sym, cachedSourceText(cached), docset.Options{Form: form, Context: ctx})
-	if gone := callerGone(ctx, err); gone != nil {
+	// A caller gone during the render gets no answer, written or refused.
+	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}
 	if err != nil {
