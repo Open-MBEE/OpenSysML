@@ -1465,6 +1465,7 @@ type defaultDropper struct {
 	nodeOwned          map[string]bool
 	membershipSubjects map[string]bool
 	backed             map[string]map[string]bool
+	featured           map[string]map[string]bool
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1481,13 +1482,15 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		return nil, err
 	}
 	unresolvedRef := unresolvedRefsIn(graph, meta)
+	backed, featured := backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects()))
 	return &defaultDropper{
 		graph:              graph,
 		meta:               meta,
 		membershipOwned:    membershipOwnedIn(graph, meta),
 		nodeOwned:          nodeOwnedIn(graph, meta),
 		membershipSubjects: membershipSubjectsIn(graph, meta),
-		backed:             backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects())),
+		backed:             backed,
+		featured:           featured,
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1611,7 +1614,11 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 // declared relationship backs.
 func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object rdf.Term) bool {
 	switch local {
-	case "type", "specializes", "subsets", "redefines", "references", "featuringType":
+	case "featuringType":
+		// Only a TypeFeaturing states a featuring type, as its own end or for its owner: a
+		// connector's is derived, as is an owning type the feature also references or subsets.
+		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] && d.impliedIncluded(subject)
+	case "type", "specializes", "subsets", "redefines", "references":
 		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
 		// The argument list is derived from the parameters the expression
@@ -1745,9 +1752,9 @@ func membershipSubjectsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[stri
 // restates each as a derived property on its owner; only an edge a minted
 // relationship element carries is a statement. A derived edge unbacked by one
 // is dropped — the toolkit marks the elements it derives these for with
-// isImpliedIncluded.
-func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) map[string]map[string]bool {
-	backed := map[string]map[string]bool{}
+// isImpliedIncluded. featured is the same for the TypeFeaturings alone.
+func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) (backed, featured map[string]map[string]bool) {
+	backed, featured = map[string]map[string]bool{}, map[string]map[string]bool{}
 	for _, subject := range graph.Subjects() {
 		m := meta(subject)
 		if m == "" || !relationshipLike(m) {
@@ -1772,10 +1779,16 @@ func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions port
 					backed[owner.Value] = map[string]bool{}
 				}
 				backed[owner.Value][object.Value] = true
+				if m == mTypeFeaturing {
+					if featured[owner.Value] == nil {
+						featured[owner.Value] = map[string]bool{}
+					}
+					featured[owner.Value][object.Value] = true
+				}
 			}
 		}
 	}
-	return backed
+	return backed, featured
 }
 
 // unresolvedRefsIn is member -> name for every memberElement the compact form
