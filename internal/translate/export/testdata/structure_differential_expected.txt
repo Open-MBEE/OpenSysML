@@ -33,7 +33,7 @@ root examples: models 70, skipped 0, matched 56538, unmatched 22
   Element::shortName: equal 56536, different 2, symbol-missing 0, symbol-extra 0
   EnumerationUsage::enumerationDefinition: equal 0, different 30, symbol-missing 0, symbol-extra 0
   Expression::function: equal 5858, different 170, symbol-missing 0, symbol-extra 21
-  Expression::isModelLevelEvaluable: equal 5989, different 3, symbol-missing 0, symbol-extra 56
+  Expression::isModelLevelEvaluable: equal 5990, different 3, symbol-missing 0, symbol-extra 56
   Feature::direction: equal 22592, different 14, symbol-missing 0, symbol-extra 0
   Feature::featuringType: equal 22601, different 5, symbol-missing 0, symbol-extra 0
   Feature::isComposite: equal 22585, different 21, symbol-missing 0, symbol-extra 0

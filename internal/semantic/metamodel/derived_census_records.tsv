@@ -768,8 +768,8 @@ Expression::isModelLevelEvaluable	pilot-examples	3657	2976	0	681	3634	3634	0	0	0
 Expression::isModelLevelEvaluable	pilot-validation	1146	982	0	164	1124	1124	0	0	0
 Expression::isModelLevelEvaluable	kerml-examples	773	757	0	16	796	796	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	949	648	0	301	1060	1060	0	0	0
-Expression::isModelLevelEvaluable	testdata	226	200	0	26	241	241	0	0	0
-Expression::isModelLevelEvaluable	examples	6048	5599	0	449	6090	6090	0	0	0
+Expression::isModelLevelEvaluable	testdata	229	201	0	28	244	244	0	0	0
+Expression::isModelLevelEvaluable	examples	6049	5600	0	449	6091	6091	0	0	0
 Expression::isModelLevelEvaluable	probes	3	1	0	2	3	3	0	0	0
 Expression::isModelLevelEvaluable	manual-examples	1249	1237	0	12	1280	1280	0	0	0
 Expression::result	training	851	848	0	3	838	838	0	0	0
@@ -1169,7 +1169,7 @@ InstantiationExpression::instantiatedType	pilot-examples	1193	1193	0	0	1176	1176
 InstantiationExpression::instantiatedType	pilot-validation	363	363	0	0	342	342	0	0	0
 InstantiationExpression::instantiatedType	kerml-examples	115	115	0	0	114	114	0	0	0
 InstantiationExpression::instantiatedType	spec-examples	208	177	0	31	205	205	0	0	0
-InstantiationExpression::instantiatedType	testdata	66	64	0	2	71	71	0	0	0
+InstantiationExpression::instantiatedType	testdata	66	65	0	1	71	71	0	0	0
 InstantiationExpression::instantiatedType	examples	1389	1389	0	0	1391	1391	0	0	0
 InstantiationExpression::instantiatedType	probes	1	1	0	0	1	1	0	0	0
 InstantiationExpression::instantiatedType	manual-examples	346	346	0	0	377	377	0	0	0
@@ -1400,7 +1400,7 @@ Package::filterCondition	pilot-examples	269	4	265	0	265	4	261	0	0
 Package::filterCondition	pilot-validation	159	10	149	0	157	10	147	0	0
 Package::filterCondition	kerml-examples	96	3	93	0	95	3	92	0	0
 Package::filterCondition	spec-examples	480	8	472	0	517	9	508	0	0
-Package::filterCondition	testdata	101	14	87	0	99	14	85	0	0
+Package::filterCondition	testdata	102	14	88	0	100	14	86	0	0
 Package::filterCondition	examples	137	11	126	0	137	11	126	0	0
 Package::filterCondition	probes	4	0	4	0	4	0	4	0	0
 Package::filterCondition	manual-examples	17	0	17	0	17	0	17	0	0

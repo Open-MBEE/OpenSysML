@@ -448,7 +448,7 @@ LiteralBoolean::isModelLevelEvaluable	395	symbol-45
 LiteralInfinity::isModelLevelEvaluable	182	symbol-45
 LiteralInteger::isModelLevelEvaluable	1068	symbol-45
 LiteralRational::isModelLevelEvaluable	228	symbol-45
-LiteralString::isModelLevelEvaluable	1311	symbol-45
+LiteralString::isModelLevelEvaluable	1312	symbol-45
 Membership::memberElementId	31	symbol-47
 Membership::membershipOwningNamespace	2778	symbol-07
 Membership::relatedElement	478	symbol-10
@@ -467,7 +467,7 @@ MetadataAccessExpression::isModelLevelEvaluable	6	symbol-45
 MetadataUsage::metaclass	440	symbol-45
 MetadataUsage::ownedAnnotation	11	symbol-05
 MetadataUsage::owningAnnotatingRelationship	2	symbol-45
-Multiplicity::type	2883	symbol-19
+Multiplicity::type	2884	symbol-19
 MultiplicityRange::featuringType	2	symbol-17
 MultiplicityRange::type	546	symbol-19
 Namespace::importedMembership	1	symbol-82
