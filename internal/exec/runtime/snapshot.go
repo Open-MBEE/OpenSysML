@@ -33,6 +33,9 @@ type Snapshot struct {
 	run     runCapture
 	executorCaptures
 	released bool
+	// scoped is a snapshot that captures a behavior as the run first reaches it (reach)
+	// in place of every one at the mark, so taking it costs nothing per object held.
+	scoped bool
 }
 
 // executorCaptures is a set of executors captured by value, each once: those
@@ -187,8 +190,89 @@ func (e *StateExecutor) snapshot() (*Snapshot, error) {
 	return e.ctx.snapshotWith(nil, []*StateExecutor{e})
 }
 
+// snapshotScoped is Snapshot for a change that reaches few of the behaviors held:
+// each is captured as the run first reaches it, before it does anything.
+func (ctx *Context) snapshotScoped() (*Snapshot, error) {
+	if ctx.midStep() {
+		return nil, ErrSnapshotMidRun
+	}
+	s := &Snapshot{ctx: ctx, journal: ctx.markJournal(), run: ctx.captureRun(), scoped: true}
+	s.captureRunState(ctx.run)
+	s.captureRunState(ctx.clockRun.state)
+	ctx.journals++
+	ctx.snapshots = append(ctx.snapshots, s)
+	return s, nil
+}
+
+// reachBehavior tells the scoped snapshots that the run is about to drive, fail or end b.
+func (ctx *Context) reachBehavior(b *ObjectBehavior) {
+	if b == nil {
+		return
+	}
+	for _, s := range ctx.snapshots {
+		if s.scoped {
+			s.reach(b)
+		}
+	}
+}
+
+// reachWaiter is reachBehavior for an executor on the clock, attached to an object or not.
+func (ctx *Context) reachWaiter(w clockWaiter) {
+	if b := ctx.behaviorOf(w); b != nil {
+		ctx.reachBehavior(b)
+		return
+	}
+	for _, s := range ctx.snapshots {
+		if !s.scoped {
+			continue
+		}
+		switch e := w.(type) {
+		case *StateExecutor:
+			if slices.Contains(s.run.stateExecutors, e) {
+				s.captureDriven(nil, e)
+			}
+		case *ActionExecutor:
+			if slices.Contains(s.run.actionExecutors, e) {
+				s.captureDriven(e, nil)
+			}
+		}
+	}
+}
+
+// reach captures a behavior attached before the mark, once; one attached since is abandoned by a restore.
+func (s *Snapshot) reach(b *ObjectBehavior) {
+	if s.seen[b] || b.Object != nil && b.Object.ID >= s.run.nextID {
+		return
+	}
+	held := s.ctx.objectBehaviors
+	if !slices.Contains(held[:min(s.journal.attached, len(held))], b) {
+		return
+	}
+	s.captureBehavior(b)
+	s.captureDriven(b.Action, b.State)
+}
+
+// captureDriven captures an executor with the runs it drives and is driven under.
+func (s *Snapshot) captureDriven(action *ActionExecutor, state *StateExecutor) {
+	switch {
+	case action != nil:
+		s.captureAction(action)
+		s.captureRunState(action.driven.state)
+		s.captureRunState(action.driven.under)
+	case state != nil:
+		s.captureState(state)
+		s.captureRunState(state.driven.state)
+		s.captureRunState(state.driven.under)
+	}
+}
+
+// midStep reports whether a run, body or evaluation is on the stack.
+func (ctx *Context) midStep() bool {
+	return ctx.runDepth > 0 || ctx.actionDepth > 0 || ctx.calcDepth > 0 || ctx.body != nil || ctx.probes > 0
+}
+
 func (ctx *Context) snapshotWith(actions []*ActionExecutor, states []*StateExecutor) (*Snapshot, error) {
-	if ctx.runDepth > 0 || ctx.actionDepth > 0 || ctx.calcDepth > 0 || ctx.body != nil || ctx.probes > 0 {
+	if ctx.midStep() {
 		return nil, ErrSnapshotMidRun
 	}
 	for _, behavior := range ctx.objectBehaviors {

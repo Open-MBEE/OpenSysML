@@ -221,9 +221,10 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 }
 
 // InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
-// the context to its snapshot, undoing what older objects did and the trace recorded.
+// the context to where it stood, undoing what the older objects the creation
+// reached did and what the trace recorded.
 func (ctx *Context) InstantiateWhole(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
-	before, err := ctx.Snapshot()
+	before, err := ctx.snapshotScoped()
 	if err != nil {
 		return nil, err
 	}
