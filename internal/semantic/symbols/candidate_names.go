@@ -62,18 +62,17 @@ func RegisterNameLookup(over func(*Index) NameLookup) (replaced func(*Index) Nam
 }
 
 // leftToNameLookup returns what name lookup reads fqn as, when the index holds
-// candidates for it and so registers no element under it.
-func (idx *Index) leftToNameLookup(fqn string) []*Symbol {
+// candidates for it: an import it left to name lookup may bring an element there.
+func (idx *Index) leftToNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
 	if idx.registeredOnly || sep < 0 {
-		return nil
+		return nil, false
 	}
 	ns, name := fqn[:sep], fqn[sep+len("::"):]
 	if !slices.Contains(idx.candidates().under[ns], name) {
-		return nil
+		return nil, false
 	}
-	out, _ := idx.readByNameLookup(ns, name)
-	return out
+	return idx.readByNameLookup(ns, name)
 }
 
 // pastFilterByNameLookup returns what name lookup reads fqn as, when an element in
@@ -96,6 +95,26 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 		return nil, false
 	}
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
+}
+
+// belowRecursiveImportByNameLookup returns what name lookup reads fqn as, when its
+// namespace states a recursive import: the index registers nothing such an import
+// brings, which may be the name itself or what hides the element registered under it.
+func (idx *Index) belowRecursiveImportByNameLookup(fqn string) ([]*Symbol, bool) {
+	sep := lastSeparator(fqn)
+	if idx.registeredOnly || sep < 0 {
+		return nil, false
+	}
+	ns := fqn[:sep]
+	recursive := slices.ContainsFunc(idx.fqn.at(ns), func(owner *Symbol) bool {
+		return owner.Scope != nil && slices.ContainsFunc(owner.Scope.Imports(), func(imp *ast.Import) bool {
+			return imp.IsRecursive
+		})
+	})
+	if !recursive {
+		return nil, false
+	}
+	return idx.readByNameLookup(ns, fqn[sep+len("::"):])
 }
 
 // readByNameLookup returns what the registered name lookup reads name as below each

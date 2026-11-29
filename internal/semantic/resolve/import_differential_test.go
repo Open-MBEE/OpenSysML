@@ -255,8 +255,8 @@ func TestWildcardImportDifferential(t *testing.T) {
 			if agrees {
 				continue
 			}
-			// Name lookup reads N's own filtered import as expected and the index alone does
-			// not: it holds nothing a recursive import brings, or reads past the import's filter.
+			// Name lookup reads N's own filtered import as expected and a reader of the index
+			// alone does not: it finds nothing a recursive import brings, or reads past the filter.
 			switch {
 			case member == "H" || !(recursive || direct) || reads[0] != want:
 				wrong[key] = true
@@ -306,11 +306,11 @@ func TestWildcardImportDifferential(t *testing.T) {
 		t.Errorf("a reader of the index alone finds %d names in %d models past the filter of the import bringing them, want %d in %d",
 			pastFilter, len(showing), wantPastFilter, wantShowing)
 	}
-	// Known gap of N's own filtered import, which name lookup reads as expected: the
-	// index holds nothing a recursive import brings. It reads past no import's filter.
-	const wantUnheld, wantLacking, wantPastOwnFilter, wantShowingOwn = 72, 24, 0, 0
+	// N's own filtered import, which name lookup reads as expected: a reader of the index
+	// alone finds what a recursive import brings, and reads past no import's filter.
+	const wantUnheld, wantLacking, wantPastOwnFilter, wantShowingOwn = 0, 0, 0, 0
 	if unheld != wantUnheld || len(lacking) != wantLacking {
-		t.Errorf("the index holds none of %d names in %d models that a recursive filtered import brings, want %d in %d",
+		t.Errorf("a reader of the index alone finds none of %d names in %d models that a recursive filtered import brings, want %d in %d",
 			unheld, len(lacking), wantUnheld, wantLacking)
 	}
 	if pastOwnFilter != wantPastOwnFilter || len(showingOwn) != wantShowingOwn {

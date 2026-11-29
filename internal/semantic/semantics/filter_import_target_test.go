@@ -1,7 +1,6 @@
 package semantics
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -65,7 +64,7 @@ func TestWildcardImportBelowTheOnlyNameAFilteredImportRejects(t *testing.T) {
 // A recursive import of a name a filter leaves to an outer namespace brings that
 // namespace's members whatever import its own namespace states first: the alias a
 // filter's own names read the name through is not kept for the import's target.
-// A reader of the index alone still finds what the wildcard import beside it brings.
+// A reader of the index alone finds what either import brings, as name lookup does.
 func TestRecursiveImportBelowAnAliasAFilterRejects(t *testing.T) {
 	for _, imports := range []string{
 		"public import U::*; public import X::**[@Meta::Mark];",
@@ -89,10 +88,6 @@ func TestRecursiveImportBelowAnAliasAFilterRejects(t *testing.T) {
 			name := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: "P"}, {Text: "K"}, {Text: "N"}, {Text: member}}}
 			if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
 				t.Errorf("%s: P::K::N::%s resolves = %v, want %v", imports, member, ok, want)
-			}
-			// The index holds nothing a recursive import brings, here as anywhere.
-			if member == "AM" && strings.Contains(imports, "**") {
-				continue
 			}
 			if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
 				t.Errorf("%s: a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", imports, held, member, want)
@@ -123,6 +118,39 @@ func TestIndexReaderDoesNotReadPastAFilteredWildcardImport(t *testing.T) {
 	} {
 		if held := len(idx.LookupQualified(fqn)); (held == 1) != want {
 			t.Errorf("a reader of the index alone finds %d elements under %s, want found = %v", held, fqn, want)
+		}
+	}
+}
+
+// A reader of the index alone finds nothing under a name that an import the index
+// registers and one it left to name lookup both bring, each a different element:
+// name lookup hides both, whichever import comes first and however deep the second reads.
+func TestIndexReaderAsksNameLookupForANameAnotherImportAlsoRegisters(t *testing.T) {
+	for _, imports := range []string{
+		"public import A::*; public import X::*;",
+		"public import X::*; public import A::*;",
+		"public import A::*; public import X::**;",
+		"public import X::**; public import A::*;",
+	} {
+		m, root := buildModel(t, `
+			package Meta { metadata def Mark; }
+			package A { part def Radio; part def Only; }
+			package R { #Meta::Mark package X { part def Radio; part def Else; } }
+			package P {
+				package K { private import R::X; filter @Meta::Mark; package N { `+imports+` } }
+			}
+			package S { }
+		`)
+		m.resolver.Index().ExpandWildcardImports()
+		from := sym(t, root, "S").Scope
+		for member, want := range map[string]bool{"Radio": false, "Only": true, "Else": true} {
+			name := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: "P"}, {Text: "K"}, {Text: "N"}, {Text: member}}}
+			if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
+				t.Errorf("%s: P::K::N::%s resolves = %v, want %v", imports, member, ok, want)
+			}
+			if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
+				t.Errorf("%s: a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", imports, held, member, want)
+			}
 		}
 	}
 }

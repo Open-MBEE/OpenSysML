@@ -2460,9 +2460,10 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 // function, and a name only a *private* import surfaced is not reachable at all:
 // it is a member of the namespace, but not a visible one (KerML 8.2.3.3).
 //
-// Where the index registers nothing under the name, a wildcard import whose target
-// it left to name lookup may still bring one there: the answer is then what the
-// registered name lookup reads, which walks the import itself. So it is for a name
+// A wildcard import whose target the index left to name lookup may bring an element
+// under the name too, whether or not the index registers one there: the answer is
+// then what the registered name lookup reads, which walks the import itself and
+// hides a name two imports bring different elements under. So it is for a name
 // registered only through imports past an element filter, which name lookup evaluates.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	syms := idx.LookupQualifiedFrom(fqn, "")
@@ -2470,10 +2471,13 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	if idx.reads != nil {
 		return syms
 	}
-	if len(syms) == 0 {
-		return idx.leftToNameLookup(fqn)
+	if read, ok := idx.leftToNameLookup(fqn); ok {
+		return read
 	}
 	if read, ok := idx.pastFilterByNameLookup(fqn, syms); ok {
+		return read
+	}
+	if read, ok := idx.belowRecursiveImportByNameLookup(fqn); ok {
 		return read
 	}
 	return syms
