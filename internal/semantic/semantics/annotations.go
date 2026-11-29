@@ -1834,6 +1834,15 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 					out = append(out, target)
 				}
 			}
+			// A declared Base::Anything of a chain's first link reaches the chain the same way.
+			if chaining := m.ChainingFeatures(sym); len(chaining) > 0 {
+				first, _ := m.ReflectiveElements(chaining[0], "featuringType")
+				for _, target := range first {
+					if !containsElement(out, target) {
+						out = append(out, target)
+					}
+				}
+			}
 			if len(out) != 0 || sym.Inclusion != nil {
 				return out, true
 			}

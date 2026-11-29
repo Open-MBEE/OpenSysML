@@ -281,7 +281,7 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 // A declared `featured by Base::Anything` stays a featuringType beside another declared type
 // when implied relationships are included, as it is by default.
 func TestIncludedImpliedRelationshipsKeepDeclaredAnythingFeaturing(t *testing.T) {
-	const src = "package P { classifier C; feature f featured by Base::Anything, C; }"
+	const src = "package P { classifier C; feature f featured by Base::Anything, C { feature x; } feature h subsets f.x; }"
 	names := func(included bool) []string {
 		m, root := buildModelWithLibraryNamedKind(t, "anything.kerml", source.KindKerML, src)
 		if included {
@@ -303,4 +303,34 @@ func TestIncludedImpliedRelationshipsKeepDeclaredAnythingFeaturing(t *testing.T)
 	if !slices.Equal(plain, []string{"Anything", "C"}) || !slices.Equal(included, plain) {
 		t.Errorf("featuringType: by default %v, with implied relationships %v", plain, included)
 	}
+	// The chain f.x takes the featuring types of f, its first chaining feature.
+	m, root := buildModelWithLibraryNamedKind(t, "anything.kerml", source.KindKerML, src)
+	m.IncludeImpliedRelationships()
+	chains := 0
+	walkWithHeld(m, root, func(sym *symbols.Symbol) {
+		for _, rel := range m.OwnedRelationships(sym) {
+			for _, target := range elementsOf(m, rel, "target") {
+				if len(m.ChainingFeatures(target)) == 0 {
+					continue
+				}
+				chains++
+				var got []string
+				for _, t := range elementsOf(m, target, "featuringType") {
+					got = append(got, t.Name)
+				}
+				slices.Sort(got)
+				if !slices.Equal(got, plain) {
+					t.Errorf("featuringType of the chain f.x: %v, want %v", got, plain)
+				}
+			}
+		}
+	})
+	if chains == 0 {
+		t.Error("no chain was reached")
+	}
+}
+
+func elementsOf(m *Model, sym *symbols.Symbol, feature string) []*symbols.Symbol {
+	out, _ := m.ReflectiveElements(sym, feature)
+	return out
 }
