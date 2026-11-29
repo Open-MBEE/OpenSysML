@@ -595,14 +595,15 @@ func TestDrawioFoldedUnnamedStepIsImportedBesideAPlacedSwimlane(t *testing.T) {
 	}
 }
 
-// A node placed in a placed subflow that an unplaced flow moved under its header keeps the
-// place the file shows when it, its subflow or the flow is moved there.
-func TestDrawioPlacedSubflowKeepsItsPlacedNodeInTheFile(t *testing.T) {
+// The nodes placed in a placed subflow that an unplaced flow moved under its header keep the
+// place the file shows when one of them, the subflow or the flow is moved there.
+func TestDrawioPlacedSubflowKeepsItsPlacedNodesInTheFile(t *testing.T) {
 	flow, build, weld := cellNamed("PlacedLane::assemble"), cellNamed("PlacedLane::assemble::build"), cellNamed("PlacedLane::assemble::build::weld")
+	cut := cellNamed("PlacedLane::assemble::build::cut")
 	for name, moved := range map[string]func(*view.DrawioFile) *view.DrawioCell{"the node": weld, "the subflow": build, "the flow": flow} {
 		t.Run(name, func(t *testing.T) {
 			edited, imp, re := swimlaneRoundTrip(t, "PlacedLane::subflowView", moved, shifted(t, 40, 30))
-			for _, pick := range []func(*view.DrawioFile) *view.DrawioCell{build, weld} {
+			for _, pick := range []func(*view.DrawioFile) *view.DrawioCell{build, weld, cut} {
 				was, again := pick(edited), pick(re)
 				if was == nil || again == nil {
 					t.Fatalf("in the file %v, re-exported %v, want both (edits %+v)", was, again, imp.Edits)

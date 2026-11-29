@@ -797,11 +797,27 @@ func (m *drawioMatcher) pin(id string) {
 			m.pin(child.ID)
 			continue
 		}
-		m.framed[child.ID] = true
-		edited := m.editedOf(child)
-		sized := !node.Geometry.placed() || node.Geometry.HasSize ||
-			!near(fullBox(edited).Width, fullBox(child).Width) || !near(fullBox(edited).Height, fullBox(child).Height)
-		m.framePlace(edited, child, node, sized)
+		m.pinNode(child, node)
+	}
+}
+
+// pinNode places a node drawn in a pinned frame at the box the file shows, and with it what
+// the model places in it: those Layouts are stated in the frame the pin moved.
+func (m *drawioMatcher) pinNode(base *DrawioCell, node *Node) {
+	m.framed[base.ID] = true
+	edited := m.editedOf(base)
+	sized := !node.Geometry.placed() || node.Geometry.HasSize ||
+		!near(fullBox(edited).Width, fullBox(base).Width) || !near(fullBox(edited).Height, fullBox(base).Height)
+	m.framePlace(edited, base, node, sized)
+	if !node.Geometry.placed() {
+		return
+	}
+	for i := range m.base.Cells {
+		child := &m.base.Cells[i]
+		held := m.nodes[child.ID]
+		if m.frameOf(child) == base.ID && child.Vertex && !child.Relative && held != nil && held.Geometry.placed() && !m.framed[child.ID] {
+			m.pinNode(child, held)
+		}
 	}
 }
 
