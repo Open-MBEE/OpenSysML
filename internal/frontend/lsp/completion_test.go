@@ -670,3 +670,22 @@ func TestCompletionOffersWhatANamedImportOfARecursivelyImportedMemberBrings(t *t
 		t.Errorf("completion offered 'Top', which no import of Both brings")
 	}
 }
+
+// Below a model package of a library package's name, completion offers what a name
+// reads as there: the element the model imports, not the library's member of the name.
+func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
+	src := "package Other { part def Real { attribute mine = 1; } }\n" +
+		"package ScalarValues { public import Other::Real; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	item, ok := items["Real"]
+	if !ok {
+		t.Fatalf("completion missing 'Real'; got %v", labelsOf(items))
+	}
+	if detail := optString(item.Detail); detail != "part def" {
+		t.Errorf("completion offers Real as a %q, want the part def the model imports", detail)
+	}
+	if _, ok := items["Integer"]; !ok {
+		t.Errorf("completion missing 'Integer', which the library declares alone; got %v", labelsOf(items))
+	}
+}

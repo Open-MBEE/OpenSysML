@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
@@ -850,7 +851,11 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
-		members = append(members, resolver.AdmittedChildrenOf(scope, fqn, children)...)
+		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
+			if read := w.readBelow(resolver, scope, fqn, sym, child); !slices.Contains(members, read) {
+				members = append(members, read)
+			}
+		}
 		// Where a filter decides an import's target the index registers no child,
 		// and name lookup tells what each name it may bring is read as.
 		for _, left := range resolver.LeftToLookupIn(scope, sym) {
@@ -862,6 +867,23 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	// A feature `featured by` a type sym conforms to, visible in scope through an
 	// import (StateActivity::isActive), is read as sym's member, so it is offered.
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
+}
+
+// readBelow returns what the name of child, a library's member registered under sym's
+// name, reads as below sym: another element where sym is a workspace namespace of the
+// library's name bringing one under it, else child.
+func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, fqn string, sym, child *symbols.Symbol) *symbols.Symbol {
+	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
+		return child
+	}
+	name := &ast.QualifiedName{Global: true}
+	for part := range strings.SplitSeq(fqn+"::"+symbols.LastSegment(child.Name), "::") {
+		name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+	}
+	if read, ok := resolver.ResolveQualified(scope, name); ok && read != nil {
+		return read
+	}
+	return child
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made
