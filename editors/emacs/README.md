@@ -92,8 +92,11 @@ separately, under its remote name.
 - **Where answers are kept.** In `sysml-project-builds-file`
   (`sysml-project-builds.eld` in your Emacs directory), a file of its own: your Custom
   file is never written. Saving an answer rereads the file and changes that checkout's
-  entry alone, so answers another running Emacs saved stay, and the file is read each
-  time a build is looked for, so an answer given or changed elsewhere holds at once.
+  entry alone, holding a lock file beside it (the same name with `.lock` added) meanwhile,
+  so answers another running Emacs saved stay, also when two save at the same moment. A
+  lock left by an Emacs that died is taken over after three seconds; an answer that
+  cannot be saved holds for the session and is asked again in the next. The file is read
+  each time a build is looked for, so an answer given or changed elsewhere holds at once.
 - **Deciding yourself.** List a root in `sysml-project-builds` (in your init file or
   through Customize) with `t` or `nil`; it stands before any saved answer, and a root
   matches with or without its trailing slash. To be asked again, delete the checkout's
