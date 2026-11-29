@@ -692,3 +692,65 @@ func TestAPIJSONInterchangeLeavesTheDefaultFormOfAnExternalGraphAlone(t *testing
 		}
 	}
 }
+
+// A type the external writer states stands, though no typing of the graph gives it.
+func TestAPIJSONInterchangeKeepsTheStatedTypesOfAnExternalGraph(t *testing.T) {
+	t.Parallel()
+	var source []map[string]json.RawMessage
+	if err := json.Unmarshal(toolkitFixture(t, "p10.toolkit.full.json"), &source); err != nil {
+		t.Fatal(err)
+	}
+	var extra json.RawMessage
+	for _, element := range source {
+		if string(element["@type"]) == `"PartDefinition"` {
+			extra = json.RawMessage(`{"@id":` + string(element["@id"]) + `}`)
+			break
+		}
+	}
+	if extra == nil {
+		t.Fatal("the fixture holds no PartDefinition")
+	}
+	want := map[string][]json.RawMessage{}
+	for _, element := range source {
+		var types []json.RawMessage
+		if string(element["@type"]) != `"AttributeUsage"` || json.Unmarshal(element["type"], &types) != nil || len(types) == 0 {
+			continue
+		}
+		types = append(types, extra)
+		stated, err := json.Marshal(types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		element["type"] = stated
+		want[string(element["@id"])] = types
+	}
+	if len(want) == 0 {
+		t.Fatal("the fixture holds no typed AttributeUsage")
+	}
+	document, err := json.Marshal(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]json.RawMessage
+	if err := json.Unmarshal(written, &elements); err != nil {
+		t.Fatal(err)
+	}
+	for _, element := range elements {
+		stated, ok := want[string(element["@id"])]
+		if !ok {
+			continue
+		}
+		var got []json.RawMessage
+		if err := json.Unmarshal(element["type"], &got); err != nil || len(got) != len(stated) {
+			t.Errorf("AttributeUsage %s: type = %s, want the %d types the export states", element["@id"], element["type"], len(stated))
+		}
+	}
+}

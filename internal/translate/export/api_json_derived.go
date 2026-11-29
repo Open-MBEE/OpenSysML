@@ -265,6 +265,10 @@ func (w *apiJSONElementWriter) derivedOverStated(subject rdf.Term, metaclass, ke
 		if !property.overStated || property.name != key {
 			continue
 		}
+		// An external writer stated the derived value itself, so its statement stands.
+		if apiJSONExternalForm(w.graph, w.scratch) {
+			return nil, false
+		}
 		semanticElement, ok := w.completionElement(subject, metaclass)
 		if !ok {
 			return nil, false
