@@ -72,17 +72,20 @@ func memberDiagnostics(t *testing.T, name, src, code string) []string {
 
 // TestMemberConnectorKeepsItsDefaultFeaturingType: a connector declared `member` has no featuring
 // type by ownership, but the default one its related features share (KerML checkConnectorTypeFeaturing),
-// so it still reaches the features of the type that declares it.
+// so it still reaches the features of the type that declares it, as a connector and as a binding.
 func TestMemberConnectorKeepsItsDefaultFeaturingType(t *testing.T) {
 	src := `package P {
 	classifier T {
 		feature x;
 		feature y;
+		member connector c from x to y;
 		member binding b of x = y;
 	}
 }`
-	if got := memberDiagnostics(t, "<t>.kerml", src, "connector-type-featuring"); len(got) != 0 {
-		t.Errorf("the ends of a member binding between features of its owner must be accessible, got %v", got)
+	for _, code := range []string{"connector-type-featuring", "feature-reference-featuring-types"} {
+		if got := memberDiagnostics(t, "<t>.kerml", src, code); len(got) != 0 {
+			t.Errorf("the ends of a member connector or binding between features of its owner must be accessible, got %s on %v", code, got)
+		}
 	}
 }
 
