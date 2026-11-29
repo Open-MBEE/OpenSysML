@@ -604,6 +604,22 @@ func (e *cyclicBindingError) Error() string {
 
 func (e *cyclicBindingError) Unwrap() error { return ErrCyclicFeatureValue }
 
+// subsetterFirstError is the cycle of a value's derivation reading a subsetter that draws from that
+// value: the derivation gives way to a read of the subsetter (see materializeDerived).
+type subsetterFirstError struct {
+	subsetted     *FeatureValue
+	subsettedIn   *Instance
+	subsettedName string
+	holder        *Instance // of the subsetter
+	subsetter     string
+}
+
+func (e *subsetterFirstError) Error() string {
+	return fmt.Sprintf("subsetted feature %s of %s: %v: %s.%s", e.subsettedName, e.subsetter, ErrCyclicFeatureValue, e.subsettedIn.Type.Name, e.subsettedName)
+}
+
+func (e *subsetterFirstError) Unwrap() error { return ErrCyclicFeatureValue }
+
 // subjectUnboundError reports a check whose subject nothing supplied, naming
 // the subject and how a caller supplies one.
 type subjectUnboundError struct {

@@ -103,11 +103,6 @@ type FeatureValue struct {
 	// reads are the feature values a `=` value listed itself on, to delist from when
 	// derived again; nil until it is derived.
 	reads []*FeatureValue
-	// passedOver are the subsetters that made their own objects while this value was derived,
-	// to redraw once it no longer holds them (see passedOverOutside).
-	passedOver []*FeatureValue
-	// passedOverBy are the subsetted features that passed this subsetter over.
-	passedOverBy []subsetterSlot
 	// changing is set while a write to this value is under way, so a write nested
 	// in it counts as part of it (see beforeWrite).
 	changing bool
@@ -1154,9 +1149,6 @@ func valuesName(vars map[string]Value, objects map[int64]bool) bool {
 // checked against the multiplicity governing its feature the first time it is read.
 func (inst *Instance) materializeFeatureValue(ctx *Context, name string, open *openPopulation) (*FeatureValue, error) {
 	fv := inst.FeatureValues[name]
-	if err := ctx.derivePassedOverBy(fv); err != nil {
-		return nil, err
-	}
 	err := ctx.storedBeforeStarting(func() error {
 		before := ctx.beforeWrite(fv)
 		err := inst.materializeBoundOrIntrinsic(ctx, fv, name, open)
@@ -1402,6 +1394,25 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 		return fv, nil
 	}
 	held, err := inst.holdDerived(ctx, fv, name, func() (Value, error) { return ctx.evalFeatureValueDefault(inst, fv, name) })
+	// A subsetter this value reads draws from it: read first, its draw derives this value, each once.
+	var read []featureValueRef
+	for first := (*subsetterFirstError)(nil); errors.As(err, &first) && first.subsetted == fv; {
+		key := featureValueRef{instance: first.holder.ID, feature: first.subsetter}
+		if ctx.readingSubsettersFirst[key] || slices.Contains(read, key) {
+			break
+		}
+		read = append(read, key)
+		ctx.readingSubsettersFirst[key] = true
+		_, err = first.holder.GetFeatureValue(ctx, first.subsetter)
+		delete(ctx.readingSubsettersFirst, key)
+		if err != nil {
+			return nil, err
+		}
+		if fv.Materialized {
+			return fv, nil
+		}
+		held, err = inst.holdDerived(ctx, fv, name, func() (Value, error) { return ctx.evalFeatureValueDefault(inst, fv, name) })
+	}
 	if err == nil && fv.body == nil {
 		place := bindingPlace(fv.Feature.Symbol, name)
 		place.Via = inst.heldBy()
@@ -1976,33 +1987,13 @@ func restatedFeatureName(usage *ast.Usage) string {
 // evalFeatureValueDefault evaluates a feature value's default-value expression bound to the
 // owning instance. Recursion back through the feature value being computed is reported
 // as ErrCyclicFeatureValue rather than recursing until the step budget runs out.
-func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (val Value, err error) {
+func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, name string) (Value, error) {
 	key := featureValueRef{instance: inst.ID, feature: name}
 	if ctx.derivingFeatureValues[key] {
 		return Value{}, fmt.Errorf("%w: %s.%s", ErrCyclicFeatureValue, inst.Type.Name, name)
 	}
 	ctx.derivingFeatureValues[key] = true
-	// The subsetters passed over before keep their objects while the value still holds them.
-	before := fv.passedOver
-	if before != nil {
-		ctx.noteProbeWrite(fv)
-		fv.passedOver = nil
-	}
-	defer func() {
-		delete(ctx.derivingFeatureValues, key)
-		// A value that read a passed-over subsetter's object yet does not hold it chose by that object.
-		made, outside := ctx.passedOverOutside(fv.passedOver, val)
-		if err == nil {
-			before, _ = ctx.passedOverOutside(before, val)
-			if outside != "" {
-				val, err = Value{}, fmt.Errorf("%w: %s.%s holds no object its subsetter %s made for it", ErrCyclicFeatureValue, inst.Type.Name, name, outside)
-			}
-		}
-		if len(before)+len(made) > 0 || fv.passedOver != nil {
-			ctx.noteProbeWrite(fv)
-			fv.passedOver = append(slices.Clip(before), made...)
-		}
-	}()
+	defer delete(ctx.derivingFeatureValues, key)
 	if fv.body != nil {
 		value, ok, err := ctx.readBodyCell(fv.body.owner, fv.body.name)
 		if err != nil {
@@ -2032,7 +2023,7 @@ func (ctx *Context) evalFeatureValueDefault(inst *Instance, fv *FeatureValue, na
 		}
 		return val, nil
 	}
-	val, err = ec.reading(ctx.model.exprs).evalPayload(fv.Feature.DefaultValueID)
+	val, err := ec.reading(ctx.model.exprs).evalPayload(fv.Feature.DefaultValueID)
 	if err != nil {
 		return Value{}, fmt.Errorf("feature value %s.%s: %w", inst.Type.Name, name, err)
 	}

@@ -1102,6 +1102,11 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if err != nil {
 		return false, err
 	}
+	// The objects fv made for a subsetted feature's value read meanwhile are the ones it draws first.
+	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 {
+		own := ctx.valuesAlsoIn(pool, made)
+		pool = append(own, ctx.valuesNotIn(pool, own)...)
+	}
 	taken := ctx.siblingSubsetterValues(fv, slots)
 	draw, err := ctx.bindingWitnesses(inst, name, composite, pool, pooled, taken)
 	if err != nil {
@@ -1159,10 +1164,9 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
 				continue
 			}
-			// A subsetted feature valued by fv holds the object fv makes; a data fv, which only draws, is a cycle.
+			// A subsetted feature whose value reads fv is derived by fv's own draw; a data fv, which makes no value, is a cycle.
 			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
-				ctx.passOver(slot, fv)
-				continue
+				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
 				return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)
@@ -1192,65 +1196,6 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
-}
-
-// passOver lists fv, a subsetter that made its own object while the subsetted feature slot names was derived, on it.
-func (ctx *Context) passOver(slot subsetterSlot, fv *FeatureValue) {
-	sub := slot.holder.FeatureValues[slot.name]
-	if !slices.Contains(sub.passedOver, fv) {
-		ctx.noteProbeWrite(sub)
-		sub.passedOver = append(slices.Clip(sub.passedOver), fv)
-	}
-	if !slices.Contains(fv.passedOverBy, slot) {
-		ctx.noteProbeWrite(fv)
-		fv.passedOverBy = append(slices.Clip(fv.passedOverBy), slot)
-	}
-}
-
-// derivePassedOverBy derives again each unmaterialized value that passed the materialized fv over,
-// which unmaterializes fv where that value no longer holds its object.
-func (ctx *Context) derivePassedOverBy(fv *FeatureValue) error {
-	if !fv.Materialized || fv.Written || fv.BindingDerived {
-		return nil
-	}
-	for _, slot := range fv.passedOverBy {
-		sub := slot.holder.FeatureValues[slot.name]
-		if sub.Materialized || !slices.Contains(sub.passedOver, fv) || ctx.derivingFeatureValues[featureValueRef{instance: slot.holder.ID, feature: slot.name}] {
-			continue
-		}
-		if _, err := slot.holder.GetFeatureValue(ctx, slot.name); err != nil {
-			return fmt.Errorf("subsetted feature %s of %s: %w", slot.name, fv.Feature.Name, err)
-		}
-	}
-	return nil
-}
-
-// passedOverOutside unmaterializes each subsetter of passedOver whose object val does not hold, naming
-// the first, and returns those still holding theirs; a subsetter assigned or bound since is only dropped.
-func (ctx *Context) passedOverOutside(passedOver []*FeatureValue, val Value) (kept []*FeatureValue, outside string) {
-	if len(passedOver) == 0 {
-		return nil, ""
-	}
-	held, err := ctx.HeldElements(val)
-	for _, fv := range passedOver {
-		if !fv.Materialized || fv.Written || fv.BindingDerived {
-			continue
-		}
-		own := fv.HeldValue()
-		if made := elementsOf(own); err == nil && len(ctx.valuesAlsoIn(made, held)) == len(made) {
-			kept = append(kept, fv)
-			continue
-		}
-		if outside == "" {
-			outside = fv.Feature.Name
-		}
-		ctx.noteProbeWrite(fv)
-		ctx.noteFeatureWrite(fv)
-		fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
-		ctx.releaseStandIns(own)
-		ctx.invalidateDependents(fv)
-	}
-	return kept, outside
 }
 
 // poolAdmits reports whether fv may hold v drawn from what it subsets: an object its types classify,
@@ -1328,6 +1273,22 @@ func (ctx *Context) valuesAlsoIn(pool, els []Value) []Value {
 		}
 		in[key]--
 		return false
+	})
+}
+
+// valuesNotIn keeps, in order, the values of pool beyond the occurrences els holds.
+func (ctx *Context) valuesNotIn(pool, els []Value) []Value {
+	in := make(map[valueKey]int, len(els))
+	for _, v := range els {
+		in[ctx.valueKey(v)]++
+	}
+	return slices.DeleteFunc(slices.Clone(pool), func(v Value) bool {
+		key := ctx.valueKey(v)
+		if in[key] == 0 {
+			return false
+		}
+		in[key]--
+		return true
 	})
 }
 

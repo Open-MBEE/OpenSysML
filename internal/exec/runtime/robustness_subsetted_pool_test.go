@@ -18,10 +18,10 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("false and 0 are two values to draw", testSubsettedFalseAndZero)
 	t.Run("a value is drawn no more times than each subsetted feature holds it", testSubsettedOccurrencesOfEach)
 	t.Run("a subsetted feature valued by its subsetter reads in either order", testSubsettedValuedBySubsetter)
-	t.Run("a value that reads its subsetter to pick another object is a cycle", testSubsettedValuePicksAnother)
+	t.Run("a value that reads its subsetter to pick another object holds it in either order", testSubsettedValuePicksAnother)
 	t.Run("a data subsetter valuing what it subsets is a cycle", testSubsettedValueCycle)
-	t.Run("a subsetter passed over by the value naming it draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
-	t.Run("a subsetter named by a value keeps its object when another object of that value is rewritten", testSubsettedValuedBySubsetterKeepsObject)
+	t.Run("a subsetter named by a value draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
+	t.Run("a subsetter named by a value stays among its values when another of them is rewritten", testSubsettedValuedBySubsetterMemberRewritten)
 	t.Run("a subsetter draws again once the value naming it turns to a branch that does not", testSubsettedValueTurnsFromSubsetter)
 }
 
@@ -268,19 +268,33 @@ func testSubsettedValueCycle(t *testing.T) {
 	}
 }
 
-// testSubsettedValuePicksAnother reads a feature whose value tests its subsetter and names
-// another object: read first, it is still a cycle rather than an answer read order decides.
+// testSubsettedValuePicksAnother reads a feature whose value tests its subsetter and names another
+// object: in either order the feature holds that object and the subsetter draws it.
 func testSubsettedValuePicksAnother(t *testing.T) {
-	idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-picks-another>", parseAndBuild(t, subsettedValuedBySubsetter))
-	inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
-	if err != nil {
-		t.Fatalf("instantiate: %v", err)
-	}
-	if _, err := inst.GetFeatureValue(ctx, "chosen"); !errors.Is(err, ErrCyclicFeatureValue) {
-		t.Fatalf("chosen: err = %v, want ErrCyclicFeatureValue", err)
-	}
-	if fv := inst.FeatureValues["sel"]; fv.Materialized {
-		t.Errorf("sel = %s after the cycle, want it unmaterialized rather than holding an object chosen lacks", FormatValue(fv.HeldValue()))
+	for _, order := range [][2]string{{"chosen", "sel"}, {"sel", "chosen"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-picks-another>", parseAndBuild(t, subsettedValuedBySubsetter))
+			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			object := func(name string) Value {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+				return fv.HeldValue()
+			}
+			object(order[0])
+			object(order[1])
+			y := object("y")
+			if got := object("sel"); !ctx.equalValues(got, y) {
+				t.Errorf("sel = %s, want y, the one object chosen holds", FormatValue(got))
+			}
+			if got := elementsOf(object("chosen")); len(got) != 1 || !ctx.equalValues(got[0], y) {
+				t.Errorf("chosen = %v, want y alone", got)
+			}
+		})
 	}
 }
 
@@ -314,12 +328,12 @@ func testSubsettedValuedBySubsetterRewritten(t *testing.T) {
 	}
 }
 
-// testSubsettedValuedBySubsetterKeepsObject rewrites x, which members' value names beside the
-// subsetter: the subsetter keeps the object it made, and members holds the new x and that object.
-func testSubsettedValuedBySubsetterKeepsObject(t *testing.T) {
+// testSubsettedValuedBySubsetterMemberRewritten rewrites x, which members' value names beside the
+// subsetter: in either read order members then holds the new x and the object the subsetter holds.
+func testSubsettedValuedBySubsetterMemberRewritten(t *testing.T) {
 	for _, order := range [][2]string{{"members", "extra"}, {"extra", "members"}} {
 		t.Run(order[0]+" first", func(t *testing.T) {
-			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-valued-by-subsetter-keeps-object>", parseAndBuild(t, subsettedValuedBySubsetter))
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-valued-by-subsetter-member-rewritten>", parseAndBuild(t, subsettedValuedBySubsetter))
 			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
 			if err != nil {
 				t.Fatalf("instantiate: %v", err)
@@ -333,16 +347,18 @@ func testSubsettedValuedBySubsetterKeepsObject(t *testing.T) {
 			}
 			object(order[0])
 			object(order[1])
-			extra, y := object("extra"), object("y")
+			y := object("y")
 			if err := inst.SetFeatureValue(ctx, "x", y); err != nil {
 				t.Fatalf("write x: %v", err)
 			}
-			if got := object("extra"); !ctx.equalValues(got, extra) {
-				t.Errorf("extra = %s after x := y, want %s, the object it held", FormatValue(got), FormatValue(extra))
+			object(order[0])
+			extra := object("extra")
+			if ctx.equalValues(extra, y) {
+				t.Errorf("extra = %s after x := y, want an object of its own, not y", FormatValue(extra))
 			}
 			members := elementsOf(object("members"))
 			if len(members) != 2 || !ctx.equalValues(members[0], y) || !ctx.equalValues(members[1], extra) {
-				t.Errorf("members = %v after x := y, want y and the object extra held", members)
+				t.Errorf("members = %v after x := y, want y and the object extra holds, %s", members, FormatValue(extra))
 			}
 		})
 	}
