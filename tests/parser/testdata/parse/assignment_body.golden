@@ -21,4 +21,6 @@
               (AssignmentActionNode body=true
                 (Usage kind="action" name="settle" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))
           (AssignmentActionNode body=true)
-          (*ast.AssignmentActionNode))))))
+          (*ast.AssignmentActionNode)
+          (AssignmentActionNode body=true)
+          (AssignmentActionNode body=true))))))

@@ -16,5 +16,8 @@ package AssignmentBodies {
 		}
 		assign tank.level := 3 { }
 		assign tank.level := 4;
+		// The value is an expression, a feature chain included; the body follows it.
+		assign tank.level := tank.level { }
+		assign tank.level := tank.level + 1 { }
 	}
 }

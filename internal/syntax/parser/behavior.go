@@ -1182,7 +1182,7 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	p.advance() // consume ':='
 
 	// Parse value expression
-	value := p.parseNodeArgument()
+	value := p.ParseExpression()
 
 	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
 	var members []ast.Node
