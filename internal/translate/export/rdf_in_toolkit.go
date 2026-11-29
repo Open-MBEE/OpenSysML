@@ -3,6 +3,7 @@ package export
 import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1466,6 +1467,7 @@ type defaultDropper struct {
 	membershipSubjects map[string]bool
 	backed             map[string]map[string]bool
 	featured           map[string]map[string]bool
+	chainIndex         map[string][]rdf.Term
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1491,6 +1493,7 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		membershipSubjects: membershipSubjectsIn(graph, meta),
 		backed:             backed,
 		featured:           featured,
+		chainIndex:         chainIndex,
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1615,9 +1618,9 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object rdf.Term) bool {
 	switch local {
 	case "featuringType":
-		// Only a TypeFeaturing states a featuring type, as its own end or for its owner: a
-		// connector's is derived, as is an owning type the feature also references or subsets.
-		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] && d.impliedIncluded(subject)
+		// A featuring type no TypeFeaturing declares is a statement unless the graph derives it.
+		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] &&
+			d.impliedIncluded(subject) && d.derivesFeaturingType(subject, object)
 	case "type", "specializes", "subsets", "redefines", "references":
 		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
@@ -1655,6 +1658,22 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		}
 	}
 	return object, !d.dropsLiteral(triple.Subject, local, object)
+}
+
+// derivesFeaturingType reports a featuring type the feature has without stating it (KerML
+// 8.3.3.3.4): its owning type, or one its owner or its first chaining feature is featured by.
+func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
+	graph := d.graph
+	owners := graph.Objects(subject, rdf.SysML+pOwner)
+	if slices.Contains(owners, object) || slices.Contains(graph.Objects(subject, rdf.SysML+pOwningType), object) {
+		return true
+	}
+	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
+		owners = append(owners, links[0])
+	}
+	return slices.ContainsFunc(owners, func(source rdf.Term) bool {
+		return slices.Contains(graph.Objects(source, rdf.SysML+"featuringType"), object)
+	})
 }
 
 // statedFeaturingTypes is a featuringType list less the derived members its typed triples are

@@ -183,8 +183,8 @@ func statedFeaturingTypes(t *testing.T, document []byte) []string {
 	return ids
 }
 
-// A featuringType list that mixes a declared featuring with the derived owning type reads back
-// as the declared one alone: the list restated beside it is dropped with the derived member.
+// A stated featuringType list reads back member by member: the owning type the graph derives is
+// dropped, a declared featuring stays, and a type nothing derives stays as a `featured by` too.
 func TestAPIJSONReadsADeclaredFeaturingBesideADerivedOne(t *testing.T) {
 	t.Parallel()
 	declared := []string{satisfyEngineDefinition}
@@ -195,7 +195,10 @@ func TestAPIJSONReadsADeclaredFeaturingBesideADerivedOne(t *testing.T) {
 	}{
 		"derived by the interchange form": {engineFeaturing(t, declared), true, "part engine : Engine featured by Engine;"},
 		"stated beside the declared one":  {engineFeaturing(t, declared, satisfyVehicleDefinition, satisfyEngineDefinition), false, "part engine : Engine featured by Engine;"},
-		"stated with none declared":       {engineFeaturing(t, nil, satisfyVehicleDefinition, satisfyEngineDefinition), false, "part engine : Engine;"},
+		"stated with none declared":       {engineFeaturing(t, nil, satisfyVehicleDefinition, satisfyEngineDefinition), false, "part engine : Engine featured by Engine;"},
+		"owning type alone":               {engineFeaturing(t, nil, satisfyVehicleDefinition), false, "part engine : Engine;"},
+		"owning type and an underived":    {engineFeaturing(t, nil, satisfyVehicleDefinition, satisfyMissionRequirement), false, "part engine : Engine featured by MissionRequirement;"},
+		"an underived type alone":         {engineFeaturing(t, nil, satisfyMissionRequirement), false, "part engine : Engine featured by MissionRequirement;"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -258,5 +261,23 @@ func TestAPIJSONReadsDeclaredFeaturingsInTheOrderTheirListStates(t *testing.T) {
 	}
 	if want := "part engine : Engine featured by Engine, MissionRequirement;"; !strings.Contains(string(out), want) {
 		t.Errorf("the notation read back does not state %q:\n%s", want, out)
+	}
+}
+
+// A stated featuring type the feature's declared TypeFeaturings do not carry is refused by name,
+// never dropped: the featurings the document materializes deny it.
+func TestAPIJSONRefusesAFeaturingTypeItsTypeFeaturingsDeny(t *testing.T) {
+	t.Parallel()
+	document := engineFeaturing(t, []string{satisfyVehicleDefinition}, satisfyVehicleDefinition, satisfyMissionRequirement)
+	graph, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := export.ToSysMLWarn(graph, nil)
+	if err == nil {
+		t.Fatalf("the document reads back, want a refusal naming the undeclared featuring type:\n%s", out)
+	}
+	if !strings.Contains(err.Error(), satisfyMissionRequirement) {
+		t.Errorf("the refusal does not name the undeclared featuring type %s: %v", satisfyMissionRequirement, err)
 	}
 }
