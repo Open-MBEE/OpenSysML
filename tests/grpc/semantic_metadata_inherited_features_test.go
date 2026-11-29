@@ -2,6 +2,7 @@ package grpc_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -187,4 +188,56 @@ func TestGRPCElementPropertiesEndOnSemanticMetadataAnnotatingItself(t *testing.T
 			t.Errorf("%s symbol members = %v, want %v", tc.id, got, want)
 		}
 	}
+}
+
+// A chain of semantic metadata definitions, each annotated by the one before, is derived
+// once a definition: the forty here would not end if every path to one derived it again.
+func TestGRPCElementPropertiesDeriveASemanticMetadataChainOnce(t *testing.T) {
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: semanticMetadataChainModel(40)}, Language: "sysml",
+	})
+	if err != nil || parsed.GetError() != "" {
+		t.Fatalf("ParseFile: %v %s", err, parsed.GetError())
+	}
+	for id, want := range map[string][]string{
+		"Chain::Annotated": nil, "Chain::M39": nil, "Chain::ByFirst": {"Chain::Base::child"},
+	} {
+		var got, members []string
+		for _, inherited := range elementPropertyIDs(t, srv, parsed.ModelHash, id, "inheritedFeature") {
+			if strings.HasPrefix(inherited, "Chain::") {
+				got = append(got, inherited)
+			}
+		}
+		for _, member := range memberIDs(t, srv, parsed.ModelHash, id) {
+			if strings.HasPrefix(member, "Chain::") && !strings.Contains(member, "@") {
+				members = append(members, member)
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s.inheritedFeature = %v of the model's features, want %v", id, got, want)
+		}
+		if !slices.Equal(members, want) {
+			t.Errorf("%s symbol members = %v, want %v", id, members, want)
+		}
+	}
+}
+
+// semanticMetadataChainModel is M0 binding baseType and length-1 further semantic
+// metadata definitions, each annotated by the one before it.
+func semanticMetadataChainModel(length int) string {
+	var model strings.Builder
+	model.WriteString(`package Chain {
+	private import Metaobjects::SemanticMetadata;
+	part def Base { part child; }
+	metadata def M0 :> SemanticMetadata { :>> baseType = Base meta SysML::Systems::PartDefinition; }
+`)
+	for link := 1; link < length; link++ {
+		fmt.Fprintf(&model, "\t#M%d metadata def M%d :> SemanticMetadata;\n", link-1, link)
+	}
+	fmt.Fprintf(&model, "\tpart def Annotated { @M%d; }\n\tpart def ByFirst { @M0; }\n}", length-1)
+	return model.String()
 }

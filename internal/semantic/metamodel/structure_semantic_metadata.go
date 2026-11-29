@@ -7,16 +7,28 @@ const (
 	semanticBaseTypeFQN = semanticMetadataFQN + "::baseType"
 )
 
+// semanticMetadataWalk is one derivation of implied bases: the depth of each type being
+// answered, and the shallowest of them a nested question came back to.
+type semanticMetadataWalk struct {
+	active map[ElementKey]int
+	cut    int
+}
+
+// noSemanticMetadataCut is the cut of a walk that came back to no type being answered.
+const noSemanticMetadataCut = int(^uint(0) >> 1)
+
 // structureSemanticMetadataBases lists what the semantic metadata a type owns makes it
 // specialize with no relationship stated (SysML v2 7.27.3).
 func (e *Evaluator) structureSemanticMetadataBases(element Element) ([]Element, bool) {
-	return e.structureSemanticMetadataBasesWithin(element, map[ElementKey]bool{})
+	return e.structureSemanticMetadataBasesWithin(element, &semanticMetadataWalk{
+		active: map[ElementKey]int{}, cut: noSemanticMetadataCut,
+	})
 }
 
-// structureSemanticMetadataBasesWithin is structureSemanticMetadataBases while the types
-// in active are being answered: one of them implies nothing more, which ends a metadata
-// type annotated by what specializes it.
-func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, active map[ElementKey]bool) ([]Element, bool) {
+// structureSemanticMetadataBasesWithin answers while the types active in walk are being
+// answered: one of them implies nothing more. An answer that came back to no type above
+// its own is kept, so a chain of metadata types is derived once a type, not once a path.
+func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, walk *semanticMetadataWalk) ([]Element, bool) {
 	if element.IsMembership || e.resolver == nil || e.resolver.Index() == nil ||
 		!e.structureKnows(element) || e.structureLibrarySymbol(element) != nil {
 		return nil, true
@@ -28,6 +40,35 @@ func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, active
 	if !ok || len(metadata) == 0 {
 		return nil, ok
 	}
+	self := e.structureFeatureKey(element)
+	if depth, answering := walk.active[self]; answering {
+		walk.cut = min(walk.cut, depth)
+		return nil, true
+	}
+	e.mu.Lock()
+	entry, done := e.structureSemanticBases[self]
+	e.mu.Unlock()
+	if done {
+		return entry.elements, entry.ok
+	}
+	depth, outer := len(walk.active), walk.cut
+	walk.active[self], walk.cut = depth, noSemanticMetadataCut
+	bases, ok := e.computeStructureSemanticMetadataBases(element, self, metadata, walk)
+	delete(walk.active, self)
+	if walk.cut >= depth {
+		e.mu.Lock()
+		e.structureSemanticBases[self] = structureElementsCacheEntry{elements: bases, ok: ok}
+		e.mu.Unlock()
+		walk.cut = outer
+	} else {
+		walk.cut = min(walk.cut, outer)
+	}
+	return bases, ok
+}
+
+func (e *Evaluator) computeStructureSemanticMetadataBases(
+	element Element, self ElementKey, metadata []Element, walk *semanticMetadataWalk,
+) ([]Element, bool) {
 	semantic := e.resolver.Index().LookupQualified(semanticMetadataFQN)
 	baseType := e.resolver.Index().LookupQualified(semanticBaseTypeFQN)
 	if len(semantic) == 0 || len(baseType) == 0 {
@@ -39,12 +80,6 @@ func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, active
 		return nil, false
 	}
 	semanticKey, baseTypeKey := ElementOf(semantic[0]).Key(), ElementOf(baseType[0]).Key()
-	self := e.structureFeatureKey(element)
-	if active[self] {
-		return nil, true
-	}
-	active[self] = true
-	defer delete(active, self)
 	var bases []Element
 	for _, annotation := range metadata {
 		types, handled, ok := e.structureFeatureTypes(annotation)
@@ -56,7 +91,7 @@ func (e *Evaluator) structureSemanticMetadataBasesWithin(element Element, active
 			if typ.Kind != ElementValue {
 				return nil, false
 			}
-			base, bound, ok := e.structureSemanticBaseType(typ.Element, element, semanticKey, baseTypeKey, active)
+			base, bound, ok := e.structureSemanticBaseType(typ.Element, element, semanticKey, baseTypeKey, walk)
 			if !ok {
 				return nil, false
 			}
@@ -120,9 +155,9 @@ type baseTypeBinder struct {
 // structureSemanticBaseType is the type the metadata type def binds baseType to for
 // annotated, and whether it is semantic metadata that binds one.
 func (e *Evaluator) structureSemanticBaseType(
-	def, annotated Element, semantic, baseType ElementKey, active map[ElementKey]bool,
+	def, annotated Element, semantic, baseType ElementKey, walk *semanticMetadataWalk,
 ) (Element, bool, bool) {
-	supertypes := func(typ Element) ([]Element, bool) { return e.structureMetadataSupertypes(typ, active) }
+	supertypes := func(typ Element) ([]Element, bool) { return e.structureMetadataSupertypes(typ, walk) }
 	conforms, ok := e.structureConformsThrough(def, semantic, map[ElementKey]bool{}, supertypes)
 	if !ok || !conforms {
 		return Element{}, false, ok
@@ -156,12 +191,12 @@ func (e *Evaluator) structureSemanticBaseType(
 // structureMetadataSupertypes lists what a metadata type in the structure specializes by
 // clause and through its own semantic metadata. It is read apart from the type's general
 // types, which are being derived when an annotation of the type leads back to it.
-func (e *Evaluator) structureMetadataSupertypes(typ Element, active map[ElementKey]bool) ([]Element, bool) {
+func (e *Evaluator) structureMetadataSupertypes(typ Element, walk *semanticMetadataWalk) ([]Element, bool) {
 	stated, ok := e.structureSpecializedGeneralTypes(typ)
 	if !ok {
 		return nil, false
 	}
-	implied, ok := e.structureSemanticMetadataBasesWithin(typ, active)
+	implied, ok := e.structureSemanticMetadataBasesWithin(typ, walk)
 	if !ok {
 		return nil, false
 	}

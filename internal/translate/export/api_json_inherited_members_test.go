@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -292,6 +293,33 @@ func TestAPIJSONSemanticMetadataAnnotatingItselfEnds(t *testing.T) {
 	} {
 		if got := own(id); !slices.Equal(got, want) {
 			t.Errorf("%s inherits %v of the model's features, want %v", id, got, want)
+		}
+	}
+}
+
+// A chain of semantic metadata definitions, each annotated by the one before, is derived
+// once a definition: the forty here would not end if every path to one derived it again.
+func TestAPIJSONSemanticMetadataChainIsDerivedOnce(t *testing.T) {
+	var model strings.Builder
+	model.WriteString(`package Chain {
+		private import Metaobjects::SemanticMetadata;
+		part def Base { part child; }
+		metadata def M0 :> SemanticMetadata { :>> baseType = Base meta SysML::Systems::PartDefinition; }
+`)
+	for link := 1; link < 40; link++ {
+		fmt.Fprintf(&model, "\t\t#M%d metadata def M%d :> SemanticMetadata;\n", link-1, link)
+	}
+	model.WriteString("\t\tpart def Annotated { @M39; }\n\t\tpart def ByFirst { @M0; }\n\t}")
+	graph := duplicateGraph(t, model.String(), IDQualifiedName)
+	rdf.WriteTurtle(graph)
+	document, err := WriteAPIJSONWithOptions(graph, APIJSONOptions{InheritedMembers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for id, want := range map[string]bool{"Chain__Annotated": false, "Chain__M39": false, "Chain__ByFirst": true} {
+		if got := slices.Contains(referenceIDs(t, elements[id], "inheritedFeature"), "Chain__Base__child"); got != want {
+			t.Errorf("%s inherits Base's child: %t, want %t", id, got, want)
 		}
 	}
 }
