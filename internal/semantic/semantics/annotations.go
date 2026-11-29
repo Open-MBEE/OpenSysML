@@ -1821,29 +1821,8 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		var out []*symbols.Symbol
 		if m.includesImplied {
-			// With the implied TypeFeaturings included, the derivation they come from answers,
-			// a chain's first link included; a feature it says nothing of answers as by default.
-			// The derivation holds a declared Base::Anything as no type, so the declared ones come first.
-			for _, declared := range m.FeaturingTypes(sym) {
-				if m.reflectiveMetaclassConforms(declared, "Type") && !containsElement(out, declared) {
-					out = append(out, declared)
-				}
-			}
-			for _, featuring := range m.DerivedFeaturingTypes(sym) {
-				if target := m.featuringElement(featuring); target != nil && !containsElement(out, target) {
-					out = append(out, target)
-				}
-			}
-			// A declared Base::Anything of a chain's first link reaches the chain the same way.
-			if chaining := m.ChainingFeatures(sym); len(chaining) > 0 {
-				first, _ := m.ReflectiveElements(chaining[0], "featuringType")
-				for _, target := range first {
-					if !containsElement(out, target) {
-						out = append(out, target)
-					}
-				}
-			}
-			if len(out) != 0 || sym.Inclusion != nil {
+			// A feature the derivation says nothing of answers as by default.
+			if out = m.includedFeaturingTypes(sym); len(out) != 0 || sym.Inclusion != nil {
 				return out, true
 			}
 		}
@@ -3308,6 +3287,35 @@ func reflectiveMessageFlowUsage(sym *symbols.Symbol) bool {
 	}
 	kind, ok := sym.UsageKind()
 	return ok && kind == ast.UsageFlow && sym.Keyword() == "message"
+}
+
+// includedFeaturingTypes are sym's featuring types with the implied TypeFeaturings included: its declared ones,
+// then those DerivedFeaturingTypes derives, a chain's first chaining feature's in their own order.
+func (m *Model) includedFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	add := func(target *symbols.Symbol) {
+		if target != nil && !containsElement(out, target) {
+			out = append(out, target)
+		}
+	}
+	// The derivation holds a declared Base::Anything as no type, so the declared ones are read here.
+	for _, declared := range m.FeaturingTypes(sym) {
+		if m.reflectiveMetaclassConforms(declared, "Type") {
+			add(declared)
+		}
+	}
+	for _, featuring := range m.ImpliedTypeFeaturings(sym) {
+		add(m.featuringElement(featuring))
+	}
+	if chaining := m.ChainingFeatures(sym); len(chaining) > 0 {
+		for _, target := range m.includedFeaturingTypes(chaining[0]) {
+			add(target)
+		}
+	}
+	for _, featuring := range m.DerivedFeaturingTypes(sym) {
+		add(m.featuringElement(featuring))
+	}
+	return out
 }
 
 // variantFeaturingTypes are the featuringTypes a feature takes from its owner:

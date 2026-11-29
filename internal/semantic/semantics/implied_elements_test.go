@@ -318,7 +318,6 @@ func TestIncludedImpliedRelationshipsKeepDeclaredAnythingFeaturing(t *testing.T)
 				for _, t := range elementsOf(m, target, "featuringType") {
 					got = append(got, t.Name)
 				}
-				slices.Sort(got)
 				if !slices.Equal(got, plain) {
 					t.Errorf("featuringType of the chain f.x: %v, want %v", got, plain)
 				}
@@ -327,6 +326,29 @@ func TestIncludedImpliedRelationshipsKeepDeclaredAnythingFeaturing(t *testing.T)
 	})
 	if chains == 0 {
 		t.Error("no chain was reached")
+	}
+
+	// A value expression at package level has no featuring type, so a chain through it takes
+	// none from it: not the feature with the value, which only owns the expression.
+	m, root = buildModelWithLibraryNamedKind(t, "value.kerml", source.KindKerML, "package P { feature v = 1 + 2; }")
+	m.IncludeImpliedRelationships()
+	chains = 0
+	walkWithHeld(m, root, func(sym *symbols.Symbol) {
+		if m.impliedChainingFeatures(sym) == nil {
+			return
+		}
+		chains++
+		var derived []*symbols.Symbol
+		for _, featuring := range m.DerivedFeaturingTypes(sym) {
+			derived = append(derived, m.featuringElement(featuring))
+		}
+		featuring := elementsOf(m, sym, "featuringType")
+		if !slices.Equal(featuring, derived) || slices.ContainsFunc(featuring, func(t *symbols.Symbol) bool { return t.Name == "v" }) {
+			t.Errorf("the featuring types of a binding chain of v are not the %d derived for it", len(derived))
+		}
+	})
+	if chains == 0 {
+		t.Error("no binding chain was reached")
 	}
 }
 
