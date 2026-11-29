@@ -248,20 +248,39 @@ type TraceRecorder struct {
 }
 
 // traceHold is where a recorder stood when a creation began, with the records
-// kept then that the limit has discarded since, oldest first.
+// the limit has discarded since that a failure keeps, oldest first.
 type traceHold struct {
 	at, printed, dropped int
 	horizon              float64
 	evicted              []TraceRecord
+	// older accepts an object the creation did not make, whose records a failure keeps.
+	older func(*Instance) bool
+	// lost and lostAt count and date the evicted records over the limit, gone either way.
+	lost   int
+	lostAt float64
+}
+
+// evict sets aside the records the limit discards that a failure keeps: those
+// made before the creation, and those of an object older than it.
+func (h *traceHold) evict(records []TraceRecord, first, limit int) {
+	for i, r := range records {
+		if first+i < h.at || r.Origin.Object == nil || h.older(r.Origin.Object) {
+			h.evicted = append(h.evicted, r)
+		}
+	}
+	if over := len(h.evicted) - limit; over > 0 {
+		h.lost, h.lostAt = h.lost+over, h.evicted[over-1].Origin.At
+		h.evicted = append(h.evicted[:0], h.evicted[over:]...)
+	}
 }
 
 // beginHold opens a creation whose records withdraw can take back, nil for a
 // recorder that prints its trace (a trace shows what ran) or one already holding.
-func (tr *TraceRecorder) beginHold() *traceHold {
+func (tr *TraceRecorder) beginHold(older func(*Instance) bool) *traceHold {
 	if !tr.enabled || !tr.queryOnly || tr.hold != nil {
 		return nil
 	}
-	tr.hold = &traceHold{at: tr.mark(), printed: tr.printed, dropped: tr.dropped, horizon: tr.horizon}
+	tr.hold = &traceHold{at: tr.mark(), printed: tr.printed, dropped: tr.dropped, horizon: tr.horizon, older: older}
 	return tr.hold
 }
 
@@ -286,7 +305,10 @@ func (tr *TraceRecorder) withdraw(hold *traceHold, gone func(*Instance) bool) {
 			records = append(records, r)
 		}
 	}
-	tr.records, tr.printed, tr.dropped, tr.horizon = records, hold.printed, hold.dropped, hold.horizon
+	tr.records, tr.printed, tr.dropped, tr.horizon = records, hold.printed, hold.dropped+hold.lost, hold.horizon
+	if hold.lost > 0 {
+		tr.horizon = hold.lostAt
+	}
 	tr.trim()
 }
 
@@ -334,8 +356,8 @@ func (tr *TraceRecorder) trim() {
 		return
 	}
 	n := len(tr.records) - tr.limit
-	if tr.hold != nil && tr.dropped < tr.hold.at {
-		tr.hold.evicted = append(tr.hold.evicted, tr.records[:min(n, tr.hold.at-tr.dropped)]...)
+	if tr.hold != nil {
+		tr.hold.evict(tr.records[:n], tr.dropped, tr.limit)
 	}
 	tr.dropped += n
 	tr.horizon = tr.records[n-1].Origin.At

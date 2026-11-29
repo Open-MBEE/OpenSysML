@@ -240,7 +240,8 @@ func (ctx *Context) holdTrace() *traceHold {
 	if ctx.trace == nil {
 		return nil
 	}
-	return ctx.trace.beginHold()
+	first := ctx.ids.next
+	return ctx.trace.beginHold(func(obj *Instance) bool { return obj.ID < first })
 }
 
 // instantiateRead is InstantiateRead but for the event history, which keeps the

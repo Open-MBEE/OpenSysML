@@ -27,7 +27,8 @@ func TestTraceRecorderWithdrawsAFailedCreation(t *testing.T) {
 		enter(tr, old, float64(i), state)
 	}
 	before := history(tr)
-	hold := tr.beginHold()
+	older := func(obj *Instance) bool { return obj != abandoned }
+	hold := tr.beginHold(older)
 	for _, state := range []string{"e", "f", "g", "h", "i"} {
 		enter(tr, abandoned, 9, state)
 	}
@@ -36,7 +37,7 @@ func TestTraceRecorderWithdrawsAFailedCreation(t *testing.T) {
 		t.Errorf("after a withdrawn creation: %s, want %s", got, before)
 	}
 
-	hold = tr.beginHold()
+	hold = tr.beginHold(older)
 	enter(tr, abandoned, 9, "e")
 	enter(tr, survivor, 9, "s")
 	enter(tr, abandoned, 9, "f")
@@ -45,16 +46,29 @@ func TestTraceRecorderWithdrawsAFailedCreation(t *testing.T) {
 		t.Errorf("after a withdrawn creation a survivor answered: %s, want %s", got, want)
 	}
 
-	hold = tr.beginHold()
-	enter(tr, abandoned, 9, "e")
+	// A survivor's records the abandoned ones pushed out are kept, and counted when over the limit.
+	hold = tr.beginHold(older)
+	for _, state := range []string{"t", "u"} {
+		enter(tr, survivor, 10, state)
+	}
+	for _, state := range []string{"e", "f", "g", "h"} {
+		enter(tr, abandoned, 11, state)
+	}
+	tr.withdraw(hold, gone)
+	if got, want := history(tr), "dropped 4 up to 3: #2 s #2 t #2 u"; got != want {
+		t.Errorf("after a withdrawn creation that pushed a survivor's records out: %s, want %s", got, want)
+	}
+
+	hold = tr.beginHold(older)
+	enter(tr, abandoned, 12, "e")
 	tr.endHold(hold)
-	if got, want := history(tr), "dropped 3 up to 2: #1 d #2 s #3 e"; got != want {
+	if got, want := history(tr), "dropped 5 up to 9: #2 t #2 u #3 e"; got != want {
 		t.Errorf("after a kept creation: %s, want %s", got, want)
 	}
-	if tr.beginHold() == nil {
+	if tr.beginHold(older) == nil {
 		t.Error("no creation can be held after one ended")
 	}
-	if printing := NewTraceRecorder(); printing.beginHold() != nil {
+	if printing := NewTraceRecorder(); printing.beginHold(older) != nil {
 		t.Error("a printed trace was held: it shows what ran")
 	}
 }
