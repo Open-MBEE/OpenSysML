@@ -181,6 +181,11 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 			:>> baseType = if annotatedElement istype SysML::Systems::PartDefinition ?
 				Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
 		}
+		metadata def Renamed :> Metaobjects::SemanticMetadata {
+			ref marked :>> annotatedElement : SysML::Systems::PartDefinition, SysML::Systems::PartUsage;
+			:>> baseType = if marked istype SysML::Systems::PartDefinition ?
+				Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
+		}
 		metadata def Looped :> Metaobjects::SemanticMetadata {
 			@LoopedSub;
 			:>> baseType = Base meta SysML::Systems::PartDefinition;
@@ -191,6 +196,8 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 		#Sub part def Prefixed;
 		part def NarrowedDefinition { @Narrowed; }
 		part narrowedUsage { @Narrowed; }
+		part def RenamedDefinition { @Renamed; }
+		part renamedUsage { @Renamed; }
 		part def ByLooped { @Looped; }
 		part def ByLoopedSub { @LoopedSub; }
 		part def FromUsage { @UsageMarker; }
@@ -208,6 +215,7 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 		"Probe__Marked": "Probe__Explicit", "Probe__Prefixed": "Probe__Explicit", "Probe__FromUsage": "Probe__Explicit",
 		"Probe__subsetting":         "Probe__explicitUsage",
 		"Probe__NarrowedDefinition": "Probe__Explicit", "Probe__narrowedUsage": "Probe__explicitUsage",
+		"Probe__RenamedDefinition": "Probe__Explicit", "Probe__renamedUsage": "Probe__explicitUsage",
 		"Probe__ByLooped": "Probe__Explicit", "Probe__ByLoopedSub": "Probe__Explicit",
 	} {
 		for _, property := range []string{"inheritedFeature", "feature", "inheritedMembership"} {

@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -350,7 +352,7 @@ func (m *Model) evalAnnotatedElementTest(def, annotated *symbols.Symbol, cond as
 	if op.Operator != ast.OpIsType && op.Operator != ast.OpHasType {
 		return false, false
 	}
-	if !readsAnnotatedElement(op.Operands[0]) {
+	if !m.readsAnnotatedElement(def, op.Operands[0]) {
 		return false, false
 	}
 	qn := op.TypeRef
@@ -370,13 +372,19 @@ func (m *Model) evalAnnotatedElementTest(def, annotated *symbols.Symbol, cond as
 	return m.Conforms(meta, target), true
 }
 
-// readsAnnotatedElement reports whether expr reads the annotatedElement feature.
-func readsAnnotatedElement(expr ast.Node) bool {
+// readsAnnotatedElement reports whether expr, read in the body of def, names the library
+// annotatedElement feature or a redefinition of it, under whatever name that states.
+func (m *Model) readsAnnotatedElement(def *symbols.Symbol, expr ast.Node) bool {
 	fr, ok := expr.(*ast.FeatureReference)
 	if !ok || fr.Name == nil || len(fr.Name.Parts) == 0 {
 		return false
 	}
-	return fr.Name.Parts[len(fr.Name.Parts)-1].Text == annotatedElementName
+	read, resolved := m.resolveExprTarget(def.Scope, fr.Name)
+	root := m.libSymbol(annotatedElementFQN)
+	if !resolved || root == nil {
+		return false
+	}
+	return read == root || slices.Contains(m.redefinedTransitively(read), root)
 }
 
 // redefinesBaseType reports whether usage redefines SemanticMetadata::baseType.

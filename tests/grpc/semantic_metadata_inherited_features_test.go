@@ -35,6 +35,11 @@ const semanticMetadataBaseModel = `package Probe {
 		:>> baseType = if annotatedElement istype SysML::Systems::PartDefinition ?
 			Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
 	}
+	metadata def Renamed :> SemanticMetadata {
+		ref marked :>> annotatedElement : SysML::Systems::PartDefinition, SysML::Systems::PartUsage;
+		:>> baseType = if marked istype SysML::Systems::PartDefinition ?
+			Base meta SysML::Systems::PartDefinition else baseUsage meta SysML::Systems::PartUsage;
+	}
 	metadata def Looped :> SemanticMetadata {
 		@LoopedSub;
 		:>> baseType = Base meta SysML::Systems::PartDefinition;
@@ -54,6 +59,8 @@ const semanticMetadataBaseModel = `package Probe {
 	part eitherUsage { @Either; }
 	part def NarrowedDefinition { @Narrowed; }
 	part narrowedUsage { @Narrowed; }
+	part def RenamedDefinition { @Renamed; }
+	part renamedUsage { @Renamed; }
 	part def ByLooped { @Looped; }
 	part def ByLoopedSub { @LoopedSub; }
 	part def SubOfMarked :> Marked;
@@ -102,6 +109,8 @@ func TestGRPCElementPropertiesInheritThroughSemanticMetadataBaseType(t *testing.
 		{"Probe::eitherUsage", []string{viaUsage, other}},
 		{"Probe::NarrowedDefinition", []string{child}},
 		{"Probe::narrowedUsage", []string{viaUsage, other}},
+		{"Probe::RenamedDefinition", []string{child}},
+		{"Probe::renamedUsage", []string{viaUsage, other}},
 		{"Probe::ByLooped", []string{child}},
 		{"Probe::ByLoopedSub", []string{child}},
 		{"Probe::SubOfMarked", []string{child}},
