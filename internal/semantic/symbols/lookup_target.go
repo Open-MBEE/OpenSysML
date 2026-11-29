@@ -264,11 +264,10 @@ func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *
 		member, ok := idx.wildcardTargetAt(key)
 		return []string{member}, nil, ok
 	}
-	members, visible, aliased, known := idx.boundByLookup(fqn, key, name, inside, pending, look)
+	members, filtered, visible, seen, aliased, known := idx.boundByLookup(fqn, key, name, inside, pending, look)
 	if !known {
 		return nil, nil, false
 	}
-	seen := false
 	// An alias is a member, named before anything an import brings.
 	if !aliased {
 		// Past its named imports, what its wildcard imports bring: the members of the
@@ -329,33 +328,36 @@ func (idx *Index) gated(fqn string, imp statedImport) bool {
 // boundByLookup lists what the namespace under fqn binds name to by itself: the target
 // of the first alias it declares for name (aliased), else those of its named imports
 // of name, whatever their visibility; visible when one binding it is seen by the reader.
-func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast.Import, look *targetLookup) (bound []string, visible, aliased, known bool) {
+// What a named import brings past a `filter` member of the namespace is listed apart
+// (filtered, seen): whether it satisfies one is the semantic model's to answer.
+func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast.Import, look *targetLookup) (bound, filtered []string, visible, seen, aliased, known bool) {
 	reexported := idx.reexported.at(key)
 	for _, sym := range idx.fqn.at(key) {
 		if sym.Kind != SymbolAlias || reexported.has(sym) {
 			continue
 		}
 		if !inside && !VisibleOutside(sym.Visibility) {
-			return nil, false, true, true
+			return nil, nil, false, false, true, true
 		}
 		if sym.Recorded() {
 			if sym.Facts.Alias.IsZero() {
-				return nil, false, true, false
+				return nil, nil, false, false, true, false
 			}
-			return []string{sym.Facts.Alias.FQN}, true, true, true
+			return []string{sym.Facts.Alias.FQN}, nil, true, false, true, true
 		}
 		al, ok := sym.Decl.(*ast.Alias)
 		if !ok || al.For == nil {
-			return nil, false, true, false
+			return nil, nil, false, false, true, false
 		}
 		bound, known = idx.lookupTargets(fqn, al.For.Text(), ofAlias, al.For.Global, nil, look)
-		return bound, true, true, known
+		return bound, nil, true, false, true, known
 	}
 	reexported = idx.reexported.at(fqn)
 	for _, sym := range idx.fqn.at(fqn) {
 		if sym.Scope == nil || reexported.has(sym) {
 			continue
 		}
+		gated := len(nonZeroFilters(idx.namespaceFiltersGating(fqn, sym.DocName))) != 0
 		for _, imp := range sym.Scope.Imports() {
 			if imp == pending || !idx.mayName(imp, name) {
 				continue
@@ -369,7 +371,7 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 			}
 			targets, known := idx.lookupTargets(fqn, imp.Imported.Text(), of, imp.Imported.Global, imp, look)
 			if !known {
-				return nil, false, false, false
+				return nil, nil, false, false, false, false
 			}
 			// An import written under name binds it whatever its target is called: an alias.
 			written := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == name
@@ -381,17 +383,21 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 				if imp.IsRecursive {
 					below, known := idx.namedBelow(target, name)
 					if !known {
-						return nil, false, false, false
+						return nil, nil, false, false, false, false
 					}
 					bears = union(bears, below)
 				}
 			}
-			if len(bears) != 0 {
-				bound, visible = union(bound, bears), visible || inside || VisibleOutside(imp.Visibility)
+			switch reaches := inside || VisibleOutside(imp.Visibility); {
+			case len(bears) == 0:
+			case gated:
+				filtered, seen = union(filtered, bears), seen || reaches
+			default:
+				bound, visible = union(bound, bears), visible || reaches
 			}
 		}
 	}
-	return bound, visible, false, true
+	return bound, filtered, visible, seen, false, true
 }
 
 // mayName reports whether imp may bind name by itself: a named import of an element

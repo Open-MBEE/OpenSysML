@@ -204,6 +204,51 @@ func TestWildcardImportBelowAnAlias(t *testing.T) {
 	}
 }
 
+// A named import past a `filter` member of its namespace binds a wildcard target's
+// first segment only when the filter admits what it names: the segment is otherwise
+// the one found further out.
+func TestWildcardImportBelowANamedImportPastAFilter(t *testing.T) {
+	const src = `
+		package Meta { metadata def Mark; }
+		package R { package X { part def E; } }
+		package Marked { package X { part def I; } }
+		package P {
+			package X { part def A; }
+			package Rejected { private import R::X; filter @Meta::Mark; package N { public import X::*; } }
+			package Admitted { private import Marked::X; filter @Meta::Mark; package N { public import X::*; } }
+		}`
+	p := parser.New(source.New("d.sysml", []byte(src)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("parse diagnostics: %v", p.Diagnostics)
+	}
+	idx := symbols.NewIndexFromDoc("d.sysml", root)
+	idx.ExpandWildcardImports()
+	r := New(idx)
+	r.SetModel(markedJudge{})
+	r.ResolveDocument("d.sysml", root)
+	scope := scopeNamed(t, r, "d.sysml", "P")
+	for _, c := range []struct{ importer, member, want string }{
+		{"Rejected", "A", "P::X::A"},
+		{"Rejected", "E", ""},
+		{"Admitted", "I", "Marked::X::I"},
+		{"Admitted", "A", ""},
+	} {
+		got := ""
+		if sym, ok := r.ResolveQualified(scope, qn(false, c.importer, "N", c.member)); ok {
+			got = symbols.FQNOf(sym)
+		}
+		if got != c.want {
+			t.Errorf("%s::N::%s reads %q, want %q", c.importer, c.member, got, c.want)
+		}
+		for _, sym := range idx.LookupQualified("P::" + c.importer + "::N::" + c.member) {
+			if held := symbols.FQNOf(sym); held != c.want {
+				t.Errorf("the index holds %s under P::%s::N::%s", held, c.importer, c.member)
+			}
+		}
+	}
+}
+
 // A wildcard import exposes the members of the namespace name lookup finds for its
 // target and no others, however an enclosing namespace binds the first segment.
 func TestWildcardImportExposesWhatItsTargetNames(t *testing.T) {
