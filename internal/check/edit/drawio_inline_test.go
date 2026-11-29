@@ -19,7 +19,7 @@ func TestDrawioInlineImportRewritesTheLayoutTheViewStates(t *testing.T) {
 	}
 	view v : GeneralView {
 		expose Plant::**;
-		metadata Layout about Plant::pump LAYOUT
+		metadata Layout about Plant::pumpLAYOUT
 	}
 }
 `
@@ -28,8 +28,9 @@ func TestDrawioInlineImportRewritesTheLayoutTheViewStates(t *testing.T) {
 		name, layout, want string
 		edits              int
 	}{
-		{"folding only", `{ collapsed = true; }`, `about Plant::pump { collapsed = true; x = `, 4},
-		{"placing", `{ x = 400; y = 300; }`, `about Plant::pump { x = 440; y = 300; }`, 1},
+		{"folding only", ` { collapsed = true; }`, `about Plant::pump { collapsed = true; x = `, 4},
+		{"placing", ` { x = 400; y = 300; }`, `about Plant::pump { x = 440; y = 300; }`, 1},
+		{"binding nothing", `;`, `about Plant::pump { x = `, 5},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m, rendering, options := drawioModel(t, strings.Replace(model, "LAYOUT", c.layout, 1), "P::v")

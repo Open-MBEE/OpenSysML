@@ -804,6 +804,15 @@ func (m Model) bindingSpan(member *ast.Usage) source.Span {
 func (m Model) bindingInsertion(node ast.Node, after *ast.Usage, bindings []MetadataValue) splice {
 	content := m.Source.Bytes()
 	lbrace, rbrace := m.bodyBraces(node.Span())
+	if rbrace.Len == 0 {
+		// `metadata Layout about a;` has no body to bind in: one takes the place of its ';'.
+		tokens := m.tokenData().tokens
+		for k := len(tokens) - 1; k >= 0; k-- {
+			if tok := tokens[k]; tok.Kind == lexer.Semicolon && tok.Span.Offset >= node.Span().Offset && tok.Span.End() <= node.Span().End() {
+				return splice{span: tok.Span, text: " " + writeBindings(bindings)}
+			}
+		}
+	}
 	at := lbrace.End()
 	if after != nil {
 		at = m.tokenSpan(after.Span()).End()
