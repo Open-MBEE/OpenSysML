@@ -225,7 +225,9 @@ func (ctx *Context) ownerDeliveries(
 		for i, path := range sendingPaths {
 			paths[i] = child.Type.Name + "." + path
 		}
-		if err := scan(nil, ctx.namespaceConnections(scope), paths, targetSyms); err != nil {
+		// No object owns them, so a variant's connection is realized by the selection made without one.
+		conns := ctx.realizedConnections(ctx.namespaceConnections(scope), nil)
+		if err := scan(nil, conns, paths, targetSyms); err != nil {
 			return nil, mismatch, err
 		}
 	}

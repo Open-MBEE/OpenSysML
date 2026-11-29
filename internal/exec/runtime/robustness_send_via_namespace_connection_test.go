@@ -69,3 +69,74 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 		}
 	})
 }
+
+// TestRuntimeRobustnessSendViaNamespaceVariantConnection: of the connections a package-level
+// `variation interface` offers, only the selected variant's routes a send (SysML v2 §7.20), as
+// for the connections a type declares; with no selection none does.
+func TestRuntimeRobustnessSendViaNamespaceVariantConnection(t *testing.T) {
+	src := namespaceConnectionHead + `
+	part other {
+		port inp : Wire;
+		exhibit state m {
+			attribute heard : Integer = 0;
+			entry; then waiting;
+			state waiting;
+			state counted;
+			transition first waiting accept Ping via inp
+				do assign heard := heard + 1
+				then counted;
+		}
+	}
+	variation interface link {
+		variant interface direct connect operator.outp to system.inp;
+		variant interface indirect connect operator.outp to other.inp;
+	}
+}`
+	// heard instantiates the sender under a selection and answers how many pings each receiver counted,
+	// 0 for a receiver the send did not reach.
+	heard := func(t *testing.T, selected string) (system, other int64, err error) {
+		t.Helper()
+		idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+		if selected != "" {
+			ctx.selectedVariants[variantSelection{variation: "link"}] = selected
+		}
+		if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
+			return 0, 0, err
+		}
+		count := func(fqn string) int64 {
+			var n int64
+			for _, id := range ctx.occurrences[oneSymbol(t, idx, fqn)] {
+				obj, ok := ctx.Instance(id)
+				if !ok {
+					t.Fatalf("%s object #%d not found", fqn, id)
+				}
+				n += heardBy(t, ctx, obj, "m")
+			}
+			return n
+		}
+		return count("test::system"), count("test::other"), nil
+	}
+
+	t.Run("no_selection_routes_no_variant", func(t *testing.T) {
+		if _, _, err := heard(t, ""); !errors.Is(err, errUnroutableSend) {
+			t.Fatalf("err = %v, want errUnroutableSend", err)
+		}
+	})
+	for _, tt := range []struct {
+		selected      string
+		system, other int64
+	}{
+		{"direct", 1, 0},
+		{"indirect", 0, 1},
+	} {
+		t.Run("selected_"+tt.selected, func(t *testing.T) {
+			system, other, err := heard(t, tt.selected)
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			if system != tt.system || other != tt.other {
+				t.Fatalf("system heard %d and other heard %d, want %d and %d", system, other, tt.system, tt.other)
+			}
+		})
+	}
+}
