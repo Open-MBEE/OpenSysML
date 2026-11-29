@@ -86,11 +86,12 @@ func (ctx *Context) recordTransfer(msg Message, receiver, receiverObject *Instan
 	if record.payload.Kind == ValInvalid {
 		record.payload = acceptedPayload(msg)
 	}
-	l := ctx.lives[record.id]
+	lived := ctx.lives[record.id]
+	l := lived
 	l.ended, l.endedAt = ctx.newActivation(), ctx.clock.Now()
 	ctx.lives[record.id] = l
 	ctx.transfers[at] = record
-	ctx.noteProbeUndo(func() { ctx.transfers[at] = previous })
+	ctx.noteProbeUndo(func() { ctx.transfers[at], ctx.lives[record.id] = previous, lived })
 	ctx.livesChanged()
 	return nil
 }
