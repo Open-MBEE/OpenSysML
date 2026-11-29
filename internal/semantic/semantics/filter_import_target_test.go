@@ -100,3 +100,29 @@ func TestRecursiveImportBelowAnAliasAFilterRejects(t *testing.T) {
 		}
 	}
 }
+
+// A reader of the index alone finds what a filtered wildcard import admits and not
+// what it rejects: the index asks name lookup, which evaluates the filter.
+func TestIndexReaderDoesNotReadPastAFilteredWildcardImport(t *testing.T) {
+	m, _ := buildModel(t, `
+		package Meta { metadata def Safety; }
+		package Lib { part def Radio; #Meta::Safety part def Brake; }
+		package App { public import Lib::*[@Meta::Safety]; }
+		package Gated { public import Lib::*; filter @Meta::Safety; }
+		package Open { public import Lib::*[@Meta::Safety]; public import Lib::*; }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	for fqn, want := range map[string]bool{
+		"App::Brake":   true,
+		"App::Radio":   false,
+		"Gated::Brake": true,
+		"Gated::Radio": false,
+		"Open::Brake":  true,
+		"Open::Radio":  true,
+	} {
+		if held := len(idx.LookupQualified(fqn)); (held == 1) != want {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want found = %v", held, fqn, want)
+		}
+	}
+}

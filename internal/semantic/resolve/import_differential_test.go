@@ -44,7 +44,8 @@ const importDifferentialLibs = `
 // differential reads: N's `public import <target>::*` below each combination of
 // what K and N import or alias, with and without an X owned further out, and
 // with and without a second import in N, of a namespace nothing else names.
-// A second series has K import X past a filter, and name Q::X by an alias called W.
+// A second series has K import X past a filter, and name Q::X by an alias called W;
+// a third has N import the target past a filter of its own, its nested namespace included.
 func importDifferentialModels(yield func(key, src string)) {
 	var stmts []string
 	for _, vis := range []string{"private", "public"} {
@@ -76,6 +77,9 @@ func importDifferentialModels(yield func(key, src string)) {
 		gated = append(gated, vis+" import Renamed::W;", vis+" import Renamed::*;", vis+" alias W for Q::X;")
 	}
 	const own = "package X { part def A; package Y { part def G; } } package W { part def A; package Y { part def G; } }"
+	model := func(own, k, n string) string {
+		return importDifferentialLibs + "package P { " + own + " package K { " + k + " package N { " + n + " } package S { } } }"
+	}
 	for _, series := range []struct{ inK, targets []string }{
 		{inK, targets},
 		{gated, []string{"X", "X::Y", "W", "W::Y"}},
@@ -86,7 +90,25 @@ func importDifferentialModels(yield func(key, src string)) {
 					for _, n := range inN {
 						for _, target := range series.targets {
 							yield(fmt.Sprintf("second=%t|own=%t|K{%s}|N{%s}|%s", second != "", own != "", k, n, target),
-								importDifferentialLibs+"package P { "+own+" package K { "+k+" package N { "+n+" public import "+target+"::*;"+second+" } package S { } } }")
+								model(own, k, n+" public import "+target+"::*;"+second))
+						}
+					}
+				}
+			}
+		}
+	}
+	// The third series: N's import is filtered, recursive or not, after or before its import of U.
+	for _, own := range []string{own, ""} {
+		for _, k := range gated {
+			for _, n := range inN {
+				for _, first := range []string{"", "public import U::*; "} {
+					for _, target := range []string{"X", "W"} {
+						for _, form := range []string{"::*[@Meta::Mark]", "::**[@Meta::Mark]"} {
+							imports := first + n + " public import " + target + form + ";"
+							if first == "" {
+								imports += " public import U::*;"
+							}
+							yield(fmt.Sprintf("second=true|own=%t|K{%s}|N{%s}|%s", own != "", k, first+n, target+form), model(own, k, imports))
 						}
 					}
 				}
@@ -99,10 +121,10 @@ func importDifferentialModels(yield func(key, src string)) {
 // the index, is what name lookup finds under the import's target, over every
 // enumerated combination of imports and aliases. The models that still disagree
 // are the known gap of a private and a public wildcard import of one name. Where
-// a filter decides the target, the index registers nothing for name lookup to read
-// and a reader of the index alone is answered by name lookup. A member K's own
-// filtered wildcard import rejects is still read from the index alone: the second
-// known gap, counted apart.
+// a filter decides the target, the index registers nothing for name lookup to read,
+// and a reader of the index alone is answered by name lookup there and wherever
+// only filtered imports bring a name. The second known gap, counted apart: the
+// index holds nothing a recursive import brings.
 //
 // With OPENSYSML_IMPORT_DIFFERENTIAL_OUT the observations are written to that
 // file; with OPENSYSML_IMPORT_DIFFERENTIAL_BASE, a file another revision wrote,
@@ -140,6 +162,8 @@ func TestWildcardImportDifferential(t *testing.T) {
 	leaveNamesToAModel(t, markedJudge{})
 	models, regressed, overExposed, pastFilter := 0, 0, 0, 0
 	wrong, exposing, showing := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	unheld, pastOwnFilter := 0, 0
+	lacking, showingOwn := map[string]bool{}, map[string]bool{}
 	importDifferentialModels(func(key, src string) {
 		models++
 		p := parser.New(source.New("d.sysml", []byte(src)))
@@ -153,19 +177,23 @@ func TestWildcardImportDifferential(t *testing.T) {
 		r.SetModel(markedJudge{})
 		r.ResolveDocument("d.sysml", root)
 		outside, inN := scopeNamed(t, r, "d.sysml", "S"), scopeNamed(t, r, "d.sysml", "N")
-		// What K's own filtered import brings: the index alone still answers past the filter.
+		target := key[strings.LastIndex(key, "|")+1:]
+		target, recursive := strings.CutSuffix(target, "::**[@Meta::Mark]")
+		target, direct := strings.CutSuffix(target, "::*[@Meta::Mark]")
+		// What K's own filtered import brings: no reader of the index alone finds it past the filter.
+		// The third series repeats the second's K, so it is not counted again.
 		read := ""
 		if sym, ok := r.ResolveQualified(outside, qn(true, "P", "K", "X")); ok && sym != nil {
 			read = symbols.FQNOf(sym)
 		}
-		filtered := strings.Contains(key, "::*; filter @Meta::Mark;") || strings.Contains(key, "::*[@Meta::Mark];")
+		filtered := !recursive && !direct &&
+			(strings.Contains(key, "::*; filter @Meta::Mark;") || strings.Contains(key, "::*[@Meta::Mark];"))
 		for _, sym := range idx.LookupQualified("P::K::X") {
 			if filtered && symbols.FQNOf(sym) != read {
 				pastFilter++
 				showing[key] = true
 			}
 		}
-		target := key[strings.LastIndex(key, "|")+1:]
 		targetSym, targetOK := r.ResolveQualified(inN, qn(false, strings.Split(target, "::")...))
 		for _, member := range []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "Y", "Z"} {
 			want := ""
@@ -174,9 +202,20 @@ func TestWildcardImportDifferential(t *testing.T) {
 					want = "U::H"
 				}
 			} else if targetOK && targetSym != nil {
-				path := append(strings.Split(symbols.FQNOf(targetSym), "::"), member)
-				if sym, ok := r.ResolveQualified(outside, qn(true, path...)); ok && sym != nil {
-					want = symbols.FQNOf(sym)
+				// A recursive import also reads the target's nested namespace, here always Y.
+				below := [][]string{{member}}
+				if recursive {
+					below = append(below, []string{"Y", member})
+				}
+				for _, path := range below {
+					path = append(strings.Split(symbols.FQNOf(targetSym), "::"), path...)
+					sym, ok := r.ResolveQualified(outside, qn(true, path...))
+					if !ok || sym == nil || want != "" {
+						continue
+					}
+					if !(recursive || direct) || (markedJudge{}).SatisfiesElementFilter(symbols.ElementFilter{}, sym) {
+						want = symbols.FQNOf(sym)
+					}
 				}
 			}
 			var reads []string
@@ -188,8 +227,9 @@ func TestWildcardImportDifferential(t *testing.T) {
 			agrees := reads[0] == want
 			// What name lookup may read of the index, and what a reader of the index alone finds.
 			registered, held := idx.LookupQualifiedFrom("P::K::N::"+member, ""), idx.LookupQualified("P::K::N::"+member)
+			// What the index registers past N's own filter is name lookup's to judge.
 			for _, sym := range registered {
-				agrees = agrees && symbols.FQNOf(sym) == want
+				agrees = agrees && (recursive || direct || symbols.FQNOf(sym) == want)
 			}
 			// A reader of the index alone finds what name lookup reads: where a filter
 			// decides the import's target, the index asks name lookup rather than answer
@@ -215,7 +255,18 @@ func TestWildcardImportDifferential(t *testing.T) {
 			if agrees {
 				continue
 			}
-			wrong[key] = true
+			// Name lookup reads N's own filtered import as expected and the index alone does
+			// not: it holds nothing a recursive import brings, or reads past the import's filter.
+			switch {
+			case member == "H" || !(recursive || direct) || reads[0] != want:
+				wrong[key] = true
+			case len(held) == 0:
+				unheld++
+				lacking[key] = true
+			default:
+				pastOwnFilter++
+				showingOwn[key] = true
+			}
 			// The other revision read the name as expected here: lookup alone, or lookup and the index.
 			// Where the index here only lacks the name, the base revision's index held it.
 			lacks := reads[0] == want && len(held) == 0
@@ -227,7 +278,7 @@ func TestWildcardImportDifferential(t *testing.T) {
 	})
 
 	// A reader of the index alone finds under N no name that name lookup does not read.
-	const wantModels, knownGap, wantOverExposed, wantExposing = 62160, 16, 0, 0
+	const wantModels, knownGap, wantOverExposed, wantExposing = 63600, 16, 0, 0
 	if models != wantModels {
 		t.Errorf("enumerated %d models, want %d", models, wantModels)
 	}
@@ -249,11 +300,22 @@ func TestWildcardImportDifferential(t *testing.T) {
 		t.Errorf("a reader of the index alone finds %d names in %d models that name lookup does not read, want %d in %d",
 			overExposed, len(exposing), wantOverExposed, wantExposing)
 	}
-	// Known gap: a member the filter of a wildcard import rejects, read from the index alone.
-	const wantPastFilter, wantShowing = 160, 160
+	// A reader of the index alone finds no member the filter of a wildcard import rejects.
+	const wantPastFilter, wantShowing = 0, 0
 	if pastFilter != wantPastFilter || len(showing) != wantShowing {
 		t.Errorf("a reader of the index alone finds %d names in %d models past the filter of the import bringing them, want %d in %d",
 			pastFilter, len(showing), wantPastFilter, wantShowing)
+	}
+	// Known gap of N's own filtered import, which name lookup reads as expected: the
+	// index holds nothing a recursive import brings. It reads past no import's filter.
+	const wantUnheld, wantLacking, wantPastOwnFilter, wantShowingOwn = 72, 24, 0, 0
+	if unheld != wantUnheld || len(lacking) != wantLacking {
+		t.Errorf("the index holds none of %d names in %d models that a recursive filtered import brings, want %d in %d",
+			unheld, len(lacking), wantUnheld, wantLacking)
+	}
+	if pastOwnFilter != wantPastOwnFilter || len(showingOwn) != wantShowingOwn {
+		t.Errorf("a reader of the index alone disagrees on %d names in %d models with the filter of N's own import, want %d in %d",
+			pastOwnFilter, len(showingOwn), wantPastOwnFilter, wantShowingOwn)
 	}
 	if len(base) != 0 {
 		t.Logf("%d models; %d disagree here; %d names the base revision read as expected are read otherwise", models, len(wrong), regressed)

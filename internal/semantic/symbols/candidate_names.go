@@ -72,11 +72,39 @@ func (idx *Index) leftToNameLookup(fqn string) []*Symbol {
 	if !slices.Contains(idx.candidates().under[ns], name) {
 		return nil
 	}
+	out, _ := idx.readByNameLookup(ns, name)
+	return out
+}
+
+// pastFilterByNameLookup returns what name lookup reads fqn as, when an element in
+// syms is registered under it only through imports past an element filter: whether
+// it satisfies one is the semantic model's to answer.
+func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
+	sep := lastSeparator(fqn)
+	if idx.registeredOnly || sep < 0 {
+		return nil, false
+	}
+	reexported := idx.reexported.at(fqn)
+	filtered := slices.ContainsFunc(syms, func(sym *Symbol) bool {
+		if !reexported.has(sym) {
+			return false
+		}
+		routes := idx.ReexportGates("", fqn, sym, "")
+		return len(routes) != 0 && !slices.ContainsFunc(routes, func(filters []ElementFilter) bool { return len(filters) == 0 })
+	})
+	if !filtered {
+		return nil, false
+	}
+	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
+}
+
+// readByNameLookup returns what the registered name lookup reads name as below each
+// element registered under ns; not ok when none is registered.
+func (idx *Index) readByNameLookup(ns, name string) (out []*Symbol, ok bool) {
 	lookup := idx.nameLookup()
 	if lookup == nil {
-		return nil
+		return nil, false
 	}
-	var out []*Symbol
 	for _, owner := range idx.LookupQualified(ns) {
 		for _, sym := range lookup.read(owner, name) {
 			if !slices.Contains(out, sym) {
@@ -84,7 +112,7 @@ func (idx *Index) leftToNameLookup(fqn string) []*Symbol {
 			}
 		}
 	}
-	return out
+	return out, true
 }
 
 // sharedNameLookup is one name lookup the readers of an index generation share.

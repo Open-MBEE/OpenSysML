@@ -2462,13 +2462,21 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 //
 // Where the index registers nothing under the name, a wildcard import whose target
 // it left to name lookup may still bring one there: the answer is then what the
-// registered name lookup reads, which walks the import itself.
+// registered name lookup reads, which walks the import itself. So it is for a name
+// registered only through imports past an element filter, which name lookup evaluates.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
-	// A recorder is told of registered names only, which these are not.
-	if syms := idx.LookupQualifiedFrom(fqn, ""); len(syms) != 0 || idx.reads != nil {
+	syms := idx.LookupQualifiedFrom(fqn, "")
+	// A recorder is told of registered names only, which what name lookup reads is not.
+	if idx.reads != nil {
 		return syms
 	}
-	return idx.leftToNameLookup(fqn)
+	if len(syms) == 0 {
+		return idx.leftToNameLookup(fqn)
+	}
+	if read, ok := idx.pastFilterByNameLookup(fqn, syms); ok {
+		return read
+	}
+	return syms
 }
 
 // LookupQualifiedFrom is LookupQualified as seen from the namespace named by
