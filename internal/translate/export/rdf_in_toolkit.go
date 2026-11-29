@@ -1665,6 +1665,9 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 	graph := d.graph
 	owners := graph.Objects(subject, rdf.SysML+pOwner)
+	if owner := d.memberOwnerOf[subject.Value]; owner != "" {
+		owners = append(owners, rdf.IRI(owner))
+	}
 	if slices.Contains(owners, object) || slices.Contains(graph.Objects(subject, rdf.SysML+pOwningType), object) {
 		return true
 	}
