@@ -127,7 +127,7 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 		return
 	}
 	item := protocol.CompletionItem{
-		Label:  symbols.LastSegment(sym.Name),
+		Label:  symbols.MemberName(sym),
 		Kind:   completionKind(sym.Kind),
 		Detail: protocol.NewOptional(s.completionDetail(sym)),
 	}

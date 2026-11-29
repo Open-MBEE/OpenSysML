@@ -704,3 +704,20 @@ func TestCompletionBelowAModelPackageOfALibraryNameOffersAnAliasAsItself(t *test
 		t.Errorf("completion offers 'Custom', which ScalarValues::Custom does not resolve to; got %v", labelsOf(items))
 	}
 }
+
+// A quoted name that spells `::` is offered whole, and under its short name: the part
+// after its last `::` is no name of it.
+func TestCompletionOffersAQuotedNameSpellingASeparatorWhole(t *testing.T) {
+	src := "package Lib { part def <Spare> 'pkg::T'; }\n" +
+		"package Far { public import Lib::*; }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for _, name := range []string{"pkg::T", "Spare"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["T"]; ok {
+		t.Errorf("completion offers 'T', which Far::T does not resolve to; got %v", labelsOf(items))
+	}
+}
