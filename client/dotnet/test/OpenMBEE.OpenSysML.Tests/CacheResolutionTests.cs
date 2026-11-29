@@ -162,11 +162,12 @@ public sealed class CacheResolutionTests : IDisposable
 
         var connection = await Connection.OpenAsync(options, Environment(), registry, ReleaseServer.Offline(), Token);
         var entry = Assert.Single(registry.Entries());
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
         await connection.DisposeAsync();
 
         Assert.Equal((BinaryResolver.Canonical(Layout.Snapshot(digest)), digest), (entry.Identity.Path, entry.Identity.Sha256));
         Assert.Equal(PrivateService.Arguments, await File.ReadAllLinesAsync(child.ArgumentsFile, Token));
-        await FakeChild.AssertGoneAsync(entry.ProcessId!.Value);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]

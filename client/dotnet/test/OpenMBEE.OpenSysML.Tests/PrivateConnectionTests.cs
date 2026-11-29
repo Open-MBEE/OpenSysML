@@ -38,13 +38,14 @@ public sealed class PrivateConnectionTests
         Assert.Equal(("Ready", 1, true), (entry.State, entry.Holders, entry.IsShared));
         Assert.Equal(BinaryResolver.Canonical(child.Path), entry.Identity.Path);
         Assert.Equal(Sha256(child.Path), entry.Identity.Sha256);
-        Assert.True(FakeChild.IsRunning(entry.ProcessId!.Value));
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
+        Assert.True(watched.IsRunning);
 
         await connection.DisposeAsync();
 
         Assert.Empty(registry.Entries());
         Assert.True(File.Exists(child.ExitMarker), "the last connection to close stops the service in order");
-        await FakeChild.AssertGoneAsync(entry.ProcessId.Value);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]
@@ -63,9 +64,9 @@ public sealed class PrivateConnectionTests
         for (var round = 0; round < 2; round++)
         {
             await using var connection = await OpenAsync(Options(child, handler), registry);
-            var processId = Assert.IsType<int>(Assert.Single(registry.Entries()).ProcessId);
+            var processId = WatchedProcess.Find(Assert.IsType<int>(Assert.Single(registry.Entries()).ProcessId));
 
-            Assert.Equal(processId, await child.ProcessIdAsync());
+            Assert.Equal(processId.Id, await child.ProcessIdAsync());
             Assert.Equal(["-port", "0", "-health-port", "0", "-report-address", "-exit-with-parent"], await File.ReadAllLinesAsync(child.ArgumentsFile, Token));
 
             await connection.DisposeAsync();
@@ -96,10 +97,11 @@ public sealed class PrivateConnectionTests
         handler.Respond = (_, _) => Task.FromResult(handler.Answer(new Wire.SymbolResponse()));
         connectHandler.Respond = (_, _) => Task.FromResult(connectHandler.Answer(new Wire.SymbolResponse()));
         await second.GetSymbolAsync();
-        Assert.True(FakeChild.IsRunning(entry.ProcessId!.Value));
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
+        Assert.True(watched.IsRunning);
 
         await second.DisposeAsync();
-        await FakeChild.AssertGoneAsync(entry.ProcessId.Value);
+        await FakeChild.AssertGoneAsync(watched);
         Assert.Empty(registry.Entries());
     }
 
@@ -198,9 +200,9 @@ public sealed class PrivateConnectionTests
         var registry = Registry();
 
         var opening = OpenAsync(Options(child, handler), registry);
-        var processId = await child.ProcessIdAsync();
+        var processId = WatchedProcess.Find(await child.ProcessIdAsync());
         Assert.Equal("Starting", Assert.Single(registry.Entries()).State);
-        FakeChild.Kill(processId);
+        processId.Kill();
 
         var error = await Assert.ThrowsAsync<ServiceStartException>(() => opening);
         Assert.Contains("ended its output without reporting the address it listens on", error.Message, StringComparison.Ordinal);
@@ -244,7 +246,7 @@ public sealed class PrivateConnectionTests
         };
         var registry = Registry();
         var connection = await OpenAsync(Options(child, handler), registry);
-        var processId = Assert.Single(registry.Entries()).ProcessId!.Value;
+        var processId = WatchedProcess.Find(Assert.Single(registry.Entries()).ProcessId!.Value);
 
         var call = connection.GetSymbolAsync();
         await started.Task.WaitAsync(Token);
@@ -273,11 +275,11 @@ public sealed class PrivateConnectionTests
         var logger = new ListLogger();
         var registry = Registry();
         await using var connection = await OpenAsync(Options(child, handler, logger: logger), registry);
-        var processId = Assert.Single(registry.Entries()).ProcessId!.Value;
+        var processId = WatchedProcess.Find(Assert.Single(registry.Entries()).ProcessId!.Value);
 
         var inFlight = connection.GetSymbolAsync();
         await started.Task.WaitAsync(Token);
-        FakeChild.Kill(processId);
+        processId.Kill();
 
         // Promptly, not when the call's deadline passes: the service's end cancels the call.
         var failed = await Assert.ThrowsAsync<TransportException>(() => inFlight.WaitAsync(TimeSpan.FromSeconds(10), Token));
@@ -294,7 +296,7 @@ public sealed class PrivateConnectionTests
 
         handler.Respond = (_, _) => Task.FromResult(handler.Answer(new Wire.SymbolResponse()));
         await using var reopened = await OpenAsync(Options(child, handler), registry);
-        Assert.NotEqual(processId, Assert.Single(registry.Entries()).ProcessId);
+        Assert.NotEqual(processId.Id, Assert.Single(registry.Entries()).ProcessId);
         await reopened.GetSymbolAsync();
     }
 
@@ -415,6 +417,7 @@ public sealed class PrivateConnectionTests
         var connections = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => OpenAsync(Options(child, handler), registry), Token)));
 
         var entry = Assert.Single(registry.Entries());
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
         Assert.Equal(8, entry.Holders);
         foreach (var connection in connections)
         {
@@ -422,7 +425,7 @@ public sealed class PrivateConnectionTests
         }
 
         Assert.Empty(registry.Entries());
-        await FakeChild.AssertGoneAsync(entry.ProcessId!.Value);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     private static ServiceRegistry Registry() => new(PrivateService.StartAsync);

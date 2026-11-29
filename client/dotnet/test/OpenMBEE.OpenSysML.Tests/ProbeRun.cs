@@ -35,7 +35,7 @@ internal sealed class ProbeRun : IAsyncDisposable
     private readonly Process process;
     private readonly Channel<string> lines = Channel.CreateUnbounded<string>();
     private readonly StringBuilder errors = new();
-    private readonly ConcurrentDictionary<int, bool> owned = new();
+    private readonly ConcurrentDictionary<int, WatchedProcess> owned = new();
     private readonly Task pumps;
 
     private ProbeRun(Process process)
@@ -92,9 +92,14 @@ internal sealed class ProbeRun : IAsyncDisposable
         }
 
         var run = new ProbeRun(Process.Start(start) ?? throw new InvalidOperationException($"{launcher} did not start."));
-        run.owned[run.ProcessId] = true;
+        run.owned[run.ProcessId] = WatchedProcess.Find(run.ProcessId);
         return run;
     }
+
+    /// <summary>A process a line the probe wrote named as itself, its service or a sibling, as found when the line arrived.</summary>
+    /// <param name="processId">The id the line gave.</param>
+    /// <returns>The process.</returns>
+    internal WatchedProcess Watched(int processId) => owned[processId];
 
     /// <summary>The argument a probe takes for a wire.</summary>
     internal static string Argument(ClientWire wire) => wire switch
@@ -104,7 +109,7 @@ internal sealed class ProbeRun : IAsyncDisposable
         _ => "grpc",
     };
 
-    /// <summary>Reads the next line the probe writes, as JSON, recording the process ids it names.</summary>
+    /// <summary>Reads the next line the probe writes, as JSON.</summary>
     /// <returns>The line.</returns>
     internal async Task<JsonElement> ReadAsync()
     {
@@ -121,24 +126,7 @@ internal sealed class ProbeRun : IAsyncDisposable
             throw;
         }
 
-        var element = JsonDocument.Parse(line).RootElement.Clone();
-        foreach (var field in ProcessIdFields)
-        {
-            if (element.TryGetProperty(field, out var id))
-            {
-                owned[id.GetInt32()] = true;
-            }
-        }
-
-        if (element.TryGetProperty("siblings", out var siblings))
-        {
-            foreach (var sibling in siblings.EnumerateArray())
-            {
-                owned[sibling.GetInt32()] = true;
-            }
-        }
-
-        return element;
+        return JsonDocument.Parse(line).RootElement.Clone();
     }
 
     /// <summary>Reads every line until the probe exits by itself, which it must do within a while, with code 0.</summary>
@@ -201,14 +189,14 @@ internal sealed class ProbeRun : IAsyncDisposable
             await process.WaitForExitAsync(CancellationToken.None);
         }
 
-        foreach (var id in owned.Keys)
+        foreach (var owned in owned.Values)
         {
-            FakeChild.Kill(id);
+            owned.Kill();
         }
 
-        foreach (var id in owned.Keys)
+        foreach (var owned in owned.Values)
         {
-            await FakeChild.AssertGoneAsync(id);
+            await FakeChild.AssertGoneAsync(owned);
         }
 
         await DrainAsync();
@@ -232,10 +220,47 @@ internal sealed class ProbeRun : IAsyncDisposable
     {
         while (await process.StandardOutput.ReadLineAsync(CancellationToken.None) is { } line)
         {
+            Watch(line);
             lines.Writer.TryWrite(line);
         }
 
         lines.Writer.TryComplete();
+    }
+
+    // The processes a line names are found as it arrives, while they run: once one has ended, its id may be another's.
+    private void Watch(string line)
+    {
+        JsonElement element;
+        try
+        {
+            element = JsonDocument.Parse(line).RootElement;
+        }
+        catch (JsonException)
+        {
+            // Not a report; whoever reads the line says so.
+            return;
+        }
+
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (var field in ProcessIdFields)
+        {
+            if (element.TryGetProperty(field, out var id))
+            {
+                owned.TryAdd(id.GetInt32(), WatchedProcess.Find(id.GetInt32()));
+            }
+        }
+
+        if (element.TryGetProperty("siblings", out var siblings))
+        {
+            foreach (var sibling in siblings.EnumerateArray())
+            {
+                owned.TryAdd(sibling.GetInt32(), WatchedProcess.Find(sibling.GetInt32()));
+            }
+        }
     }
 
     private async Task PumpErrorsAsync()

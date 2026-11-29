@@ -13,6 +13,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- How the probe tells a copy's service from a later process given its id, as the tests do. -->
+    <Compile Include="../OpenMBEE.OpenSysML.Tests/WatchedProcess.cs" Link="Shared/WatchedProcess.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
   </ItemGroup>
 </Project>

@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Threading;
+using OpenMBEE.OpenSysML.Tests;
 
 namespace OpenMBEE.OpenSysML.LoadContextProbe;
 
@@ -41,8 +42,11 @@ internal static class Host
                 case ["unload-starting", var wire, var b0, var p0, var b1, var p1, var b2, var p2]:
                     Unload(wire, [b0, b1, b2], [p0, p1, p2]);
                     return 0;
+                case ["watch", var processId]:
+                    Watch(int.Parse(processId, CultureInfo.InvariantCulture));
+                    return 0;
                 default:
-                    Console.Error.WriteLine("usage: OpenMBEE.OpenSysML.LoadContextProbe (dispose|unload) <wire> <binary> | unload-starting <wire> (<binary> <pid-file>){3}");
+                    Console.Error.WriteLine("usage: OpenMBEE.OpenSysML.LoadContextProbe (dispose|unload) <wire> <binary> | unload-starting <wire> (<binary> <pid-file>){3} | watch <pid>");
                     return 2;
             }
         }
@@ -58,7 +62,7 @@ internal static class Host
     // Each copy opens and closes its connections, and only then is unloaded.
     private static void Dispose(string wire, string binary)
     {
-        var services = new int[CopyCount];
+        var services = new WatchedProcess[CopyCount];
         for (var i = 0; i < CopyCount; i++)
         {
             services[i] = Open(i, wire, binary);
@@ -83,7 +87,7 @@ internal static class Host
     // Each copy is unloaded while it holds its service, or while its service starts.
     private static void Unload(string wire, string[] binaries, string[]? pidFiles)
     {
-        var services = new int[CopyCount];
+        var services = new WatchedProcess[CopyCount];
         for (var i = 0; i < CopyCount; i++)
         {
             if (pidFiles is null)
@@ -109,22 +113,22 @@ internal static class Host
 
     // Every reference to a copy lives in a method of its own, which no caller's frame outlives.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int Open(int index, string wire, string binary)
+    private static WatchedProcess Open(int index, string wire, string binary)
     {
         Copies[index] = ClientCopy.Load($"copy-{index}", typeof(Host).Assembly, AgentType);
         var answer = Call(index, "OpenAsync", binary, wire);
         Emit(index, "opened", answer);
         using var document = JsonDocument.Parse("{" + answer + "}");
-        return document.RootElement.GetProperty("service").GetInt32();
+        return WatchedProcess.Find(document.RootElement.GetProperty("service").GetInt32());
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int StartOpening(int index, string wire, string binary, string pidFile)
+    private static WatchedProcess StartOpening(int index, string wire, string binary, string pidFile)
     {
         Copies[index] = ClientCopy.Load($"copy-{index}", typeof(Host).Assembly, AgentType);
         Call(index, "StartOpeningAsync", binary, wire);
-        var service = ReadProcessId(pidFile);
-        Emit(index, "starting", string.Create(CultureInfo.InvariantCulture, $"\"service\":{service}"));
+        var service = WatchedProcess.Find(ReadProcessId(pidFile));
+        Emit(index, "starting", string.Create(CultureInfo.InvariantCulture, $"\"service\":{service.Id}"));
         return service;
     }
 
@@ -180,10 +184,20 @@ internal static class Host
         }
     }
 
-    private static bool AwaitExit(int processId)
+    // A running process is watched as itself, and as one that started at another time, which is what a later process
+    // given its id would be.
+    private static void Watch(int processId)
+    {
+        var itself = WatchedProcess.Find(processId);
+        var another = itself with { Started = itself.Started?.AddSeconds(-1) };
+        Console.Out.WriteLine($"{{\"event\":\"watched\",\"itself\":{Json(itself.IsRunning)},\"another\":{Json(another.IsRunning)}}}");
+        Console.Out.Flush();
+    }
+
+    private static bool AwaitExit(WatchedProcess service)
     {
         var watch = Stopwatch.StartNew();
-        while (IsRunning(processId))
+        while (service.IsRunning)
         {
             if (watch.Elapsed > ExitWait)
             {
@@ -196,24 +210,7 @@ internal static class Host
         return true;
     }
 
-    private static string Running(int[] services) => "[" + string.Join(',', services.Select(service => Json(IsRunning(service)))) + "]";
-
-    private static bool IsRunning(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
-        }
-        catch (ArgumentException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-    }
+    private static string Running(WatchedProcess[] services) => "[" + string.Join(',', services.Select(service => Json(service.IsRunning))) + "]";
 
     private static void Emit(int index, string step, string fields)
     {

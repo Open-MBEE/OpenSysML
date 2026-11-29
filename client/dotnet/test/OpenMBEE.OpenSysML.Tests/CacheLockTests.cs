@@ -217,11 +217,11 @@ public sealed class CacheLockTests : IDisposable
     {
         await using var probe = ProbeRun.Start(ProbeRun.Cache, "hold-and-start", Layout.Directory);
         var held = await probe.ReadAsync();
-        var child = held.GetProperty("siblings")[0].GetInt32();
+        var child = probe.Watched(held.GetProperty("siblings")[0].GetInt32());
 
         probe.KillProbe();
 
-        Assert.True(FakeChild.IsRunning(child), "the process the holder started ended with it");
+        Assert.True(child.IsRunning, "the process the holder started ended with it");
         if (OperatingSystem.IsLinux())
         {
             var open = Directory.EnumerateFileSystemEntries($"/proc/{child}/fd").Select(fd => new FileInfo(fd).LinkTarget).ToList();
@@ -231,7 +231,7 @@ public sealed class CacheLockTests : IDisposable
 
         Assert.True(await cache.IsFreeToAnotherProcessAsync(), "a process started by a killed holder kept the lock");
         Assert.True(await cache.IsSharedLockFreeAsync());
-        Assert.True(FakeChild.IsRunning(child), "the started process ended before its holds were checked");
+        Assert.True(child.IsRunning, "the started process ended before its holds were checked");
     }
 
     [Fact]

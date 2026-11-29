@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -98,49 +99,40 @@ internal sealed class FakeChild : IDisposable
         Create(child => new FakeScript { Report = "127.0.0.1:50051", ArgumentsFile = child.ArgumentsFile, ExitMarker = child.ExitMarker });
 
     /// <summary>Waits for a process to be gone, failing the test if it is still running after a while.</summary>
-    /// <param name="processId">The process.</param>
+    /// <param name="process">The process, found while it ran.</param>
     /// <returns>When it is gone.</returns>
-    internal static async Task AssertGoneAsync(int processId)
+    internal static Task AssertGoneAsync(WatchedProcess process) => AssertGoneAsync(process.Id, () => process.IsRunning);
+
+    /// <summary>
+    /// Waits for a process of this copy to be gone, by an id learned only once it had failed to start, which is too
+    /// late to find when it started: a process with the id is this copy's only if it runs this copy's binary.
+    /// </summary>
+    /// <param name="processId">The id the failed start named.</param>
+    /// <returns>When it is gone.</returns>
+    internal Task AssertGoneAsync(int processId) => AssertGoneAsync(processId, () => Runs(processId));
+
+    private static async Task AssertGoneAsync(int processId, Func<bool> isRunning)
     {
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(15);
-        while (IsRunning(processId))
+        while (isRunning())
         {
             Assert.True(DateTime.UtcNow < deadline, $"process {processId} is still running");
             await Task.Delay(20, CancellationToken.None);
         }
     }
 
-    /// <summary>Whether a process is running.</summary>
-    internal static bool IsRunning(int processId)
+    private bool Runs(int processId)
     {
         try
         {
             using var process = Process.GetProcessById(processId);
-            return !process.HasExited;
+            return !process.HasExited
+                && string.Equals(System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(process.MainModule?.FileName)), System.IO.Path.GetFileName(Directory), StringComparison.Ordinal);
         }
-        catch (ArgumentException)
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception)
         {
+            // No process has the id, it ended while it was read, or it is one this user may not read: not this copy's.
             return false;
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Kills a process the test started, if it still runs.</summary>
-    internal static void Kill(int processId)
-    {
-        try
-        {
-            using var process = Process.GetProcessById(processId);
-            process.Kill(entireProcessTree: true);
-        }
-        catch (ArgumentException)
-        {
-        }
-        catch (InvalidOperationException)
-        {
         }
     }
 

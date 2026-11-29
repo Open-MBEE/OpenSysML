@@ -37,12 +37,13 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
         Assert.True(connection.Address.IsLoopback, connection.Address.ToString());
         Assert.Equal(BinaryResolver.Canonical(Binary), entry.Identity.Path);
         Assert.Equal("1500.0", (await model.EvalAsync("mass", new EvalOptions { ContextSymbolId = vehicle.Id }, Token)).ToString());
-        Assert.True(FakeChild.IsRunning(entry.ProcessId!.Value));
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
+        Assert.True(watched.IsRunning);
 
         await connection.DisposeAsync();
 
         Assert.Empty(registry.Entries());
-        await FakeChild.AssertGoneAsync(entry.ProcessId.Value);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Theory]
@@ -53,6 +54,7 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
 
         var connections = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => OpenAsync(Options(wire), registry), Token)));
         var entry = Assert.Single(registry.Entries());
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
         var models = await Task.WhenAll(connections.Select(connection => connection.LoadContentAsync(Notation, cancellationToken: Token)));
 
         Assert.Equal(8, entry.Holders);
@@ -65,7 +67,7 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
 
         await connections[0].LoadContentAsync(Notation, cancellationToken: Token);
         await connections[0].DisposeAsync();
-        await FakeChild.AssertGoneAsync(entry.ProcessId!.Value);
+        await FakeChild.AssertGoneAsync(watched);
         Assert.Empty(registry.Entries());
     }
 
@@ -94,9 +96,9 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
     {
         var registry = Registry();
         await using var connection = await OpenAsync(Options(wire), registry);
-        var processId = Assert.Single(registry.Entries()).ProcessId!.Value;
+        var processId = WatchedProcess.Find(Assert.Single(registry.Entries()).ProcessId!.Value);
 
-        FakeChild.Kill(processId);
+        processId.Kill();
         await ServiceRegistryTests.WaitUntilAsync(() => registry.Entries().Count == 0);
 
         var error = await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync(Notation, cancellationToken: Token));
@@ -106,7 +108,7 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
         Assert.Empty(registry.Entries());
 
         await using var reopened = await OpenAsync(Options(wire), registry);
-        Assert.NotEqual(processId, Assert.Single(registry.Entries()).ProcessId);
+        Assert.NotEqual(processId.Id, Assert.Single(registry.Entries()).ProcessId);
         await reopened.LoadContentAsync(Notation, cancellationToken: Token);
         await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync(Notation, cancellationToken: Token));
     }
@@ -116,7 +118,7 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
     {
         var registry = Registry();
         await using var connection = await OpenAsync(Options(ClientWire.Grpc), registry);
-        var processId = Assert.Single(registry.Entries()).ProcessId!.Value;
+        var processId = WatchedProcess.Find(Assert.Single(registry.Entries()).ProcessId!.Value);
 
         Assert.Equal(1, await registry.StopAllAsync(Token));
         await FakeChild.AssertGoneAsync(processId);
@@ -124,7 +126,7 @@ public sealed class ServiceLifecycleTests(ServiceFixture services) : IClassFixtu
         var error = await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync(Notation, cancellationToken: Token));
         Assert.Contains("stopped by Connection.StopSharedServicesAsync", error.Message, StringComparison.Ordinal);
         await using var reopened = await OpenAsync(Options(ClientWire.Grpc), registry);
-        Assert.NotEqual(processId, Assert.Single(registry.Entries()).ProcessId);
+        Assert.NotEqual(processId.Id, Assert.Single(registry.Entries()).ProcessId);
         await reopened.LoadContentAsync(Notation, cancellationToken: Token);
     }
 
@@ -190,12 +192,13 @@ public sealed class SharedServiceTests
         await using var connection = await Connection.OpenAsync(options, Token);
         await using var model = await OpenSysMLClient.LoadContentAsync("package P { part def A; }", options, cancellationToken: Token);
         var entry = Assert.Single(ServiceRegistry.Shared.Entries());
+        var watched = WatchedProcess.Find(entry.ProcessId!.Value);
 
         Assert.True(model.OwnsConnection);
         Assert.Equal(connection.Address, model.Connection.Address);
         Assert.Equal(2, entry.Holders);
         Assert.Equal(1, await Connection.StopSharedServicesAsync(Token));
-        await FakeChild.AssertGoneAsync(entry.ProcessId!.Value);
+        await FakeChild.AssertGoneAsync(watched);
 
         var error = await Assert.ThrowsAsync<TransportException>(() => connection.LoadContentAsync("package Q;", cancellationToken: Token));
         Assert.Equal(StatusCode.Unavailable, error.StatusCode);

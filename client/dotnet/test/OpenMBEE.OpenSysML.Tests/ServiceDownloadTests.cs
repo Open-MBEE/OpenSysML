@@ -36,11 +36,11 @@ public sealed class ServiceDownloadTests
         var options = new ConnectionOptions { DownloadVersion = Tag, Protocol = wire.Protocol(), Encoding = wire.Encoding() };
         string? Environment(string name) => name is "HOME" or "USERPROFILE" ? cache.Root : null;
 
-        int processId;
+        WatchedProcess processId;
         await using (var connection = await Connection.OpenAsync(options, Environment, registry, source, Token))
         {
             var entry = Assert.Single(registry.Entries());
-            processId = entry.ProcessId!.Value;
+            processId = WatchedProcess.Find(entry.ProcessId!.Value);
             Assert.Equal((BinaryResolver.Canonical(cache.Layout.Snapshot(digest)), digest), (entry.Identity.Path, entry.Identity.Sha256));
             Assert.True(connection.ServerInfo.Answered);
             var model = (await connection.LoadContentAsync("package Demo { part def Vehicle { attribute mass default = 1500.0; } }", cancellationToken: Token)).RequireNoErrors();

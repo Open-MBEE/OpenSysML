@@ -28,7 +28,8 @@ public sealed partial class PrivateServiceTests
 
         var service = await StartAsync(child);
         Assert.Equal(new Uri("http://127.0.0.1:50051/"), service.Address);
-        Assert.True(FakeChild.IsRunning(service.ProcessId));
+        var watched = WatchedProcess.Find(service.ProcessId);
+        Assert.True(watched.IsRunning);
         Assert.Equal(["-port", "0", "-health-port", "0", "-report-address", "-exit-with-parent"], await File.ReadAllLinesAsync(child.ArgumentsFile, Token));
         Assert.Equal(PrivateService.Arguments, await File.ReadAllLinesAsync(child.ArgumentsFile, Token));
 
@@ -36,7 +37,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Equal("exited with code 0", await service.Exited);
         Assert.True(File.Exists(child.ExitMarker), "it exits in order when its input closes");
-        await FakeChild.AssertGoneAsync(service.ProcessId);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Theory]
@@ -55,7 +56,7 @@ public sealed partial class PrivateServiceTests
         Assert.Contains(expected, error.Message, StringComparison.Ordinal);
         Assert.Contains(child.Path, error.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(child.ExitMarker), "the child is stopped in order");
-        await FakeChild.AssertGoneAsync(ProcessIdIn(error));
+        await child.AssertGoneAsync(ProcessIdIn(error));
     }
 
     [Fact]
@@ -67,7 +68,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("ended its output without reporting the address it listens on. It exited with code 2.", error.Message, StringComparison.Ordinal);
         Assert.Contains("it last wrote:\n    flag provided but not defined: -report-address", error.Message, StringComparison.Ordinal);
-        await FakeChild.AssertGoneAsync(ProcessIdIn(error));
+        await child.AssertGoneAsync(ProcessIdIn(error));
     }
 
     [Fact]
@@ -79,7 +80,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("ended its output without reporting", error.Message, StringComparison.Ordinal);
         Assert.Contains("It was killed, not having exited within 00:00:00.3000000 of its input closing.", error.Message, StringComparison.Ordinal);
-        await FakeChild.AssertGoneAsync(ProcessIdIn(error));
+        await child.AssertGoneAsync(ProcessIdIn(error));
     }
 
     [Fact]
@@ -92,7 +93,7 @@ public sealed partial class PrivateServiceTests
         Assert.Contains("did not report the address it listens on within 00:00:00.5000000, and was stopped. It exited with code 0.", error.Message, StringComparison.Ordinal);
         Assert.Contains("loading", error.Message, StringComparison.Ordinal);
         Assert.True(File.Exists(child.ExitMarker));
-        await FakeChild.AssertGoneAsync(ProcessIdIn(error));
+        await child.AssertGoneAsync(ProcessIdIn(error));
     }
 
     [Fact]
@@ -116,13 +117,14 @@ public sealed partial class PrivateServiceTests
         using var child = FakeChild.Create(_ => new FakeScript { StderrBytesBeforeReport = 4 * 1024 * 1024, Report = "127.0.0.1:50051", FloodAfterReport = true });
 
         var service = (PrivateService)await StartAsync(child, startup: TimeSpan.FromSeconds(20));
+        var watched = WatchedProcess.Find(service.ProcessId);
         await ServiceRegistryTests.WaitUntilAsync(() => service.Tail.Count == PrivateService.TailLines);
 
         Assert.Equal(PrivateService.TailLines, service.Tail.Count);
         Assert.All(service.Tail, line => Assert.True(line.Length <= PrivateService.MaxLineLength + "(stdout) ".Length, $"a kept line of {line.Length} characters"));
         await service.StopAsync();
         Assert.Equal("exited with code 0", await service.Exited);
-        await FakeChild.AssertGoneAsync(service.ProcessId);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]
@@ -146,7 +148,7 @@ public sealed partial class PrivateServiceTests
 
         Assert.Contains("1…\" where the address it listens on belongs", error.Message, StringComparison.Ordinal);
         Assert.True(error.Message.Length < 2 * PrivateService.MaxLineLength, "the message quotes the line only up to its bound");
-        await FakeChild.AssertGoneAsync(ProcessIdIn(error));
+        await child.AssertGoneAsync(ProcessIdIn(error));
     }
 
     [Fact]
@@ -154,12 +156,13 @@ public sealed partial class PrivateServiceTests
     {
         using var child = FakeChild.Create(fake => new FakeScript { Report = "127.0.0.1:50051", IgnoreStdinEnd = true, ExitMarker = fake.ExitMarker });
         var service = await StartAsync(child, shutdown: TimeSpan.FromMilliseconds(300));
+        var watched = WatchedProcess.Find(service.ProcessId);
 
         await service.StopAsync();
 
         Assert.Equal("was killed, not having exited within 00:00:00.3000000 of its input closing", await service.Exited);
         Assert.False(File.Exists(child.ExitMarker));
-        await FakeChild.AssertGoneAsync(service.ProcessId);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]
@@ -168,7 +171,7 @@ public sealed partial class PrivateServiceTests
         using var child = FakeChild.Serving();
         var service = await StartAsync(child);
 
-        FakeChild.Kill(service.ProcessId);
+        WatchedProcess.Find(service.ProcessId).Kill();
 
         Assert.StartsWith("exited with code ", await service.Exited.WaitAsync(TimeSpan.FromSeconds(10), Token), StringComparison.Ordinal);
         await service.StopAsync();
@@ -179,13 +182,14 @@ public sealed partial class PrivateServiceTests
     {
         using var child = FakeChild.Serving();
         var service = await StartAsync(child);
+        var watched = WatchedProcess.Find(service.ProcessId);
 
         var stops = Enumerable.Range(0, 8).Select(_ => Task.Run(service.StopAsync, Token)).ToArray();
         await Task.WhenAll(stops);
         await service.StopAsync();
 
         Assert.Same(service.StopAsync(), service.StopAsync());
-        await FakeChild.AssertGoneAsync(service.ProcessId);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]
@@ -248,13 +252,14 @@ public sealed partial class PrivateServiceTests
             await writer.DisposeAsync();
         }
 
+        var watched = WatchedProcess.Find(service.ProcessId);
         Assert.Equal(new Uri("http://127.0.0.1:50051/"), service.Address);
         var busy = logger.Entries.Where(e => e.Message.Contains("is open for writing", StringComparison.Ordinal)).ToList();
         Assert.Equal(2, busy.Count);
         Assert.All(busy, e => Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Debug, e.Level));
         Assert.Contains(child.Path, busy[0].Message, StringComparison.Ordinal);
         await service.StopAsync();
-        await FakeChild.AssertGoneAsync(service.ProcessId);
+        await FakeChild.AssertGoneAsync(watched);
     }
 
     [Fact]

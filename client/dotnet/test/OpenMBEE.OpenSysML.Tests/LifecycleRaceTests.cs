@@ -163,7 +163,7 @@ public sealed class LifecycleRaceTests
             await Task.WhenAll(opened.OfType<Connection>().Select(connection => connection.DisposeAsync().AsTask()));
 
             Assert.Empty(registry.Entries());
-            foreach (var service in run.ProcessIds)
+            foreach (var service in run.Processes)
             {
                 await FakeChild.AssertGoneAsync(service);
             }
@@ -178,7 +178,7 @@ public sealed class LifecycleRaceTests
         await using var run = new LifecycleRun();
         var registry = run.Registry;
         var connections = await Task.WhenAll(Enumerable.Range(0, Connections).Select(_ => run.OpenAsync(options, Token)));
-        var service = Assert.Single(registry.Entries()).ProcessId!.Value;
+        var service = WatchedProcess.Find(Assert.Single(registry.Entries()).ProcessId!.Value);
         var stopped = -1;
         var parties = connections.Select(connection => (Func<CancellationToken, Task>)(_ => connection.DisposeAsync().AsTask())).ToList();
         parties.Add(_ => connections[0].DisposeAsync().AsTask());

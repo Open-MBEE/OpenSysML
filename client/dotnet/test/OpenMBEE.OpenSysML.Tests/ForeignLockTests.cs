@@ -21,7 +21,7 @@ public sealed class ForeignLockTests
             CloseStdout = failure == "closed",
             IgnoreStdinEnd = true,
         });
-        var pid = 0;
+        WatchedProcess? holder = null;
         Process Start()
         {
             var process = Process.Start(new ProcessStartInfo(child.Path)
@@ -32,7 +32,7 @@ public sealed class ForeignLockTests
                 UseShellExecute = false,
                 CreateNoWindow = true,
             }) ?? throw new InvalidOperationException("The stand-in did not start.");
-            pid = process.Id;
+            holder = WatchedProcess.Find(process.Id);
             return process;
         }
 
@@ -45,15 +45,15 @@ public sealed class ForeignLockTests
 
             Assert.NotNull(error);
             Assert.Contains($"holder did not take the lock: it said {(failure == "unexpected" ? "unexpected" : "nothing")}", error.Message, StringComparison.Ordinal);
-            Assert.True(pid > 0);
-            Assert.False(FakeChild.IsRunning(pid), $"the holder process {pid} survived its failed acquisition");
+            Assert.NotNull(holder);
+            Assert.False(holder.Value.IsRunning, $"the holder process {holder} survived its failed acquisition");
         }
         finally
         {
-            if (pid > 0)
+            if (holder is { } started)
             {
-                FakeChild.Kill(pid);
-                await FakeChild.AssertGoneAsync(pid);
+                started.Kill();
+                await FakeChild.AssertGoneAsync(started);
             }
         }
     }

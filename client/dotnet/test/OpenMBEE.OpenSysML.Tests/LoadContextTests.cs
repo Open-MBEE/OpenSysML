@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -89,6 +91,19 @@ public sealed class LoadContextTests
         {
             children.ForEach(child => child.Dispose());
         }
+    }
+
+    [Fact]
+    [Trait(Category.Name, Category.Unit)]
+    public async Task TheProbeTakesAProcessForAServiceOnlyIfItStartedWhenTheServiceDid()
+    {
+        // A stopped service's process id is soon another program's, most readily on Windows: taken for the service,
+        // that program would make a service that stopped look like one that outlived its copy.
+        await using var probe = ProbeRun.Start(ProbeRun.LoadContext, "watch", Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+        var watched = Assert.Single(await probe.ReadToExitAsync());
+
+        Assert.True(watched.GetProperty("itself").GetBoolean(), "the probe did not see a running process as itself");
+        Assert.False(watched.GetProperty("another").GetBoolean(), "the probe took a process for one that started at another time");
     }
 
     private static List<JsonElement> Steps(IReadOnlyList<JsonElement> events, string step)

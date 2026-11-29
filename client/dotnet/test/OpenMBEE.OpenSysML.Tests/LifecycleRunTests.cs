@@ -37,7 +37,7 @@ public sealed class LifecycleRunTests
             Assert.Equal(StatusCode.Unavailable, refused.StatusCode);
             Assert.Contains("handshake failed", refused.Message, StringComparison.Ordinal);
             Assert.Equal(2, openings.Count(opening => opening.IsCompletedSuccessfully));
-            Assert.True(FakeChild.IsRunning(Assert.Single(run.ProcessIds)));
+            Assert.True(Assert.Single(run.Processes).IsRunning);
         }
 
         foreach (var opening in openings.Where(opening => opening.IsCompletedSuccessfully))
@@ -109,10 +109,10 @@ public sealed class LifecycleRunTests
 
     private static async Task AssertGoneAsync(LifecycleRun run)
     {
-        Assert.Single(run.ProcessIds);
-        foreach (var processId in run.ProcessIds)
+        Assert.Single(run.Processes);
+        foreach (var process in run.Processes)
         {
-            await FakeChild.AssertGoneAsync(processId);
+            await FakeChild.AssertGoneAsync(process);
         }
     }
 }

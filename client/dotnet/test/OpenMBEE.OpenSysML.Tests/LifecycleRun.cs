@@ -15,7 +15,7 @@ internal sealed class LifecycleRun : IAsyncDisposable
     private readonly Lock gate = new();
     private readonly CancellationTokenSource closing = new();
     private readonly List<Task<Connection>> openings = [];
-    private readonly HashSet<int> processes = [];
+    private readonly HashSet<WatchedProcess> processes = [];
     private readonly TimeSpan cleanupTimeout;
     private Task? disposal;
 
@@ -32,7 +32,7 @@ internal sealed class LifecycleRun : IAsyncDisposable
     internal ServiceRegistry Registry { get; }
 
     /// <summary>Every child this run has resolved, even after it leaves the registry.</summary>
-    internal IReadOnlyList<int> ProcessIds
+    internal IReadOnlyList<WatchedProcess> Processes
     {
         get
         {
@@ -76,16 +76,17 @@ internal sealed class LifecycleRun : IAsyncDisposable
     private async Task<IServiceProcess> LaunchAsync(ServiceIdentity identity, ILogger logger, CancellationToken cancellationToken)
     {
         var service = await PrivateService.StartAsync(identity, logger, cancellationToken);
+        var watched = WatchedProcess.Find(service.ProcessId);
         bool ended;
         lock (gate)
         {
-            processes.Add(service.ProcessId);
+            processes.Add(watched);
             ended = disposal is not null;
         }
 
         if (ended)
         {
-            await KillAsync(service.ProcessId);
+            await KillAsync(watched);
         }
 
         return service;
@@ -120,11 +121,11 @@ internal sealed class LifecycleRun : IAsyncDisposable
         }
         catch (TimeoutException error)
         {
-            throw new TimeoutException($"Orderly lifecycle cleanup did not complete within {cleanupTimeout}; owned processes: [{string.Join(", ", ProcessIds)}].", error);
+            throw new TimeoutException($"Orderly lifecycle cleanup did not complete within {cleanupTimeout}; owned processes: [{string.Join(", ", Processes)}].", error);
         }
         finally
         {
-            await Task.WhenAll(ProcessIds.Select(KillAsync));
+            await Task.WhenAll(Processes.Select(KillAsync));
         }
     }
 
@@ -144,9 +145,9 @@ internal sealed class LifecycleRun : IAsyncDisposable
         await connection.DisposeAsync();
     }
 
-    private static async Task KillAsync(int processId)
+    private static async Task KillAsync(WatchedProcess process)
     {
-        FakeChild.Kill(processId);
-        await FakeChild.AssertGoneAsync(processId);
+        process.Kill();
+        await FakeChild.AssertGoneAsync(process);
     }
 }
