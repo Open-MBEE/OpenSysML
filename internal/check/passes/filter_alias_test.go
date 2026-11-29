@@ -60,3 +60,20 @@ package K { public import Q::*[@Meta::Mark]; }
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
+
+// An alias whose target is reached through a filter on an `about` annotation
+// is followed once that annotation is indexed, whatever the declaration order.
+func TestFilterFollowsAnAliasAskedForWhileAboutAnnotationsAreIndexed(t *testing.T) {
+	const src = `package R { part def D; }
+package F { public import R::*[@Meta::Mark]; }
+package Q { alias DD for F::D; }
+package K { public import Q::*[@Meta::Mark]; }
+package Z { metadata Meta::Mark about K::DD; }
+package Ann { private import R::*; metadata Meta::Mark about D; }
+package Use { part a : Q::DD; part b : K::DD; part c : F::D; }
+package Meta { metadata def Mark; }
+`
+	for _, d := range only(analyzeFilterSource(t, src), "unresolved") {
+		t.Errorf("unexpected diagnostic: %s", d.Message)
+	}
+}
