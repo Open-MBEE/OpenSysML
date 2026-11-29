@@ -494,7 +494,7 @@ func (r *Resolver) namespaceChildren(target *symbols.Symbol, imp *ast.Import, in
 	// whose reachable members are all its own has no collisions to compute.
 	imported := r.declaredChildren(target, imp, includeUnnamed, children)
 	if r.idx == nil {
-		return r.withoutHiddenMembers(target.Scope, children.elems, imported)
+		return r.withoutHiddenMembers(target.Scope, r.withoutOwnedNames(target.Scope, children.elems, imported), imported)
 	}
 	prefix := r.indexedNameOf(target)
 	from := importOrigin(imp, prefix)
@@ -512,7 +512,27 @@ func (r *Resolver) namespaceChildren(target *symbols.Symbol, imp *ast.Import, in
 		}
 		children.add(sym)
 	}
-	return r.withoutHiddenMembers(target.Scope, children.elems, imported)
+	return r.withoutHiddenMembers(target.Scope, r.withoutOwnedNames(target.Scope, children.elems, imported), imported)
+}
+
+// withoutOwnedNames drops from syms, the members of scope's namespace, what an import
+// brought under a name a member the namespace owns bears: that member hides it (KerML 7.2.5.4).
+func (r *Resolver) withoutOwnedNames(scope *symbols.Scope, syms []*symbols.Symbol, imported bool) []*symbols.Symbol {
+	if scope == nil || !imported {
+		return syms
+	}
+	owned := r.ownedNames(scope)
+	if len(owned) == 0 {
+		return syms
+	}
+	out := syms[:0:0]
+	for _, sym := range syms {
+		names, n := r.memberNames(sym)
+		if sym.OwnerScope == scope || !slices.ContainsFunc(names[:n], func(name string) bool { return slices.Contains(owned, name) }) {
+			out = append(out, sym)
+		}
+	}
+	return out
 }
 
 // declaredChildren adds the members target declares that imp takes and what its imports bring in —

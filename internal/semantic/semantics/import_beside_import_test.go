@@ -11,9 +11,10 @@ import (
 
 // besideImportModels yields each model in which a namespace states an unfiltered
 // import beside a filtered one, or beside one of a name a filter decides, with a
-// member of the same name below both, and the element each name of the namespace
-// reads from outside it ("" for none).
-func besideImportModels(yield func(key, src, ns string, want map[string]string)) {
+// member of the same name below both, or a member of its own beside an import of
+// the name, and the element each name of the namespace reads from outside it (""
+// for none). lib is a library document the model is read over, if any.
+func besideImportModels(yield func(key, lib, src, ns string, want map[string]string)) {
 	// The first series, 64 models: App imports A beside X past a filter, in the import
 	// or a filter member, and names Radio and Brake from inside.
 	for _, filtered := range []struct{ target, member string }{
@@ -49,7 +50,7 @@ func besideImportModels(yield func(key, src, ns string, want map[string]string))
 								want["Radio"] = "A::Radio"
 							}
 						}
-						yield(fmt.Sprintf("%s %s|%s|marked=%t", imports, filtered.member, vis, marked), fmt.Sprintf(`
+						yield(fmt.Sprintf("%s %s|%s|marked=%t", imports, filtered.member, vis, marked), "", fmt.Sprintf(`
 							package Meta { metadata def Safety; }
 							package A { part def Radio; part def Only; }
 							package X { %spart def Radio; #Meta::Safety part def Brake; part def Plain; }
@@ -74,7 +75,7 @@ func besideImportModels(yield func(key, src, ns string, want map[string]string))
 					if both {
 						radio, want["Radio"] = "part def Radio;", ""
 					}
-					yield(fmt.Sprintf("K|%s|both=%t", imports, both), fmt.Sprintf(`
+					yield(fmt.Sprintf("K|%s|both=%t", imports, both), "", fmt.Sprintf(`
 						package Meta { metadata def Mark; }
 						package A { part def Radio; part def Only; }
 						package R { #Meta::Mark package X { %s part def Else; } }
@@ -85,17 +86,48 @@ func besideImportModels(yield func(key, src, ns string, want map[string]string))
 			}
 		}
 	}
+	// A model package of a library package's name shadows it, so the name below it
+	// is the model's import, not the library's member.
+	yield("model package over a library's", `package ScalarValues { part def Real; }`, `
+		package Other { part def Real; }
+		package ScalarValues { public import Other::Real; }
+		package S { }
+	`, "ScalarValues", map[string]string{"Real": "Other::Real"})
+	// A member a namespace owns hides what its imports bring under the name (KerML
+	// 7.2.5.4), so an import of its members brings that member, or none where it is private.
+	for _, imported := range []string{"Lib::**", "Lib::Inner::*"} {
+		for _, visibility := range []string{"", "private "} {
+			want := map[string]string{"Deep": "Rec::Deep", "Top": "Lib::Top"}
+			if visibility != "" {
+				want["Deep"] = ""
+			}
+			if imported == "Lib::Inner::*" {
+				want["Top"] = ""
+			}
+			yield("own member beside "+visibility+"import "+imported, "", fmt.Sprintf(`
+				package Lib { part def Top; package Inner { part def Deep; } }
+				package Rec { public import %s; %spart def Deep; }
+				package Far { public import Rec::*; }
+				package S { }
+			`, imported, visibility), "Far", want)
+		}
+	}
 }
 
 // A reader of the index alone reads each name below a namespace as name lookup
 // does where two of its imports may bring the name, one of them past a filter or
 // of a name a filter decides: both hide it when they bring different elements.
+// So it does where a member the namespace owns hides an import of the name.
 func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 	models := 0
-	besideImportModels(func(key, src, ns string, want map[string]string) {
+	besideImportModels(func(key, lib, src, ns string, want map[string]string) {
 		models++
 		m, root := buildModel(t, src)
 		idx := m.resolver.Index()
+		if lib != "" {
+			addTestDoc(t, idx, "lib.sysml", lib)
+			idx.MarkLibrary("lib.sysml")
+		}
 		idx.ExpandWildcardImports()
 		from := sym(t, root, "S").Scope
 		for member, want := range want {
@@ -122,7 +154,7 @@ func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 			}
 		}
 	})
-	if models != 80 {
-		t.Errorf("%d models, want 80", models)
+	if models != 85 {
+		t.Errorf("%d models, want 85", models)
 	}
 }

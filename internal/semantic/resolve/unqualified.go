@@ -784,7 +784,13 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 	if !r.entersNamespace(target.Scope) {
 		return
 	}
-	if !r.eachScopeMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield) {
+	// An owned member of the target hides what its imports bring under its name
+	// (KerML 7.2.5.4), visible through this import or not.
+	member := admit
+	if target.Scope != nil && r.ownsName(target.Scope, name) {
+		member = func(sym *symbols.Symbol) bool { return sym.OwnerScope == target.Scope && admit(sym) }
+	}
+	if !r.eachScopeMatchOfImport(target, scope, imp, name, member, yield) || !r.eachIndexedMatchOfImport(target, imp, name, member, yield) {
 		return
 	}
 	if imp.IsRecursive {

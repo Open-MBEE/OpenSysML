@@ -97,6 +97,49 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
+// shadowedByWorkspace reports whether every element of syms is a library's, under a
+// namespace a workspace document declares too: from the workspace that declaration
+// shadows the library's, so the name is its to read.
+func (idx *Index) shadowedByWorkspace(fqn string, syms []*Symbol) bool {
+	sep := lastSeparator(fqn)
+	if sep < 0 || len(syms) == 0 {
+		return false
+	}
+	for _, sym := range syms {
+		if !idx.IsLibraryDocument(sym.DocName) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(idx.fqn.at(fqn[:sep]), func(owner *Symbol) bool {
+		return !idx.IsLibraryDocument(owner.DocName)
+	})
+}
+
+// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the
+// workspace's declarations of its namespace, when they shadow a library's and bring
+// an element under the name.
+func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) (out []*Symbol, ok bool) {
+	if !idx.shadowedByWorkspace(fqn, syms) {
+		return nil, false
+	}
+	lookup := idx.nameLookup()
+	if lookup == nil {
+		return nil, false
+	}
+	sep := lastSeparator(fqn)
+	for _, owner := range idx.fqn.at(fqn[:sep]) {
+		if idx.IsLibraryDocument(owner.DocName) {
+			continue
+		}
+		for _, sym := range lookup.read(owner, fqn[sep+len("::"):]) {
+			if !slices.Contains(out, sym) {
+				out = append(out, sym)
+			}
+		}
+	}
+	return out, len(out) != 0
+}
+
 // pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when a
 // recursive import reaches its namespace or a named import there may bring the name:
 // the index registers nothing either brings, which may hide what it does register.

@@ -1,6 +1,10 @@
 package symbols
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 // Whether a filtered import brings a name is the semantic model's to answer, so a
 // wildcard import whose target a filtered import may bring is left to name lookup:
@@ -101,5 +105,53 @@ func TestNamesLeftToLookupFollowAnOverlay(t *testing.T) {
 		wantNamed(t, over, "P2::K::N::A", 0)
 		wantNamed(t, over, "P2::K::N::E", 0)
 		wantNamed(t, base, "P2::K::N::A", 0)
+	}
+}
+
+// The reads past the index a generation keeps are bounded: a name nothing is under
+// keeps no entry, however many are asked, and the names that read as an element
+// are kept up to the cap alone.
+func TestReadsPastTheIndexAreBounded(t *testing.T) {
+	asked := 0
+	replaced := RegisterNameLookup(func(*Index) NameLookup {
+		return func(ns *Symbol, name string) []*Symbol {
+			asked++
+			if strings.HasPrefix(name, "Known") {
+				return []*Symbol{ns}
+			}
+			return nil
+		}
+	})
+	t.Cleanup(func() { RegisterNameLookup(replaced) })
+	idx := NewIndex()
+	addDoc(t, idx, "t.sysml", "package Lib { package Inner { part def Deep; } } package Rec { public import Lib::**; }")
+	idx.ExpandWildcardImports()
+	kept := func() int {
+		idx.members.mu.RLock()
+		defer idx.members.mu.RUnlock()
+		return len(idx.members.pastIndex)
+	}
+	const unknown = 3 * pastIndexCap
+	for i := range unknown {
+		if got := idx.LookupQualified(fmt.Sprintf("Rec::Unknown%d", i)); len(got) != 0 {
+			t.Fatalf("Rec::Unknown%d reads as %d elements, want none", i, len(got))
+		}
+	}
+	if asked != unknown {
+		t.Fatalf("name lookup was asked %d times for %d unknown names", asked, unknown)
+	}
+	if n := kept(); n != 0 {
+		t.Errorf("%d unknown names keep %d reads, want none", unknown, n)
+	}
+	for i := range unknown {
+		if got := idx.LookupQualified(fmt.Sprintf("Rec::Known%d", i)); len(got) != 1 {
+			t.Fatalf("Rec::Known%d reads as %d elements, want one", i, len(got))
+		}
+		if n := kept(); n > pastIndexCap {
+			t.Fatalf("%d reads are kept after %d names, want at most %d", n, i+1, pastIndexCap)
+		}
+	}
+	if n := kept(); n == 0 {
+		t.Error("no read of a name an element is under is kept")
 	}
 }

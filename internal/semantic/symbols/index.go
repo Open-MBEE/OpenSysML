@@ -2472,32 +2472,40 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	if idx.reads != nil || idx.registeredOnly {
 		return syms
 	}
-	// The namespace's own member shadows whatever an import brings under the name.
-	if imported := idx.reexported.at(fqn); slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
+	// The namespace's own member shadows whatever an import brings under the name,
+	// unless a workspace namespace of the same name shadows the library's.
+	if imported := idx.reexported.at(fqn); !idx.shadowedByWorkspace(fqn, syms) &&
+		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
 		return syms
 	}
 	generation := idx.generation.get()
 	if read, ok := idx.members.pastIndexAt(generation, fqn); ok {
 		return read
 	}
-	read := idx.readPastIndex(fqn, syms)
-	idx.members.setPastIndex(generation, fqn, read)
+	read, asked := idx.readPastIndex(fqn, syms)
+	// Only what name lookup found is kept: a name nothing is under costs no entry.
+	if asked && len(read) != 0 {
+		idx.members.setPastIndex(generation, fqn, read)
+	}
 	return read
 }
 
-// readPastIndex returns what a name no namespace owns reads as: what name lookup
-// reads where an import the index does not decide may bring it, else syms.
-func (idx *Index) readPastIndex(fqn string, syms []*Symbol) []*Symbol {
+// readPastIndex returns what a name reads as past the index: what name lookup reads
+// where the index does not decide the name, which asked reports, else syms.
+func (idx *Index) readPastIndex(fqn string, syms []*Symbol) (read []*Symbol, asked bool) {
+	if read, ok := idx.belowShadowingNamespaceByNameLookup(fqn, syms); ok {
+		return read, true
+	}
 	if read, ok := idx.leftToNameLookup(fqn); ok {
-		return read
+		return read, true
 	}
 	if read, ok := idx.pastFilterByNameLookup(fqn, syms); ok {
-		return read
+		return read, true
 	}
 	if read, ok := idx.pastUnfollowedImportByNameLookup(fqn); ok {
-		return read
+		return read, true
 	}
-	return syms
+	return syms, false
 }
 
 // LookupQualifiedFrom is LookupQualified as seen from the namespace named by
@@ -2869,14 +2877,46 @@ func (idx *Index) NamespaceAt(fqn string) *Scope {
 
 // importedChildren returns the memberships of prefix a wildcard import of it takes (KerML 8.3.2.4.5
 // visibleMemberships): all under `import all`, else its public ones and those its public imports brought.
+// A member prefix declares hides what an import brought under its name (KerML 7.2.5.4).
 func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
+	var children []*Symbol
 	if all {
-		return idx.LookupDirectChildren(prefix)
+		children = idx.LookupDirectChildren(prefix)
+	} else {
+		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
-	children := idx.LookupDirectChildrenFrom(prefix, "")
+	declared, brought := 0, false
+	for _, child := range children {
+		if idx.DeclaredIn(prefix, child) {
+			declared++
+		} else {
+			brought = true
+		}
+	}
+	if all && (!brought || declared == 0) {
+		return children
+	}
+	var owned map[string]bool
+	if declared > 0 && brought {
+		owned = make(map[string]bool, declared)
+		for _, child := range children {
+			if idx.DeclaredIn(prefix, child) {
+				owned[LastSegment(child.Name)] = true
+				if child.HasShortName() {
+					owned[child.ShortName] = true
+				}
+			}
+		}
+	}
 	out := make([]*Symbol, 0, len(children))
 	for _, child := range children {
-		if VisibleOutside(child.Visibility) || !idx.DeclaredIn(prefix, child) {
+		if idx.DeclaredIn(prefix, child) {
+			if all || VisibleOutside(child.Visibility) {
+				out = append(out, child)
+			}
+			continue
+		}
+		if !owned[LastSegment(child.Name)] && !(child.HasShortName() && owned[child.ShortName]) {
 			out = append(out, child)
 		}
 	}
@@ -3005,6 +3045,10 @@ func (m *memberCache) resetLocked(generation uint64) {
 	}
 }
 
+// pastIndexCap bounds the reads past the index a generation keeps: at the cap the
+// kept reads are dropped, so names a caller makes up cannot grow them without end.
+const pastIndexCap = 4096
+
 // pastIndexAt is the memoized read of fqn past the index as of generation, if any.
 func (m *memberCache) pastIndexAt(generation uint64, fqn string) (read []*Symbol, ok bool) {
 	m.mu.RLock()
@@ -3021,7 +3065,7 @@ func (m *memberCache) setPastIndex(generation uint64, fqn string, read []*Symbol
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.resetLocked(generation)
-	if m.pastIndex == nil {
+	if m.pastIndex == nil || len(m.pastIndex) >= pastIndexCap {
 		m.pastIndex = make(map[string][]*Symbol)
 	}
 	m.pastIndex[fqn] = read
