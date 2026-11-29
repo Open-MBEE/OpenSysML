@@ -73,3 +73,58 @@ func TestSuccessionsStateRelatedFeature(t *testing.T) {
 		t.Errorf("%d successions in the model, want 9", successions)
 	}
 }
+
+// A succession to a chained end relates the chain Feature its end's ReferenceSubsetting references, not the chain's last step.
+func TestChainedSuccessionRelatesItsEndsChainFeature(t *testing.T) {
+	const src = `package C {
+	action def Named { action a1; action obj { action child; } succession s first a1 then obj.child; }
+	action def Unnamed { action a1; action obj { action child; } first a1 then obj.child; }
+	action def Shorthand { action a1; action obj { action child; } first a1; then obj.child; }
+}
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byID := map[string]map[string]any{}
+	for _, element := range elements {
+		byID[element["@id"].(string)] = element
+	}
+	id := func(value any) string {
+		ref, _ := value.(map[string]any)
+		text, _ := ref["@id"].(string)
+		return text
+	}
+	successions := 0
+	for _, element := range elements {
+		if element["@type"] != "SuccessionAsUsage" {
+			continue
+		}
+		successions++
+		ends, _ := element["connectorEnd"].([]any)
+		related, _ := element["relatedFeature"].([]any)
+		relatedElements, _ := element["relatedElement"].([]any)
+		if len(ends) != 2 || len(related) != 2 || len(relatedElements) != 2 {
+			t.Errorf("%v: %d ends, relatedFeature %v, relatedElement %v; want two each", element["@id"], len(ends), related, relatedElements)
+			continue
+		}
+		subsetting := byID[id(byID[id(ends[1])]["ownedReferenceSubsetting"])]
+		referenced := id(subsetting["referencedFeature"])
+		if referenced == "" || byID[referenced]["@type"] != "Feature" {
+			t.Errorf("%v: the target end references %q, want a chain Feature", element["@id"], referenced)
+		}
+		if got := id(related[1]); got != referenced {
+			t.Errorf("%v: relatedFeature ends at %v, want the chain Feature %v its target end references", element["@id"], got, referenced)
+		}
+		if got := id(relatedElements[1]); got != referenced {
+			t.Errorf("%v: relatedElement ends at %v, want %v", element["@id"], got, referenced)
+		}
+	}
+	if successions != 3 {
+		t.Errorf("%d successions in the model, want 3", successions)
+	}
+}
