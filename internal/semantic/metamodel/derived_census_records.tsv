@@ -25,7 +25,7 @@ ActionDefinition::action	training	75	75	0	0	75	0	75	0	0
 ActionDefinition::action	pilot-examples	96	96	0	0	96	0	96	0	0
 ActionDefinition::action	pilot-validation	45	45	0	0	45	0	45	0	0
 ActionDefinition::action	spec-examples	93	88	0	5	116	0	116	0	0
-ActionDefinition::action	testdata	20	20	0	0	20	0	20	0	0
+ActionDefinition::action	testdata	21	21	0	0	21	0	21	0	0
 ActionDefinition::action	examples	147	147	0	0	147	0	147	0	0
 ActionDefinition::action	manual-examples	97	97	0	0	97	0	97	0	0
 ActionUsage::actionDefinition	training	276	266	10	0	279	279	0	0	0
@@ -165,7 +165,7 @@ CalculationDefinition::calculation	training	14	14	0	0	14	0	14	0	0
 CalculationDefinition::calculation	pilot-examples	57	57	0	0	57	0	57	0	0
 CalculationDefinition::calculation	pilot-validation	10	10	0	0	10	0	10	0	0
 CalculationDefinition::calculation	spec-examples	16	15	0	1	20	0	20	0	0
-CalculationDefinition::calculation	testdata	14	14	0	0	14	0	14	0	0
+CalculationDefinition::calculation	testdata	15	15	0	0	15	0	15	0	0
 CalculationDefinition::calculation	examples	104	104	0	0	104	0	104	0	0
 CalculationDefinition::calculation	manual-examples	96	96	0	0	96	0	96	0	0
 CalculationUsage::calculationDefinition	training	19	19	0	0	19	19	0	0	0
@@ -768,7 +768,7 @@ Expression::isModelLevelEvaluable	pilot-examples	3657	2976	0	681	3634	3634	0	0	0
 Expression::isModelLevelEvaluable	pilot-validation	1146	982	0	164	1124	1124	0	0	0
 Expression::isModelLevelEvaluable	kerml-examples	773	757	0	16	796	796	0	0	0
 Expression::isModelLevelEvaluable	spec-examples	949	648	0	301	1060	1060	0	0	0
-Expression::isModelLevelEvaluable	testdata	215	189	0	26	230	230	0	0	0
+Expression::isModelLevelEvaluable	testdata	226	200	0	26	241	241	0	0	0
 Expression::isModelLevelEvaluable	examples	6048	5599	0	449	6090	6090	0	0	0
 Expression::isModelLevelEvaluable	probes	3	1	0	2	3	3	0	0	0
 Expression::isModelLevelEvaluable	manual-examples	1249	1237	0	12	1280	1280	0	0	0
@@ -1126,7 +1126,7 @@ Function::isModelLevelEvaluable	pilot-examples	103	103	0	0	103	103	0	0	0
 Function::isModelLevelEvaluable	pilot-validation	20	20	0	0	18	18	0	0	0
 Function::isModelLevelEvaluable	kerml-examples	1	1	0	0	1	1	0	0	0
 Function::isModelLevelEvaluable	spec-examples	43	43	0	0	48	48	0	0	0
-Function::isModelLevelEvaluable	testdata	27	27	0	0	27	27	0	0	0
+Function::isModelLevelEvaluable	testdata	28	28	0	0	28	28	0	0	0
 Function::isModelLevelEvaluable	examples	177	177	0	0	177	177	0	0	0
 Function::isModelLevelEvaluable	manual-examples	112	112	0	0	112	112	0	0	0
 Function::result	training	24	24	0	0	24	24	0	0	0
@@ -1169,7 +1169,7 @@ InstantiationExpression::instantiatedType	pilot-examples	1193	1193	0	0	1176	1176
 InstantiationExpression::instantiatedType	pilot-validation	363	363	0	0	342	342	0	0	0
 InstantiationExpression::instantiatedType	kerml-examples	115	115	0	0	114	114	0	0	0
 InstantiationExpression::instantiatedType	spec-examples	208	177	0	31	205	205	0	0	0
-InstantiationExpression::instantiatedType	testdata	65	63	0	2	70	70	0	0	0
+InstantiationExpression::instantiatedType	testdata	65	64	0	1	70	70	0	0	0
 InstantiationExpression::instantiatedType	examples	1389	1389	0	0	1391	1391	0	0	0
 InstantiationExpression::instantiatedType	probes	1	1	0	0	1	1	0	0	0
 InstantiationExpression::instantiatedType	manual-examples	346	346	0	0	377	377	0	0	0
@@ -1400,7 +1400,7 @@ Package::filterCondition	pilot-examples	269	4	265	0	265	4	261	0	0
 Package::filterCondition	pilot-validation	159	10	149	0	157	10	147	0	0
 Package::filterCondition	kerml-examples	96	3	93	0	95	3	92	0	0
 Package::filterCondition	spec-examples	480	8	472	0	517	9	508	0	0
-Package::filterCondition	testdata	99	14	85	0	97	14	83	0	0
+Package::filterCondition	testdata	101	14	87	0	99	14	85	0	0
 Package::filterCondition	examples	137	11	126	0	137	11	126	0	0
 Package::filterCondition	probes	4	0	4	0	4	0	4	0	0
 Package::filterCondition	manual-examples	17	0	17	0	17	0	17	0	0
