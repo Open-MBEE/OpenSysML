@@ -116,3 +116,78 @@ func TestDrawioInlineImportRewritesTheLayoutOfTheNestedViewThatDrew(t *testing.T
 		t.Errorf("the pump was at x = %v and moved by 40, re-exported as %+v", pump.Geometry.X, again)
 	}
 }
+
+// TestDrawioInlineImportRewritesWhatTheOuterViewDrawsAmongNestedNodes edits what the imported view
+// draws itself beside the nodes of a nested view: the annotation its own body states is rewritten.
+func TestDrawioInlineImportRewritesWhatTheOuterViewDrawsAmongNestedNodes(t *testing.T) {
+	const head = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Plant {
+		part tank;
+		part pump;
+		connection link connect tank to pump;
+	}
+	part def Site;
+`
+	for _, c := range []struct {
+		name, views, want string
+		// edit picks the cell to edit in the exported document and returns the edited document.
+		edit func(t *testing.T, document string, exported *view.DrawioFile) string
+	}{
+		{"an edge it exposes between nested nodes", `	view v : GeneralView {
+		expose Plant::link;
+		view n : GeneralView {
+			expose Plant::tank;
+			expose Plant::pump;
+			metadata Layout about Plant::tank { x = 50; y = 100; }
+			metadata Layout about Plant::pump { x = 300; y = 100; }
+			metadata Route about Plant::link { points = (200, 300); }
+		}
+		metadata Route about Plant::link { points = (200, 200); }
+	}
+}
+`, "\t\tmetadata Route about Plant::link { points = (150, 80); }", func(t *testing.T, document string, exported *view.DrawioFile) string {
+			link := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.Edge && cell.FQN == "P::Plant::link" })
+			if link == nil {
+				t.Fatal("the export draws no link")
+			}
+			return drawioMutate(t, document, link.ID, drawioRerouteThrough(`<mxPoint x="150" y="80"/>`))
+		}},
+		{"a node the file gives a nested node's id", `	view v : GeneralView {
+		expose Site;
+		view n : GeneralView {
+			expose Plant::pump;
+			metadata Layout about Plant::pump { x = 300; y = 100; }
+			metadata Layout about Site { x = 10; y = 10; }
+		}
+		metadata Layout about Site { x = 50; y = 100; }
+	}
+}
+`, "\t\tmetadata Layout about Site { x = 90; y = 100; }", func(t *testing.T, document string, exported *view.DrawioFile) string {
+			site := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Site" })
+			pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+			if site == nil || pump == nil {
+				t.Fatal("the export draws no site or no pump")
+			}
+			siteID, pumpID := `"`+site.ID+`"`, `"`+pump.ID+`"`
+			swapped := strings.NewReplacer(siteID, pumpID, pumpID, siteID).Replace(document)
+			return drawioMutate(t, swapped, pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			model := head + c.views
+			m, rendering, options := drawioModel(t, model, "P::v")
+			document, exported := drawioExport(t, rendering, options)
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, c.edit(t, document, exported))
+			res, err := Apply(m, DrawioOperations(imp, true))
+			if err != nil {
+				t.Fatalf("apply %+v: %v", imp.Edits, err)
+			}
+			content := string(res.Content)
+			if !strings.Contains(content, c.want) || strings.Count(content, "metadata") != strings.Count(model, "metadata") {
+				t.Errorf("no %q, the outer view's annotation being the one to rewrite:\n%s", c.want, content)
+			}
+		})
+	}
+}

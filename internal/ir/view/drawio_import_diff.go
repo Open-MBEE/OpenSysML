@@ -191,12 +191,19 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 }
 
 // nestedViews names, on each edit of a node, of what is drawn on one or of an edge leaving one,
-// the nested view that drew the node.
+// the nested view that drew the node; a relationship the rendered view exposes is its own to draw.
 func (m *drawioMatcher) nestedViews() {
+	baseOf := make(map[string]string, len(m.paired))
+	for id, cell := range m.paired {
+		baseOf[cell.ID] = id
+	}
 	for k := range m.out.Edits {
 		e := &m.out.Edits[k]
-		cell := m.base.Cell(e.Cell)
+		cell := m.base.Cell(baseOf[e.Cell])
 		if cell != nil && cell.Edge {
+			if m.drawn != nil && m.drawn.exposedEdges[e.Origin] {
+				continue
+			}
 			cell = m.base.Cell(cell.Source)
 		}
 		for hops := 0; cell != nil && e.View == "" && hops < len(m.base.Cells); hops++ {

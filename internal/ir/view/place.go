@@ -18,6 +18,7 @@ type Drawn struct {
 	members      map[ast.Node]map[ast.Node]bool // member decl -> owner decls it is drawn as a member of
 	generals     map[ast.Node]map[ast.Node]bool // element decl -> decls of the generals it is drawn with an edge to
 	nestedIn     map[string]string              // node id -> qualified name of the nested view that drew it
+	exposedEdges map[Origin]bool                // origins of the relationships the rendered view exposes, drawn as edges
 }
 
 // Node reports whether the rendering draws sym as a node a Layout positions.
@@ -43,7 +44,7 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
-		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}}
+		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -116,6 +117,13 @@ func (d *Drawn) noteNestedView(view string, nodes []*Node) {
 			d.nestedIn[node.ID] = view
 			d.noteNestedView(view, node.Children)
 		}
+	}
+}
+
+// noteExposedEdge records that the rendered view exposes rel and draws it as edges, read from its own body.
+func (d *Drawn) noteExposedEdge(rel *symbols.Symbol) {
+	if d != nil && rel != nil && rel.Decl != nil {
+		d.exposedEdges[rel.Origin()] = true
 	}
 }
 
