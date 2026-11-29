@@ -1,0 +1,1 @@
+- The .NET client's gRPC transport now reports an endpoint that ended the connection before HTTP/2 was established as `Internal`, saying that no HTTP/2 gRPC connection was established and offering `Protocol.Connect` for a server that speaks only HTTP/1.1; such an endpoint, an HTTP/1.1-only server among them, sometimes got a generic message without the hint.

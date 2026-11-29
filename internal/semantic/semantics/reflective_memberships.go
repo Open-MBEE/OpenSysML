@@ -574,6 +574,9 @@ func (m *Model) OwningMembership(sym *symbols.Symbol) *symbols.Symbol {
 	if m == nil || sym == nil || sym.Implicit != nil || sym.Chain != nil || sym.Kind == symbols.SymbolAlias {
 		return nil
 	}
+	if sym.Inclusion != nil {
+		return m.ImpliedMembershipOwning(sym)
+	}
 	if sym.Expr != nil && IsFilterMembership(sym.Expr.Owner) && sym.Expr.Owner.Implicit.Member == sym {
 		// A filter package's condition is held by the package's filter membership.
 		return sym.Expr.Owner
@@ -609,6 +612,9 @@ func (m *Model) OwningRelationship(sym *symbols.Symbol) *symbols.Symbol {
 	if imp := m.FilterPackageImport(sym); imp != nil {
 		return imp
 	}
+	if rel := m.ImpliedRelationshipOwning(sym); rel != nil {
+		return rel
+	}
 	if membership := m.OwningMembership(sym); membership != nil {
 		return membership
 	}
@@ -627,7 +633,7 @@ func (m *Model) OwnedImports(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym.Scope == nil {
 		return nil
 	}
-	if loop := loopStatementOf(sym); loop != nil && loopBodyParameter(loop) == nil {
+	if loop := loopStatementOf(sym); loop != nil && loop.BodyParameter() == nil {
 		// A `{ … }` body's imports are its own: the loop shares the scope the body declares into.
 		return nil
 	}
@@ -686,7 +692,9 @@ func (m *Model) OwnedRelationships(sym *symbols.Symbol) []*symbols.Symbol {
 	body = append(body, memberships...)
 	body = append(body, m.AnnotatingRelationships(sym)...)
 	sort.SliceStable(body, func(i, j int) bool { return body[i].DeclSpan.Offset < body[j].DeclSpan.Offset })
-	return append(out, body...)
+	// Implied relationships follow every written one, so no written relationship changes position.
+	out = append(append(out, body...), m.includedImpliedRelationships(sym)...)
+	return append(out, m.includedImpliedMemberships(sym)...)
 }
 
 // isPrefixAnnotation reports whether an owned Annotation is one a `#M` prefix
@@ -1466,7 +1474,7 @@ func (m *Model) namespaceRelationshipElements(sym *symbols.Symbol, feature strin
 		if !m.reflectiveMetaclassConforms(sym, "Namespace") {
 			return nil, false
 		}
-		return m.OwnedMemberships(sym), true
+		return slices.Concat(m.OwnedMemberships(sym), m.includedImpliedMemberships(sym)), true
 	case "ownedImport":
 		if !m.reflectiveMetaclassConforms(sym, "Namespace") {
 			return nil, false
@@ -1476,7 +1484,7 @@ func (m *Model) namespaceRelationshipElements(sym *symbols.Symbol, feature strin
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false
 		}
-		return m.featureMembershipsOf(m.OwnedMemberships(sym)), true
+		return m.featureMembershipsOf(slices.Concat(m.OwnedMemberships(sym), m.includedImpliedMemberships(sym))), true
 	case "inheritedMembership":
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false

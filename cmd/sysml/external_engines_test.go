@@ -7,39 +7,19 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
-)
-
-var (
-	standinOnce sync.Once
-	standinPath string
-	standinErr  error
 )
 
 // engineStandin builds the stand-in engine of the analysis package's tests once per test binary.
 func engineStandin(t *testing.T) string {
 	t.Helper()
-	standinOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "enginestandin")
-		if err != nil {
-			standinErr = err
-			return
-		}
-		standinPath = filepath.Join(dir, "enginestandin")
-		build := exec.Command("go", gobuild.Args(standinPath)...)
-		build.Dir = filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "enginestandin")
-		if out, err := build.CombinedOutput(); err != nil {
-			standinErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if standinErr != nil {
-		t.Fatalf("building the stand-in engine: %v", standinErr)
+	path, err := testBuilds.Build("enginestandin", filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "enginestandin"))
+	if err != nil {
+		t.Fatalf("building the stand-in engine: %v", err)
 	}
-	return standinPath
+	return path
 }
 
 // recordingManifest writes a manifest of two engine entries whose commands are scripts that
@@ -95,6 +75,11 @@ func engineRow(name, kind, protocol, authority, answers string) string {
 func TestEnginesSpawnsNothingAndProbeSpawnsEachEntryOnce(t *testing.T) {
 	binary := buildCLI(t)
 	dir, record := recordingManifest(t)
+	// The command is run as resolved through every link, the entry named as its directory is given.
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	out := run(t, binary, "-engines")
 	if got := spawned(t, record); len(got) != 0 {
@@ -102,8 +87,8 @@ func TestEnginesSpawnsNothingAndProbeSpawnsEachEntryOnce(t *testing.T) {
 	}
 	for _, want := range []string{
 		engineRow("alpha", "engine", "stdio/1", "bounded", "holds"), engineRow("beta", "engine", "stdio/1", "bounded", "holds"),
-		"ready (alpha 1.0.0 at " + filepath.Join(dir, "alpha.sh") + ")",
-		"alpha 1.0.0: engine from " + filepath.Join(dir, "alpha.json") + ", runs " + filepath.Join(dir, "alpha.sh") + ", not admitted",
+		"ready (alpha 1.0.0 at " + filepath.Join(resolved, "alpha.sh") + ")",
+		"alpha 1.0.0: engine from " + filepath.Join(dir, "alpha.json") + ", runs " + filepath.Join(resolved, "alpha.sh") + ", not admitted",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("-engines is missing %q:\n%s", want, out)
@@ -118,7 +103,7 @@ func TestEnginesSpawnsNothingAndProbeSpawnsEachEntryOnce(t *testing.T) {
 	if len(got) != 2 || got[0] != "alpha" || got[1] != "beta" {
 		t.Fatalf("-engines -probe spawned %v, want each entry once", got)
 	}
-	for _, want := range []string{"ready (alpha 1.0.0 at " + filepath.Join(dir, "alpha.sh") + "; describe agrees)", "ready (beta 1.0.0 at"} {
+	for _, want := range []string{"ready (alpha 1.0.0 at " + filepath.Join(resolved, "alpha.sh") + "; describe agrees)", "ready (beta 1.0.0 at"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("-engines -probe is missing %q:\n%s", want, out)
 		}

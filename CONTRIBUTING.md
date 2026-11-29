@@ -68,7 +68,7 @@ make build-wasm
 make install
 
 # Protobuf schema (api/proto/sysml.proto), all codegen driven by buf
-make proto           # regenerate the Go, Python, TypeScript and Rust stubs
+make proto           # regenerate the Go, Python, TypeScript, Rust and C# stubs
 make proto-buf       # Go stubs only (the Java client generates its classes at Maven build time)
 make python-proto    # Python stubs only (needs grpcio-tools; PYTHON=... picks the interpreter)
 make proto-lint      # lint the schema, as CI does
@@ -368,6 +368,8 @@ while the variable is set, so an expectation file is never recorded from a parti
 [docs/project/construct-cover-subset.md](docs/project/construct-cover-subset.md) records the
 measured subset size and feature count and says what the switch does to each sweep.
 
+**Running the whole gate locally.** Several worktrees on one host should not each run `go test ./...` with a private build cache: the recompilations, temporary files and concurrent test processes contend for CPU and RAM and make wall-clock deadlines unreliable. Use the bounded, shard-aware runner (`go run -C tools ./cmd/gate-runner`), sharing one warm cache where several lanes compete; see [test gate throughput](docs/project/test-gate-throughput.md). The opt-in `OPENSYSML_TEST_BUDGET_SCALE` stretches only wall-clock deadlines on a contended host. CI leaves it unset.
+
 Open a pull request ready for review rather than as a draft: both run the same tier, and a draft
 is not considered until it is marked ready. The queue tier is what a pull request has to pass to
 merge, and `ci:full` runs the full tier early when a change warrants it (a new goroutine, a
@@ -597,6 +599,7 @@ github.com/Open-MBEE/OpenSysML
 │   └── frontend/          # protoconv, grpc, lsp, repl, stdiorpc, usage
 ├── client/python/         # Python client bindings (opensysml)
 ├── client/rust/           # Rust client (opensysml) and its conformance runner
+├── client/dotnet/         # .NET client (OpenMBEE.OpenSysML) and its conformance runner
 ├── docs/                  # Documentation
 │   ├── guide/             # The handbook, in reading order
 │   ├── reference/         # CLI, REPL, environment, APIs, RDF mapping
