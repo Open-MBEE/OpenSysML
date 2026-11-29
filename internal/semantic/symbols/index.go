@@ -2471,6 +2471,10 @@ func (idx *Index) LookupQualified(fqn string) []*Symbol {
 	if idx.reads != nil {
 		return syms
 	}
+	// The namespace's own member shadows whatever an import brings under the name.
+	if imported := idx.reexported.at(fqn); slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
+		return syms
+	}
 	if read, ok := idx.leftToNameLookup(fqn); ok {
 		return read
 	}

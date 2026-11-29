@@ -243,3 +243,28 @@ func TestIndexReaderMissesANamedImportOfARecursivelyImportedMemberBelowAWildcard
 		}
 	}
 }
+
+// A namespace's own member is what its name reads, whatever the namespace imports:
+// a reader of the index alone finds it, private or not, beside a recursive import, a
+// named import and an import a filter decides.
+func TestIndexReaderFindsANamespacesOwnMemberBesideAnImportLeftToNameLookup(t *testing.T) {
+	m, _ := buildModel(t, `
+        package Meta { metadata def Mark; }
+        package Lib { part def Top; part def Shared; package Inner { part def Deep; } }
+        package R { #Meta::Mark package X { part def Shared; } }
+        package Rec { private part def Hidden; part def Shared; public import Lib::**; }
+        package Far { private part def Hidden; public import Rec::*; }
+        package Named { private part def Hidden; part def Shared; public import Lib::Shared; }
+        package K { private import R::X; filter @Meta::Mark;
+            package N { private part def Hidden; part def Shared; public import X::*; } }
+    `)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	for _, fqn := range []string{
+		"Rec::Hidden", "Rec::Shared", "Far::Hidden", "Named::Hidden", "Named::Shared", "K::N::Hidden", "K::N::Shared",
+	} {
+		if held := idx.LookupQualified(fqn); len(held) != 1 || idx.GetFQN(held[0]) != fqn {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want the namespace's own", len(held), fqn)
+		}
+	}
+}
