@@ -210,14 +210,14 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 // as written — omitting the properties the row has no value of and an element
 // this service has no identity for.
 func (e *queryEval) resultElements(ctx context.Context, qctx queryexec.Context, result *queryexec.RowSet) ([]*pb.QueryResultElement, error) {
-	rows := result.Rows()
 	columns := result.Columns()
-	out := make([]*pb.QueryResultElement, 0, len(rows))
+	out := make([]*pb.QueryResultElement, 0, result.Len())
 	pace := pacedContext{ctx: ctx}
-	for _, row := range rows {
+	for i := range result.Len() {
 		if err := pace.step(); err != nil {
 			return nil, err
 		}
+		row := result.Row(i)
 		value := row.Element()
 		element := &pb.QueryResultElement{Properties: make(map[string]string, len(columns))}
 		if decl := value.Declaration(); decl != nil {

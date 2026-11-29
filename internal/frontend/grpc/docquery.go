@@ -360,13 +360,13 @@ func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.R
 	for _, column := range columns {
 		response.Columns = append(response.Columns, &pb.DocumentQueryColumn{Name: column.Name()})
 	}
-	rows := result.Rows()
-	response.Rows = make([]*pb.DocumentQueryRow, 0, len(rows))
+	response.Rows = make([]*pb.DocumentQueryRow, 0, result.Len())
 	pace := pacedContext{ctx: ctx}
-	for _, row := range rows {
+	for i := range result.Len() {
 		if err := pace.step(); err != nil {
 			return nil, err
 		}
+		row := result.Row(i)
 		cells := row.Cells()
 		pbRow := &pb.DocumentQueryRow{
 			Element: documentValue(idx, row.Element()),
