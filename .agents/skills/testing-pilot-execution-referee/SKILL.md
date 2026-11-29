@@ -155,7 +155,7 @@ pilot answers the representation's own. See
   such file or directory`.
 - **Additivity.** `go run -C tools ./cmd/pilot-diff` must still print the headline the
   committed baseline holds (`941 file(s), 542 fully agreeing; 1119 agreed
-  diagnostic(s), 139 only ours, 2462 only the pilot's` at the `2026-09.1` pin — read it from the baseline JSON, not from this line, since each
+  diagnostic(s), 140 only ours, 2464 only the pilot's` at the `2026-09.1` pin — read it from the baseline JSON, not from this line, since each
   fix round moves it) and `jq -S` diff clean against
   `docs/project/pilot-differential-baseline.json`; `git status --porcelain`
   empty at the end.

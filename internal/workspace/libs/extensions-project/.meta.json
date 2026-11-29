@@ -14,7 +14,11 @@
     },
     "libraries/DocumentQueries.sysml": {
       "algorithm": "SHA256",
-      "value": "a48490f0dfd88c40285ae79fcc38500ba398dcbcf49dc4a208fcfde8a0069662"
+      "value": "09f3b5a547dac57ab479900b9d4d8ad7aa532e810bb9b91e6cd58cdad6935ffe"
+    },
+    "libraries/HDBK1009.sysml": {
+      "algorithm": "SHA256",
+      "value": "1b8e0c38a85b8cd174edd62db8b26a43b848265c4a68f5ae6500ccc5d19bc317"
     },
     "libraries/IdentityMetadata.sysml": {
       "algorithm": "SHA256",
@@ -31,6 +35,10 @@
     "libraries/NASASTD7009.sysml": {
       "algorithm": "SHA256",
       "value": "c9ebdd24d0460effc86b3144b8d24bfc0a6b9bcd657f44f9f6a430a648791cff"
+    },
+    "libraries/NPR7120.sysml": {
+      "algorithm": "SHA256",
+      "value": "f84e3848ad56bd3e053d242931d2615416fa95d5ae405e7fabdd168fcf6911e8"
     },
     "libraries/NPR7123.sysml": {
       "algorithm": "SHA256",
@@ -85,15 +93,17 @@
       "value": "9e00f049209584092dc8bcb398b736c08e6a39b1db667a8a744de3df72a543bf"
     }
   },
-  "created": "2026-11-23T03:05:24Z",
+  "created": "2026-11-24T02:24:22Z",
   "index": {
     "AnalysisRecords": "libraries/AnalysisRecords.sysml",
     "DiagramLayout": "libraries/DiagramLayout.sysml",
     "DocumentQueries": "libraries/DocumentQueries.sysml",
+    "HDBK1009": "libraries/HDBK1009.sysml",
     "IdentityMetadata": "libraries/IdentityMetadata.sysml",
     "MOSA": "libraries/MOSA.sysml",
     "MigrationMetadata": "libraries/MigrationMetadata.sysml",
     "NASASTD7009": "libraries/NASASTD7009.sysml",
+    "NPR7120": "libraries/NPR7120.sysml",
     "NPR7123": "libraries/NPR7123.sysml",
     "NPR7150": "libraries/NPR7150.sysml",
     "OOSEM": "libraries/OOSEM.sysml",
