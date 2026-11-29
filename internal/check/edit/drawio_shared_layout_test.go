@@ -113,4 +113,30 @@ func TestSetLayoutSplitsASharedLayoutForOneOccurrence(t *testing.T) {
 		requireReplaced(t, model, shared,
 			"        metadata Layout about "+c.kept+" { x = 1; y = 2; showParts = false; }\n", got)
 	}
+
+	// A named Layout about an element named through a re-exporting package, then one with no body.
+	const named = `package P {
+    private import StandardViewDefinitions::*;
+    private import DiagramLayout::*;
+    part def A { part m; }
+    package Q { public import A::*; }
+    view v : GeneralView {
+        expose P::**;
+        metadata both : Layout about Q::m, ABODY
+    }
+}
+`
+	placed := strings.Replace(named, "BODY", " { x = 1; y = 2; }", 1)
+	got := applyLayout(t, placed, SetLayout("P::A::m", "P::v", at(30, 40)))
+	requireReplaced(t, placed, "        metadata both : Layout about Q::m, A { x = 1; y = 2; }\n",
+		"        metadata both : Layout about A { x = 1; y = 2; }\n        metadata Layout about Q::m { x = 30; y = 40; }\n", got)
+	for _, end := range []string{";", ""} {
+		bodyless := strings.Replace(named, "BODY", end, 1)
+		res, err := Apply(loadContent(t, "plant.sysml", bodyless), []Operation{SetLayout("P::A::m", "P::v", at(30, 40))})
+		if err != nil {
+			t.Fatalf("Apply to a Layout ending in %q: %v", end, err)
+		}
+		requireReplaced(t, bodyless, "        metadata both : Layout about Q::m, A"+end+"\n",
+			"        metadata both : Layout about A"+end+"\n        metadata Layout about Q::m { x = 30; y = 40; }\n", string(res.Content))
+	}
 }

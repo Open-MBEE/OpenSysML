@@ -756,21 +756,19 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 	return naming
 }
 
-// aboutOwnerIs reports whether the `about` name qn positions member as a member of owner,
-// by the rule MemberLayoutOwner resolves by; of its declaring owner when owner is nil.
+// aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by
+// the rule MemberLayoutOwner resolves by; with a nil owner, as no member another owner inherits.
 func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member, owner *symbols.Symbol) bool {
-	if owner == nil {
-		owner = member.Owner()
-	}
 	named := &semantics.LayoutSite{About: true, Scope: site.Scope}
 	if n := len(qn.Parts); n > 1 {
 		named.Via, _ = r.PartSymbol(qn, n-2)
 	}
 	via := sem.MemberLayoutOwner(named, member)
-	if via == nil || owner == nil {
-		return via == owner
+	if owner != nil {
+		return via != nil && via.Decl == owner.Decl
 	}
-	return via.Decl == owner.Decl
+	declaring := member.Owner()
+	return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
 }
 
 // dropAboutRefs removes the names dropped from site's `about` clause, with the
@@ -797,23 +795,32 @@ func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.Qualifie
 	return out
 }
 
-// splitAnnotation restates site about the element its clause names as name alone, with
-// bindings written into the copy, on the line after site, so it applies where site does.
+// splitAnnotation restates site, unnamed, about the element its clause names as name alone, with
+// bindings written into the copy's body, on the line after site, so it applies where site does.
 func (m Model) splitAnnotation(site *semantics.LayoutSite, name *ast.QualifiedName, bindings []MetadataValue, features []string) splice {
 	content := m.Source.Bytes()
-	node := m.tokenSpan(site.Node.Span())
-	refs := symbols.MetadataAboutRefs(site.Node)
-	clause := source.Span{Offset: refs[0].Span().Offset}
-	clause.Len = m.tokenSpan(refs[len(refs)-1].Span()).End() - clause.Offset
-	edits := append(m.updateAnnotation(site, bindings, features),
-		splice{span: clause, text: string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])})
-	slices.SortStableFunc(edits, func(a, b splice) int { return b.span.Offset - a.span.Offset })
-	text := string(content[node.Offset:node.End()])
-	for _, e := range edits {
-		at := e.span.Offset - node.Offset
-		text = text[:at] + e.text + text[at+e.span.Len:]
+	body := writeBindings(bindings)
+	if lbrace, rbrace := m.bodyBraces(site.Node.Span()); rbrace.Len > 0 {
+		edits := m.updateAnnotation(site, bindings, features)
+		slices.SortStableFunc(edits, func(a, b splice) int { return b.span.Offset - a.span.Offset })
+		body = string(content[lbrace.Offset:rbrace.End()])
+		for _, e := range edits {
+			at := e.span.Offset - lbrace.Offset
+			body = body[:at] + e.text + body[at+e.span.Len:]
+		}
 	}
-	ins := m.memberInsertionAfter(site.Node, text)
+	typed := site.TypeFQN
+	if usage, ok := site.Node.(*ast.Usage); ok {
+		for _, rel := range usage.Relationships {
+			if rel != nil && rel.Kind == ast.RelTyping && rel.Target != nil {
+				span := m.tokenSpan(rel.Target.Span())
+				typed = string(content[span.Offset:span.End()])
+				break
+			}
+		}
+	}
+	about := string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])
+	ins := m.memberInsertionAfter(site.Node, "metadata "+typed+" about "+about+" "+body)
 	return splice{span: ins.span, text: ins.text}
 }
 
