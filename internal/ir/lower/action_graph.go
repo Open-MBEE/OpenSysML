@@ -2462,7 +2462,7 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 // of the object performing the body: `Scope::azimuth` writes feature azimuth on it.
 func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope) Statement {
 	// The members a body declares are not performed: refusing them keeps a nested step from being dropped.
-	if !annotationsOnly(m.Members) {
+	if slices.ContainsFunc(m.Members, func(member ast.Node) bool { return !isAnnotation(unwrapMembership(member)) }) {
 		return Unsupported{
 			Description: "an assignment whose body declares members",
 			Node:        m,

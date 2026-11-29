@@ -7,6 +7,7 @@ package test {
 
 		assign number := number + 1 {
 			doc /* The first count. */
+			rep language "ocl" /* number = number@pre + 1 */
 		}
 	}
 }
