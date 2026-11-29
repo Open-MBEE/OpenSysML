@@ -401,6 +401,19 @@ user's other settings."
       (should (equal (sysml-test--saved-builds) (list (cons root t))))
       (should-not (file-exists-p lock)))))
 
+(ert-deftest sysml-mode-leaves-a-lock-taken-since-its-holder-was-judged-dead ()
+  ;; Two savers take over a dead session's lock at once, and the first holds it now.
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((lock (concat sysml-project-builds-file ".lock")))
+      (write-region "the first saver" nil lock)
+      (sysml--take-over-project-builds-lock lock "elsewhere 1 0 0")
+      (should (equal (sysml--project-builds-lock-holder lock) "the first saver"))
+      (should (equal (directory-files (file-name-directory lock) nil "builds")
+                     '("builds.eld.lock")))
+      (sysml--take-over-project-builds-lock lock "the first saver")
+      (should-not (directory-files (file-name-directory lock) nil "builds")))))
+
 (ert-deftest sysml-mode-gives-up-on-a-lock-that-keeps-changing-hands ()
   (sysml-test--with-project-build root
     (make-directory (file-name-directory sysml-project-builds-file) t)

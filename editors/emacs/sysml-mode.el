@@ -480,6 +480,20 @@ A lock held that long was left by an Emacs that died, and is taken over.")
         (buffer-string))
     (file-error nil)))
 
+(defun sysml--take-over-project-builds-lock (lock holder)
+  "Remove the lock file LOCK when it still names HOLDER, which died.
+It is moved aside before it is read again, and put back when another
+saver took it meanwhile, so two savers taking over at once free it once."
+  (let ((aside (make-temp-name (concat lock "."))))
+    (when (condition-case nil
+              (progn (rename-file lock aside) t)
+            (file-error nil))
+      (unless (equal (sysml--project-builds-lock-holder aside) holder)
+        (condition-case nil
+            (rename-file aside lock)
+          (file-already-exists nil)))
+      (ignore-errors (delete-file aside)))))
+
 (defun sysml--take-project-builds-lock (lock)
   "Create the lock file LOCK and return the name written in it for this holder.
 Signal an error when other savers still hold it after three waits."
@@ -502,8 +516,7 @@ Signal an error when other savers still hold it after three waits."
             ((not (equal seen holder)) (setq holder seen since now))
             ;; The same holder for the whole wait: no live save takes that long.
             ((and seen (>= (- now since) wait))
-             (when (equal (sysml--project-builds-lock-holder lock) seen)
-               (delete-file lock))
+             (sysml--take-over-project-builds-lock lock seen)
              (setq holder nil)))
            (sleep-for 0.02)))))
     me))
