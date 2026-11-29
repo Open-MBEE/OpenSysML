@@ -574,6 +574,19 @@ user's other settings."
         (should (equal (sysml--find-server nil t) sysml-lsp-server-path))
         (should (equal checked (list (concat (file-remote-p root) sysml-lsp-server-path))))))))
 
+(ert-deftest sysml-mode-does-not-find-an-executable-in-a-remote-directory-itself ()
+  (sysml-test--with-remote-host root path
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (dolist (f '("sysml-lsp" "sysml"))
+        (sysml-test--executable (expand-file-name f root)))
+      (should-not (sysml--find-server root t))
+      (should-not (sysml-find-tool nil root t))
+      ;; Written under its remote name, so that TRAMP forgets it was not there.
+      (sysml-test--executable (concat (file-remote-p root) (expand-file-name "sysml" path)))
+      (should (equal (sysml-find-tool nil root t) (expand-file-name "sysml" path))))))
+
 (ert-deftest sysml-mode-run-paths-are-those-of-the-host-of-the-file ()
   (let ((file "/sysmlmock:far:/work/a/m.sysml"))
     (should (equal (sysml-run-paths file '("/work/a" "/sysmlmock:far:/work/a"

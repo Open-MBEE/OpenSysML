@@ -574,6 +574,17 @@ of `default-directory', as `executable-find' returns it there."
       (concat (file-remote-p default-directory) name)
     name))
 
+(defun sysml--executable-find (name remote)
+  "Return the executable NAME found on the variable `exec-path', or nil.
+With REMOTE non-nil the path is that of the host of `default-directory'.
+The directory itself is not searched there, as `executable-find' would:
+it may be a checkout, whose executables run only when allowed."
+  (let ((default-directory (if-let* (((and remote))
+                                     (host (file-remote-p default-directory)))
+                               (concat host "/")
+                             default-directory)))
+    (executable-find name remote)))
+
 (defun sysml--find-server (root &optional remote)
   "Return the language server executable, or nil when none is found.
 ROOT is the project root to look for a build in, or nil; a build there
@@ -588,7 +599,7 @@ named as that host names it."
    ((sysml--project-build sysml--server-executable root))
    (t (sysml--instead-of-project-build
        sysml--server-executable root
-       (executable-find sysml--server-executable remote)))))
+       (sysml--executable-find sysml--server-executable remote)))))
 
 (defun sysml--missing-server (root)
   "Return the text saying no language server was found for project ROOT."
@@ -687,7 +698,7 @@ SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
         (and (file-executable-p sibling) sibling))
       (sysml--project-build sysml--tool root)
       (sysml--instead-of-project-build sysml--tool root
-                                       (executable-find sysml--tool remote))))
+                                       (sysml--executable-find sysml--tool remote))))
 
 (defun sysml-run-paths (file folders)
   "Return the model paths to load when running an element declared in FILE.
