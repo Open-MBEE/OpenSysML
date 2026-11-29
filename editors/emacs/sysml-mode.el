@@ -594,8 +594,12 @@ the host of `default-directory', and a server found on that path is
 named as that host names it."
   (cond
    (sysml-lsp-server-path
-    (and (file-executable-p (sysml--on-host sysml-lsp-server-path remote))
-         sysml-lsp-server-path))
+    (let ((server (sysml--on-host sysml-lsp-server-path remote)))
+      (and (file-executable-p server)
+           ;; A shell on another host is given the name quoted, so `~' expanded.
+           (if (file-remote-p server)
+               (file-local-name (expand-file-name server))
+             sysml-lsp-server-path))))
    ((sysml--project-build sysml--server-executable root))
    (t (sysml--instead-of-project-build
        sysml--server-executable root

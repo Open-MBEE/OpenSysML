@@ -574,6 +574,23 @@ user's other settings."
         (should (equal (sysml--find-server nil t) sysml-lsp-server-path))
         (should (equal checked (list (concat (file-remote-p root) sysml-lsp-server-path))))))))
 
+(ert-deftest sysml-mode-names-a-configured-server-of-a-home-directory-in-full ()
+  (sysml-test--with-remote-host root _path
+    (let ((default-directory root)
+          (sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (let ((server (sysml--find-server nil t)))
+          (should (file-name-absolute-p server))
+          (should-not (string-prefix-p "~" server))
+          (should (equal server
+                         (file-local-name
+                          (expand-file-name (concat (file-remote-p root)
+                                                    sysml-lsp-server-path))))))))
+    ;; On this machine the name is left as it was written.
+    (let ((sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))))))
+
 (ert-deftest sysml-mode-does-not-find-an-executable-in-a-remote-directory-itself ()
   (sysml-test--with-remote-host root path
     (let ((default-directory root)
