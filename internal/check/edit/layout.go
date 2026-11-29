@@ -668,7 +668,7 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			continue
 		}
 		// A site naming the member as an inheriting owner's is that owner's, not the element's own.
-		if declaring := sym.Owner(); target.owner == nil && via != nil && declaring != nil && via.Decl != declaring.Decl {
+		if target.owner == nil && sem.MemberLayoutInherited(site, sym) {
 			continue
 		}
 		if viewSym == nil && (site.View == nil || typeFQN == semantics.NoteFQN && site.View.Decl == sym.Decl) {

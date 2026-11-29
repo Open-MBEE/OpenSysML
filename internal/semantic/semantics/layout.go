@@ -391,6 +391,13 @@ func (m *Model) MemberLayoutOwner(site *LayoutSite, member *symbols.Symbol) *sym
 	return m.memberSiteOwner(site, member, member.Name)
 }
 
+// MemberLayoutInherited reports whether a Layout site names member as a member of an owner
+// inheriting it; one naming it through a namespace importing it names the element itself.
+func (m *Model) MemberLayoutInherited(site *LayoutSite, member *symbols.Symbol) bool {
+	via, declaring := m.MemberLayoutOwner(site, member), member.Owner()
+	return via != nil && declaring != nil && !sameElement(via, declaring) && m.HasMember(via, member)
+}
+
 // memberSiteOwner is MemberLayoutOwner for member as owners have it under name.
 func (m *Model) memberSiteOwner(site *LayoutSite, member *symbols.Symbol, name string) *symbols.Symbol {
 	if site == nil || !site.About {
@@ -506,7 +513,7 @@ func (m *Model) resolveSite(view, elem *symbols.Symbol, typeFQN string) (*Layout
 		if site.TypeFQN != typeFQN {
 			continue
 		}
-		if via := m.memberSiteOwner(site, elem, elem.Name); via != nil && elem.Owner() != nil && !sameElement(via, elem.Owner()) {
+		if m.MemberLayoutInherited(site, elem) {
 			continue
 		}
 		sites = append(sites, site)
