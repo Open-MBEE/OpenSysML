@@ -7,9 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
-// TestDrawioInlineImportRewritesTheLayoutTheViewStates moves a node the view's body states
-// a Layout about and imports inline: the view's own Layout is what it draws, so that one
-// takes the place and the node is redrawn where the file has it; its neighbours go inline.
+// TestDrawioInlineImportRewritesTheLayoutTheViewStates moves a node the view's body states a Layout
+// about and imports inline: the view draws its own Layout, so that one takes the place.
 func TestDrawioInlineImportRewritesTheLayoutTheViewStates(t *testing.T) {
 	const model = `package P {
 	private import StandardViewDefinitions::*;
