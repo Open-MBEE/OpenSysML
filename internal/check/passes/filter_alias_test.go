@@ -2,6 +2,7 @@ package passes
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -76,4 +77,69 @@ package Meta { metadata def Mark; }
 	for _, d := range only(analyzeFilterSource(t, src), "unresolved") {
 		t.Errorf("unexpected diagnostic: %s", d.Message)
 	}
+}
+
+// A negated filter over an alias naming nothing leaves every reference to that
+// alias unresolved, whichever of the packages is declared first.
+func TestFilterOverAnAliasNamingNothingIsIndependentOfDeclarationOrder(t *testing.T) {
+	meta := `package Meta { metadata def M; }`
+	bad := `package Bad { alias Broken for Missing; }`
+	user := `package U { part c : C5e::a; part d : Bad::Broken; }`
+	want := []string{"Bad::Broken", "Bad::Broken", "Broken", "Missing"}
+	for _, tc := range []struct {
+		name     string
+		packages []string
+	}{
+		{"a filtered import", []string{
+			meta,
+			`package C5e { private import Bad::*[not @Meta::M]; part a : Broken; part b : Bad::Broken; }`,
+			bad,
+			user,
+		}},
+		{"a filter member", []string{
+			meta,
+			`package C5e { private import Bad::*; filter not @Meta::M; part a : Broken; part b : Bad::Broken; }`,
+			bad,
+			user,
+		}},
+		{"both", []string{
+			meta,
+			`package C5e { private import Bad::*[not @Meta::M]; part a : Broken; part b : Bad::Broken; }`,
+			bad,
+			user,
+			`package W { private import Bad::*; filter not @Meta::M; part e : C5e::b; }`,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			eachOrder(tc.packages, func(packages []string) {
+				src := strings.Join(packages, "\n") + "\n"
+				var got []string
+				for _, d := range only(analyzeFilterSource(t, src), "unresolved") {
+					message, _, _ := strings.Cut(strings.TrimPrefix(d.Message, "unresolved reference: "), " — ")
+					got = append(got, message)
+				}
+				slices.Sort(got)
+				if !slices.Equal(got, want) {
+					t.Errorf("unresolved references %q, want %q, in\n%s", got, want, src)
+				}
+			})
+		})
+	}
+}
+
+// eachOrder calls visit with every ordering of items.
+func eachOrder(items []string, visit func([]string)) {
+	var permute func(k int)
+	permute = func(k int) {
+		if k == len(items) {
+			visit(items)
+			return
+		}
+		for i := k; i < len(items); i++ {
+			items[k], items[i] = items[i], items[k]
+			permute(k + 1)
+			items[k], items[i] = items[i], items[k]
+		}
+	}
+	permute(0)
 }

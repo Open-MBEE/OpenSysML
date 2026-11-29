@@ -55,10 +55,6 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	defer delete(r.resolvingAlias, sym)
 
 	target, ok := r.resolveAliasTarget(sym)
-	// A miss while the model's filters are partial is given, not kept.
-	if !ok && !r.settled() {
-		return target, ok
-	}
 	journalNew(r, r.aliasTargets, sym, sym.Decl)
 	r.aliasTargets[sym] = resolution{sym: target, ok: ok}
 	return target, ok
