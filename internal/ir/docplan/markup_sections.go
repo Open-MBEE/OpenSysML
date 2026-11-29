@@ -55,14 +55,6 @@ func (o *markupOutline) sectionAt(path []string) (markupSection, bool) {
 	return section, true
 }
 
-// parseMarkup parses body, under the compilation's context where the parser takes one.
-func (c *compiler) parseMarkup(language markup.Parser, body string) ([]markup.Block, error) {
-	if stoppable, ok := language.(markup.ContextParser); ok {
-		return stoppable.ParseContext(c.ctx, body)
-	}
-	return language.Parse(body)
-}
-
 // parsedBody is a textual representation's body parsed once: its language,
 // text, offsets into the source and blocks, or the planning error instead;
 // unchecked is the warning a lenient plan left the body unparsed under.
@@ -130,7 +122,7 @@ func (c *compiler) parseBody(owner, rep *symbols.Symbol) *parsedBody {
 		parsed.unchecked = prior
 		return parsed
 	}
-	blocks, err := c.parseMarkup(language, body)
+	blocks, err := language.Parse(body)
 	if err == nil {
 		parsed.blocks = blocks
 		return parsed
