@@ -159,18 +159,9 @@ func (ctx *Context) ownerDeliveries(
 	var out []ownerDelivery
 	mismatch := false
 	seen := map[ownerDelivery]bool{}
-	// A port is known by its path from each owner and by every path a
-	// binding connector of that owner joins it to (SysML v2 §7.16).
-	sendingPaths := []string{send.Target}
-	targetSyms := []*symbols.Symbol{send.TargetSym}
-	for child := ctx.viaPortHolder(self, send); child != nil && child.owner != nil; child = child.owner {
-		if child.ownerFeature == "" {
-			break
-		}
-		owner := child.owner
-		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
-		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
-		conns := ctx.realizedConnections(ctx.connectionsOf(owner), owner)
+	// scan adds where the connections conns, declared by owner or by the namespace
+	// when owner is nil, deliver a message sent through sendingPaths.
+	scan := func(owner *Instance, conns []lower.Connection, sendingPaths []string, targetSyms []*symbols.Symbol) error {
 		for _, conn := range conns {
 			if !ctx.joinsAnyTarget(conn, sendingPaths, targetSyms) {
 				continue
@@ -193,7 +184,7 @@ func (ctx *Context) ownerDeliveries(
 				}
 				addrs, err := ctx.featureAddresses(conn.Scope, owner, strings.Split(end, "."))
 				if err != nil {
-					return nil, mismatch, err
+					return err
 				}
 				for _, addr := range addrs {
 					if addr.Delivery != deliverPort || addr.Object == 0 {
@@ -208,8 +199,66 @@ func (ctx *Context) ownerDeliveries(
 				}
 			}
 		}
+		return nil
+	}
+	// A port is known by its path from each owner and by every path a
+	// binding connector of that owner joins it to (SysML v2 §7.16).
+	sendingPaths := []string{send.Target}
+	targetSyms := []*symbols.Symbol{send.TargetSym}
+	child := ctx.viaPortHolder(self, send)
+	for ; child != nil && child.owner != nil; child = child.owner {
+		if child.ownerFeature == "" {
+			break
+		}
+		owner := child.owner
+		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
+		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
+		conns := ctx.realizedConnections(ctx.connectionsOf(owner), owner)
+		if err := scan(owner, conns, sendingPaths, targetSyms); err != nil {
+			return nil, mismatch, err
+		}
+	}
+	// An object no other holds that a package's usage stands for is joined by the
+	// connections the package declares, which name it by the usage's name.
+	if scope := namespaceHolding(child); scope != nil {
+		paths := make([]string, len(sendingPaths))
+		for i, path := range sendingPaths {
+			paths[i] = child.Type.Name + "." + path
+		}
+		if err := scan(nil, ctx.namespaceConnections(scope), paths, targetSyms); err != nil {
+			return nil, mismatch, err
+		}
 	}
 	return out, mismatch, nil
+}
+
+// namespaceHolding returns the scope of the package or namespace whose usage the
+// object top stands for, nil when top is held by another object, or no usage is its type.
+func namespaceHolding(top *Instance) *symbols.Scope {
+	if top == nil || top.owner != nil || top.Type == nil || top.Type.Name == "" {
+		return nil
+	}
+	if _, usage := top.Type.Decl.(*ast.Usage); !usage {
+		return nil
+	}
+	if scope := top.Type.OwnerScope; scope != nil && namespaceScope(scope) {
+		return scope
+	}
+	return nil
+}
+
+// namespaceConnections returns the lowered connections a package or namespace declares
+// at its own level, in declaration order. They are lowered once per scope.
+func (ctx *Context) namespaceConnections(scope *symbols.Scope) []lower.Connection {
+	if conns, ok := ctx.model.namespaceConns[scope]; ok {
+		return conns
+	}
+	var conns []lower.Connection
+	if owner := scope.Owner(); owner != nil {
+		conns = lower.ToNamespaceConnections(owner.Decl, scope)
+	}
+	ctx.model.namespaceConns[scope] = conns
+	return conns
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
