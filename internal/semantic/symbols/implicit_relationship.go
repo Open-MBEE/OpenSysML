@@ -49,6 +49,9 @@ const (
 	// ImplicitShorthandReference reflects the ReferenceSubsetting a feature Owner stated by name alone
 	// (`require r;`, `assume r;`, `variant x;`) holds to the Member it names (SysML.xtext OwnedReference).
 	ImplicitShorthandReference
+	// ImplicitImplied reflects a relationship a semantic constraint implies of Owner (KerML 8.4.2): Kind is
+	// its family, Member its target, Ordinal its position among the implied relationships of that family.
+	ImplicitImplied
 )
 
 // ImplicitRelationship is a relationship the abstract syntax holds as an
@@ -65,6 +68,7 @@ type ImplicitRelationship struct {
 	Member     *Symbol              // the element at the other end of a membership or annotation
 	Decl       ast.Node             // the import declaration of an ImplicitImport, the `first x;` marker of an ImplicitReferenceMembership
 	Slot       string               // the position the conversion names an ImplicitReferenceMembership by
+	Implied    bool                 // a semantic constraint implies it: it exists only once implied relationships are included
 }
 
 // ImplicitOrdinal is the position sym's written relationship holds among its
@@ -89,4 +93,10 @@ func (s *Symbol) ImplicitWrittenRelationship() bool {
 // feature chain alone (`require h.r1;`), whose target is the chain.
 func (s *Symbol) ImplicitShorthandChain() bool {
 	return s != nil && s.Implicit != nil && s.Implicit.Form == ImplicitShorthandReference && s.Implicit.Node != nil
+}
+
+// ImpliedRelationship reports whether sym reflects a relationship a semantic constraint implies, or the
+// membership of an element held for one: it exists only once implied relationships are included (KerML 8.4.2).
+func (s *Symbol) ImpliedRelationship() bool {
+	return s != nil && s.Implicit != nil && s.Implicit.Implied
 }
