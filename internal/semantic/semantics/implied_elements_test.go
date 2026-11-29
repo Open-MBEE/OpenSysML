@@ -199,13 +199,6 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 	seen := map[string]int{}
 	for name, kind := range impliedElementFixtures {
-		plain, plainRoot := impliedFixtureModel(t, name, kind)
-		plainOf := map[symbols.ElementKey]*symbols.Symbol{}
-		shared := map[symbols.ElementKey]int{}
-		walkWithHeld(plain, plainRoot, func(sym *symbols.Symbol) {
-			plainOf[symbols.KeyOf(sym)] = sym
-			shared[symbols.KeyOf(sym)]++
-		})
 		m, root := impliedFixtureModel(t, name, kind)
 		m.IncludeImpliedRelationships()
 		elements := func(sym *symbols.Symbol, feature string) []*symbols.Symbol {
@@ -234,14 +227,25 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 					}
 				}
 			}
-			snapshots := slices.ContainsFunc(m.ImpliedTypeFeaturings(sym), func(f FeaturingType) bool { return f.Snapshots })
-			if sym.Inclusion == nil && sym.Implicit == nil && !snapshots && shared[key] == 1 {
-				// Only a featuring by a snapshots feature moves: every other answer holds what it held.
-				before, _ := plain.ReflectiveElements(plainOf[key], "featuringType")
-				after := elements(sym, "featuringType")
-				for _, featuring := range before {
-					if !slices.ContainsFunc(after, func(e *symbols.Symbol) bool { return symbols.KeyOf(e) == symbols.KeyOf(featuring) }) {
-						t.Errorf("%s: including implied relationships drops a featuringType of %v", name, key)
+			// featuringType answers what is derived, a held chain's first link's types among them.
+			var derived []*symbols.Symbol
+			for _, featuring := range m.DerivedFeaturingTypes(sym) {
+				if target := m.featuringElement(featuring); !slices.Contains(derived, target) {
+					derived = append(derived, target)
+				}
+			}
+			reflected := elements(sym, "featuringType")
+			if (len(derived) != 0 || sym.Inclusion != nil) && !slices.Equal(reflected, derived) {
+				t.Errorf("%s: featuringType of %v is not what is derived for it", name, key)
+			}
+			if links := m.impliedChainingFeatures(sym); len(links) > 0 {
+				first := elements(links[0], "featuringType")
+				if len(first) != 0 {
+					seen["featured chain"]++
+				}
+				for _, featuring := range first {
+					if !slices.Contains(reflected, featuring) {
+						t.Errorf("%s: held chain %v lacks a featuringType of its first link", name, key)
 					}
 				}
 			}
@@ -267,7 +271,7 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 			}
 		})
 	}
-	for _, kind := range []string{"chain", "connector", "featuring", "crossing", "relationship-owned"} {
+	for _, kind := range []string{"chain", "connector", "featuring", "crossing", "relationship-owned", "featured chain"} {
 		if seen[kind] == 0 {
 			t.Errorf("no fixture exercises a %s", kind)
 		}

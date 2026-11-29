@@ -1820,14 +1820,19 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 			return nil, false
 		}
 		var out []*symbols.Symbol
-		implied := m.includedImpliedRelationships(sym)
-		// A variable feature is featured by the snapshots feature its implied TypeFeaturing targets, not by its owner.
-		snapshots := slices.ContainsFunc(implied, func(rel *symbols.Symbol) bool {
-			member := rel.Implicit.Member
-			return rel.Implicit.Kind == ast.RelFeaturedBy && member.Inclusion != nil && member.Inclusion.Role == symbols.InclusionSnapshots
-		})
-		// A held element a relationship owns is no feature of the element it is held for.
-		if owner := m.ownerOf(sym); !snapshots && m.ImpliedRelationshipOwning(sym) == nil && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
+		if m.includesImplied {
+			// With the implied TypeFeaturings included, the derivation they come from answers,
+			// a chain's first link included; a feature it says nothing of answers as by default.
+			for _, featuring := range m.DerivedFeaturingTypes(sym) {
+				if target := m.featuringElement(featuring); target != nil && !containsElement(out, target) {
+					out = append(out, target)
+				}
+			}
+			if len(out) != 0 || sym.Inclusion != nil {
+				return out, true
+			}
+		}
+		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
 			out = append(out, m.variantFeaturingTypes(sym, owner)...)
 		}
 		if sym.Recorded() {
@@ -1845,11 +1850,6 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				if target != nil && m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
 					out = append(out, target)
 				}
-			}
-		}
-		for _, rel := range implied {
-			if rel.Implicit.Kind == ast.RelFeaturedBy && !containsElement(out, rel.Implicit.Member) {
-				out = append(out, rel.Implicit.Member)
 			}
 		}
 		return out, true
