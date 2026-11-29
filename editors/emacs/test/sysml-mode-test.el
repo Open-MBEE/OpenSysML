@@ -600,6 +600,11 @@ user's other settings."
         (sysml-test--executable (expand-file-name f root)))
       (should-not (sysml--find-server root t))
       (should-not (sysml-find-tool nil root t))
+      ;; Nor when that host's path holds no other directory.
+      (cl-letf (((symbol-function 'exec-path)
+                 (lambda () (list (file-local-name root)))))
+        (should-not (sysml--find-server root t))
+        (should-not (sysml-find-tool nil root t)))
       ;; Written under its remote name, so that TRAMP forgets it was not there.
       (sysml-test--executable (concat (file-remote-p root) (expand-file-name "sysml" path)))
       (should (equal (sysml-find-tool nil root t) (expand-file-name "sysml" path))))))

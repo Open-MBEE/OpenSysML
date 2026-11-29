@@ -583,9 +583,10 @@ one, is not searched: it may be a checkout, whose executables run only
 when allowed."
   (if-let* (((and remote))
             (host (file-remote-p default-directory)))
-      (when-let* ((found (locate-file name
-                                      (mapcar (lambda (dir) (concat host dir))
-                                              (butlast (exec-path)))
+      ;; With no directory to search, `locate-file' searches the current one.
+      (when-let* ((path (butlast (exec-path)))
+                  (found (locate-file name
+                                      (mapcar (lambda (dir) (concat host dir)) path)
                                       exec-suffixes #'file-executable-p)))
         (file-local-name found))
     (executable-find name)))
