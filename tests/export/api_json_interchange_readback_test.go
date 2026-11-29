@@ -51,8 +51,8 @@ func TestAPIJSONInterchangeReadsBackWithoutAStatedFeaturing(t *testing.T) {
 	}
 }
 
-// interchangeReadBackRefusals are the exports whose interchange form does not read back, each
-// with the refusal it meets; an entry leaves once its export reads back.
+// interchangeReadBackRefusals are the exports whose interchange form does not read back, each with
+// its refusal (https://github.com/Open-MBEE/OpenSysML/issues/2784); an entry leaves once it does.
 var interchangeReadBackRefusals = map[string]string{
 	"library_identity.toolkit.full.json":    "the graph defines no element with id",
 	"library_unmatched.toolkit.full.json":   "the graph defines no element with id",
