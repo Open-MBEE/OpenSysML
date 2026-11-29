@@ -1,6 +1,7 @@
 // A binding a part inherits names the calc usage the part has: where a
 // specialization redefines the usage, under the same name or another, at any
-// depth or in a usage body, the inherited binding reads the redefining usage.
+// depth or in a usage body, the inherited binding reads the redefining usage,
+// not a new usage declared under the name the redefinition gave up.
 package test {
 	private import ScalarValues::*;
 
@@ -50,6 +51,9 @@ package test {
 		part twice : Twice;
 		part local : Derived {
 			calc :>> computation : Other;
+		}
+		part reused : Renamed {
+			calc computation : Other;
 		}
 		part unredefined : Base;
 		attribute viaSample : String = sample.value;

@@ -10,6 +10,7 @@
     "deeper.value": {"type": "String", "value": "ok"},
     "twice.value": {"type": "String", "value": "other"},
     "local.value": {"type": "String", "value": "other"},
+    "reused.value": {"type": "String", "value": "ok"},
     "unredefined.value": {"error": "calc test::Base::computation has no return expression"},
     "viaSample": {"type": "String", "value": "ok"}
   }

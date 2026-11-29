@@ -3,7 +3,6 @@ package runtime
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -1444,7 +1443,7 @@ func (ec *EvalContext) redefiningCalcUsage(sym *symbols.Symbol) *symbols.Symbol 
 			continue
 		}
 		for _, member := range sem.MembersOf(typ) {
-			if lower.IsCalcUsageSymbol(member) && slices.Contains(ec.ctx.redefinedFeatures(member, typ), sym) {
+			if lower.IsCalcUsageSymbol(member) && ec.ctx.redefinesTransitively(member, sym) {
 				return member
 			}
 		}
