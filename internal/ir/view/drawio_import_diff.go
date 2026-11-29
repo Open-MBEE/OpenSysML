@@ -199,7 +199,11 @@ func (m *drawioMatcher) nestedViews() {
 	}
 	for k := range m.out.Edits {
 		e := &m.out.Edits[k]
-		cell := m.base.Cell(baseOf[e.Cell])
+		id, ok := baseOf[e.Cell]
+		if !ok && m.paired[e.Cell] == nil {
+			id = e.Cell // a baseline cell the file dropped, edited as the baseline has it
+		}
+		cell := m.base.Cell(id)
 		if cell != nil && cell.Edge {
 			if m.drawn != nil && m.drawn.exposedEdges[e.Origin] {
 				continue
