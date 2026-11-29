@@ -535,7 +535,7 @@ func (m Model) inDocument(name string) (Model, bool) {
 	return Model{
 		Source: doc.Source, Root: root, Index: m.Index,
 		ParseDiags: doc.ParseDiags, SemDiags: doc.SemDiags,
-		NewIndex: m.NewIndex, Indexed: m.Indexed, Analysis: m.Analysis, Other: m.Other, Documents: m.Documents, reindex: m.reindex,
+		NewIndex: m.NewIndex, Indexed: m.Indexed, Analysis: m.Analysis, Text: m.Text, Other: m.Other, Documents: m.Documents, reindex: m.reindex,
 		tokens: new(modelTokenCache),
 	}, true
 }
