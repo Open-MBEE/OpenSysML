@@ -57,3 +57,50 @@ func TestReflectiveEnumerationLiteralIsAccessible(t *testing.T) {
 		t.Errorf("a literal of a reflective enumeration must be accessible, got %v", got)
 	}
 }
+
+// memberDiagnostics returns the source text of each place src reports with the given code.
+func memberDiagnostics(t *testing.T, name, src, code string) []string {
+	t.Helper()
+	var got []string
+	for _, d := range w8cLibraryDiagnostics(t, name, src) {
+		if d.Code == code {
+			got = append(got, strings.TrimSpace(src[d.Span.Offset:d.Span.End()]))
+		}
+	}
+	return got
+}
+
+// TestMemberConnectorKeepsItsDefaultFeaturingType: a connector declared `member` has no featuring
+// type by ownership, but the default one its related features share (KerML checkConnectorTypeFeaturing),
+// so it still reaches the features of the type that declares it.
+func TestMemberConnectorKeepsItsDefaultFeaturingType(t *testing.T) {
+	src := `package P {
+	classifier T {
+		feature x;
+		feature y;
+		member binding b of x = y;
+	}
+}`
+	if got := memberDiagnostics(t, "<t>.kerml", src, "connector-type-featuring"); len(got) != 0 {
+		t.Errorf("the ends of a member binding between features of its owner must be accessible, got %v", got)
+	}
+}
+
+// TestMemberChainKeepsItsFirstFeaturingType: a feature declared `member` with a chain has the
+// featuring types of its first chaining feature (KerML deriveFeatureFeaturingType), so it is not
+// accessible from an unrelated type.
+func TestMemberChainKeepsItsFirstFeaturingType(t *testing.T) {
+	src := `package P {
+	classifier A {
+		feature f { feature g; }
+		member feature h chains f.g;
+	}
+	classifier B {
+		feature viaChain = A::h;
+	}
+}`
+	got := featuringTypesReports(t, "<t>.kerml", src)
+	if len(got) != 1 || got[0] != "A::h" {
+		t.Errorf("want the member chain A::h reported from the unrelated B, got %v", got)
+	}
+}
