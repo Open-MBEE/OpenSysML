@@ -889,21 +889,24 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	var target *symbols.Symbol
 	var ok bool
 	r.resolvingImports[imp] = true
-	r.Enter()
 	// The target is read on its own, apart from the lookup that needs it.
 	r.aside(func() { target, ok = r.resolveImportTarget(scope, imp) })
-	settled := r.Leave()
 	delete(r.resolvingImports, imp)
-	// A name led by an alias whose own target is still resolving names
-	// nothing yet (KerML 8.2.3.5.1): a miss, like a suspended sibling import.
-	if !settled {
-		return nil, false
-	}
-	if ok && remember {
+	if ok && remember && !r.aliasPending(target) {
 		journalNew(r, r.importTargets, imp, imp)
 		r.importTargets[imp] = resolution{sym: target, ok: true}
 	}
 	return target, ok
+}
+
+// aliasPending reports whether sym is an alias standing for itself that is not
+// yet known to name nothing: its target was read while this import was suspended.
+func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	_, known := r.aliasTargets[sym]
+	return !known
 }
 
 // importPrefixAvailable reports whether imp can surface name from scope: a

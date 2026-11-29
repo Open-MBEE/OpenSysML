@@ -270,10 +270,10 @@ type Resolver struct {
 	// members whose bodies are being walked, innermost last: such a body may
 	// redefine a feature of the requirement it references by plain name.
 	constraintRefs []constraintRef
-	// aliasTargets memoizes the canonical target of each alias. resolvingAlias
-	// holds those being resolved, each at its lookup's depth, to end cycles.
+	// aliasTargets memoizes the canonical target of each alias. A separate
+	// resolving set makes cycles fail without recursing indefinitely.
 	aliasTargets   map[*symbols.Symbol]resolution
-	resolvingAlias map[*symbols.Symbol]int
+	resolvingAlias map[*symbols.Symbol]bool
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -381,7 +381,7 @@ func New(idx *symbols.Index) *Resolver {
 
 		inheritedImports:  map[*symbols.Symbol]bool{},
 		aliasTargets:      map[*symbols.Symbol]resolution{},
-		resolvingAlias:    map[*symbols.Symbol]int{},
+		resolvingAlias:    map[*symbols.Symbol]bool{},
 		reportedQualified: map[*ast.QualifiedName]bool{},
 		invocationNames:   map[*ast.QualifiedName]bool{},
 		invocationScopes:  map[*ast.QualifiedName]*symbols.Scope{},

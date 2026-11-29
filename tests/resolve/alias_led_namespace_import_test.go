@@ -66,6 +66,23 @@ package P {
 	part p : EX;
 	private alias A for R::X;
 }`)
+	aliasImportClean(t, "alias-of-a-membership-import-after-it", `package R { package X { part def EX; } }
+package P {
+	private alias A for X;
+	public import A::*;
+	private import R::X;
+	part p : EX;
+}`)
+	aliasImportClean(t, "alias-of-a-membership-import-through-the-enclosing-package", `package Outer {
+	package R { package X { part def EX; } }
+	package P {
+		private alias A for X;
+		public import A::*;
+		private import R::X;
+		part p : EX;
+	}
+	package Q { part q : P::EX; }
+}`)
 }
 
 // The same in KerML.

@@ -37,8 +37,8 @@ func (r *Resolver) AliasNamesNothing(sym *symbols.Symbol) bool {
 	return done && !res.ok
 }
 
-// ResolveAliasTarget follows an alias to its ultimate non-alias target; others are their own.
-// A cycle yields (nil, false) and cuts the lookup that met it short.
+// ResolveAliasTarget follows an alias symbol to its ultimate non-alias target.
+// Non-alias symbols resolve to themselves. Cycles yield (nil, false).
 func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if sym == nil {
 		return nil, false
@@ -48,16 +48,16 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	if cached, ok := r.aliasTargets[sym]; ok {
 		return cached.sym, cached.ok
 	}
-	if depth := r.resolvingAlias[sym]; depth != 0 {
-		r.CutShort(depth)
+	if r.resolvingAlias[sym] {
 		return nil, false
 	}
-	r.resolvingAlias[sym] = r.Enter()
+	r.resolvingAlias[sym] = true
+	defer delete(r.resolvingAlias, sym)
+
 	target, ok := r.resolveAliasTarget(sym)
-	delete(r.resolvingAlias, sym)
-	// A target reference cut short by a lookup already resolving it answered
-	// for that lookup, not for good.
-	if r.Leave() {
+	// A miss while an import's target is read may only mean that import was
+	// suspended: it answers that read, not the alias for good.
+	if ok || len(r.resolvingImports) == 0 {
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
 	}
