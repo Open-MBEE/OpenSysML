@@ -51,6 +51,8 @@ type modelLevelWalk struct {
 	// answer may depend on last was, and clear is its value when an answer was last found clear.
 	pushes, suspect int
 	clear           map[*modelLevelAnswer]int
+	// suspects counts the referents on the path that some answer may depend on.
+	suspects int
 }
 
 // modelLevelFrame is one referent on the path: the outer frames its answer was cut short at,
@@ -201,10 +203,14 @@ func (e *Evaluator) structureReferenceModelLevelEvaluable(expression Element, wa
 	walk.pushes++
 	if unkept {
 		walk.suspect = walk.pushes
+		walk.suspects++
 	}
 	evaluable, ok = e.structureReferentModelLevelEvaluable(feature, walk)
 	walk.path = walk.path[:len(walk.path)-1]
 	delete(walk.visited, key)
+	if unkept {
+		walk.suspects--
+	}
 	// A cut at this referent itself ends here; a cut at an outer one reaches the referent above.
 	delete(frame.cuts, frame)
 	cuts := make([]*modelLevelFrame, 0, len(frame.cuts))
@@ -249,6 +255,9 @@ func (walk *modelLevelWalk) under(answer *modelLevelAnswer) {
 
 // clearOf reports whether no referent of answers, or of the answers read under them, is on the path.
 func (walk *modelLevelWalk) clearOf(answers []*modelLevelAnswer) bool {
+	if walk.suspects == 0 {
+		return true
+	}
 	for _, answer := range answers {
 		// An answer found clear stays so until a referent some answer depends on joins the path.
 		if at, found := walk.clear[answer]; found && at >= walk.suspect {
