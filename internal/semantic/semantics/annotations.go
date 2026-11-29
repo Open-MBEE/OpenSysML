@@ -1820,8 +1820,13 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 			return nil, false
 		}
 		var out []*symbols.Symbol
-		// With the implied TypeFeaturings included, they state what features sym, after the written ones.
-		if owner := m.ownerOf(sym); !m.includesImplied && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
+		implied := m.includedImpliedRelationships(sym)
+		// A variable feature is featured by the snapshots feature its implied TypeFeaturing targets, not by its owner.
+		snapshots := slices.ContainsFunc(implied, func(rel *symbols.Symbol) bool {
+			member := rel.Implicit.Member
+			return rel.Implicit.Kind == ast.RelFeaturedBy && member.Inclusion != nil && member.Inclusion.Role == symbols.InclusionSnapshots
+		})
+		if owner := m.ownerOf(sym); !snapshots && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
 			out = append(out, m.variantFeaturingTypes(sym, owner)...)
 		}
 		if sym.Recorded() {
@@ -1841,7 +1846,7 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				}
 			}
 		}
-		for _, rel := range m.includedImpliedRelationships(sym) {
+		for _, rel := range implied {
 			if rel.Implicit.Kind == ast.RelFeaturedBy && !containsElement(out, rel.Implicit.Member) {
 				out = append(out, rel.Implicit.Member)
 			}

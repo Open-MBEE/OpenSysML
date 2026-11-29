@@ -199,6 +199,13 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 	seen := map[string]int{}
 	for name, kind := range impliedElementFixtures {
+		plain, plainRoot := impliedFixtureModel(t, name, kind)
+		plainOf := map[symbols.ElementKey]*symbols.Symbol{}
+		shared := map[symbols.ElementKey]int{}
+		walkWithHeld(plain, plainRoot, func(sym *symbols.Symbol) {
+			plainOf[symbols.KeyOf(sym)] = sym
+			shared[symbols.KeyOf(sym)]++
+		})
 		m, root := impliedFixtureModel(t, name, kind)
 		m.IncludeImpliedRelationships()
 		elements := func(sym *symbols.Symbol, feature string) []*symbols.Symbol {
@@ -224,6 +231,17 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 				for _, end := range ends {
 					if !reflectedBool(t, m, end, "isEnd") {
 						t.Errorf("%s: end %v of an implied binding connector is no end", name, symbols.KeyOf(end))
+					}
+				}
+			}
+			snapshots := slices.ContainsFunc(m.ImpliedTypeFeaturings(sym), func(f FeaturingType) bool { return f.Snapshots })
+			if sym.Inclusion == nil && sym.Implicit == nil && !snapshots && shared[key] == 1 {
+				// Only a featuring by a snapshots feature moves: every other answer holds what it held.
+				before, _ := plain.ReflectiveElements(plainOf[key], "featuringType")
+				after := elements(sym, "featuringType")
+				for _, featuring := range before {
+					if !slices.ContainsFunc(after, func(e *symbols.Symbol) bool { return symbols.KeyOf(e) == symbols.KeyOf(featuring) }) {
+						t.Errorf("%s: including implied relationships drops a featuringType of %v", name, key)
 					}
 				}
 			}
