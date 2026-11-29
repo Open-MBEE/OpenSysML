@@ -1249,6 +1249,16 @@ func notationName(fqn string) string {
 	return source.QualifiedNameText(fqn)
 }
 
+// payloadName is the name a flow's payload goes by: the one its `of` clause writes, else the one a
+// payload declared without a name takes from the feature it redefines (`of :>> payload : T`).
+func payloadName(ends *ast.FlowEnds) string {
+	if name := qualifiedText(ends.Payload); name != "" {
+		return name
+	}
+	name, _ := ast.EffectiveName(ends.PayloadDecl)
+	return name
+}
+
 // qualifiedText renders a name reference as it was written, dotted chains
 // included.
 func qualifiedText(node ast.Node) string {

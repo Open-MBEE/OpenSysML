@@ -4980,25 +4980,6 @@ func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 	return false
 }
 
-// payloadSpecializedName copies the name of the first feature a declared payload
-// subsets, redefines or references, so the flow's payload reference has a name
-// when the declaration states none. It is an empty name if the clause has none.
-func payloadSpecializedName(u *ast.Usage) *ast.QualifiedName {
-	for _, r := range u.Relationships {
-		switch r.Kind {
-		case ast.RelSubsets, ast.RelRedefines, ast.RelReferences:
-			target, ok := r.Target.(*ast.QualifiedName)
-			if !ok || target == nil {
-				continue
-			}
-			qn := &ast.QualifiedName{Parts: slices.Clone(target.Parts)}
-			qn.NodeSpan = target.NodeSpan
-			return qn
-		}
-	}
-	return &ast.QualifiedName{}
-}
-
 // parsePayloadFlags reads the `ordered` and `nonunique` of a declared payload's
 // multiplicity part onto it, each at most once.
 func (p *Parser) parsePayloadFlags(u *ast.Usage) {
@@ -5083,19 +5064,18 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			// Store payload usage as member (nested in flow)
 			u.Members = append(u.Members, payloadUsage)
 			fe.PayloadDecl = payloadUsage
-			// Also store reference in FlowEnds for compatibility (create QualifiedName from identifier)
-			qn := &ast.QualifiedName{
-				Parts: []ast.NameSegment{
-					{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
-				},
+			// Also store reference in FlowEnds for compatibility (create QualifiedName from identifier).
+			// A payload declaring no name (`of :>> payload : T`) has none to refer to it by: the
+			// feature it redefines is named once, by its redefinition, and PayloadDecl stands alone.
+			if payloadUsage.Ident.HasName() {
+				qn := &ast.QualifiedName{
+					Parts: []ast.NameSegment{
+						{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
+					},
+				}
+				qn.NodeSpan = payloadUsage.Ident.NameSpan
+				fe.Payload = qn
 			}
-			qn.NodeSpan = payloadUsage.Ident.NameSpan
-			if payloadUsage.Ident.Name == "" {
-				// An unnamed payload (`of :>> payload : T`) is known by the feature it
-				// specializes, so the reference reads that name.
-				qn = payloadSpecializedName(payloadUsage)
-			}
-			fe.Payload = qn
 		} else if p.at(lexer.LBracket) {
 			// `of [1] Publish` — the multiplicity may precede the typing
 			// (SysML.xtext:1306).

@@ -57,8 +57,10 @@ func TestFlowPayloadSpecialization(t *testing.T) {
 			if flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {
 				t.Error("flow ends were not parsed after the payload")
 			}
-			if flow.FlowEnds.Payload == nil {
-				t.Error("flow payload reference = nil")
+			// The reference names a payload by its declared name. One declaring none has
+			// no reference: the feature it specializes is named by that relationship alone.
+			if named := flow.FlowEnds.Payload != nil; named != (tt.named != "") {
+				t.Errorf("flow payload reference present = %t, want %t", named, tt.named != "")
 			}
 		})
 	}

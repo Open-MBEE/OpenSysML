@@ -318,6 +318,10 @@ func (e *encoder) firstEnd(n *ast.Usage) ast.Node {
 		if n.FlowEnds.Payload != nil {
 			return n.FlowEnds.Payload
 		}
+		// A payload declared without a name has no reference, and still opens the notation.
+		if n.FlowEnds.PayloadDecl != nil {
+			return n.FlowEnds.PayloadDecl
+		}
 		return n.FlowEnds.From
 	}
 	return nil
