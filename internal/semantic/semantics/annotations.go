@@ -1919,6 +1919,9 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		return out, true
 	case "owner":
+		if sym.Inclusion != nil {
+			return []*symbols.Symbol{sym.Inclusion.Owner}, true
+		}
 		if parts := m.namedTriggerPayloadParts(sym); parts != nil {
 			return []*symbols.Symbol{parts.accepter}, true
 		}
@@ -1930,16 +1933,17 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		return nil, true
 	case "ownedMember":
-		return m.owningMembershipMembers(sym), true
+		return m.withHeldMembers(sym, m.owningMembershipMembers(sym), false), true
 	case "multiplicity":
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false
 		}
 		return m.withDefaultMultiplicityMember(sym, m.multiplicityMembersOf(sym)), true
 	case "ownedElement":
-		return m.ownedElementsOf(sym), true
+		return m.withHeldMembers(sym, m.ownedElementsOf(sym), false), true
 	case "member":
-		return m.withDefaultMultiplicityMember(sym, leadWithPrefixMetadata(sym, m.leadWithNodeParameters(sym, m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym)))))))), true
+		members := m.withDefaultMultiplicityMember(sym, leadWithPrefixMetadata(sym, m.leadWithNodeParameters(sym, m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym))))))))
+		return m.withHeldMembers(sym, members, false), true
 	case "feature":
 		features := m.nodeParameters(sym)
 		for _, member := range m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym))))) {
@@ -1947,7 +1951,7 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				features = append(features, member)
 			}
 		}
-		return features, true
+		return m.withHeldMembers(sym, features, true), true
 	case "documentation":
 		return m.documentationSymbols(sym), true
 	case "relatedFeature", "sourceFeature", "targetFeature":
@@ -1998,7 +2002,7 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				features = append(features, member)
 			}
 		}
-		return features, true
+		return m.withHeldMembers(sym, features, true), true
 	case "type":
 		if !sym.IsFeature() {
 			return nil, false
@@ -2909,8 +2913,8 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 		// No notation sets Element::aliasIds (KerML 1.1 §8.3.2.1): every element has none.
 		return emptyValue(), true
 	case "isImpliedIncluded":
-		// Element::isImpliedIncluded is false: implied relationships are not included here.
-		return boolValue(false), true
+		// Element::isImpliedIncluded: every element's implied relationships are included, or none's.
+		return boolValue(m.includesImplied), true
 	case "reqId":
 		// RequirementDefinition/Usage::reqId redefines declaredShortName (SysML.sysml).
 		if m.reflectiveMetaclassConforms(sym, "RequirementDefinition") ||

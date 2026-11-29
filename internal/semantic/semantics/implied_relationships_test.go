@@ -12,7 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// impliedRelationshipRows returns one row (kind, owner, target) per implied relationship under root; an
+// impliedRelationshipRows returns one row (metaclass, owner, target) per implied relationship under root; an
 // element is keyed as the pilot's exporter keys it: its qualified name, or owner/Metaclass[i] by position.
 func impliedRelationshipRows(t *testing.T, m *Model, root *symbols.Scope) []string {
 	t.Helper()
@@ -69,11 +69,15 @@ func impliedRelationshipRows(t *testing.T, m *Model, root *symbols.Scope) []stri
 		if sym.Kind != symbols.SymbolPackage {
 			owner := key(sym)
 			rows = append(rows, heldElementRows(m, sym, owner, key)...)
+			want := map[string]bool{}
+			if referred := m.ImpliedEndReference(sym); referred != nil {
+				want["Specialization\t"+owner+"\t"+key(referred)] = true
+			}
 			for _, general := range m.ImpliedSpecializations(sym) {
-				rows = append(rows, "Specialization\t"+owner+"\t"+key(general))
+				want["Specialization\t"+owner+"\t"+key(general)] = true
 			}
 			for _, redefined := range m.ImpliedRedefinitions(sym) {
-				rows = append(rows, "Redefinition\t"+owner+"\t"+key(redefined))
+				want["Redefinition\t"+owner+"\t"+key(redefined)] = true
 				if !slices.Contains(m.DirectRedefinedFeatures(sym), redefined) {
 					t.Errorf("%s: masking does not read the implied redefinition of %s", owner, key(redefined))
 				}
@@ -84,10 +88,31 @@ func impliedRelationshipRows(t *testing.T, m *Model, root *symbols.Scope) []stri
 				if featuring.Snapshots {
 					target = "snapshots(" + target + ")"
 				}
-				rows = append(rows, "TypeFeaturing\t"+owner+"\t"+target)
+				want["TypeFeaturing\t"+owner+"\t"+target] = true
 				if !slices.Contains(derived, featuring) {
 					t.Errorf("%s: featuringType does not read the implied featuring by %s", owner, target)
 				}
+			}
+			// The relationship elements state what the derivations read, each once and nothing else.
+			for _, rel := range m.ImpliedRelationships(sym) {
+				if rel.Implicit.Form == symbols.ImplicitFeatureChaining {
+					continue // heldElementRows states a chain's chaining features in order.
+				}
+				target := rel.Implicit.Member
+				text := key(target)
+				if target.Inclusion != nil && target.Inclusion.Role == symbols.InclusionSnapshots {
+					text = "snapshots(" + key(m.snapshotsOwningType(target)) + ")"
+				}
+				metaclass := m.MetaclassOf(rel).Name
+				rows = append(rows, metaclass+"\t"+owner+"\t"+text)
+				collapsed := impliedRowKind(metaclass) + "\t" + owner + "\t" + text
+				if !want[collapsed] {
+					t.Errorf("%s: relationship element %s of %s is none the derivations read", owner, metaclass, text)
+				}
+				delete(want, collapsed)
+			}
+			for row := range want {
+				t.Errorf("%s: no relationship element states %q", owner, row)
 			}
 		}
 		for _, child := range owned {
@@ -107,8 +132,27 @@ func impliedRelationshipRows(t *testing.T, m *Model, root *symbols.Scope) []stri
 	return slices.Compact(rows)
 }
 
+// impliedRowKind reads the metaclasses of Specialization as one kind.
+func impliedRowKind(metaclass string) string {
+	if slices.Contains([]string{"Redefinition", "TypeFeaturing", "BindingConnector", "FeatureChaining"}, metaclass) {
+		return metaclass
+	}
+	return "Specialization"
+}
+
+// impliedRowKinds returns rows with the metaclasses of Specialization read as one kind.
+func impliedRowKinds(rows []string) []string {
+	var out []string
+	for _, row := range rows {
+		metaclass, rest, _ := strings.Cut(row, "\t")
+		out = append(out, impliedRowKind(metaclass)+"\t"+rest)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // pilotImpliedRows reads a fixture of the pilot's including export, one implied relationship
-// per row, with the metaclasses of Specialization read as one kind.
+// per row under the metaclass the pilot gives it.
 func pilotImpliedRows(t *testing.T, path string) []string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -120,9 +164,6 @@ func pilotImpliedRows(t *testing.T, path string) []string {
 		kind, rest, ok := strings.Cut(line, "\t")
 		if !ok || strings.Count(rest, "\t") != 1 {
 			t.Fatalf("%s: malformed row %q", path, line)
-		}
-		if !slices.Contains([]string{"Redefinition", "TypeFeaturing", "BindingConnector", "FeatureChaining"}, kind) {
-			kind = "Specialization"
 		}
 		rows = append(rows, kind+"\t"+rest)
 	}
@@ -207,9 +248,17 @@ func TestImpliedRelationshipsAgreeWithThePilotPerRow(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		pilot := pilotImpliedRows(t, filepath.Join(dir, name+".pilot.txt"))
+		pilotExact := pilotImpliedRows(t, filepath.Join(dir, name+".pilot.txt"))
+		pilot := impliedRowKinds(pilotExact)
 		m, root := buildModelWithLibraryNamedKind(t, name, kind, string(src))
-		got := impliedRelationshipRows(t, m, root)
+		gotExact := impliedRelationshipRows(t, m, root)
+		got := impliedRowKinds(gotExact)
+		for _, row := range gotExact {
+			metaclass, rest, _ := strings.Cut(row, "\t")
+			if slices.Contains(pilot, impliedRowKind(metaclass)+"\t"+rest) && !slices.Contains(pilotExact, row) {
+				t.Errorf("%s: the pilot states %q under another metaclass", name, row)
+			}
+		}
 		pinned := differences[name]
 		for _, row := range got {
 			if reason, differs := pinned["model\t"+row]; differs {
@@ -332,12 +381,9 @@ func impliedOwnedElements(m *Model, sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // heldElementRows returns the rows of what sym is as a held element: an
-// end's reference and a chain's chaining features in order.
+// chain's chaining features in order.
 func heldElementRows(m *Model, sym *symbols.Symbol, owner string, key func(*symbols.Symbol) string) []string {
 	var rows []string
-	if referred := m.ImpliedEndReference(sym); referred != nil {
-		rows = append(rows, "Specialization\t"+owner+"\t"+key(referred))
-	}
 	for i, link := range heldChainingFeatures(m, sym) {
 		rows = append(rows, fmt.Sprintf("FeatureChaining\t%s\t[%d] %s", owner, i, key(link)))
 	}

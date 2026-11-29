@@ -1,0 +1,195 @@
+package semantics
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+)
+
+// impliedElementFixtures are the fixtures of the pilot's including export, by notation.
+var impliedElementFixtures = map[string]source.Kind{
+	"rows.kerml": source.KindKerML, "rows.sysml": source.KindSysML,
+	"expressions.sysml": source.KindSysML, "triggers.sysml": source.KindSysML,
+}
+
+// walkWithHeld visits every element under root, the elements held for implied relationships included.
+func walkWithHeld(m *Model, root *symbols.Scope, visit func(sym *symbols.Symbol)) {
+	seen := map[*symbols.Symbol]bool{}
+	var walk func(sym *symbols.Symbol)
+	walk = func(sym *symbols.Symbol) {
+		if sym == nil || seen[sym] {
+			return
+		}
+		seen[sym] = true
+		visit(sym)
+		owned, _ := m.ReflectiveElements(sym, "ownedElement")
+		owned = append(slices.Clone(owned), m.MultiplicityBounds(sym)...)
+		if transitionSuccessionPart(sym) {
+			owned = append(owned, m.SuccessionEndMembers(sym)...)
+		}
+		for _, child := range append(owned, impliedOwnedElements(m, sym)...) {
+			if child.Implicit == nil {
+				walk(child)
+			}
+		}
+		for _, rel := range m.ImpliedRelationships(sym) {
+			if m.ImpliedRelationshipOwning(rel.Implicit.Member) == rel {
+				walk(rel.Implicit.Member)
+			}
+		}
+	}
+	root.WalkDeclarations(func(sym *symbols.Symbol) {
+		if sym.OwnerScope == root {
+			walk(sym)
+		}
+	})
+}
+
+func impliedFixtureModel(t *testing.T, name string, kind source.Kind) (*Model, *symbols.Scope) {
+	t.Helper()
+	src, err := os.ReadFile(filepath.Join("testdata", "implied_relationships", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return buildModelWithLibraryNamedKind(t, name, kind, string(src))
+}
+
+func reflectedBool(t *testing.T, m *Model, sym *symbols.Symbol, feature string) bool {
+	t.Helper()
+	value, ok := m.ReflectiveFeatureValue(sym, feature)
+	if !ok || value.Kind != symbols.FilterValueBool {
+		t.Fatalf("%s of %v is no Boolean", feature, symbols.KeyOf(sym))
+	}
+	return value.Bool
+}
+
+// Element::ownedRelationship holds no implied relationship and no element states
+// isImpliedIncluded unless the model includes them (KerML 8.3.2.1).
+func TestImpliedRelationshipsAreNotReflectedByDefault(t *testing.T) {
+	for name, kind := range impliedElementFixtures {
+		m, root := impliedFixtureModel(t, name, kind)
+		walkWithHeld(m, root, func(sym *symbols.Symbol) {
+			if sym.Inclusion != nil {
+				return
+			}
+			if reflectedBool(t, m, sym, "isImpliedIncluded") {
+				t.Errorf("%s: %v states isImpliedIncluded", name, symbols.KeyOf(sym))
+			}
+			for _, rel := range m.OwnedRelationships(sym) {
+				if rel.ImpliedRelationship() {
+					t.Errorf("%s: %v owns an implied relationship", name, symbols.KeyOf(sym))
+				}
+			}
+		})
+	}
+}
+
+// With implied relationships included, every element states isImpliedIncluded and owns all of its
+// implied relationships after its written ones, each stating isImplied (validateElementIsImpliedIncluded).
+func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
+	for name, kind := range impliedElementFixtures {
+		plain, plainRoot := impliedFixtureModel(t, name, kind)
+		written := map[symbols.ElementKey][]symbols.ElementKey{}
+		// Two written elements share a key where one stands for the other (a branch action, a flow
+		// end's multiplicity); their relationships are told apart by owner, not by key.
+		elements := map[symbols.ElementKey]int{}
+		walkWithHeld(plain, plainRoot, func(sym *symbols.Symbol) {
+			elements[symbols.KeyOf(sym)]++
+			for _, rel := range plain.OwnedRelationships(sym) {
+				written[symbols.KeyOf(sym)] = append(written[symbols.KeyOf(sym)], symbols.KeyOf(rel))
+			}
+		})
+		m, root := impliedFixtureModel(t, name, kind)
+		m.IncludeImpliedRelationships()
+		keys := map[symbols.ElementKey]bool{}
+		implied := 0
+		walkWithHeld(m, root, func(sym *symbols.Symbol) {
+			key := symbols.KeyOf(sym)
+			if !reflectedBool(t, m, sym, "isImpliedIncluded") {
+				t.Errorf("%s: %v does not state isImpliedIncluded", name, key)
+			}
+			if elements[key] > 1 {
+				return
+			}
+			var stated []symbols.ElementKey
+			var relationships, memberships []*symbols.Symbol
+			for _, rel := range m.OwnedRelationships(sym) {
+				if keys[symbols.KeyOf(rel)] {
+					t.Errorf("%s: two relationships share the identity %v", name, symbols.KeyOf(rel))
+				}
+				keys[symbols.KeyOf(rel)] = true
+				if reflectedBool(t, m, rel, "isImplied") != rel.ImpliedRelationship() {
+					t.Errorf("%s: isImplied of %v disagrees with what it is", name, symbols.KeyOf(rel))
+				}
+				switch {
+				case !rel.ImpliedRelationship():
+					stated = append(stated, symbols.KeyOf(rel))
+					if len(memberships) != 0 {
+						t.Errorf("%s: %v owns a written relationship after an implied membership", name, key)
+					}
+				case rel.Implicit.Form == symbols.ImplicitMembership:
+					memberships = append(memberships, rel)
+				default:
+					relationships = append(relationships, rel)
+				}
+				if rel.ImpliedRelationship() {
+					implied++
+					if owner, _ := m.ReflectiveElements(rel, "owningRelatedElement"); len(owner) != 1 || owner[0] != sym {
+						t.Errorf("%s: %v is not owned by the element it is implied of", name, symbols.KeyOf(rel))
+					}
+				}
+			}
+			if sym.Inclusion == nil && !slices.Equal(stated, written[key]) {
+				t.Errorf("%s: including implied relationships moves the written relationships of %v", name, key)
+			}
+			if !slices.Equal(relationships, m.ImpliedRelationships(sym)) {
+				t.Errorf("%s: %v does not own its implied relationships in order", name, key)
+			}
+			if !slices.Equal(memberships, m.ImpliedMemberships(sym)) {
+				t.Errorf("%s: %v does not own its implied memberships in order", name, key)
+			}
+			if sym.Inclusion != nil {
+				// A held element is owned by the relationship targeting it, or through a membership.
+				owning := m.OwningRelationship(sym)
+				if owning == nil || !owning.ImpliedRelationship() || owning.Implicit.Member != sym ||
+					!slices.Contains(m.OwnedRelationships(sym.Inclusion.Owner), owning) {
+					t.Errorf("%s: no implied relationship of its owner owns %v", name, key)
+				}
+				holder := sym.Inclusion.Owner
+				if owning != nil && owning.Implicit.Form != symbols.ImplicitMembership {
+					holder = owning
+				}
+				if owned, _ := m.ReflectiveElements(holder, "ownedElement"); !slices.Contains(owned, sym) {
+					t.Errorf("%s: %v is no ownedElement of what owns it", name, key)
+				}
+				if owner, _ := m.ReflectiveElements(sym, "owner"); len(owner) != 1 || owner[0] != sym.Inclusion.Owner {
+					t.Errorf("%s: the owner of %v is not the element it is held for", name, key)
+				}
+			}
+		})
+		if implied == 0 {
+			t.Errorf("%s: no implied relationship was reached", name)
+		}
+		// Identity is a function of the source alone: a second model gives every relationship the same key.
+		again, againRoot := impliedFixtureModel(t, name, kind)
+		again.IncludeImpliedRelationships()
+		walkWithHeld(again, againRoot, func(sym *symbols.Symbol) {
+			if elements[symbols.KeyOf(sym)] > 1 {
+				return
+			}
+			for _, rel := range again.OwnedRelationships(sym) {
+				if !keys[symbols.KeyOf(rel)] {
+					t.Errorf("%s: %v is identified differently by a second model", name, symbols.KeyOf(rel))
+				}
+				delete(keys, symbols.KeyOf(rel))
+			}
+		})
+		if len(keys) != 0 {
+			t.Errorf("%s: a second model misses %d relationships", name, len(keys))
+		}
+	}
+}
