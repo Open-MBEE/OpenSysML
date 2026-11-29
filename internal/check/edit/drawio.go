@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // DrawioOperations turns the edits an import of a draw.io file found into the
@@ -13,10 +14,16 @@ import (
 // on an element no qualified name reaches, as a view's body cannot name it. A
 // moved note or picture rewrites the annotation that drew it.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
+	return drawioOperations(imp, inline, nil)
+}
+
+// drawioOperations is DrawioOperations with the edits of inView stated in the view's body
+// though inline is set.
+func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics.Layout]bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
 	for _, e := range imp.Edits {
 		viewName := imp.View
-		if inline || e.FQN == "" {
+		if inline && !inView[e.Layout] || e.FQN == "" {
 			viewName = ""
 		}
 		var op Operation
@@ -62,17 +69,25 @@ func drawioTargeted(e view.DrawioEdit, named, declared Operation) Operation {
 // them back; any other refusal is the caller's. The import's edits are left
 // as what was applied.
 func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Operation) (R, error)) (R, error) {
+	inView := map[*semantics.Layout]bool{}
 	for {
 		var none R
 		if len(imp.Edits) == 0 {
 			return none, nil
 		}
-		result, err := apply(DrawioOperations(imp, inline))
+		result, err := apply(drawioOperations(imp, inline, inView))
 		var refusal *Error
 		if !errors.As(err, &refusal) {
 			return result, err
 		}
 		i := refusal.OperationIndex
+		// An inherited member has no declaration to hold an inline Layout: the view's body states it.
+		if i >= 0 && i < len(imp.Edits) && refusal.Failure == FailureReferencedElsewhere {
+			if e := imp.Edits[i]; e.Kind == view.DrawioEditLayout && e.FQN != "" && !inView[e.Layout] {
+				inView[e.Layout] = true
+				continue
+			}
+		}
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {
 			return result, err
 		}

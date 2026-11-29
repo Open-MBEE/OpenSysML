@@ -73,3 +73,44 @@ func TestSetLayoutOfAMemberLeavesItsInheritorsLayout(t *testing.T) {
 		}
 	}
 }
+
+// An inline import states the Layout of a member its owner inherits, which no declaration of
+// its own holds, in the view's body, and so writes the move the file made beside it.
+func TestDrawioInlineImportStatesAnInheritedMembersLayoutInTheView(t *testing.T) {
+	m, rendering, options := drawioModel(t, twoTreesModel, "T::parts")
+	document, exported := drawioExport(t, rendering, options)
+	cell := cellNamed("T::Pump::rotor")(exported)
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, shifted(t, 40, 30)(document, cell.ID))
+	res, err := ImportDrawio(imp, true, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("inline import: %v", err)
+	}
+	content := string(res.Content)
+	if !strings.Contains(content, "about T::Plant::spare::level {") || !strings.Contains(content, "part rotor {\n\t\t@DiagramLayout::Layout { x = 106; y = 475;") {
+		t.Errorf("the edited model states no Layout about the inherited member in the view, or none inline on the moved part:\n%s", content)
+	}
+}
+
+const reexportedMemberModel = `package Q { part def A { part x; } }
+package P {
+	public import Q::A::x;
+	view v { expose Q::A; @DiagramLayout::Layout about P::x { x = 300; y = 200; } }
+}
+`
+
+// A Layout naming an element through a namespace importing it is the element's own: it places
+// the element, and a Layout set about the element rewrites it.
+func TestLayoutAboutAReexportedMemberIsTheElementsOwn(t *testing.T) {
+	m, rendering, options := drawioModel(t, reexportedMemberModel, "P::v")
+	_, exported := drawioExport(t, rendering, options)
+	if c := cellNamed("Q::A::x")(exported); c == nil || c.Geometry.X != 300 || c.Geometry.Y != 200 {
+		t.Fatalf("Q::A::x is drawn at %+v, its Layout states 300, 200", c)
+	}
+	res, err := Apply(m, []Operation{SetLayout("Q::A::x", "P::v", at(10, 20))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(res.Content), "@DiagramLayout::Layout"); n != 1 || !strings.Contains(string(res.Content), "x = 10; y = 20;") {
+		t.Errorf("the edited model states %d Layouts, want the one rewritten to 10, 20:\n%s", n, res.Content)
+	}
+}
