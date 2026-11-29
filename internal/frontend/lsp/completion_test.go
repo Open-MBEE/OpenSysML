@@ -653,3 +653,20 @@ func TestCompletionOffersWhatARecursiveImportBrings(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletionOffersWhatANamedImportOfARecursivelyImportedMemberBrings(t *testing.T) {
+	src := "package X { part def Top; package Inner { part def Nested; } }\n" +
+		"package M { public import X::**; }\n" +
+		"package A { part def Only; }\n" +
+		"package Both { public import M::Nested; public import A::*; }\n" +
+		"package P {\n\tpart p : Both::\n}\n"
+	items := completionAt(t, src, "part p : Both::")
+	for _, name := range []string{"Only", "Nested"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q, which the imports bring; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["Top"]; ok {
+		t.Errorf("completion offered 'Top', which no import of Both brings")
+	}
+}
