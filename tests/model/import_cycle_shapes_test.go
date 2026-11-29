@@ -73,8 +73,8 @@ var importCycleShapes = []importCycleShape{
 		},
 	},
 	{
-		// Each filter names a member that does not exist, so a filtered import brings nothing. N3 declares B,
-		// which hides the B its imports bring round the cycle (7.2.5.4), so O3 reads N3::B.
+		// N3 declares B, which hides the B its imports bring round the cycle (7.2.5.4), so O3 reads N3::B.
+		// Each filter names a member that does not exist, which is reported; such an import brings its members.
 		name: "filtered and recursive imports with a hidden name",
 		packages: []string{
 			"package N0 { private import N1::*; public import N3::*[@N3::M3]; }",
@@ -206,5 +206,23 @@ func TestImportCycleShapesResolveAsTheOperationsReadThem(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Two members one recursive import brings under a name hide each other (KerML 7.2.5.4) unless their
+// metaclasses tell them apart (8.3.2.4.3 isDistinguishableFrom); the name then reads the first (8.3.2.4.5).
+func TestRecursiveImportOfANameAboveItselfHidesItByMetaclass(t *testing.T) {
+	for top, want := range map[string][]string{
+		"attribute def C;": nil,
+		"part def C;":      {"part p : N3::C; -> N3::C"},
+	} {
+		got := unresolvedIn([]string{
+			"package N4 { " + top + " package Inner { part def C; } }",
+			"package N3 { public import N4::**; }",
+			"package P { part p : N3::C; }",
+		})
+		if !slices.Equal(got, want) {
+			t.Errorf("%s above a part def of the name: unresolved %q, want %q", top, got, want)
+		}
 	}
 }

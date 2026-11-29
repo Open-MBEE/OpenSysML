@@ -112,13 +112,20 @@ func besideImportModels(yield func(key, lib, src, ns string, want map[string]str
 			`, imported, visibility), "Far", want)
 		}
 	}
-	// A quoted name is one name whatever it spells: `'pkg::T'` is not the T its importer owns.
-	yield("own member beside an import of a quoted name ending in it", "", `
-		package Lib { part def <Spare> 'pkg::T'; }
-		package Rec { public import Lib::*; part def T; }
-		package Far { public import Rec::*; }
-		package S { }
-	`, "Far", map[string]string{"Spare": "Lib::pkg::T"})
+	// A quoted name is one name whatever it spells (KerML 7.2.2): `'pkg::T'` is not T, so it
+	// is not hidden by the T its importer owns and no import brings it under T.
+	for _, own := range []string{"", "part def T;"} {
+		want := map[string]string{"Spare": "Lib::pkg::T", "pkg::T": "Lib::pkg::T", "T": ""}
+		if own != "" {
+			want["T"] = "Rec::T"
+		}
+		yield("import of a quoted name ending in T beside "+own, "", fmt.Sprintf(`
+			package Lib { part def <Spare> 'pkg::T'; }
+			package Rec { public import Lib::*; %s }
+			package Far { public import Rec::*; }
+			package S { }
+		`, own), "Far", want)
+	}
 }
 
 // A reader of the index alone reads each name below a namespace as name lookup
@@ -161,7 +168,7 @@ func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 			}
 		}
 	})
-	if models != 86 {
-		t.Errorf("%d models, want 86", models)
+	if models != 87 {
+		t.Errorf("%d models, want 87", models)
 	}
 }

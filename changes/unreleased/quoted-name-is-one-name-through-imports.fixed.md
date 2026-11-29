@@ -1,0 +1,1 @@
+- A quoted name that spells `::`, such as `'pkg::T'`, is one name through an import: a wildcard import no longer brings the element under the part after the last `::` (`Far::T`), and the `%print`, `%instantiate`, `%metadata`, gRPC and language-server readers find it under its whole name and its short name, as name lookup does.

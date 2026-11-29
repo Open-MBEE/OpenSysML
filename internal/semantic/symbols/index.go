@@ -790,7 +790,7 @@ func (idx *Index) expandImporter(pkgFQN string) {
 		direct := []gateRoute{{filters: gate, via: viaOnCycle(cycle, nil, targetFQN, true)}}
 		for _, child := range idx.importedChildren(targetFQN, imp.all) {
 			// Extract child's primary name
-			childName := LastSegment(child.Name)
+			childName := MemberName(child)
 			idx.reexportGated(joinFQN(pkgFQN, childName), child, imp.doc, hop,
 				idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, childName, child}, gate, imp.all))
 
@@ -2697,7 +2697,7 @@ func shortNameCandidate(sym *Symbol, name string) bool {
 		return false
 	}
 	short, ok := shortNamed(sym)
-	return LastSegment(sym.Name) != name || (ok && short == name)
+	return MemberName(sym) != name || (ok && short == name)
 }
 
 // LookupUniqueCandidates returns the distinct elements LookupUnique chooses among —
@@ -2902,7 +2902,7 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 		owned = make(map[string]bool, owns)
 		for i, child := range children {
 			if declared[i] {
-				owned[memberName(child)] = true
+				owned[MemberName(child)] = true
 				if child.HasShortName() {
 					owned[child.ShortName] = true
 				}
@@ -2916,16 +2916,16 @@ func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
 			if all || VisibleOutside(child.Visibility) {
 				out = append(out, child)
 			}
-		case !owned[memberName(child)] && !(child.HasShortName() && owned[child.ShortName]):
+		case !owned[MemberName(child)] && !(child.HasShortName() && owned[child.ShortName]):
 			out = append(out, child)
 		}
 	}
 	return out
 }
 
-// memberName is the name sym is a member under. A symbol of a document bears it whole, a
+// MemberName is the name sym is a member under. A symbol of a document bears it whole, a
 // quoted name with `::` in it too; one restored without its scope may bear a qualified name.
-func memberName(sym *Symbol) string {
+func MemberName(sym *Symbol) string {
 	if sym.OwnerScope != nil {
 		return sym.Name
 	}
@@ -3129,7 +3129,7 @@ func (idx *Index) lookupDirectChildrenNamed(key directChildrenKey, name string) 
 	children := idx.lookupDirectChildren(key)
 	byName = make(map[string][]*Symbol, len(children))
 	for _, sym := range children {
-		leaf := LastSegment(sym.Name)
+		leaf := MemberName(sym)
 		byName[leaf] = append(byName[leaf], sym)
 		if sym.HasShortName() && sym.ShortName != leaf {
 			byName[sym.ShortName] = append(byName[sym.ShortName], sym)

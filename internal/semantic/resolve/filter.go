@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -794,10 +793,7 @@ func (l *elementList) add(sym *symbols.Symbol) {
 
 // localNameOf is the last segment of sym's name, i.e. the name it is a member under.
 func localNameOf(sym *symbols.Symbol) string {
-	if i := strings.LastIndex(sym.Name, "::"); i >= 0 {
-		return sym.Name[i+len("::"):]
-	}
-	return sym.Name
+	return symbols.MemberName(sym)
 }
 
 // admits reports whether cand satisfies every one of filters. A condition the

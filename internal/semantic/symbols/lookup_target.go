@@ -423,7 +423,7 @@ func (idx *Index) namedUnder(last, name string) bool {
 	idx.readName(last)
 	renames := func(fqn string) bool {
 		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
-			return sym.Kind == SymbolAlias || LastSegment(sym.Name) != last
+			return sym.Kind == SymbolAlias || MemberName(sym) != last
 		})
 	}
 	if idx.anySegmentName(last, renames) || renames(last) {
@@ -446,7 +446,7 @@ func (idx *Index) namedBoth(a, b string) bool {
 	}
 	both := func(fqn string) bool {
 		for _, sym := range idx.fqn.at(fqn) {
-			long := LastSegment(sym.Name)
+			long := MemberName(sym)
 			if short, ok := shortNamed(sym); ok && ((long == a && short == b) || (long == b && short == a)) {
 				return true
 			}
@@ -473,7 +473,7 @@ func (idx *Index) bears(fqn, name string) bool {
 		if reexported.has(sym) {
 			continue
 		}
-		if short, ok := shortNamed(sym); LastSegment(sym.Name) == name || (ok && short == name) {
+		if short, ok := shortNamed(sym); MemberName(sym) == name || (ok && short == name) {
 			return true
 		}
 	}

@@ -353,7 +353,7 @@ func (idx *Index) recursiveImportDecided(names *candidateNames, fqn string, look
 // index registers it there already.
 func (idx *Index) addCandidate(names *candidateNames, importer string, child *Symbol, private bool) bool {
 	added := false
-	name := LastSegment(child.Name)
+	name := MemberName(child)
 	bears := []string{name}
 	if child.HasShortName() && child.ShortName != name {
 		bears = append(bears, child.ShortName)
