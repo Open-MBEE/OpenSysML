@@ -761,7 +761,7 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 | `textDocument` | The document the view is rendered through, as `opensysml/render` takes it. |
 | `path` / `content` | The draw.io file, by path on the server's host or as its text; one of the two. The compressed form draw.io desktop saves is read as the uncompressed one is. |
 | `view` | The view to import when the file has several pages; omitted, the one page's view. |
-| `inline` | Write the annotations beside the elements rather than in the view's body. |
+| `inline` | Write the annotations beside the elements rather than in the view's body. A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with

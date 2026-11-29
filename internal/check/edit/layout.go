@@ -41,6 +41,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		return nil, err
 	}
 	r, sem := m.resolver()
+	op = m.inStatingView(i, op, sem)
 	target, err := m.layoutTargets(i, op, sem)
 	if err != nil {
 		return nil, err
@@ -75,6 +76,35 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		splices = in.updateAnnotation(site, bindings, features)
 	}
 	return m.addressed(splices, i, op, in), nil
+}
+
+// inStatingView turns an inline operation read from a view's drawing into one on that view
+// when its body states the annotation about the element: the view draws its own, not the inline one.
+func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operation {
+	if op.View != "" || op.ImportedFrom == "" || annotationDeclared(op) {
+		return op
+	}
+	target, err := m.layoutElement(i, op, sem)
+	if err != nil {
+		return op
+	}
+	viewSym, err := m.viewNamed(i, op.ImportedFrom, "", "")
+	if err != nil {
+		return op
+	}
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN != op.Annotation || site.General != nil || site.View == nil || site.View.Decl != viewSym.Decl {
+			continue
+		}
+		if target.owner != nil {
+			if via := sem.MemberLayoutOwner(site, target.sym); via == nil || via.Decl != target.owner.Decl {
+				continue
+			}
+		}
+		op.View = op.ImportedFrom
+		return op
+	}
+	return op
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose
