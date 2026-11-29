@@ -72,3 +72,47 @@ func TestDrawioInlineImportRewritesTheLayoutTheViewStates(t *testing.T) {
 		})
 	}
 }
+
+// TestDrawioInlineImportRewritesTheLayoutOfTheNestedViewThatDrew moves a node a nested view draws
+// by its own Layout: that one takes the place, not the Layout the outer view states about the node.
+func TestDrawioInlineImportRewritesTheLayoutOfTheNestedViewThatDrew(t *testing.T) {
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Plant {
+		part tank { part valve; }
+		part pump { part rotor; }
+	}
+	view v : GeneralView {
+		view n : GeneralView {
+			expose Plant::**;
+			metadata Layout about Plant::pump { x = 200; y = 100; }
+		}
+		metadata Layout about Plant::pump { x = 400; y = 300; }
+	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	pump := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" })
+	if pump == nil {
+		t.Fatal("the export draws no pump")
+	}
+	edited := drawioMutate(t, document, pump.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply %+v: %v", imp.Edits, err)
+	}
+	content := string(res.Content)
+	for _, want := range []string{`about Plant::pump { x = 240; y = 100; }`, `about Plant::pump { x = 400; y = 300; }`} {
+		if !strings.Contains(content, want) {
+			t.Errorf("no %q, the nested view's Layout being the one to rewrite:\n%s", want, content)
+		}
+	}
+	_, redrawn, reoptions := drawioModel(t, content, "P::v")
+	_, re := drawioExport(t, redrawn, reoptions)
+	if again := drawioFirst(re, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Plant::pump" }); again == nil || again.Geometry.X != pump.Geometry.X+40 {
+		t.Errorf("the pump was at x = %v and moved by 40, re-exported as %+v", pump.Geometry.X, again)
+	}
+}

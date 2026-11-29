@@ -180,6 +180,7 @@ func (r *Renderer) nestedViewNodes(view *symbols.Symbol, ids *nodeIDs, rendered 
 			}
 		}
 		node.Children = append(node.Children, r.nestedViewNodes(sub, ids, rendered, out)...)
+		out.drawn.noteNestedView(r.notationName(sub), node.Children)
 		if len(node.Children) == 0 {
 			node.Detail = detailWith(node.Detail, "exposes nothing")
 		}

@@ -17,6 +17,7 @@ type Drawn struct {
 	inherited    map[Origin]map[string]bool     // owner origin -> local names of the members drawn as its own
 	members      map[ast.Node]map[ast.Node]bool // member decl -> owner decls it is drawn as a member of
 	generals     map[ast.Node]map[ast.Node]bool // element decl -> decls of the generals it is drawn with an edge to
+	nestedIn     map[string]string              // node id -> qualified name of the nested view that drew it
 }
 
 // Node reports whether the rendering draws sym as a node a Layout positions.
@@ -42,7 +43,7 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
-		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}}
+		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -102,6 +103,29 @@ func (d *Drawn) noteGeneralEdged(elem *symbols.Symbol) {
 	if d != nil && elem != nil && elem.Decl != nil {
 		d.generalEdged[elem.Origin()] = true
 	}
+}
+
+// noteNestedView records that the nested view named view drew nodes and all under them,
+// but for those a view nested in it drew: its body is the one whose annotations they read.
+func (d *Drawn) noteNestedView(view string, nodes []*Node) {
+	if d == nil {
+		return
+	}
+	for _, node := range nodes {
+		if _, ok := d.nestedIn[node.ID]; !ok {
+			d.nestedIn[node.ID] = view
+			d.noteNestedView(view, node.Children)
+		}
+	}
+}
+
+// NestedView is the qualified name of the nested view that drew the node with id, "" when
+// the rendered view drew it itself.
+func (d *Drawn) NestedView(id string) string {
+	if d == nil {
+		return ""
+	}
+	return d.nestedIn[id]
 }
 
 // noteInherited records that the member named name is drawn as owner's own.

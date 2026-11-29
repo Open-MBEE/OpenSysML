@@ -24,6 +24,9 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 			if viewName != "" || e.FQN == "" {
 				return op
 			}
+			if e.View != "" {
+				return op.ReadFrom(e.View)
+			}
 			return op.ReadFrom(imp.View)
 		}
 		var op Operation

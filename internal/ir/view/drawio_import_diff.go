@@ -68,6 +68,9 @@ type DrawioEdit struct {
 	// Note or Picture — was declared.
 	FQN    string
 	Origin Origin
+	// View is the view nested in the imported one that drew the cell's element, which reads
+	// the annotations of that view's body; "" for an element the imported view drew itself.
+	View string
 	// Within are the qualified names of the nodes a swimlane's cell is drawn in, outermost
 	// first, on the Layout of its performer: which of the performer's lanes the edit was read from.
 	Within []string
@@ -180,10 +183,27 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	out := &DrawioImport{View: i.norm.View}
 	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
+	m.nestedViews()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
 	m.resolveRenames()
 	return out, nil
+}
+
+// nestedViews names, on each edit of a node, of what is drawn on one or of an edge leaving one,
+// the nested view that drew the node.
+func (m *drawioMatcher) nestedViews() {
+	for k := range m.out.Edits {
+		e := &m.out.Edits[k]
+		cell := m.base.Cell(e.Cell)
+		if cell != nil && cell.Edge {
+			cell = m.base.Cell(cell.Source)
+		}
+		for hops := 0; cell != nil && e.View == "" && hops < len(m.base.Cells); hops++ {
+			e.View = m.drawn.NestedView(cell.ID)
+			cell = m.base.Cell(cell.Parent)
+		}
+	}
 }
 
 // crowdedStill is what the baseline says of flows drawn over another's placed swimlane, when
