@@ -59,6 +59,7 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 		// The form writes no note, so an element the mapping types itself must not reference one.
 		return slices.DeleteFunc(element, func(member apiJSONMember) bool { return member.key == "sysx:"+xNote })
 	}
+	element = interchangeNamedReferences(metaclass, element)
 	element = slices.DeleteFunc(element, func(member apiJSONMember) bool {
 		if member.key == "@id" || member.key == "@type" {
 			return false
@@ -96,6 +97,44 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 				break
 			}
 		}
+	}
+	return element
+}
+
+// apiJSONNamedReference is the {"@ref": <name>} spelling of a reference no id resolves.
+type apiJSONNamedReference struct {
+	Name string `json:"@ref"`
+}
+
+// interchangeNamedReferences states each reference the graph holds by name alone, which the
+// default form keeps under sysx:mappingValues, at its own property as a {"@ref"} name.
+func interchangeNamedReferences(metaclass string, element apiJSONObject) apiJSONObject {
+	var named apiJSONObject
+	for _, member := range element {
+		if member.key == apiJSONMappingValuesKey {
+			named, _ = member.value.(apiJSONObject)
+		}
+	}
+	for _, mapped := range named {
+		property, declared := apiJSONNormativeProperty(metaclass, mapped.key)
+		values, listed := mapped.value.([]any)
+		// A derived property is the evaluator's to state, and a stated one is already there.
+		if !declared || !listed || property.Derived || property.Kind != ontology.ObjectProperty ||
+			apiJSONHasMember(element, mapped.key) {
+			continue
+		}
+		references := make([]any, len(values))
+		for i, value := range values {
+			if name, ok := value.(string); ok {
+				value = apiJSONNamedReference{Name: name}
+			}
+			references[i] = value
+		}
+		if !property.Many && len(references) == 1 {
+			element = append(element, apiJSONMember{key: mapped.key, value: references[0]})
+			continue
+		}
+		element = append(element, apiJSONMember{key: mapped.key, value: references})
 	}
 	return element
 }

@@ -127,16 +127,10 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	statedNames := map[string]bool{}
-	for _, subject := range graph.Subjects() {
-		if hasAddress(graph, subject) {
-			statedNames[subject.Value] = true
-		}
-	}
 	// A graph in the normative element form — the toolkit's interchange JSON —
 	// mints what this mapping collapses; complete it with the collapsed
 	// properties and qualified names the decoder reads before anything else.
-	graph, err = deriveNormativeGraph(graph, metaclasses)
+	graph, statedNames, err := deriveNormativeGraph(graph, metaclasses)
 	if err != nil {
 		return nil, err
 	}

@@ -276,7 +276,7 @@ func lastSegmentText(qname string) string {
 
 // deriveNormativeGraph normalizes the owned graph in place, removing stated
 // defaults and deriving the collapsed properties this mapping reads.
-func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, error) {
+func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, map[string]bool, error) {
 	meta := func(t rdf.Term) string { return rdf.LocalName(metaclasses[t]) }
 	chainIndex := chainOwnerIndex(graph, meta)
 	// An external writer's element form has its stated defaults dropped and its
@@ -284,10 +284,17 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	elementForm := externalElementForm(graph)
 	graph, err := dropStatedDefaults(graph, meta, elementForm, chainIndex)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	// A name the element form restates for the unnamed is dropped above, so it is not stated.
+	statedNames := map[string]bool{}
+	for _, subject := range graph.Subjects() {
+		if hasAddress(graph, subject) {
+			statedNames[subject.Value] = true
+		}
 	}
 	if !elementForm {
-		return graph, nil
+		return graph, statedNames, nil
 	}
 	portDefinitions := newPortDefinitionIndex(graph, meta, graph.Subjects())
 	n := &normalizer{
@@ -310,10 +317,10 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.collapseRelationships()
 	n.collapseLiteralRelationships()
 	if err := n.deriveChainingFeatures(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := n.deriveReferents(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	n.deriveMultiplicities()
 	n.deriveSuccessionEnds()
@@ -324,7 +331,7 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	deriveTransitionHeads(graph, meta)
 	n.derivePerformExpressions()
 	n.markImplicitKinds()
-	return graph, nil
+	return graph, statedNames, nil
 }
 
 // normalizer carries the element-form graph through the derivation passes
@@ -1193,12 +1200,9 @@ func (n *normalizer) derivePerformExpressions() {
 			continue
 		}
 		for _, target := range graph.Objects(subject, rdf.SysML+"type") {
+			// A type the graph holds is spelled from the typing, as the mapping's own graph has it.
 			if !target.IsIRI() {
 				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
-				continue
-			}
-			if name, ok := n.qname[target.Value]; ok && name != "" {
-				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), rdf.String(name))
 			}
 		}
 	}

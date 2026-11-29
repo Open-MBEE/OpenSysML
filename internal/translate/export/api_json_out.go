@@ -163,10 +163,10 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		}
 	}
 	for _, subject := range subjects {
-		// The element form holds the model's own elements only; a library element
-		// stays a bare reference, as an ownerless element there is a root (the OMG API JSON shape).
+		// The element form holds the model's own elements only. A library element stays a bare
+		// reference unless nothing else names it: no bundled id, and no table receiving its name.
 		library := LibraryReference(settled, subject)
-		if library && !options.IncludeLibraryStubs {
+		if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
 			continue
 		}
 		if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {

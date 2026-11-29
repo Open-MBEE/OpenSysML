@@ -19,6 +19,22 @@ type nameKey struct {
 	member, target string
 }
 
+// firstUnreadReference is the wanted reference no occurrence was read for, the first in
+// member then target order, so that the one reported does not vary between runs.
+func firstUnreadReference(wanted map[nameKey]wantedReference, occurrences map[nameKey][]resolve.Reference) (nameKey, bool) {
+	var first nameKey
+	found := false
+	for key := range wanted {
+		if _, read := occurrences[key]; read {
+			continue
+		}
+		if !found || key.member < first.member || key.member == first.member && key.target < first.target {
+			first, found = key, true
+		}
+	}
+	return first, found
+}
+
 // nameChoices is the spelling chosen for each reference and chain segment: one
 // that resolves, from where it is written, to the element the graph names.
 type nameChoices struct {
@@ -232,14 +248,12 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			}
 		}
 	}
-	for key := range want.references {
-		if _, ok := occurrences[key]; !ok {
-			// A reference written but never read back cannot be checked to reach
-			// its element, so it is not spelled by guess.
-			return nil, false, &UnsupportedError{
-				What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
-				Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
-			}
+	if key, unread := firstUnreadReference(want.references, occurrences); unread {
+		// A reference written but never read back cannot be checked to reach
+		// its element, so it is not spelled by guess.
+		return nil, false, &UnsupportedError{
+			What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
+			Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
 		}
 	}
 	chosen := map[*ast.QualifiedName]string{}
