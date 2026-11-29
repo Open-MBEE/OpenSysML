@@ -122,7 +122,7 @@ func TestDrawioImportWritesWhatTheOuterViewDrawsInItsOwnBody(t *testing.T) {
 
 // nestedViewBody splits content into the body of its `view n` and all the rest of it.
 func nestedViewBody(content string) (inner, rest string, ok bool) {
-	start := strings.Index(content, "view n : GeneralView {")
+	start := strings.Index(content, "view n : ")
 	if start < 0 {
 		return "", "", false
 	}
@@ -131,4 +131,56 @@ func nestedViewBody(content string) (inner, rest string, ok bool) {
 		return "", "", false
 	}
 	return content[start : start+end], content[:start] + content[start+end:], true
+}
+
+// An association line reads the Route of the view that exposes its connection def, so a
+// reroute of one the outer view exposes between nodes a nested view drew is the outer view's.
+func TestDrawioImportWritesTheRouteOfTheViewThatDrewTheAssociation(t *testing.T) {
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Tank;
+	part def Pump;
+	connection def Link { end part t : Tank; end part p : Pump; }
+	view v : GeneralView {
+		expose Link;
+		view n : GeneralView {
+			expose Tank;
+			expose Pump;
+			metadata Layout about Tank { x = 50; y = 100; }
+			metadata Layout about Pump { x = 300; y = 100; }
+		}
+	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	link := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.Edge && cell.FQN == "P::Link" })
+	if link == nil {
+		t.Fatal("the export draws no line for P::Link")
+	}
+	edited := drawioMutate(t, document, link.ID, drawioRerouteThrough(`<mxPoint x="150" y="80"/>`))
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, false))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	got := string(res.Content)
+	nested, outer, ok := nestedViewBody(got)
+	if !ok {
+		t.Fatalf("no nested view in:\n%s", got)
+	}
+	if strings.Contains(nested, "Route") {
+		t.Errorf("the nested view's body states a Route its rendering never reads:\n%s", got)
+	}
+	if !strings.Contains(outer, "Route about") {
+		t.Fatalf("the outer view's body states no Route:\n%s", got)
+	}
+	_, redrawn, _ := drawioModel(t, got, "P::v")
+	for _, e := range redrawn.Edges {
+		if e.Kind == view.EdgeAssociation && len(e.Route) == 1 && e.Route[0].X == 150 && e.Route[0].Y == 80 {
+			return
+		}
+	}
+	t.Errorf("the redrawn association does not follow the imported route:\n%s", got)
 }
