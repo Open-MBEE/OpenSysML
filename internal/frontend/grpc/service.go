@@ -1154,7 +1154,11 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers()}
+		sources := make(map[string]*source.SourceFile, len(documents))
+		for _, doc := range documents {
+			sources[doc.Source.Name()] = doc.Source
+		}
+		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: source.TextOf(sources, libs.Text(library))}
 		passes.PrepareBatch(idx, batch)
 		if !s.analysisFromRecord(modelHash, idx, documents) {
 			for i, doc := range documents {

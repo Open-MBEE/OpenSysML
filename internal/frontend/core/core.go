@@ -273,7 +273,11 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers()}
+		sources := make(map[string]*source.SourceFile, len(documents))
+		for _, document := range documents {
+			sources[document.source.Name()] = document.source
+		}
+		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: source.TextOf(sources, libs.Text(c.library))}
 		passes.PrepareBatch(index, batch)
 		for i, document := range documents {
 			document.diagnostics, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
