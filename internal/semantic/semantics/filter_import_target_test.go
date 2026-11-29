@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -57,6 +58,45 @@ func TestWildcardImportBelowTheOnlyNameAFilteredImportRejects(t *testing.T) {
 		}
 		if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
 			t.Errorf("a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", held, member, want)
+		}
+	}
+}
+
+// A recursive import of a name a filter leaves to an outer namespace brings that
+// namespace's members whatever import its own namespace states first: the alias a
+// filter's own names read the name through is not kept for the import's target.
+// A reader of the index alone still finds what the wildcard import beside it brings.
+func TestRecursiveImportBelowAnAliasAFilterRejects(t *testing.T) {
+	for _, imports := range []string{
+		"public import U::*; public import X::**[@Meta::Mark];",
+		"public import X::**[@Meta::Mark]; public import U::*;",
+		"public import U::*; public import X::*[@Meta::Mark];",
+	} {
+		m, root := buildModel(t, `
+			package Meta { metadata def Mark; }
+			package R { package X { part def B; #Meta::Mark part def M; } }
+			package U { part def UA; }
+			package Q { alias X for R::X; }
+			package P {
+				package X { part def A; #Meta::Mark part def AM; }
+				package K { private import Q::X; filter @Meta::Mark; package N { `+imports+` } }
+			}
+			package S { }
+		`)
+		m.resolver.Index().ExpandWildcardImports()
+		from := sym(t, root, "S").Scope
+		for member, want := range map[string]bool{"AM": true, "UA": true, "A": false, "B": false, "M": false} {
+			name := &ast.QualifiedName{Parts: []ast.NameSegment{{Text: "P"}, {Text: "K"}, {Text: "N"}, {Text: member}}}
+			if _, ok := m.resolver.ResolveQualified(from, name); ok != want {
+				t.Errorf("%s: P::K::N::%s resolves = %v, want %v", imports, member, ok, want)
+			}
+			// The index holds nothing a recursive import brings, here as anywhere.
+			if member == "AM" && strings.Contains(imports, "**") {
+				continue
+			}
+			if held := len(m.resolver.Index().LookupQualified("P::K::N::" + member)); (held == 1) != want {
+				t.Errorf("%s: a reader of the index alone finds %d elements under P::K::N::%s, want found = %v", imports, held, member, want)
+			}
 		}
 	}
 }

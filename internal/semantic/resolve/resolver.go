@@ -424,14 +424,18 @@ func (r *Resolver) resolvedPart(qn *ast.QualifiedName, i int, sym *symbols.Symbo
 		r.parts[qn] = syms
 	}
 	syms[i] = element
-	if element != sym {
-		aliases, ok := r.aliasNames[qn]
-		if !ok {
-			aliases = make([]*symbols.Symbol, len(qn.Parts))
-			journalNew(r, r.aliasNames, qn, qn)
-			r.aliasNames[qn] = aliases
+	aliases, ok := r.aliasNames[qn]
+	if element != sym && !ok {
+		aliases, ok = make([]*symbols.Symbol, len(qn.Parts)), true
+		journalNew(r, r.aliasNames, qn, qn)
+		r.aliasNames[qn] = aliases
+	}
+	if ok {
+		// A walk reaching no alias drops the one an earlier walk went through.
+		aliases[i] = nil
+		if element != sym {
+			aliases[i] = sym
 		}
-		aliases[i] = sym
 	}
 	return element
 }

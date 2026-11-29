@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // candidateNames holds, for the wildcard imports whose target the index left to name
@@ -169,7 +171,7 @@ func (idx *Index) buildCandidates() *candidateNames {
 			}
 			// Beside an import a filter decides, the namespace's other unresolved imports
 			// are read the same way: the index left them for what that one may bring.
-			decided := len(names.under[importer]) != 0
+			decided := len(names.under[importer]) != 0 || idx.recursiveImportDecided(names, importer, look)
 			targets := make([][]string, len(stated))
 			for i, imp := range stated {
 				if resolved[i].fqn == "" {
@@ -199,6 +201,26 @@ func (idx *Index) buildCandidates() *candidateNames {
 		}
 	}
 	return names
+}
+
+// recursiveImportDecided reports whether a filter decides the target of a recursive
+// import the namespace under fqn states, which leaves its wildcard imports to name lookup.
+func (idx *Index) recursiveImportDecided(names *candidateNames, fqn string, look *targetLookup) bool {
+	reexported := idx.reexported.at(fqn)
+	for _, sym := range idx.fqn.at(fqn) {
+		if sym.Scope == nil || reexported.has(sym) {
+			continue
+		}
+		for _, imp := range sym.Scope.Imports() {
+			if !imp.IsRecursive || imp.Kind != ast.ImportMembership || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+				continue
+			}
+			if _, conditional := idx.candidateTargets(names, fqn, imp.Imported.Text(), look); conditional {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // addCandidate records child under the names it bears below importer, unless the
