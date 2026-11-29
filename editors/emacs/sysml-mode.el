@@ -576,14 +576,19 @@ of `default-directory', as `executable-find' returns it there."
 
 (defun sysml--executable-find (name remote)
   "Return the executable NAME found on the variable `exec-path', or nil.
-With REMOTE non-nil the path is that of the host of `default-directory'.
-The directory itself is not searched there, as `executable-find' would:
-it may be a checkout, whose executables run only when allowed."
-  (let ((default-directory (if-let* (((and remote))
-                                     (host (file-remote-p default-directory)))
-                               (concat host "/")
-                             default-directory)))
-    (executable-find name remote)))
+With REMOTE non-nil the path is that of the host of `default-directory',
+and the name returned is the one that host knows it by.  The directory
+that path ends with there in place of `exec-directory', the current
+one, is not searched: it may be a checkout, whose executables run only
+when allowed."
+  (if-let* (((and remote))
+            (host (file-remote-p default-directory)))
+      (when-let* ((found (locate-file name
+                                      (mapcar (lambda (dir) (concat host dir))
+                                              (butlast (exec-path)))
+                                      exec-suffixes #'file-executable-p)))
+        (file-local-name found))
+    (executable-find name)))
 
 (defun sysml--find-server (root &optional remote)
   "Return the language server executable, or nil when none is found.
