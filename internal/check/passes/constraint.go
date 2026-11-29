@@ -548,38 +548,36 @@ func (cc *constraintChecker) redefinedAccessible(sym, redefined *symbols.Symbol,
 
 // featuringContexts returns a feature's explicit featured-by targets, or its owning type when
 // it declares none. A definition has no featuring types: nested in a type, it is owned, not featured.
-// A feature declared `member` that states no `featured by` is not featured by its owner either: its
-// type owns it through a membership that is not a FeatureMembership (KerML 7.3.2.6), as the reflective
-// library declares the literals of the metamodel's enumerations (KerML 9.2.17). It keeps the featuring
-// types it derives otherwise: a connector's default, and those of its first chaining feature.
 func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.Symbol {
+	return cc.featuringContextsVia(sym, nil)
+}
+
+// featuringContextsVia is featuringContexts for a feature reached as the first link of the chains
+// in via, nil for the feature asked about; each link is walked once, so a cycle of chains ends.
+func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if sym == nil || sym.Kind.IsDefinition() {
 		return nil
 	}
 	if owners, ok := cc.featuringOwners(sym); ok {
 		return owners
 	}
-	if cc.model.IsTypeFeatureMember(sym) {
-		return cc.memberFeaturingContexts(sym, map[*symbols.Symbol]bool{})
+	if !cc.model.IsTypeFeatureMember(sym) {
+		if owner := owningType(sym); owner != nil {
+			return []*symbols.Symbol{owner}
+		}
+		if via == nil {
+			return nil
+		}
 	}
-	if sym.OwnerScope == nil {
+	// A `member` feature is not featured by its owner (KerML 7.3.2.6); like a link no type owns,
+	// it keeps the types it derives and those of the first feature it chains (KerML 8.3.3.3.4).
+	if via[sym] {
 		return nil
 	}
-	owner := sym.OwnerScope.Owner()
-	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
-		return nil
+	if via == nil {
+		via = map[*symbols.Symbol]bool{}
 	}
-	return []*symbols.Symbol{owner}
-}
-
-// memberFeaturingContexts returns the featuring types of a feature declared `member` that states
-// no `featured by`: the ones it derives without a FeatureMembership, and those of the first feature
-// its `chains` clause names.
-func (cc *constraintChecker) memberFeaturingContexts(sym *symbols.Symbol, visiting map[*symbols.Symbol]bool) []*symbols.Symbol {
-	if visiting[sym] {
-		return nil
-	}
-	visiting[sym] = true
+	via[sym] = true
 	var out []*symbols.Symbol
 	add := func(t *symbols.Symbol) {
 		if t != nil && !slices.Contains(out, t) {
@@ -589,21 +587,40 @@ func (cc *constraintChecker) memberFeaturingContexts(sym *symbols.Symbol, visiti
 	for _, featuring := range cc.model.DerivedFeaturingTypes(sym) {
 		add(featuring.Type)
 	}
-	if first := cc.firstChainingFeature(sym); first != nil && !visiting[first] {
-		contexts := cc.featuringContexts(first)
-		if _, explicit := cc.featuringOwners(first); !explicit && cc.model.IsTypeFeatureMember(first) {
-			contexts = cc.memberFeaturingContexts(first, visiting)
-		}
-		for _, t := range contexts {
-			add(t)
-		}
+	for _, t := range cc.featuringContextsVia(cc.firstChainingFeature(sym), via) {
+		add(t)
 	}
 	return out
 }
 
-// firstChainingFeature resolves the first feature the `chains` clause of sym names, nil when it has none.
+// owningType is the type that owns sym, nil for a feature a package or a namespace owns.
+func owningType(sym *symbols.Symbol) *symbols.Symbol {
+	if sym.OwnerScope == nil {
+		return nil
+	}
+	owner := sym.OwnerScope.Owner()
+	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
+		return nil
+	}
+	return owner
+}
+
+// firstChainingFeature resolves the first feature the `chains` clause of sym names, nil when it
+// has none; a recorded declaration names it as the head of the path its record keeps.
 func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if cc.resolver == nil {
+		return nil
+	}
 	if sym.Recorded() {
+		for _, rel := range sym.Facts.Relationships {
+			if rel.Kind != ast.RelChains {
+				continue
+			}
+			if len(rel.Path) > 0 {
+				return cc.resolver.RecordedElement(rel.Path[0])
+			}
+			return cc.resolver.RecordedElement(rel.Target)
+		}
 		return nil
 	}
 	for _, rel := range semantics.RelationshipsOf(sym) {

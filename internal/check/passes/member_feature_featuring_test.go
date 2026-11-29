@@ -1,12 +1,12 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
 
-// featuringTypesReports returns the source text of each reference src reports as
-// not accessible.
+// featuringTypesReports returns the source text of each reference src reports as not accessible.
 func featuringTypesReports(t *testing.T, name, src string) []string {
 	t.Helper()
 	var got []string
@@ -18,10 +18,8 @@ func featuringTypesReports(t *testing.T, name, src string) []string {
 	return got
 }
 
-// TestMemberFeatureHasNoImpliedFeaturingType: a feature declared `member` in a type is
-// owned through a membership that is not a FeatureMembership, so the type is not its
-// featuring type (KerML 7.3.2.6) and, stating no `featured by`, it is accessible anywhere.
-// A feature the type owns as a feature stays reachable only from that type.
+// A feature declared `member` in a type is not featured by it (KerML 7.3.2.6), so with no
+// `featured by` it is accessible anywhere; one the type owns as a feature is not.
 func TestMemberFeatureHasNoImpliedFeaturingType(t *testing.T) {
 	src := `package P {
 	classifier A {
@@ -39,9 +37,8 @@ func TestMemberFeatureHasNoImpliedFeaturingType(t *testing.T) {
 	}
 }
 
-// TestReflectiveEnumerationLiteralIsAccessible: the reflective library declares each
-// literal of a metamodel enumeration as a member feature of a datatype, not as an owned
-// feature (KerML 9.2.17), so a model names it wherever it writes a value.
+// The reflective library declares each literal of a metamodel enumeration as a member feature
+// of a datatype (KerML 9.2.17), so a model names it wherever it writes a value.
 func TestReflectiveEnumerationLiteralIsAccessible(t *testing.T) {
 	src := `package P {
 	private import KerML::Core::FeatureDirectionKind;
@@ -70,9 +67,8 @@ func memberDiagnostics(t *testing.T, name, src, code string) []string {
 	return got
 }
 
-// TestMemberConnectorKeepsItsDefaultFeaturingType: a connector declared `member` has no featuring
-// type by ownership, but the default one its related features share (KerML checkConnectorTypeFeaturing),
-// so it still reaches the features of the type that declares it, as a connector and as a binding.
+// A connector or binding declared `member` keeps the default featuring type its related features
+// share (KerML checkConnectorTypeFeaturing), so it reaches the features of its owner.
 func TestMemberConnectorKeepsItsDefaultFeaturingType(t *testing.T) {
 	src := `package P {
 	classifier T {
@@ -89,9 +85,8 @@ func TestMemberConnectorKeepsItsDefaultFeaturingType(t *testing.T) {
 	}
 }
 
-// TestMemberChainKeepsItsFirstFeaturingType: a feature declared `member` with a chain has the
-// featuring types of its first chaining feature (KerML deriveFeatureFeaturingType), so it is not
-// accessible from an unrelated type.
+// A feature declared `member` with a chain has the featuring types of its first chaining feature
+// (KerML deriveFeatureFeaturingType), so it is not accessible from an unrelated type.
 func TestMemberChainKeepsItsFirstFeaturingType(t *testing.T) {
 	src := `package P {
 	classifier A {
@@ -105,5 +100,55 @@ func TestMemberChainKeepsItsFirstFeaturingType(t *testing.T) {
 	got := featuringTypesReports(t, "<t>.kerml", src)
 	if len(got) != 1 || got[0] != "A::h" {
 		t.Errorf("want the member chain A::h reported from the unrelated B, got %v", got)
+	}
+}
+
+// The first chaining feature may be a chain no type owns: the member chain is featured through it,
+// by the type that features the feature that chain starts from.
+func TestMemberChainThroughAPackageLevelChainKeepsItsFeaturingType(t *testing.T) {
+	src := `package P {
+	classifier A {
+		feature f { feature g; }
+		member feature h chains mid.tail;
+	}
+	feature mid chains A::f.g { feature tail; }
+	classifier B {
+		feature viaChain = A::h;
+	}
+}`
+	got := featuringTypesReports(t, "<t>.kerml", src)
+	if len(got) != 1 || got[0] != "A::h" {
+		t.Errorf("want the member chain A::h reported from the unrelated B, got %v", got)
+	}
+}
+
+// Member chains that name each other have no first feature to be featured through: asking for
+// their featuring types ends, and leaves them accessible.
+func TestMemberChainsNamingEachOtherEnd(t *testing.T) {
+	src := `package P {
+	classifier A {
+		member feature a chains b.x { feature x; }
+		member feature b chains a.x { feature x; }
+		feature use = a;
+	}
+}`
+	if got := featuringTypesReports(t, "<t>.kerml", src); len(got) != 0 {
+		t.Errorf("want no reference reported over a cycle of member chains, got %v", got)
+	}
+}
+
+// Each link of a run of member chains is walked once, so a long run is answered at once and
+// ends on the featuring type of the feature the last one starts from.
+func TestLongRunOfMemberChainsIsWalkedOnce(t *testing.T) {
+	const links = 48
+	var body strings.Builder
+	for i := range links {
+		fmt.Fprintf(&body, "\t\tmember feature m%d chains m%d.x { feature x; }\n", i, i+1)
+	}
+	src := fmt.Sprintf("package P {\n\tclassifier A {\n\t\tfeature f { feature g; }\n%s\t\tmember feature m%d chains f.g { feature x; }\n\t}\n"+
+		"\tclassifier B {\n\t\tfeature viaChain = A::m0;\n\t}\n}", body.String(), links)
+	got := featuringTypesReports(t, "<t>.kerml", src)
+	if len(got) != 1 || got[0] != "A::m0" {
+		t.Errorf("want A::m0 reported from the unrelated B through %d chains, got %v", links, got)
 	}
 }
