@@ -1,0 +1,1 @@
+- **A failed or cancelled `Instantiate` no longer changes the model's event history.** The objects such a call started and then abandoned left their startup events in the bounded history the `Events` query reads, where they could push older records out; those events are now withdrawn with the objects, and the records they displaced are kept.

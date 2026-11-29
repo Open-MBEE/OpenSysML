@@ -243,6 +243,51 @@ type TraceRecorder struct {
 	limit   int
 	dropped int
 	horizon float64
+	// hold is the creation under way whose records may yet be withdrawn, nil outside one.
+	hold *traceHold
+}
+
+// traceHold is where a recorder stood when a creation began, with the records
+// kept then that the limit has discarded since, oldest first.
+type traceHold struct {
+	at, printed, dropped int
+	horizon              float64
+	evicted              []TraceRecord
+}
+
+// beginHold opens a creation whose records withdraw can take back, nil for a
+// recorder that prints its trace (a trace shows what ran) or one already holding.
+func (tr *TraceRecorder) beginHold() *traceHold {
+	if !tr.enabled || !tr.queryOnly || tr.hold != nil {
+		return nil
+	}
+	tr.hold = &traceHold{at: tr.mark(), printed: tr.printed, dropped: tr.dropped, horizon: tr.horizon}
+	return tr.hold
+}
+
+// endHold closes the creation hold opened, keeping its records.
+func (tr *TraceRecorder) endHold(hold *traceHold) {
+	if hold != nil {
+		tr.hold = nil
+	}
+}
+
+// withdraw closes a failed creation: the records made since hold by an object gone
+// accepts are dropped, and the records they pushed past the limit are kept again.
+func (tr *TraceRecorder) withdraw(hold *traceHold, gone func(*Instance) bool) {
+	if hold == nil {
+		return
+	}
+	tr.hold = nil
+	kept := max(hold.at-tr.dropped, 0)
+	records := append(hold.evicted, tr.records[:kept]...)
+	for _, r := range tr.records[kept:] {
+		if r.Origin.Object == nil || !gone(r.Origin.Object) {
+			records = append(records, r)
+		}
+	}
+	tr.records, tr.printed, tr.dropped, tr.horizon = records, hold.printed, hold.dropped, hold.horizon
+	tr.trim()
 }
 
 // NewTraceRecorder creates a new trace recorder.
@@ -289,6 +334,9 @@ func (tr *TraceRecorder) trim() {
 		return
 	}
 	n := len(tr.records) - tr.limit
+	if tr.hold != nil && tr.dropped < tr.hold.at {
+		tr.hold.evicted = append(tr.hold.evicted, tr.records[:min(n, tr.hold.at-tr.dropped)]...)
+	}
 	tr.dropped += n
 	tr.horizon = tr.records[n-1].Origin.At
 	tr.printed = max(tr.printed-n, 0)

@@ -224,6 +224,28 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 // returned, as one creation: a read that fails abandons the object with all it
 // materialized, so a context under a bound is left as it was.
 func (ctx *Context) InstantiateRead(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
+	hold := ctx.holdTrace()
+	inst, err := ctx.instantiateRead(sym, read)
+	if err != nil {
+		ctx.trace.withdraw(hold, func(obj *Instance) bool { return ctx.instances[obj.ID] != obj })
+		return nil, err
+	}
+	ctx.trace.endHold(hold)
+	return inst, nil
+}
+
+// holdTrace opens a creation in the trace, for a failure to withdraw the records
+// of the objects it abandons; nil when nothing is traced.
+func (ctx *Context) holdTrace() *traceHold {
+	if ctx.trace == nil {
+		return nil
+	}
+	return ctx.trace.beginHold()
+}
+
+// instantiateRead is InstantiateRead but for the event history, which keeps the
+// records of the objects a failure abandons until InstantiateRead withdraws them.
+func (ctx *Context) instantiateRead(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
 	mark, attached := len(ctx.created), len(ctx.objectBehaviors)
 	inst, err := ctx.materialize(sym, 0, nil, "")
 	if err != nil {
