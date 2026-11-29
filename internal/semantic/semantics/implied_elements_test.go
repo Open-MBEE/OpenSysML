@@ -128,8 +128,8 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 				switch {
 				case !rel.ImpliedRelationship():
 					stated = append(stated, symbols.KeyOf(rel))
-					if len(memberships) != 0 {
-						t.Errorf("%s: %v owns a written relationship after an implied membership", name, key)
+					if len(relationships) != 0 || len(memberships) != 0 {
+						t.Errorf("%s: %v owns a written relationship after an implied one", name, key)
 					}
 				case rel.Implicit.Form == symbols.ImplicitMembership:
 					memberships = append(memberships, rel)

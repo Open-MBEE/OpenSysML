@@ -688,12 +688,13 @@ func (m *Model) OwnedRelationships(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	out = append(out, m.ImplicitRelationships(sym)...)
-	out = append(out, m.includedImpliedRelationships(sym)...)
 	body = append(body, m.OwnedImports(sym)...)
 	body = append(body, memberships...)
 	body = append(body, m.AnnotatingRelationships(sym)...)
 	sort.SliceStable(body, func(i, j int) bool { return body[i].DeclSpan.Offset < body[j].DeclSpan.Offset })
-	return append(append(out, body...), m.includedImpliedMemberships(sym)...)
+	// Implied relationships follow every written one, so no written relationship changes position.
+	out = append(append(out, body...), m.includedImpliedRelationships(sym)...)
+	return append(out, m.includedImpliedMemberships(sym)...)
 }
 
 // isPrefixAnnotation reports whether an owned Annotation is one a `#M` prefix
