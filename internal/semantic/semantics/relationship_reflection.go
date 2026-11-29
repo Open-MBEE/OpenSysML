@@ -204,7 +204,8 @@ func (m *Model) chainPath(owner *symbols.Symbol, kind ast.RelationshipKind, node
 // denotes: the chain's features in order up to the first unresolved (KerML 8.3.3.3.4); empty otherwise.
 func (m *Model) chainingFeaturesOf(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym.Chain == nil {
-		return nil
+		// A chain held for an implied relationship chains what its derivation recorded.
+		return m.impliedChainingFeatures(sym)
 	}
 	if flow := sym.Chain.Flow; flow != nil {
 		// Resolved as far as it goes, as the conversion chains a flow end's prefix (recordFlowEndChains).

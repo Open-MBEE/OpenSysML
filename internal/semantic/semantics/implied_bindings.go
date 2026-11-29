@@ -283,6 +283,13 @@ func (m *Model) inclusionRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		out = append(out, m.expressionReferencedElements(sym.Inclusion.Owner.Expr.Owner, "targetFeature")...)
 		return slices.DeleteFunc(out, func(feature *symbols.Symbol) bool { return feature == nil })
 	}
+	if sym.Inclusion.Role == symbols.InclusionSnapshots {
+		// Feature::isFeaturingType: the featuring feature redefines Occurrences::Occurrence::snapshots.
+		if snapshots := m.occurrenceSnapshots(); snapshots != nil {
+			return []*symbols.Symbol{snapshots}
+		}
+		return nil
+	}
 	if sym.Inclusion.Role != symbols.InclusionConnectorEnd {
 		return nil
 	}
@@ -300,6 +307,12 @@ func (m *Model) inclusionRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 // inclusionTypeFeaturings returns the featuring types of an element held for an implied relationship.
 func (m *Model) inclusionTypeFeaturings(sym *symbols.Symbol) []FeaturingType {
 	switch sym.Inclusion.Role {
+	case symbols.InclusionSnapshots:
+		// Feature::isFeaturingType: the owning type of the variable feature features it.
+		if owning := m.snapshotsOwningType(sym); owning != nil {
+			return []FeaturingType{m.plainFeaturingType(owning)}
+		}
+		return nil
 	case symbols.InclusionConnectorEnd, symbols.InclusionChainTarget:
 		// checkFeatureFeatureMembershipTypeFeaturing: a connector owns its ends, a parameter its nested feature.
 		return []FeaturingType{m.plainFeaturingType(sym.Inclusion.Owner)}
@@ -494,6 +507,17 @@ func (m *Model) impliedTransitionSourceEnd(end *symbols.Symbol) *symbols.Symbol 
 	}
 	if source, ok := m.transitionSourceMember(succession.Expr.Owner); ok {
 		return source
+	}
+	return nil
+}
+
+// snapshotsOwningType returns the type whose snapshots a held snapshots feature is of: the
+// owning type of the variable feature it is held for.
+func (m *Model) snapshotsOwningType(held *symbols.Symbol) *symbols.Symbol {
+	for _, featuring := range m.ImpliedTypeFeaturings(held.Inclusion.Owner) {
+		if featuring.Snapshots && featuring.Variable == held.Inclusion.Owner {
+			return featuring.Type
+		}
 	}
 	return nil
 }
