@@ -245,6 +245,12 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 					}
 				}
 			}
+			if m.ImpliedRelationshipOwning(sym) != nil {
+				seen["relationship-owned"]++
+				if slices.Contains(elements(sym, "featuringType"), sym.Inclusion.Owner) {
+					t.Errorf("%s: %v is featured by the element it is held for", name, key)
+				}
+			}
 			for _, rel := range m.ImpliedRelationships(sym) {
 				switch m.implicitMetaclassName(rel) {
 				case "TypeFeaturing":
@@ -261,7 +267,7 @@ func TestIncludedImpliedRelationshipsDeriveTheirProperties(t *testing.T) {
 			}
 		})
 	}
-	for _, kind := range []string{"chain", "connector", "featuring", "crossing"} {
+	for _, kind := range []string{"chain", "connector", "featuring", "crossing", "relationship-owned"} {
 		if seen[kind] == 0 {
 			t.Errorf("no fixture exercises a %s", kind)
 		}

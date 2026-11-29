@@ -1826,7 +1826,8 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 			member := rel.Implicit.Member
 			return rel.Implicit.Kind == ast.RelFeaturedBy && member.Inclusion != nil && member.Inclusion.Role == symbols.InclusionSnapshots
 		})
-		if owner := m.ownerOf(sym); !snapshots && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
+		// A held element a relationship owns is no feature of the element it is held for.
+		if owner := m.ownerOf(sym); !snapshots && m.ImpliedRelationshipOwning(sym) == nil && owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
 			out = append(out, m.variantFeaturingTypes(sym, owner)...)
 		}
 		if sym.Recorded() {
