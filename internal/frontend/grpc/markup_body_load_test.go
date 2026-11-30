@@ -7,7 +7,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -114,5 +116,49 @@ func TestACancelledLoadStopsItsConverter(t *testing.T) {
 	}
 	if files := recordFiles(t, dir); len(files) != 0 {
 		t.Errorf("%d records written, want none", len(files))
+	}
+}
+
+// TestConcurrentLoadsShareTheConverterLimit pins that loads of distinct models
+// run no more AsciiDoc converters at once than the process allows.
+func TestConcurrentLoadsShareTheConverterLimit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the converter double is a shell script")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh to run the converter double")
+	}
+	scratch := t.TempDir()
+	running, seen, converter := filepath.Join(scratch, "running"), filepath.Join(scratch, "seen"), filepath.Join(scratch, "asciidoctor-json")
+	if err := os.Mkdir(running, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Each converter marks itself running, records how many are, and holds its turn.
+	script := "#!/bin/sh\ncat >/dev/null\n: >'" + running + "'/$$\nls '" + running + "' | wc -l >>'" + seen + "'\nsleep 0.3\nrm '" + running + "'/$$\nprintf '{}'\n"
+	if err := os.WriteFile(converter, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+		t.Fatal(err)
+	}
+	t.Setenv(markup.AsciiDocEnv, converter)
+	limit := runtime.GOMAXPROCS(0)
+	srv := mustNewService(t, 4*limit)
+	var loads sync.WaitGroup
+	for i := range 3 * limit {
+		model := strings.Replace(strings.Replace(markupBodyModel, "markdown", "asciidoc", 1), "%s", "mount", 1) + "\n// " + strconv.Itoa(i)
+		name := "report" + strconv.Itoa(i) + ".sysml"
+		loads.Go(func() {
+			if _, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments(name, model)}); err != nil {
+				t.Errorf("ParseSources: %v", err)
+			}
+		})
+	}
+	loads.Wait()
+	counts, err := os.ReadFile(seen) // #nosec G304 -- a file of this test's own
+	if err != nil {
+		t.Fatalf("no converter ran: %v", err)
+	}
+	for _, line := range strings.Fields(string(counts)) {
+		if n, err := strconv.Atoi(line); err != nil || n > limit {
+			t.Fatalf("%s converters ran at once, want at most %d", line, limit)
+		}
 	}
 }
