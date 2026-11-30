@@ -455,7 +455,7 @@ func (p *Parser) parseBase() ast.Node {
 		}
 		// Handle body expression invocations: `forAll { in i; expr }`
 		// Only if LBrace followed by 'in' keyword (body expression parameter)
-		if p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
+		if !p.nodeBodyAhead && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
 			bodyStart := p.peek().Span.Offset
 			bodyExpr := p.parseBodyExpr(bodyStart)
 			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{bodyExpr}, BareArgument: true}
@@ -480,6 +480,7 @@ func (p *Parser) parseBase() ast.Node {
 // parseParenOrSequence parses `( )` (the null expression), `( expr )`, or
 // `( expr, expr, ... )`.
 func (p *Parser) parseParenOrSequence(start int) ast.Node {
+	defer p.setNodeBodyAhead(false)()
 	p.advance() // (
 
 	// Check for cast expression: (as Type) or (as Type[mult])
@@ -522,6 +523,7 @@ func (p *Parser) parseParenOrSequence(start int) ast.Node {
 // close: one expression, or a comma-separated sequence of them (`1, 3`), as
 // one node.
 func (p *Parser) parseSequenceExpr(close lexer.Kind) ast.Node {
+	defer p.setNodeBodyAhead(false)()
 	start := p.peek().Span.Offset
 	elems := p.parseSequenceElements(close)
 	if len(elems) == 1 {
@@ -563,6 +565,7 @@ func (p *Parser) parseConstructor(start int) ast.Node {
 // parseArgList parses `( )`, positional `( a, b )`, or named `( n=a, m=b )`.
 // Returns positional args and named args (one slice empty).
 func (p *Parser) parseArgList() ([]ast.Node, []ast.NamedArg) {
+	defer p.setNodeBodyAhead(false)()
 	p.expect(lexer.LParen, "expected '('")
 	var pos []ast.Node
 	var named []ast.NamedArg
@@ -647,6 +650,7 @@ func (p *Parser) atBodyExprMember() bool {
 func (p *Parser) parseBodyExpr(start int) ast.Node {
 	p.advance() // {
 	defer p.pushBodyContext(bodyOther)()
+	defer p.setNodeBodyAhead(false)()
 	b := &ast.BodyExpr{}
 
 	// A body may open with documentation, a member of the body like its features.

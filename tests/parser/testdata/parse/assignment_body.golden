@@ -23,4 +23,15 @@
           (AssignmentActionNode body=true)
           (*ast.AssignmentActionNode)
           (AssignmentActionNode body=true)
-          (AssignmentActionNode body=true))))))
+          (AssignmentActionNode body=true)
+          (AssignmentActionNode body=true
+            (Membership visibility="default"
+              (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false)))
+          (AssignmentActionNode body=true
+            (Membership visibility="default"
+              (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false)))
+          (Membership visibility="default"
+            (Usage kind="action" name="named" ref=false direction="none" composite=false derived=false ordered=false nonunique=false node=true
+              (AssignmentActionNode body=true
+                (Membership visibility="default"
+                  (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false))))))))))
