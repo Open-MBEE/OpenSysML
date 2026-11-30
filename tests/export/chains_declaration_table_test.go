@@ -66,6 +66,14 @@ func TestChainsDeclarationsWriteAndReadBackFromInterchange(t *testing.T) {
 			if err != nil || !strings.Contains(string(back), row.readBack) {
 				t.Errorf("the read-back should state %q, got %v\n%s", row.readBack, err, back)
 			}
+			// The graph with its source text dropped spells the clause from its links too.
+			turtle, err := convert.Convert("c.kerml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			if back, err := convert.Convert("c.ttl", graphAlone(t, turtle, true), convert.FormatTurtle, convert.FormatSysML); err != nil || !strings.Contains(string(back), row.readBack) {
+				t.Errorf("the graph alone should read back %q, got %v\n%s", row.readBack, err, back)
+			}
 			// The default form records the grammar and the text, so it reads every row back as written.
 			document, err = convert.Convert("c.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
 			if err != nil {
