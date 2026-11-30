@@ -3432,21 +3432,45 @@ func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 		defer leave()
 		return []ast.Node{p.parseBracedActionUsage("")}, nil
 	}
+	effectTok := p.peek()
 	if p.atKeyword("action") || p.atKeyword("perform") {
 		leave := p.enterTransitionEffect()
 		defer leave()
-		return []ast.Node{p.parseBodyMember()}, nil
+		effect := p.parseBodyMember()
+		p.rejectTerminateEffect(effectTok, effect)
+		return []ast.Node{effect}, nil
 	}
 	if p.isBehavioralKeyword() {
 		leave := p.enterTransitionEffect()
 		defer leave()
-		return []ast.Node{p.parseActionMember()}, nil
+		effect := p.parseActionMember()
+		p.rejectTerminateEffect(effectTok, effect)
+		return []ast.Node{effect}, nil
 	}
 	msg := "expected an action after 'do': an action declaration (`do action alarm send Alert() to operator`), a behavioral statement or '{'"
 	p.error(p.peek().Span, msg)
 	en := &ast.ErrorNode{Message: msg}
 	en.NodeSpan = p.spanFrom(start)
 	return nil, en
+}
+
+// rejectTerminateEffect reports a transition effect that is a terminate action
+// usage: EffectBehaviorUsage is EmptyActionUsage | PerformedActionUsage
+// (SysML.xtext), and TerminateNode is not a PerformedActionUsage.
+func (p *Parser) rejectTerminateEffect(tok lexer.Token, effect ast.Node) {
+	if m, ok := effect.(*ast.Membership); ok {
+		effect = m.Member
+	}
+	switch n := effect.(type) {
+	case *ast.TerminateStatement:
+	case *ast.Usage:
+		if !n.IsTerminate {
+			return
+		}
+	default:
+		return
+	}
+	p.error(tok.Span, "a transition's effect cannot be a terminate action: write it in the effect's body (`do action { terminate; }`)")
 }
 
 // parseSendStatement parses: send [<message>] [to <receiver> | via <port>]

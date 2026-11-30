@@ -140,6 +140,12 @@ func TestNegative(t *testing.T) {
 		// A terminate statement ends with `;` and names at most one target.
 		{"terminate_unterminated", "action def A { action a { terminate assign n := 1; } }"},
 		{"terminate_target_incomplete", "action def A { action a { terminate a::; } }"},
+		// A transition's effect is no terminate action usage: SysML.xtext
+		// EffectBehaviorUsage is EmptyActionUsage | PerformedActionUsage, and
+		// TerminateNode is not a PerformedActionUsage. The pilot refuses each.
+		{"transition_effect_terminate", "state def S { state a; state b; transition first a do terminate then b; }"},
+		{"transition_effect_terminate_target", "state def S { state a; state b; transition first a do terminate a then b; }"},
+		{"transition_effect_terminate_usage", "state def S { state a; state b; transition first a do action stop terminate a then b; }"},
 		{"calc_if_no_body", "calc def C { if i < 2 }"},
 		{"constraint_incomplete", "constraint c { assert }"},
 		// A parameterised constraint body asserts conditions like any other, so a
