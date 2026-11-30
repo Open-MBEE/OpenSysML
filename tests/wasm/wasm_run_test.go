@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -568,7 +569,7 @@ func TestWasmRuns(t *testing.T) {
 			bins := make(map[string]string, len(commands))
 			if !t.Run("links the commands", func(t *testing.T) {
 				for _, name := range commands {
-					bins[name] = link(t, target, name, "", "")
+					bins[name] = linkCommand(t, target, name)
 				}
 			}) {
 				return
@@ -775,8 +776,24 @@ func TestWasmRuns(t *testing.T) {
 					s := r.start(t, bins["sysml-lsp"], "-stdio")
 					s.writeFrame(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":1,"rootUri":"file:///","capabilities":{}}}`)
 					answer := s.readFrame()
-					if !strings.Contains(answer, "capabilities") {
-						t.Errorf("initialize answered %s, want capabilities", answer)
+					// The result carries union and optional fields, so this proves
+					// the encoder a WebAssembly build uses writes valid protocol JSON.
+					var response struct {
+						Result struct {
+							Capabilities map[string]json.RawMessage `json:"capabilities"`
+							ServerInfo   map[string]json.RawMessage `json:"serverInfo"`
+						} `json:"result"`
+					}
+					if err := json.Unmarshal([]byte(answer), &response); err != nil {
+						t.Fatalf("initialize answered %s: %v", answer, err)
+					}
+					for _, field := range []string{"textDocumentSync", "completionProvider", "hoverProvider", "documentSymbolProvider"} {
+						if _, ok := response.Result.Capabilities[field]; !ok {
+							t.Errorf("initialize answer %s is missing capability %q", answer, field)
+						}
+					}
+					if _, ok := response.Result.ServerInfo["name"]; !ok {
+						t.Errorf("initialize answer %s is missing serverInfo.name", answer)
 					}
 					s.writeFrame(`{"jsonrpc":"2.0","id":2,"method":"shutdown"}`)
 					s.readFrame()

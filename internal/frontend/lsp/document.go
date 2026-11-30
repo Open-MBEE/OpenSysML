@@ -1,7 +1,6 @@
 package lsp
 
 import (
-	"github.com/Open-MBEE/OpenSysML/internal/doc/docpdf"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modeldoc"
@@ -65,7 +64,7 @@ func (s *Server) RenderDocument(params *RenderDocumentParams) (*RenderDocumentRe
 		return nil, err
 	}
 	opts := docrender.MarkdownOptions{
-		DiagramForm: view.Form(params.DiagramForm), Show: shown, Drawer: docpdf.Graphviz{}, LinkTemplate: params.LinkTemplate,
+		DiagramForm: view.Form(params.DiagramForm), Show: shown, Drawer: documentDrawer(), LinkTemplate: params.LinkTemplate,
 	}
 	markdown, err := modeldoc.RenderDocumentMarkdown(s.ws, params.Name, opts)
 	if err != nil {
