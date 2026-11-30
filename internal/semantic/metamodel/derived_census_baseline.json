@@ -53,8 +53,8 @@
         "name": "testdata",
         "dir": "tests/testdata",
         "origin": "ours",
-        "files": 42,
-        "digest": "sha256:65bf445bc3afa269f61316d16e301a7b5d5f8f143628693b6fa4d71190faa724"
+        "files": 43,
+        "digest": "sha256:f7a4882db582d1a2858786b5caff531116bc233b3aa5f9ddc799ed3db6a7e5b6"
       },
       {
         "name": "examples",
@@ -159,11 +159,11 @@
     {
       "name": "testdata",
       "dir": "tests/testdata",
-      "files": 42,
+      "files": 43,
       "rejected": 0,
-      "elements": 2566,
-      "implied": 1432,
-      "pilotElements": 2863,
+      "elements": 2642,
+      "implied": 1476,
+      "pilotElements": 2944,
       "pilotImplied": 0,
       "pilotDuplicates": 169,
       "pilotFailed": 0
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:daa1752111439be421daada9a3b23aa5c25a68d1330ac37f7edbde2baecea11e"
+  "pilotRecords": "sha256:9bc5cdee459bd8d401ee69806fa9d10d8819419896c5bf429511a5b49629f68b"
 }
