@@ -184,11 +184,47 @@ The user has allowed the project's build to be run."
                            :connection-type 'pipe
                            :command (eglot--cmd (list (expand-file-name "sysml-lsp" chosen)
                                                       "-strict"))))
-            (cl-letf (((symbol-function 'jsonrpc--process) (lambda (_) process)))
+            ;; That installation is on the other host alone, as far as Emacs sees.
+            (cl-letf* (((symbol-function 'jsonrpc--process) (lambda (_) process))
+                       (executable-p (symbol-function 'file-executable-p))
+                       ((symbol-function 'file-executable-p)
+                        (lambda (file)
+                          (and (or (file-remote-p file)
+                                   (not (string-prefix-p chosen file)))
+                               (funcall executable-p file)))))
               (should (equal (sysml-eglot--find-tool 'server (list root))
                              (concat host (expand-file-name "sysml" chosen))))))
         (when process (delete-process process))
         (delete-directory chosen t)))))
+
+(ert-deftest sysml-eglot-names-a-remote-home-directory-entered-at-the-prompt ()
+  ;; Eglot quotes the command for the shell of the other host, which then
+  ;; does not expand `~': the program is named in full before it is started.
+  (sysml-test--with-remote-host root _path
+    (let* ((host (file-remote-p root))
+           (home (file-local-name (expand-file-name (concat host "~/"))))
+           (project (cons 'transient root))
+           started)
+      (should (file-name-absolute-p home))
+      (should-not (string-prefix-p "~" home))
+      (cl-letf (((symbol-function 'eglot--connect)
+                 (lambda (_modes _project _class contact &rest _)
+                   (setq started contact))))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~/tools/sysml-lsp" "-strict") '("sysml"))
+        (should (equal started (list (concat home "tools/sysml-lsp") "-strict")))
+        ;; One of this machine, and a program not of the home directory, are left.
+        (eglot '(sysml-mode) (cons 'transient temporary-file-directory)
+               'eglot-lsp-server '("~/tools/sysml-lsp") '("sysml"))
+        (should (equal started '("~/tools/sysml-lsp")))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("/tools/sysml-lsp") '("sysml"))
+        (should (equal started '("/tools/sysml-lsp")))
+        (eglot '(sysml-mode) project 'eglot-lsp-server '("far" 7000) '("sysml"))
+        (should (equal started '("far" 7000)))
+        ;; A server of another mode is not this package's to name.
+        (eglot '(python-mode) project 'eglot-lsp-server '("~/bin/pylsp") '("python"))
+        (should (equal started '("~/bin/pylsp")))))))
 
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe

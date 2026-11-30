@@ -156,7 +156,8 @@ for a server reached over a socket."
     (if (file-remote-p default-directory)
         (when-let* ((program (sysml-eglot--remote-program process)))
           (if (file-name-directory program)
-              (let ((file (expand-file-name program)))
+              ;; Expanded alone, an absolute name is one of this machine.
+              (let ((file (expand-file-name (sysml--on-host program t))))
                 (and (file-executable-p file) (file-local-name file)))
             (sysml--executable-find program t)))
       (when-let* ((command (process-command process))
@@ -274,6 +275,26 @@ another server."
 
 (add-to-list 'eglot-server-programs
              '((sysml-mode kerml-mode) . sysml-eglot--server-command))
+
+(defun sysml-eglot--name-remote-program-in-full (args)
+  "Return ARGS, the arguments of `eglot', with a remote home directory named.
+A program entered at its prompt as a file of the home directory, for a
+model on another host, is named in full as that host names it: Eglot
+quotes the command for the shell there, which then leaves `~' as it is."
+  (pcase-let ((`(,modes ,project ,class ,contact . ,rest) args))
+    (if-let* (((seq-intersection (ensure-list modes) '(sysml-mode kerml-mode)))
+              ((consp contact))
+              (program (car contact))
+              ((stringp program))
+              ((string-prefix-p "~" program))
+              (host (file-remote-p (project-root project))))
+        `(,modes ,project ,class
+                 ,(cons (file-local-name (expand-file-name (concat host program)))
+                        (cdr contact))
+                 ,@rest)
+      args)))
+
+(advice-add 'eglot :filter-args #'sysml-eglot--name-remote-program-in-full)
 
 (provide 'sysml-eglot)
 
