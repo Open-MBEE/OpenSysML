@@ -1482,7 +1482,7 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	// Serializing the graph materializes the objects under the root, so it is
 	// part of the creation: past the held-objects bound, none of them stays.
 	var graph protoconv.InstanceGraph
-	inst, err := runtimeCtx.InstantiateRead(sym, func(inst *runtime.Instance) error {
+	inst, err := runtimeCtx.InstantiateWhole(sym, func(inst *runtime.Instance) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
