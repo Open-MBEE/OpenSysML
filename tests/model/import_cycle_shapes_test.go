@@ -164,6 +164,21 @@ var importCycleShapes = []importCycleShape{
 			"public import N0::*[@N0::M0]; -> N0::M0",
 		},
 	},
+	{
+		// A hides the E that X, Y and, through B, Z bring it (7.2.5.4), so A brings B no E and B reads Z::E.
+		name: "what one cycle member hides decides what the next brings",
+		packages: []string{
+			"package X { part def E; }",
+			"package Y { part def E; }",
+			"package Z { part def E; part def F; }",
+			"package A { public import B::*; public import X::*; public import Y::*; }",
+			"package B { public import A::*; public import Z::*; }",
+			"package UA { private import A::*; part a : E; part f : F; }",
+			"package UB { private import B::*; part b : E; part g : F; }",
+		},
+		anyOrder:   true,
+		unresolved: []string{"part a : E; -> E"},
+	},
 }
 
 // unresolvedIn analyses the packages as one document and lists its unresolved references.

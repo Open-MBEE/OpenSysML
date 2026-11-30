@@ -94,11 +94,14 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 	if scope == nil || r.idx == nil {
 		return noImportCollisions
 	}
-	if r.colliding[scope] {
+	c, done := r.collisions[scope]
+	switch {
+	case r.cycle != nil && !done:
+		return r.cycle.assume(r, scope)
+	case r.cycle == nil && r.colliding[scope]:
 		r.collisionCut = true
 		return noImportCollisions
-	}
-	if c, done := r.collisions[scope]; done {
+	case done:
 		return c
 	}
 	if r.collisionsSettled() {
@@ -108,16 +111,11 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 		return p.c
 	}
 	imports := r.scopeImports(scope)
-	if len(imports) == 0 || r.idx.DocumentLibraryTier(symbols.DocNameOf(scope)).Library() {
+	if !r.collides(scope, imports) {
 		return noImportCollisions
 	}
-	if r.shared != nil {
-		if e, ok := r.shared.get(scope); ok {
-			e.reads.replay(r)
-			journalNew(r, r.collisions, scope, imports[0])
-			r.collisions[scope] = e.c
-			return e.c
-		}
+	if r.adoptShared(scope, imports) {
+		return r.collisions[scope]
 	}
 	var pending []*ast.Import
 	for _, imp := range imports {
@@ -125,34 +123,180 @@ func (r *Resolver) importedCollisions(scope *symbols.Scope) *importCollisions {
 			pending = append(pending, imp)
 		}
 	}
-	r.colliding[scope] = true
 	cut := r.collisionCut
 	r.collisionCut = false
-	var c *importCollisions
-	var complete bool
-	// The collisions are the namespace's own, whatever route asks for them.
-	reads := r.capturing(func() {
+	c, complete, reads := r.computeCollisions(scope, imports)
+	met := r.collisionCut
+	r.collisionCut = cut || met
+	switch {
+	case complete && !met:
+		r.keepCollisions(scope, imports, c, reads)
+	case complete && len(r.colliding) == 0:
+		// The outermost computation of a cycle of imports settles all of it together.
+		if settled, ok := r.settleCycle(scope); ok {
+			r.collisionCut = cut
+			return settled
+		}
+		r.keepProvisional(scope, c, pending)
+	default:
+		r.keepProvisional(scope, c, pending)
+	}
+	return c
+}
+
+// collides reports whether scope, importing imports, can hold imported collisions.
+func (r *Resolver) collides(scope *symbols.Scope, imports []*ast.Import) bool {
+	return len(imports) != 0 && !r.idx.DocumentLibraryTier(symbols.DocNameOf(scope)).Library()
+}
+
+// adoptShared takes scope's collisions from the batch's shared memo, where it has them.
+func (r *Resolver) adoptShared(scope *symbols.Scope, imports []*ast.Import) bool {
+	if r.shared == nil {
+		return false
+	}
+	e, ok := r.shared.get(scope)
+	if !ok {
+		return false
+	}
+	e.reads.replay(r)
+	journalNew(r, r.collisions, scope, imports[0])
+	r.collisions[scope] = e.c
+	return true
+}
+
+// computeCollisions collects scope's collisions as its own, whatever route asks for them.
+func (r *Resolver) computeCollisions(scope *symbols.Scope, imports []*ast.Import) (c *importCollisions, complete bool, reads *readCapture) {
+	r.colliding[scope] = true
+	reads = r.capturing(func() {
 		r.freshImportRoute(func() { c, complete = r.collectImported(scope, imports) })
 	})
 	delete(r.colliding, scope)
-	// A cut met while this computation was the outermost is a cycle back to
-	// scope, which excluding it settles; a cut within another's is not.
-	complete = complete && (!r.collisionCut || len(r.colliding) == 0)
-	r.collisionCut = cut || r.collisionCut
-	switch {
-	case complete:
-		journalNew(r, r.collisions, scope, imports[0])
-		r.collisions[scope] = c
-		if r.shared != nil {
-			r.shared.put(scope, c, reads)
-		}
-	case !r.collisionsSettled():
-		if r.provisional == nil {
-			r.provisional = map[*symbols.Scope]provisionalCollisions{}
-		}
-		r.provisional[scope] = provisionalCollisions{c: c, pending: pending}
+	return c, complete, reads
+}
+
+// keepCollisions memoizes scope's settled collisions.
+func (r *Resolver) keepCollisions(scope *symbols.Scope, imports []*ast.Import, c *importCollisions, reads *readCapture) {
+	journalNew(r, r.collisions, scope, imports[0])
+	r.collisions[scope] = c
+	if r.shared != nil {
+		r.shared.put(scope, c, reads)
 	}
-	return c
+}
+
+// keepProvisional holds scope's unsettled collisions until every computation ends.
+func (r *Resolver) keepProvisional(scope *symbols.Scope, c *importCollisions, pending []*ast.Import) {
+	if r.collisionsSettled() {
+		return
+	}
+	if r.provisional == nil {
+		r.provisional = map[*symbols.Scope]provisionalCollisions{}
+	}
+	r.provisional[scope] = provisionalCollisions{c: c, pending: pending}
+}
+
+// cycleRounds bounds the rounds a cycle of imports is given to agree on what it hides.
+const cycleRounds = 16
+
+// importCycle settles the namespaces of a cycle of imports together: each round computes
+// every one from what the round before had the others hide, until a round changes nothing.
+type importCycle struct {
+	// assumed is what each namespace hid the round before, nothing in the first;
+	// members lists the namespaces the rounds have asked for, in the order asked.
+	assumed map[*symbols.Scope]*importCollisions
+	members []*symbols.Scope
+	asked   map[*symbols.Scope]bool
+}
+
+// assume answers a read made within a round with what scope hid the round before.
+func (c *importCycle) assume(r *Resolver, scope *symbols.Scope) *importCollisions {
+	if !c.asked[scope] {
+		if !r.collides(scope, r.scopeImports(scope)) {
+			return noImportCollisions
+		}
+		c.asked[scope] = true
+		c.members = append(c.members, scope)
+	}
+	r.collisionCut = true
+	if held, ok := c.assumed[scope]; ok {
+		return held
+	}
+	return noImportCollisions
+}
+
+// settleCycle computes and memoizes the collisions of scope and of every namespace
+// its imports read in a cycle; ok is false where one of them cannot be settled yet.
+func (r *Resolver) settleCycle(scope *symbols.Scope) (settled *importCollisions, ok bool) {
+	cut := r.collisionCut
+	cycle := &importCycle{
+		assumed: map[*symbols.Scope]*importCollisions{},
+		members: []*symbols.Scope{scope},
+		asked:   map[*symbols.Scope]bool{scope: true},
+	}
+	r.cycle = cycle
+	defer func() {
+		r.cycle = nil
+		r.collisionCut = cut
+	}()
+	var reads map[*symbols.Scope]*readCapture
+	for round := 0; ; round++ {
+		next := map[*symbols.Scope]*importCollisions{}
+		reads = map[*symbols.Scope]*readCapture{}
+		for i := 0; i < len(cycle.members); i++ { // a round may ask for more
+			member := cycle.members[i]
+			if adopted, done := r.collisions[member]; done {
+				next[member] = adopted
+				continue
+			}
+			imports := r.scopeImports(member)
+			if r.adoptShared(member, imports) {
+				next[member] = r.collisions[member]
+				continue
+			}
+			c, complete, read := r.computeCollisions(member, imports)
+			if !complete {
+				return nil, false
+			}
+			next[member], reads[member] = c, read
+		}
+		agreed := len(next) == len(cycle.assumed)
+		for member, c := range next {
+			agreed = agreed && sameCollisions(cycle.assumed[member], c)
+		}
+		cycle.assumed = next
+		if agreed || round == cycleRounds {
+			break
+		}
+	}
+	for _, member := range cycle.members {
+		if read, computed := reads[member]; computed {
+			r.keepCollisions(member, r.scopeImports(member), cycle.assumed[member], read)
+		}
+	}
+	return cycle.assumed[scope], true
+}
+
+// sameCollisions reports whether a and b bring and hide the same memberships.
+func sameCollisions(a, b *importCollisions) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if a == b {
+		return true
+	}
+	if !slices.Equal(a.names, b.names) || len(a.hidden) != len(b.hidden) || len(a.collided) != len(b.collided) {
+		return false
+	}
+	for bound := range a.hidden {
+		if !b.hidden[bound] {
+			return false
+		}
+	}
+	for _, name := range a.names {
+		if !slices.Equal(a.byName[name], b.byName[name]) || !slices.Equal(a.collided[name], b.collided[name]) {
+			return false
+		}
+	}
+	return true
 }
 
 // provisionalCollisions are a namespace's collisions as computed while its imports in

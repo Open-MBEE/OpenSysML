@@ -233,6 +233,8 @@ type Resolver struct {
 	// colliding marks the namespaces whose collisions are being computed.
 	collisions map[*symbols.Scope]*importCollisions
 	colliding  map[*symbols.Scope]bool
+	// cycle is the cycle of imports being settled, nil outside one: see (*Resolver).settleCycle.
+	cycle *importCycle
 	// shared is the collisions memo the batch this resolver analyzes for
 	// shares, nil outside one; captures are the read captures open for the
 	// computations it may settle into shared (see SharedCollisions).
