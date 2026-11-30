@@ -687,6 +687,10 @@ func (p *Parser) exprEndsAt(start, end int) bool {
 	if start == end {
 		return false
 	}
+	// `doc /* … */` is the body's documentation; read as an expression, `doc` would be a name.
+	if first := p.peekN(start); first.Kind == lexer.Keyword && (first.KeywordID == "doc" || first.KeywordID == "comment") {
+		return false
+	}
 	cp := p.checkpoint()
 	defer p.release()
 	defer p.restore(cp)

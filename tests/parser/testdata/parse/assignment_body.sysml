@@ -35,5 +35,9 @@ package AssignmentBodies {
 		assign tank.level := pick { in i : ScalarValues::Integer; i } {
 			doc /* The assignment's own body. */
 		}
+		// A body that ends in documentation or a member yields no result, so it is the assignment's.
+		assign tank.level := tank.level { in item sample; doc /* The assignment's own body. */ }
+		assign tank.level := tank.level { in item sample; action log { action write; } }
+		assign tank.level := pick { in i : ScalarValues::Integer; pick { in j : ScalarValues::Integer; j } };
 	}
 }

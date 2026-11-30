@@ -18,3 +18,13 @@ func TestNestedAssignmentBodiesParseOnce(t *testing.T) {
 		t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
 	}
 }
+
+// A body ending in documentation is the assignment's own: `doc` is not the result of a body the
+// value's last name is invoked with.
+func TestAssignmentBodyEndingInDocumentation(t *testing.T) {
+	p := newParser("package R { action def A { attribute x; attribute y; assign y := x { in p; doc /* note */ } } }")
+	p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
+	}
+}
