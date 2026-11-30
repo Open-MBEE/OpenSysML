@@ -567,6 +567,19 @@ func TestControlNodeOwningType(t *testing.T) {
 			"merge m is declared in constraint c, which is not an action"})
 }
 
+// An assignment is an action usage, so its body owns the control nodes written in it, bare or
+// written on an action usage, and their successions are counted there.
+func TestControlNodeInAssignmentBody(t *testing.T) {
+	wantControlNodeErrors(t, `package P {
+	action def A {
+		attribute x : ScalarValues::Integer;
+		assign x := 1 { fork f; merge m; decide d; join j; }
+		action named assign x := 2 { fork f; }
+		assign x := 3 { action a; action b; action c; fork f; first a then f; first b then f; first f then c; }
+	}
+}`, controlNodeWant{behavior.CodeForkIncomingSuccessions, 6, "fork f has 2 incoming successions"})
+}
+
 // A constraint stated through a nested body (`require constraint { … }`,
 // `assert constraint { … }`) owns the control nodes written in it just as a
 // constraint declared with a body does, and it is not an action either.

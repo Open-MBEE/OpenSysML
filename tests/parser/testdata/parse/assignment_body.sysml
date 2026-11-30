@@ -19,5 +19,15 @@ package AssignmentBodies {
 		// The value is an expression, a feature chain included; the body follows it.
 		assign tank.level := tank.level { }
 		assign tank.level := tank.level + 1 { }
+		// A name ending the value is not invoked with the body: the body's `in` is the assignment's parameter.
+		assign tank.level := tank.level {
+			in item sample;
+		}
+		assign tank.level := tank.level + tank.level {
+			in item sample;
+		}
+		action named assign tank.level := tank.level {
+			in item sample;
+		}
 	}
 }

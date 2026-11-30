@@ -13,3 +13,7 @@
   A member of an unnamed assignment's or send's body that holds a reference (`assign x := 1 { part q : P; }`,
   the transition-effect form included) is now written back from RDF: the body's members had no
   qualified name on the reading side, so the conversion was refused.
+  In an assignment's body, an `in` parameter after a value ending in a name
+  (`assign y := x { in item s; }`) is the assignment's parameter rather than a syntax error, a control
+  node is accepted as it is in any action's body, and a `send` in the body of an action written as
+  an assignment is a node of its own that keeps the id it declares.

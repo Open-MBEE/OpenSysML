@@ -50,3 +50,20 @@ func TestUnnamedStatementBodyMemberReferenceRoundTrips(t *testing.T) {
 		})
 	}
 }
+
+// A bare send in the body of an action written as an assignment is a node of its own, so the id it
+// declares names it in the graph and comes back from the graph alone.
+func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
+	const src = "package R {\n    part def P;\n    part def Sig;\n    action def A {\n" +
+		"        attribute number : ScalarValues::Integer;\n        in part tgt : P;\n" +
+		"        action setIt assign number := 1 {\n            send Sig() to tgt {\n" +
+		"                @IdentityMetadata::ElementId { id = \"send-id\"; }\n            }\n        }\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	if !strings.Contains(string(turtle), "sysml:elementId \"send-id\"") {
+		t.Errorf("the send's declared id is not its element id in the graph")
+	}
+	sourceTextFreeRoundTrip(t, src)
+}
