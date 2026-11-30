@@ -119,6 +119,9 @@ func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 		value := interchangeEmpty(property)
 		if implied, stated := apiJSONStatedBoolean(property, element); stated {
 			value = implied
+		} else if property.Range == rdf.XSD+"boolean" {
+			// A derived or graph-stated flag (isConjugated, isComposite) has no stated default.
+			value = property.HasDefault && property.Default == "true"
 		} else if property.Name == pDeclaredName || property.Name == "name" {
 			value = name
 		}

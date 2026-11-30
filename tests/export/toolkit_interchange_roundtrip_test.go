@@ -111,7 +111,7 @@ func TestToolkitKeptLibraryStubIsStatedInFull(t *testing.T) {
 		}
 		for key, want := range map[string]any{
 			"name": "Real", "declaredName": "Real", "isAbstract": false, "owner": nil,
-			"ownedRelationship": []any{}, "feature": []any{}, "shortName": nil,
+			"ownedRelationship": []any{}, "feature": []any{}, "shortName": nil, "isConjugated": false,
 		} {
 			if got, stated := element[key]; !stated || !reflect.DeepEqual(got, want) {
 				t.Errorf("%s = %v (stated %t), want %v", key, got, stated, want)
