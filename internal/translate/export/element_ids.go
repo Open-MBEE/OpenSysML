@@ -242,6 +242,9 @@ func (ids *ElementIDs) recordSendArguments(e *encoder, node ast.Node) {
 func (ids *ElementIDs) recordStatementOperands(e *encoder, node ast.Node, subject rdf.Term) {
 	if usage, ok := node.(*ast.Usage); ok {
 		node = naming.NodeStatement(usage)
+		if usage.Terminates != nil {
+			node = usage.Terminates
+		}
 	}
 	record := func(slot string, expression ast.Node) {
 		if expression != nil {

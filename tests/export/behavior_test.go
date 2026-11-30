@@ -99,38 +99,42 @@ func TestStateMachineMetaclasses(t *testing.T) {
 func TestBehavioralStatementsRoundTrip(t *testing.T) {
 	t.Parallel()
 	actions := map[string]string{
-		"initial node":        "first start;",
-		"guarded initial":     "first start if speed > 0 then brake;",
-		"final node":          "done;",
-		"fork":                "fork split;",
-		"join":                "join sync;",
-		"merge":               "merge gather;",
-		"decision":            "decide pick;",
-		"perform":             "perform brake;",
-		"action node":         "action Brake;",
-		"assignment":          "assign log := speed;",
-		"assigned expression": "assign log := speed + 1;",
-		"send to":             "send Command() to antenna;",
-		"send via":            "send Command() via antenna;",
-		"accept":              "accept when speed > 0;",
-		"action accept":       "action watch accept when speed > 0;",
-		"terminate":           "terminate;",
-		"terminate a node":    "terminate brake;",
-		"terminate usage":     "action stop terminate;",
-		"then terminate":      "then terminate;",
-		"then terminate node": "then action stop terminate;",
-		"body terminate":      "action stop {\n            terminate stop;\n        }",
-		"succession":          "succession first brake then finish;",
-		"first then":          "first brake then finish;",
-		"first then body":     "first brake then finish {\n            attribute delay;\n        }",
-		"edge succession":     "done;\n        succession first brake then finish;",
-		"while loop":          "while speed > 0 {\n            perform brake;\n        }",
-		"loop":                "loop {\n            perform brake;\n        }",
-		"loop until":          "loop {\n            perform brake;\n        } until speed > 0;",
-		"for loop":            "for idx in 1..10 {\n            perform brake;\n        }",
-		"if":                  "if speed > 0 {\n            perform brake;\n        }",
-		"if else":             "if speed > 0 {\n            perform brake;\n        } else {\n            perform brake;\n        }",
-		"else if":             "if speed > 0 {\n            perform brake;\n        } else if speed > 1 {\n            perform brake;\n        }",
+		"initial node":                    "first start;",
+		"guarded initial":                 "first start if speed > 0 then brake;",
+		"final node":                      "done;",
+		"fork":                            "fork split;",
+		"join":                            "join sync;",
+		"merge":                           "merge gather;",
+		"decision":                        "decide pick;",
+		"perform":                         "perform brake;",
+		"action node":                     "action Brake;",
+		"assignment":                      "assign log := speed;",
+		"assigned expression":             "assign log := speed + 1;",
+		"send to":                         "send Command() to antenna;",
+		"send via":                        "send Command() via antenna;",
+		"accept":                          "accept when speed > 0;",
+		"action accept":                   "action watch accept when speed > 0;",
+		"terminate":                       "terminate;",
+		"terminate a node":                "terminate brake;",
+		"terminate usage":                 "action stop terminate;",
+		"terminate usage of a node":       "action stop[1] terminate brake;",
+		"typed terminate usage of a node": "action stop[1] : Brake terminate brake;",
+		"then terminate usage of a node":  "then action stop terminate brake;",
+		"terminate usage with a body":     "action stop terminate brake {\n            doc /* why */\n        }",
+		"then terminate":                  "then terminate;",
+		"then terminate node":             "then action stop terminate;",
+		"body terminate":                  "action stop {\n            terminate stop;\n        }",
+		"succession":                      "succession first brake then finish;",
+		"first then":                      "first brake then finish;",
+		"first then body":                 "first brake then finish {\n            attribute delay;\n        }",
+		"edge succession":                 "done;\n        succession first brake then finish;",
+		"while loop":                      "while speed > 0 {\n            perform brake;\n        }",
+		"loop":                            "loop {\n            perform brake;\n        }",
+		"loop until":                      "loop {\n            perform brake;\n        } until speed > 0;",
+		"for loop":                        "for idx in 1..10 {\n            perform brake;\n        }",
+		"if":                              "if speed > 0 {\n            perform brake;\n        }",
+		"if else":                         "if speed > 0 {\n            perform brake;\n        } else {\n            perform brake;\n        }",
+		"else if":                         "if speed > 0 {\n            perform brake;\n        } else if speed > 1 {\n            perform brake;\n        }",
 	}
 	for name, statement := range actions {
 		t.Run(name, func(t *testing.T) {
@@ -339,6 +343,37 @@ func TestThenAfterFirstSequencesFromTheMemberTheStartNames(t *testing.T) {
 	}
 	if string(back) != src {
 		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}
+
+// A declared terminate action usage states the occurrence it terminates as the statement does,
+// so it keeps `brake` from the graph alone, wherever its multiplicity and typing stand.
+func TestTerminateUsageKeepsItsTargetFromTheMappingAlone(t *testing.T) {
+	src := "package P {\n    action def T;\n    action def Drive {\n        action brake;\n" +
+		"        action stop[1] terminate brake;\n        action cease[1] : T terminate brake;\n" +
+		"        action quit : T terminate brake;\n" +
+		"        first start;\n        then action halt terminate brake;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	if n := strings.Count(string(turtle), "sysx:expression expr:"); n != 4 {
+		t.Errorf("want each terminate usage to state its target as sysx:expression, found %d:\n%s", n, turtle)
+	}
+	stripped := withoutSourceText(t, turtle)
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v\n%s", err, turtle)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle again: %v", err)
+	}
+	if string(withoutSourceText(t, again)) != string(stripped) {
+		t.Errorf("the graph of the notation read back differs from the first")
 	}
 }
 
