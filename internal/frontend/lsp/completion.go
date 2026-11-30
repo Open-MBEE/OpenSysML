@@ -399,6 +399,13 @@ func quoteOpenBefore(content []byte, i int) (open int, closed bool) {
 			if at+1 < i && content[at+1] == '/' {
 				return i, false
 			}
+			if at+1 < i && content[at+1] == '*' {
+				end := bytes.Index(content[at+2:i], []byte("*/"))
+				if end < 0 {
+					return i, false
+				}
+				at += 2 + end + 1
+			}
 		}
 	}
 	return i, false

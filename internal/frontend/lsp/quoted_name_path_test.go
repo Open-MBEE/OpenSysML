@@ -77,3 +77,16 @@ package Use {
 		}
 	}
 }
+
+// An apostrophe in a block comment before the path on its line opens no quoted name.
+func TestCompletionReadsPastAnApostropheInABlockComment(t *testing.T) {
+	const src = `package P { part def Inner; }
+package Use {
+	part c : /* owner's type */ P::
+}
+`
+	items := completionAt(t, src, "/* owner's type */ P::")
+	if _, ok := items["Inner"]; !ok {
+		t.Errorf("completion after the comment misses Inner; got %v", labelsOf(items))
+	}
+}
