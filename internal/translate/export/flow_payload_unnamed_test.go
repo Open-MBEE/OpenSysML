@@ -98,3 +98,36 @@ func TestUnflaggedFlowPayloadKeepsItsSourceText(t *testing.T) {
 		t.Errorf("notation differs from the source text the graph keeps:\n%s", notation)
 	}
 }
+
+// A flag stated for a payload whose name is declared, the empty name included, adds nothing to
+// the name: the graph keeps its source text.
+func TestFlagOnANamedFlowPayloadKeepsItsSourceText(t *testing.T) {
+	const src = `package M {
+    item def Fuel;
+    part def P {
+        action a { out o : Fuel; }
+        action b { in i : Fuel; }
+        flow empty of '' :>> payload : Fuel from a.o to b.i;
+        flow named of p :>> payload : Fuel from a.o to b.i;
+    }
+}
+`
+	graph := normativeGraph(t, src)
+	flagged := 0
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value == rdf.SysML+pDeclaredName && graph.Type(triple.Subject) == rdf.SysML+mPayloadFeature {
+			graph.Add(triple.Subject, rdf.OpenSysMLTerm(xDeclaredPayload), rdf.Bool(true))
+			flagged++
+		}
+	}
+	if flagged != 2 {
+		t.Fatalf("flagged %d payloads, want the two the fixture names", flagged)
+	}
+	notation, err := ToSysML(graph)
+	if err != nil {
+		t.Fatalf("ToSysML: %v", err)
+	}
+	if string(notation) != src {
+		t.Errorf("notation differs from the source text the graph keeps:\n%s", notation)
+	}
+}

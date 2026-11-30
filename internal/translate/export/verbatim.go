@@ -347,7 +347,7 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 	}
 	out = append(out, disagreeingAddresses(graph, check)...)
 	for _, t := range graph.Triples() {
-		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) {
+		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) && !payloadFlagRedundant(graph, t) {
 			out = append(out, t)
 		}
 	}
@@ -666,4 +666,15 @@ func (h *holderIndex) pointingAt(g *rdf.Graph, iri string) string {
 		}
 	}
 	return h.first[iri]
+}
+
+// payloadFlagRedundant reports whether t flags as declared a payload the graph also names, which
+// its name already declares: the re-encoding states no flag for it, and its source text still stands.
+func payloadFlagRedundant(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+		return false
+	}
+	_, named := graph.Object(t.Subject, rdf.SysML+pDeclaredName)
+	_, short := graph.Object(t.Subject, rdf.SysML+pDeclaredShortName)
+	return named || short
 }
