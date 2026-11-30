@@ -45,6 +45,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
+	if stating := m.statingRendering(op, sem, target); stating != nil {
+		target.view, op.View = stating, op.Rendering
+	}
 	in, err := m.layoutDocument(i, op, target)
 	if err != nil {
 		return nil, err
@@ -75,6 +78,25 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		splices = in.updateAnnotation(site, bindings, features)
 	}
 	return m.addressed(splices, i, op, in), nil
+}
+
+// statingRendering is the view an inline operation was moved in when its body already states
+// the annotation about the element: the view reads its own first, so the operation rewrites that one.
+func (m Model) statingRendering(op Operation, sem *semantics.Model, target layoutTarget) *symbols.Symbol {
+	if op.Rendering == "" || target.view != nil || target.site != nil || target.owner != nil {
+		return nil
+	}
+	rendering, err := m.viewNamed(0, op.Rendering, "", "")
+	if err != nil || rendering == nil {
+		return nil
+	}
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN == op.Annotation && site.General == nil && site.View != nil && site.View.Decl == rendering.Decl &&
+			!sem.MemberLayoutInherited(site, target.sym) {
+			return rendering
+		}
+	}
+	return nil
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose

@@ -123,3 +123,36 @@ func TestLayoutAboutAReexportedMemberIsTheElementsOwn(t *testing.T) {
 		t.Errorf("the edited model states %d Layouts, want the one rewritten to 10, 20:\n%s", n, res.Content)
 	}
 }
+
+const foldedInViewModel = `package T {
+	part def Tank { attribute level; }
+	part def Plant { part tank : Tank; part spare : Tank; }
+	part def Pump { part rotor { part blade; } }
+	view parts {
+		expose Plant; expose Tank; expose Pump;
+		@DiagramLayout::Layout about T::Pump::rotor { collapsed = true; }
+	}
+}
+`
+
+// An inline import of a node the view's own Layout folds rewrites that Layout, which the view
+// reads before an inline one, so the node is drawn where the file moved it.
+func TestDrawioInlineImportMovesANodeTheViewsLayoutFolds(t *testing.T) {
+	m, rendering, options := drawioModel(t, foldedInViewModel, "T::parts")
+	document, exported := drawioExport(t, rendering, options)
+	cell := cellNamed("T::Pump::rotor")(exported)
+	edited, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, shifted(t, 40, 30)(document, cell.ID))
+	res, err := ImportDrawio(imp, true, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("inline import: %v", err)
+	}
+	_, redrawn, reoptions := drawioModel(t, string(res.Content), "T::parts")
+	_, re := drawioExport(t, redrawn, reoptions)
+	was, again := edited.Cell(cell.ID), cellNamed("T::Pump::rotor")(re)
+	if again == nil || !drawioSameBox(was.Geometry, again.Geometry) {
+		t.Errorf("the file moved rotor to %+v, re-exported at %+v:\n%s", was.Geometry, again, res.Content)
+	}
+	if n := strings.Count(string(res.Content), "about T::Pump::rotor"); n != 1 || strings.Contains(string(res.Content), "part rotor {\n\t\t@DiagramLayout") {
+		t.Errorf("the edited model states %d Layouts about rotor in the view, want the one rewritten and none inline:\n%s", n, res.Content)
+	}
+}

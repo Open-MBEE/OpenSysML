@@ -27,6 +27,7 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 		if e.In != "" {
 			viewName = e.In
 		}
+		drawnIn := viewName
 		if inline && !inView[e.Layout] || e.FQN == "" {
 			viewName = ""
 		}
@@ -35,7 +36,7 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 		case view.DrawioEditLayout:
 			op = drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)
 			if viewName == "" {
-				op = op.MovedIn(imp.View)
+				op = op.MovedIn(drawnIn)
 			}
 		case view.DrawioEditRoute:
 			op = drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))
