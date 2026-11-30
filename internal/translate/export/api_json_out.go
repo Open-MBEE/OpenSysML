@@ -119,13 +119,44 @@ func apiJSONElementsWithOptions(graph *rdf.Graph, options APIJSONOptions) ([]api
 	return elements, nil
 }
 
+// libraryStubsOfOneType states each library stub of several rdf:types as the most specific of
+// them, the metaclass the notation reader takes it for; one with no such type is left as it is.
+func libraryStubsOfOneType(graph *rdf.Graph) *rdf.Graph {
+	specific := map[rdf.Term]string{}
+	for _, subject := range graph.SubjectsView() {
+		types := graph.ObjectsView(subject, rdf.RDFType)
+		if len(types) < 2 || !LibraryReference(graph, subject) {
+			continue
+		}
+		classes := make([]string, len(types))
+		for i, class := range types {
+			classes[i] = class.Value
+		}
+		if class, ok := ontology.MostSpecific(classes); ok {
+			specific[subject] = class
+		}
+	}
+	if len(specific) == 0 {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		class, stub := specific[triple.Subject]
+		if stub && triple.Predicate.Value == rdf.RDFType && triple.Object.Value != class {
+			continue
+		}
+		triples = append(triples, triple)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
 // apiJSONEachElement hands visit the element object of every subject in order;
 // the object is visit's to keep, and nothing here holds it afterwards.
 func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(apiJSONObject) error) error {
 	if options.Interchange {
 		options.InheritedMembers = true
 	}
-	wrapped, err := withRootNamespace(graph)
+	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
 		return err
 	}

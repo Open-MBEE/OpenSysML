@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
 // toolkitNotation decodes an element document, returning the notation, the warnings and the refusal.
@@ -90,5 +91,66 @@ func TestToolkitUnmatchedLibraryStubRefusesReadBack(t *testing.T) {
 				t.Errorf("read back: %v\nwant: %v", err, want)
 			}
 		})
+	}
+}
+
+// toolkitStubAlsoTyped reads library_identity with its foreign-id stub (a DataType) also typed class.
+func toolkitStubAlsoTyped(t *testing.T, class string) *rdf.Graph {
+	t.Helper()
+	graph, err := export.ReadAPIJSON(toolkitFixture(t, "library_identity.toolkit.full.json"))
+	if err != nil {
+		t.Fatalf("ReadAPIJSON: %v", err)
+	}
+	stub := rdf.IRI("urn:sysmlv2:element:11111111-2222-4333-8444-555555555555")
+	if graph.Type(stub) != rdf.SysML+"DataType" {
+		t.Fatalf("the stub's rdf:type is %q, want a DataType", graph.Type(stub))
+	}
+	graph.Add(stub, rdf.IRI(rdf.RDFType), rdf.IRI(rdf.SysML+class))
+	return graph
+}
+
+// A library stub typed by a metaclass and one it specializes is written as the more specific,
+// as the notation reader takes it, so the element document reads back as the direct read.
+func TestLibraryStubOfTwoTypesIsWrittenAsItsMostSpecific(t *testing.T) {
+	t.Parallel()
+	var wantWarnings []string
+	want, err := export.ToSysMLWarn(toolkitStubAlsoTyped(t, "Classifier"), func(message string) {
+		wantWarnings = append(wantWarnings, message)
+	})
+	if err != nil {
+		t.Fatalf("direct read: %v", err)
+	}
+	for _, form := range toolkitRewrittenForms {
+		t.Run(form.name, func(t *testing.T) {
+			t.Parallel()
+			document, err := export.WriteAPIJSONWithOptions(toolkitStubAlsoTyped(t, "Classifier"), form.options)
+			if err != nil {
+				t.Fatalf("WriteAPIJSONWithOptions: %v", err)
+			}
+			if !bytes.Contains(document, []byte(`"DataType"`)) {
+				t.Errorf("the element document does not type the stub a DataType")
+			}
+			got, warnings, err := toolkitNotation(t, document)
+			if err != nil {
+				t.Fatalf("read back: %v", err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Errorf("the notation read back differs from the direct read:\n--- want ---\n%s\n--- got ---\n%s", want, got)
+			}
+			if !slices.Equal(warnings, wantWarnings) {
+				t.Errorf("warnings = %q, want %q", warnings, wantWarnings)
+			}
+		})
+	}
+}
+
+// A library stub whose types are not one specialization chain names no single metaclass.
+func TestLibraryStubOfUnrelatedTypesIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, form := range toolkitRewrittenForms {
+		_, err := export.WriteAPIJSONWithOptions(toolkitStubAlsoTyped(t, "Package"), form.options)
+		if err == nil || !strings.Contains(err.Error(), "2 rdf:type statements") {
+			t.Errorf("%s: WriteAPIJSONWithOptions: %v, want the refusal of its two rdf:types", form.name, err)
+		}
 	}
 }

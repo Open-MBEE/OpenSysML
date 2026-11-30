@@ -366,6 +366,8 @@ element-form document names it by — keeps its stub without the option, in the 
 with `-interchange` alike, unless the document's names go to a library-reference table
 (`-library-references`, or the compact form's own): the stated `qualifiedName` is all a reader
 can resolve it by, or refuse it for.
+A stub stated with several `rdf:type`s is written with the most specific of them, as the notation
+reader takes it, and refused where none specializes all the others.
 
 An element of the array carries its owned structure. The seven derived lists that repeat a
 Namespace's or Type's inherited and imported members — `membership`, `member`,
