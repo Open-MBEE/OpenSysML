@@ -2,10 +2,12 @@ package libs
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"runtime/debug"
 	"sync"
 
@@ -15,13 +17,14 @@ import (
 
 //go:generate go run -C ../../../tools ./gen/snapshot
 
-// stdlibSnapshot is the snapshot of the bundled library this binary embeds:
-// the library parsed, indexed, expanded and frozen, so that a process starts
-// by decoding it instead of repeating that work. `make stdlib-snapshot` (`go
-// generate ./internal/workspace/libs`) derives stdlib.snapshot from the files
-// under stdlib/ and writes snapshot_embedded.go, whose init embeds it here;
-// both are gitignored. A tree without them — what `go install` compiles from
-// the module proxy — leaves it nil and loads the files instead.
+// stdlibSnapshot is the gzipped snapshot of the bundled library this binary
+// embeds: the library parsed, indexed, expanded and frozen, so that a process
+// starts by decoding it instead of repeating that work. `make stdlib-snapshot`
+// (`go generate ./internal/workspace/libs`) derives stdlib.snapshot from the
+// files under stdlib/, compresses it to stdlib.snapshot.gz and writes
+// snapshot_embedded.go, whose init embeds the compressed bytes here; all are
+// gitignored. A tree without them — what `go install` compiles from the module
+// proxy — leaves it nil and loads the files instead.
 var stdlibSnapshot []byte
 
 // snapshotMagic opens every snapshot, and snapshotFormatVersion changes
@@ -133,10 +136,34 @@ func snapshotIndexOf(src Source) (*symbols.Index, error) {
 }
 
 // snapshotIndexFrom decodes data as the snapshot of src's files; nil data is
-// a build that embedded none.
+// a build that embedded none, and a gzip stream is the form a binary embeds.
 func snapshotIndexFrom(data []byte, src Source) (*symbols.Index, error) {
 	if data == nil {
 		return nil, ErrNoSnapshot
 	}
-	return DecodeSnapshot(data, NewLoader(src, nil).setDigest())
+	plain, err := plainSnapshot(data)
+	if err != nil {
+		return nil, err
+	}
+	return DecodeSnapshot(plain, NewLoader(src, nil).setDigest())
+}
+
+// plainSnapshot returns data unchanged unless it is gzip, in which case it
+// returns the decompressed stream the embedded snapshot holds.
+func plainSnapshot(data []byte) ([]byte, error) {
+	if len(data) < 2 || data[0] != 0x1f || data[1] != 0x8b {
+		return data, nil
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("libs: decompress the library snapshot: %w", err)
+	}
+	plain, err := io.ReadAll(zr)
+	if closeErr := zr.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("libs: decompress the library snapshot: %w", err)
+	}
+	return plain, nil
 }

@@ -603,7 +603,8 @@ writes separate.
 
 The bundled standard library's frozen index is not built at start-up but decoded
 from `internal/workspace/libs/stdlib.snapshot`, a generated artifact embedded
-in the binary (`symbols.WriteSnapshot`/`ReadSnapshot` over `internal/syntax/pack` and
+in the binary as its gzipped form `stdlib.snapshot.gz`
+(`symbols.WriteSnapshot`/`ReadSnapshot` over `internal/syntax/pack` and
 `internal/syntax/ast/astcodec`). The OMG files under `internal/workspace/libs/stdlib/`
 remain the source of truth: a process falls back to parsing them whenever their
 digest or the snapshot's format version differs from what the snapshot records.
@@ -615,9 +616,9 @@ under `make test`. The `//go:embed` directive lives in `snapshot_embedded.go`, w
 generator writes beside the snapshot and is gitignored with it, so a tree without them —
 `go install github.com/Open-MBEE/OpenSysML/cmd/sysml@latest` from the module proxy, or a
 plain `go build` — compiles too (`stdlibSnapshot` stays nil); its binaries load the
-library files at start-up (about 50–70 ms instead of 8 ms) and say so at debug
-level only. A snapshot that fails to decode is warned about, since only a build
-defect produces one.
+library files at start-up (about 50–70 ms instead of 8 ms, plus a few milliseconds to
+inflate the snapshot when one is embedded) and say so at debug level only. A snapshot
+that fails to decode is warned about, since only a build defect produces one.
 
 ```bash
 make stdlib-snapshot          # go generate ./internal/workspace/libs; every build target runs it

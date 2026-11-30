@@ -1,2 +1,3 @@
 stdlib.snapshot
+stdlib.snapshot.gz
 snapshot_embedded.go

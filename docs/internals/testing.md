@@ -199,7 +199,7 @@ go test -v -run TestRuntimeRobustness -timeout 60s ./internal/exec/runtime
   builds everything through a `go build -overlay` embedding it, so the gzipped size budgets
   in `tests/wasm/*_test.go` bound the with-snapshot artifact every Makefile build target and
   `make build-release-wasm` produce, whether or not the tree holds
-  `internal/workspace/libs/stdlib.snapshot` (a build without it is about 1.6 MB smaller gzipped)
+  `internal/workspace/libs/stdlib.snapshot.gz` (a build without it is about 1.2 MB smaller gzipped)
 
 **Run all tests:**
 ```bash
