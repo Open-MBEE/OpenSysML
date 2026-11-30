@@ -1667,30 +1667,57 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 
 // derivesFeaturingType reports a featuring type the feature has without stating it (KerML
 // 8.3.3.3.4): its owning type, one its owner or its first chaining feature is featured by, or
-// the default of a connector, which every feature it relates is owned or featured by.
+// the one default of a connector.
 func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 	graph := d.graph
 	if d.ownedBy(subject, object) {
 		return true
 	}
 	featuredBy := func(feature rdf.Term) bool {
-		return slices.Contains(graph.Objects(feature, rdf.SysML+"featuringType"), object)
+		return d.featured[feature.Value][object.Value] ||
+			slices.Contains(graph.Objects(feature, rdf.SysML+"featuringType"), object)
 	}
 	sources := d.ownersOf(subject)
 	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
 		sources = append(sources, links[0])
 	}
-	if slices.ContainsFunc(sources, featuredBy) {
-		return true
-	}
-	// A connector has its ends' shared type only by default: no type owns it, no clause features it.
-	if len(d.featured[subject.Value]) != 0 || len(d.owningTypesOf(subject)) != 0 {
+	return slices.ContainsFunc(sources, featuredBy) || d.connectorDefault(subject, object)
+}
+
+// connectorDefault reports the one featuring type a connector has by default: no type owns it,
+// no clause features it, it states no other, and it is the one type its ends share.
+func (d *defaultDropper) connectorDefault(subject, object rdf.Term) bool {
+	if len(d.featured[subject.Value]) != 0 || len(d.owningTypesOf(subject)) != 0 ||
+		len(d.graph.Objects(subject, rdf.SysML+"featuringType")) != 1 {
 		return false
 	}
-	related := graph.Objects(subject, rdf.SysML+pRelatedFeature)
-	return len(related) > 0 && !slices.ContainsFunc(related, func(feature rdf.Term) bool {
-		return !d.ownedBy(feature, object) && !featuredBy(feature)
-	})
+	related := d.graph.Objects(subject, rdf.SysML+pRelatedFeature)
+	if len(related) == 0 {
+		return false
+	}
+	shared := d.typesFeaturing(related[0])
+	for _, feature := range related[1:] {
+		of := d.typesFeaturing(feature)
+		for t := range shared {
+			if !of[t] {
+				delete(shared, t)
+			}
+		}
+	}
+	return len(shared) == 1 && shared[object.Value]
+}
+
+// typesFeaturing is every type a feature is featured by: its owning type, the ones it states
+// and the ones its TypeFeaturings declare.
+func (d *defaultDropper) typesFeaturing(feature rdf.Term) map[string]bool {
+	types := map[string]bool{}
+	for _, t := range append(d.owningTypesOf(feature), d.graph.Objects(feature, rdf.SysML+"featuringType")...) {
+		types[t.Value] = true
+	}
+	for t := range d.featured[feature.Value] {
+		types[t] = true
+	}
+	return types
 }
 
 // ownersOf is what owns a feature: its stated owner and the owner of its owning membership.

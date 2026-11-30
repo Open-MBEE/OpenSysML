@@ -1,6 +1,7 @@
 package export
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -265,5 +266,74 @@ func TestExternalMemberFeatureHasNoOwningTypeToDeriveAFeaturingTypeFrom(t *testi
 	}
 	if got := objects(normative, elmt("f").Value, "featuringType"); len(got) != 1 || got[0] != elmt("b") {
 		t.Errorf("f featuringType = %v, want b: no FeatureMembership makes b its owning type", got)
+	}
+}
+
+// A connector has one default featuring type (KerML checkConnectorTypeFeaturing): a list that
+// states more than the one type its ends share is a statement, and an end featured only by a
+// TypeFeaturing shares that type as one that states it does.
+func TestExternalConnectorDefaultFeaturingTypeIsTheOneItsEndsShare(t *testing.T) {
+	const head = `[
+		{"@type":"Package","@id":"k","declaredName":"K","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_a"},{"@id":"m_q"},{"@id":"m_c"}]},
+		{"@type":"OwningMembership","@id":"m_a","isImpliedIncluded":false,"memberElement":{"@id":"a"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_q","isImpliedIncluded":false,"memberElement":{"@id":"q"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_c","isImpliedIncluded":false,"memberElement":{"@id":"c"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"Classifier","@id":"q","declaredName":"Q","isImpliedIncluded":false},
+		{"@type":"Classifier","@id":"a","declaredName":"A","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_x"},{"@id":"m_y"}]},`
+	membership := func(kind string) string {
+		return `
+		{"@type":"` + kind + `","@id":"m_x","isImpliedIncluded":false,"memberElement":{"@id":"x"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"` + kind + `","@id":"m_y","isImpliedIncluded":false,"memberElement":{"@id":"y"},"membershipOwningNamespace":{"@id":"a"}},`
+	}
+	end := func(id, more string) string {
+		return `
+		{"@type":"Feature","@id":"` + id + `","declaredName":"` + id + `","isImpliedIncluded":false` + more + `},`
+	}
+	featuring := func(id, feature, t string) string {
+		return `
+		{"@type":"TypeFeaturing","@id":"` + id + `","isImpliedIncluded":false,"featureOfType":{"@id":"` + feature + `"},
+		 "featuringType":{"@id":"` + t + `"},"owningRelatedElement":{"@id":"` + feature + `"}},`
+	}
+	connector := func(types string) string {
+		return `
+		{"@type":"Connector","@id":"c","declaredName":"c","isImpliedIncluded":false,
+		 "featuringType":[` + types + `],"relatedFeature":[{"@id":"x"},{"@id":"y"}]}
+	]`
+	}
+	owned := `,"ownedRelationship":[{"@id":"tf_%s"}]`
+	for name, tc := range map[string]struct {
+		doc  string
+		want []rdf.Term
+	}{
+		"two shared types are both stated": {
+			head + membership("FeatureMembership") +
+				end("x", `,"featuringType":[{"@id":"a"},{"@id":"q"}]`) + end("y", `,"featuringType":[{"@id":"a"},{"@id":"q"}]`) +
+				connector(`{"@id":"a"},{"@id":"q"}`),
+			[]rdf.Term{elmt("a"), elmt("q")},
+		},
+		"the default beside an unshared type is stated": {
+			head + membership("FeatureMembership") + end("x", "") + end("y", "") + connector(`{"@id":"a"},{"@id":"q"}`),
+			[]rdf.Term{elmt("a"), elmt("q")},
+		},
+		"member ends a TypeFeaturing features share its type": {
+			head + membership("OwningMembership") +
+				end("x", strings.Replace(owned, "%s", "x", 1)) + end("y", strings.Replace(owned, "%s", "y", 1)) +
+				featuring("tf_x", "x", "a") + featuring("tf_y", "y", "a") + connector(`{"@id":"a"}`),
+			nil,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := objects(deriveToolkitGraph(t, []byte(tc.doc)), elmt("c").Value, "featuringType")
+			if len(got) != len(tc.want) {
+				t.Fatalf("c featuringType = %v, want %v", got, tc.want)
+			}
+			for _, want := range tc.want {
+				if !slices.Contains(got, want) {
+					t.Errorf("c featuringType = %v, want %v", got, tc.want)
+				}
+			}
+		})
 	}
 }
