@@ -48,27 +48,34 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	if cached, ok := r.aliasTargets[sym]; ok {
 		return cached.sym, cached.ok
 	}
-	if r.resolvingAlias[sym] || r.aliasMisses[sym] {
+	if _, missed := r.aliasMisses[sym]; missed || r.resolvingAlias[sym] {
 		return nil, false
 	}
 	r.resolvingAlias[sym] = true
 	defer delete(r.resolvingAlias, sym)
 
-	r.Enter()
-	target, ok := r.resolveAliasTarget(sym)
+	depth := r.Enter()
+	target, named := r.resolveAliasTarget(sym)
+	cut := r.frames[depth-1]
 	settled := r.Leave()
-	// A miss while an import's target is read, or cut short by a lookup under
-	// way, may only mean that one was suspended: it answers until those end.
-	if ok || (settled && len(r.resolvingImports) == 0) {
+	ok := target != nil
+	// A miss while an import's target is read, or cut short for a lookup under
+	// way, may only mean that one was suspended: it answers until that one ends.
+	switch {
+	case ok || (settled && len(r.resolvingImports) == 0):
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
-	} else {
-		r.aliasMisses[sym] = true
+	case settled:
+		r.missAlias(sym, aliasMiss{named: named})
+	default:
+		r.missAlias(sym, aliasMiss{until: cut, named: named})
 	}
 	return target, ok
 }
 
-func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
+// resolveAliasTarget walks the aliases from sym to the element they name, nil
+// when there is none; named reports that sym's own target reference resolved.
+func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (target *symbols.Symbol, named bool) {
 	seen := map[*symbols.Symbol]bool{}
 	cur := sym
 	for cur != nil {
@@ -76,13 +83,13 @@ func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 			return cur, true
 		}
 		if seen[cur] {
-			return nil, false
+			return nil, true
 		}
 		seen[cur] = true
 
 		next, ok := r.AliasTarget(cur)
 		if !ok {
-			return nil, false
+			return nil, cur != sym
 		}
 		cur = next
 	}

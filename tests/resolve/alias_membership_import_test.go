@@ -1,8 +1,10 @@
 package resolve_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A membership import of an alias imports the alias membership, whose name then
@@ -235,5 +237,30 @@ func TestAliasMissedUnderALookupIsReadAfresh(t *testing.T) {
 		if !found {
 			t.Errorf("expected %s to be reported unresolved, got %v", w, r.Diagnostics)
 		}
+	}
+}
+
+// A long ring of aliases an import leads into is settled once, not walked again
+// for every alias in it: resolving the document stays well inside the bound.
+func TestAliasRingIsSettledOnce(t *testing.T) {
+	const ring = 1024
+	var src strings.Builder
+	src.WriteString("package R { package X { part def EX; } }\npackage P {\n\tprivate import R::X;\n")
+	for i := range ring {
+		fmt.Fprintf(&src, "\tprivate alias A%d for A%d;\n", i, (i+1)%ring)
+	}
+	src.WriteString("\tpublic import A0::*;\n\tpart p : EX;\n}")
+	done := make(chan int, 1)
+	go func() {
+		r, _, _ := resolvedDoc(t, src.String())
+		done <- len(r.Diagnostics)
+	}()
+	select {
+	case reported := <-done:
+		if reported == 0 {
+			t.Fatal("expected EX to be reported: the ring names no namespace")
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatalf("a ring of %d aliases was not resolved in 30s", ring)
 	}
 }
