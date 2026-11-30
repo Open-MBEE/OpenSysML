@@ -1223,7 +1223,12 @@ func apiJSONSysMLValue(
 	if key == "chainingFeature" {
 		ordered := apiJSONOrderedFeatureChain(graph, nameIndex, subject)
 		if len(ordered) > 0 {
-			return apiJSONValues(subject, key, ordered, objectProperty)
+			value, err := apiJSONValues(subject, key, ordered, objectProperty)
+			if _, list := value.([]any); err == nil && !list && propertyKnown && property.Many {
+				// A one-link chain is still the list Feature::chainingFeature is.
+				value = []any{value}
+			}
+			return value, err
 		}
 	}
 	objects := graph.ObjectsView(subject, predicate)
