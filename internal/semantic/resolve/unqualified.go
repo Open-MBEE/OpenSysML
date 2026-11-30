@@ -922,6 +922,29 @@ func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
 	return !known
 }
 
+// aliasUnread reports whether sym is an alias whose own target reference has
+// no answer yet, so whether it names nothing (AliasNamesNothing) is not known.
+func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias || sym.Recorded() {
+		return false
+	}
+	al, ok := sym.Decl.(*ast.Alias)
+	if !ok || al.For == nil {
+		return false
+	}
+	_, done := r.memo[al.For]
+	return !done
+}
+
+// aliasReadNamesNothing is AliasNamesNothing once the alias's own target
+// reference is read, which a reference through the alias waits for.
+func (r *Resolver) aliasReadNamesNothing(sym *symbols.Symbol) bool {
+	if _, missed := r.aliasMisses[sym]; !missed && !r.resolvingAlias[sym] && r.aliasUnread(sym) {
+		r.AliasTarget(sym)
+	}
+	return r.AliasNamesNothing(sym)
+}
+
 // aliasMissed reports whether sym is an alias standing for itself that named
 // nothing when its target was last read.
 func (r *Resolver) aliasMissed(sym *symbols.Symbol) bool {
