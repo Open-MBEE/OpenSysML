@@ -29,12 +29,18 @@ const (
 // own name, and what owns it: routing must ask what that owner bound the
 // variation to before delivering through it (SysML v2 §7.20).
 //
+// A named connection usage is a feature of what declares it, and joins its ends
+// only through the connectors that feature holds: one whose multiplicity admits
+// none and that nothing binds holds none (KerML §7.4.12), so it carries its Name
+// for routing to ask the owner how many there are.
+//
 // An end keeps the whole path it was written as (`sensor.out`, `p.q`), so a
 // nested port is joined as itself and not as a same-named port elsewhere; Scope
 // is where those paths resolve, which is what routing asks to learn the
 // direction an end's flow features carry.
 type Connection struct {
 	Ends      []ConnectionEnd // port path beside the indexed end's selector
+	Name      string          // declared name of the usage, empty for an anonymous connector
 	Variation string          // variation point the connection is a variant of, empty when it is not
 	Variant   string          // name of the variant declaring it, empty when it is not one
 	Owner     ConnectionOwner // what declares it, whose selection governs a variant's connection
@@ -114,7 +120,7 @@ func lowerConnection(u *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) 
 	if len(ends) < 2 {
 		return Connection{}, false
 	}
-	return Connection{Ends: ends, Owner: owner, Scope: scope}, true
+	return Connection{Ends: ends, Name: u.Ident.Name, Owner: owner, Scope: scope}, true
 }
 
 // lowerVariantConnections extracts the connections the variants of a variation

@@ -475,16 +475,42 @@ func (ctx *Context) objectConnections(typeSym *symbols.Symbol) []lower.Connectio
 // realizedConnections drops the connections a variation offers but the owner
 // routing through them did not select: a `variant interface`'s connection joins
 // its ends only where that variant is the one its variation is bound to
-// (SysML v2 §7.20). Connections belonging to no variation are always realized.
+// (SysML v2 §7.20). It drops as well the connections an object declares that hold
+// no connector: a connection usage is a feature of the object, and one whose
+// multiplicity admits none and that nothing binds joins nothing (KerML §7.4.12).
 func (ctx *Context) realizedConnections(conns []lower.Connection, self *Instance) []lower.Connection {
 	out := make([]lower.Connection, 0, len(conns))
 	for _, conn := range conns {
 		if conn.Variation != "" && ctx.selectedVariant(conn, self) != conn.Variant {
 			continue
 		}
+		if conn.Variation == "" && ctx.holdsNoConnector(conn, self) {
+			continue
+		}
 		out = append(out, conn)
 	}
 	return out
+}
+
+// holdsNoConnector reports whether the connection usage an object declares holds
+// no connector on that object. Only one whose multiplicity admits none is read, so
+// routing materializes no connector a required usage would not be asked for.
+func (ctx *Context) holdsNoConnector(conn lower.Connection, self *Instance) bool {
+	if conn.Owner != lower.OwnerObject || self == nil || conn.Name == "" {
+		return false
+	}
+	declared, ok := self.FeatureValues[conn.Name]
+	if !ok || declared.Feature == nil {
+		return false
+	}
+	if lower := declared.Feature.Multiplicity.Lower; !lower.Known || lower.Infinite || lower.Value != 0 {
+		return false
+	}
+	fv, err := self.GetFeatureValue(ctx, conn.Name)
+	if err != nil || fv == nil {
+		return false
+	}
+	return ElementCount(fv.HeldValue()) == 0
 }
 
 // selectedVariant answers what the owner of conn bound its variation to. A
