@@ -85,9 +85,8 @@ func TestChainsClauseOfAnUndeclaredFeatureIsRefusedFromInterchange(t *testing.T)
 	}
 }
 
-// A nameless `feature chains a.b;` is KerML only: read as SysML, `chains` is its name. The graph and
-// the default element form record the grammar and keep it; -interchange records none, so its
-// read-back is refused rather than written as a feature named `chains`.
+// A nameless `feature chains a.b;` is KerML only (as SysML, `chains` is its name): the graph and the
+// default form record the grammar and keep it; -interchange records none and refuses read-back.
 func TestNamelessChainsClauseIsKeptOrRefused(t *testing.T) {
 	t.Parallel()
 	const src = `package K {
@@ -200,9 +199,8 @@ func TestLaterChainsClauseLinksAMemberOfThePreviousChainingFeature(t *testing.T)
 	}
 }
 
-// The element form states a `chains` clause as FeatureChainings alone, so the clause read back is
-// spelled from the features they link: qualified past a nearer feature of the same name, once for
-// the chain several clauses spell, where the head stated it, and with no `featured by` of its own.
+// A `chains` clause read back from FeatureChainings is spelled from the features they link:
+// qualified past a nearer same-named feature, once per chain, with no `featured by` of its own.
 func TestChainsClauseIsSpelledFromItsLinksFromInterchange(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ src, want, absent string }{

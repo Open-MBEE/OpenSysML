@@ -55,9 +55,8 @@ func TestAPIJSONInterchangeReadsBackWithoutAStatedFeaturing(t *testing.T) {
 	}
 }
 
-// interchangeReadBackRefusals are the exports whose interchange form does not read back, each with
-// its refusal: a library element the bundled library lacks, and a reference the schema-pure form
-// leaves no name for (https://github.com/Open-MBEE/OpenSysML/issues/2784).
+// interchangeReadBackRefusals are the exports whose interchange form is refused on read-back: a
+// library element the bundled library lacks, and a reference the schema-pure form cannot name.
 var interchangeReadBackRefusals = map[string]string{
 	"library_unmatched.toolkit.full.json": "the bundled standard library has no element with id",
 	"p10.toolkit.compact.json":            "a feature reference names the feature it reads",

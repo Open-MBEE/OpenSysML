@@ -4310,9 +4310,8 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	return out
 }
 
-// ownedCrossFeature is the feature an end owns through a plain OwningMembership and the graph
-// records no keyword for, written in its head (KerML.xtext OwnedCrossingFeature); a keyworded
-// one is a body `member`.
+// ownedCrossFeature is the keywordless feature an end owns through a plain OwningMembership,
+// written in its head (KerML.xtext OwnedCrossingFeature); a keyworded one is a body `member`.
 func (d *decoder) ownedCrossFeature(el *element) *element {
 	if !d.boolOf(el, rdf.SysML+pIsEnd) || !ontology.IsAncestorOrSelf(el.metaclass, mFeature) {
 		return nil
