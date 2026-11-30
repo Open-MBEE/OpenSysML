@@ -234,6 +234,14 @@ func TestElementOwningImpliedRelationshipIsImpliedIncluded(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "validateElementIsImpliedIncluded") || !strings.Contains(err.Error(), "P__Vehicle") {
 		t.Errorf("an owner of an implied relationship without the flag is read with %v", err)
 	}
+	// Ownership stated from the owner alone is checked the same.
+	graph.RewriteTriples(func(t *rdf.Triple) bool {
+		return t.Predicate.Value != rdf.SysML+"owningRelatedElement"
+	})
+	_, err = FromGraph(graph, FormatSysML)
+	if err == nil || !strings.Contains(err.Error(), "validateElementIsImpliedIncluded") || !strings.Contains(err.Error(), "P__Vehicle") {
+		t.Errorf("an owner stating ownedRelationship alone, without the flag, is read with %v", err)
+	}
 	// A relationship that is not implied asks nothing of its owner.
 	if _, err := FromGraph(impliedGraph(t, impliedModel, Options{}), FormatSysML); err != nil {
 		t.Errorf("the default output is refused: %v", err)

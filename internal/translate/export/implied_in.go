@@ -98,17 +98,27 @@ func dropIncludedImplied(graph *rdf.Graph) error {
 // checkImpliedIncluded refuses a graph in which an element owns an implied relationship without
 // stating Element::isImpliedIncluded true (KerML 8.3.2.1.2 validateElementIsImpliedIncluded).
 func checkImpliedIncluded(graph *rdf.Graph) error {
-	for _, relationship := range graph.Subjects() {
-		if !graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
-			continue
-		}
-		owner, ok := graph.Object(relationship, rdf.SysML+pOwningRelatedElement)
-		if !ok || !graph.HasProperty(owner, rdf.RDFType) || graph.BoolValue(owner, rdf.SysML+pIsImpliedIncluded) {
-			continue
-		}
+	refuse := func(owner, relationship rdf.Term) error {
 		return &UnsupportedError{
 			What: "<" + owner.Value + ">, which owns the implied relationship <" + relationship.Value + ">",
 			Note: "an element owning a relationship that states isImplied must state isImpliedIncluded true (validateElementIsImpliedIncluded)",
+		}
+	}
+	for _, subject := range graph.Subjects() {
+		if graph.BoolValue(subject, rdf.SysML+pIsImplied) {
+			owner, ok := graph.Object(subject, rdf.SysML+pOwningRelatedElement)
+			if ok && graph.HasProperty(owner, rdf.RDFType) && !graph.BoolValue(owner, rdf.SysML+pIsImpliedIncluded) {
+				return refuse(owner, subject)
+			}
+		}
+		if graph.BoolValue(subject, rdf.SysML+pIsImpliedIncluded) {
+			continue
+		}
+		// Ownership may be stated from the owner alone.
+		for _, relationship := range graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
+			if graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+				return refuse(subject, relationship)
+			}
 		}
 	}
 	return nil
