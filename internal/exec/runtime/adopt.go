@@ -22,6 +22,7 @@ const (
 // those objects still mean the same thing.
 type Shapes struct {
 	digests map[string]string // type FQN → resolved shape
+	indexed map[string]string // type FQN → the name the index records it under
 	types   []string          // the FQNs above, in the order they were reached
 	unnamed bool              // an object of a type with no qualified name
 }
@@ -45,7 +46,7 @@ func (e *adoptError) Error() string {
 // variants its values selected. A connector no name reaches is materialized
 // again rather than carried, so it is no part of this.
 func (ctx *Context) ShapesOf(obj *Instance) *Shapes {
-	shapes := &Shapes{digests: make(map[string]string)}
+	shapes := &Shapes{digests: make(map[string]string), indexed: make(map[string]string)}
 	ctx.recordShapes(obj, shapes, make(map[int64]bool))
 	return shapes
 }
@@ -54,7 +55,7 @@ func (ctx *Context) ShapesOf(obj *Instance) *Shapes {
 // which is what state held over a declaration rather than an object — a
 // debugging session over an action — is invalidated by a change to.
 func (ctx *Context) ShapesOfType(sym *symbols.Symbol) *Shapes {
-	shapes := &Shapes{digests: make(map[string]string)}
+	shapes := &Shapes{digests: make(map[string]string), indexed: make(map[string]string)}
 	ctx.recordShape(sym, shapes)
 	return shapes
 }
@@ -69,8 +70,8 @@ func (ctx *Context) Changed(shapes *Shapes) (string, bool) {
 	}
 	for i := len(shapes.types) - 1; i >= 0; i-- {
 		name := shapes.types[i]
-		if !ctx.resolvesTo(name, shapes.digests[name]) {
-			return naming.Recorded(name), true
+		if !ctx.resolvesTo(name, shapes.indexed[name], shapes.digests[name]) {
+			return shapes.indexed[name], true
 		}
 	}
 	return "", false
@@ -78,8 +79,8 @@ func (ctx *Context) Changed(shapes *Shapes) (string, bool) {
 
 // resolvesTo reports whether some declaration a shape was recorded under the name of
 // still has the recorded shape.
-func (ctx *Context) resolvesTo(name, digest string) bool {
-	for _, cand := range ctx.model.resolver.Index().LookupQualified(naming.Recorded(name)) {
+func (ctx *Context) resolvesTo(name, indexed, digest string) bool {
+	for _, cand := range ctx.model.resolver.Index().LookupQualified(indexed) {
 		if ctx.shapeName(cand) == name && ctx.shapeDigest(cand) == digest {
 			return true
 		}
@@ -138,6 +139,7 @@ func (ctx *Context) recordReached(sym *symbols.Symbol, shapes *Shapes) {
 		return
 	}
 	shapes.digests[name] = ctx.shapeDigest(sym)
+	shapes.indexed[name] = ctx.fqnOf(sym)
 	shapes.types = append(shapes.types, name)
 	if _, named := ctx.libraryShapeIdentity(sym); named {
 		return
