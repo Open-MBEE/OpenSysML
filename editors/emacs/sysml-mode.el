@@ -729,11 +729,23 @@ SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
       (sysml--instead-of-project-build sysml--tool root
                                        (sysml--executable-find sysml--tool remote))))
 
+(defun sysml--login-args (vec)
+  "Return the arguments the method of the TRAMP file name VEC logs in with.
+Those that only ask for a terminal or name the shell to start there are
+left out: they do not choose the machine, as in `ssh' and `sshx'."
+  (seq-remove (lambda (arg)
+                (or (equal arg '("-e" "none"))
+                    (seq-every-p (lambda (word) (equal word "-t")) arg)
+                    (seq-some (lambda (word)
+                                (and (stringp word) (string-search "%l" word)))
+                              arg)))
+              (tramp-get-method-parameter vec 'tramp-login-args)))
+
 (defun sysml--login (file)
   "Return what identifies the account the remote FILE is reached with, or nil.
-It is the program its TRAMP method logs in with and that program's
-arguments, the user, the host and the hops to it; nil for a file no
-TRAMP method reaches, or one that logs in with no program."
+It is the program its TRAMP method logs in with and the arguments of
+`sysml--login-args', the user, the host and the hops to it; nil for a
+file no TRAMP method reaches, or one that logs in with no program."
   ;; A method TRAMP does not know is an error to it.
   (when-let* (((fboundp 'tramp-tramp-file-p))
               ((tramp-tramp-file-p file))
@@ -741,7 +753,7 @@ TRAMP method reaches, or one that logs in with no program."
               (program (ignore-errors
                          (tramp-get-method-parameter vec 'tramp-login-program))))
     (list program
-          (tramp-get-method-parameter vec 'tramp-login-args)
+          (sysml--login-args vec)
           (tramp-file-name-user vec)
           (tramp-file-name-domain vec)
           (tramp-file-name-host vec)
@@ -752,7 +764,7 @@ TRAMP method reaches, or one that logs in with no program."
   "Return non-nil when the files FILE and OTHER are on the same host.
 Two remote files are when they are named alike there, or reached with
 the same account by methods that log in with the same program given
-the same arguments, as the `ssh' and `scp' methods of TRAMP do."
+the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do."
   (or (equal (file-remote-p file) (file-remote-p other))
       (when-let* ((login (sysml--login file)))
         (equal login (sysml--login other)))))

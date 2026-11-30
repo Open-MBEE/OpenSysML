@@ -674,7 +674,11 @@ user's other settings."
                                            "/sudo:far:/lib" "/sshelsewhere:far:/lib"))
                    '("/ssh:far:/work/a" "/ssh:far:/lib")))
     (should (equal (sysml-run-paths file '("/sshelsewhere:far:/work/a" "/scp:far:/work"))
-                   '("/ssh:far:/work")))))
+                   '("/ssh:far:/work")))
+    ;; `sshx' differs from `ssh' in the terminal and the shell it asks for only.
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/sshx:far:/lib"
+                                           "/scpx:far:/more" "/sshx:other:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))))
 
 (ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
   (sysml-test--with-remote-host root path
