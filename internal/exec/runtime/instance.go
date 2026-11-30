@@ -1717,10 +1717,10 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	return err == nil, err
 }
 
-// refuseBoundOutside reports a feature bound to a value other than the one a feature it subsets holds,
-// on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
+// refuseBoundOutside reports a feature stating a value (bound, default or initial) other than the one a feature
+// it subsets holds, on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
 func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	if fv.Feature == nil || fv.Feature.Symbol == nil || !fv.Feature.Binds() || !fv.Materialized {
+	if fv.Feature == nil || fv.Feature.Symbol == nil || fv.Feature.DefaultValue == nil || !fv.Materialized {
 		return nil
 	}
 	if err, checked := ctx.boundOutside[key]; checked {
@@ -1741,7 +1741,7 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 var errStillMaterializing = errors.New("still materializing")
 
 // boundOutsideSubsetted is refuseBoundOutside of fv for the features of inst that above subsets, and
-// those they subset in turn: each bound to a value, or held to one that another subsetter states.
+// those they subset in turn: each stating a value, or held to one that another subsetter states.
 func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValue, seen map[string]bool) error {
 	for _, name := range ctx.declaredSubsettedNamesOf(inst, above.Feature.Symbol) {
 		subsetted := inst.FeatureValues[name]
@@ -1768,16 +1768,16 @@ func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValu
 	return nil
 }
 
-// statingValueOf names the feature stating the value the subsetted feature holds: itself where bound, else
-// the bound subsetter leading a single-valued one; empty where its subsetters' values are free to add up.
+// statingValueOf names the feature stating the value the subsetted feature holds: itself with `=` or `:=` (its default
+// gives way), else the subsetter stating one that leads a single-valued one; empty where subsetters' values add up.
 func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name string) string {
-	if subsetted.Feature.Binds() {
+	if subsetted.Feature.DefaultValue != nil && !subsetted.Feature.defaultIsFallback() {
 		return name
 	}
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
 		return ""
 	}
-	if leader := ctx.leadingSubsetter(inst, name); leader != nil && leader.Binds() {
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil && leader.DefaultValue != nil {
 		return leader.Name
 	}
 	return ""
@@ -1793,14 +1793,14 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 		}
 		name, subsetted := fv.Feature.Name, held.Feature.Name
 		if ctx.mayBeOneObject(value, within) {
-			return fmt.Errorf("feature value %s.%s: %w: %s and %s must be bound to one object, as %s holds both",
+			return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
 				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
 		}
 		if other == subsetted {
-			return fmt.Errorf("feature value %s.%s: %w: %s is bound to a value that %s, bound to another, does not hold",
+			return fmt.Errorf("feature value %s.%s: %w: %s states a value that %s, stating another, does not hold",
 				inst.Type.Name, name, ErrMultiplicityViolation, name, subsetted)
 		}
-		return fmt.Errorf("feature value %s.%s: %w: %s is bound to a value other than the one %s binds to %s, which holds at most one",
+		return fmt.Errorf("feature value %s.%s: %w: %s states a value other than the one %s gives %s, which holds at most one",
 			inst.Type.Name, name, ErrMultiplicityViolation, name, other, subsetted)
 	}
 	return nil
@@ -1980,7 +1980,7 @@ func (ctx *Context) holdingSubsetters(inst *Instance, name string, seen map[stri
 // valueHolder is the feature of inst stating a value or making one that feat holds the value of:
 // feat itself, else a connector usage bound to it; nil where feat need hold none.
 func (ctx *Context) valueHolder(inst *Instance, feat *EffectiveFeature) *EffectiveFeature {
-	if feat.DefaultValue != nil && !feat.defaultIsFallback() || ctx.requiresOwnObject(feat) {
+	if feat.DefaultValue != nil || ctx.requiresOwnObject(feat) {
 		return feat
 	}
 	for _, name := range ctx.boundConnectorsOf(inst, feat.Name) {

@@ -7,18 +7,19 @@ import (
 	"testing"
 )
 
-// TestRuntimeRobustnessSubsetterBinding reads features bound to values under a feature they subset, in every
-// read order, twice: no bound value lies outside the subsetted feature.
+// TestRuntimeRobustnessSubsetterBinding reads features stating values under a feature they subset, in every
+// read order, twice: no stated value lies outside the subsetted feature.
 func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
-	// Rule: a feature bound to a value other than the one a feature it subsets holds is refused on its own reads: as a
-	// multiplicity violation where the values must differ, as not supported where they are objects that may be one.
+	// Rule: a feature stating a value (bound, default or initial) other than the one a feature it subsets holds is refused on its
+	// own reads: as a multiplicity violation where the values must differ, as not supported where they are objects that may be one.
 	const (
 		ints   = "attribute w : ScalarValues::Integer; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = "
 		parts  = "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; "
-		oneObj = "must be bound to one object"
+		oneObj = "must hold one object"
 	)
 	for _, tc := range []struct {
 		name, body, refused, wantText string
+		decls, specializes            string
 		want                          error
 		within                        map[string]string
 	}{
@@ -37,16 +38,16 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			wantText: "u and v " + oneObj + ", as v holds both", within: map[string]string{"v": "w"}},
 		// Values that must differ leave no value for the feature holding one: an error of the model.
 		{name: "distinct/integers", body: ints + "4;", refused: "u", want: ErrMultiplicityViolation,
-			wantText: "u is bound to a value other than the one v binds to w, which holds at most one", within: map[string]string{"v": "w"}},
-		{name: "distinct/strings", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v binds to w",
+			wantText: "u states a value other than the one v gives w, which holds at most one", within: map[string]string{"v": "w"}},
+		{name: "distinct/strings", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body:   `attribute w : ScalarValues::String; attribute v : ScalarValues::String :> w = "a"; attribute u : ScalarValues::String :> w = "b";`,
 			within: map[string]string{"v": "w"}},
-		{name: "distinct/enumeration_literals", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v binds to w",
+		{name: "distinct/enumeration_literals", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body:   "attribute w : Color; attribute v : Color :> w = Color::red; attribute u : Color :> w = Color::green;",
 			within: map[string]string{"v": "w"}},
 		{name: "distinct/own_binding", body: "attribute w : ScalarValues::Integer = 5; attribute v : ScalarValues::Integer :> w = 3;",
-			refused: "v", want: ErrMultiplicityViolation, wantText: "v is bound to a value that w, bound to another, does not hold"},
-		{name: "distinct/disjoint_types", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v binds to w",
+			refused: "v", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold"},
+		{name: "distinct/disjoint_types", refused: "u", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body:   "part y : A; part z : D; part w : Node; part v : Node :> w = y; part u : Node :> w = z;",
 			within: map[string]string{"v": "w"}},
 		// Satisfiable as stated: nothing is refused and each bound value lies in the subsetted feature.
@@ -66,19 +67,46 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: "attribute w : ScalarValues::Integer [*]; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = 4;"},
 		{name: "control/action_stating_no_multiplicity", within: map[string]string{"v": "w", "u": "w"},
 			body: "action y : Act; action z : Act; action w : Act; action v : Act :> w = y; action u : Act :> w = z;"},
-		{name: "control/default_value", body: parts + "part u : Node :> w default z;", within: map[string]string{"v": "w"}},
 		{name: "control/default_value_of_the_subsetted", body: "part y : Node; part z : Node; part w : Node default z; part v : Node :> w = y;",
 			within: map[string]string{"v": "w"}},
-		{name: "control/initial_value", body: parts + "part u : Node :> w := z;", within: map[string]string{"v": "w"}},
+		{name: "control/default_value_alone", body: "part z : Node; part w : Node; part u : Node :> w default z;", within: map[string]string{"u": "w"}},
+		{name: "control/initial_value_alone", body: "part z : Node; part w : Node; part u : Node :> w := z;", within: map[string]string{"u": "w"}},
+		{name: "control/default_value_of_the_same_object", body: "part y : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default y;",
+			within: map[string]string{"v": "w", "u": "w"}},
+		{name: "control/equal_default_integer", body: ints[:len(ints)-2] + "default 3;", within: map[string]string{"v": "w", "u": "w"}},
+		// A default or initial value stays in the subsetted feature too: one other than its value is not supported.
+		{name: "unify/default_value", body: parts + "part u : Node :> w default z;", refused: "u", want: errOneValueNotBuilt,
+			wantText: "u and v " + oneObj + ", as w holds both", within: map[string]string{"v": "w"}},
+		{name: "unify/initial_value", body: parts + "part u : Node :> w := z;", refused: "u", want: errOneValueNotBuilt,
+			wantText: "u and v " + oneObj + ", as w holds both", within: map[string]string{"v": "w"}},
+		{name: "distinct/default_integer", body: ints[:len(ints)-2] + "default 4;", refused: "u", want: ErrMultiplicityViolation,
+			wantText: "other than the one v gives w", within: map[string]string{"v": "w"}},
+		{name: "distinct/initial_integer", body: ints[:len(ints)-2] + ":= 4;", refused: "u", want: ErrMultiplicityViolation,
+			wantText: "other than the one v gives w", within: map[string]string{"v": "w"}},
+		{name: "control/default_value_in_a_collection", body: "part y : Node; part z : Node; part w : Node [*]; part v : Node :> w = y; part u : Node :> w default z;",
+			within: map[string]string{"v": "w", "u": "w"}},
+		{name: "control/default_value_redefined", decls: "part def Base { part y : Node; part z : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default z; }",
+			body: "part :>> u = y;", specializes: "Base", within: map[string]string{"v": "w", "u": "w"}},
+		{name: "unify/two_default_values", body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w default z;",
+			refused: "u", want: errOneValueNotBuilt, wantText: "u and v " + oneObj, within: map[string]string{"v": "w"}},
+		{name: "unify/default_value_before_a_binding", body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w = z;",
+			refused: "u", want: errOneValueNotBuilt, wantText: "u and v " + oneObj, within: map[string]string{"v": "w"}},
+		{name: "unify/initial_value_of_the_subsetted", body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;",
+			refused: "v", want: errOneValueNotBuilt, wantText: "v and w " + oneObj},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			src := "package test { part def Node; part def A :> Node; part def D :> Node disjoint from A; action def Act; " +
-				"enum def Color { red; green; } part def Box { " + tc.body + " } }"
-			names := []string{"w", "v"}
-			if strings.Contains(tc.body, " u ") {
-				names = append(names, "u")
+			head := "part def Box"
+			if tc.specializes != "" {
+				head += " :> " + tc.specializes
 			}
-			slices.Sort(names)
+			src := "package test { part def Node; part def A :> Node; part def D :> Node disjoint from A; action def Act; " +
+				"enum def Color { red; green; } " + tc.decls + " " + head + " { " + tc.body + " } }"
+			var names []string
+			for _, name := range []string{"u", "v", "w"} {
+				if strings.Contains(tc.decls+tc.body, " "+name+" ") {
+					names = append(names, name)
+				}
+			}
 			for _, order := range readOrders(names) {
 				ctx, inst, err := instantiateInSource(t, src, "test::Box")
 				if err != nil {
