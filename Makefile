@@ -660,7 +660,7 @@ clean: ## Remove build artifacts
 	rm -rf $(GO_COUNTER_DIR)
 	rm -f sysml sysml-lsp sysml-grpc sysml-jupyter-kernel sysml-mcp
 	rm -f cmd/*/rsrc_windows_*.syso
-	rm -f $(LIBS_DIR)/stdlib.snapshot $(LIBS_DIR)/snapshot_embedded.go
+	rm -f $(LIBS_DIR)/stdlib.snapshot $(LIBS_DIR)/stdlib.snapshot.gz $(LIBS_DIR)/snapshot_embedded.go
 	rm -rf $(SITE_DIR)
 	@# Only the default destination; an overridden SELF_MODEL_OUT is the caller's.
 	rm -rf build/self-model

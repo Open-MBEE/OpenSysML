@@ -128,10 +128,15 @@ func generateSnapshot(dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(os.Stderr, "wasm gate: every build embeds the library snapshot generated for this run (%d bytes, %s)\n",
-		info.Size(), time.Since(started).Round(time.Millisecond))
+	infoGz, err := os.Stat(filepath.Join(out, "stdlib.snapshot.gz"))
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(os.Stderr, "wasm gate: every build embeds the library snapshot generated for this run (%d bytes, %d gzipped, %s)\n",
+		info.Size(), infoGz.Size(), time.Since(started).Round(time.Millisecond))
 	return writeOverlay(filepath.Join(dir, "overlay.json"), map[string]string{
 		filepath.Join(libs, "stdlib.snapshot"):      filepath.Join(out, "stdlib.snapshot"),
+		filepath.Join(libs, "stdlib.snapshot.gz"):   filepath.Join(out, "stdlib.snapshot.gz"),
 		filepath.Join(libs, "snapshot_embedded.go"): filepath.Join(out, "snapshot_embedded.go"),
 	})
 }

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,23 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
+
+// gunzip reads a gzipped snapshot.
+func gunzip(t *testing.T, data []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := zr.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return plain
+}
 
 // fresh is the snapshot the bundled library builds to, which every output of
 // the generator must equal byte for byte.
@@ -35,11 +54,18 @@ func TestRunWritesTheSnapshotAndItsEmbedding(t *testing.T) {
 	if want := fresh(t); !bytes.Equal(got, want) {
 		t.Fatalf("written snapshot (%d bytes) differs from a fresh build (%d bytes)", len(got), len(want))
 	}
+	compressed, err := os.ReadFile(filepath.Join(dir, snapshotGzName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := got; !bytes.Equal(gunzip(t, compressed), want) {
+		t.Fatalf("%s (%d bytes) does not decompress to the written snapshot", snapshotGzName, len(compressed))
+	}
 	embed, err := os.ReadFile(filepath.Join(dir, embedName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"// Code generated ", "package libs\n", "//go:embed " + snapshotName + "\n", "stdlibSnapshot = embeddedSnapshot"} {
+	for _, want := range []string{"// Code generated ", "package libs\n", "//go:embed " + snapshotGzName + "\n", "stdlibSnapshot = embeddedSnapshot"} {
 		if !strings.Contains(string(embed), want) {
 			t.Errorf("%s lacks %q:\n%s", embedName, want, embed)
 		}
@@ -78,6 +104,9 @@ func TestRunWritesWherePackageLibsEmbeds(t *testing.T) {
 	if !bytes.Equal(got, fresh(t)) {
 		t.Fatalf("%s is not a fresh snapshot after run", snapshotName)
 	}
+	if _, err := os.Stat(filepath.Join(dir, snapshotGzName)); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := os.Stat(filepath.Join(dir, embedName)); err != nil {
 		t.Fatal(err)
 	}
@@ -93,6 +122,9 @@ func TestRunWritesAnAbsoluteOutputFromOutsideTheRepository(t *testing.T) {
 		t.Fatalf("run -dir %s from %s = %d, want 0\n%s", dir, dir, code, stderr.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir, snapshotName)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, snapshotGzName)); err != nil {
 		t.Fatal(err)
 	}
 }
