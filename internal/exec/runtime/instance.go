@@ -1820,8 +1820,8 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	}
 	// The two hold one value, so a write to either is one the other reads again.
 	if led != nil {
-		ctx.listRead(led, fv)
-		ctx.listRead(fv, led)
+		ctx.listHeld(led, fv)
+		ctx.listHeld(fv, led)
 	}
 	return true, nil
 }
@@ -2505,8 +2505,8 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 		return false, err
 	}
 	// The two hold one value, so a write to either is one the other reads again.
-	ctx.listRead(led, fv)
-	ctx.listRead(fv, led)
+	ctx.listHeld(led, fv)
+	ctx.listHeld(fv, led)
 	return true, nil
 }
 

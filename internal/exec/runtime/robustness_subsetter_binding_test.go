@@ -471,3 +471,40 @@ func TestRuntimeRobustnessSubsetterWriteUnderACollection(t *testing.T) {
 		})
 	}
 }
+
+// Writing a subsetter and reading the feature it subsets again lists each read once, however often it is repeated.
+func TestRuntimeRobustnessSubsetterWriteListsItsReadsOnce(t *testing.T) {
+	for _, body := range []string{
+		"part w : Node; part v : Node :> w; part u : Node :> w;",
+		"part w : Node [*]; part v : Node :> w; part u : Node :> w;",
+	} {
+		ctx, inst, err := instantiateWithLibraries(t, "package test { part def Node; part def Box { part o : Node; part p : Node; "+body+" } }", "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		listed := func(round int) int {
+			var count int
+			for _, name := range []string{"w", "v", "u"} {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s: round %d: %s: %v", body, round, name, err)
+				}
+				count += len(fv.reads) + len(fv.dependents)
+			}
+			return count
+		}
+		first := listed(0)
+		for round := 1; round <= 8; round++ {
+			source, err := inst.GetFeatureValue(ctx, []string{"o", "p"}[round%2])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := inst.SetFeatureValue(ctx, "v", source.HeldValue()); err != nil {
+				t.Fatalf("%s: round %d: %v", body, round, err)
+			}
+			if got := listed(round); got > first+2 {
+				t.Fatalf("%s: round %d lists %d reads and dependents, %d on the first read", body, round, got, first)
+			}
+		}
+	}
+}

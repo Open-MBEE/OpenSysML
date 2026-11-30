@@ -1,5 +1,7 @@
 package runtime
 
+import "slices"
+
 // A `=` value lists itself as a dependent of each feature value it reads, and a
 // change to one unmaterializes its dependents, transitively, to derive again when read.
 
@@ -320,6 +322,18 @@ func setHeldSame(prior, now *Set) bool {
 		}
 	}
 	return true
+}
+
+// listHeld is listRead for a value dep holds rather than derives: its reads, never forgotten, list src once.
+func (ctx *Context) listHeld(src, dep *FeatureValue) {
+	if !slices.Contains(dep.reads, src) {
+		ctx.listRead(src, dep)
+		return
+	}
+	if !slices.Contains(src.dependents, dep) {
+		ctx.noteProbeWrite(src)
+		src.dependents = append(src.dependents, dep)
+	}
 }
 
 // invalidateDependents unmaterializes what was derived from fv, transitively. The
