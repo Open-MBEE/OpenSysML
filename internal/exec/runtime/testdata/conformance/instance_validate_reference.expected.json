@@ -1,0 +1,14 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint rootRule", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "device", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "device.peer", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "several[2]", "status": "violated", "error": "evaluated to false"}
+    ],
+    "valid": false
+  }
+}
