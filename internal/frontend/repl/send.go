@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 const sendUsage = "usage: %send <signal>[(<parameter>=<expression>, ...)] [to <object>]"
@@ -437,6 +438,11 @@ func (s *Session) signalMessage(ctx *runtime.Context, signal string, args []argu
 	sym, _, lerr := s.lookupSymbolOfKinds(signal, runtime.SignalDefinitionKinds...)
 	if lerr != nil {
 		if !errors.Is(lerr, runtime.ErrUnresolvedReference) {
+			return runtime.Message{}, false, lerr
+		}
+		// Only a name is matched by name alone: a path that names no declaration
+		// is not the one name spelled alike (`a::b` is not `'a::b'`).
+		if names, ok := source.QualifiedNameSegments(signal); ok && len(names) > 1 {
 			return runtime.Message{}, false, lerr
 		}
 		named := runtime.NamedSignalMessage(nameText(signal), target.object)

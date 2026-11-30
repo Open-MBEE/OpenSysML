@@ -248,3 +248,36 @@ func TestNameLookupTellsAPathFromAQuotedNameOfItsSpelling(t *testing.T) {
 		}
 	}
 }
+
+// A quoted name is one name wherever it is written: `'P::a'` names no package `a` of `P`,
+// alone or as the first name of a path, while a root package named `'R::r'` is found by it.
+func TestNameLookupDoesNotReadAQuotedFirstNameAsAPath(t *testing.T) {
+	m, root := buildModel(t, `
+		package P { package a { part def b; } }
+		package 'R::r' { part def b; }
+		package S { }
+	`)
+	from := sym(t, root, "S").Scope
+	for _, tc := range []struct {
+		parts []string
+		want  bool
+	}{
+		{[]string{"P::a"}, false},
+		{[]string{"P::a", "b"}, false},
+		{[]string{"P", "a", "b"}, true},
+		{[]string{"R::r"}, true},
+		{[]string{"R::r", "b"}, true},
+		{[]string{"R", "r", "b"}, false},
+	} {
+		for _, global := range []bool{false, true} {
+			name := &ast.QualifiedName{Global: global}
+			for _, part := range tc.parts {
+				name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+			}
+			found, ok := m.resolver.ResolveQualified(from, name)
+			if (ok && found != nil) != tc.want {
+				t.Errorf("global=%v: name lookup of %q finds %v, want found=%v", global, tc.parts, found, tc.want)
+			}
+		}
+	}
+}

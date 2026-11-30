@@ -81,7 +81,7 @@ func LookupNamedMember(idx *symbols.Index, model *semantics.Model, id string) []
 // fully-qualified name the member is declared under; nil and "" when no prefix
 // is a declaration the rest walks from.
 func MemberChain(idx *symbols.Index, model *semantics.Model, name string) (*symbols.Symbol, string) {
-	return MemberChainSegments(idx, model, strings.Split(name, "::"))
+	return MemberChainSegments(idx, model, NameSegments(name))
 }
 
 // MemberChainSegments is MemberChain over a name already cut into its unquoted
@@ -93,7 +93,7 @@ func MemberChainSegments(idx *symbols.Index, model *semantics.Model, segments []
 	// The longest prefix is tried first, so a nested feature is preferred over
 	// the type it happens to share a name with.
 	for i := len(segments) - 1; i > 0; i-- {
-		sym, ambiguous := soleDeclaration(idx, strings.Join(segments[:i], "::"))
+		sym, ambiguous := soleDeclaration(idx, segments[:i])
 		if ambiguous {
 			// A shorter prefix would walk into one of the duplicates at random.
 			return nil, ""
@@ -122,10 +122,10 @@ func MemberChainSegments(idx *symbols.Index, model *semantics.Model, segments []
 	return nil, ""
 }
 
-// soleDeclaration is the one declaration a qualified name denotes, the model's
-// shadowing the library's; ambiguous when the model declares the name twice.
-func soleDeclaration(idx *symbols.Index, fqn string) (sym *symbols.Symbol, ambiguous bool) {
-	matches := modelFirst(idx, idx.LookupQualified(fqn))
+// soleDeclaration is the one declaration the names of a qualified name denote, the
+// model's shadowing the library's; ambiguous when the model declares the name twice.
+func soleDeclaration(idx *symbols.Index, names []string) (sym *symbols.Symbol, ambiguous bool) {
+	matches := modelFirst(idx, SpelledBy(idx.LookupQualified(strings.Join(names, "::")), names))
 	declared := 0
 	for declared < len(matches) && !idx.Library(matches[declared]) {
 		declared++

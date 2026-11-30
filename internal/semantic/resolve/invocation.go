@@ -105,7 +105,7 @@ func (r *Resolver) globalCandidates(scope *symbols.Scope, name string) []*symbol
 	}
 	doc := r.documentOf(scope)
 	cands := r.withoutHiddenImports(rootOf(scope), name,
-		r.admittedUnder(doc, r.ReferringNamespaceFQN(scope), name, r.idx.LookupQualifiedFrom(name, "")))
+		r.admittedUnder(doc, r.ReferringNamespaceFQN(scope), name, spelled(r.idx.LookupQualifiedFrom(name, ""), name)))
 	if r.idx.IsLibraryDocument(doc) {
 		return cands
 	}

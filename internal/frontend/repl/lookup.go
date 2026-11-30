@@ -53,12 +53,14 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
 	// A name the notation reads is resolved by the text it names; anything else is
 	// looked up as typed, so the failure reported is about what was typed.
+	// read names what was read, the names apart; nil for text reported as typed.
+	var read []string
 	qualified, segments := strings.Contains(name, "::"), strings.Split(name, "::")
 	if p := s.parseName(name); p.ok {
-		name, qualified, segments = p.name, p.qualified, p.segments
+		name, qualified, segments, read = p.name, p.qualified, p.segments, p.segments
 	} else if held := heldSegments(name); !slices.Contains(held, "") && strings.Join(held, "::") != name {
 		// A held name (My Pkg::'a::b') quotes only what holds `::`.
-		name, qualified, segments = strings.Join(held, "::"), len(held) > 1, held
+		name, qualified, segments, read = strings.Join(held, "::"), len(held) > 1, held, held
 	}
 	docScopes := s.docScopes()
 	// The library is searched even from an empty session, so a qualified
@@ -88,7 +90,7 @@ func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbol
 				}
 				return sym, fqn, nil
 			}
-			return nil, "", s.notFoundError(name, want...)
+			return nil, "", s.notFoundError(name, read, want...)
 		case 1:
 			// The index owns its own scope tree; map the hit back onto the
 			// document's tree so every command sees one symbol per declaration.
@@ -115,11 +117,11 @@ func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbol
 			return sym, idx.GetFQN(sym), nil
 		}
 		// A top-level library name (ISQ) is qualified by nothing, so the index
-		// registers it under the name itself.
-		if matches := idx.LookupQualified(name); len(matches) == 1 {
+		// registers it under the name itself; one name, so `'P::a'` is no path.
+		if matches := symbolfacts.SpelledBy(idx.LookupQualified(name), []string{name}); len(matches) == 1 {
 			return matches[0], idx.GetFQN(matches[0]), nil
 		}
-		return nil, "", s.notFoundError(name, want...)
+		return nil, "", s.notFoundError(name, read, want...)
 	case 1:
 		return matches[0], idx.GetFQN(matches[0]), nil
 	default:

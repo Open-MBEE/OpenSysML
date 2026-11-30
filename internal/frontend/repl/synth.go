@@ -507,10 +507,10 @@ func matchVariant(v *solve.Var, written string) (string, error) {
 		return matched[0], nil
 	case 0:
 		return "", fmt.Errorf("%s is not a variant of %s (%s)",
-			written, solve.NameText(v.Name), strings.Join(notationNames(v.Sort.Values), ", "))
+			written, solve.NameText(v.Name), strings.Join(solverNames(v.Sort.Values), ", "))
 	default:
 		return "", fmt.Errorf("%s names more than one variant of %s (%s): write the qualified name",
-			written, solve.NameText(v.Name), strings.Join(notationNames(matched), ", "))
+			written, solve.NameText(v.Name), strings.Join(solverNames(matched), ", "))
 	}
 }
 
@@ -537,11 +537,20 @@ func featureNames(vars []*solve.Var) []string {
 	return out
 }
 
-// notationNames writes the names the solver reports as the notation does.
-func notationNames(names []string) []string {
+// solverNames writes the names the solver reports as the notation does.
+func solverNames(names []string) []string {
 	out := make([]string, 0, len(names))
 	for _, name := range names {
 		out = append(out, solve.NameText(name))
+	}
+	return out
+}
+
+// notationNames writes qualified names as the notation does.
+func notationNames(names []string) []string {
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		out = append(out, notationName(name))
 	}
 	return out
 }
