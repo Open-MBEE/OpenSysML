@@ -271,11 +271,13 @@ func (s *Service) restoredAnalysis(ctx context.Context, inputs []sourceInput, mo
 	if l.held == nil {
 		l.held = map[string]string{}
 	}
-	standIns := map[string]string{}
+	batch := make([]wsmodel.Parsed, len(inputs))
 	for i, input := range inputs {
-		doc := documents[i]
-		l.ws.OpenParsed(input.name, []byte(input.content), l.versions, input.kind,
-			doc.Root, doc.ParseDiags, doc.parseWarnings)
+		batch[i] = parsedInput(input, documents[i], l.versions)
+	}
+	l.ws.OpenParsedAll(batch)
+	standIns := map[string]string{}
+	for _, input := range inputs {
 		l.held[input.name] = input.content
 		if l.ws.StandsIn(input.name) {
 			standIns[input.name] = input.content

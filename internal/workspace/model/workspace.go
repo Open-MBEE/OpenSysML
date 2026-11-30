@@ -417,26 +417,56 @@ func (w *Workspace) Update(name string, content []byte, version int) {
 	w.setOpenBuffer(name, content, version)
 }
 
+// Parsed is one document OpenParsedAll installs: a tree parsed elsewhere over
+// Content, of Kind. A nil Root has the text parsed instead.
+type Parsed struct {
+	Name          string
+	Content       []byte
+	Version       int
+	Kind          source.Kind
+	Root          *ast.RootNamespace
+	ParseDiags    []parser.Diagnostic
+	ParseWarnings []parser.Diagnostic
+}
+
 // OpenParsed installs a tree parsed elsewhere as an open buffer over content,
 // without parsing it again; the caller supplies the tree of these bytes and kind.
 func (w *Workspace) OpenParsed(name string, content []byte, version int, kind source.Kind,
 	root *ast.RootNamespace, parseDiags, parseWarnings []parser.Diagnostic) {
-	if root == nil {
-		// No tree to install: parse the text rather than index an empty scope.
-		sf := newDocumentSource(name, content, kind)
-		p := parser.New(sf)
-		root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+	w.OpenParsedAll([]Parsed{{Name: name, Content: content, Version: version, Kind: kind,
+		Root: root, ParseDiags: parseDiags, ParseWarnings: parseWarnings}})
+}
+
+// OpenParsedAll is OpenParsed over the documents as one batch: added to the index
+// in order, wildcard imports expanded once. Same result as opening them one by one.
+func (w *Workspace) OpenParsedAll(parsed []Parsed) {
+	if len(parsed) == 0 {
+		return
+	}
+	docs, kinds := make([]*Document, len(parsed)), make([]source.Kind, len(parsed))
+	for i, in := range parsed {
+		root, parseDiags, parseWarnings, kind := in.Root, in.ParseDiags, in.ParseWarnings, in.Kind
+		if root == nil {
+			// No tree to install: parse the text rather than index an empty scope.
+			sf := newDocumentSource(in.Name, in.Content, kind)
+			p := parser.New(sf)
+			root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+		}
+		docs[i], kinds[i] = newParsedDocument(in.Name, in.Content, in.Version, kind, root, parseDiags, parseWarnings), kind
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.open[name] = true
-	w.kinds[name] = kind
-	doc := newParsedDocument(name, content, version, kind, root, parseDiags, parseWarnings)
-	w.docs[name] = doc
-	w.changes[name]++
-	w.installLocked(doc)
+	names := make([]string, len(docs))
+	for i, doc := range docs {
+		names[i] = doc.Name
+		w.open[doc.Name] = true
+		w.kinds[doc.Name] = kinds[i]
+		w.docs[doc.Name] = doc
+		w.changes[doc.Name]++
+		w.installLocked(doc)
+	}
 	w.index.ExpandWildcardImports()
-	w.invalidateLocked(name)
+	w.invalidateLocked(names...)
 }
 
 // SetOnDisk records a copy of the bytes a file holds on disk. If the document is
