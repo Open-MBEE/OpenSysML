@@ -272,8 +272,11 @@ type Resolver struct {
 	constraintRefs []constraintRef
 	// aliasTargets memoizes the canonical target of each alias. A separate
 	// resolving set makes cycles fail without recursing indefinitely.
+	// aliasMisses are the aliases that missed while an import's target was
+	// read, kept until the imports being read change: see suspend and resume.
 	aliasTargets   map[*symbols.Symbol]resolution
 	resolvingAlias map[*symbols.Symbol]bool
+	aliasMisses    map[*symbols.Symbol]bool
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -318,7 +321,7 @@ type Resolver struct {
 var memoSizeExempt = map[string]bool{
 	"resolving": true, "featuring": true, "redefining": true, "importStack": true,
 	"resolvingImports": true, "importVisits": true, "viewFiltersInProgress": true,
-	"colliding": true, "naming": true, "resolvingAlias": true, "suggesting": true,
+	"colliding": true, "naming": true, "resolvingAlias": true, "aliasMisses": true, "suggesting": true,
 	"probing": true, "valuesInProgress": true, "owners": true, "dependents": true,
 }
 
@@ -382,6 +385,7 @@ func New(idx *symbols.Index) *Resolver {
 		inheritedImports:  map[*symbols.Symbol]bool{},
 		aliasTargets:      map[*symbols.Symbol]resolution{},
 		resolvingAlias:    map[*symbols.Symbol]bool{},
+		aliasMisses:       map[*symbols.Symbol]bool{},
 		reportedQualified: map[*ast.QualifiedName]bool{},
 		invocationNames:   map[*ast.QualifiedName]bool{},
 		invocationScopes:  map[*ast.QualifiedName]*symbols.Scope{},
@@ -716,7 +720,8 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A feature that took its name from qn is never what qn names.
 	res := r.walkQualified(scope, qn, hide.hiding(qn))
 	delete(r.resolving, qn)
-	if !r.Leave() {
+	// An alias standing for itself until its target is known answers this read only.
+	if !r.Leave() || r.aliasPending(res.sym) {
 		return r.found(res)
 	}
 	// A failure met during a semantic query is not memoized: the reference it
