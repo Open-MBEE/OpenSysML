@@ -453,7 +453,10 @@ does with the work depends on the call: a parse (`ParseSource`, `ParseFile`,
 next document or analysis pass and cache nothing, a query (`Query`,
 `RunDocumentQuery`, the queries of `RenderDocument`) stops within a few hundred
 elements or rows, a render (`RenderView`, `RenderDocument`, `ExportGraphs`)
-stops between its phases, the runs, sweeps, checks and
+stops between its phases, a
+migration (`Migrate`) stops between its phases, `Instantiate` stops at the next
+object it would make and keeps none, `InstancePaths` stops within a few hundred
+objects, `ElementProperties` stops before or after reading, the runs, sweeps, checks and
 explorations stop between runs, and any other call — like a service answering a
 caller who stopped listening — still runs to its end. For those a deadline
 bounds how long a caller waits, not how long the engine works.
