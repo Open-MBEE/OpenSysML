@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +36,26 @@ var wasmTargets = []wasmTarget{
 
 // commands are the commands every target builds.
 var commands = []string{"sysml", "sysml-lsp", "sysml-grpc", "sysml-engine", "sysml-syntax", "sysml-core", "sysml-wasm"}
+
+// makefileGCFlagsRecipe matches a Makefile variable holding a -gcflags recipe.
+var makefileGCFlagsRecipe = regexp.MustCompile(`(?m)^([A-Z_]+_GCFLAGS) := (-gcflags=\S+)$`)
+
+// makefileGCFlags returns the Makefile's definition of the named flags variable,
+// so a gate links a command with exactly the flags its build recipe passes.
+func makefileGCFlags(t *testing.T, variable string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	for _, m := range makefileGCFlagsRecipe.FindAllSubmatch(raw, -1) {
+		if string(m[1]) == variable {
+			return string(m[2])
+		}
+	}
+	t.Fatalf("the Makefile defines no %s matching %s", variable, makefileGCFlagsRecipe)
+	return ""
+}
 
 // versionStamp is what -version reports after the cross-link: the value the ldflags
 // below set, so a link that dropped the stamps is caught by a run, not by a release.
@@ -223,6 +244,16 @@ func link(t *testing.T, target wasmTarget, name, tags, gcflags string) string {
 	return a.path
 }
 
+// linkCommand links one command with the flags its Makefile target builds it under.
+func linkCommand(t *testing.T, target wasmTarget, name string) string {
+	t.Helper()
+	gcflags := ""
+	if name == "sysml-lsp" {
+		gcflags = makefileGCFlags(t, "WASM_NOINLINE_GCFLAGS")
+	}
+	return link(t, target, name, "", gcflags)
+}
+
 // wasmModule reports whether the file starts with the WebAssembly magic.
 func wasmModule(path string) error {
 	f, err := os.Open(path)
@@ -260,7 +291,7 @@ func TestWasmBuilds(t *testing.T) {
 			})
 			for _, name := range commands {
 				t.Run("links "+name, func(t *testing.T) {
-					link(t, target, name, "", "")
+					linkCommand(t, target, name)
 				})
 			}
 			if target.goos == "js" {

@@ -357,6 +357,20 @@ release carrying `render_view` and `state_trace` is published, pointing the site
 one-line change — with `data-osml-wasm-exec` pointed at the `wasm_exec.js` of the same
 package, since a module runs only under the `wasm_exec.js` of the Go toolchain that built it.
 
+## The language server
+
+`sysml-lsp` runs at `-stdio` on both targets with the whole language server protocol. Its
+module is built the way the browser REPL's is — without inlining the module's own packages —
+and it writes LSP messages through the protocol library's reflection encoder instead of its
+generated append encoders, which about 15% of the gzipped size pays for with about 13% of the
+analysis speed. The PDF backend and the repository-sync package are not linked: a WebAssembly
+build cannot run Graphviz, and a language server never pushes a branch. The native `sysml-lsp`
+keeps the generated encoders and every backend.
+
+Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: 60,052,655 raw
+bytes and 11,974,823 bytes gzipped with gzip `-9` (the wasm gate embeds the library snapshot
+it generates for the run).
+
 ## What works
 
 Everything that is the language implementation rather than the host around it:

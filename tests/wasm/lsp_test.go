@@ -1,0 +1,89 @@
+package wasm
+
+import (
+	"bytes"
+	"compress/gzip"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// lspGzipBudget bounds the gzipped js sysml-lsp the gate links (-trimpath,
+// stripped, the module's own packages without inlining, the library snapshot
+// embedded, as `make build-wasm` builds it).
+const lspGzipBudget = 12200000
+
+// TestLSPDependencies keeps the language server off the backends a
+// WebAssembly build cannot use, and off the sync machinery a language server
+// never runs, so a new import cannot silently grow the module.
+func TestLSPDependencies(t *testing.T) {
+	const module = "github.com/Open-MBEE/OpenSysML"
+	required := []string{
+		module + "/internal/frontend/lsp",
+		module + "/internal/workspace/model",
+		module + "/internal/workspace/libs",
+		"go.lsp.dev/protocol",
+	}
+	checkWasmDependencies(t, "./cmd/sysml-lsp", required, func(dependency string) bool {
+		for _, prefix := range []string{
+			module + "/internal/doc/docpdf",
+			module + "/internal/translate/interop/reposync",
+		} {
+			if hasDependencyPrefix(dependency, prefix) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// TestTheWASMLSPRecipePassesItsFlags proves `make build-wasm` links the language
+// server with the flags the gate measures, so the budget bounds what it ships.
+func TestTheWASMLSPRecipePassesItsFlags(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	builds := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if !strings.Contains(line, `[ "$$cmd" = sysml-lsp ]`) {
+			continue
+		}
+		builds++
+		if !strings.Contains(line, "$(WASM_NOINLINE_GCFLAGS)") {
+			t.Errorf("the sysml-lsp recipe builds without $(WASM_NOINLINE_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		}
+	}
+	if builds == 0 {
+		t.Error("no Makefile recipe builds sysml-lsp for WebAssembly; the pattern no longer matches it")
+	}
+}
+
+// TestTheWASMLSPFitsItsSizeBudget holds the language server to the download a
+// page pays for it. It links the js target the CLI page would fetch.
+func TestTheWASMLSPFitsItsSizeBudget(t *testing.T) {
+	path := linkCommand(t, wasmTarget{name: "js", goos: "js"}, "sysml-lsp")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+	var compressed bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
+	if err != nil {
+		t.Fatalf("creating the gzip writer: %v", err)
+	}
+	if _, err := zw.Write(data); err != nil {
+		t.Fatalf("compressing %s: %v", path, err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatalf("closing the gzip writer: %v", err)
+	}
+	if size := compressed.Len(); size > lspGzipBudget {
+		t.Errorf("gzipped sysml-lsp.wasm is %d bytes, over the %d-byte budget: "+
+			"the language server grew past its size bound (forbidden dependencies are caught by TestLSPDependencies)",
+			size, lspGzipBudget)
+	} else {
+		t.Logf("sysml-lsp.wasm is %d raw bytes and %d bytes gzipped -9", len(data), size)
+	}
+}
