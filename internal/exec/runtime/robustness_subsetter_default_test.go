@@ -58,16 +58,16 @@ func TestRuntimeRobustnessSubsetterRingOfAnotherObject(t *testing.T) {
 			[]string{"w", "bench.a", "bench.b"}},
 	}
 	for _, tc := range cases {
-		for _, order := range readOrders(tc.paths) {
-			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range readOrders(tc.paths) {
 				held := readsOfBox(t, tc.body, order, nil)
 				for _, path := range tc.paths[1:] {
 					if held[path] != held[tc.paths[0]] {
-						t.Errorf("%s = %s, want the object of %s, %s", path, held[path], tc.paths[0], held[tc.paths[0]])
+						t.Errorf("read order %v: %s = %s, want the object of %s, %s", order, path, held[path], tc.paths[0], held[tc.paths[0]])
 					}
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -79,16 +79,16 @@ func TestRuntimeRobustnessBindingEndsOfOneShareConnector(t *testing.T) {
 		"connection r : L :> real; connection l : L :> link; "
 	paths := []string{"r", "l", "real", "link"}
 	for _, binding := range []string{"binding bind [1] link = [1] real;", "bind link = real;"} {
-		for _, order := range readOrders(paths) {
-			t.Run(binding+"/"+strings.Join(order, ","), func(t *testing.T) {
+		t.Run(binding, func(t *testing.T) {
+			for _, order := range readOrders(paths) {
 				held := readsOfBox(t, decls+binding, order, nil)
 				for _, path := range paths[1:] {
 					if held[path] != held["r"] {
-						t.Errorf("%s = %s, want the connector of r, %s", path, held[path], held["r"])
+						t.Errorf("read order %v: %s = %s, want the connector of r, %s", order, path, held[path], held["r"])
 					}
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -100,17 +100,39 @@ func TestRuntimeRobustnessRequiredSubsetterDrawsCollectionDefault(t *testing.T) 
 		{"attribute", "attribute w : ScalarValues::Integer [*] default 1; attribute v : ScalarValues::Integer :> w;", "1", "[1]"},
 	}
 	for _, tc := range cases {
-		for _, order := range readOrders([]string{"v", "w"}) {
-			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range readOrders([]string{"v", "w"}) {
 				held := readsOfBox(t, tc.body, order, nil)
 				if held["w"] != "["+held["v"]+"]" || strings.Contains(held["v"], "unknown") {
-					t.Errorf("v = %s, w = %s, want w holding only v's value", held["v"], held["w"])
+					t.Errorf("read order %v: v = %s, w = %s, want w holding only v's value", order, held["v"], held["w"])
 				}
 				if tc.v != "" && (held["v"] != tc.v || held["w"] != tc.w) {
-					t.Errorf("v = %s, w = %s, want %s and %s", held["v"], held["w"], tc.v, tc.w)
+					t.Errorf("read order %v: v = %s, w = %s, want %s and %s", order, held["v"], held["w"], tc.v, tc.w)
+				}
+			}
+		})
+	}
+}
+
+// A reference written after drawing one of the values a `default` of many states holds the written object,
+// and the subsetted feature that object beside the default, whichever was read first.
+func TestRuntimeRobustnessWriteAfterDrawingCollectionDefault(t *testing.T) {
+	const body = "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w;"
+	for _, order := range [][]string{{"v", "w", "y", "z"}, {"w", "v", "y", "z"}} {
+		t.Run(strings.Join(order, ","), func(t *testing.T) {
+			held := readsOfBox(t, body, order, func(ctx *Context, box *Instance) {
+				y, err := box.GetFeatureValue(ctx, "y")
+				if err != nil {
+					t.Fatalf("read y: %v", err)
+				}
+				if err := box.SetFeatureValue(ctx, "v", y.HeldValue()); err != nil {
+					t.Fatalf("write v: %v", err)
 				}
 			})
-		}
+			if want := "[" + held["z"] + ", " + held["y"] + "]"; held["v"] != held["y"] || held["w"] != want {
+				t.Errorf("v = %s, w = %s, want %s and %s", held["v"], held["w"], held["y"], want)
+			}
+		})
 	}
 }
 
@@ -124,14 +146,14 @@ func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
 		{"unique holds the default once", "attribute w : " + integer + " [*] default 1; attribute v : " + integer + " :> w = 1;", "[1]", "[1]"},
 	}
 	for _, tc := range cases {
-		for _, order := range readOrders([]string{"w", "v"}) {
-			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range readOrders([]string{"w", "v"}) {
 				held := readsOfBox(t, tc.body, order, nil)
 				if held["w"] != tc.w || held["v"] != tc.v {
-					t.Errorf("w = %s, v = %s, want %s and %s", held["w"], held["v"], tc.w, tc.v)
+					t.Errorf("read order %v: w = %s, v = %s, want %s and %s", order, held["w"], held["v"], tc.w, tc.v)
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -140,7 +162,7 @@ func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
 func TestRuntimeRobustnessCollectionDefaultSourceWrite(t *testing.T) {
 	const body = "attribute s : ScalarValues::Integer = 1; attribute w : ScalarValues::Integer [*] default s; " +
 		"attribute v : ScalarValues::Integer :> w = 7;"
-	for _, order := range readOrders([]string{"w", "v"}) {
+	for _, order := range [][]string{{"w", "v"}, {"v", "w"}} {
 		t.Run(strings.Join(order, ","), func(t *testing.T) {
 			held := readsOfBox(t, body, order, func(ctx *Context, box *Instance) {
 				if err := box.SetFeatureValue(ctx, "s", constInt(5)); err != nil {
@@ -163,18 +185,18 @@ func TestRuntimeRobustnessSubsetterValueOfAnotherType(t *testing.T) {
 		{"through a feature between", `attribute w : ScalarValues::Integer [*]; attribute u [*] :> w; attribute v : ScalarValues::String :> u = "x";`},
 	}
 	for _, tc := range cases {
-		for _, order := range readOrders([]string{"w", "v"}) {
-			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range readOrders([]string{"w", "v"}) {
 				ctx, box, err := instantiateWithLibraries(t, "package test { part def Box { "+tc.body+" } }", "test::Box")
 				if err != nil {
 					t.Fatalf("instantiate: %v", err)
 				}
 				for _, name := range order {
 					if _, err := box.GetFeatureValue(ctx, name); !errors.Is(err, ErrTypeMismatch) {
-						t.Errorf("read %s: %v, want a type mismatch", name, err)
+						t.Errorf("read order %v: read %s: %v, want a type mismatch", order, name, err)
 					}
 				}
-			})
-		}
+			}
+		})
 	}
 }

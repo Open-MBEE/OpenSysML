@@ -713,12 +713,13 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 	// A connector usage bound to another is one feature with it, so the subsetters of each add to both.
 	for _, bound := range ctx.boundConnectorsOf(inst, name) {
 		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, feat *EffectiveFeature) error {
-			// A subsetter drawing its values from this feature adds none to it.
-			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
+			// A subsetter that is to draw one of the values this feature's `default` states adds none to it.
+			if fv, sub := inst.FeatureValues[name], holder.FeatureValues[feat.Name]; fv != nil && sub != nil &&
+				ctx.drawsDefaultOf(holder, sub, ctx.CompositeTypeOf(feat), fv) {
 				return nil
 			}
-			// So does one that is to draw one of the values this feature's `default` states.
-			if fv := inst.FeatureValues[name]; fv != nil && ctx.drawsDefaultOf(feat, ctx.CompositeTypeOf(feat), fv) {
+			// So does one drawing its values from this feature.
+			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
 				return nil
 			}
 			sub, err := holder.GetFeatureValue(ctx, feat.Name)
@@ -1185,8 +1186,13 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 	for _, slot := range subsetted {
 		sub := slot.name
 		subFV, ok := slot.holder.FeatureValues[sub]
-		if !ok || !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) && !ctx.drawsDefaultOf(fv.Feature, composite, subFV) {
+		draws := ok && ctx.drawsDefaultOf(inst, fv, composite, subFV)
+		if !ok || !draws && !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) {
 			continue
+		}
+		// A value later written to fv is held beside the default, so the subsetted feature reads fv again.
+		if draws {
+			ctx.listHeld(fv, subFV)
 		}
 		subKey := featureValueRef{instance: slot.holder.ID, feature: sub}
 		if !subFV.Materialized {
@@ -1236,12 +1242,13 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 	return kept, pooled, nil
 }
 
-// drawsDefaultOf reports a required feature making no object of its own below one holding a `default` of
-// many values: with none to hold beside the default, it holds one of those the default states.
-func (ctx *Context) drawsDefaultOf(feat *EffectiveFeature, composite *symbols.Symbol, subsetted *FeatureValue) bool {
-	above := subsetted.Feature
+// drawsDefaultOf reports a required feature of holder, neither written nor bound and making no object of its
+// own, below one holding a `default` of many values: it holds one of the values that default states.
+func (ctx *Context) drawsDefaultOf(holder *Instance, fv *FeatureValue, composite *symbols.Symbol, subsetted *FeatureValue) bool {
+	feat, above := fv.Feature, subsetted.Feature
 	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && !above.Scalar() &&
-		!feat.statesValue() && fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite)
+		!feat.statesValue() && !fv.Written && !fv.BindingDerived && len(ctx.bindingsOf(holder, feat.Name)) == 0 &&
+		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite)
 }
 
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.
