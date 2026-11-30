@@ -17,3 +17,8 @@
   (`assign y := x { in item s; }`) is the assignment's parameter rather than a syntax error, a control
   node is accepted as it is in any action's body, and a `send` in the body of an action written as
   an assignment is a node of its own that keeps the id it declares.
+  A value invoked with a body that yields a result (`assign y := f { in i; i };`, in a conditional
+  too) is still that invocation, a succession between the members of a bare assignment's or send's
+  body is accepted, a comment between an action's name and the `send` or assignment it is written as
+  no longer hides the statement's parameters, a control node in such an action's body is reported
+  once, and the library snapshot format is bumped for the assignment's body.
