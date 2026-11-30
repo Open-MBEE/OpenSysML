@@ -19,6 +19,14 @@ type Drawn struct {
 	generals     map[ast.Node]map[ast.Node]bool // element decl -> decls of the generals it is drawn with an edge to
 	nestedIn     map[string]string              // node id -> qualified name of the nested view that drew it
 	exposedEdges map[Origin]bool                // origins of the relationships the rendered view exposes, drawn as edges
+	edgeViews    map[Origin]string              // origin of an association line -> qualified name of the nested view that drew it, "" for the rendered view
+	readIn       map[drawnIn]bool               // what each view of the rendering, the rendered one or one nested in it, drew
+}
+
+// drawnIn is one element a view drew as a node or as an edge, by their declarations.
+type drawnIn struct {
+	view, elem ast.Node
+	edge       bool
 }
 
 // Node reports whether the rendering draws sym as a node a Layout positions.
@@ -44,7 +52,8 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
-		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{}}
+		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
+		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -125,6 +134,46 @@ func (d *Drawn) noteExposedEdge(rel *symbols.Symbol) {
 	if d != nil && rel != nil && rel.Decl != nil {
 		d.exposedEdges[rel.Origin()] = true
 	}
+}
+
+// noteEdgeView records that the view named view, "" for the rendered one, drew the association
+// line of def: the view whose body states the line's Route.
+func (d *Drawn) noteEdgeView(def *symbols.Symbol, view string) {
+	if d == nil || def == nil || def.Decl == nil {
+		return
+	}
+	if _, ok := d.edgeViews[def.Origin()]; !ok {
+		d.edgeViews[def.Origin()] = view
+	}
+}
+
+// EdgeView is the qualified name of the view that drew the association line declared at origin,
+// "" for the rendered view; ok is false for an edge that is no association line.
+func (d *Drawn) EdgeView(origin Origin) (view string, ok bool) {
+	if d == nil {
+		return "", false
+	}
+	view, ok = d.edgeViews[origin]
+	return view, ok
+}
+
+// noteIn records that view, the rendered one or one nested in it, drew elem reading its own body.
+func (d *Drawn) noteIn(view, elem *symbols.Symbol, asEdge bool) {
+	if d != nil && view != nil && elem != nil && view.Decl != nil && elem.Decl != nil {
+		d.readIn[drawnIn{view.Decl, elem.Decl, asEdge}] = true
+	}
+}
+
+// NodeIn reports whether view, the rendered one or one nested in it, drew sym as a node a
+// Layout in view's body positions.
+func (d *Drawn) NodeIn(view, sym *symbols.Symbol) bool {
+	return d != nil && view != nil && sym != nil && d.readIn[drawnIn{view.Decl, sym.Decl, false}]
+}
+
+// EdgeIn reports whether view, the rendered one or one nested in it, drew sym as an edge a
+// Route in view's body steers.
+func (d *Drawn) EdgeIn(view, sym *symbols.Symbol) bool {
+	return d != nil && view != nil && sym != nil && d.readIn[drawnIn{view.Decl, sym.Decl, true}]
 }
 
 // NestedView is the qualified name of the nested view that drew the node with id, "" when

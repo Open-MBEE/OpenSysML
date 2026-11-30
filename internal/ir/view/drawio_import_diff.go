@@ -196,6 +196,9 @@ func (m *drawioMatcher) nestedView(base *DrawioCell, origin Origin) string {
 		if m.drawn != nil && m.drawn.exposedEdges[origin] {
 			return ""
 		}
+		if drew, ok := m.drawn.EdgeView(origin); ok {
+			return drew // an association line reads the view that drew its def, not the one that drew its ends
+		}
 		base = m.base.Cell(base.Source)
 	}
 	for hops := 0; base != nil && hops < len(m.base.Cells); hops++ {

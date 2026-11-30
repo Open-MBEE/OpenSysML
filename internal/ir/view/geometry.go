@@ -211,6 +211,7 @@ func (r *Renderer) declaredDress(view, elem *symbols.Symbol, decl ast.Node, node
 // only), nil when none does; a Layout that does not read as geometry is noticed.
 func (r *Renderer) geometryOf(view, elem *symbols.Symbol, out *Rendering) *Geometry {
 	out.drawn.note(elem, false)
+	out.drawn.noteIn(view, elem, false)
 	site, ok := r.model.LayoutOf(view, elem)
 	if !ok {
 		return nil
@@ -284,6 +285,7 @@ func (r *Renderer) routeOf(view, elem *symbols.Symbol, out *Rendering) []Point {
 // trip refuses to reroute it instead of writing a Route nothing follows.
 func (r *Renderer) unsteeredRoute(view, elem *symbols.Symbol, out *Rendering) []Point {
 	out.drawn.note(elem, true)
+	out.drawn.noteIn(view, elem, true)
 	site, ok := r.model.RouteOf(view, elem)
 	if !ok {
 		return nil

@@ -9,13 +9,18 @@ import (
 
 // DrawioOperations turns the edits an import of a draw.io file found into the
 // operations writing them: each annotation stated in the body of the imported
-// view — inline on the element with inline set — and, whatever the scope, inline
+// view, or of the view nested in it that drew the element — inline on the element
+// with inline set — and, whatever the scope, inline
 // on an element no qualified name reaches, as a view's body cannot name it. A
 // moved note or picture rewrites the annotation that drew it.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
 	for _, e := range imp.Edits {
 		viewName := imp.View
+		if e.View != "" {
+			// A nested view reads the annotations of its own body, so that body is the one written.
+			viewName = e.View
+		}
 		if inline || e.FQN == "" {
 			viewName = ""
 		}

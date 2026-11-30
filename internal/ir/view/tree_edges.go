@@ -218,6 +218,7 @@ func (g *treeGraph) drawAssociation(node *Node, site treeSite, line association)
 		edge.FromLabel, edge.ToLabel = labels[1], labels[0]
 	}
 	g.add(edge, def)
+	g.out.drawn.noteEdgeView(def, g.out.drawn.NestedView(node.ID))
 	for i := range g.out.Notes {
 		if n := &g.out.Notes[i]; n.Anchor == node.ID {
 			n.Anchor, n.EdgeFrom, n.EdgeTo = "", edge.From, edge.To

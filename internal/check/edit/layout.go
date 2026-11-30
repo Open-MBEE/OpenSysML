@@ -552,7 +552,7 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	} else {
 		placed = wantNode && drawn.Node(sym) || wantEdge && drawn.Edge(sym)
 	}
-	if placed {
+	if placed || target.owner == nil && m.placedNested(renderer, viewSym, sym, wantNode, wantEdge) {
 		return nil
 	}
 	// A view draws what it exposes and, under those nodes, their members: a
@@ -564,6 +564,18 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	}
 	return &Error{Failure: FailureNotDrawn, OperationIndex: i,
 		Message: fmt.Sprintf("the rendering of %s does not draw %s as %s", op.View, m.label(op), role)}
+}
+
+// placedNested reports whether a view enclosing viewSym draws sym, as a node or an edge, reading
+// viewSym's body: a nested view is drawn in the kind of the view it is nested in.
+func (m Model) placedNested(renderer *view.Renderer, viewSym, sym *symbols.Symbol, wantNode, wantEdge bool) bool {
+	for outer := viewSym.Owner(); outer != nil && semantics.IsView(outer); outer = outer.Owner() {
+		drawn, err := renderer.DrawnIn(outer)
+		if err == nil && (wantNode && drawn.NodeIn(viewSym, sym) || wantEdge && drawn.EdgeIn(viewSym, sym)) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkLane refuses a Layout about a performer with several swimlanes in the rendering it
