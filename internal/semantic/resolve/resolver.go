@@ -293,6 +293,8 @@ type Resolver struct {
 	// on a lookup, by its depth: see suspend, resume and leave.
 	aliasMisses map[*symbols.Symbol]aliasMiss
 	cutMisses   map[int][]*symbols.Symbol
+	// importsMissed is the read of a namespace's imports the unqualified walk need not repeat.
+	importsMissed importMiss
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -606,6 +608,9 @@ func (r *Resolver) lookupMemberThrough(sym *symbols.Symbol, name string, hide *r
 		if found, ok := r.matchImport(sym.Scope, imp, name); ok {
 			return found, true
 		}
+	}
+	if visible == nil {
+		r.importsMissed = importMiss{scope: sym.Scope, name: name}
 	}
 	return nil, false
 }

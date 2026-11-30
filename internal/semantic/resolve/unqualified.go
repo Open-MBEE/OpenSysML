@@ -46,6 +46,7 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 			return resolution{sym: sym, ok: true}
 		}
 
+		r.importsMissed = importMiss{}
 		if sym, ok := r.visibleMember(r.scopeOwner(s), name, hide); ok {
 			return resolution{sym: sym, ok: true}
 		}
@@ -516,15 +517,24 @@ func isParameter(sym *symbols.Symbol) bool {
 	return false
 }
 
+// importMiss is a read of every import of scope that found no member called name.
+type importMiss struct {
+	scope *symbols.Scope
+	name  string
+}
+
 // lookupImports checks every import declared directly in scope for a member
 // matching name.
 func (r *Resolver) lookupImports(scope *symbols.Scope, name string) (*symbols.Symbol, bool) {
+	// The member lookup of the namespace just read these imports for name and found none.
+	missed := r.importsMissed == importMiss{scope: scope, name: name}
+	r.importsMissed = importMiss{}
 	for _, imp := range r.scopeImports(scope) {
 		if r.resolvingImports[imp] {
 			r.passOver(imp, name)
 			continue
 		}
-		if !r.importPrefixAvailable(scope, imp, name) {
+		if missed || !r.importPrefixAvailable(scope, imp, name) {
 			continue
 		}
 		if sym, ok := r.matchImport(scope, imp, name); ok {
