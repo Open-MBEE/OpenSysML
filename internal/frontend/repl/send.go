@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -583,11 +584,16 @@ func orAnySignal(signalType string) string {
 // signalText writes a message as the send that posts it: the signal with its
 // payload, parameter by parameter.
 func signalText(msg runtime.Message) string {
+	// A declared signal is written as the notation names it, `'a::b'` quoted.
+	signal := msg.SignalType
+	if msg.Signal != nil {
+		signal = source.QualifiedNameOf([]string{symbols.MemberName(msg.Signal)})
+	}
 	if len(msg.Payload) == 0 {
 		if msg.Value != nil {
-			return msg.SignalType + "(" + runtime.FormatValue(*msg.Value) + ")"
+			return signal + "(" + runtime.FormatValue(*msg.Value) + ")"
 		}
-		return msg.SignalType
+		return signal
 	}
 	names := make([]string, 0, len(msg.Payload))
 	for name := range msg.Payload {
@@ -598,5 +604,5 @@ func signalText(msg runtime.Message) string {
 	for _, name := range names {
 		args = append(args, name+"="+runtime.FormatValue(msg.Payload[name]))
 	}
-	return msg.SignalType + "(" + strings.Join(args, ", ") + ")"
+	return signal + "(" + strings.Join(args, ", ") + ")"
 }
