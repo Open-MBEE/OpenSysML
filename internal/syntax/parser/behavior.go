@@ -3423,16 +3423,32 @@ func (p *Parser) parseTransitionTail(start int, name ast.NameSegment, source *as
 }
 
 // parseTransitionEffect parses the effect of a transition, whose `do` is already
-// consumed: a single action (`do action alarm send Alert() to op`, `do assign
-// x := 1`) as SysML.xtext `TransitionUsage` states it, or the braced body of
-// an anonymous action (`do { … }`, EffectBehaviorUsage's `'{' ActionBodyItem* '}'`).
+// consumed (SysML.xtext EffectBehaviorUsage): nothing, or a perform, accept, send
+// or assignment declaration. A bare `do { … }` parses as an anonymous action,
+// which the notation pass reports as nonstandard.
 func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 	if p.at(lexer.LBrace) {
 		leave := p.enterTransitionEffect()
 		defer leave()
 		return []ast.Node{p.parseBracedActionUsage("")}, nil
 	}
+	if p.atKeyword("then") {
+		// EmptyActionUsage: the `do` performs an action that states nothing.
+		return nil, nil
+	}
 	effectTok := p.peek()
+	if p.atKeyword("accept") {
+		leave := p.enterTransitionEffect()
+		defer leave()
+		return []ast.Node{p.parseAcceptNode(effectTok.Span.Offset, ast.VisibilityDefault, nil, nil)}, nil
+	}
+	if p.atName() || p.at(lexer.Dollar) && p.peekN(1).Kind == lexer.ColonColon {
+		// PerformActionUsageDeclaration's reference form: `do notify then idle;`.
+		leave := p.enterTransitionEffect()
+		defer leave()
+		// The usage is a perform whose keyword the `do` stands for.
+		return []ast.Node{p.parsePerformedActionReference(effectTok.Span.Offset, featureMods{}, "perform")}, nil
+	}
 	if p.atKeyword("action") || p.atKeyword("perform") {
 		leave := p.enterTransitionEffect()
 		defer leave()
@@ -3445,6 +3461,13 @@ func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 		defer leave()
 		effect := p.parseActionMember()
 		p.rejectTerminateEffect(effectTok, effect)
+		switch effectTok.KeywordID {
+		case "assign", "send", "terminate":
+		default:
+			// EffectBehaviorUsage admits a perform, accept, send or assignment
+			// declaration (SysML.xtext PerformedActionUsage), no control node.
+			p.error(effectTok.Span, fmt.Sprintf("a transition's effect cannot be `%s`: write it in the effect's body (`do action { %s … }`)", effectTok.KeywordID, effectTok.KeywordID))
+		}
 		return []ast.Node{effect}, nil
 	}
 	msg := "expected an action after 'do': an action declaration (`do action alarm send Alert() to operator`), a behavioral statement or '{'"

@@ -2488,7 +2488,11 @@ func (d *decoder) transitionText(el *element, annotations []string, depth int) (
 		if err != nil {
 			return "", "", err
 		}
-		words = append(words, "do", text)
+		words = append(words, "do")
+		// An empty effect (EmptyActionUsage) writes `do` alone.
+		if text != "" {
+			words = append(words, text)
+		}
 	}
 	// A guarded succession's written target end rides on the target connector
 	// end of the succession the transition owns (`then [m] b`).
