@@ -79,6 +79,56 @@ package Meta { metadata def Mark; }
 	}
 }
 
+// An alias named by an `about` annotation is asked for while the annotations are
+// indexed, when the filter its target lies behind cannot yet be judged. That
+// miss is not its answer: the alias is followed once the index is complete.
+func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		packages []string
+	}{
+		{"the alias a filter is following", []string{
+			`package K { public import Q::*[@Meta::Mark]; }`,
+			`package Meta { metadata def Mark; }`,
+			`package Q { alias DD for F::D; }`,
+			`package Z { metadata Meta::Mark about Q::DD; }`,
+			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
+			`package F { public import R::*[@Meta::Mark]; }`,
+			`package R { part def D; }`,
+			`package Use { part a : Q::DD; part b : K::DD; part c : F::D; }`,
+		}},
+		{"an alias of a filtered alias", []string{
+			`package Q { alias DD for F::D; alias EE for K::DD; }`,
+			`package K { public import Q::*[@Meta::Mark]; }`,
+			`package R { part def D; }`,
+			`package Z { metadata Meta::Mark about Q::EE; }`,
+			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
+			`package Meta { metadata def Mark; }`,
+			`package Use { part a : Q::DD; part b : K::DD; part c : F::D; part d : Q::EE; part e : K::EE; }`,
+			`package F { public import R::*[@Meta::Mark]; }`,
+		}},
+		{"with no filter over the alias", []string{
+			`package Z { metadata Meta::Mark about Q::DD; }`,
+			`package Q { alias DD for F::D; }`,
+			`package F { public import R::*[@Meta::Mark]; }`,
+			`package Ann { private import R::*; metadata Meta::Mark about D; }`,
+			`package R { part def D; }`,
+			`package Meta { metadata def Mark; }`,
+			`package Use { part a : Q::DD; part c : F::D; }`,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for first := range tc.packages {
+				packages := append(slices.Clone(tc.packages[first:]), tc.packages[:first]...)
+				src := strings.Join(packages, "\n") + "\n"
+				for _, d := range except(analyzeFilterSource(t, src), "sysml-notation") {
+					t.Errorf("unexpected diagnostic: %s: %s, in\n%s", d.Code, d.Message, src)
+				}
+			}
+		})
+	}
+}
+
 // A negated filter over an alias naming nothing leaves every reference to that
 // alias unresolved, whichever of the packages is declared first.
 func TestFilterOverAnAliasNamingNothingIsIndependentOfDeclarationOrder(t *testing.T) {
