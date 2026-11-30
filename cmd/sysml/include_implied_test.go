@@ -92,3 +92,26 @@ func TestConvertIncludeImplied(t *testing.T) {
 		})
 	}
 }
+
+// A conversion that records a run first says the same as a plain one: the notation it writes
+// holds no implied relationship.
+func TestRecordedConversionReportsImpliedOmitted(t *testing.T) {
+	binary := buildCLI(t)
+	source := writeRecordModel(t)
+	run := func(args ...string) string {
+		t.Helper()
+		var notes bytes.Buffer
+		cmd := exec.Command(binary, append([]string{source, "-record-run", "Demo::timed", "-convert", "sysml", "-o", filepath.Join(t.TempDir(), "out.sysml")}, args...)...)
+		cmd.Stderr = &notes
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("-record-run -convert sysml %v: %v\n%s", args, err, notes.String())
+		}
+		return notes.String()
+	}
+	if notes := run("-include-implied"); !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-record-run -convert sysml -include-implied said %q, want the notice that implied relationships are left out", notes)
+	}
+	if notes := run(); strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-record-run -convert sysml without the option said %q", notes)
+	}
+}

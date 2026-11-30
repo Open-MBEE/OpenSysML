@@ -391,6 +391,7 @@ func convertRecorded(input string, to convert.Format) (int, error) {
 			fmt.Fprintln(os.Stderr, line)
 		}
 	}
+	reportImpliedOmitted(to)
 	return exitHolds, nil
 }
 
