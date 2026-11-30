@@ -87,6 +87,8 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: "attribute w : ScalarValues::Integer [*] default 5; attribute v : ScalarValues::Integer :> w = 7;"},
 		{name: "control/equal_default_of_the_subsetted", within: map[string]string{"v": "w"},
 			body: "attribute w : ScalarValues::Integer default 5; attribute v : ScalarValues::Integer :> w = 5;"},
+		{name: "control/empty_value_beside_a_bound", within: map[string]string{"v": "y", "w": "y"},
+			body: "part y : Node; part w : Node; part t : Node [0..1] :> w = (); part v : Node :> w = y;"},
 		{name: "control/default_value_alone", body: "part z : Node; part w : Node; part u : Node :> w default z;", within: map[string]string{"u": "w"}},
 		{name: "control/initial_value_alone", body: "part z : Node; part w : Node; part u : Node :> w := z;", within: map[string]string{"u": "w"}},
 		{name: "control/default_value_of_the_same_object", body: "part y : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default y;",
@@ -259,6 +261,39 @@ func TestRuntimeRobustnessPartialConnectionBinding(t *testing.T) {
 			}
 			if held["link"] != "["+held["wired"]+"]" || held["real"] != "["+held["extra"]+"]" || held["wired"] == held["extra"] {
 				t.Errorf("%s: read order %v: %v, want link holding wired's connector alone and real extra's", binding, order, held)
+			}
+		}
+	}
+}
+
+// A write to a feature sharing one value with the features subsetting it is read by each of them, whichever is written.
+func TestRuntimeRobustnessSubsetterSharedValueAfterWrite(t *testing.T) {
+	const src = "package test { part def Node; part def Box { part o : Node; part w : Node; part v : Node :> w; part u : Node :> v; } }"
+	names := []string{"w", "v", "u"}
+	for _, written := range names {
+		for _, order := range readOrders(names) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			read := func(name string) Value {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s := o, read order %v: %s: %v", written, order, name, err)
+				}
+				return fv.HeldValue()
+			}
+			for _, name := range order {
+				read(name)
+			}
+			o := read("o")
+			if err := inst.SetFeatureValue(ctx, written, o); err != nil {
+				t.Fatalf("%s := o: %v", written, err)
+			}
+			for _, name := range order {
+				if got := read(name); !ctx.equalValues(got, o) {
+					t.Errorf("%s := o, read order %v: %s = %s, want o, %s", written, order, name, FormatValue(got), FormatValue(o))
+				}
 			}
 		}
 	}

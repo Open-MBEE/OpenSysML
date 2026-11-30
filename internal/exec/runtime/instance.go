@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -1714,7 +1715,9 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 		return false, nil
 	}
 	var contributed []Value
-	if leader := ctx.leadingSubsetter(inst, name); leader != nil {
+	var led *FeatureValue
+	leader := ctx.leadingSubsetter(inst, name)
+	for leader != nil {
 		key := featureValueRef{instance: inst.ID, feature: name}
 		// Features subsetting each other in a ring hold one object, made where the ring closes; so does a
 		// subsetter whose stated value, being read, reads this feature.
@@ -1722,7 +1725,8 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 			return false, nil
 		}
 		ctx.leadingSubsetters[key] = true
-		led, err := inst.GetFeatureValue(ctx, leader.Name)
+		var err error
+		led, err = inst.GetFeatureValue(ctx, leader.Name)
 		delete(ctx.leadingSubsetters, key)
 		if err != nil {
 			return false, fmt.Errorf("subsetting feature %s of %s: %w", leader.Name, name, err)
@@ -1730,7 +1734,14 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 		if contributed, err = ctx.HeldElements(led.HeldValue()); err != nil {
 			return false, err
 		}
-	} else if ctx.reachedBelow(inst, name, map[string]bool{}) {
+		// One stating no value leads nothing: the next subsetter does.
+		next := ctx.leadingSubsetter(inst, name)
+		if len(contributed) != 0 || next == nil || next.Name == leader.Name {
+			break
+		}
+		leader, led = next, nil
+	}
+	if leader == nil && ctx.reachedBelow(inst, name, map[string]bool{}) {
 		var err error
 		if contributed, err = ctx.subsettingContributions(inst, name); err != nil {
 			return false, err
@@ -1742,8 +1753,15 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, contributed); err != nil {
 		return false, err
 	}
-	_, err := inst.holdContributed(ctx, fv, name, contributed)
-	return err == nil, err
+	if _, err := inst.holdContributed(ctx, fv, name, contributed); err != nil {
+		return false, err
+	}
+	// The two hold one value, so a write to either is one the other reads again.
+	if led != nil {
+		ctx.listRead(led, fv)
+		ctx.listRead(fv, led)
+	}
+	return true, nil
 }
 
 // refuseBoundOutside reports a feature stating a value (bound, default or initial) other than the one a feature
@@ -2177,13 +2195,49 @@ func (ctx *Context) reachedBelow(inst *Instance, name string, seen map[string]bo
 // leadingSubsetter is the subsetter whose value a single-valued feature of inst holds: the first stating
 // a value, else the first required one making its own, each reached through optional ones; nil where none is.
 func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeature {
-	if stating := ctx.statingBelow(inst, name, map[string]bool{}); stating != nil {
+	// A subsetter read to state no value (`= ()`) leads nothing: the next one does.
+	none := map[string]bool{}
+	for {
+		leader := ctx.leaderBut(inst, name, none)
+		if leader == nil || !ctx.statesNone(inst, leader) {
+			return leader
+		}
+		none[leader.Name] = true
+	}
+}
+
+// leaderBut is leadingSubsetter over the subsetters not named in none.
+func (ctx *Context) leaderBut(inst *Instance, name string, none map[string]bool) *EffectiveFeature {
+	if stating := ctx.statingBelow(inst, name, maps.Clone(none)); stating != nil {
 		return stating
 	}
-	if holders := ctx.holdingSubsetters(inst, name, map[string]bool{}); len(holders) > 0 {
+	if holders := ctx.holdingSubsetters(inst, name, maps.Clone(none)); len(holders) > 0 {
 		return &holders[0]
 	}
 	return nil
+}
+
+// statesNone reports a feature of inst whose stated value, read, is empty.
+func (ctx *Context) statesNone(inst *Instance, feat *EffectiveFeature) bool {
+	fv := inst.FeatureValues[feat.Name]
+	return feat.DefaultValue != nil && fv != nil && fv.Materialized && len(elementsOf(fv.HeldValue())) == 0
+}
+
+// settledLeader is leadingSubsetter once each subsetter stating a value ahead of it is read, as one stating none leads nothing.
+func (ctx *Context) settledLeader(inst *Instance, name string) *EffectiveFeature {
+	for {
+		leader := ctx.leadingSubsetter(inst, name)
+		if leader == nil || leader.DefaultValue == nil {
+			return leader
+		}
+		key := featureValueRef{instance: inst.ID, feature: leader.Name}
+		if fv := inst.FeatureValues[leader.Name]; fv == nil || fv.Materialized || ctx.materializing[key] > 0 {
+			return leader
+		}
+		if _, err := inst.GetFeatureValue(ctx, leader.Name); err != nil || !ctx.statesNone(inst, leader) {
+			return leader
+		}
+	}
 }
 
 // statingBelow is the first feature below the named one of inst stating a value, in declaration order, each
@@ -2283,9 +2337,9 @@ func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[stri
 			}
 			bound := ctx.boundConnectorsOf(inst, sub)
 			single := ctx.singleValuedAmong(inst, bound)
-			leader := ctx.leadingSubsetter(inst, sub)
+			leader := ctx.settledLeader(inst, sub)
 			leads := leader != nil && slices.Contains(self, leader.Name)
-			if single != nil && (leader != nil && !leads || ctx.statesReadableValue(inst, single)) {
+			if single != nil && (leader != nil && !leads || single.Written || ctx.statesReadableValue(inst, single)) {
 				return single
 			}
 			for _, name := range bound {
@@ -2345,8 +2399,12 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, held); err != nil {
 		return false, err
 	}
-	_, err = inst.holdContributed(ctx, fv, name, held)
-	return err == nil, err
+	if _, err = inst.holdContributed(ctx, fv, name, held); err != nil {
+		return false, err
+	}
+	// A write to the feature it shares its value with is one it reads again.
+	ctx.listRead(led, fv)
+	return true, nil
 }
 
 // holdContributed makes fv hold the values the features subsetting it contribute,
