@@ -276,7 +276,7 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers()}
 		passes.PrepareBatch(index, batch)
 		for i, document := range documents {
-			document.diagnostics, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
+			document.diagnostics, _, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
 				document.root, document.diagnostics, index, passes.Options{Conformance: mode}, batch)
 			document.diagnostics = passes.WithoutLints(document.diagnostics, nil, nil)
 		}

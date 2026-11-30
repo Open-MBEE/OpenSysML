@@ -49,6 +49,11 @@ func (d compactDocument) expand(t *testing.T) []map[string]any {
 			if handle, ok := v["@id"].(float64); ok {
 				return map[string]any{"@id": d.IDs[int(handle)]}
 			}
+			out := make(map[string]any, len(v))
+			for name, item := range v {
+				out[name] = restore("", item)
+			}
+			return out
 		}
 		return value
 	}
