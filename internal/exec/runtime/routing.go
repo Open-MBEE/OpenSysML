@@ -274,6 +274,12 @@ func (ctx *Context) namespaceCollectionAddresses(scope *symbols.Scope, segments 
 		if !ok || !ctx.namesObjects(sym) {
 			continue
 		}
+		if u, isUsage := sym.Decl.(*ast.Usage); isUsage && u.IsReference && !ctx.namespaceValued(sym) {
+			// A reference holds what binds it: nothing binding it, no object is made to stand for its bound.
+			if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || !bound {
+				return nil, err
+			}
+		}
 		owners, err := ctx.denotedObjects(sym)
 		if err != nil {
 			return nil, err

@@ -84,6 +84,17 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 		}
 	})
 
+	t.Run("a_reference_collection_nothing_binds_receives_nothing", func(t *testing.T) {
+		src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
+		ref part systems : Receiver [2];
+		interface link connect operator.outp to systems.inp;
+	}`
+		_, _, err := instantiateInSource(t, src, "test::operator")
+		if !errors.Is(err, errUnroutableSend) {
+			t.Fatalf("err = %v, want errUnroutableSend: no object stands for an unbound reference", err)
+		}
+	})
+
 	t.Run("without_a_connection_the_send_is_unroutable", func(t *testing.T) {
 		src := namespaceConnectionHead + `
 	}`
