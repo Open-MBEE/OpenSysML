@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -753,6 +754,9 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 	if !owned && (!r.eachImportedMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield)) {
 		return
 	}
+	if owned && !r.eachReimportedMatchOfImport(target, scope, imp, name, admit, yield) {
+		return
+	}
 	if imp.IsRecursive {
 		r.eachSubtreeMatch(target, name, imp, admit, yield)
 	}
@@ -821,6 +825,27 @@ func (r *Resolver) eachImportedMatchOfImport(
 	return true
 }
 
+// eachReimportedMatchOfImport yields a member the target declares under name that this import does
+// not surface but an import of the target brings on: the same element, visible by that import.
+func (r *Resolver) eachReimportedMatchOfImport(
+	target *symbols.Symbol, scope *symbols.Scope, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool,
+) bool {
+	if target.Scope == nil {
+		return true
+	}
+	var hidden []*symbols.Symbol
+	for _, sym := range target.Scope.LookupLocalAll(name) {
+		if !visibleThroughImport(imp, sym) {
+			hidden = append(hidden, sym)
+		}
+	}
+	if len(hidden) == 0 {
+		return true
+	}
+	own := func(sym *symbols.Symbol) bool { return slices.Contains(hidden, sym) && admit(sym) }
+	return r.eachImportedMatchOfImport(target, scope, imp, name, own, yield)
+}
+
 // eachIndexedMatchOfImport yields the symbols the index registers under the target that a namespace
 // import re-exports under name (wildcard imports populate the index, not the scope); it reports
 // false once yield stops the iteration.
@@ -879,6 +904,7 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	}
 	var target *symbols.Symbol
 	var ok, passed bool
+	r.aliasLed = false
 	r.suspend(imp)
 	// The target is read on its own, apart from the lookup that needs it.
 	r.aside(func() { target, passed, ok = r.importName(scope, imp.Imported, imp) })
@@ -889,6 +915,7 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 		// Its target is read aside too: a miss past a suspended import is not its answer.
 		r.aside(func() { target = r.AliasedElement(target) })
 		if target.Kind == symbols.SymbolAlias {
+			r.aliasLed = r.aliasPending(target)
 			return nil, false
 		}
 	}
@@ -907,14 +934,14 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 // An alias that missed under the imports read so far may resolve under these.
 func (r *Resolver) suspend(imp *ast.Import) {
 	r.resolvingImports[imp] = true
-	clear(r.aliasMisses)
+	r.forgetAliasMisses()
 }
 
 // resume ends the read of imp's target that suspend began. A target read past a
 // suspended import stands only until the outermost of them has resolved.
 func (r *Resolver) resume(imp *ast.Import) {
 	delete(r.resolvingImports, imp)
-	clear(r.aliasMisses)
+	r.forgetAliasMisses()
 	if len(r.resolvingImports) == 0 {
 		clear(r.passedTargets)
 	}
@@ -968,6 +995,19 @@ func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
 	}
 	_, known := r.aliasTargets[sym]
 	return !known
+}
+
+// aliasMissed reports whether sym is an alias standing for itself that named
+// nothing when its target was last read.
+func (r *Resolver) aliasMissed(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	if _, missed := r.aliasMisses[sym]; missed {
+		return true
+	}
+	target, known := r.aliasTargets[sym]
+	return known && !target.ok
 }
 
 // importPrefixAvailable reports whether imp can surface name from scope: a
