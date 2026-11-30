@@ -12,8 +12,7 @@ import (
 // operations writing them: each annotation stated in the body of the imported
 // view — inline on the element with inline set — and, whatever the scope, inline
 // on an element no qualified name reaches, as a view's body cannot name it. A
-// moved note or picture rewrites the annotation that drew it. What a nested view draws is
-// resolved in that view, so its body states it.
+// moved note or picture rewrites the annotation that drew it.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	return drawioOperations(imp, inline, nil)
 }
