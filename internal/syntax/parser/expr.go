@@ -646,7 +646,6 @@ func (p *Parser) atBodyExprMember() bool {
 	return false
 }
 
-// parseBodyExpr parses `{ [doc] (in param ;)* (member)* resultExpr }`.
 // bodyArgument parses the body a name is invoked with. Where the '{' may instead open an action
 // node's body, it is an argument only when it reads as one cleanly and yields a result.
 func (p *Parser) bodyArgument() (ast.Node, bool) {
@@ -664,6 +663,7 @@ func (p *Parser) bodyArgument() (ast.Node, bool) {
 	return nil, false
 }
 
+// parseBodyExpr parses `{ [doc] (in param ;)* (member)* resultExpr }`.
 func (p *Parser) parseBodyExpr(start int) ast.Node {
 	p.advance() // {
 	defer p.pushBodyContext(bodyOther)()
