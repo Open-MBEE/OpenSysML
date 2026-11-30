@@ -553,7 +553,7 @@ func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.S
 }
 
 // featuringContextsVia is featuringContexts for a feature reached as the first link of the chains
-// in via, nil for the feature asked about; each link is walked once, so a cycle of chains ends.
+// in via, nil for the feature asked about; a cycle of chains ends on the owner of the link closing it.
 func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if sym == nil || sym.Kind.IsDefinition() {
 		return nil
@@ -572,6 +572,10 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 	// A `member` feature is not featured by its owner (KerML 7.3.2.6); like a link no type owns,
 	// it keeps the types it derives and those of the first feature it chains (KerML 8.3.3.3.4).
 	if via[sym] {
+		// No rule gives a chain that starts from itself a featuring type, so it keeps its owner's.
+		if owner := owningType(sym); owner != nil {
+			return []*symbols.Symbol{owner}
+		}
 		return nil
 	}
 	if via == nil {

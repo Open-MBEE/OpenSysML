@@ -123,7 +123,7 @@ func TestMemberChainThroughAPackageLevelChainKeepsItsFeaturingType(t *testing.T)
 }
 
 // Member chains that name each other have no first feature to be featured through: asking for
-// their featuring types ends, and leaves them accessible.
+// their featuring types ends on their owner, so only an unrelated type's reference is reported.
 func TestMemberChainsNamingEachOtherEnd(t *testing.T) {
 	src := `package P {
 	classifier A {
@@ -131,9 +131,13 @@ func TestMemberChainsNamingEachOtherEnd(t *testing.T) {
 		member feature b chains a.x { feature x; }
 		feature use = a;
 	}
+	classifier B {
+		feature other = A::a;
+	}
 }`
-	if got := featuringTypesReports(t, "<t>.kerml", src); len(got) != 0 {
-		t.Errorf("want no reference reported over a cycle of member chains, got %v", got)
+	got := featuringTypesReports(t, "<t>.kerml", src)
+	if len(got) != 1 || got[0] != "A::a" {
+		t.Errorf("want A::a alone reported, from the unrelated B, over a cycle of member chains, got %v", got)
 	}
 }
 
