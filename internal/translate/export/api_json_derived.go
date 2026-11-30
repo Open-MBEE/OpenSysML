@@ -373,8 +373,10 @@ func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature me
 	predicate := apiJSONSysMLPredicate("featuringType")
 	var values []any
 	seen := make(map[string]bool)
+	stated := false
 	add := func(types []rdf.Term) {
 		for _, typ := range types {
+			stated = true
 			if id := rdf.ReferenceID(subject, typ); typ.IsIRI() && !seen[id] {
 				seen[id] = true
 				values = append(values, APIJSONReference{ID: id})
@@ -387,11 +389,12 @@ func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature me
 			add(w.graph.ObjectsView(relationship, predicate))
 		}
 	}
-	// With no stated type there is nothing to complete: the property stays as the graph has it.
-	stated := len(values)
-	if stated == 0 {
+	// With no stated type there is nothing to complete; one stated by an unresolved name counts,
+	// and is left out as its TypeFeaturing leaves it out.
+	if !stated {
 		return nil, false
 	}
+	resolved := len(values)
 	implied, _ := w.evaluation.evaluator.ImpliedFeaturingTypes(feature)
 	for _, value := range implied {
 		if id, ok := w.derivedElementID(value.Element); ok && value.Kind == metamodel.ElementValue && !seen[id] {
@@ -400,7 +403,7 @@ func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature me
 		}
 	}
 	// The feature's own clauses alone are what the graph states, written as they are.
-	return values, len(featurings) > 0 || len(values) > stated
+	return values, len(values) > 0 && (len(featurings) > 0 || len(values) > resolved)
 }
 
 // completionOmitted reports a completed property the subject's element object

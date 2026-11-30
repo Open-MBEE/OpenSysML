@@ -2477,7 +2477,10 @@ stated and not listed. A feature's `featuringType` reads the standalone
 `featuring` declarations of the written documents too: a featuring type a
 document that is not written declares is written by its id, after the feature's
 own `featured by` types, and a declaration in a document that is not written
-adds nothing, as a comment `about` the element in one adds none. A
+adds nothing, as a comment `about` the element in one adds none. A nested
+feature keeps its owning type after such a type, stated inline or standalone;
+a featuring type whose name does not resolve is left out, as its TypeFeaturing
+leaves it out, and the owning type is still written. A
 standard-library element is not written with a model, so the model's
 `featuring` of a library feature is written as its TypeFeaturing alone;
 `GetElementProperties` answers the library feature from its library document's

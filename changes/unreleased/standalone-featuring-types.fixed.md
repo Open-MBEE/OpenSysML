@@ -14,3 +14,5 @@
   give a standard-library feature.
   At the prompt, `%eval` of a library element's metaobject (`x meta T`, `x.metadata`) reads the
   session's declarations about it, such a `featuring` or an `about` annotation included.
+  A nested feature featured by a type of an unwritten document, or by a name that does not
+  resolve, is written with its owning type too, for the inline clause and the declaration alike.

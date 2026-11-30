@@ -268,3 +268,33 @@ func TestAPIJSONFeaturingTypeOfANestedFeatureAcrossAnUnwrittenDocument(t *testin
 			strings.Join(missing, "\n"), strings.Join(added, "\n"))
 	}
 }
+
+// A nested feature whose featuring type does not resolve in the converted model keeps its owning
+// type: the unresolved type is left out, as its TypeFeaturing leaves it out.
+func TestAPIJSONFeaturingTypeOfANestedFeatureWithAnUnresolvedType(t *testing.T) {
+	app := source.New("n.kerml", []byte(`package N {
+	classifier K { feature g; feature h featured by Lib::T; feature p; }
+	featuring K::g by Lib::T;
+}`))
+	graph, err := ModelElementGraphWith([]ModelDocument{{File: app, Root: parser.New(app).ParseFile()}}, IDQualifiedName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := WriteAPIJSON(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for _, id := range []string{"N__K__g", "N__K__h", "N__K__p"} {
+		var got []string
+		references, _ := elements[id]["featuringType"].([]any)
+		for _, reference := range references {
+			object, _ := reference.(map[string]any)
+			name, _ := object["@id"].(string)
+			got = append(got, name)
+		}
+		if want := []string{"N__K"}; !slices.Equal(got, want) {
+			t.Errorf("%s featuringType = %v, want %v", id, got, want)
+		}
+	}
+}
