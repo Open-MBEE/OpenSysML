@@ -35,6 +35,11 @@
 (declare-function tramp-tramp-file-p "tramp")
 (declare-function tramp-dissect-file-name "tramp")
 (declare-function tramp-get-method-parameter "tramp")
+(declare-function tramp-file-name-user "tramp")
+(declare-function tramp-file-name-domain "tramp")
+(declare-function tramp-file-name-host "tramp")
+(declare-function tramp-file-name-port "tramp")
+(declare-function tramp-file-name-hop "tramp")
 
 (defgroup sysml nil
   "SysML v2 and KerML editing."
@@ -716,23 +721,30 @@ SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
 
 (defun sysml--login (file)
   "Return what identifies the account the remote FILE is reached with, or nil.
-It is the program its TRAMP method logs in with, the user, the host and
-the hops to it; nil for a file no TRAMP method reaches."
-  (when (and (fboundp 'tramp-tramp-file-p) (tramp-tramp-file-p file))
-    (list (tramp-get-method-parameter (tramp-dissect-file-name file)
-                                      'tramp-login-program)
-          (file-remote-p file 'user)
-          (file-remote-p file 'host)
-          (file-remote-p file 'hop))))
+It is the program its TRAMP method logs in with and that program's
+arguments, the user, the host and the hops to it; nil for a file no
+TRAMP method reaches, or one that logs in with no program."
+  ;; A method TRAMP does not know is an error to it.
+  (when-let* (((fboundp 'tramp-tramp-file-p))
+              ((tramp-tramp-file-p file))
+              (vec (ignore-errors (tramp-dissect-file-name file)))
+              (program (ignore-errors
+                         (tramp-get-method-parameter vec 'tramp-login-program))))
+    (list program
+          (tramp-get-method-parameter vec 'tramp-login-args)
+          (tramp-file-name-user vec)
+          (tramp-file-name-domain vec)
+          (tramp-file-name-host vec)
+          (tramp-file-name-port vec)
+          (tramp-file-name-hop vec))))
 
 (defun sysml--same-host-p (file other)
   "Return non-nil when the files FILE and OTHER are on the same host.
 Two remote files are when they are named alike there, or reached with
-the same account by methods that log in with the same program, as the
-`ssh' and `scp' methods of TRAMP do."
+the same account by methods that log in with the same program given
+the same arguments, as the `ssh' and `scp' methods of TRAMP do."
   (or (equal (file-remote-p file) (file-remote-p other))
-      (when-let* ((login (sysml--login file))
-                  ((car login)))
+      (when-let* ((login (sysml--login file)))
         (equal login (sysml--login other)))))
 
 (defun sysml-run-paths (file folders)
@@ -740,9 +752,12 @@ the same account by methods that log in with the same program, as the
 When one of the workspace FOLDERS holds FILE these are all the folders,
 which the server indexes together, so a name another root declares
 resolves as it does in the editor; FILE alone when no folder holds it.
-A folder on another host than FILE is left out: `sysml' runs on FILE's."
-  (let ((folders (seq-filter (lambda (folder) (sysml--same-host-p folder file))
-                             folders)))
+A folder on another host than FILE is left out: `sysml' runs on FILE's.
+One of that host is named as FILE is, whatever method it was reached by."
+  (let* ((host (file-remote-p file))
+         (folders (mapcar (lambda (folder) (concat host (file-local-name folder)))
+                          (seq-filter (lambda (folder) (sysml--same-host-p folder file))
+                                      folders))))
     (if (seq-some (lambda (folder)
                     (or (string= folder file)
                         (string-prefix-p (file-name-as-directory folder) file)))

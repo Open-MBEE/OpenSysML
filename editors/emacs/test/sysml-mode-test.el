@@ -620,13 +620,23 @@ user's other settings."
                    '("/work/a")))))
 
 (ert-deftest sysml-mode-run-paths-keep-a-folder-reached-by-another-method ()
-  ;; `scp' and `ssh' log in with the same program: the same account of a host.
+  ;; `scp' and `ssh' log in with the same command: the same account of a
+  ;; host, which is run on under the name of the file.
   (require 'tramp)
-  (let ((file "/ssh:far:/work/a/m.sysml"))
+  (let ((file "/ssh:far:/work/a/m.sysml")
+        ;; The same program given another argument may reach another machine.
+        (tramp-methods (cons '("sshelsewhere"
+                               (tramp-login-program "ssh")
+                               (tramp-login-args (("-F" "elsewhere") ("%h")))
+                               (tramp-remote-shell "/bin/sh")
+                               (tramp-remote-shell-args ("-c")))
+                             tramp-methods)))
     (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/scp:far:/lib"
                                            "/scp:other:/lib" "/scp:someone@far:/lib"
-                                           "/sudo:far:/lib"))
-                   '("/ssh:far:/work/a" "/scp:far:/lib")))))
+                                           "/sudo:far:/lib" "/sshelsewhere:far:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib")))
+    (should (equal (sysml-run-paths file '("/sshelsewhere:far:/work/a" "/scp:far:/work"))
+                   '("/ssh:far:/work")))))
 
 (ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
   (sysml-test--with-remote-host root path
