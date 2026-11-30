@@ -449,6 +449,13 @@ func (d *decoder) payloadText(el *element) (string, error) {
 				Note: "a payload with no name is written by its one type alone (SysML-textual-bnf PayloadFeature), so one that states anything else has no notation",
 			}
 		}
+		// `of : Fuel` declares the payload and `of Fuel` only types it; the name does not tell them apart.
+		if d.boolOf(payload, rdf.OpenSysML+xDeclaredPayload) {
+			if _, leads := d.multiplicityPlacement(payload); leads {
+				return mult + " : " + typed[0], nil
+			}
+			return ": " + typed[0] + mult, nil
+		}
 		return typed[0] + mult, nil
 	}
 	// A named payload is written `p : T`, the one declared form the notation
@@ -477,6 +484,17 @@ func (d *decoder) payloadText(el *element) (string, error) {
 		words = append(words, d.valueOperator(payload), value)
 	}
 	return strings.Join(words, " "), nil
+}
+
+// declaredPayload reports whether n is the payload a flow declares after `of`, not the one
+// made up to carry the type of `of T`.
+func (e *encoder) declaredPayload(n *ast.Usage) bool {
+	for flow, payload := range e.names.Payloads {
+		if payload == n {
+			return flow.FlowEnds.PayloadDecl == n
+		}
+	}
+	return false
 }
 
 // flowPayload returns the PayloadFeature a flow's head writes after `of`: the
