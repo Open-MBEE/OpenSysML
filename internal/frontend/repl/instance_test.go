@@ -667,3 +667,15 @@ func TestRedeclaringAQuotedNameLeavesThePathsDebugger(t *testing.T) {
 		})
 	}
 }
+
+// A name whose text holds apostrophes is looked up as declared: an edit elsewhere
+// leaves a debugging session over a behavior under it running.
+func TestDebugSessionSurvivesAnEditBesideANameHoldingApostrophes(t *testing.T) {
+	s := NewSession()
+	s.Submit(`package P { part def '\'q\'' { action def Act { action s1; action s2; first s1 then s2; } } }`)
+	run(t, s, `%action P::'\'q\''::Act`)
+	if res := s.Submit("package Other { part def Widget; }"); hasNotice(res, "debugging session") {
+		t.Fatalf("notices = %v, want the untouched session kept", res.Notices)
+	}
+	wants(t, run(t, s, "%step"), "✓ Step complete")
+}
