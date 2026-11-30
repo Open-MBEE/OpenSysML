@@ -1,0 +1,1 @@
+- A declared terminate action usage that names the occurrence it terminates (`action stop terminate process;`, with or without a multiplicity or typing) keeps that target through RDF and `api-json`: it is written as `sysx:expression` and read back after `terminate`; the target was dropped (#2714).

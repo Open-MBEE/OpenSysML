@@ -3154,6 +3154,9 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A terminate action usage closes its head with `terminate` (SysML.xtext TerminateActionUsage).
 	if el.metaclass == mTerminate {
 		head += " terminate"
+		if target, ok := d.stringOf(el, rdf.OpenSysML+xExpression); ok {
+			head += " " + target
+		}
 	}
 	value, hasValue := d.stringOf(el, rdf.SysML+pValue)
 	// An assignment stating no sysx:assignedValue is an older graph's, whose value is the operand after `:=`.
