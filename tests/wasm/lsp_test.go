@@ -9,9 +9,13 @@ import (
 	"testing"
 )
 
-// lspGzipBudget bounds the gzipped js sysml-lsp the gate links (-trimpath,
-// stripped, the module's own packages without inlining, the library snapshot
-// embedded, as `make build-wasm` builds it).
+// lspRawBudget bounds the raw js sysml-lsp the gate links (-trimpath, stripped,
+// the module's own packages without inlining, the library snapshot embedded, as
+// `make build-wasm` builds it), so a larger embedded artifact cannot hide
+// behind the gzip ratio.
+const lspRawBudget = 57000000
+
+// lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
 const lspGzipBudget = 12200000
 
 // TestLSPDependencies keeps the language server off the backends a
@@ -79,6 +83,9 @@ func TestTheWASMLSPFitsItsSizeBudget(t *testing.T) {
 	}
 	if err := zw.Close(); err != nil {
 		t.Fatalf("closing the gzip writer: %v", err)
+	}
+	if len(data) > lspRawBudget {
+		t.Errorf("sysml-lsp.wasm is %d raw bytes, over the %d-byte budget", len(data), lspRawBudget)
 	}
 	if size := compressed.Len(); size > lspGzipBudget {
 		t.Errorf("gzipped sysml-lsp.wasm is %d bytes, over the %d-byte budget: "+
