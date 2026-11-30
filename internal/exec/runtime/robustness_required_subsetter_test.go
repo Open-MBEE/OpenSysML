@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -205,15 +206,53 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			}
 		}
 	})
-	// Features sharing one value type it by each of their types: disjoint types are an error of the model,
-	// unrelated ones a value of both, which the runtime refuses rather than hold three objects.
+	// Features sharing one value type it by each of their types: unrelated ones classify the one value
+	// (KerML 1.0 §7.3.2.5), disjoint types are an error of the model.
+	for _, body := range []string{
+		"part w : Node; part a : A :> w; part b : B :> w;",
+		"part w; part a : A :> w; part b : B :> w;",
+		"part w : Node; part a : A :> w; part b : B :> w; part c : C :> b;",
+	} {
+		t.Run("unrelated_types/"+body, func(t *testing.T) {
+			src := `package test { private import ScalarValues::*; part def Node;
+				part def A { attribute p : Integer = 1; } part def B { attribute q : Integer = 2; } part def C { attribute r : Integer = 3; }
+				part def Box { ` + body + ` } }`
+			feats := []string{"w", "a", "b"}
+			members := map[string]int64{"p": 1, "q": 2}
+			if strings.Contains(body, "part c") {
+				feats, members["r"] = append(feats, "c"), 3
+			}
+			for _, order := range readOrders(feats) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				var one int64
+				for _, name := range append(slices.Clone(order), order...) {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("read order %v: %s: %v", order, name, err)
+					}
+					id, ok := fv.HeldValue().Object()
+					if !ok || one != 0 && id != one {
+						t.Fatalf("read order %v: %s = %s, want the one object %d", order, name, FormatValue(fv.HeldValue()), one)
+					}
+					one = id
+				}
+				for member, want := range members {
+					fv, err := ctx.instances[one].GetFeatureValue(ctx, member)
+					if err != nil || FormatValue(fv.HeldValue()) != strconv.FormatInt(want, 10) {
+						t.Errorf("read order %v: %s of the one object = %v, %v; want %d", order, member, fv.HeldValue(), err, want)
+					}
+				}
+			}
+		})
+	}
 	for _, shared := range []struct {
 		name, decls, body, read string
 		want                    error
 		wantText                string
 	}{
-		{name: "unrelated_types", decls: "part def A :> Node; part def B :> Node;", body: "part w : Node; part a : A :> w; part b : B :> w;",
-			read: "b", want: errOneValueNotBuilt, wantText: "one value must be an instance of both A and B"},
 		{name: "declared_disjoint_types", decls: "part def A :> Node; part def D :> Node disjoint from A;",
 			body: "part w : Node; part a : A :> w; part d : D :> w;", read: "d", want: ErrTypeMismatch},
 		{name: "performance_and_object", decls: "part def A :> Node; action def Act;", body: "part w : Node; part a : A :> w; action p : Act [1] :> w;",

@@ -1824,7 +1824,7 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	if len(contributed) == 0 {
 		return false, nil
 	}
-	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, contributed); err != nil {
+	if err := ctx.classifyShared(fv.Feature, contributed); err != nil {
 		return false, err
 	}
 	if _, err := inst.holdContributed(ctx, fv, name, contributed); err != nil {
@@ -2267,9 +2267,9 @@ func (ctx *Context) disjointTypes(a, b *symbols.Symbol) bool {
 	return sem.Disjoint(a, b) || sem.IsBehaviorType(a) != sem.IsBehaviorType(b) || sem.IsDataType(a) != sem.IsDataType(b)
 }
 
-// refuseUnrelatedTypes reports a shared value feat's type neither classifies nor is disjoint from: it is an
-// instance of both types (KerML 1.0 §7.3.2.5), which the runtime does not build. Disjoint types are a type mismatch.
-func (ctx *Context) refuseUnrelatedTypes(inst *Instance, feat *EffectiveFeature, name string, held []Value) error {
+// classifyShared classifies a shared value by feat's type where that type neither classifies it nor is disjoint
+// from its own: the value is an instance of both types (KerML 1.0 §7.3.2.5). Disjoint types are left a type mismatch.
+func (ctx *Context) classifyShared(feat *EffectiveFeature, held []Value) error {
 	for _, value := range held {
 		id, ok := value.Object()
 		if !ok || feat.Type == nil {
@@ -2279,8 +2279,9 @@ func (ctx *Context) refuseUnrelatedTypes(inst *Instance, feat *EffectiveFeature,
 		if obj == nil || obj.Type == nil || ctx.canClassify(obj, feat.Type) || ctx.disjointTypes(obj.Type, feat.Type) {
 			continue
 		}
-		return fmt.Errorf("feature value %s.%s: %w: one value must be an instance of both %s and %s",
-			inst.Type.Name, name, errOneValueNotBuilt, SymbolText(obj.Type), SymbolText(feat.Type))
+		if err := ctx.classify(obj, feat.Type); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -2540,7 +2541,7 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 	if err != nil || len(held) == 0 {
 		return false, err
 	}
-	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, held); err != nil {
+	if err := ctx.classifyShared(fv.Feature, held); err != nil {
 		return false, err
 	}
 	if _, err = inst.holdContributed(ctx, fv, name, held); err != nil {
