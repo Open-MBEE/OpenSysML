@@ -2495,9 +2495,10 @@ func verbatimUsage(n *ast.Usage) bool {
 // bindingEnds states the features a binding head relates as structure beside the
 // text it is kept as, so a consumer reads the ends without reading notation.
 func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) error {
-	endCount := len(n.ConnectorEnds)
+	var references []rdf.Term
 	for i, end := range n.ConnectorEnds {
 		if end == nil {
+			references = append(references, rdf.Term{})
 			continue
 		}
 		slot := fmt.Sprintf("end%d", i)
@@ -2509,11 +2510,14 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 			keyword = e.referencesKeyword(end)
 		}
 		memberName, memberNamed := e.endMemberName(e.ids.declSym[n], i)
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: slot, index: i, decl: end, memberName: memberName, memberNamed: memberNamed, named: named, ends: endCount, target: end.AttachedTarget(), element: end.AttachedIndex(), mult: end.Multiplicity, name: name, keyword: keyword, port: n.Kind == ast.UsageInterface}); err != nil {
+		reference, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: slot, index: i, decl: end, memberName: memberName, memberNamed: memberNamed, named: named, target: end.AttachedTarget(), element: end.AttachedIndex(), mult: end.Multiplicity, name: name, keyword: keyword, port: n.Kind == ast.UsageInterface})
+		if err != nil {
 			return err
 		}
+		references = append(references, reference)
 	}
 	if n.FlowEnds == nil {
+		e.connectorRelated(subject, e.ids.declSym[n], references)
 		return nil
 	}
 	// A `message` is a FlowUsage whose ends are the events it relates
@@ -2525,23 +2529,28 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 			continue
 		}
 		if message {
-			if err := e.messageEnd(subject, i, target); err != nil {
+			reference, err := e.messageEnd(subject, i, target)
+			if err != nil {
 				return err
 			}
+			references = append(references, reference)
 			continue
 		}
 		feature, element := ast.EndSelection(target)
 		memberName, memberNamed := e.endMemberName(e.ids.declSym[n], i)
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: fmt.Sprintf("end%d", i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
+		reference, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: fmt.Sprintf("end%d", i), index: i, memberName: memberName, memberNamed: memberNamed, target: feature, element: element, flow: true})
+		if err != nil {
 			return err
 		}
+		references = append(references, reference)
 	}
+	e.connectorRelated(subject, e.ids.declSym[n], references)
 	return nil
 }
 
-// messageEnd emits one end of a `message` (SysML.xtext MessageEventMember) and states a
-// plain-named end as the message's related feature; a chain is not, as no end owns it.
-func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error {
+// messageEnd emits one end of a `message` (SysML.xtext MessageEventMember) and answers the feature a
+// plain-named end relates the message to; a chain relates none, as no end owns it.
+func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) (rdf.Term, error) {
 	slot := fmt.Sprintf("end%d", index)
 	feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
@@ -2559,12 +2568,12 @@ func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error
 	e.graph.Add(feature, e.sysx(xSourceText), rdf.String(e.text(target)))
 	reference, err := e.endReferences(feature, target)
 	if err != nil {
-		return err
+		return rdf.Term{}, err
 	}
 	if name, ok := target.(*ast.QualifiedName); ok && !qualifiedNameHasChain(name) {
-		e.connectorRelatedFeature(subject, reference, index, 2, true)
+		return reference, nil
 	}
-	return nil
+	return rdf.Term{}, nil
 }
 
 // associationRelatedTypes states an Association's Relationship::relatedElement, source and target as the
@@ -2600,26 +2609,39 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
-// connectorRelatedFeature states Connector::relatedFeature as the feature the end's ReferenceSubsetting references (KerML 8.3.4.5.3;
-// a chain Feature, a flow end's feature before its payload) and, unless a succession states them itself, the relatedElement, source and target.
-func (e *encoder) connectorRelatedFeature(subject, reference rdf.Term, index, ends int, related bool) {
-	if reference.Value == "" || !reference.IsIRI() {
-		return
-	}
-	e.graph.Add(subject, e.sysml(pRelatedFeature), reference)
-	if related {
-		e.graph.Add(subject, e.sysml(pRelatedElement), reference)
-	}
-	if ends == 2 && index == 0 {
-		e.graph.Add(subject, e.sysml(pSourceFeature), reference)
-		if related {
-			e.graph.Add(subject, e.sysml(pSource), reference)
+// connectorRelated states Connector::relatedFeature as the features the ends' ReferenceSubsettings reference, one per end in order, the
+// first as the sourceFeature and the next as the targetFeature (KerML 8.3.4.5.3), with the relatedElement, source and target they redefine.
+func (e *encoder) connectorRelated(subject rdf.Term, sym *symbols.Symbol, references []rdf.Term) {
+	resolved := e.ids.model.ConnectorRelatedFeaturesByEnd(sym)
+	position := 0
+	for i, reference := range references {
+		if reference.Value == "" || !reference.IsIRI() {
+			// An end whose name resolves to nothing relates none, so the next one moves up; one that references
+			// a feature the graph links no element for keeps its position, the feature left unstated.
+			if i < len(resolved) && resolved[i] != nil {
+				position++
+			}
+			continue
 		}
-	} else if ends == 2 && index == 1 {
-		e.graph.Add(subject, e.sysml(pTargetFeature), reference)
-		if related {
-			e.graph.Add(subject, e.sysml(pTarget), reference)
-		}
+		// A connector of more than two ends states its related features alone, as its n-ary form reads back.
+		e.connectorRelatedAt(subject, reference, position, len(references) <= 2)
+		position++
+	}
+}
+
+// connectorRelatedAt states reference as the related feature at position of a connector: its sourceFeature
+// and source at the first when binary, its targetFeature and target after it.
+func (e *encoder) connectorRelatedAt(subject, reference rdf.Term, position int, binary bool) {
+	properties := []string{pRelatedFeature, pRelatedElement}
+	switch {
+	case !binary:
+	case position == 0:
+		properties = append(properties, pSourceFeature, pSource)
+	default:
+		properties = append(properties, pTargetFeature, pTarget)
+	}
+	for _, property := range properties {
+		e.graph.Add(subject, e.sysml(property), reference)
 	}
 }
 
@@ -2629,9 +2651,9 @@ type connectorEndSpec struct {
 	owner, slot string
 	// ownerSym is the connector usage the end is owned by, when declared: its
 	// owning type for Usage::mayTimeVary. A minted succession's ends have none.
-	ownerSym    *symbols.Symbol
-	index, ends int
-	target      ast.Node
+	ownerSym *symbols.Symbol
+	index    int
+	target   ast.Node
 	// targetTerm is a resolved member IRI the end references, for an end
 	// whose target the notation reaches by position rather than by name.
 	targetTerm rdf.Term
@@ -2648,9 +2670,6 @@ type connectorEndSpec struct {
 	// empty mints the end even when it names nothing: a `then` succession's
 	// implied source end is an end feature that refers to nothing.
 	empty bool
-	// noCollapse leaves the collapsed end properties to the caller: a
-	// succession's edgeEnds states them beside the ends it owns.
-	noCollapse bool
 	// flow makes a flow's end a FlowEnd when its target is a name or a chain
 	// (SysML.xtext FlowEnd), rather than a ReferenceUsage.
 	flow bool
@@ -2753,12 +2772,6 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 			if reference, err = e.endReferences(feature, end.target); err != nil {
 				return reference, err
 			}
-		}
-		// Keep the term the end's ReferenceSubsetting reaches, as reflection
-		// derives it; the selector stays on the end the connectorEnd links reach.
-		if !end.noCollapse {
-			related := end.targetTerm.Value == ""
-			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
 		}
 	}
 	if err := e.multiplicity(feature, end.owner, end.mult); err != nil {

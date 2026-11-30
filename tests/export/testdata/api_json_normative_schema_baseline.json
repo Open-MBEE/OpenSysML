@@ -1,7 +1,7 @@
 {
   "fixtures": 63,
   "elements": 6710,
-  "invalidElements": 355,
+  "invalidElements": 354,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
@@ -65,7 +65,7 @@
     "satisfyingFeature": 4,
     "seqArgument": 3,
     "shortName": 2,
-    "source": 41,
+    "source": 40,
     "sourceFeature": 3,
     "sourceType": 5,
     "stateDefinition": 1,
