@@ -1956,16 +1956,14 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		return !slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) })
 	}
 	var denotedOutside bool
-	seen := map[string]bool{key.feature: true}
+	seen := map[featureValueRef]bool{key: true}
 	var stated func(holder *Instance, feat *EffectiveFeature) error
 	stated = func(holder *Instance, feat *EffectiveFeature) error {
 		subKey := featureValueRef{instance: holder.ID, feature: feat.Name}
-		if holder == inst && seen[feat.Name] {
+		if seen[subKey] {
 			return nil
 		}
-		if holder == inst {
-			seen[feat.Name] = true
-		}
+		seen[subKey] = true
 		if !feat.statesValue() && !ctx.written(holder, feat.Name) {
 			// A feature stating none is passed through to those below it that do, without being read.
 			for _, below := range ctx.subsettingFeaturesOf(holder, feat.Name) {
