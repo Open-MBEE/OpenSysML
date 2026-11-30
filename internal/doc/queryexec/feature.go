@@ -30,10 +30,12 @@ func ReadFeature(context Context, row Value, property string, options Options) (
 		bindings:      make(map[string]sequence),
 		budget:        &visitBudget{remaining: budget},
 		calls:         &visitBudget{remaining: defaultInvocationBudget},
+		interrupt:     &interrupt{ctx: options.Context},
 		related:       related,
 		derived:       &derivedValues{},
 		metadataTypes: make(map[string]*symbols.Symbol),
 		reflection:    &reflectionMemo{},
+		stateActivity: &stateActivityIndex{},
 		depthLeft:     defaultInvocationDepth,
 	}
 	execution.reader.WithElementID(execution.elementID)

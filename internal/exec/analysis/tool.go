@@ -249,8 +249,12 @@ func RenderReply(reply map[string]runtime.ToolValue) string {
 	return strings.Join(parts, " ")
 }
 
-// renderValue spells one carried value: text quoted, a scalar by FormatConst.
+// renderValue spells one carried value: text quoted, a scalar by FormatConst, an
+// enumeration literal by its identity.
 func renderValue(v runtime.ToolValue) string {
+	if v.Enum != nil {
+		return "literal " + strconv.Quote(v.Enum.LiteralID)
+	}
 	if v.Value.Kind == semantics.ValInvalid {
 		return strconv.Quote(v.Text)
 	}
@@ -523,6 +527,12 @@ func encodeValue(v runtime.ToolValue) (json.RawMessage, error) {
 		}
 		return json.Marshal(items)
 	}
+	if v.Instance != nil {
+		return encodeInstance(v.Instance)
+	}
+	if v.Enum != nil {
+		return json.Marshal(wiredLiteral{LiteralID: v.Enum.LiteralID, EnumerationID: v.Enum.EnumerationID, Name: v.Enum.Name})
+	}
 	switch v.Value.Kind {
 	case semantics.ValInt:
 		return json.RawMessage(v.Value.FormatInt()), nil
@@ -544,6 +554,37 @@ func encodeValue(v runtime.ToolValue) (json.RawMessage, error) {
 		return json.Marshal(v.Text)
 	}
 	return nil, fmt.Errorf("%s is not a JSON value", semantics.FormatConst(v.Value))
+}
+
+// wiredInstance is an object sent to a tool, with the values of its features by name; a
+// repeat is its instanceId alone and one past the depth bound is truncated.
+type wiredInstance struct {
+	InstanceID string          `json:"instanceId"`
+	TypeID     string          `json:"typeId,omitempty"`
+	Features   json.RawMessage `json:"features,omitempty"`
+	Omitted    []string        `json:"omitted,omitempty"`
+	Truncated  bool            `json:"truncated,omitempty"`
+}
+
+// encodeInstance is an object as the protocol's JSON spells one.
+func encodeInstance(inst *runtime.ToolInstance) (json.RawMessage, error) {
+	wired := wiredInstance{InstanceID: strconv.FormatInt(inst.ID, 10), TypeID: inst.TypeID, Omitted: inst.Omitted, Truncated: inst.Truncated}
+	if inst.Reference || inst.Truncated {
+		return json.Marshal(wired)
+	}
+	features := make(map[string]protocolValue, len(inst.Features))
+	for _, feature := range inst.Features {
+		value, err := encodeValue(feature.Value)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", feature.Name, err)
+		}
+		features[feature.Name] = protocolValue{Value: value, Unit: feature.Value.Unit}
+	}
+	var err error
+	if wired.Features, err = json.Marshal(features); err != nil {
+		return nil, err
+	}
+	return json.Marshal(wired)
 }
 
 // ToolReplyOf reads the tool's standard output as the protocol's one JSON object: the
@@ -719,8 +760,8 @@ func decodeValue(raw wiredValue) (runtime.ToolValue, error) {
 		var want string
 		for i, elem := range items {
 			switch elem.(type) {
-			case []any, map[string]any, nil:
-				return runtime.ToolValue{}, fmt.Errorf("element %d is %s, not a number, boolean or string", i, jsonKindOf(elem))
+			case []any, nil:
+				return runtime.ToolValue{}, fmt.Errorf("element %d is %s, not a number, boolean, string or enumeration literal", i, jsonKindOf(elem))
 			}
 			kind := jsonWireKind(elem)
 			if i == 0 {
@@ -742,22 +783,59 @@ func decodeValue(raw wiredValue) (runtime.ToolValue, error) {
 	}
 	value, kind, err := decodeScalar(decoded)
 	if err != nil {
-		if _, isNumber := decoded.(json.Number); isNumber {
+		switch decoded.(type) {
+		case json.Number, map[string]any:
 			return runtime.ToolValue{}, err
 		}
-		return runtime.ToolValue{}, fmt.Errorf("%s is not a number, boolean or string", strings.TrimSpace(string(raw.Value)))
+		return runtime.ToolValue{}, fmt.Errorf("%s is not a number, boolean, string or enumeration literal", strings.TrimSpace(string(raw.Value)))
 	}
 	if unit != "" && kind != "number" {
 		return runtime.ToolValue{}, fmt.Errorf("a %s has no unit, got %q", kind, unit)
 	}
 	out.Value = value.Value
 	out.Text = value.Text
+	out.Enum = value.Enum
 	return out, nil
 }
 
-// decodeScalar reads one decoded JSON scalar — a number, boolean or string — reporting
-// its kind so a caller can tell a sequence's element kinds apart; a number reports
-// "number" whichever of Integer and Real it parsed as.
+// wiredLiteral is an enumeration literal on the wire, in the gRPC contract's enumLiteral
+// shape: literalId is its identity, enumerationId and name describe it.
+type wiredLiteral struct {
+	LiteralID     string `json:"literalId"`
+	EnumerationID string `json:"enumerationId,omitempty"`
+	Name          string `json:"name,omitempty"`
+}
+
+// decodeLiteral reads a decoded JSON object as an enumeration literal: a literalId, and
+// optionally the enumerationId and name it was sent with, all strings and nothing else.
+func decodeLiteral(object map[string]any) (*runtime.ToolEnumLiteral, error) {
+	var lit runtime.ToolEnumLiteral
+	for key, held := range object {
+		text, isString := held.(string)
+		var into *string
+		switch key {
+		case "literalId":
+			into = &lit.LiteralID
+		case "enumerationId":
+			into = &lit.EnumerationID
+		case "name":
+			into = &lit.Name
+		default:
+			return nil, fmt.Errorf("an object with member %q is not an enumeration literal", key)
+		}
+		if !isString {
+			return nil, fmt.Errorf("an enumeration literal's %s is %s, not a string", key, jsonKindOf(held))
+		}
+		*into = text
+	}
+	if lit.LiteralID == "" {
+		return nil, errors.New("an object without a literalId is not an enumeration literal")
+	}
+	return &lit, nil
+}
+
+// decodeScalar reads one decoded JSON scalar or literal object, reporting its kind so a caller
+// can tell a sequence's element kinds apart; Integer and Real both report "number".
 func decodeScalar(decoded any) (runtime.ToolValue, string, error) {
 	switch v := decoded.(type) {
 	case json.Number:
@@ -773,6 +851,12 @@ func decodeScalar(decoded any) (runtime.ToolValue, string, error) {
 		return runtime.ToolValue{Value: semantics.Value{Kind: semantics.ValBool, Bool: v}}, "boolean", nil
 	case string:
 		return runtime.ToolValue{Text: v}, "string", nil
+	case map[string]any:
+		lit, err := decodeLiteral(v)
+		if err != nil {
+			return runtime.ToolValue{}, "", err
+		}
+		return runtime.ToolValue{Enum: lit}, literalWireKind, nil
 	}
 	return runtime.ToolValue{}, "", errors.New("not a scalar")
 }

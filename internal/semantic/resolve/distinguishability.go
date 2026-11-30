@@ -209,6 +209,8 @@ func (r *Resolver) collectImported(scope *symbols.Scope, imports []*ast.Import) 
 		if target == nil || r.idx.Library(target) {
 			continue
 		}
+		// What an alias whose target is not yet known brings is not known either.
+		complete = complete && !r.aliasPending(target)
 		r.gatherImported(scope, imp, g, c)
 	}
 	r.hideImportCollisions(c)

@@ -15,6 +15,9 @@ const (
 	// InclusionChainTarget is the Feature nested in the source parameter of a FeatureChainExpression,
 	// which redefines its target feature (KerML Table 11, Note 5); Owner is that parameter.
 	InclusionChainTarget
+	// InclusionSnapshots is the feature of its owning type's snapshots that features a variable
+	// feature (KerML 8.3.3.3.4 isFeaturingType); Owner is that feature, whose TypeFeaturing owns it.
+	InclusionSnapshots
 )
 
 // InclusionElement is the side record of an element that exists only once implied relationships

@@ -96,6 +96,11 @@ type Model struct {
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
+	// boundSubjects memoizes the declaration a case's subject binds, so a query
+	// projecting it over many rows resolves each binding once (see bound_subject.go).
+	boundSubjects map[*symbols.Symbol]boundSubjectResult
+	// computingBoundSubjects guards a binding whose resolution reaches its own case.
+	computingBoundSubjects map[*symbols.Symbol]bool
 	// implicitSubsettings memoizes the owner feature each nested usage implicitly
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
@@ -228,6 +233,13 @@ type Model struct {
 	bindingOfConnector map[*symbols.Symbol]*impliedBinding
 	impliedChains      map[*symbols.Symbol]*impliedChain
 	impliedFeatures    map[*symbols.Symbol]*impliedFeatures
+	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
+	includesImplied bool
+	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
+	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
+	// impliedMemberships memoizes ImpliedMemberships.
+	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
 	ownedAnnotations   map[*symbols.Symbol][]*symbols.Symbol
 	annotatingRels     map[*symbols.Symbol][]*symbols.Symbol
 	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
@@ -282,6 +294,8 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
+		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
+		computingBoundSubjects: make(map[*symbols.Symbol]bool),
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),

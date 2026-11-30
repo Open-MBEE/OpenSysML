@@ -639,3 +639,118 @@ func TestAPIJSONInterchangeReferencesNoNote(t *testing.T) {
 		t.Error("the default form states no note for the pseudostate")
 	}
 }
+
+// externalInterchangeElements writes a toolkit export, read as a graph in the external form.
+func externalInterchangeElements(t *testing.T, name string, options export.APIJSONOptions) []map[string]json.RawMessage {
+	t.Helper()
+	graph, err := export.ReadAPIJSON(toolkitFixture(t, name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := export.WriteAPIJSONWithOptions(graph, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]json.RawMessage
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	return elements
+}
+
+func TestAPIJSONInterchangeStatesDerivedPropertiesOfAnExternalGraph(t *testing.T) {
+	t.Parallel()
+	elements := externalInterchangeElements(t, "states.toolkit.compact.json", export.APIJSONOptions{Interchange: true})
+	for _, element := range elements {
+		for name, want := range map[string]string{"documentation": "[]", "shortName": "null"} {
+			if got := string(element[name]); got != want {
+				t.Errorf("%s %s: %s = %q, want %s", element["@type"], element["@id"], name, got, want)
+			}
+		}
+		for _, name := range []string{"ownedElement", "textualRepresentation", "qualifiedName"} {
+			if _, stated := element[name]; !stated {
+				t.Errorf("%s %s: %s is not stated", element["@type"], element["@id"], name)
+			}
+		}
+	}
+	definitions := interchangeTyped(t, elements, "StateDefinition")
+	for _, name := range []string{"ownedMember", "ownedFeature", "state"} {
+		var references []json.RawMessage
+		if err := json.Unmarshal(definitions[0][name], &references); err != nil || len(references) == 0 {
+			t.Errorf("StateDefinition %s = %s, want the references the graph's memberships give", name, definitions[0][name])
+		}
+	}
+}
+
+func TestAPIJSONInterchangeLeavesTheDefaultFormOfAnExternalGraphAlone(t *testing.T) {
+	t.Parallel()
+	for _, element := range externalInterchangeElements(t, "states.toolkit.compact.json", export.APIJSONOptions{}) {
+		for _, name := range []string{"documentation", "shortName", "ownedFeature", "textualRepresentation"} {
+			if _, stated := element[name]; stated {
+				t.Errorf("%s %s: the default form states %s", element["@type"], element["@id"], name)
+			}
+		}
+	}
+}
+
+// A type the external writer states stands, though no typing of the graph gives it.
+func TestAPIJSONInterchangeKeepsTheStatedTypesOfAnExternalGraph(t *testing.T) {
+	t.Parallel()
+	var source []map[string]json.RawMessage
+	if err := json.Unmarshal(toolkitFixture(t, "p10.toolkit.full.json"), &source); err != nil {
+		t.Fatal(err)
+	}
+	var extra json.RawMessage
+	for _, element := range source {
+		if string(element["@type"]) == `"PartDefinition"` {
+			extra = json.RawMessage(`{"@id":` + string(element["@id"]) + `}`)
+			break
+		}
+	}
+	if extra == nil {
+		t.Fatal("the fixture holds no PartDefinition")
+	}
+	want := map[string][]json.RawMessage{}
+	for _, element := range source {
+		var types []json.RawMessage
+		if string(element["@type"]) != `"AttributeUsage"` || json.Unmarshal(element["type"], &types) != nil || len(types) == 0 {
+			continue
+		}
+		types = append(types, extra)
+		stated, err := json.Marshal(types)
+		if err != nil {
+			t.Fatal(err)
+		}
+		element["type"] = stated
+		want[string(element["@id"])] = types
+	}
+	if len(want) == 0 {
+		t.Fatal("the fixture holds no typed AttributeUsage")
+	}
+	document, err := json.Marshal(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []map[string]json.RawMessage
+	if err := json.Unmarshal(written, &elements); err != nil {
+		t.Fatal(err)
+	}
+	for _, element := range elements {
+		stated, ok := want[string(element["@id"])]
+		if !ok {
+			continue
+		}
+		var got []json.RawMessage
+		if err := json.Unmarshal(element["type"], &got); err != nil || len(got) != len(stated) {
+			t.Errorf("AttributeUsage %s: type = %s, want the %d types the export states", element["@id"], element["type"], len(stated))
+		}
+	}
+}

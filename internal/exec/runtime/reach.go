@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -144,6 +145,32 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 type PathBounds struct {
 	Depth int
 	Paths int
+	// Context stops the search once it is done, looked at once every
+	// pathStopStride objects: Paths.Err is then its error. Nil never stops it.
+	Context context.Context
+}
+
+// pathStopStride is how many objects a path search visits between two looks
+// at its context.
+const pathStopStride = 256
+
+// pathStop is the context of one path search, with the objects it has visited.
+type pathStop struct {
+	ctx   context.Context
+	steps int
+	err   error
+}
+
+// step counts one object visited and reports whether the search is stopped.
+func (s *pathStop) step() bool {
+	if s.err != nil || s.ctx == nil {
+		return s.err != nil
+	}
+	s.steps++
+	if s.steps%pathStopStride == 1 {
+		s.err = s.ctx.Err()
+	}
+	return s.err != nil
 }
 
 // Paths is what PathsTo found.
@@ -155,6 +182,9 @@ type Paths struct {
 	// target than bounds.Paths, or a path cut at bounds.Depth ended at an object
 	// from which the target is reachable, so a deeper path may.
 	Truncated bool
+	// Err is the error of the context that stopped the search; the paths
+	// found until then are not the whole answer.
+	Err error
 }
 
 // PathsTo lists every root-relative path that reaches target from root: every
@@ -172,13 +202,21 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 	}
 	onPath := make(map[int64]bool)
 	typesOnPath := make(map[*symbols.Symbol]bool)
+	stop := &pathStop{ctx: bounds.Context}
 	var known *reachability
 	if bounds.Depth > 0 {
-		known = ctx.holdersReaching(root, target)
+		known = ctx.holdersReaching(root, target, stop)
+		if stop.err != nil {
+			p.Err = stop.err
+			return p
+		}
 	}
 
 	var search func(cur *Instance, steps []PathStep)
 	search = func(cur *Instance, steps []PathStep) {
+		if stop.step() {
+			return
+		}
 		if cur.ID == target.ID {
 			if bounds.Paths > 0 && len(p.Steps) >= bounds.Paths {
 				p.Truncated = true
@@ -207,6 +245,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 		}
 	}
 	search(root, nil)
+	p.Err = stop.err
 	return p
 }
 
@@ -214,6 +253,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 // about which objects lead to a target; it walks further only when asked.
 type reachability struct {
 	ctx        *Context
+	stop       *pathStop // ends the walk once its context is done
 	target     *Instance
 	holders    map[int64][]int64     // the objects holding each object the walk saw
 	held       map[int64][]*Instance // what each object the walk looked into holds
@@ -225,9 +265,10 @@ type reachability struct {
 
 // holdersReaching walks root's graph once, as Traverse does, and records which
 // objects lead to target and which it was kept out of.
-func (ctx *Context) holdersReaching(root, target *Instance) *reachability {
+func (ctx *Context) holdersReaching(root, target *Instance, stop *pathStop) *reachability {
 	r := &reachability{
 		ctx:        ctx,
+		stop:       stop,
 		target:     target,
 		holders:    make(map[int64][]int64),
 		held:       make(map[int64][]*Instance),
@@ -242,6 +283,9 @@ func (ctx *Context) holdersReaching(root, target *Instance) *reachability {
 
 // walk looks into cur and, under the type guard, into what it holds.
 func (r *reachability) walk(cur *Instance, typesOnPath map[*symbols.Symbol]bool) {
+	if r.stop.step() {
+		return
+	}
 	typesOnPath[cur.Type] = true
 	defer delete(typesOnPath, cur.Type)
 	for _, step := range r.ctx.heldSteps(cur) {

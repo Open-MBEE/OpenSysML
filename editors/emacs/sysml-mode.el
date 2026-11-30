@@ -195,8 +195,8 @@ leaves it unfaced; match it so it reads as part of the note."
 
 (defconst sysml--declaration-name
   (concat "\\_<" (regexp-opt sysml-mode-declaration-introducers)
-          "\\_>[ \t]+\\(" sysml--name "\\)")
-  "Regexp matching a declaration introducer and the name after it.")
+          "\\_>[ \t]+\\(?:" sysml--name "::\\)*\\(" sysml--name "\\)")
+  "Regexp matching a declaration introducer and the last segment of its name.")
 
 (defun sysml--in-text-p (pos)
   "Return non-nil when POS is inside a comment, string or quoted name."
@@ -435,7 +435,8 @@ session that cannot ask, such as a batch one, runs neither."
   "File the answers about running project builds are saved in.
 It holds an alist like `sysml-project-builds', read each time a build
 is looked for, so an answer given or changed in another Emacs holds
-here too.  Saving an answer changes the entry of its project alone."
+here too.  Saving an answer changes the entry of its project alone,
+holding the lock file of the same name with `.lock' added meanwhile."
   :type 'file
   :risky t)
 
@@ -467,22 +468,88 @@ Signal an error when the file is there and is not such an alist."
         (error "Not a list of project builds: %s" sysml-project-builds-file))
       answers)))
 
+(defvar sysml--project-builds-lock-wait 3
+  "Seconds a save waits on one holder of the lock of `sysml-project-builds-file'.
+A lock held that long was left by an Emacs that died, and is taken over.")
+
+(defun sysml--project-builds-lock-holder (lock)
+  "Return what the lock file LOCK names as its holder, or nil when it is gone."
+  (condition-case nil
+      (with-temp-buffer
+        (insert-file-contents lock)
+        (buffer-string))
+    (file-error nil)))
+
+(defun sysml--take-over-project-builds-lock (lock holder)
+  "Remove the lock file LOCK when it still names HOLDER, which died.
+It is moved aside before it is read again, and put back when another
+saver took it meanwhile, so two savers taking over at once free it once."
+  (let ((aside (make-temp-name (concat lock "."))))
+    (when (condition-case nil
+              (progn (rename-file lock aside) t)
+            (file-error nil))
+      (unless (equal (sysml--project-builds-lock-holder aside) holder)
+        (condition-case nil
+            (rename-file aside lock)
+          (file-already-exists nil)))
+      (ignore-errors (delete-file aside)))))
+
+(defun sysml--take-project-builds-lock (lock)
+  "Create the lock file LOCK and return the name written in it for this holder.
+Signal an error when other savers still hold it after three waits."
+  (let* ((me (format "%s %d %s %d" (system-name) (emacs-pid) (float-time) (random)))
+         (wait sysml--project-builds-lock-wait)
+         (give-up (+ (float-time) (* 3 wait)))
+         holder since taken)
+    (while (not taken)
+      (condition-case nil
+          ;; Emacs's own lock of the file written would fail two savers at once.
+          (let ((create-lockfiles nil))
+            (write-region me nil lock nil 'silent nil 'excl)
+            (setq taken t))
+        (file-already-exists
+         (let ((now (float-time))
+               (seen (sysml--project-builds-lock-holder lock)))
+           (cond
+            ((>= now give-up)
+             (error "Other sessions hold the lock: %s" lock))
+            ((not (equal seen holder)) (setq holder seen since now))
+            ;; The same holder for the whole wait: no live save takes that long.
+            ((and seen (>= (- now since) wait))
+             (sysml--take-over-project-builds-lock lock seen)
+             (setq holder nil)))
+           (sleep-for 0.02)))))
+    me))
+
 (defun sysml--save-project-build (root allowed)
   "Save in `sysml-project-builds-file' whether the build of ROOT is ALLOWED.
-The file is read anew and written whole under another name first, so the
-answers another Emacs saved stay, and no reader sees half of it."
+A lock file beside it is held while the file is read anew and written
+whole under another name first, so the answers another Emacs saves stay,
+even at the same moment, and no reader sees half of it."
   (let* ((file (expand-file-name sysml-project-builds-file))
-         (others (seq-remove (lambda (entry)
-                               (string= (sysml--project-build-key (car entry)) root))
-                             (sysml--saved-project-builds)))
+         (lock (concat file ".lock"))
          (_ (make-directory (file-name-directory file) t))
-         (new (make-temp-file file)))
-    (with-temp-file new
-      (insert ";; Whether the sysml-lsp and sysml each project builds may be run.\n")
-      (let ((print-length nil)
-            (print-level nil))
-        (pp (cons (cons root allowed) others) (current-buffer))))
-    (rename-file new file t)))
+         (me (sysml--take-project-builds-lock lock))
+         new)
+    (unwind-protect
+        (let ((others (seq-remove (lambda (entry)
+                                    (string= (sysml--project-build-key (car entry)) root))
+                                  (sysml--saved-project-builds))))
+          (setq new (make-temp-file file))
+          (with-temp-file new
+            (insert ";; Whether the sysml-lsp and sysml each project builds may be run.\n")
+            (let ((print-length nil)
+                  (print-level nil))
+              (pp (cons (cons root allowed) others) (current-buffer))))
+          ;; A saver that judged this one dead holds the lock now, and its entry must stay.
+          (unless (equal (sysml--project-builds-lock-holder lock) me)
+            (error "Another session took over the lock: %s" lock))
+          (rename-file new file t)
+          (setq new nil))
+      (when new
+        (ignore-errors (delete-file new)))
+      (when (equal (sysml--project-builds-lock-holder lock) me)
+        (ignore-errors (delete-file lock))))))
 
 (defun sysml--project-build-answer (root)
   "Return the entry for the project root ROOT, or nil when there is none.

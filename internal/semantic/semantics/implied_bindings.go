@@ -283,6 +283,13 @@ func (m *Model) inclusionRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		out = append(out, m.expressionReferencedElements(sym.Inclusion.Owner.Expr.Owner, "targetFeature")...)
 		return slices.DeleteFunc(out, func(feature *symbols.Symbol) bool { return feature == nil })
 	}
+	if sym.Inclusion.Role == symbols.InclusionSnapshots {
+		// Feature::isFeaturingType: the featuring feature redefines Occurrences::Occurrence::snapshots.
+		if snapshots := m.occurrenceSnapshots(); snapshots != nil {
+			return []*symbols.Symbol{snapshots}
+		}
+		return nil
+	}
 	if sym.Inclusion.Role != symbols.InclusionConnectorEnd {
 		return nil
 	}
@@ -300,6 +307,12 @@ func (m *Model) inclusionRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 // inclusionTypeFeaturings returns the featuring types of an element held for an implied relationship.
 func (m *Model) inclusionTypeFeaturings(sym *symbols.Symbol) []FeaturingType {
 	switch sym.Inclusion.Role {
+	case symbols.InclusionSnapshots:
+		// Feature::isFeaturingType: the owning type of the variable feature features it.
+		if owning := m.snapshotsOwningType(sym); owning != nil {
+			return []FeaturingType{m.plainFeaturingType(owning)}
+		}
+		return nil
 	case symbols.InclusionConnectorEnd, symbols.InclusionChainTarget:
 		// checkFeatureFeatureMembershipTypeFeaturing: a connector owns its ends, a parameter its nested feature.
 		return []FeaturingType{m.plainFeaturingType(sym.Inclusion.Owner)}
@@ -482,18 +495,38 @@ func (m *Model) inclusionSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	return append(m.inclusionGenerals(sym), m.inclusionRedefinitions(sym)...)
 }
 
-// impliedTransitionSourceEnd returns the source of the transition whose succession owns end as its
-// first end, a source the transition names through a Membership (SysML 8.3.18.9); nil otherwise.
-func (m *Model) impliedTransitionSourceEnd(end *symbols.Symbol) *symbols.Symbol {
-	if decl, ok := symbols.ImpliedDeclOf(end); !ok || decl.Form != symbols.ImpliedTransitionSuccessionSourceEnd {
+// impliedSuccessionSourceEnd returns the feature a succession's source end refers to without stating it: the
+// source a transition names through a Membership (SysML 8.3.18.9), or the member before a `then`; nil otherwise.
+func (m *Model) impliedSuccessionSourceEnd(end *symbols.Symbol) *symbols.Symbol {
+	decl, ok := symbols.ImpliedDeclOf(end)
+	if !ok {
 		return nil
 	}
-	succession := m.ownerOf(end)
-	if !transitionSuccessionPart(succession) {
-		return nil
+	switch decl.Form {
+	case symbols.ImpliedTransitionSuccessionSourceEnd:
+		succession := m.ownerOf(end)
+		if !transitionSuccessionPart(succession) {
+			return nil
+		}
+		if source, ok := m.transitionSourceMember(succession.Expr.Owner); ok {
+			return source
+		}
+	case symbols.ImpliedSuccessionSourceEnd:
+		// checkConnectorEndReferenceSubsetting: the EmptySourceEndMember of a `then` refers to what precedes it.
+		if target, stated := m.successionEndReference(end); !stated {
+			return target
+		}
 	}
-	if source, ok := m.transitionSourceMember(succession.Expr.Owner); ok {
-		return source
+	return nil
+}
+
+// snapshotsOwningType returns the type whose snapshots a held snapshots feature is of: the
+// owning type of the variable feature it is held for.
+func (m *Model) snapshotsOwningType(held *symbols.Symbol) *symbols.Symbol {
+	for _, featuring := range m.ImpliedTypeFeaturings(held.Inclusion.Owner) {
+		if featuring.Snapshots && featuring.Variable == held.Inclusion.Owner {
+			return featuring.Type
+		}
 	}
 	return nil
 }
