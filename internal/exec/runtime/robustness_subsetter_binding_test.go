@@ -45,6 +45,13 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		{name: "distinct/enumeration_literals", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "attribute w : Color; attribute v : Color :> w = Color::red; attribute u : Color :> w = Color::green;"},
 		{name: "distinct/own_binding", body: "attribute w : ScalarValues::Integer = 5; attribute v : ScalarValues::Integer :> w = 3;", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold"},
+		// A value of a type the subsetted feature does not admit is refused for its type, whatever that feature states.
+		{name: "type/string_under_a_default_integer", want: ErrTypeMismatch, wantText: `cannot write "x" (string) to a feature typed by Integer`,
+			body: `attribute w : ScalarValues::Integer default 4; attribute v : ScalarValues::String :> w = "x";`},
+		{name: "type/string_under_a_bound_integer", want: ErrTypeMismatch, wantText: `cannot write "x" (string) to a feature typed by Integer`,
+			body: `attribute w : ScalarValues::Integer = 4; attribute v : ScalarValues::String :> w = "x";`},
+		{name: "type/string_beside_a_bound_integer", want: ErrTypeMismatch, wantText: `cannot write "x" (string) to a feature typed by Integer`,
+			body: `attribute w : ScalarValues::Integer; attribute u : ScalarValues::Integer :> w = 4; attribute v : ScalarValues::String :> w = "x";`},
 		{name: "distinct/disjoint_types", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : A; part z : D; part w : Node; part v : Node :> w = y; part u : Node :> w = z;"},
 		// Satisfiable as stated: nothing is refused and each bound value lies in the subsetted feature.

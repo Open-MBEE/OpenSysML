@@ -2110,6 +2110,12 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 			return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
 				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
 		}
+		// A data value the subsetted feature's type admits none like is refused for its type, whatever that one states.
+		if _, object := value.Object(); !object && held.Feature.Type != nil {
+			if refusal, refused := ctx.elementRefusal(held.Feature.DeclScope(), held.Feature.Type, &value, admitDeclared); refused {
+				return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, ErrTypeMismatch, refusal)
+			}
+		}
 		if other == subsetted {
 			return fmt.Errorf("feature value %s.%s: %w: %s states a value that %s, stating another, does not hold",
 				inst.Type.Name, name, ErrMultiplicityViolation, name, subsetted)
