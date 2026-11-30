@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// TestRuntimeRobustnessValueRing exercises part features of a definition valued by each
-// other in a ring: each read is the cyclic feature value error, whichever feature is read
-// first and however the object is reached, and features valued in a line still read.
+// TestRuntimeRobustnessValueRing: part features of a definition valued by each other in a
+// ring read as the cyclic feature value error in any order; valued in a line they still read.
 func TestRuntimeRobustnessValueRing(t *testing.T) {
 	t.Run("ring_of_two_is_cyclic_in_either_read_order", testValueRingOfTwo)
 	t.Run("ring_of_three_is_cyclic_in_every_read_order", testValueRingOfThree)

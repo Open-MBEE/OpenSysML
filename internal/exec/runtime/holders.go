@@ -439,8 +439,6 @@ func (ctx *Context) referencedSymbol(scope *symbols.Scope, qn *ast.QualifiedName
 // or on an object holding it as a chain through the features leading to inst — before its
 // objects are made, so every holding feature classifies them whichever is read first.
 // A holder that fails to materialize holds nothing: its error is its own, reported when it is read.
-// A holder already being read this way is not read again, so features valued by each other in a
-// ring end in the derivation that reports the cycle rather than reading each other without end.
 func (ctx *Context) materializeHolders(inst *Instance, name string) {
 	if fv, ok := inst.FeatureValues[name]; !ok || ctx.holdsData(fv.Feature) {
 		return
@@ -450,6 +448,8 @@ func (ctx *Context) materializeHolders(inst *Instance, name string) {
 		for _, typ := range holding.types() {
 			for _, holder := range ctx.holdingFeatures(typ, path) {
 				fv, ok := holding.FeatureValues[holder]
+				// A holder already being read here is skipped, so holders valued by each
+				// other in a ring reach the derivation that reports the cycle.
 				key := featureValueRef{instance: holding.ID, feature: holder}
 				if !ok || fv.Materialized || ctx.derivingFeatureValues[key] || ctx.readingHolders[key] {
 					continue
