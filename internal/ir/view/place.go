@@ -21,6 +21,7 @@ type Drawn struct {
 	exposedEdges map[Origin]bool                // origins of the relationships the rendered view exposes, drawn as edges
 	edgeViews    map[Origin]string              // origin of an association line -> qualified name of the nested view that drew it, "" for the rendered view
 	readIn       map[drawnIn]bool               // what each view of the rendering, the rendered one or one nested in it, drew
+	dots         map[drawnIn]bool               // what each of those views drew as an n-ary dot and its segments
 }
 
 // drawnIn is one element a view drew as a node or as an edge, by their declarations.
@@ -53,7 +54,7 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
 		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
-		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}}
+		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -162,6 +163,19 @@ func (d *Drawn) noteIn(view, elem *symbols.Symbol, asEdge bool) {
 	if d != nil && view != nil && elem != nil && view.Decl != nil && elem.Decl != nil {
 		d.readIn[drawnIn{view.Decl, elem.Decl, asEdge}] = true
 	}
+}
+
+// noteDot records that view drew elem as an n-ary dot with a segment to each end.
+func (d *Drawn) noteDot(view, elem *symbols.Symbol) {
+	if d != nil && view != nil && elem != nil && view.Decl != nil && elem.Decl != nil {
+		d.dots[drawnIn{view.Decl, elem.Decl, true}] = true
+	}
+}
+
+// Dot reports whether view, the rendered one or one nested in it, drew sym as an n-ary dot and
+// its segments, which no Route steers.
+func (d *Drawn) Dot(view, sym *symbols.Symbol) bool {
+	return d != nil && view != nil && sym != nil && d.dots[drawnIn{view.Decl, sym.Decl, true}]
 }
 
 // NodeIn reports whether view, the rendered one or one nested in it, drew sym as a node a

@@ -56,6 +56,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err := m.checkLane(i, op, renderer, target); err != nil {
 		return nil, err
 	}
+	if bindings != nil {
+		if err := m.checkSteered(i, op, renderer, target); err != nil {
+			return nil, err
+		}
+	}
 	if site == nil {
 		if err := m.checkPlaceable(i, op, renderer, sem, target); err != nil {
 			return nil, err
@@ -564,6 +569,22 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	}
 	return &Error{Failure: FailureNotDrawn, OperationIndex: i,
 		Message: fmt.Sprintf("the rendering of %s does not draw %s as %s", op.View, m.label(op), role)}
+}
+
+// checkSteered refuses a Route stated in a view that draws its element as an n-ary dot with a
+// segment to each end: no rendering follows such a Route, so writing one would move no line.
+func (m Model) checkSteered(i int, op Operation, renderer *view.Renderer, target layoutTarget) error {
+	if op.Annotation != semantics.RouteFQN || target.view == nil {
+		return nil
+	}
+	for drawing := target.view; drawing != nil && semantics.IsView(drawing); drawing = drawing.Owner() {
+		if drawn, err := renderer.DrawnIn(drawing); err == nil && drawn.Dot(target.view, target.sym) {
+			return &Error{Failure: FailureNotDrawn, OperationIndex: i,
+				Message: fmt.Sprintf("%s draws %s as a dot with a segment to each of its ends, which no Route steers",
+					op.View, m.label(op))}
+		}
+	}
+	return nil
 }
 
 // placedNested reports whether a view enclosing viewSym draws sym, as a node or an edge, reading

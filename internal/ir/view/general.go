@@ -1473,7 +1473,7 @@ func (r *Renderer) exposedRelationships(view *symbols.Symbol, exposed []*symbols
 		}
 		var route []Point
 		if g.hubbed(sym) {
-			if len(r.unsteeredRoute(view, sym, out)) > 0 {
+			if len(r.dotRoute(view, sym, out)) > 0 {
 				out.Notices = append(out.Notices, fmt.Sprintf("%s %s states a route; its ends are drawn as a dot and segments, which the route does not steer",
 					declKind(sym), r.notationName(sym)))
 			}

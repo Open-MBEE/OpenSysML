@@ -293,6 +293,12 @@ func (r *Renderer) unsteeredRoute(view, elem *symbols.Symbol, out *Rendering) []
 	return r.routePoints(site, elem, out)
 }
 
+// dotRoute is unsteeredRoute for elem drawn in view as an n-ary dot, which an edit refuses to route.
+func (r *Renderer) dotRoute(view, elem *symbols.Symbol, out *Rendering) []Point {
+	out.drawn.noteDot(view, elem)
+	return r.unsteeredRoute(view, elem, out)
+}
+
 // specializationRouteOf is the waypoints the edge drawn from elem to general,
 // for the specialization, typing or subsetting elem states, follows in view:
 // those of a Route about elem naming general, nil when none gives any.
