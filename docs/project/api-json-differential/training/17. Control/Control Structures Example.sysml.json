@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 2072,
-      "presentDifferent": 219,
+      "presentEqual": 2074,
+      "presentDifferent": 217,
       "oursMissing": 235,
       "pilotMissing": 64,
       "absentBoth": 2378,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 3
     },
     "unkeyedReferences": 168,
-    "extensionProperties": 279,
+    "extensionProperties": 281,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -668,7 +668,7 @@
     "IfActionUsage.ownedFeatureMembership": [1,0,0,0,0,0,0],
     "IfActionUsage.ownedImport": [0,0,0,0,1,0,0],
     "IfActionUsage.ownedIntersecting": [0,0,0,0,1,0,0],
-    "IfActionUsage.ownedMember": [0,1,0,0,0,0,0],
+    "IfActionUsage.ownedMember": [1,0,0,0,0,0,0],
     "IfActionUsage.ownedMembership": [1,0,0,0,0,0,0],
     "IfActionUsage.ownedRedefinition": [0,0,0,0,1,0,0],
     "IfActionUsage.ownedRelationship": [1,0,0,0,0,0,0],
@@ -1296,7 +1296,7 @@
     "WhileLoopActionUsage.ownedFeatureMembership": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.ownedImport": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.ownedIntersecting": [0,0,0,0,1,0,0],
-    "WhileLoopActionUsage.ownedMember": [0,1,0,0,0,0,0],
+    "WhileLoopActionUsage.ownedMember": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.ownedMembership": [1,0,0,0,0,0,0],
     "WhileLoopActionUsage.ownedRedefinition": [0,0,0,0,1,0,0],
     "WhileLoopActionUsage.ownedRelationship": [1,0,0,0,0,0,0],

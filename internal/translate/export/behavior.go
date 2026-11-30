@@ -294,18 +294,17 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 
 // initialSuccessionEnds emits the two connector ends of `first a then b;`: the
 // source the initial node names, the target its successor names.
-func (e *encoder) initialSuccessionEnds(subject rdf.Term, owner string, n *ast.InitialNode) error {
+func (e *encoder) initialSuccessionEnds(subject rdf.Term, owner string, n *ast.InitialNode) (rdf.Term, error) {
 	source := connectorEndSpec{owner: owner, slot: "end0", index: 0, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 0), ends: 2, noCollapse: true}
 	if decl, fqn, ok := e.linked(e.res.InitialSymbol(n)); ok {
 		source.targetTerm = e.ids.subjectForNode(decl, fqn)
 	} else {
-		return nil
+		return rdf.Term{}, nil
 	}
 	if _, err := e.connectorEnd(subject, source); err != nil {
-		return err
+		return rdf.Term{}, err
 	}
-	_, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, target: n.Successor, mult: n.TargetMultiplicity, noCollapse: true})
-	return err
+	return e.connectorEnd(subject, connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), ends: 2, target: n.Successor, mult: n.TargetMultiplicity, noCollapse: true})
 }
 
 // encodeInitialNode emits `first x;` — a Membership of the member the body
@@ -320,16 +319,14 @@ func (e *encoder) encodeInitialNode(n *ast.InitialNode, head func(rdf.Term), sub
 		head(rdf.SysMLTerm(mMembership))
 	}
 	e.graph.Add(subject, e.sysx(xDeclaredKeyword), rdf.String("first"))
+	var related []rdf.Term
 	if n.Named() {
 		start := rdf.Term(rdf.String(n.Name()))
 		if decl, fqn, ok := e.linked(e.res.InitialSymbol(n)); ok {
 			start = e.ids.subjectForNode(decl, fqn)
 		}
 		if qualifiedText(n.Successor) != "" {
-			e.graph.Add(subject, e.sysml(pSourceFeature), start)
-			if start.IsIRI() {
-				e.graph.Add(subject, e.sysml(pSource), start)
-			}
+			e.edgeRelated(subject, pSourceFeature, pSource, start, &related)
 		} else {
 			e.graph.Add(subject, e.sysml(pMemberElement), start)
 			if ns, ok := e.graph.Object(subject, rdf.SysML+pMembershipOwningNamespace); ok && start.IsIRI() {
@@ -342,10 +339,12 @@ func (e *encoder) encodeInitialNode(n *ast.InitialNode, head func(rdf.Term), sub
 	}
 	if qualifiedText(n.Successor) != "" {
 		target := e.edgeReference(n.Successor)
-		e.graph.Add(subject, e.sysml(pTargetFeature), target)
 		// Relationship::source and target, which the two redefine (KerML 8.3.4.5.1), for a plain-named end.
-		if target.IsIRI() && !qualifiedNameHasChain(n.Successor) {
-			e.graph.Add(subject, e.sysml(pTarget), target)
+		chained := qualifiedNameHasChain(n.Successor)
+		if chained {
+			e.graph.Add(subject, e.sysml(pTargetFeature), target)
+		} else {
+			e.edgeRelated(subject, pTargetFeature, pTarget, target, &related)
 		}
 		// `first a then b;` owns its two ends, each a ConnectorEnd referencing
 		// the feature it names (SysML-textual-bnf SuccessionAsUsage,
@@ -353,10 +352,16 @@ func (e *encoder) encodeInitialNode(n *ast.InitialNode, head func(rdf.Term), sub
 		// ends derive; a guarded `first a if g then [m] b` owns the same ends,
 		// its written target end on the target connector end.
 		if n.Named() {
-			if err := e.initialSuccessionEnds(subject, owner, n); err != nil {
+			reference, err := e.initialSuccessionEnds(subject, owner, n)
+			if err != nil {
 				return err
 			}
+			// A chained target is related as the chain Feature its end owns, not the chain's last step.
+			if chained {
+				related = append(related, reference)
+			}
 		}
+		e.connectorRelated(subject, related)
 	} else if n.Guard != nil {
 		return &UnsupportedError{
 			What: fmt.Sprintf("the guarded initial node at %s", e.where(n)),
@@ -400,6 +405,7 @@ func (e *encoder) encodeSuccessionEdge(n *ast.SuccessionEdge, head func(rdf.Term
 		e.graph.Add(subject, e.sysx(xSourceMultiplicityBeforeThen), rdf.Bool(true))
 	}
 	positionalSource := n.Source == nil && n.SourceMember != nil
+	var targetReference rdf.Term
 	if implied || positionalSource {
 		// A `then` succession owns its two ends however its source is reached (SysML.xtext TargetSuccession:
 		// MultiplicitySourceEndMember + ConnectorEndMember); the target end carries the crossing multiplicity `then [m] b;` writes.
@@ -419,13 +425,15 @@ func (e *encoder) encodeSuccessionEdge(n *ast.SuccessionEdge, head func(rdf.Term
 				target.targetTerm = e.ids.subjectForNode(n.TargetMember, fqn)
 			}
 		}
-		if _, err := e.connectorEnd(subject, target); err != nil {
+		reference, err := e.connectorEnd(subject, target)
+		if err != nil {
 			return err
 		}
+		targetReference = reference
 	}
 	if err := e.edgeEnds(subject, n, owner,
 		edgeEnd{name: n.Source, member: n.SourceMember, implied: implied, stands: e.names.Preceding[n]},
-		edgeEnd{name: n.Target, member: n.TargetMember, implied: n.TargetImplied, stands: e.names.Introduced[n]}); err != nil {
+		edgeEnd{name: n.Target, member: n.TargetMember, implied: n.TargetImplied, stands: e.names.Introduced[n], reference: targetReference}); err != nil {
 		return err
 	}
 	if n.HasBody {
@@ -1172,6 +1180,8 @@ type edgeEnd struct {
 	// parser took from a member beside the edge; stands is that member.
 	implied bool
 	stands  ast.Node
+	// reference is what the connector end minted for a chained name references: the chain Feature it owns.
+	reference rdf.Term
 }
 
 // answersToFeature reports whether a member declares no name of its own and
@@ -1194,9 +1204,10 @@ func (e *encoder) edgeEnds(subject rdf.Term, node ast.Node, owner string, src, t
 		{src, pSourceFeature, pSource, xSourceMember, "sequences from"},
 		{tgt, pTargetFeature, pTarget, xTargetMember, "sequences to"},
 	}
+	var related []rdf.Term
 	for _, end := range ends {
 		if qualifiedText(end.end.name) == "" {
-			if err := e.unnamedEdgeEnd(subject, node, end.end, end.feature, end.related, end.member, end.sequence); err != nil {
+			if err := e.unnamedEdgeEnd(subject, node, end.end, end.feature, end.related, end.member, end.sequence, &related); err != nil {
 				return err
 			}
 			continue
@@ -1205,16 +1216,19 @@ func (e *encoder) edgeEnds(subject rdf.Term, node ast.Node, owner string, src, t
 		// which another member may share: the end is that member itself.
 		if end.end.implied && answersToFeature(end.end.stands) {
 			if fqn, ok := e.names.FQN[end.end.stands]; ok {
-				e.graph.Add(subject, e.sysml(end.feature), e.ids.subjectForNode(end.end.stands, fqn))
+				e.edgeRelated(subject, end.feature, "", e.ids.subjectForNode(end.end.stands, fqn), &related)
 				continue
 			}
 		}
 		term := e.edgeReference(end.end.name)
-		e.graph.Add(subject, e.sysml(end.feature), term)
 		// Relationship::source and target, which the two redefine (KerML 8.3.4.5.1), for a plain-named end.
-		if term.IsIRI() && !qualifiedNameHasChain(end.end.name) {
-			e.graph.Add(subject, e.sysml(end.related), term)
+		if qualifiedNameHasChain(end.end.name) {
+			// A chained end is related as the chain Feature its connector end owns, not the chain's last step.
+			e.graph.Add(subject, e.sysml(end.feature), term)
+			related = append(related, end.end.reference)
+			continue
 		}
+		e.edgeRelated(subject, end.feature, end.related, term, &related)
 		// A name the parser took from the member before that links no element
 		// still binds that member: the graph states it by position as well.
 		if before, ok := e.names.Preceding[node]; ok && end.end.implied && term.IsLiteral() {
@@ -1223,17 +1237,17 @@ func (e *encoder) edgeEnds(subject rdf.Term, node ast.Node, owner string, src, t
 			}
 		}
 	}
+	e.connectorRelated(subject, related)
 	return nil
 }
 
 // unnamedEdgeEnd writes a succession's end that names no member: the member it reaches by position,
 // or the library's done feature for `then done;`.
-func (e *encoder) unnamedEdgeEnd(subject rdf.Term, node ast.Node, end edgeEnd, feature, related, memberSlot, sequence string) error {
+func (e *encoder) unnamedEdgeEnd(subject rdf.Term, node ast.Node, end edgeEnd, feature, related, memberSlot, sequence string, ends *[]rdf.Term) error {
 	if _, done := end.member.(*ast.FinalNode); done {
 		// `then done;` reaches the library's Actions::Action::done
 		// feature, which an explicit succession end names outright.
-		e.graph.Add(subject, e.sysml(feature), e.doneReference(node))
-		e.graph.Add(subject, e.sysml(related), e.doneReference(node))
+		e.edgeRelated(subject, feature, related, e.doneReference(node), ends)
 		return nil
 	}
 	fqn, ok := e.names.FQN[end.member]
@@ -1255,9 +1269,30 @@ func (e *encoder) unnamedEdgeEnd(subject rdf.Term, node ast.Node, end edgeEnd, f
 		}
 		element = e.ids.subjectForNode(action, actionFQN)
 	}
-	e.graph.Add(subject, e.sysml(feature), element)
-	e.graph.Add(subject, e.sysml(related), element)
+	e.edgeRelated(subject, feature, related, element, ends)
 	return nil
+}
+
+// edgeRelated writes the feature a succession's end relates as its sourceFeature or targetFeature, with the
+// Relationship::source or target it redefines (related, KerML 8.3.4.5.1) when it is one, and collects it in ends.
+func (e *encoder) edgeRelated(subject rdf.Term, feature, related string, term rdf.Term, ends *[]rdf.Term) {
+	e.graph.Add(subject, e.sysml(feature), term)
+	if related != "" && term.IsIRI() {
+		e.graph.Add(subject, e.sysml(related), term)
+	}
+	*ends = append(*ends, term)
+}
+
+// connectorRelated states relatedFeature, and the relatedElement it redefines, once both ends resolve: a
+// connector with an unresolved end derives neither (KerML 8.3.4.5.3), as the semantic model answers.
+func (e *encoder) connectorRelated(subject rdf.Term, ends []rdf.Term) {
+	if len(ends) != 2 || !ends[0].IsIRI() || !ends[1].IsIRI() {
+		return
+	}
+	for _, end := range ends {
+		e.graph.Add(subject, e.sysml(pRelatedFeature), end)
+		e.graph.Add(subject, e.sysml(pRelatedElement), end)
+	}
 }
 
 func (e *encoder) name(subject rdf.Term, name string, span source.Span) {
