@@ -33,3 +33,40 @@ package P {
 		})
 	}
 }
+
+// Completion after `Far::` offers what an import of a namespace an enclosing type may
+// inherit brings, read as name lookup reads it: the inherited namespace's members where
+// one is inherited, the outer one's where none is.
+func TestCompletionOffersWhatAnImportOfAnInheritableNamespaceBrings(t *testing.T) {
+	for _, tc := range []struct {
+		name, base, from string
+		want, not        []string
+	}{
+		{"inherited, through another import", " :> Base", "Far", []string{"T"}, []string{"Outer"}},
+		{"inherited, in the importing namespace", " :> Base", "P::D::K", []string{"T"}, []string{"Outer"}},
+		{"not inherited", "", "Far", []string{"T", "Outer"}, nil},
+		{"not inherited, in the importing namespace", "", "P::D::K", []string{"T", "Outer"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			items := completionAt(t, `package P {
+	package X { part def T; part def Outer; }
+	part def Base { package X { part def T; } }
+	part def D`+tc.base+` { package K { public import X::*; } }
+}
+package Far { public import P::D::K::*; }
+package Use { part c : `+tc.from+`::
+}
+`, "part c : "+tc.from+"::")
+			for _, name := range tc.want {
+				if _, ok := items[name]; !ok {
+					t.Errorf("completion after %s:: misses %q; got %v", tc.from, name, labelsOf(items))
+				}
+			}
+			for _, name := range tc.not {
+				if _, ok := items[name]; ok {
+					t.Errorf("completion after %s:: offers %q, which name lookup does not read there", tc.from, name)
+				}
+			}
+		})
+	}
+}

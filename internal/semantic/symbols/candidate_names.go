@@ -149,7 +149,7 @@ func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool)
 		return nil, false
 	}
 	ns, name := fqn[:sep], fqn[sep+len("::"):]
-	if !idx.ReachesRecursiveImport(ns) && !idx.namedByImport(ns, name) && !idx.reachesInheritedTarget(ns, true, map[string]bool{}) {
+	if !idx.ReachesRecursiveImport(ns) && !idx.namedByImport(ns, name) && !idx.ReachesInheritedTarget(ns) {
 		return nil, false
 	}
 	return idx.readByNameLookup(ns, name)
@@ -194,6 +194,12 @@ func (idx *Index) reachesRecursiveImport(fqn string, private bool, seen map[stri
 		}
 	}
 	return false
+}
+
+// ReachesInheritedTarget reports whether the namespace under fqn imports, itself or
+// through the namespaces it imports, a namespace one around the import may inherit.
+func (idx *Index) ReachesInheritedTarget(fqn string) bool {
+	return idx.reachesInheritedTarget(fqn, true, map[string]bool{})
 }
 
 // reachesInheritedTarget reports whether the namespace under fqn states a wildcard import
