@@ -2,7 +2,6 @@ package export_test
 
 import (
 	"bytes"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -45,12 +44,11 @@ var toolkitRewrittenForms = []struct {
 }
 
 // A toolkit export written back as an element document reads as the notation, and with the
-// warnings, its direct read gives: by a stub's stated name, a `{"@ref"}` name, an unnamed usage.
+// warnings, its direct read gives: by a library stub's stated name, and with its unnamed usages.
 func TestToolkitExportsReadBackAsTheirDirectRead(t *testing.T) {
 	t.Parallel()
 	for _, fixture := range []string{
 		"library_identity.toolkit.full.json",
-		"p10.toolkit.compact.json",
 		"qualified_usages.toolkit.compact.json",
 	} {
 		want, wantWarnings, err := toolkitNotation(t, toolkitFixture(t, fixture))
@@ -92,19 +90,5 @@ func TestToolkitUnmatchedLibraryStubRefusesReadBack(t *testing.T) {
 				t.Errorf("read back: %v\nwant: %v", err, want)
 			}
 		})
-	}
-}
-
-// A reference this mapping cannot resolve to an id is stated in the interchange form by name,
-// at the property the metaclass declares, rather than left out with nothing said.
-func TestAPIJSONInterchangeStatesUnresolvedReferencesByName(t *testing.T) {
-	t.Parallel()
-	document := toolkitRewritten(t, "p10.toolkit.compact.json", export.APIJSONOptions{Interchange: true})
-	named := regexp.MustCompile(`"memberElement":\s*\{\s*"@ref":\s*"kg"\s*\}`)
-	if count := len(named.FindAll(document, -1)); count != 2 {
-		t.Errorf("the interchange form names kg %d times, want 2 as the export does", count)
-	}
-	if bytes.Contains(document, []byte("sysx:")) {
-		t.Error("the interchange form states a sysx: key")
 	}
 }

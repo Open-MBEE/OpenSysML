@@ -365,9 +365,7 @@ A library element whose id the bundled standard library does not have — the st
 element-form document names it by — keeps its stub without the option, in the default form and
 with `-interchange` alike, unless the document's names go to a library-reference table
 (`-library-references`, or the compact form's own): the stated `qualifiedName` is all a reader
-can resolve it by, or refuse it for. Likewise a reference the graph holds only as a name, which the default form keeps
-under `sysx:mappingValues`, is written with `-interchange` at its own property as `{"@ref": <name>}`,
-the spelling the reader accepts, rather than left out.
+can resolve it by, or refuse it for.
 
 An element of the array carries its owned structure. The seven derived lists that repeat a
 Namespace's or Type's inherited and imported members — `membership`, `member`,
