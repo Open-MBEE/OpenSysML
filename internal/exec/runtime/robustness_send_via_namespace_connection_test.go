@@ -84,14 +84,41 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 		}
 	})
 
-	t.Run("a_reference_collection_nothing_binds_receives_nothing", func(t *testing.T) {
-		src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
-		ref part systems : Receiver [2];
+	// A reference nothing supplies holds no object, whatever its bound: none is made to receive.
+	for name, bound := range map[string]string{"one": "", "two": " [2]", "up_to_two": " [0..2]"} {
+		t.Run("a_reference_nothing_supplies_receives_nothing/"+name, func(t *testing.T) {
+			src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
+		ref part systems : Receiver` + bound + `;
 		interface link connect operator.outp to systems.inp;
 	}`
-		_, _, err := instantiateInSource(t, src, "test::operator")
-		if !errors.Is(err, errUnroutableSend) {
-			t.Fatalf("err = %v, want errUnroutableSend: no object stands for an unbound reference", err)
+			_, _, err := instantiateInSource(t, src, "test::operator")
+			if !errors.Is(err, errUnroutableSend) {
+				t.Fatalf("err = %v, want errUnroutableSend: no object stands for an unsupplied reference", err)
+			}
+		})
+	}
+
+	t.Run("a_reference_collection_a_part_subsets_delivers_to_that_part", func(t *testing.T) {
+		src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
+		ref part systems : Receiver [0..2];
+		part system : Receiver [1] :> systems;
+		interface link connect operator.outp to systems.inp;
+	}`
+		file := parseAndBuild(t, src)
+		idx, _, ctx := buildRuntime(t, "<test>", file)
+		if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		ids := ctx.occurrences[oneSymbol(t, idx, "test::system")]
+		if len(ids) != 1 {
+			t.Fatalf("occurrences[system] = %v, want the part that subsets the reference", ids)
+		}
+		system, ok := ctx.Instance(ids[0])
+		if !ok {
+			t.Fatalf("system object #%d not found", ids[0])
+		}
+		if got := heardBy(t, ctx, system, "m"); got != 1 {
+			t.Fatalf("system.m.heard = %d, want 1: the send did not arrive", got)
 		}
 	})
 

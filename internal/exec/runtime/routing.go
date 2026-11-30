@@ -182,9 +182,18 @@ func (ctx *Context) ownerDeliveries(
 				if !accepts {
 					continue
 				}
-				addrs, err := ctx.featureAddresses(conn.Scope, owner, strings.Split(end, "."))
+				segments := strings.Split(end, ".")
+				if owner == nil {
+					// An end a package declares is led by one of its usages, which must hold an object.
+					if empty, err := ctx.ledByUnsuppliedReference(conn.Scope, segments); err != nil {
+						return err
+					} else if empty {
+						continue
+					}
+				}
+				addrs, err := ctx.featureAddresses(conn.Scope, owner, segments)
 				if err == nil && owner == nil && len(addrs) == 0 {
-					addrs, err = ctx.namespaceCollectionAddresses(conn.Scope, strings.Split(end, "."))
+					addrs, err = ctx.namespaceCollectionAddresses(conn.Scope, segments)
 				}
 				if err != nil {
 					return err
@@ -274,12 +283,6 @@ func (ctx *Context) namespaceCollectionAddresses(scope *symbols.Scope, segments 
 		if !ok || !ctx.namesObjects(sym) {
 			continue
 		}
-		if u, isUsage := sym.Decl.(*ast.Usage); isUsage && u.IsReference && !ctx.namespaceValued(sym) {
-			// A reference holds what binds it: nothing binding it, no object is made to stand for its bound.
-			if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || !bound {
-				return nil, err
-			}
-		}
 		owners, err := ctx.denotedObjects(sym)
 		if err != nil {
 			return nil, err
@@ -287,6 +290,27 @@ func (ctx *Context) namespaceCollectionAddresses(scope *symbols.Scope, segments 
 		return ctx.addressesFrom(owners, segments[n:])
 	}
 	return nil, nil
+}
+
+// ledByUnsuppliedReference reports whether the usage leading a path is a reference that no
+// value, binding or subsetting supplies: it holds no object, and none is made for its bound.
+func (ctx *Context) ledByUnsuppliedReference(scope *symbols.Scope, segments []string) (bool, error) {
+	for n := 1; n < len(segments); n++ {
+		sym, ok := ctx.pathSymbol(scope, segments[:n])
+		if !ok || !isOccurrenceUsage(sym) {
+			continue
+		}
+		u, isUsage := sym.Decl.(*ast.Usage)
+		if !isUsage || !u.IsReference || ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
+			return false, nil
+		}
+		if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+			return false, err
+		}
+		_, subsetted, err := ctx.namespacedSubsetObjects(sym)
+		return err == nil && !subsetted, err
+	}
+	return false, nil
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
