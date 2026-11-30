@@ -506,12 +506,12 @@ func (ctx *Context) viaRoutes(ec *EvalContext, conns []lower.Connection, path vi
 	send, routed, holder := path.send, path.routed, path.holder
 	typed := receiver != ""
 	own, outbound, typeMismatch, err := ctx.connectedDeliveries(
-		ec, ctx.realizedConnections(conns, self), self, send, msg, typed,
+		ec, ctx.realizedConnections(conns, self, ctx.joiningSend(send)), self, send, msg, typed,
 	)
 	if err != nil {
 		return nil, 0, err
 	}
-	performer := ctx.realizedConnections(ctx.performerConnections(holder, send.Scope), holder)
+	performer := ctx.realizedConnections(ctx.performerConnections(holder, send.Scope), holder, ctx.joiningSend(routed))
 	receiving, held, heldMismatch, err := ctx.connectedDeliveries(
 		nil, performer, holder, routed, msg, typed,
 	)

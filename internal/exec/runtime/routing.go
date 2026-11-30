@@ -170,7 +170,9 @@ func (ctx *Context) ownerDeliveries(
 		owner := child.owner
 		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
 		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
-		conns := ctx.realizedConnections(ctx.connectionsOf(owner), owner)
+		conns := ctx.realizedConnections(ctx.connectionsOf(owner), owner, func(conn lower.Connection) bool {
+			return ctx.joinsAnyTarget(conn, sendingPaths, targetSyms)
+		})
 		for _, conn := range conns {
 			if !ctx.joinsAnyTarget(conn, sendingPaths, targetSyms) {
 				continue
@@ -478,18 +480,28 @@ func (ctx *Context) objectConnections(typeSym *symbols.Symbol) []lower.Connectio
 // (SysML v2 §7.20). It drops as well the connections an object declares that hold
 // no connector: a connection usage is a feature of the object, and one whose
 // multiplicity admits none and that nothing binds joins nothing (KerML §7.4.12).
-func (ctx *Context) realizedConnections(conns []lower.Connection, self *Instance) []lower.Connection {
+// Only a connection joining the sending port is read, so a send derives no other.
+func (ctx *Context) realizedConnections(
+	conns []lower.Connection, self *Instance, joins func(lower.Connection) bool,
+) []lower.Connection {
 	out := make([]lower.Connection, 0, len(conns))
 	for _, conn := range conns {
 		if conn.Variation != "" && ctx.selectedVariant(conn, self) != conn.Variant {
 			continue
 		}
-		if conn.Variation == "" && ctx.holdsNoConnector(conn, self) {
+		if conn.Variation == "" && joins(conn) && ctx.holdsNoConnector(conn, self) {
 			continue
 		}
 		out = append(out, conn)
 	}
 	return out
+}
+
+// joiningSend answers whether a connection joins the port a send leaves through.
+func (ctx *Context) joiningSend(send lower.Send) func(lower.Connection) bool {
+	return func(conn lower.Connection) bool {
+		return send.Target != "" && ctx.joinsTarget(conn, send.Target, send.TargetSym)
+	}
 }
 
 // holdsNoConnector reports whether the connection usage an object declares holds
