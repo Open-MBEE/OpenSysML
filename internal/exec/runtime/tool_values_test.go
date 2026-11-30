@@ -2,8 +2,10 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 const toolValuesModel = `package test {
@@ -240,6 +242,56 @@ func TestRuntimeRobustnessToolValues(t *testing.T) {
 		ctx.maxElements = 2
 		if _, err := ctx.InvokeCalc(calcNamed(t, scope, "Weigh"), []Value{evalText(t, ctx, scope, "odd")}, scope); err != nil {
 			t.Fatalf("InvokeCalc within the budget: %v", err)
+		}
+	})
+	t.Run("omitted_features_over_a_chain", func(t *testing.T) {
+		// Every level holds the next under eight features JSON cannot spell and once as a
+		// part: reading the objects of an omitted feature would walk 9^7 of them.
+		var model strings.Builder
+		model.WriteString("package test {\n\tprivate import AnalysisTooling::*;\n\tpart def N0 { attribute leaf = 1; }\n")
+		for level := 1; level <= 7; level++ {
+			fmt.Fprintf(&model, "\tpart def N%d {\n", level)
+			for _, name := range "abcdefgh" {
+				fmt.Fprintf(&model, "\t\tref %c = (z, 1/3);\n", name)
+			}
+			fmt.Fprintf(&model, "\t\tpart z : N%d;\n\t}\n", level-1)
+		}
+		model.WriteString(`	part top : N7;
+	calc def Walk {
+		metadata ToolExecution { toolName = "T"; uri = "u"; }
+		in ref o : N7 { @ToolVariable { name = "o"; } }
+		return : String[1];
+	}
+}`)
+		ctx, scope := analysisFixture(t, model.String())
+		runner := &recordingRunner{answer: map[string]ToolValue{"result": {Text: "ok"}}}
+		ctx.SetToolRunner(runner)
+		top := evalText(t, ctx, scope, "top")
+		done := make(chan error, 1)
+		go func() {
+			_, err := ctx.InvokeCalc(calcNamed(t, scope, "Walk"), []Value{top}, scope)
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("InvokeCalc: %v", err)
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatal("the call did not finish: the objects of omitted features are read again at every level")
+		}
+		objects := 0
+		for at := runner.calls[0].Inputs[0].Value.Instance; at != nil; objects++ {
+			if at.Reference || at.Truncated {
+				t.Fatalf("object %d = %+v, want it in full", objects, at)
+			}
+			if len(at.Features) != 1 {
+				break
+			}
+			at = at.Features[0].Value.Instance
+		}
+		if objects != 8 {
+			t.Errorf("sent %d objects, want the chain's 8", objects)
 		}
 	})
 	t.Run("cyclic_object", func(t *testing.T) {
