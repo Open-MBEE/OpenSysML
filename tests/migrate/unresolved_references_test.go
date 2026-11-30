@@ -143,6 +143,22 @@ func TestNamedRefinementOfSeveralClientsReportsThePairNamesWritten(t *testing.T)
 	wantClean(t, "named multi-client refinement", r)
 }
 
+// A named dependency that both refines and derives is written as a derivation beside its
+// planned connection, which must not share the one name.
+func TestNamedRefinementThatAlsoDerivesTakesTwoNames(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_child" name="Child"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_parent" name="Parent"/>
+    <packagedElement xmi:type="uml:Abstraction" xmi:id="_link" name="Link" client="_child" supplier="_parent"/>`,
+		`<sysml:Requirement xmi:id="_s1" base_Class="_child" id="R1" text="Child."/>
+  <sysml:Requirement xmi:id="_s2" base_Class="_parent" id="R2" text="Parent."/>
+  <sysml:Refine xmi:id="_s3" base_Abstraction="_link"/>
+  <sysml:DeriveReqt xmi:id="_s4" base_Abstraction="_link"/>`)
+	wantLine(t, r.Notation, "connection def 'Link 2' :> RequirementDerivation::Derivation {")
+	wantLine(t, r.Notation, "connection Link connect Child to Parent {")
+	wantClean(t, "refine and derive", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {
