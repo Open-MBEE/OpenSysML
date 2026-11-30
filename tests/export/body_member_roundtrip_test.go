@@ -1,0 +1,52 @@
+package export_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+)
+
+// sourceTextFreeRoundTrip converts src to Turtle, writes it back from the graph alone and
+// requires the source and, on a second hop, the same graph.
+func sourceTextFreeRoundTrip(t *testing.T, src string) {
+	t.Helper()
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	stripped := withoutTriples(t, turtle, "sysx:sourceText")
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if string(back) != src {
+		t.Errorf("the notation written from the graph is not the source:\n%s\nwant\n%s", back, src)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+	}
+	if got := withoutTriples(t, again, "sysx:sourceText"); string(got) != string(stripped) {
+		t.Errorf("the graph of the notation written back differs:\n%s\nwant\n%s", got, stripped)
+	}
+}
+
+// A member of an unnamed assignment's or send's body that holds a reference is written back from the graph.
+func TestUnnamedStatementBodyMemberReferenceRoundTrips(t *testing.T) {
+	const action = "package R {\n    part def P;\n    part def Sig;\n    action def A {\n" +
+		"        attribute number : ScalarValues::Integer;\n        in part tgt : P;\n%s    }\n}\n"
+	const machine = "package R {\n    part def P;\n    state def M {\n" +
+		"        attribute number : ScalarValues::Integer;\n        state a;\n        state b;\n%s    }\n}\n"
+	for _, tc := range []struct{ name, in, members string }{
+		{"assignment_typed_member", action, "        assign number := 1 {\n            part q : P;\n        }\n"},
+		{"assignment_nested_assignment", action, "        assign number := 2 {\n            assign number := 3;\n        }\n"},
+		{"effect_typed_member", machine, "        transition first a do assign number := 1 {\n            part q : P;\n        } then b;\n"},
+		{"effect_nested_assignment", machine, "        transition first a do assign number := 1 {\n            assign number := 3;\n        } then b;\n"},
+		{"send_typed_member", action, "        send Sig() to tgt {\n            part q : P;\n        }\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sourceTextFreeRoundTrip(t, strings.Replace(tc.in, "%s", tc.members, 1))
+		})
+	}
+}
