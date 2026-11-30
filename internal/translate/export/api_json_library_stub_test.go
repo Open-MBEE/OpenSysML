@@ -6,26 +6,44 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// A kept usage stub states isReference as the negation of its isComposite, stated or defaulted.
-func TestInterchangeLibraryStubDerivesIsReference(t *testing.T) {
+// A kept stub states each derived flag as the writer's rule gives it from what the stub states.
+func TestInterchangeLibraryStubDerivesItsFlags(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
 		name      string
-		composite any
-		reference bool
-	}{{"unstated", nil, true}, {"referential", false, true}, {"composite", true, false}} {
+		metaclass string
+		stated    apiJSONObject
+		want      map[string]any
+	}{
+		{"composite unstated", "AttributeUsage", nil, map[string]any{"isReference": true, "isComposite": false}},
+		{"referential", "AttributeUsage", apiJSONObject{{key: "isComposite", value: false}},
+			map[string]any{"isReference": true}},
+		{"composite", "AttributeUsage", apiJSONObject{{key: "isComposite", value: true}},
+			map[string]any{"isReference": false}},
+		{"not referential", "PartUsage", apiJSONObject{{key: "isReference", value: false}},
+			map[string]any{"isComposite": true}},
+		{"variable", "PartUsage", apiJSONObject{{key: "isVariable", value: true}},
+			map[string]any{"mayTimeVary": true}},
+		{"may time vary", "PartUsage", apiJSONObject{{key: "mayTimeVary", value: true}},
+			map[string]any{"isVariable": true}},
+		{"not variable", "PartUsage", nil, map[string]any{"isVariable": false, "mayTimeVary": false}},
+		{"variable feature", "Feature", apiJSONObject{{key: "isVariable", value: true}},
+			map[string]any{"isVariable": true}},
+		{"conjugated port definition", "ConjugatedPortDefinition", nil, map[string]any{"isConjugated": true}},
+		{"port definition", "PortDefinition", nil, map[string]any{"isConjugated": false}},
+		{"owned conjugator", "PortDefinition",
+			apiJSONObject{{key: "ownedConjugator", value: APIJSONReference{ID: "c"}}},
+			map[string]any{"isConjugated": true}},
+		{"quoted name", "DataType", nil, map[string]any{"name": "it's", "declaredName": "it's"}},
+	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			element := apiJSONObject{{key: pQualifiedName, value: "Lib::u"}}
-			if test.composite != nil {
-				element = append(element, apiJSONMember{key: "isComposite", value: test.composite})
-			}
-			stub := interchangeLibraryStub(rdf.SysML+"AttributeUsage", element)
-			if got := apiJSONMemberValue(stub, "isReference"); got != test.reference {
-				t.Errorf("isReference = %v, want %t", got, test.reference)
-			}
-			if got, want := apiJSONMemberValue(stub, "isComposite"), !test.reference; got != want {
-				t.Errorf("isComposite = %v, want %t", got, want)
+			element := append(apiJSONObject{{key: pQualifiedName, value: `Lib::'it\'s'`}}, test.stated...)
+			stub := interchangeLibraryStub(rdf.SysML+test.metaclass, element)
+			for key, want := range test.want {
+				if got := apiJSONMemberValue(stub, key); got != want {
+					t.Errorf("%s = %v, want %v", key, got, want)
+				}
 			}
 		})
 	}

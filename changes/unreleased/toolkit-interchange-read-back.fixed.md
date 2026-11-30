@@ -3,7 +3,8 @@
   an unnamed usage. A library stub whose id the bundled standard library lacks is kept where no
   library-reference table carries its name, so it is still resolved by its stated name, or refused
   as an unmatched library element rather than as a missing one; with `-interchange` it states
-  every property the schema requires of its metaclass, the empty ones as `[]` or `null`; and one
+  every property the schema requires of its metaclass, a derived flag by its rule and the empty
+  ones as `[]` or `null`, and its qualified name keeps the quoting of a name that needs it; and one
   stated with a metaclass and a metaclass it specializes is written as the more specific; and the
   qualified name the element
   form derives for an unnamed usage (`perform a1;`) no longer places it as a named member. A

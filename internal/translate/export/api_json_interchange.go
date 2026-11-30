@@ -112,29 +112,50 @@ func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 			name = segments[len(segments)-1]
 		}
 	}
+	stated := func(key string) (bool, bool) {
+		value, ok := apiJSONMemberValue(element, key).(bool)
+		return value, ok
+	}
+	// SysML 8.3.6.4: a usage is referential exactly when not composite, and varies exactly when it may time vary.
+	composite, compositeStated := stated("isComposite")
+	if reference, ok := stated("isReference"); ok && !compositeStated {
+		composite = !reference
+	}
+	usage := ontology.IsAncestorOrSelf(metaclass, "Usage")
+	variable, _ := stated("isVariable")
+	varies, _ := stated("mayTimeVary")
+	variable = variable || varies || apiJSONMemberValue(element, "sysx:declaredPrefix") == "var"
 	for _, property := range apiJSONInterchangeProperties(metaclass) {
 		if apiJSONHasMember(element, property.Name) {
 			continue
 		}
 		value := interchangeEmpty(property)
-		if implied, stated := apiJSONStatedBoolean(property, element); stated {
-			value = implied
-		} else if id, ok := apiJSONMemberValue(element, "@id").(string); ok && property.Name == "featureTarget" {
+		switch id, _ := apiJSONMemberValue(element, "@id").(string); {
+		case property.Name == "isReference":
+			value = !composite
+		case property.Name == "isComposite":
+			value = composite
+		case usage && (property.Name == "isVariable" || property.Name == "mayTimeVary"):
+			value = variable
+		case property.Name == "isConjugated":
+			// KerML 8.3.3.1.10: a type is conjugated when it owns a conjugator, as a conjugated port definition must.
+			value = apiJSONMemberValue(element, "ownedConjugator") != nil ||
+				ontology.IsAncestorOrSelf(metaclass, "ConjugatedPortDefinition")
+		case property.Name == "featureTarget" && id != "":
 			// KerML 8.3.3.3.4 deriveFeatureFeatureTarget: a feature with no chaining targets itself.
 			value = APIJSONReference{ID: id}
-		} else if property.Name == "isModelLevelEvaluable" && property.DefiningClass == "Expression" {
+		case property.Name == "isModelLevelEvaluable" && property.DefiningClass == "Expression":
 			// KerML 8.3.4.8: a literal, null or metadata access expression is model-level evaluable.
 			value = slices.ContainsFunc([]string{"LiteralExpression", "NullExpression", "MetadataAccessExpression"},
 				func(ancestor string) bool { return ontology.IsAncestorOrSelf(metaclass, ancestor) })
-		} else if property.Name == "isReference" {
-			// SysML 8.3.6.4 deriveUsageIsReference: a usage is referential exactly when not composite.
-			composite, _ := apiJSONMemberValue(element, "isComposite").(bool)
-			value = !composite
-		} else if property.Range == rdf.XSD+"boolean" {
-			// A derived or graph-stated flag (isConjugated, isComposite) has no stated default.
-			value = property.HasDefault && property.Default == "true"
-		} else if property.Name == pDeclaredName || property.Name == "name" {
+		case property.Name == pDeclaredName || property.Name == "name":
 			value = name
+		case property.Range == rdf.XSD+"boolean":
+			// A derived or graph-stated flag has no stated default; any other takes its own.
+			value = property.HasDefault && property.Default == "true"
+			if implied, ok := apiJSONStatedBoolean(property, element); ok {
+				value = implied
+			}
 		}
 		element = append(element, apiJSONMember{key: property.Name, value: value})
 	}

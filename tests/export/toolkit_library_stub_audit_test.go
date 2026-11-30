@@ -72,7 +72,7 @@ func TestToolkitKeptLibraryStubFollowsTheWritersRules(t *testing.T) {
 				case property.Name == "mayTimeVary":
 					want = stub["isVariable"]
 				case property.Name == "isConjugated":
-					want = stub["ownedConjugator"] != nil
+					want = stub["ownedConjugator"] != nil || class.Name == "ConjugatedPortDefinition"
 				case property.Name == "isModelLevelEvaluable" && property.DefiningClass == "Expression":
 					want = ontology.IsAncestorOrSelf(class.Name, "LiteralExpression") ||
 						class.Name == "NullExpression" || class.Name == "MetadataAccessExpression"
@@ -124,5 +124,48 @@ func TestToolkitKeptLibraryStubAgainstTheNormativeSchema(t *testing.T) {
 		if !valid[class] {
 			t.Errorf("a kept %s stub is not schema-valid", class)
 		}
+	}
+}
+
+// A kept stub whose name needs quoting keeps its escaped qualified name and its name in every
+// form, and is refused read back with the name the direct read gives.
+func TestToolkitKeptLibraryStubKeepsAQuotedName(t *testing.T) {
+	t.Parallel()
+	document := bytes.ReplaceAll(toolkitFixture(t, "library_unmatched.toolkit.full.json"),
+		[]byte(`Missing::MissingType`), []byte(`Missing::'it\\'s'`))
+	_, _, want := toolkitNotation(t, document)
+	if want == nil || !strings.Contains(want.Error(), "Missing::it's") {
+		t.Fatalf("direct read: %v, want the unmatched-library refusal", want)
+	}
+	graph, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, form := range toolkitRewrittenForms {
+		t.Run(form.name, func(t *testing.T) {
+			t.Parallel()
+			rewritten, err := export.WriteAPIJSONWithOptions(graph, form.options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var elements []map[string]any
+			if err := json.Unmarshal(rewritten, &elements); err != nil {
+				t.Fatal(err)
+			}
+			for _, element := range elements {
+				if element["@id"] != toolkitStubID {
+					continue
+				}
+				if got := element["qualifiedName"]; got != `Missing::'it\'s'` {
+					t.Errorf("qualifiedName = %v", got)
+				}
+				if got, stated := element["name"]; form.options.Interchange && (!stated || got != "it's") {
+					t.Errorf("name = %v", got)
+				}
+			}
+			if _, _, err := toolkitNotation(t, rewritten); err == nil || err.Error() != want.Error() {
+				t.Errorf("read back: %v\nwant: %v", err, want)
+			}
+		})
 	}
 }

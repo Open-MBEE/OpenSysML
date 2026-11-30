@@ -7,6 +7,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -770,5 +771,7 @@ func (s *apiJSONGraphStructure) QualifiedName(element metamodel.Element) (string
 	if !ok || !LibraryReference(s.graph, subject) {
 		return "", false
 	}
-	return addressOf(s.graph, subject)
+	address, ok := addressOf(s.graph, subject)
+	// Element::qualifiedName spells each segment as an escapedName (KerML 8.3.2.1.2).
+	return naming.Escaped(address), ok
 }
