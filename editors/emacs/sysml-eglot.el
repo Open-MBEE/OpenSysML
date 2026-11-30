@@ -126,10 +126,9 @@ project's host is named as the server's files are, by its true name
 under the root.  One on another host keeps its own name: read back from
 what the server is sent, it would be named as a folder of that host."
   (let* ((project (eglot--project server))
-         (root (project-root project))
-         (host (file-remote-p root)))
+         (root (project-root project)))
     (mapcar (lambda (dir)
-              (if (equal (file-remote-p dir) host)
+              (if (sysml--same-host-p dir root)
                   (eglot-uri-to-path (eglot-path-to-uri dir))
                 dir))
             (cons root (project-external-roots project)))))

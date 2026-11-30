@@ -32,6 +32,10 @@
 (require 'url-parse)
 (require 'url-util)
 
+(declare-function tramp-tramp-file-p "tramp")
+(declare-function tramp-dissect-file-name "tramp")
+(declare-function tramp-get-method-parameter "tramp")
+
 (defgroup sysml nil
   "SysML v2 and KerML editing."
   :group 'languages
@@ -710,15 +714,35 @@ SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
       (sysml--instead-of-project-build sysml--tool root
                                        (sysml--executable-find sysml--tool remote))))
 
+(defun sysml--login (file)
+  "Return what identifies the account the remote FILE is reached with, or nil.
+It is the program its TRAMP method logs in with, the user, the host and
+the hops to it; nil for a file no TRAMP method reaches."
+  (when (and (fboundp 'tramp-tramp-file-p) (tramp-tramp-file-p file))
+    (list (tramp-get-method-parameter (tramp-dissect-file-name file)
+                                      'tramp-login-program)
+          (file-remote-p file 'user)
+          (file-remote-p file 'host)
+          (file-remote-p file 'hop))))
+
+(defun sysml--same-host-p (file other)
+  "Return non-nil when the files FILE and OTHER are on the same host.
+Two remote files are when they are named alike there, or reached with
+the same account by methods that log in with the same program, as the
+`ssh' and `scp' methods of TRAMP do."
+  (or (equal (file-remote-p file) (file-remote-p other))
+      (when-let* ((login (sysml--login file))
+                  ((car login)))
+        (equal login (sysml--login other)))))
+
 (defun sysml-run-paths (file folders)
   "Return the model paths to load when running an element declared in FILE.
 When one of the workspace FOLDERS holds FILE these are all the folders,
 which the server indexes together, so a name another root declares
 resolves as it does in the editor; FILE alone when no folder holds it.
 A folder on another host than FILE is left out: `sysml' runs on FILE's."
-  (let* ((host (file-remote-p file))
-         (folders (seq-filter (lambda (folder) (equal (file-remote-p folder) host))
-                              folders)))
+  (let ((folders (seq-filter (lambda (folder) (sysml--same-host-p folder file))
+                             folders)))
     (if (seq-some (lambda (folder)
                     (or (string= folder file)
                         (string-prefix-p (file-name-as-directory folder) file)))

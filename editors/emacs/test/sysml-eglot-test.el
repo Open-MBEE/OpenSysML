@@ -144,6 +144,22 @@ The user has allowed the project's build to be run."
                          (mapcar #'directory-file-name
                                  (list (file-local-name root) path)))))))))
 
+(ert-deftest sysml-eglot-names-a-folder-reached-by-another-method-as-the-project ()
+  (sysml-test--with-remote-host root path
+    ;; A second method that logs in as the first does: the same host.
+    (add-to-list 'tramp-methods
+                 (cons "sysmlmock2" (cdr (assoc "sysmlmock" tramp-methods))))
+    (let ((host (file-remote-p root))
+          (file (expand-file-name "m.sysml" root)))
+      (cl-letf (((symbol-function 'eglot-current-server) (lambda () 'server))
+                ((symbol-function 'eglot--project) (lambda (_) (cons 'transient root)))
+                ((symbol-function 'eglot--trueroot) #'ignore)
+                ((symbol-function 'project-external-roots)
+                 (lambda (_) (list (format "/sysmlmock2:%s:%s" (system-name) path)))))
+        (let ((folders (sysml-eglot--folders 'server)))
+          (should (equal (mapcar #'file-remote-p folders) (list host host)))
+          (should (equal (sysml-run-paths file folders) folders)))))))
+
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe
     (let ((sysml-lsp-server-path nil)

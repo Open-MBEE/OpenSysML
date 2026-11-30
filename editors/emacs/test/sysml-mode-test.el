@@ -619,6 +619,15 @@ user's other settings."
     (should (equal (sysml-run-paths "/work/a/m.sysml" '("/work/a" "/sysmlmock:far:/work/a"))
                    '("/work/a")))))
 
+(ert-deftest sysml-mode-run-paths-keep-a-folder-reached-by-another-method ()
+  ;; `scp' and `ssh' log in with the same program: the same account of a host.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/scp:far:/lib"
+                                           "/scp:other:/lib" "/scp:someone@far:/lib"
+                                           "/sudo:far:/lib"))
+                   '("/ssh:far:/work/a" "/scp:far:/lib")))))
+
 (ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
   (sysml-test--with-remote-host root path
     (let* ((tool (expand-file-name "sysml" path))
