@@ -282,18 +282,20 @@ another server."
   "Return ARGS, the arguments of `eglot', with a remote home directory named.
 A program entered at its prompt as a file of the home directory, for a
 model on another host, is named in full as that host names it: Eglot
-quotes the command for the shell there, which then leaves `~' as it is."
+quotes the command for the shell there, which then leaves `~' as it is.
+The home directory of an account that host does not have is left as entered."
   (pcase-let ((`(,modes ,project ,class ,contact . ,rest) args))
     (if-let* (((seq-intersection (ensure-list modes) '(sysml-mode kerml-mode)))
               ((consp contact))
               (program (car contact))
               ((stringp program))
               ((string-prefix-p "~" program))
-              (host (file-remote-p (project-root project))))
-        `(,modes ,project ,class
-                 ,(cons (file-local-name (expand-file-name (concat host program)))
-                        (cdr contact))
-                 ,@rest)
+              (host (file-remote-p (project-root project)))
+              (named (file-local-name (expand-file-name (concat host program))))
+              ;; TRAMP puts the name of an account it does not find under
+              ;; the home directory of the one logged in.
+              ((not (string-suffix-p (concat "/" program) named))))
+        `(,modes ,project ,class ,(cons named (cdr contact)) ,@rest)
       args)))
 
 (advice-add 'eglot :filter-args #'sysml-eglot--name-remote-program-in-full)

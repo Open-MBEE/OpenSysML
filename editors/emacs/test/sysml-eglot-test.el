@@ -230,6 +230,17 @@ The user has allowed the project's build to be run."
         (eglot '(sysml-mode) project 'eglot-lsp-server
                '("~/tools/sysml-lsp" "-strict") '("sysml"))
         (should (equal started (list (concat home "tools/sysml-lsp") "-strict")))
+        ;; The home directory of another account of that host, when it has one.
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~root/tools/sysml-lsp") '("sysml"))
+        (should (equal started
+                       (list (concat (file-local-name
+                                      (expand-file-name (concat host "~root/")))
+                                     "tools/sysml-lsp"))))
+        (should-not (string-search "~" (car started)))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~sysml-no-such-account/sysml-lsp") '("sysml"))
+        (should (equal started '("~sysml-no-such-account/sysml-lsp")))
         ;; One of this machine, and a program not of the home directory, are left.
         (eglot '(sysml-mode) (cons 'transient temporary-file-directory)
                'eglot-lsp-server '("~/tools/sysml-lsp") '("sysml"))
