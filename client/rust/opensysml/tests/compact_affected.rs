@@ -186,3 +186,26 @@ fn a_base_model_names_the_documents_an_edit_reaches() {
         ["affected-lib.sysml", "affected-top.sysml"]
     );
 }
+
+#[test]
+fn a_stated_keep_is_refused_by_a_service_without_the_capability() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    if connection.capabilities().has("parse_sources_keep") {
+        return;
+    }
+    let documents = vec![SourceDocument::inline("keep-refused.sysml", SOURCE)];
+    for keep in [false, true] {
+        let stated = SourcesOptions {
+            keep: Some(keep),
+            ..Default::default()
+        };
+        match connection.parse_sources(&documents, &stated) {
+            Err(Error::MissingCapability { capability, .. }) => {
+                assert_eq!(capability, "parse_sources_keep");
+            }
+            other => panic!("keep={keep} was not refused: {other:?}"),
+        }
+    }
+}
