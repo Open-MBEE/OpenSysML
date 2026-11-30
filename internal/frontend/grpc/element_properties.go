@@ -97,7 +97,8 @@ func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.Get
 	var types []*symbols.Symbol
 	for _, featuring := range r.semantics.StandaloneTypeFeaturings(sym) {
 		// A declaration of a document the model is read without is not read.
-		if typ := r.semantics.StandaloneFeaturingType(featuring); typ != nil && r.excluded[featuring.DocName] == nil {
+		if typ := r.semantics.StandaloneFeaturingType(featuring); typ != nil && r.excluded[featuring.DocName] == nil &&
+			!slices.Contains(types, typ) {
 			types = append(types, typ)
 		}
 	}
