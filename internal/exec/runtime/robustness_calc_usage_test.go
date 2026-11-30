@@ -31,6 +31,7 @@ func TestRuntimeRobustnessCalcUsage(t *testing.T) {
 	t.Run("nested_calc_usage_recursion_depth", testNestedCalcUsageRecursionDepth)
 	t.Run("nested_calc_usage_step_budget", testNestedCalcUsageStepBudget)
 	t.Run("multiple_outputs_invoked_as_an_expression", testMultipleOutputsInvokedAsAnExpression)
+	t.Run("inherited_binding_reads_redefining_usage_without_a_result", testInheritedBindingReadsRedefiningUsageWithoutAResult)
 }
 
 // testCalcNonBooleanCondition: a condition that is not Boolean is a type error
@@ -480,5 +481,34 @@ func testOperationConstraintBodyCannotBeEvaluated(t *testing.T) {
 	}
 	if !errors.Is(err, ErrUnresolvedReference) {
 		t.Fatalf("error = %v, want ErrUnresolvedReference", err)
+	}
+}
+
+// testInheritedBindingReadsRedefiningUsageWithoutAResult: an inherited binding reads the calc
+// usage its object redefines, so the read reports a redefining usage that binds no result.
+func testInheritedBindingReadsRedefiningUsageWithoutAResult(t *testing.T) {
+	src := `
+		package test {
+			calc def Label { return result : ScalarValues::String; }
+			calc def Unbound :> Label;
+			part def Base {
+				calc computation : Label;
+				attribute value : ScalarValues::String = computation.result;
+			}
+			part def Derived :> Base {
+				calc :>> computation : Unbound;
+			}
+		}
+	`
+	ctx, inst, err := instantiateWithLibraries(t, src, "test::Derived")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	_, err = inst.GetFeatureValue(ctx, "value")
+	if !errors.Is(err, ErrNoValue) {
+		t.Fatalf("expected ErrNoValue, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), "test::Derived::computation") {
+		t.Errorf("expected the redefining usage to be named, got: %v", err)
 	}
 }
