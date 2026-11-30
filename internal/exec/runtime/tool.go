@@ -571,6 +571,11 @@ func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
 		out.Truncated = true
 		return ToolValue{Instance: out}, nil
 	}
+	// The element budget bounds the objects of one input too, nested collections together.
+	if int64(len(s.sent)) >= s.ctx.maxElements {
+		return ToolValue{}, fmt.Errorf("sending more than %d objects: %w (raise %s to allow more)",
+			s.ctx.maxElements, ErrElementLimitExceeded, MaxElementsEnvVar)
+	}
 	s.sent[id] = true
 	s.depth++
 	defer func() { s.depth-- }()
@@ -654,7 +659,15 @@ func toolValueOf(held Value, snapshot *toolSnapshot) (ToolValue, bool, error) {
 		q := held.Quantity()
 		return ToolValue{Value: q.Num, Unit: q.Unit.Product.ShortSpelling().String()}, true, nil
 	case ValSequence:
-		elements := held.Sequence().Elements()
+		// Read through the element budget: a lazily held collection is refused before it is listed.
+		var ctx *Context
+		if snapshot != nil {
+			ctx = snapshot.ctx
+		}
+		elements, err := ctx.HeldElements(held)
+		if err != nil {
+			return ToolValue{}, false, err
+		}
 		items := make([]ToolValue, 0, len(elements))
 		shared, sharedSet := "", false
 		for _, element := range elements {
@@ -886,7 +899,14 @@ func (ctx *Context) toolLiteralNamed(declared *symbols.Symbol, name string) *sym
 	var found *symbols.Symbol
 	for _, typ := range ctx.model.semantics.FeatureTypes(declared) {
 		for _, lit := range ctx.model.semantics.LiteralsOf(typ) {
-			if lit.Name != name || lit == found {
+			if lit == found {
+				continue
+			}
+			// A string that is a literal's own value is that value, as it was before names were read.
+			if val, _, err := ctx.EnumerationLiteralValue(lit); err == nil && val.Kind == ValString && val.Str() == name {
+				return nil
+			}
+			if lit.Name != name {
 				continue
 			}
 			if found != nil {

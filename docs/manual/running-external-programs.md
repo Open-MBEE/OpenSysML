@@ -83,7 +83,10 @@ bare name of one of the enumeration's literals, `{"value": "idle"}`. A literal
 the model does not declare, or one of another enumeration, is a malformed
 output. An argument template or CSV cell spells a literal by its `name`. A
 literal of an enumeration that specializes a scalar type (`enum def Level :>
-Integer`) keeps crossing as its scalar value, as it always has.
+Integer`) keeps crossing as its scalar value, as it always has: an answered
+string that is the value of one of the enumeration's literals is read as that
+value, not as the name of another literal. A mapped JSON reply reads the object,
+or an array of them, at an output declared `"type": "string"`.
 
 An **object** (a part, an item, any instance) is sent as an input only, as a
 snapshot of the feature values its model declares:
@@ -103,7 +106,10 @@ snapshot of the feature values its model declares:
   `features`.
 - An object already sent in the same input is sent again as its `instanceId`
   alone: a reference to the first copy, which also ends a cycle.
-- `omitted` lists the features whose values the protocol does not carry.
+- `omitted` lists the features whose values the protocol does not carry, or
+  that JSON cannot spell exactly, such as the Rational `1/3`.
+- One input sends at most `OPENSYSML_MAX_ELEMENTS` objects, and a collection
+  larger than that is not listed; an input past the budget is refused.
 - `instanceId` means something within the one call only; it is not stable
   across calls.
 

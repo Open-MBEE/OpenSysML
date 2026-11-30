@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -63,5 +64,46 @@ func TestInvocationArgumentSpellsALiteralByName(t *testing.T) {
 	var fault *runtime.ToolError
 	if !errors.As(err, &fault) || fault.Kind != runtime.ToolUnsentInput {
 		t.Fatalf("valueText = %v, want a ToolUnsentInput", err)
+	}
+}
+
+// A feature whose value JSON cannot spell is omitted, and the rest of the object is sent.
+func TestToolProtocolOmitsAFeatureJSONCannotSpell(t *testing.T) {
+	third, _ := semantics.FracValue(1, 3)
+	got, err := encodeValue(runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 1, TypeID: "M::P", Omitted: []string{"z"}, Features: []runtime.ToolFeature{
+		{Name: "ratio", Value: runtime.ToolValue{Value: third}},
+		{Name: "n", Value: runtime.ToolValue{Value: semantics.Value{Kind: semantics.ValInt, Int: 2}}},
+	}}})
+	want := `{"instanceId":"1","typeId":"M::P","features":{"n":{"value":2}},"omitted":["ratio","z"]}`
+	if err != nil || string(got) != want {
+		t.Fatalf("encodeValue = %s, %v; want %s", got, err, want)
+	}
+}
+
+// A mapped JSON reply reads a literal object, or a list of them, where a string is declared.
+func TestMappedJSONReplyReadsLiterals(t *testing.T) {
+	text := &ReplyOutput{Type: TypeString}
+	one, err := jsonOutputValue(text, map[string]any{"literalId": "M::Mode::idle"})
+	if err != nil || one.Enum == nil || one.Enum.LiteralID != "M::Mode::idle" {
+		t.Fatalf("jsonOutputValue = %+v, %v; want the literal", one, err)
+	}
+	many, err := jsonOutputValue(text, []any{map[string]any{"literalId": "M::Mode::idle"}, map[string]any{"literalId": "M::Mode::busy"}})
+	if err != nil || len(many.Items) != 2 || many.Items[1].Enum == nil {
+		t.Fatalf("jsonOutputValue = %+v, %v; want two literals", many, err)
+	}
+	for name, tc := range map[string]struct {
+		out  *ReplyOutput
+		v    any
+		want string
+	}{
+		"not a literal":   {text, map[string]any{"x": "1"}, `an object with member "x" is not an enumeration literal`},
+		"where a number":  {&ReplyOutput{Type: TypeNumber}, map[string]any{"literalId": "M::Mode::idle"}, "an object is not a number, boolean or string"},
+		"mixed with text": {text, []any{map[string]any{"literalId": "M::Mode::idle"}, "idle"}, "element 1 is a string after element 0 is a literal"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := jsonOutputValue(tc.out, tc.v); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("jsonOutputValue = %v, want %q", err, tc.want)
+			}
+		})
 	}
 }

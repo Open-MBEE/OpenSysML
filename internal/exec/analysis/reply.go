@@ -874,8 +874,12 @@ func jsonOutputValue(o *ReplyOutput, v any) (runtime.ToolValue, error) {
 		var want string
 		for i, elem := range value {
 			switch elem.(type) {
-			case []any, map[string]any, nil:
+			case []any, nil:
 				return runtime.ToolValue{}, fmt.Errorf("element %d is %s, not a number, boolean or string", i, jsonKindOf(elem))
+			case map[string]any:
+				if o.Type != TypeString {
+					return runtime.ToolValue{}, fmt.Errorf("element %d is an object, not a number, boolean or string", i)
+				}
 			}
 			if kind := jsonWireKind(elem); i == 0 {
 				want = kind
@@ -890,8 +894,6 @@ func jsonOutputValue(o *ReplyOutput, v any) (runtime.ToolValue, error) {
 		}
 		out.Items = items
 		return out, nil
-	case map[string]any:
-		return runtime.ToolValue{}, errors.New("an object is not a number, boolean or string")
 	case nil:
 		return runtime.ToolValue{}, errors.New("null is not a number, boolean or string")
 	}
@@ -901,6 +903,7 @@ func jsonOutputValue(o *ReplyOutput, v any) (runtime.ToolValue, error) {
 	}
 	out.Value = item.Value
 	out.Text = item.Text
+	out.Enum = item.Enum
 	return out, nil
 }
 
@@ -947,6 +950,16 @@ func jsonScalar(o *ReplyOutput, v any) (runtime.ToolValue, string, error) {
 			return runtime.ToolValue{}, "", fmt.Errorf("string where %s expected", o.Type)
 		}
 		return runtime.ToolValue{Text: value}, "string", nil
+	case map[string]any:
+		// An enumeration literal is answered where its bare name would be: a string output.
+		if o.Type != TypeString {
+			return runtime.ToolValue{}, "", errors.New("an object is not a number, boolean or string")
+		}
+		lit, err := decodeLiteral(value)
+		if err != nil {
+			return runtime.ToolValue{}, "", err
+		}
+		return runtime.ToolValue{Enum: lit}, literalWireKind, nil
 	}
 	return runtime.ToolValue{}, "", fmt.Errorf("%s is not a number, boolean or string", jsonKindOf(v))
 }

@@ -13,6 +13,7 @@ const toolValuesModel = `package test {
 
 	enum def Mode { enum idle; enum busy; }
 	enum def Other { enum idle; }
+	enum def Code :> String { enum a = "b"; enum b = "x"; }
 
 	part def Hub { attribute serial : String = "h1"; }
 	part def Wheel { attribute radius : LengthValue = 30 [SI::cm]; ref part hub : Hub; }
@@ -26,6 +27,8 @@ const toolValuesModel = `package test {
 	}
 	part def Link { ref part next : Link; }
 	part chain : Link { :>> next = chain; }
+	part def Fleet { part cars : Hub[5000]; }
+	part fleet : Fleet;
 	part car : Car;
 
 	calc def Next {
@@ -33,9 +36,19 @@ const toolValuesModel = `package test {
 		in m : Mode { @ToolVariable { name = "m"; } }
 		return : Mode[1];
 	}
+	calc def Coded {
+		metadata ToolExecution { toolName = "T"; uri = "u"; }
+		in m : Mode { @ToolVariable { name = "m"; } }
+		return : Code[1];
+	}
 	calc def Inspect {
 		metadata ToolExecution { toolName = "T"; uri = "u"; }
 		in ref c : Car { @ToolVariable { name = "c"; } }
+		return : String[1];
+	}
+	calc def Survey {
+		metadata ToolExecution { toolName = "T"; uri = "u"; }
+		in ref f : Hub[*] { @ToolVariable { name = "f"; } }
 		return : String[1];
 	}
 	calc def Follow {
@@ -155,6 +168,44 @@ func TestRuntimeRobustnessToolValues(t *testing.T) {
 			}
 		})
 	}
+	t.Run("string_that_is_one_literals_value_and_anothers_name", func(t *testing.T) {
+		ctx, scope := analysisFixture(t, toolValuesModel)
+		ctx.SetToolRunner(&recordingRunner{answer: map[string]ToolValue{"result": {Text: "b"}}})
+		result, err := ctx.InvokeCalc(calcNamed(t, scope, "Coded"), []Value{evalText(t, ctx, scope, "Mode::busy")}, scope)
+		if err != nil {
+			t.Fatalf("InvokeCalc: %v", err)
+		}
+		if result.Kind != ValString || result.Str() != "b" {
+			t.Fatalf("result = %s, want the string \"b\" that is the literal a's value, not the literal named b", FormatValue(result))
+		}
+	})
+	t.Run("more_objects_than_the_limit", func(t *testing.T) {
+		ctx, scope := analysisFixture(t, toolValuesModel)
+		link, _ := evalText(t, ctx, scope, "chain").Object()
+		ctx.maxElements = 2
+		_, err := (&toolSnapshot{ctx: ctx, sent: map[int64]bool{-1: true, -2: true}}).instance(link)
+		if !errors.Is(err, ErrElementLimitExceeded) {
+			t.Fatalf("instance = %v, want ErrElementLimitExceeded", err)
+		}
+	})
+	t.Run("lazy_collection_over_the_element_budget", func(t *testing.T) {
+		ctx, scope := analysisFixture(t, toolValuesModel)
+		id, _ := evalText(t, ctx, scope, "fleet").Object()
+		fleet, _ := ctx.getInstance(id)
+		fv, err := fleet.GetFeatureValue(ctx, "cars")
+		if err != nil {
+			t.Fatalf("reading cars: %v", err)
+		}
+		cars := fv.HeldValue()
+		if requiredTail(cars) == nil {
+			t.Fatal("fleet.cars is not held lazily")
+		}
+		ctx.maxElements = 10
+		_, err = ctx.InvokeCalc(calcNamed(t, scope, "Survey"), []Value{cars}, scope)
+		if err == nil || !strings.Contains(err.Error(), "listing all 5000 values") || !strings.Contains(err.Error(), ErrElementLimitExceeded.Error()) {
+			t.Fatalf("InvokeCalc = %v, want the element budget's refusal", err)
+		}
+	})
 	t.Run("cyclic_object", func(t *testing.T) {
 		ctx, scope := analysisFixture(t, toolValuesModel)
 		runner := &recordingRunner{answer: map[string]ToolValue{"result": {Text: "ok"}}}
