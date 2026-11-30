@@ -1070,3 +1070,54 @@ func TestW8CFeatureReferenceClassificationOperand(t *testing.T) {
 		t.Errorf("want two %q, got %v", msgReferentIsFeature, msgs)
 	}
 }
+
+// A standalone `featuring` declaration states the same TypeFeaturing as an inline
+// `featured by` clause, so a reference from a type outside it is as inaccessible.
+func TestW8CFeatureReferenceStandaloneFeaturing(t *testing.T) {
+	inaccessible := map[string]string{
+		"inline featured by":     `feature g featured by T;`,
+		"standalone":             `feature g; featuring g by T;`,
+		"identified standalone":  `feature g; featuring tf of g by T;`,
+		"declared after its use": `featuring Q::g by T; package Q { feature g; }`,
+		"member feature of another type": `classifier A { member feature g; }
+	featuring A::g by T;`,
+	}
+	for name, decl := range inaccessible {
+		t.Run(name, func(t *testing.T) {
+			ref := "g"
+			if strings.Contains(decl, "Q::g") {
+				ref = "Q::g"
+			} else if strings.Contains(decl, "A::g") {
+				ref = "A::g"
+			}
+			src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B { feature v = " + ref + "; }\n}"
+			diagnostics := w8cLibraryDiagnostics(t, "<t>.kerml", src)
+			var errors []diag.Diagnostic
+			for _, d := range diagnostics {
+				if d.Severity == diag.SeverityError {
+					errors = append(errors, d)
+				}
+			}
+			if len(errors) != 1 || errors[0].Code != "feature-reference-featuring-types" {
+				t.Fatalf("errors = %v, want one feature-reference-featuring-types", errors)
+			}
+			if got := src[errors[0].Span.Offset:errors[0].Span.End()]; got != ref {
+				t.Errorf("reported at %q, want %q", got, ref)
+			}
+		})
+	}
+	accessible := map[string]string{
+		"from the featuring type":     `feature g; featuring g by T; classifier B specializes T { feature v = g; }`,
+		"identified, featuring type":  `feature g; featuring tf of g by T; classifier B specializes T { feature v = g; }`,
+		"one of two featuring types":  `classifier U; feature g featured by U; featuring g by T; classifier B specializes T, U { feature v = g; }`,
+		"unresolved featuring is not": `feature g; classifier B { feature v = g; }`,
+	}
+	for name, body := range accessible {
+		t.Run(name, func(t *testing.T) {
+			src := "package P {\n\tclassifier T;\n\t" + body + "\n}"
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) != 0 {
+				t.Errorf("want no errors, got %v", errs)
+			}
+		})
+	}
+}

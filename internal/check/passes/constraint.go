@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"fmt"
 	"strings"
 
@@ -521,6 +523,12 @@ func (cc *constraintChecker) featuringOwners(sym *symbols.Symbol) ([]*symbols.Sy
 			continue
 		}
 		owners = append(owners, target)
+	}
+	// `featuring f by T;` states the same TypeFeaturing as a declaration of its own.
+	for _, target := range cc.model.StandaloneFeaturingTypes(sym) {
+		if !slices.Contains(owners, target) {
+			owners = append(owners, target)
+		}
 	}
 	return owners, len(owners) > 0
 }
