@@ -555,7 +555,7 @@ func (e concernEvaluator) EvaluateConcern(concern, element *symbols.Symbol) (boo
 // the object the session holds for that element, else one the report materializes
 // in a runtime of its own, so a report leaves the session holding nothing new.
 func (e concernEvaluator) viewSubject(element *symbols.Symbol) (*runtime.Context, *runtime.Instance, error) {
-	name := e.session.viewElementFQN(element)
+	name := heldName(element, e.session.viewElementFQN(element))
 	if inst, ok := e.session.instances[name]; ok {
 		return e.ctx, inst, nil
 	}

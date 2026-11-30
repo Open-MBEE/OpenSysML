@@ -1,10 +1,12 @@
 package lsp
 
 import (
+	"bytes"
 	"context"
 
 	"go.lsp.dev/protocol"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
@@ -304,13 +306,13 @@ func completionKind(k symbols.SymbolKind) protocol.CompletionItemKind {
 }
 
 // memberPathBefore returns the segments of the member access ending at offset:
-// `v.`, `v.wh` and `A::B::` yield [v], [v] and [A B]. The partial name being
+// `v.`, `v.wh` and `A::'b c'::` yield [v], [v] and [A, b c]. The partial name being
 // typed is excluded, since the client filters on it.
 func memberPathBefore(content []byte, offset int) ([]string, bool) {
 	if offset > len(content) {
 		offset = len(content)
 	}
-	i := identStart(content, offset)
+	i := typedNameStart(content, offset)
 	var path []string
 	for {
 		sep := separatorBefore(content, i)
@@ -318,13 +320,13 @@ func memberPathBefore(content []byte, offset int) ([]string, bool) {
 			break
 		}
 		i -= sep
-		start := identStart(content, i)
+		start := nameStart(content, i)
 		if start == i || isDigit(content[start]) {
 			// A separator with no name before it, or a numeric literal such
 			// as `1.` — neither is a member access.
 			return nil, false
 		}
-		path = append([]string{string(content[start:i])}, path...)
+		path = append([]string{naming.Unquote(string(content[start:i]))}, path...)
 		i = start
 	}
 	return path, len(path) > 0
@@ -350,6 +352,56 @@ func identStart(content []byte, i int) int {
 		start--
 	}
 	return start
+}
+
+// nameStart returns the offset at which the name ending at i begins, a quoted name
+// (`'b c'`) at its opening quote, or i itself when no name ends there.
+func nameStart(content []byte, i int) int {
+	if open, closed := quoteOpenBefore(content, i); closed {
+		return open
+	}
+	return identStart(content, i)
+}
+
+// typedNameStart returns the offset at which the name being typed at i begins: the
+// opening quote of a quoted name not yet closed, else as nameStart.
+func typedNameStart(content []byte, i int) int {
+	if open, closed := quoteOpenBefore(content, i); open < i && !closed {
+		return open
+	}
+	return nameStart(content, i)
+}
+
+// quoteOpenBefore returns the opening quote of the quoted name that ends at i (closed)
+// or is still open there, reading i's line from its start past string literals; i when
+// neither holds.
+func quoteOpenBefore(content []byte, i int) (open int, closed bool) {
+	line := bytes.LastIndexByte(content[:i], '\n') + 1
+	for at := line; at < i; at++ {
+		switch content[at] {
+		case '\'', '"':
+			quote, from := content[at], at
+			for at++; at < i && content[at] != quote; at++ {
+				if content[at] == '\\' {
+					at++
+				}
+			}
+			if quote != '\'' {
+				continue
+			}
+			if at >= i {
+				return from, false
+			}
+			if at == i-1 {
+				return from, true
+			}
+		case '/':
+			if at+1 < i && content[at+1] == '/' {
+				return i, false
+			}
+		}
+	}
+	return i, false
 }
 
 func isIdentByte(b byte) bool {
@@ -430,13 +482,13 @@ func memberPathStart(content []byte, offset int) int {
 	if offset > len(content) {
 		offset = len(content)
 	}
-	i := identStart(content, offset)
+	i := typedNameStart(content, offset)
 	for {
 		sep := separatorBefore(content, i)
 		if sep == 0 {
 			return i
 		}
-		i = identStart(content, i-sep)
+		i = nameStart(content, i-sep)
 	}
 }
 

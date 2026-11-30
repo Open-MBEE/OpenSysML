@@ -41,3 +41,39 @@ func TestDefinitionTellsAQuotedNameFromThePathItSpells(t *testing.T) {
 		}
 	}
 }
+
+// Completion after a quoted name offers its members as after a plain one, whether the
+// quoted name leads the path or follows in it, and a name being typed may be quoted too.
+func TestCompletionFollowsAQuotedNameInThePath(t *testing.T) {
+	const src = `package 'My Pkg' {
+	part def 'a::b' { attribute whole = 1; }
+	package a { part def b { attribute nested = 1; } }
+	package 'it\'s' { part def Inner; }
+}
+package Use {
+	part p : 'My Pkg'::'a::b';
+	part c : %s
+}
+`
+	for _, tc := range []struct {
+		typed string
+		want  []string
+	}{
+		{"'My Pkg'::", []string{"a::b", "a", "it's"}},
+		{"'My Pkg'::a::", []string{"b"}},
+		{"'My Pkg'::a::b::", []string{"nested"}},
+		{"'My Pkg'::'a::b'::", []string{"whole"}},
+		{"'My Pkg'::'a", []string{"a::b", "a"}},
+		{`'My Pkg'::'it\'s'::`, []string{"Inner"}},
+	} {
+		items := completionAt(t, strings.Replace(src, "%s", tc.typed, 1), "part c : "+tc.typed)
+		for _, name := range tc.want {
+			if _, ok := items[name]; !ok {
+				t.Errorf("completion after %s misses %q; got %v", tc.typed, name, labelsOf(items))
+			}
+		}
+		if _, ok := items["part"]; ok {
+			t.Errorf("completion after %s offers the keyword part: it was not read as a path", tc.typed)
+		}
+	}
+}
