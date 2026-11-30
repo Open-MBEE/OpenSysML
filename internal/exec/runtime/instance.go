@@ -1268,6 +1268,13 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	return inst.materializeUnvalued(ctx, fv, name, open)
 }
 
+// holdsOnlyContributions reports whether a feature no value populates makes no object or value of
+// its own: abstract or optional, unless its declaration's body binds a feature of the one object it then holds.
+func (ctx *Context) holdsOnlyContributions(feat *EffectiveFeature) bool {
+	return feat.HoldsOnlyContributions() && !ctx.bodyBindsAFeature(feat) &&
+		(symbols.IsAbstract(feat.Symbol) || ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) || ctx.CompositeTypeOf(feat) != nil)
+}
+
 // materializeUnvalued is materializeIntrinsic for a feature no value of its own populates: it holds
 // what the model contributes to it, else the objects or values its declaration gives it.
 func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
@@ -1293,7 +1300,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 	// An abstract feature has no values of its own (KerML 1.0 §7.3.3.1) and an
 	// optional one demands none: each, a connector included, holds only contributions —
 	// unless the declaration's body binds a feature of the one object it then holds.
-	if fv.Feature.HoldsOnlyContributions() && !ctx.bodyBindsAFeature(fv.Feature) && (symbols.IsAbstract(fv.Feature.Symbol) || ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) || ctx.CompositeTypeOf(fv.Feature) != nil) {
+	if ctx.holdsOnlyContributions(fv.Feature) {
 		// A binding stating a link makes an optional subsetter hold a value its other end holds.
 		if composite := ctx.CompositeTypeOf(fv.Feature); composite != nil {
 			if held, err := inst.materializeFromSubsetted(ctx, fv, name, composite); err != nil || held {

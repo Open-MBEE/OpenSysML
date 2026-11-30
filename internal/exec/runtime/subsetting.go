@@ -1103,7 +1103,7 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 		return false, err
 	}
 	// The objects fv made for a subsetted feature's value read meanwhile are the ones it draws first.
-	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 {
+	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
 		own := ctx.valuesAlsoIn(pool, made)
 		pool = append(own, ctx.valuesNotIn(pool, own)...)
 	}
@@ -1150,6 +1150,12 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	return true, nil
 }
 
+// makesOwnObjects reports whether a subsetter of the composite type makes the objects its lower
+// bound asks where it draws none: not a data, referential, abstract or optional one.
+func (ctx *Context) makesOwnObjects(feat *EffectiveFeature, composite *symbols.Symbol) bool {
+	return composite != nil && !ctx.holdsData(feat) && !ctx.holdsOnlyContributions(feat)
+}
+
 // subsettedPool is the values of fv's type every subsetted feature holds by its own declaration (a
 // value, a write or a binding, not a `default`); pooled is false where none does and they hold what fv makes.
 func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []subsetterSlot, composite *symbols.Symbol) (pool []Value, pooled bool, err error) {
@@ -1164,8 +1170,9 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
 				continue
 			}
-			// A subsetted feature whose value reads fv is derived by fv's own draw; a data fv, which makes no value, is a cycle.
-			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
+			// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
+			// an object of its own; a data, referential or optional fv, which makes none, is a cycle.
+			if ctx.derivingFeatureValues[subKey] && ctx.makesOwnObjects(fv.Feature, composite) {
 				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {

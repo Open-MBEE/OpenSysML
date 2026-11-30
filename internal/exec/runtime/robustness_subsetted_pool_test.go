@@ -24,6 +24,8 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a subsetter named by a value stays among its values when another of them is rewritten", testSubsettedValuedBySubsetterMemberRewritten)
 	t.Run("a subsetter draws again once the value naming it turns to a branch that does not", testSubsettedValueTurnsFromSubsetter)
 	t.Run("a subsetter of the value naming it and of another feature is a multiplicity violation in either order", testSubsettedValuedBySubsetterAndAnother)
+	t.Run("a data subsetter read before the value naming it holds a value of it", testSubsettedValueCycleSubsetterFirst)
+	t.Run("an optional or referential subsetter valuing what it subsets is a cycle on every read", testSubsettedValueCycleMakesNoObject)
 }
 
 const subsettedOccurrences = `package P {
@@ -424,6 +426,67 @@ func testSubsettedValuedBySubsetterAndAnother(t *testing.T) {
 			}
 			if fv, err := inst.GetFeatureValue(ctx, first); !errors.Is(err, ErrMultiplicityViolation) {
 				t.Fatalf("%s = %v, %v; want %v", first, fv, err, ErrMultiplicityViolation)
+			}
+		})
+	}
+}
+
+// testSubsettedValueCycleSubsetterFirst reads the data subsetter before the feature its value is
+// named in: it holds the 1 that feature holds, on every read, rather than nothing.
+func testSubsettedValueCycleSubsetterFirst(t *testing.T) {
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-cycle-subsetter-first>", parseAndBuild(t, subsettedValuedBySubsetter))
+	inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	for read := 1; read <= 3; read++ {
+		for _, name := range []string{"pick", "vals"} {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read %d of %s: %v", read, name, err)
+			}
+			if got := elementsOf(fv.HeldValue()); len(got) == 0 || !ctx.equalValues(got[0], integerValue(1)) {
+				t.Errorf("read %d: %s = %s, want it to hold 1 first", read, name, FormatValue(fv.HeldValue()))
+			}
+		}
+	}
+}
+
+const subsettedValueCycleMakesNoObject = `package P {
+	part def Node;
+	part def Holder {
+		part pool : Node [*] = s;
+		part s [0..1] subsets pool;
+		part x : Node;
+		part listed : Node [*] = (x, r);
+		ref part r [1] subsets listed;
+	}
+}`
+
+// testSubsettedValueCycleMakesNoObject reads a feature valued by an optional subsetter, and one valued
+// by a referential subsetter, each of which makes no object: the cycle is reported in either order, each time.
+func testSubsettedValueCycleMakesNoObject(t *testing.T) {
+	for _, order := range [][2]string{{"pool", "s"}, {"s", "pool"}, {"listed", "r"}, {"r", "listed"}} {
+		t.Run(order[0]+" first", func(t *testing.T) {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-cycle-makes-no-object>", parseAndBuild(t, subsettedValueCycleMakesNoObject))
+			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			subsetted := order[0]
+			if subsetted == "s" || subsetted == "r" {
+				subsetted = order[1]
+			}
+			for read := 1; read <= 3; read++ {
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if name == subsetted && !errors.Is(err, ErrCyclicFeatureValue) {
+						t.Errorf("read %d: %s = %v, %v; want %v", read, name, fv, err, ErrCyclicFeatureValue)
+					}
+					if name != subsetted && err == nil {
+						t.Errorf("read %d: %s = %s, want an error rather than a value drawn from a cycle", read, name, FormatValue(fv.HeldValue()))
+					}
+				}
 			}
 		})
 	}
