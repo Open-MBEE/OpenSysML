@@ -367,12 +367,12 @@ analysis speed. The PDF backend, the repository-sync package and the Graphviz pr
 are not linked: a WebAssembly build starts no process, and a language server never pushes a
 branch. The native `sysml-lsp` keeps the generated encoders and every backend.
 
-The embedded standard-library snapshot is compressed and inflated once at startup, so the
-raw module carries about 1.2 MB of it rather than the 5.5 MB index stream; the gzipped
+On WebAssembly the embedded standard-library snapshot is compressed and inflated once at
+startup, so the raw module carries about 1.2 MB of it rather than the 5.5 MB index stream; the gzipped
 download is unchanged by that compression, since the outer gzip already compressed it.
 
-Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: 55,693,249 raw
-bytes and 11,936,858 bytes gzipped with gzip `-9` (the wasm gate embeds the library snapshot
+Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: 55,693,393 raw
+bytes and 11,936,867 bytes gzipped with gzip `-9` (the wasm gate embeds the library snapshot
 it generates for the run).
 
 ## What works

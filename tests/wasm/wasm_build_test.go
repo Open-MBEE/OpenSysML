@@ -100,7 +100,8 @@ const libsDir = "internal/workspace/libs"
 var snapshotOverlay string
 
 // generateSnapshot runs the generator behind `make stdlib-snapshot` into dir and returns the overlay file naming
-// its output. It runs over an overlay deleting snapshot_embedded.go, which a tree holding it without stdlib.snapshot cannot compile.
+// its output. It runs over an overlay deleting the generated embed files, which a tree holding one without
+// stdlib.snapshot cannot compile.
 func generateSnapshot(dir string) (string, error) {
 	root, err := repoRoot()
 	if err != nil {
@@ -112,7 +113,9 @@ func generateSnapshot(dir string) (string, error) {
 		return "", err
 	}
 	without, err := writeOverlay(filepath.Join(dir, "generate-overlay.json"), map[string]string{
-		filepath.Join(libs, "snapshot_embedded.go"): "",
+		filepath.Join(libs, "snapshot_embedded.go"):        "",
+		filepath.Join(libs, "snapshot_embedded_native.go"): "",
+		filepath.Join(libs, "snapshot_embedded_wasm.go"):   "",
 	})
 	if err != nil {
 		return "", err
@@ -135,9 +138,10 @@ func generateSnapshot(dir string) (string, error) {
 	fmt.Fprintf(os.Stderr, "wasm gate: every build embeds the library snapshot generated for this run (%d bytes, %d gzipped, %s)\n",
 		info.Size(), infoGz.Size(), time.Since(started).Round(time.Millisecond))
 	return writeOverlay(filepath.Join(dir, "overlay.json"), map[string]string{
-		filepath.Join(libs, "stdlib.snapshot"):      filepath.Join(out, "stdlib.snapshot"),
-		filepath.Join(libs, "stdlib.snapshot.gz"):   filepath.Join(out, "stdlib.snapshot.gz"),
-		filepath.Join(libs, "snapshot_embedded.go"): filepath.Join(out, "snapshot_embedded.go"),
+		filepath.Join(libs, "stdlib.snapshot"):             filepath.Join(out, "stdlib.snapshot"),
+		filepath.Join(libs, "stdlib.snapshot.gz"):          filepath.Join(out, "stdlib.snapshot.gz"),
+		filepath.Join(libs, "snapshot_embedded_native.go"): filepath.Join(out, "snapshot_embedded_native.go"),
+		filepath.Join(libs, "snapshot_embedded_wasm.go"):   filepath.Join(out, "snapshot_embedded_wasm.go"),
 	})
 }
 
