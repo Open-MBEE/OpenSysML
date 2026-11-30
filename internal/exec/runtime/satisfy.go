@@ -468,7 +468,7 @@ func (ctx *Context) removeOverlay(from, to journalMark, overlaid []overlaidFeatu
 	}
 	ctx.journals--
 	if ctx.journals == 0 {
-		ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:from.writes], ctx.journalUndos[:from.undos]
+		ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, from.writes), dropFrom(ctx.journalUndos, from.undos)
 	}
 	return first
 }
