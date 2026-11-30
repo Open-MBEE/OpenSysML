@@ -58,6 +58,9 @@ func (e *executor) evaluateExcept(expression queryplan.Expression) (sequence, er
 	result := filtered(source)
 	seen := make(map[setKey]struct{}, len(source.values))
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		key := setKeyOf(value)
 		if _, ok := excluded[key]; ok {
 			continue
@@ -93,6 +96,9 @@ func (e *executor) evaluateUnion(expression queryplan.Expression) (sequence, err
 	result := filtered(source)
 	for _, input := range []sequence{source, other} {
 		for i, value := range input.values {
+			if err := e.interrupt.step(); err != nil {
+				return sequence{}, err
+			}
 			key := setKeyOf(value)
 			if _, duplicate := seen[key]; duplicate {
 				continue
