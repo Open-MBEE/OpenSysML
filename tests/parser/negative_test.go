@@ -633,6 +633,7 @@ func TestTransitionEffectForms(t *testing.T) {
 		{"accept", "do accept Sig"},
 		{"accept_body", "do accept Sig { }"},
 		{"assignment", "do assign x := 1"},
+		{"assignment_body", "do assign x := 1 { action inner; }"},
 		{"send", "do send new Sig() to worker"},
 		{"action_declaration", "do action n : Notify"},
 		{"action_body", "do action { assign x := 1; }"},
