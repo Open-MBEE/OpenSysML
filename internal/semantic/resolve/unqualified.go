@@ -879,19 +879,21 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	}
 	var target *symbols.Symbol
 	var ok, passed bool
-	r.resolvingImports[imp] = true
+	r.suspend(imp)
 	// The target is read on its own, apart from the lookup that needs it.
 	r.aside(func() { target, passed, ok = r.importName(scope, imp.Imported, imp) })
 	r.resume(imp)
 	if ok && target != nil && imp.Kind == ast.ImportNamespace {
 		// A namespace import reads the members of the element its target names.
 		// An alias whose own target is still resolving names none yet.
-		if target = r.AliasedElement(target); target.Kind == symbols.SymbolAlias {
+		// Its target is read aside too: a miss past a suspended import is not its answer.
+		r.aside(func() { target = r.AliasedElement(target) })
+		if target.Kind == symbols.SymbolAlias {
 			return nil, false
 		}
 	}
 	switch {
-	case !ok || !remember:
+	case !ok || !remember || r.aliasPending(target):
 	case !passed:
 		journalNew(r, r.importTargets, imp, imp)
 		r.importTargets[imp] = resolution{sym: target, ok: true}
@@ -901,10 +903,18 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	return target, ok
 }
 
-// resume ends the suspension of imp while its target resolved. A target read
-// past a suspended import stands only until the outermost of them has resolved.
+// suspend begins the read of imp's target: imp surfaces no member until resume.
+// An alias that missed under the imports read so far may resolve under these.
+func (r *Resolver) suspend(imp *ast.Import) {
+	r.resolvingImports[imp] = true
+	clear(r.aliasMisses)
+}
+
+// resume ends the read of imp's target that suspend began. A target read past a
+// suspended import stands only until the outermost of them has resolved.
 func (r *Resolver) resume(imp *ast.Import) {
 	delete(r.resolvingImports, imp)
+	clear(r.aliasMisses)
 	if len(r.resolvingImports) == 0 {
 		clear(r.passedTargets)
 	}
@@ -948,6 +958,16 @@ func (r *Resolver) importMayName(imp *ast.Import, name string) bool {
 	}
 	last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
 	return last == name || r.idx == nil || r.idx.ShortNamed(name) || r.idx.ShortNamed(last)
+}
+
+// aliasPending reports whether sym is an alias standing for itself that is not
+// yet known to name nothing: its target was read while this import was suspended.
+func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	_, known := r.aliasTargets[sym]
+	return !known
 }
 
 // importPrefixAvailable reports whether imp can surface name from scope: a

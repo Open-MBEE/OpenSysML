@@ -220,7 +220,7 @@ func (r *Resolver) resolveImportName(scope *symbols.Scope, qn *ast.QualifiedName
 // past a resolving import that may yet bind its leading segment (leadPassed).
 func (r *Resolver) importName(scope *symbols.Scope, qn *ast.QualifiedName, imp *ast.Import) (sym *symbols.Symbol, passed, ok bool) {
 	if !r.resolvingImports[imp] {
-		r.resolvingImports[imp] = true
+		r.suspend(imp)
 		defer r.resume(imp)
 	}
 	defer func(outer *ast.Import, was bool) {

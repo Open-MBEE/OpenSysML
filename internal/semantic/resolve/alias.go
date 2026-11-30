@@ -48,18 +48,28 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	if cached, ok := r.aliasTargets[sym]; ok {
 		return cached.sym, cached.ok
 	}
-	if r.resolvingAlias[sym] {
+	if r.resolvingAlias[sym] || r.aliasMisses[sym] {
 		return nil, false
 	}
 	r.resolvingAlias[sym] = true
-	defer delete(r.resolvingAlias, sym)
+	defer func() {
+		delete(r.resolvingAlias, sym)
+		if len(r.resolvingAlias) == 0 && len(r.resolvingImports) == 0 {
+			clear(r.aliasMisses)
+		}
+	}()
 
 	r.Enter()
 	target, ok := r.resolveAliasTarget(sym)
-	// A miss met while the alias's own target reference resolves is not its answer.
-	if r.Leave() || ok {
+	// A miss met while the alias's own target reference resolves is not its answer,
+	// and one met while an import's target is read may only mean that import was
+	// suspended: it answers while the same aliases and imports are read, not for good.
+	settled := r.Leave()
+	if ok || settled && len(r.resolvingImports) == 0 {
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
+	} else {
+		r.aliasMisses[sym] = true
 	}
 	return target, ok
 }
