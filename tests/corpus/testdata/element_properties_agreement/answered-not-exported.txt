@@ -330,13 +330,13 @@ Feature::featuringType	1	symbol-17
 Feature::inheritedFeature	340	symbol-72
 Feature::inheritedMembership	340	symbol-72
 Feature::input	1	symbol-72
-Feature::name	6820	symbol-72
+Feature::name	6822	symbol-72
 Feature::output	1	symbol-72
 Feature::ownedRedefinition	340	symbol-72
 Feature::ownedSpecialization	340	symbol-72
 Feature::ownedSubsetting	340	symbol-72
 Feature::qualifiedName	14	symbol-86
-Feature::type	6662	symbol-19
+Feature::type	6664	symbol-19
 FeatureChainExpression::instantiatedType	504	symbol-29
 FeatureChainExpression::isModelLevelEvaluable	282	symbol-45
 FeatureChainExpression::operand	504	symbol-30
@@ -450,9 +450,9 @@ LiteralInteger::isModelLevelEvaluable	1068	symbol-45
 LiteralRational::isModelLevelEvaluable	230	symbol-45
 LiteralString::isModelLevelEvaluable	1355	symbol-45
 Membership::memberElementId	31	symbol-47
-Membership::membershipOwningNamespace	2797	symbol-07
-Membership::relatedElement	478	symbol-10
-Membership::source	478	symbol-11
+Membership::membershipOwningNamespace	2799	symbol-07
+Membership::relatedElement	479	symbol-10
+Membership::source	479	symbol-11
 Membership::target	31	symbol-12
 MembershipExpose::importedElement	36	symbol-75
 MembershipExpose::relatedElement	86	symbol-10
@@ -590,7 +590,7 @@ RequirementUsage::type	83	symbol-19
 RequirementVerificationMembership::verifiedRequirement	29	symbol-45
 ResultExpressionMembership::ownedMemberFeature	2	symbol-16
 ReturnParameterMembership::ownedMemberFeature	1	symbol-16
-ReturnParameterMembership::ownedMemberName	3913	symbol-85
+ReturnParameterMembership::ownedMemberName	3915	symbol-85
 SatisfyRequirementUsage::assertedConstraint	61	symbol-45
 SatisfyRequirementUsage::behavior	10	symbol-26
 SatisfyRequirementUsage::constraintDefinition	10	symbol-32
