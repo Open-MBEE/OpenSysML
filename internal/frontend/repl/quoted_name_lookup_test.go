@@ -48,3 +48,24 @@ func TestLookupOfAQuotedNameBesideANamespaceOfItsSpelling(t *testing.T) {
 		t.Errorf("Far::'pkg::T' resolved to %s, which is not the quoted name", sym.Name)
 	}
 }
+
+// A name holding `::` is found under its whole name through each import that brings
+// it, as name lookup finds it, and under no part of it.
+func TestLookupOfAQuotedNameThroughEachImport(t *testing.T) {
+	for _, imported := range []string{"Lib::*", "Lib::'pkg::T'", "Lib::**"} {
+		s := loadSource(t, `
+			package Lib { part def 'pkg::T'; }
+			package Rec { public import `+imported+`; }
+			package Far { public import Rec::*; }`)
+		for _, ns := range []string{"Rec", "Far"} {
+			if sym, _, err := s.lookupSymbol(ns + "::'pkg::T'"); err != nil || sym.Name != "pkg::T" {
+				t.Errorf("import %s: %s::'pkg::T' = %v, %v; want the quoted name", imported, ns, sym, err)
+			}
+			for _, name := range []string{ns + "::pkg::T", ns + "::T"} {
+				if sym, fqn, err := s.lookupSymbol(name); err == nil {
+					t.Errorf("import %s: %s resolved to %s (%s)", imported, name, sym.Name, fqn)
+				}
+			}
+		}
+	}
+}

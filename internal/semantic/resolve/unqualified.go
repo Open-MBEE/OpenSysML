@@ -480,7 +480,7 @@ func (r *Resolver) implicitlyNamedMember(scope *symbols.Scope, name string, hide
 		r.Leave()
 		// One redefinition names the feature; several need not agree on a
 		// name, so the feature stays anonymous (KerML 7.3.4.5).
-		if count == 1 && simpleName(redefined) == name {
+		if count == 1 && symbols.MemberName(redefined) == name {
 			found = sym
 			break
 		}
@@ -544,15 +544,6 @@ func isParameter(sym *symbols.Symbol) bool {
 		return d.Direction != ast.DirNone || d.IsResult
 	}
 	return false
-}
-
-// simpleName is sym's own name without the qualification an indexed symbol
-// carries.
-func simpleName(sym *symbols.Symbol) string {
-	if i := strings.LastIndex(sym.Name, "::"); i >= 0 {
-		return sym.Name[i+2:]
-	}
-	return sym.Name
 }
 
 // lookupImports checks every import declared directly in scope for a member
@@ -805,13 +796,8 @@ func (r *Resolver) eachMatchOfMembershipImport(target *symbols.Symbol, imp *ast.
 	if alias, isAlias := r.PartAlias(imp.Imported, len(imp.Imported.Parts)-1); isAlias {
 		target = alias
 	}
-	// The imported member itself (last segment) is visible by its own name.
-	// For FQN-indexed symbols (stdlib), target.Name may be the full FQN, so extract last segment.
-	targetName := target.Name
-	if idx := strings.LastIndex(targetName, "::"); idx >= 0 {
-		targetName = targetName[idx+2:]
-	}
-	if (targetName == name || r.shortNameOf(target) == name) && admit(target) {
+	// The imported member is visible by its own name.
+	if (symbols.MemberName(target) == name || r.shortNameOf(target) == name) && admit(target) {
 		if !yield(target) {
 			return
 		}

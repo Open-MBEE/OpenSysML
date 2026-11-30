@@ -77,6 +77,14 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 		matches := spelledAs(idx.LookupQualified(name), segments[len(segments)-1])
 		switch len(matches) {
 		case 0:
+			// The index registers no import under a name holding `::`, which
+			// read flat is a path; name lookup reads it segment by segment.
+			if sym := s.memberBySegments(segments); sym != nil {
+				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
+					sym = local
+				}
+				return sym, idx.GetFQN(sym), nil
+			}
 			// A name may reach through a declared feature into its type
 			// (Outer::inner::b), which no declaration is registered under.
 			if sym, fqn := s.featureChainSymbol(segments); sym != nil {
@@ -182,6 +190,23 @@ func (s *Session) featureChainSymbol(segments []string) (*symbols.Symbol, string
 		return nil, ""
 	}
 	return symbolfacts.MemberChainSegments(idx, ctx.Semantics(), segments)
+}
+
+// memberBySegments resolves segments from the root as name lookup does, where one of
+// them is a name holding `::`; any other name the index answers itself.
+func (s *Session) memberBySegments(segments []string) *symbols.Symbol {
+	if !slices.ContainsFunc(segments, func(segment string) bool { return strings.Contains(segment, "::") }) {
+		return nil
+	}
+	ctx, err := s.getOrCreateRuntime()
+	if err != nil {
+		return nil
+	}
+	found := ctx.Resolver().ResolveGlobalMembers(segments)
+	if len(found) != 1 {
+		return nil
+	}
+	return found[0]
 }
 
 // carrierLimit bounds the object graph a subject is searched through, so a

@@ -172,3 +172,30 @@ func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 		t.Errorf("%d models, want 87", models)
 	}
 }
+
+// A quoted name is one name by whichever import it comes (KerML 7.2.2): an import of
+// the membership brings `'pkg::T'` under that name and not under T, as one of the
+// namespace does.
+func TestNameLookupOfAQuotedNameThroughEachImport(t *testing.T) {
+	for _, imported := range []string{"Lib::*", "Lib::'pkg::T'", "Lib::**"} {
+		m, root := buildModel(t, fmt.Sprintf(`
+			package Lib { part def 'pkg::T'; }
+			package Rec { public import %s; }
+			package Far { public import Rec::*; }
+			package S { }
+		`, imported))
+		from := sym(t, root, "S").Scope
+		for _, ns := range []string{"Rec", "Far"} {
+			for member, want := range map[string]string{"pkg::T": "Lib::pkg::T", "T": ""} {
+				name := &ast.QualifiedName{Global: true, Parts: []ast.NameSegment{{Text: ns}, {Text: member}}}
+				read := ""
+				if found, ok := m.resolver.ResolveQualified(from, name); ok && found != nil {
+					read = symbols.FQNOf(found)
+				}
+				if read != want {
+					t.Errorf("import %s: name lookup reads %s::%s as %q, want %q", imported, ns, member, read, want)
+				}
+			}
+		}
+	}
+}
