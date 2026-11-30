@@ -62,7 +62,7 @@ const refineConnectionNote = "written as a connection between usages of its ends
 // usageKeyword is the keyword of a usage of a written definition a connection
 // may join, "" for an element that is no such definition.
 func (m *migration) usageKeyword(def *sysmlv1.Element) string {
-	if !m.written(def) {
+	if !m.written(def) || m.nestedAction(def) {
 		return ""
 	}
 	cat, _ := m.classify(def)

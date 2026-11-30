@@ -2445,6 +2445,9 @@ func (m *migration) nameEnds(e *sysmlv1.Element) {
 func (m *migration) associationEnd(e, end *sysmlv1.Element) {
 	t := m.model.Ref(end, "type")
 	typ, tnote := m.typeRef(t, e)
+	if t != nil && m.nestedAction(t) {
+		typ, tnote = "", "type "+qualifiedName(t)+" is written as an action usage inside its owner, which no end outside it can be typed by or subset, and is not written"
+	}
 	endName := m.endNames[end]
 	decl := "end"
 	opp, crossNote := m.crossedProperty(e, end, typ)
@@ -2871,6 +2874,18 @@ func (m *migration) portPayload(p *sysmlv1.Element, kw, typ string, t *sysmlv1.E
 	return ""
 }
 
+// holdsPayload reports whether port p is written holding its type as one directed
+// feature of its own name, so a path through the port reaches the type's features there.
+func (m *migration) holdsPayload(p *sysmlv1.Element) bool {
+	t := m.model.Ref(p, "type")
+	if p.Type != "Port" || t == nil {
+		return false
+	}
+	kw, _, _ := m.featureKeyword(p, m.classifyParent(p))
+	typ, _ := m.typeRef(t, p.Parent)
+	return m.portPayload(p, kw, typ, t) != ""
+}
+
 // featureRedefinitions writes the redefinition and subsetting targets into b,
 // noting the targets with no v2 declaration.
 func (m *migration) featureRedefinitions(b *strings.Builder, p *sysmlv1.Element, note string) string {
@@ -2884,10 +2899,23 @@ func (m *migration) featureRedefinitions(b *strings.Builder, p *sysmlv1.Element,
 				note = joinNotes(note, role+" "+describe(r)+" is not written: it has no v2 declaration in the document")
 				continue
 			}
+			if role == "redefinedProperty" && r.Parent == p.Parent {
+				// v2 redefines only a feature of another type: the owner declares this one itself.
+				note = joinNotes(note, "the redefinition of "+redefinedOwn(p, r)+" is not written: "+describe(p.Parent)+" declares it itself, and a feature redefines only an inherited one")
+				continue
+			}
 			b.WriteString(op + m.featureRef(r))
 		}
 	}
 	return note
+}
+
+// redefinedOwn names the feature r of p's own owner that p redefines: itself, or a sibling.
+func redefinedOwn(p, r *sysmlv1.Element) string {
+	if r == p {
+		return "itself"
+	}
+	return describe(r)
 }
 
 // featureDefault writes a feature's default value into b, or keeps it as a
@@ -3185,6 +3213,12 @@ func inlinedBehavior(e *sysmlv1.Element) bool {
 	return isBehavior(e) && e.Parent != nil && (e.Parent.Type == "State" || e.Parent.Type == "Transition")
 }
 
+// nestedAction reports whether t is written as an action usage in its owner's body
+// rather than a definition: an operation, or a state's or transition's own behavior.
+func (m *migration) nestedAction(t *sysmlv1.Element) bool {
+	return t.Type == "Operation" || inlinedBehavior(t)
+}
+
 // inlineWritten reports whether e is an inlined behavior written as a named action of a
 // written state or transition, so a qualified name reaches the members of its body.
 func (m *migration) inlineWritten(e *sysmlv1.Element) bool {
@@ -3466,6 +3500,10 @@ func (m *migration) connectorForm(c *sysmlv1.Element, segs [][]*sysmlv1.Element)
 		for j, s := range end {
 			if parts[j] = strings.Join(m.adjunctChain(s), "."); parts[j] == "" {
 				parts[j] = writeName(m.nameFor(s))
+			}
+			if j < len(end)-1 && m.holdsPayload(s) {
+				// The features of the port's type are those of the payload the port holds.
+				parts[j] += "." + writeName(m.nameFor(s))
 			}
 		}
 		paths[i] = strings.Join(parts, ".")
