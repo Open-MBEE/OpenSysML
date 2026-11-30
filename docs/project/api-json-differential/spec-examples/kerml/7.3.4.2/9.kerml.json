@@ -8,19 +8,19 @@
       "oursOnly": 2,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
-      "typeMismatch": 3
+      "typeMismatch": 0
     },
     "properties": {
       "presentEqual": 269,
       "presentDifferent": 3,
       "oursMissing": 35,
-      "pilotMissing": 24,
+      "pilotMissing": 12,
       "absentBoth": 219,
       "indeterminate": 5,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 20,
-    "extensionProperties": 86,
+    "extensionProperties": 88,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -109,17 +109,12 @@
     "Feature.isLibraryElement": [3,0,0,0,0,0,0],
     "Feature.isOrdered": [3,0,0,0,0,0,0],
     "Feature.isPortion": [3,0,0,0,0,0,0],
-    "Feature.isReference": [0,0,0,3,0,0,0],
     "Feature.isSufficient": [3,0,0,0,0,0,0],
     "Feature.isUnique": [3,0,0,0,0,0,0],
     "Feature.isVariable": [3,0,0,0,0,0,0],
-    "Feature.isVariation": [0,0,0,3,0,0,0],
-    "Feature.mayTimeVary": [0,0,0,3,0,0,0],
     "Feature.member": [0,0,3,0,0,0,0],
     "Feature.membership": [0,0,3,0,0,0,0],
     "Feature.name": [3,0,0,0,0,0,0],
-    "Feature.nestedAttribute": [0,0,0,1,0,0,0],
-    "Feature.nestedUsage": [0,0,0,1,0,0,0],
     "Feature.output": [0,0,0,0,3,0,0],
     "Feature.ownedAnnotation": [0,0,0,0,3,0,0],
     "Feature.ownedDifferencing": [0,0,0,0,3,0,0],
@@ -147,7 +142,6 @@
     "Feature.owningNamespace": [3,0,0,0,0,0,0],
     "Feature.owningRelationship": [3,0,0,0,0,0,0],
     "Feature.owningType": [3,0,0,0,0,0,0],
-    "Feature.owningUsage": [0,0,0,1,0,0,0],
     "Feature.qualifiedName": [3,0,0,0,0,0,0],
     "Feature.textualRepresentation": [0,0,0,0,3,0,0],
     "Feature.type": [0,0,3,0,0,0,0],

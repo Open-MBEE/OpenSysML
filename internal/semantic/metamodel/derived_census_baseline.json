@@ -85,7 +85,7 @@
         "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-11-30"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -137,8 +137,8 @@
       "dir": "examples/pilot-corpora/kerml-examples",
       "files": 58,
       "rejected": 0,
-      "elements": 8307,
-      "implied": 5025,
+      "elements": 8367,
+      "implied": 5085,
       "pilotElements": 8762,
       "pilotImplied": 0,
       "pilotDuplicates": 1105,
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 38,
-      "elements": 11912,
-      "implied": 6779,
+      "elements": 11918,
+      "implied": 6785,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
@@ -173,8 +173,8 @@
       "dir": "examples",
       "files": 71,
       "rejected": 0,
-      "elements": 57877,
-      "implied": 33698,
+      "elements": 57881,
+      "implied": 33702,
       "pilotElements": 60379,
       "pilotImplied": 0,
       "pilotDuplicates": 102567,
