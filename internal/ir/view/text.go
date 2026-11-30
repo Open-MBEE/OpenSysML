@@ -1,6 +1,7 @@
 package view
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -27,10 +28,15 @@ type TextLines struct {
 	Start, End int
 }
 
-// TextTree is the text form written to options, with the lines its node tree
-// takes; the range is empty when the form writes no tree: a table, an empty
-// rendering or a run's timeline.
+// ErrNoRendering is returned for a nil rendering.
+var ErrNoRendering = errors.New("no rendering")
+
+// TextTree is the text form written to options, with the lines its node tree takes;
+// the range is empty when it writes none (a table, an empty rendering, a timeline).
 func (r *Rendering) TextTree(options Options) (string, TextLines, error) {
+	if r == nil {
+		return "", TextLines{}, ErrNoRendering
+	}
 	if err := options.check(); err != nil {
 		return "", TextLines{}, err
 	}

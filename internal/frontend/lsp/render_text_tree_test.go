@@ -40,9 +40,8 @@ func renderAs(t *testing.T, s *Server, docURI uri.URI, viewName string, form vie
 	return out
 }
 
-// A text artifact's textTree is the lines its node tree takes, so a client
-// finds the tree without reading the artifact's layout, which a multi-line
-// string literal in a result row would mimic.
+// A text artifact's textTree is the lines its node tree takes, so a client finds the
+// tree without reading the layout, which the multi-line string literal mimics.
 func TestRenderTextTreeIsTheLinesOfTheNodeTree(t *testing.T) {
 	s, docURI := renderServer(t, "banner.sysml", textTreeModel)
 	for _, tc := range []struct {

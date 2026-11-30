@@ -178,16 +178,16 @@ type RenderParams struct {
 
 // RenderResult is one rendering: the artifact a client draws, plus the nodes and
 // edges it is made of, each located in the source it was declared in. Style is
-// the drawing style the artifact was drawn in, the default named. TextTree is
-// the lines a text artifact's node tree takes, absent when it writes none.
+// the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string        `json:"view"`
-	Kind     string        `json:"kind"`
-	Style    string        `json:"style"`
-	Stated   string        `json:"stated"`
-	Shown    []string      `json:"shown"`
-	Form     string        `json:"form"`
-	Artifact string        `json:"artifact"`
+	View     string   `json:"view"`
+	Kind     string   `json:"kind"`
+	Style    string   `json:"style"`
+	Stated   string   `json:"stated"`
+	Shown    []string `json:"shown"`
+	Form     string   `json:"form"`
+	Artifact string   `json:"artifact"`
+	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
 	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
 	Edges    []RenderEdge  `json:"edges"`
