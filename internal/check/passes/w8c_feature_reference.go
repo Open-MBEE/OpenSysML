@@ -255,6 +255,7 @@ func (c *featureReferenceChecker) walkMember(site refSite, scope *symbols.Scope,
 	case *ast.AssignmentActionNode:
 		c.walkAssignmentTarget(site, scope, n.Target)
 		c.walkExpr(site, scope, n.Value)
+		c.walkMembers(site, childScopeOr(scope, n), n.Members)
 	case *ast.ActionExecutionNode:
 		c.walkExpr(site, scope, n.Expression)
 	case *ast.IfActionNode:

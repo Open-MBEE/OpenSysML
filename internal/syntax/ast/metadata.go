@@ -32,7 +32,11 @@ func DeclaredMetadata(node Node) (prefixes []*PrefixMetadata, body []Node, ok bo
 	case *Definition:
 		return d.Prefixes, d.Members, true
 	case *Usage:
-		return d.Prefixes, d.Members, true
+		return d.Prefixes, UsageBodyMembers(d), true
+	case *SendStatement:
+		return nil, d.Members, true
+	case *AssignmentActionNode:
+		return nil, d.Members, true
 	case *Package:
 		return d.Prefixes, d.Members, true
 	case *Namespace:
@@ -48,4 +52,23 @@ func DeclaredMetadata(node Node) (prefixes []*PrefixMetadata, body []Node, ok bo
 	default:
 		return nil, nil, false
 	}
+}
+
+// UsageBodyMembers is the body a usage declares: its members, or those of the send or assignment
+// statement an action node is written as (`action a assign x := y { … }`), whose body is the node's.
+func UsageBodyMembers(u *Usage) []Node {
+	if u.Kind != UsageAction || !u.IsActionNode || len(u.Members) != 1 {
+		return u.Members
+	}
+	statement := u.Members[0]
+	if m, ok := statement.(*Membership); ok {
+		statement = m.Member
+	}
+	switch s := statement.(type) {
+	case *SendStatement:
+		return s.Members
+	case *AssignmentActionNode:
+		return s.Members
+	}
+	return u.Members
 }
