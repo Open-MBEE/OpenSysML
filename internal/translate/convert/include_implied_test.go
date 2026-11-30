@@ -277,16 +277,20 @@ const scopedTwo = `package Q {
 }
 `
 
-// bindingEnds is the source and target each binding connector of the model states in graph, by
-// subject; the fixtures author none, so each is one held for an implied binding.
-func bindingEnds(graph *rdf.Graph) map[string][2]string {
+// bindingEnds is the source and target of each binding connector of the model in graph, by subject,
+// a library's stubs apart; the fixtures author none, so each is one held for an implied binding.
+func bindingEnds(t *testing.T, graph *rdf.Graph) map[string][2]string {
+	t.Helper()
 	ends := map[string][2]string{}
 	for _, subject := range graph.Subjects() {
-		source, stated := graph.Object(subject, rdf.SysML+"source")
-		if rdf.LocalName(graph.Type(subject)) != "BindingConnector" || !stated {
+		if rdf.LocalName(graph.Type(subject)) != "BindingConnector" || graph.HasProperty(subject, rdf.SysML+"isLibraryElement") {
 			continue
 		}
-		target, _ := graph.Object(subject, rdf.SysML+"target")
+		source, hasSource := graph.Object(subject, rdf.SysML+"source")
+		target, hasTarget := graph.Object(subject, rdf.SysML+"target")
+		if !hasSource || !hasTarget {
+			t.Errorf("<%s> states a source: %v, a target: %v", subject.Value, hasSource, hasTarget)
+		}
 		ends[subject.Value] = [2]string{source.Value, target.Value}
 	}
 	return ends
@@ -300,7 +304,7 @@ func TestIncludedBindingsKeepTheirEndsAcrossProjectScopes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scoped := bindingEnds(both)
+	scoped := bindingEnds(t, both)
 	want := map[string][2]string{}
 	for qualifier, text := range map[string]string{".one:": scopedOne, ".two:": scopedTwo} {
 		qualify := func(iri string) string {
@@ -312,7 +316,7 @@ func TestIncludedBindingsKeepTheirEndsAcrossProjectScopes(t *testing.T) {
 			t.Fatalf("<%s> is not an element or expression subject", iri)
 			return ""
 		}
-		alone := bindingEnds(impliedGraph(t, text, opts))
+		alone := bindingEnds(t, impliedGraph(t, text, opts))
 		if len(alone) == 0 {
 			t.Fatalf("%s: the one-scope conversion states no implied binding connector", qualifier)
 		}
@@ -341,9 +345,8 @@ func TestIncludedBindingsKeepTheirEndsAcrossProjectScopes(t *testing.T) {
 	}
 }
 
-// With uuid ids a subject's uuid depends on the scopes of the graph, so the bindings are held
-// against those of the same model under name-derived ids: as many, each with ends the graph
-// states, of the same metaclasses under the same kind of owner.
+// A uuid depends on the scopes of the graph, so with uuid ids the bindings are held against those
+// under name-derived ids: as many, their ends stated, of the same metaclasses under a like owner.
 func TestIncludedBindingsKeepTheirEndsAcrossProjectScopesWithUUIDs(t *testing.T) {
 	inputs := []Input{{Name: "one.sysml", Data: []byte(scopedOne)}, {Name: "two.sysml", Data: []byte(scopedTwo)}}
 	shapes := func(opts Options) []string {
@@ -352,7 +355,7 @@ func TestIncludedBindingsKeepTheirEndsAcrossProjectScopesWithUUIDs(t *testing.T)
 			t.Fatal(err)
 		}
 		var out []string
-		for subject, ends := range bindingEnds(graph) {
+		for subject, ends := range bindingEnds(t, graph) {
 			owner, _ := graph.Object(rdf.IRI(subject), rdf.SysML+"owner")
 			shape := rdf.LocalName(graph.Type(owner))
 			for _, end := range ends {

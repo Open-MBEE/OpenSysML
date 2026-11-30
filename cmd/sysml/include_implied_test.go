@@ -138,8 +138,12 @@ func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
 			t.Errorf("-convert %v: %v\n%s", form, err, notes.String())
 			continue
 		}
-		if !strings.Contains(out.String(), "isImplied") {
-			t.Errorf("-convert %v states no implied relationship", form)
+		implied := `"isImplied": true`
+		if form[0] == "ttl" {
+			implied = `sysml:isImplied "true"^^xsd:boolean`
+		}
+		if !strings.Contains(out.String(), implied) {
+			t.Errorf("-convert %v states no %s", form, implied)
 		}
 	}
 }
