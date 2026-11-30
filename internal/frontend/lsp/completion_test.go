@@ -743,3 +743,40 @@ func TestCompletionInsertsANameNeedingQuotesQuoted(t *testing.T) {
 		}
 	}
 }
+
+// A name spelling a keyword is another word than the keyword: `'part'` is offered
+// quoted beside `part`, which stays offered.
+func TestCompletionOffersAKeywordBesideANameSpellingIt(t *testing.T) {
+	src := "package P {\n\tpart def 'part';\n\tpart def Plain;\n\t\n}\n"
+	cut := strings.Index(src, "\t\n") + 1
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	name := uri.File("/tmp/completion.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+			Position:     offsetToPosition([]byte(src), cut),
+		},
+	})
+	if err != nil || list == nil {
+		t.Fatalf("Completion = %v, %v", list, err)
+	}
+	var keyword, named int
+	for _, item := range list.Items {
+		if item.Label != "part" {
+			continue
+		}
+		switch inserted, _ := item.InsertText.Get(); {
+		case item.Kind == protocol.CompletionItemKindKeyword && inserted == "":
+			keyword++
+		case inserted == "'part'":
+			named++
+		default:
+			t.Errorf("part is offered as %v inserting %q", item.Kind, inserted)
+		}
+	}
+	if keyword != 1 || named != 1 {
+		t.Errorf("part is offered %d times as the keyword and %d as the name, want once each", keyword, named)
+	}
+}

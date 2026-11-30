@@ -104,18 +104,23 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	return c.list(), nil
 }
 
-// completionItems accumulates items, keeping the first offered under a label so
-// a nearer declaration wins over an inherited or library name.
+// completionItems accumulates items, keeping the first offered for the text it
+// inserts so a nearer declaration wins over an inherited or library name, while a
+// name spelling a keyword (`'part'`) and the keyword are each offered.
 type completionItems struct {
 	seen  map[string]bool
 	items []protocol.CompletionItem
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
-	if item.Label == "" || c.seen[item.Label] {
+	inserted := item.Label
+	if text, ok := item.InsertText.Get(); ok {
+		inserted = text
+	}
+	if item.Label == "" || c.seen[inserted] {
 		return
 	}
-	c.seen[item.Label] = true
+	c.seen[inserted] = true
 	c.items = append(c.items, item)
 }
 
