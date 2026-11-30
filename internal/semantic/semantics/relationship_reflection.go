@@ -203,34 +203,108 @@ func (m *Model) chainPath(owner *symbols.Symbol, kind ast.RelationshipKind, node
 // declaredChain is the chain a feature's `chains a.b` clauses state (KerML 8.3.3.3.6): the number of
 // features they are written as, and those features in order up to the first unresolved.
 func (m *Model) declaredChain(sym *symbols.Symbol) (written int, resolved []*symbols.Symbol) {
-	if sym == nil || sym.Implicit != nil || sym.Recorded() || m.resolver == nil {
+	if sym == nil || sym.Implicit != nil || m.resolver == nil {
 		return 0, nil
+	}
+	if sym.Recorded() {
+		return m.recordedChain(sym)
 	}
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Kind != ast.RelChains || rel.Target == nil {
 			continue
 		}
-		resolve := m.chainTargetResolver(sym, ast.RelChains)
-		if written > 0 {
-			// A later clause opens in the feature the one before it chains last (KerML 8.2.3.5.2).
-			var previous *symbols.Symbol
-			if len(resolved) == written {
-				previous = resolved[written-1]
-			}
-			resolve = func(prefix ast.Node) (*symbols.Symbol, bool) {
-				return m.resolver.ResolveChainingTarget(sym.OwnerScope, previous, prefix)
-			}
+		var previous *symbols.Symbol
+		if written > 0 && len(resolved) == written {
+			previous = resolved[written-1]
 		}
-		length, links := 1, []*symbols.Symbol(nil)
-		if node := chainNode(rel.Target); node != nil {
-			length, links = len(chainPrefixes(node)), chainPrefix(node, resolve)
-		} else if target, ok := resolve(rel.Target); ok && target != nil {
-			links = []*symbols.Symbol{target}
-		}
+		length, links := m.chainsClause(sym, rel, written > 0, previous)
 		if len(resolved) == written {
 			resolved = append(resolved, links...)
 		}
 		written += length
+	}
+	return written, resolved
+}
+
+// chainsClause is one `chains` clause of sym: the number of features it is written as and those
+// features up to the first unresolved. A later clause opens in previous (KerML 8.2.3.5.2).
+func (m *Model) chainsClause(sym *symbols.Symbol, rel *ast.Relationship, later bool, previous *symbols.Symbol) (int, []*symbols.Symbol) {
+	resolve := m.chainTargetResolver(sym, ast.RelChains)
+	if later {
+		resolve = func(prefix ast.Node) (*symbols.Symbol, bool) {
+			return m.resolver.ResolveChainingTarget(sym.OwnerScope, previous, prefix)
+		}
+	}
+	if node := chainNode(rel.Target); node != nil {
+		return len(chainPrefixes(node)), chainPrefix(node, resolve)
+	}
+	if target, ok := resolve(rel.Target); ok && target != nil {
+		return 1, []*symbols.Symbol{target}
+	}
+	return 1, nil
+}
+
+// chainsClausePositions is the features the `chains` clause rel of sym is written as, one position
+// each: nil from the first that does not resolve on, in this clause or one before it.
+func (m *Model) chainsClausePositions(sym *symbols.Symbol, rel *ast.Relationship) []*symbols.Symbol {
+	if sym == nil || sym.Implicit != nil || sym.Recorded() || m.resolver == nil {
+		return nil
+	}
+	var last *symbols.Symbol
+	later, broken := false, false
+	for _, clause := range RelationshipsOf(sym) {
+		if clause == nil || clause.Kind != ast.RelChains || clause.Target == nil {
+			continue
+		}
+		length, links := m.chainsClause(sym, clause, later, last)
+		positions := make([]*symbols.Symbol, length)
+		if !broken {
+			copy(positions, links)
+		}
+		if clause == rel {
+			return positions
+		}
+		broken = broken || len(links) != length
+		if !broken {
+			last = links[len(links)-1]
+		}
+		later = true
+	}
+	return nil
+}
+
+// RecordedRelationshipTarget is what a record carries for the relationship rel of sym: its target
+// and, for a chain target, the features it is written as. A `chains` clause resolves by its position.
+func (m *Model) RecordedRelationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) (target *symbols.Symbol, path []*symbols.Symbol) {
+	if rel.Kind != ast.RelChains {
+		return m.RelationshipTarget(sym, rel), m.ChainTargetPath(sym, rel.Kind, rel.Target)
+	}
+	positions := m.chainsClausePositions(sym, rel)
+	if len(positions) == 0 {
+		return nil, nil
+	}
+	if chainNode(rel.Target) == nil {
+		return positions[0], nil
+	}
+	// A chains path keeps a nil for each feature unresolved, so the record states the clause's length.
+	return positions[len(positions)-1], positions
+}
+
+// recordedChain is declaredChain of a record, whose `chains` facts carry each clause's features.
+func (m *Model) recordedChain(sym *symbols.Symbol) (written int, resolved []*symbols.Symbol) {
+	for _, rel := range sym.Facts.Relationships {
+		if rel.Kind != ast.RelChains {
+			continue
+		}
+		refs := rel.Path
+		if len(refs) == 0 {
+			refs = []symbols.ElementRef{rel.Target}
+		}
+		links := m.recordedPositions(refs)
+		for i := 0; i < len(links) && links[i] != nil && len(resolved) == written+i; i++ {
+			resolved = append(resolved, links[i])
+		}
+		written += len(refs)
 	}
 	return written, resolved
 }

@@ -41,41 +41,48 @@ func TestDeclaredChainsReflectTheirLinks(t *testing.T) {
 	rows := []struct {
 		name string
 		want []string
+		// written is the number of features the clauses are written as, resolved or not.
+		written int
 	}{
-		{"one", []string{"K::b"}},
-		{"two", bf},
-		{"three", bfa},
-		{"qualifiedFirst", []string{"K::P::x", "K::F::a"}},
-		{"qualifiedMiddle", bfa},
-		{"qualifiedLast", bfa},
-		{"qualifiedAll", bfa},
-		{"laterClause", bfa},
-		{"laterQualified", bfa},
-		{"laterQualifiedFirst", []string{"K::b"}},
-		{"laterQualifiedMiddle", append(append([]string(nil), bfa...), "K::G::z")},
-		{"laterSingleQualified", bf},
-		{"threeClauses", bfa},
-		{"", bf},
+		{"one", []string{"K::b"}, 1},
+		{"two", bf, 2},
+		{"three", bfa, 3},
+		{"qualifiedFirst", []string{"K::P::x", "K::F::a"}, 2},
+		{"qualifiedMiddle", bfa, 3},
+		{"qualifiedLast", bfa, 3},
+		{"qualifiedAll", bfa, 3},
+		{"laterClause", bfa, 3},
+		{"laterQualified", bfa, 3},
+		{"laterQualifiedFirst", []string{"K::b"}, 3},
+		{"laterQualifiedMiddle", append(append([]string(nil), bfa...), "K::G::z"), 4},
+		{"laterSingleQualified", bf, 3},
+		{"threeClauses", bfa, 3},
+		{"", bf, 2},
 	}
-	// The source model only: a record carries no later-clause chain, so declaredChain reads none from it.
-	fixture := reflectiveFixtures(t, "chains.kerml", source.KindKerML, src)[0]
-	owner := nestedSym(t, fixture.root, "K::C")
-	for _, row := range rows {
-		var sym *symbols.Symbol
-		if row.name != "" {
-			sym = nestedSym(t, fixture.root, "K::C::"+row.name)
-		} else {
-			for _, member := range owner.Scope.AnonymousMembers() {
-				if len(reflectiveElementsOf(t, fixture.model, member, "ownedFeatureChaining")) > 0 {
-					sym = member
+	// The source model and its record agree: a record carries each clause's features by position.
+	for i, fixture := range reflectiveFixtures(t, "chains.kerml", source.KindKerML, src) {
+		form := []string{"source", "record"}[i]
+		owner := nestedSym(t, fixture.root, "K::C")
+		for _, row := range rows {
+			var sym *symbols.Symbol
+			if row.name != "" {
+				sym = nestedSym(t, fixture.root, "K::C::"+row.name)
+			} else {
+				for _, member := range owner.Scope.AnonymousMembers() {
+					if len(reflectiveElementsOf(t, fixture.model, member, "ownedFeatureChaining")) > 0 {
+						sym = member
+					}
+				}
+				if sym == nil {
+					t.Fatalf("%s: the nameless chains declaration has no symbol", form)
 				}
 			}
-			if sym == nil {
-				t.Fatal("the nameless chains declaration has no symbol")
+			if got := fqns(reflectiveElementsOf(t, fixture.model, sym, "chainingFeature")); !slices.Equal(got, row.want) {
+				t.Errorf("%s: %q chains %v, want %v", form, row.name, got, row.want)
 			}
-		}
-		if got := fqns(reflectiveElementsOf(t, fixture.model, sym, "chainingFeature")); !slices.Equal(got, row.want) {
-			t.Errorf("%q chains %v, want %v", row.name, got, row.want)
+			if got := len(reflectiveElementsOf(t, fixture.model, sym, "ownedFeatureChaining")); got != row.written {
+				t.Errorf("%s: %q owns %d FeatureChainings, want %d", form, row.name, got, row.written)
+			}
 		}
 	}
 }

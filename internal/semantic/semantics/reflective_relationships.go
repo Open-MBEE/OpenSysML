@@ -42,7 +42,7 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 		return out
 	}
 	if owner.Recorded() {
-		return recordedImplicitRelationships(owner)
+		return m.recordedImplicitRelationships(owner)
 	}
 	ordinal, chained := 0, false
 	rels := RelationshipsOf(owner)
@@ -56,14 +56,7 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 		if rel.Kind == ast.RelChains && !chained {
 			// The `chains a.b` clauses are one FeatureChaining per feature they are written as (KerML 8.3.3.3.3).
 			chained = true
-			written, resolved := m.declaredChain(owner)
-			for link := 0; link < written; link++ {
-				var target *symbols.Symbol
-				if link < len(resolved) {
-					target = resolved[link]
-				}
-				out = append(out, featureChainingSymbol(owner, link, target))
-			}
+			out = m.withFeatureChainings(owner, out)
 		}
 		ordinal++
 	}
@@ -179,12 +172,31 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 }
 
 // recordedImplicitRelationships is the implicit relationships a recorded symbol's facts hold.
-func recordedImplicitRelationships(owner *symbols.Symbol) []*symbols.Symbol {
+func (m *Model) recordedImplicitRelationships(owner *symbols.Symbol) []*symbols.Symbol {
 	var out []*symbols.Symbol
+	chained := false
 	for ordinal, rel := range owner.Facts.Relationships {
 		if implicitRelationshipKind(rel.Kind) && !rel.Echo {
 			out = append(out, implicitRelationshipSymbol(owner, ordinal, rel.Kind, rel.Conjugated, nil))
 		}
+		if rel.Kind == ast.RelChains && !chained {
+			chained = true
+			out = m.withFeatureChainings(owner, out)
+		}
+	}
+	return out
+}
+
+// withFeatureChainings appends the FeatureChaining of each feature owner's `chains` clauses are
+// written as (KerML 8.3.3.3.3), targeting the feature where it resolves.
+func (m *Model) withFeatureChainings(owner *symbols.Symbol, out []*symbols.Symbol) []*symbols.Symbol {
+	written, resolved := m.declaredChain(owner)
+	for link := 0; link < written; link++ {
+		var target *symbols.Symbol
+		if link < len(resolved) {
+			target = resolved[link]
+		}
+		out = append(out, featureChainingSymbol(owner, link, target))
 	}
 	return out
 }
