@@ -1156,3 +1156,42 @@ func TestMermaidWritesACarriageReturnAsASpace(t *testing.T) {
 		t.Errorf("picture with a carriage return in its alt text is not inlined:\n%s", inlined)
 	}
 }
+
+// Mermaid blanks an image node's bracket label when it reads the same as the node's own id.
+func TestMermaidPictureCaptionEqualToItsID(t *testing.T) {
+	dir := t.TempDir()
+	var imageData bytes.Buffer
+	if err := png.Encode(&imageData, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "local.png"), imageData.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.ToSlash(filepath.Join(dir, "local.png"))
+	alts := []string{"picture0", "picture0", " picture2\t", "", "\ufeffpicture4\u00a0", "`picture5`", "picture6\u0085"}
+	rendering := &Rendering{Kind: KindTree, Roots: []*Node{{ID: "n", Kind: "part", Name: "part"}}}
+	for _, alt := range alts {
+		rendering.Pictures = append(rendering.Pictures, Picture{Location: "local.png", Dir: dir, Alt: alt, Width: 1, Height: 1})
+	}
+	source := rendering.Mermaid()
+	for _, want := range []string{
+		`  picture0["picture0"]@{ img: "` + src + `", label: "picture0", w: 1, h: 1 }`,
+		`  picture1["picture0"]@{ img: "` + src + `", w: 1, h: 1 }`,
+		"  picture2[\" picture2\t\"]@{ img: \"" + src + `", label: "picture2", w: 1, h: 1 }`,
+		`  picture3[" "]@{ img: "` + src + `", w: 1, h: 1 }`,
+		"  picture4[\"\ufeffpicture4\u00a0\"]@{ img: \"" + src + `", label: "picture4", w: 1, h: 1 }`,
+		"  picture5[\"#96;picture5`\"]@{ img: \"" + src + `", w: 1, h: 1 }`,
+		"  picture6[\"picture6\u0085\"]@{ img: \"" + src + `", w: 1, h: 1 }`,
+	} {
+		if !strings.Contains(source, want+"\n") {
+			t.Errorf("Mermaid lacks %q:\n%s", want, source)
+		}
+	}
+	inlined := InlineMermaidImages(source, dir)
+	if count := strings.Count(inlined, `@{ img: "data:image/png;base64,`); count != len(alts) {
+		t.Errorf("%d of %d pictures inlined:\n%s", count, len(alts), inlined)
+	}
+	if !strings.Contains(inlined, `, label: "picture0", w: 1, h: 1 }`) {
+		t.Errorf("inlining drops the caption:\n%s", inlined)
+	}
+}

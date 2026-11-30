@@ -1552,9 +1552,21 @@ func (r *Rendering) writePictures(b *strings.Builder) {
 			continue
 		}
 		// A shape data label drops a backticked span under SVG text labels (mermaid-js/mermaid#7013).
-		fmt.Fprintf(b, "  picture%d[%s]@{ img: \"%s\", w: %s, h: %s }\n",
-			i, mermaidQuoted(mermaidText(picture.Alt)), src, formatCoord(picture.Width), formatCoord(picture.Height))
+		id := fmt.Sprintf("picture%d", i)
+		label := ""
+		if mermaidTrimmed(picture.Alt) == id {
+			// Mermaid blanks an image node's bracket label that reads as its own id; one in the shape data stays.
+			label = ", label: \"" + id + "\""
+		}
+		fmt.Fprintf(b, "  %s[%s]@{ img: \"%s\"%s, w: %s, h: %s }\n",
+			id, mermaidQuoted(mermaidText(picture.Alt)), src, label, formatCoord(picture.Width), formatCoord(picture.Height))
 	}
+}
+
+// mermaidTrimmed is text as Mermaid compares a bracket label with a node id: without the
+// whitespace JavaScript's trim removes: the byte order mark too, the next-line control not.
+func mermaidTrimmed(text string) string {
+	return strings.TrimFunc(text, func(r rune) bool { return r == '\ufeff' || unicode.IsSpace(r) && r != '\u0085' })
 }
 
 func mermaidPictureSource(picture Picture) (string, string, bool) {
