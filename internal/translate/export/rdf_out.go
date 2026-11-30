@@ -930,6 +930,7 @@ func (e *encoder) importedMembership(name *ast.QualifiedName) rdf.Term {
 // owning membership where the norm fixes one.
 type libraryRef struct {
 	node                ast.Node
+	kerml               bool
 	fqn                 string
 	subject, membership rdf.Term
 }
@@ -974,7 +975,7 @@ func (e *encoder) nameLibraryRef(ref libraryRef, named map[string]bool) bool {
 		return done
 	}
 	named[ref.subject.Value] = false
-	metaclass := declaredMetaclass(ref.node)
+	metaclass := declaredMetaclass(ref.node, ref.kerml)
 	switch n := ref.node.(type) {
 	case *ast.Package:
 		// `standard library package` (KerML 1.0 § 8.3.4.13.3 LibraryPackage).
@@ -1041,7 +1042,8 @@ const owningMembershipClaim = "'s owning membership"
 
 // claimLibrary reserves the IRIs of a library element the document links to,
 // and of its owning membership, so no element declared here lands on them.
-func (e *encoder) claimLibrary(node ast.Node, fqn string) {
+func (e *encoder) claimLibrary(sym *symbols.Symbol, fqn string) {
+	node := sym.Decl
 	subject := e.ids.subjectForNode(node, fqn)
 	claims := []struct{ iri, standsFor string }{{subject.Value, fqn}}
 	if e.ids.normativeMembership(node) {
@@ -1052,7 +1054,7 @@ func (e *encoder) claimLibrary(node ast.Node, fqn string) {
 	if e.libraryRefs == nil {
 		e.libraryRefs = map[string]libraryRef{}
 	}
-	ref := libraryRef{node: node, fqn: fqn, subject: subject}
+	ref := libraryRef{node: node, kerml: kermlSymbol(sym), fqn: fqn, subject: subject}
 	if e.ids.normativeMembership(node) {
 		ref.membership = e.ids.owningMembershipOf(node, subject)
 	}
@@ -1560,7 +1562,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 
 	case *ast.Usage:
 		inBody := !local && e.metadataBodies[owner]
-		metaclass, ok := usageMetaclassOf(n, inBody)
+		metaclass, ok := usageMetaclassOf(n, inBody, e.file.Kind() == source.KindKerML)
 		if e.performed[n] {
 			metaclass = mPerform
 		}
@@ -3686,7 +3688,7 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 		if fqn, declared = e.ids.libraryElement(sym); !declared {
 			return nil, "", false
 		}
-		e.claimLibrary(sym.Decl, fqn)
+		e.claimLibrary(sym, fqn)
 		return sym.Decl, fqn, true
 	}
 	if name, _ := naming.DeclaredNameAndMembers(sym.Decl); !name.Named && !sym.EffectiveName() {

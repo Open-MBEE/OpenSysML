@@ -849,7 +849,7 @@ func (e *encoder) receiverChainFunction(links []*ast.QualifiedName) *symbols.Sym
 	if !ok || final == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl, kermlSymbol(final)), "Function") {
 		return final
 	}
 	if functions := e.ids.model.FunctionTypes(final); len(functions) == 1 {
@@ -919,7 +919,7 @@ func (e *encoder) typingFunctions(sym *symbols.Symbol, term rdf.Term) []rdf.Term
 	if sym == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl, kermlSymbol(sym)), "Function") {
 		return []rdf.Term{term}
 	}
 	if e.ids.model == nil {

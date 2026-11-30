@@ -11,3 +11,8 @@
 - A KerML feature's `chains a.b` clause is no longer dropped when the model is read back from
   `sysml -convert api-json -interchange`: the feature now owns one `FeatureChaining` element per
   link in every RDF form, and the clause is read from them where nothing else states it.
+- A KerML `feature` is written to RDF and the element form as a `Feature`, as the pilot
+  implementation writes it, not as the SysML `AttributeUsage`; a standard-library `feature` a
+  model references is typed the same way. A SysML `feature` is still an `AttributeUsage`.
+- A terminate action's target (`terminate process;`) is read back from
+  `sysml -convert api-json -interchange`, where it had been dropped.

@@ -206,7 +206,7 @@ func apiJSONEvaluationGraph(graph *rdf.Graph) *rdf.Graph {
 		if !ok {
 			continue
 		}
-		metaclass := declaredMetaclass(library.Symbol.Decl)
+		metaclass := declaredMetaclass(library.Symbol.Decl, kermlSymbol(library.Symbol))
 		if metaclass == "" {
 			continue
 		}

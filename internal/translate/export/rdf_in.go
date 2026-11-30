@@ -1453,7 +1453,7 @@ func (d *decoder) checkReferences() error {
 // chainFeatureTerm reports whether term is a chain feature of the graph: an
 // unnamed Feature stating chainingFeature links or owning FeatureChainings.
 func (d *decoder) chainFeatureTerm(term rdf.Term) (bool, error) {
-	if !term.IsIRI() || d.metaclass(term) != mFeature {
+	if !term.IsIRI() || d.metaclass(term) != mFeature || d.graph.HasProperty(term, rdf.SysML+pDeclaredName) {
 		return false, nil
 	}
 	if d.graph.HasProperty(term, rdf.SysML+pChainingFeature) {
@@ -1655,7 +1655,7 @@ func (d *decoder) libraryElement(iri, id string) (*element, bool) {
 	}
 	el := &element{iri: iri, qname: lib.FQN, elementID: lib.ID, library: true}
 	if lib.Symbol != nil {
-		el.metaclass = declaredMetaclass(lib.Symbol.Decl)
+		el.metaclass = declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))
 	}
 	if i := strings.LastIndex(lib.FQN, "::"); i >= 0 {
 		el.scope = lib.FQN[:i]
@@ -1743,7 +1743,7 @@ func (d *decoder) libraryMetaclassCompatible(subject rdf.Term, lib *identity.Lib
 	if lib.Symbol == nil {
 		return false
 	}
-	for _, expected := range []string{sharedLibraryIndex().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl)} {
+	for _, expected := range []string{sharedLibraryIndex().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))} {
 		if expected != "" && ontology.IsAncestorOrSelf(stated, expected) {
 			return true
 		}
@@ -4310,14 +4310,15 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	return out
 }
 
-// ownedCrossFeature is the kindless feature an end owns through a plain OwningMembership,
-// written in its head (KerML.xtext OwnedCrossingFeature); a keyworded one is a body `member`.
+// ownedCrossFeature is the feature an end owns through a plain OwningMembership and the graph
+// records no keyword for, written in its head (KerML.xtext OwnedCrossingFeature); a keyworded
+// one is a body `member`.
 func (d *decoder) ownedCrossFeature(el *element) *element {
 	if !d.boolOf(el, rdf.SysML+pIsEnd) || !ontology.IsAncestorOrSelf(el.metaclass, mFeature) {
 		return nil
 	}
 	for _, child := range el.children {
-		if child.metaclass != crossFeatureMetaclass(d.kerml(el)) {
+		if child.metaclass != crossFeatureMetaclass(d.kerml(el)) || d.graph.HasProperty(rdf.IRI(child.iri), rdf.OpenSysML+xDeclaredKeyword) {
 			continue
 		}
 		if m, owned := d.owningMembership[child.iri]; owned && d.metaclass(rdf.IRI(m.iri)) == mOwningMembership {

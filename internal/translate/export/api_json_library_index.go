@@ -286,7 +286,7 @@ func libraryStubMetaclass(model *semantics.Model, sym *symbols.Symbol) string {
 	if metaclass := model.MetaclassOf(sym); metaclass != nil && metaclass.Named() {
 		return metaclass.Name
 	}
-	return declaredMetaclass(sym.Decl)
+	return declaredMetaclass(sym.Decl, kermlSymbol(sym))
 }
 
 // apiJSONCompletedReferenceIDs are the ids the completed derived properties of
