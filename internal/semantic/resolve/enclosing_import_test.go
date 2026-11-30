@@ -597,3 +597,45 @@ func leaveNamesToAModel(t *testing.T, model MemberLookup) {
 	})
 	t.Cleanup(func() { symbols.RegisterNameLookup(replaced) })
 }
+
+// A member an enclosing type inherits is found there before a same-named member
+// owned further out: each namespace answers with its inherited memberships
+// (KerML 8.2.3.5.3) before the one around it is asked (8.2.3.5.4).
+func TestEnclosingInheritedMemberPrecedesOuterMember(t *testing.T) {
+	r := resolveDoc(t, "d.sysml", `
+		package Q { part def T; }
+		package P {
+			part def T;
+			part def Base { part def T; }
+			part def D :> Base { part dInner { part v : T; } }
+			part def D2 :> Base { part d2 { part d3 { part v : T; } } }
+			part def D4 :> Base { part def N { part v : T; } }
+			part def D5 :> Base { package K { part v : T; } }
+			package Imp { private import Q::*; part def E :> Base { part eInner { part v : T; } } }
+			part def F :> Base { private import Q::*; part fInner { part v : T; } }
+			part def G { part def T; part gMid :> gBase { part gInner { part v : T; } } part gBase { part def T; } }
+			part def Plain { part pInner { part v : T; } }
+		}
+	`)
+	assertNoUnresolved(t, r)
+
+	for _, tc := range []struct{ scope, want string }{
+		{"dInner", "P::Base::T"},
+		{"d3", "P::Base::T"},
+		{"N", "P::Base::T"},
+		{"K", "P::Base::T"},
+		{"eInner", "P::Base::T"},
+		{"fInner", "P::Base::T"},
+		{"gInner", "P::G::gBase::T"},
+		{"pInner", "P::T"},
+	} {
+		sym, ok := r.LookupName(scopeNamed(t, r, "d.sysml", tc.scope), "T")
+		if !ok {
+			t.Errorf("%s: T does not resolve", tc.scope)
+			continue
+		}
+		if got := r.Index().GetFQN(sym); got != tc.want {
+			t.Errorf("%s: T resolves to %s, want %s", tc.scope, got, tc.want)
+		}
+	}
+}

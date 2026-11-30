@@ -30,8 +30,8 @@ func (r *Resolver) LookupName(scope *symbols.Scope, name string) (*symbols.Symbo
 // imports are still consulted, so a perform statement's borrowed name does not
 // hide the action its owner inherits from its type.
 func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide *refFilter) resolution {
-	var importer *symbols.Scope
-	var imported *symbols.Symbol
+	// Each namespace answers with all its memberships, inherited and imported ones
+	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
 		if sym, ok := r.localBinding(s, name, hide); ok {
 			return resolution{sym: sym, ok: true}
@@ -49,22 +49,8 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 			return resolution{sym: sym, ok: true}
 		}
 
-		// The scopes around the first were searched from it, imports included.
-		if s != scope {
-			if s == importer {
-				return resolution{sym: imported, ok: true}
-			}
-			continue
-		}
-
 		if sym, ok := r.importedName(s, name, hide); ok {
 			return resolution{sym: sym, ok: true}
-		}
-
-		var local *symbols.Symbol
-		local, importer, imported = r.enclosingLocal(s, name, hide)
-		if local != nil {
-			return resolution{sym: local, ok: true}
 		}
 	}
 	if root := rootOf(scope); root != nil {
@@ -80,23 +66,6 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 		return resolution{sym: sym, ok: true}
 	}
 	return resolution{}
-}
-
-// enclosingLocal finds name among the scopes around from, nearest first: a binding one
-// declares, or else the first to import it (KerML 8.2.3.5.4).
-func (r *Resolver) enclosingLocal(from *symbols.Scope, name string, hide *refFilter) (local *symbols.Symbol, importer *symbols.Scope, imported *symbols.Symbol) {
-	for scope := from.Parent(); scope != nil; scope = scope.Parent() {
-		if sym, ok := r.localBinding(scope, name, hide); ok {
-			return sym, nil, nil
-		}
-		if sym, ok := r.acceptPayload(scope, name); ok && !hide.hides(sym) {
-			return sym, nil, nil
-		}
-		if sym, ok := r.importedName(scope, name, hide); ok {
-			return nil, scope, sym
-		}
-	}
-	return nil, nil, nil
 }
 
 // importedName finds name among the imports scope inherits, then its own.
