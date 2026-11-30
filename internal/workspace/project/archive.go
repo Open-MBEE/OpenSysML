@@ -572,10 +572,6 @@ func SplitMemberPath(p string) (archive, member string, ok bool) {
 	}
 }
 
-// maxCachedArchiveBytes bounds the member bytes the cache holds across archives; the
-// archive just read is kept whatever its size.
-const maxCachedArchiveBytes = 1 << 30
-
 // archives caches the archives read, so each is parsed once however many
 // members are loaded from it; a rewritten archive is read again.
 var archives struct {

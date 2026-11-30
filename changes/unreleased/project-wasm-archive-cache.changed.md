@@ -1,0 +1,1 @@
+- **A WebAssembly process caches at most 64 MiB of project archive members.** The archive cache keeps up to 1 GiB natively, which a browser cannot afford; the WebAssembly bound evicts the least recently read archive sooner and re-reads it if it is used again.
