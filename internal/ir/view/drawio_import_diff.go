@@ -71,6 +71,9 @@ type DrawioEdit struct {
 	// Within are the qualified names of the nodes a swimlane's cell is drawn in, outermost
 	// first, on the Layout of its performer: which of the performer's lanes the edit was read from.
 	Within []string
+	// In is the qualified name of the nested view the cell's node is drawn in, which resolves its
+	// Layout and Style and so states them; "" for a node of the imported view itself.
+	In string
 	// Edge is set for an edit on an edge: the ends it joins and its kind.
 	Edge *DrawioEdgeKey
 	// Index is a note's or picture's position in the rendering's list.
@@ -488,7 +491,7 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 	if !isPort && base.FQN == "" && cell.FQN == "" && !origin.Located() {
 		return // a section of a node's box (a loop body), standing for no declaration
 	}
-	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin}
+	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin, In: m.nestedViewOf(base)}
 	if isPort {
 		owner, size := m.base.Cell(base.Parent), DrawioBox{}
 		if owner != nil {
@@ -852,9 +855,6 @@ func (m *drawioMatcher) placeRoots() {
 		if node == nil || !root.Vertex || root.Relative || m.nodes[m.frameOf(root)] != nil || m.framed[root.ID] || placed[edited.ID] {
 			continue
 		}
-		if viewNode(node) {
-			continue // a nested view is laid out by itself and drawn whether or not it has a place
-		}
 		if m.framesChildren(root.ID) {
 			m.pin(root.ID)
 			continue
@@ -866,13 +866,13 @@ func (m *drawioMatcher) placeRoots() {
 
 // layoutTarget is what a Layout edit is about: the element and, for a swimlane, the nodes it is drawn in.
 type layoutTarget struct {
-	name, within string
-	origin       Origin
+	name, within, in string
+	origin           Origin
 }
 
 // layoutTargetOf is the target of the Layout edit e.
 func layoutTargetOf(e DrawioEdit) layoutTarget {
-	return layoutTarget{name: e.FQN, within: strings.Join(e.Within, "\x00"), origin: e.Origin}
+	return layoutTarget{name: e.FQN, within: strings.Join(e.Within, "\x00"), in: e.In, origin: e.Origin}
 }
 
 // lanePlaced reports whether a Layout places a swimlane of the rendering.
@@ -937,7 +937,18 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if node.Geometry != nil {
 		layout.Hidden = node.Geometry.Hidden
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, Within: within, Layout: layout})
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, Within: within, In: m.nestedViewOf(base), Layout: layout})
+}
+
+// nestedViewOf is the qualified name of the nearest nested view the baseline cell is drawn
+// under, "" for a cell the imported view draws itself.
+func (m *drawioMatcher) nestedViewOf(base *DrawioCell) string {
+	for frame := m.base.Cell(m.frameOf(base)); frame != nil; frame = m.base.Cell(m.frameOf(frame)) {
+		if node := m.nodes[frame.ID]; node != nil && node.nested && frame.FQN != "" {
+			return frame.FQN
+		}
+	}
+	return ""
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at

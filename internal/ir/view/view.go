@@ -432,6 +432,8 @@ type Node struct {
 	Verdict string
 	// verdictStyled marks a Style taken from the Verdict, not from the model.
 	verdictStyled bool
+	// nested marks the node of a view nested in the rendered one, whose children it resolves.
+	nested bool
 }
 
 // Port is a feature drawn on a node's border: an input or output pin of an

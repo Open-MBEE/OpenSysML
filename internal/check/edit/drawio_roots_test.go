@@ -27,12 +27,21 @@ const twoTreesModel = `package T {
 }
 `
 
+const nestedViewModel = `package V {
+	part def Engine { part piston; }
+	part def Car { part engine : Engine; part wheel; }
+	part def Pump { part rotor; }
+	view whole { expose Car; expose Pump; view sub { expose Engine; } }
+}
+`
+
 // A node moved in a view placing nothing keeps every root the file shows drawn where the file
 // shows it, a member drawn under its declaring owner and under each inheritor included.
 func TestDrawioMovedNodeKeepsTheOtherRootsOfAViewPlacingNothing(t *testing.T) {
 	for name, c := range map[string]struct{ model, view, moved string }{
-		"flows": {twoFlowsModel, "F::control", "F::runA::load"},
-		"trees": {twoTreesModel, "T::parts", "T::Pump::rotor"},
+		"flows":  {twoFlowsModel, "F::control", "F::runA::load"},
+		"trees":  {twoTreesModel, "T::parts", "T::Pump::rotor"},
+		"nested": {nestedViewModel, "V::whole", "V::Pump::rotor"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			edited, imp, re := swimlaneRoundTripOf(t, c.model, c.view, cellNamed(c.moved), shifted(t, 40, 30))
