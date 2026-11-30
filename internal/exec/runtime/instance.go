@@ -220,6 +220,23 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
+// the context to where it stood, undoing what the older objects the creation
+// reached did and what the trace recorded.
+func (ctx *Context) InstantiateWhole(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
+	before, err := ctx.snapshotScoped()
+	if err != nil {
+		return nil, err
+	}
+	defer before.Release()
+	inst, err := ctx.InstantiateRead(sym, read)
+	if err != nil {
+		before.Restore()
+		return nil, err
+	}
+	return inst, nil
+}
+
 // InstantiateRead is Instantiate with read run over the new object before it is
 // returned, as one creation: a read that fails abandons the object with all it
 // materialized, so a context under a bound is left as it was.
