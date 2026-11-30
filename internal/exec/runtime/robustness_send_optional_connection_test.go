@@ -210,12 +210,13 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	}
 }
 
-// Rule: an optional connection bound to a required one holds the same connectors as it in every read order: those of the required
-// subsetters a chain below it reaches, else the required one's; a subsetter stating its value or declared elsewhere keeps its own.
+// Rule: an optional connection bound to another one holds the same connectors as it in every read order: those of the required
+// subsetters a chain below it reaches, else the other one's; a subsetter stating its value or declared elsewhere keeps its own.
 func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	const ends = " connect operator.outp to system.inp;"
 	chains := []struct {
 		name, link string
+		realMany   string
 		subsetters []string
 		in         string
 		allEmpty   bool
@@ -225,6 +226,8 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	}{
 		{name: "required", subsetters: []string{"w :> link"}},
 		{name: "required_many", subsetters: []string{"w [1..*] :> link"}},
+		{name: "required_under_many", realMany: " [1..*]", subsetters: []string{"w :> link"}},
+		{name: "required_under_optional", realMany: " [0..1]", subsetters: []string{"w :> link"}},
 		{name: "optional", subsetters: []string{"a [0..1] :> link"}, allEmpty: true},
 		{name: "optional_many", subsetters: []string{"a [0..*] :> link"}, allEmpty: true},
 		{name: "optional_required", subsetters: []string{"a [0..1] :> link", "w :> a"}},
@@ -272,10 +275,10 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 			part system { port inp : Wire; }
 			part operator { port outp : ~Wire; }
 			interface link %s%s
-			interface real%s
+			interface real%s%s
 			bind link = real;
 			%s
-`, link, ends, ends, chain.in)
+`, link, ends, chain.realMany, ends, chain.in)
 			names := []string{"link", "real"}
 			direct := map[string]bool{}
 			for _, sub := range chain.subsetters {

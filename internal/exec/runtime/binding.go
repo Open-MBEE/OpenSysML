@@ -1091,9 +1091,9 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 			return
 		}
 	}
-	// Read from the required one, such a subsetter's connectors are the ones both hold.
+	// Read from the other connection first, such a subsetter's connectors are the ones both hold.
 	if !otherSet && carryingRead == endMaterialized &&
-		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower > 0 }) &&
+		ctx.endpointConnectorLower(carrying, func(int64) bool { return true }) &&
 		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower == 0 }) &&
 		ctx.endpointSubsetted(other) {
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
