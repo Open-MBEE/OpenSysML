@@ -90,6 +90,7 @@ const (
 	xTarget              = "target"
 	xTargetParameter     = "targetParameter"
 	xTargetFeature       = "targetFeature"
+	xTargetBase          = "targetBase"
 	xAccessedFeature     = "accessedFeature"
 	xValueParameter      = "valueParameter"
 	xAssignedValue       = "assignedValue"
@@ -192,10 +193,22 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 			// The target parameter nests the feature assigned and the one accessed
 			// (SysML.xtext TargetParameter, TargetFeature).
 			target := e.nodeParameter(subject, xTargetParameter, mParameterMembership)
+			base, links := ast.TargetChain(n.Target)
+			if len(links) > 0 {
+				if err := e.assignmentTargetBase(subject, target, owner, base); err != nil {
+					return true, err
+				}
+			}
 			e.nodeParameter(e.nodeParameter(target, xTargetFeature, mFeatureMembership), xAccessedFeature, mFeatureMembership)
-		}
-		if err := e.expression(subject, e.sysx(xTarget), xTarget, owner, n.Target); err != nil {
-			return true, err
+			var err error
+			if len(links) > 0 {
+				err = e.assignmentTargetLinks(subject, n.Target, links)
+			} else {
+				err = e.expression(subject, e.sysx(xTarget), xTarget, owner, n.Target)
+			}
+			if err != nil {
+				return true, err
+			}
 		}
 		return true, e.nodeParameterValue(subject, xValueParameter, e.sysx(xAssignedValue), owner, n.Value)
 
@@ -530,6 +543,39 @@ func (e *encoder) nodeParameter(subject rdf.Term, slot, metaclass string) rdf.Te
 		e.flags(param, []boolProperty{{"isVariable", true}, {"mayTimeVary", true}})
 	}
 	return param
+}
+
+// assignmentTargetBase emits the base of the chain an assignment writes as its target: the
+// value its target parameter owns (SysML.xtext TargetBinding).
+func (e *encoder) assignmentTargetBase(subject, parameter rdf.Term, owner string, base ast.Node) error {
+	value := e.ids.mintedNode(rdf.ExpressionIRI(parameter, pValue), parameter, pValue)
+	e.graph.Add(subject, e.sysx(xTargetBase), value)
+	if err := e.expressionNode(value, owner, base); err != nil {
+		return err
+	}
+	return e.expressionOwnership(value, parameter, mFeatureValue)
+}
+
+// assignmentTargetLinks emits the written target of a chained assignment: a reference to the
+// features chained onto the base, which it does not own again.
+func (e *encoder) assignmentTargetLinks(subject rdf.Term, target ast.Node, links []*ast.QualifiedName) error {
+	written := e.ids.mintedNode(rdf.ExpressionIRI(subject, xTarget), subject, xTarget)
+	e.graph.Add(subject, e.sysx(xTarget), written)
+	chained := source.Span{Offset: links[0].Span().Offset, Len: target.Span().End() - links[0].Span().Offset}
+	e.graph.Add(written, e.sysx(xSourceText), rdf.String(strings.TrimSpace(e.src.code(chained))))
+	e.graph.Add(written, e.sysml(pElementID), rdf.String(rdf.LocalName(written.Value)))
+	e.typed(written, mFeatureReference)
+	if len(links) == 1 && !qualifiedNameHasChain(links[0]) {
+		e.featureReferent(written, e.reference(links[0]))
+	} else {
+		var features []rdf.Term
+		for _, link := range links {
+			features = append(features, e.chainLinkReferences(link)...)
+		}
+		e.referentChain(written, features)
+	}
+	e.resultParameter(written)
+	return e.expressionOwnership(written, subject, mOwningMembership)
 }
 
 // nodeParameterValue emits the parameter at slot bound to value (SysML.xtext
@@ -1478,6 +1524,10 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		}
 		if !hasTarget || !hasValue {
 			return "", true, d.missing(el, "sysx:"+xTarget+" and sysx:"+xAssignedValue, "an assignment states what it assigns to what")
+		}
+		if base, chained := d.stringOf(el, rdf.OpenSysML+xTargetBase); chained {
+			// A chained target is written as its base, then the features the target references.
+			target = base + "." + target
 		}
 		words, err := nodeDeclaration(d, el)
 		if err != nil {

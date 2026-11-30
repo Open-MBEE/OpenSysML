@@ -99,38 +99,42 @@ func TestStateMachineMetaclasses(t *testing.T) {
 func TestBehavioralStatementsRoundTrip(t *testing.T) {
 	t.Parallel()
 	actions := map[string]string{
-		"initial node":        "first start;",
-		"guarded initial":     "first start if speed > 0 then brake;",
-		"final node":          "done;",
-		"fork":                "fork split;",
-		"join":                "join sync;",
-		"merge":               "merge gather;",
-		"decision":            "decide pick;",
-		"perform":             "perform brake;",
-		"action node":         "action Brake;",
-		"assignment":          "assign log := speed;",
-		"assigned expression": "assign log := speed + 1;",
-		"send to":             "send Command() to antenna;",
-		"send via":            "send Command() via antenna;",
-		"accept":              "accept when speed > 0;",
-		"action accept":       "action watch accept when speed > 0;",
-		"terminate":           "terminate;",
-		"terminate a node":    "terminate brake;",
-		"terminate usage":     "action stop terminate;",
-		"then terminate":      "then terminate;",
-		"then terminate node": "then action stop terminate;",
-		"body terminate":      "action stop {\n            terminate stop;\n        }",
-		"succession":          "succession first brake then finish;",
-		"first then":          "first brake then finish;",
-		"first then body":     "first brake then finish {\n            attribute delay;\n        }",
-		"edge succession":     "done;\n        succession first brake then finish;",
-		"while loop":          "while speed > 0 {\n            perform brake;\n        }",
-		"loop":                "loop {\n            perform brake;\n        }",
-		"loop until":          "loop {\n            perform brake;\n        } until speed > 0;",
-		"for loop":            "for idx in 1..10 {\n            perform brake;\n        }",
-		"if":                  "if speed > 0 {\n            perform brake;\n        }",
-		"if else":             "if speed > 0 {\n            perform brake;\n        } else {\n            perform brake;\n        }",
-		"else if":             "if speed > 0 {\n            perform brake;\n        } else if speed > 1 {\n            perform brake;\n        }",
+		"initial node":                    "first start;",
+		"guarded initial":                 "first start if speed > 0 then brake;",
+		"final node":                      "done;",
+		"fork":                            "fork split;",
+		"join":                            "join sync;",
+		"merge":                           "merge gather;",
+		"decision":                        "decide pick;",
+		"perform":                         "perform brake;",
+		"action node":                     "action Brake;",
+		"assignment":                      "assign log := speed;",
+		"assigned expression":             "assign log := speed + 1;",
+		"send to":                         "send Command() to antenna;",
+		"send via":                        "send Command() via antenna;",
+		"accept":                          "accept when speed > 0;",
+		"action accept":                   "action watch accept when speed > 0;",
+		"terminate":                       "terminate;",
+		"terminate a node":                "terminate brake;",
+		"terminate usage":                 "action stop terminate;",
+		"terminate usage of a node":       "action stop[1] terminate brake;",
+		"typed terminate usage of a node": "action stop[1] : Brake terminate brake;",
+		"then terminate usage of a node":  "then action stop terminate brake;",
+		"terminate usage with a body":     "action stop terminate brake {\n            doc /* why */\n        }",
+		"then terminate":                  "then terminate;",
+		"then terminate node":             "then action stop terminate;",
+		"body terminate":                  "action stop {\n            terminate stop;\n        }",
+		"succession":                      "succession first brake then finish;",
+		"first then":                      "first brake then finish;",
+		"first then body":                 "first brake then finish {\n            attribute delay;\n        }",
+		"edge succession":                 "done;\n        succession first brake then finish;",
+		"while loop":                      "while speed > 0 {\n            perform brake;\n        }",
+		"loop":                            "loop {\n            perform brake;\n        }",
+		"loop until":                      "loop {\n            perform brake;\n        } until speed > 0;",
+		"for loop":                        "for idx in 1..10 {\n            perform brake;\n        }",
+		"if":                              "if speed > 0 {\n            perform brake;\n        }",
+		"if else":                         "if speed > 0 {\n            perform brake;\n        } else {\n            perform brake;\n        }",
+		"else if":                         "if speed > 0 {\n            perform brake;\n        } else if speed > 1 {\n            perform brake;\n        }",
 	}
 	for name, statement := range actions {
 		t.Run(name, func(t *testing.T) {
@@ -339,6 +343,37 @@ func TestThenAfterFirstSequencesFromTheMemberTheStartNames(t *testing.T) {
 	}
 	if string(back) != src {
 		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}
+
+// A declared terminate action usage states the occurrence it terminates as the statement does,
+// so it keeps `brake` from the graph alone, wherever its multiplicity and typing stand.
+func TestTerminateUsageKeepsItsTargetFromTheMappingAlone(t *testing.T) {
+	src := "package P {\n    action def T;\n    action def Drive {\n        action brake;\n" +
+		"        action stop[1] terminate brake;\n        action cease[1] : T terminate brake;\n" +
+		"        action quit : T terminate brake;\n" +
+		"        first start;\n        then action halt terminate brake;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	if n := strings.Count(string(turtle), "sysx:expression expr:"); n != 4 {
+		t.Errorf("want each terminate usage to state its target as sysx:expression, found %d:\n%s", n, turtle)
+	}
+	stripped := withoutSourceText(t, turtle)
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v\n%s", err, turtle)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle again: %v", err)
+	}
+	if string(withoutSourceText(t, again)) != string(stripped) {
+		t.Errorf("the graph of the notation read back differs from the first")
 	}
 }
 
@@ -1215,4 +1250,143 @@ func TestLoopBodyWrittenAsAnActionIsTheLoopsParameter(t *testing.T) {
 	if string(back) != src {
 		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
 	}
+}
+
+// A chained assignment target is split as SysML.xtext TargetBinding splits it: the target
+// parameter owns the base through a FeatureValue, and the written target owns it no second time.
+func TestChainedAssignmentTargetOwnsItsBaseOnce(t *testing.T) {
+	src := "package R {\n    part def PQ {\n        attribute q;\n        part r {\n            attribute s;\n        }\n    }\n" +
+		"    action def A {\n        part p : PQ;\n        in v;\n        action two assign p.q := v;\n" +
+		"        action three assign p.r.s := v;\n        action one assign v := 1;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	text := string(turtle)
+	for _, want := range []string{
+		"expr:R__A__two_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
+		"expr:R__A__three_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
+		"expr:R__A__two_ptargetParameter_pvalue\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__two_ptarget\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__three_ptarget\n    a sysml:FeatureReferenceExpression ;",
+		"expr:R__A__three_ptarget_preferent\n    a sysml:Feature ;",
+		"expr:R__A__three_ptarget_preferent_pfc1\n    a sysml:FeatureChaining ;",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the graph should state %q", want)
+		}
+	}
+	for _, absent := range []string{
+		"expr:R__A__two_ptarget_pa0", "expr:R__A__three_ptarget_pa0",
+		"expr:R__A__one_ptargetParameter_pvalue", "expr:R__A__three_ptarget_preferent_pfc2",
+	} {
+		if strings.Contains(text, absent) {
+			t.Errorf("the graph should not state %q", absent)
+		}
+	}
+	if t.Failed() {
+		t.Fatalf("graph:\n%s", text)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation from the mapping alone: %v", err)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}
+
+// The chain a chained assignment target references is read after its base, so a chain in
+// the value ending in the same feature after another operand keeps its own spelling.
+func TestChainedAssignmentTargetBesideAChainOnAnInvocation(t *testing.T) {
+	src := "package T {\n    part def Counter {\n        attribute count : ScalarValues::Integer := 0;\n    }\n" +
+		"    state def Counting {\n        part counter : Counter;\n    }\n" +
+		"    calc def Increment {\n        in c : Counter;\n        return : Counter;\n        c\n    }\n" +
+		"    action a {\n        state counting : Counting;\n" +
+		"        assign counting.counter.count := Increment(counting.counter).count;\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation from the mapping alone: %v", err)
+	}
+	if string(back) != src {
+		t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+	}
+}
+
+// A chained target's base that binds more loosely than the chain keeps its parentheses when the
+// notation is rebuilt from the mapping alone.
+func TestChainedAssignmentTargetKeepsItsBaseParentheses(t *testing.T) {
+	for _, target := range []string{"(p ?? f).q", "(p ?? f).r.s", "(if true ? p else f).q"} {
+		t.Run(target, func(t *testing.T) {
+			src := "package T {\n    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n" +
+				"    part def P {\n        part r : R;\n        attribute q : ScalarValues::Integer := 0;\n    }\n" +
+				"    action a {\n        part p : P;\n        part f : P;\n        assign " + target + " := 1;\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation from the mapping alone: %v", err)
+			}
+			if string(back) != src {
+				t.Fatalf("the notation changed\n--- want ---\n%s\n--- got ---\n%s", src, back)
+			}
+		})
+	}
+}
+
+// A link of a chained target whose qualification selects its feature is never rebuilt as
+// another feature: written from the mapping alone, the target either keeps the feature or
+// the conversion is refused.
+func TestChainedAssignmentTargetNeverWritesAnotherFeature(t *testing.T) {
+	const r = "    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n"
+	const b = "    part def B {\n        part r : R;\n    }\n"
+	models := []struct{ name, defs, target string }{
+		{"redundant qualifier", r + b + "    part def P specializes B {\n        attribute q : ScalarValues::Integer := 0;\n    }\n", "p.B::r.s"},
+		{"diamond", r + b + "    part def C {\n        part r : R;\n    }\n    part def P specializes B, C {\n    }\n", "p.C::r.s"},
+		{"shadowed", r + b + "    part def P specializes B {\n        part r : R;\n    }\n", "p.B::r.s"},
+		{"redefined under the same name", r + b + "    part def P specializes B {\n        part r redefines B::r;\n    }\n", "p.B::r.s"},
+		{"redefined under a new name", r + b + "    part def R2 specializes R {\n        attribute t : ScalarValues::Integer := 0;\n    }\n" +
+			"    part def P specializes B {\n        part r2 : R2 redefines r;\n    }\n", "p.B::r.s"},
+	}
+	for _, m := range models {
+		t.Run(m.name, func(t *testing.T) {
+			src := "package T {\n" + m.defs + "    action a {\n        part p : P;\n        assign " + m.target + " := 1;\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				var unsupported *export.UnsupportedError
+				if !errors.As(err, &unsupported) {
+					t.Fatalf("back to notation: got %v, want the notation or an UnsupportedError", err)
+				}
+				return
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("the rebuilt notation to turtle: %v\n%s", err, back)
+			}
+			if want, got := chainingFeatures(turtle), chainingFeatures(again); got != want {
+				t.Fatalf("the rebuilt target chains other features\n--- want ---\n%s\n--- got ---\n%s\n--- notation ---\n%s", want, got, back)
+			}
+		})
+	}
+}
+
+// chainingFeatures are the sysml:chainingFeature statements of a Turtle document, in order.
+func chainingFeatures(turtle []byte) string {
+	var lines []string
+	for _, line := range strings.Split(string(turtle), "\n") {
+		if strings.Contains(line, "sysml:chainingFeature ") {
+			lines = append(lines, strings.TrimSpace(line))
+		}
+	}
+	return strings.Join(lines, "\n")
 }
