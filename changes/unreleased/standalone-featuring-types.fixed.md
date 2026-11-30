@@ -7,3 +7,6 @@
   the inline clause alone, as the pilot implementation judges them.
   The reflective reads agree: `GetElementProperties` and the api-json element form answer
   `featuringType` with the declared type too, which the pilot's export leaves out.
+  When only some documents are written, a `featuring` declaration naming a feature or a
+  type of an unwritten document no longer empties `featuringType` of the written features:
+  the type is written by its id, and a declaration in an unwritten document adds nothing.

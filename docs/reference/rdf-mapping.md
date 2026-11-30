@@ -2473,7 +2473,11 @@ and definition's owning, defining and nested/owned usage collections, the
 requirement, case, state, send/accept and flow properties their §8.4
 constraints derive — and lists the keys it completed on the element in
 `"sysx:completedProperties": [...]`; a property the graph states is written as
-stated and not listed. A membership's and an import's `visibility` the graph
+stated and not listed. A feature's `featuringType` reads the standalone
+`featuring` declarations of the written documents too: a featuring type a
+document that is not written declares is written by its id, after the feature's
+own `featured by` types, and a declaration in a document that is not written
+adds nothing, as a comment `about` the element in one adds none. A membership's and an import's `visibility` the graph
 leaves at the metamodel default is completed at it (`public`, 8.3.2.4.3;
 `private`, 8.3.2.4.2) and listed the same way. The inherited-member family
 (`inheritedMembership`, `feature`, `featureMembership`, `inheritedFeature`,

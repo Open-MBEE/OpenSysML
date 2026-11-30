@@ -326,6 +326,9 @@ func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string
 			reason = metamodel.Reason{Category: metamodel.ReasonNoRule, Detail: class + "::" + property.name}
 		}
 		w.completionOmitted(subject, metaclass, property.name, reason)
+		if property.class == "Feature" && property.name == "featuringType" {
+			return w.statedFeaturingTypes(subject, semanticElement)
+		}
 		return nil, false
 	}
 	spelled, ok := w.derivedJSONValue(value)
@@ -354,6 +357,33 @@ func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string
 		return nil, false
 	}
 	return values[0], true
+}
+
+// statedFeaturingTypes spells the featuring types the graph states for a feature whose derived
+// featuringType is unavailable: its own clauses, then the standalone TypeFeaturings of the graph.
+func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature metamodel.Element) (any, bool) {
+	featurings, ok := w.evaluation.structure.StandaloneTypeFeaturings(feature)
+	if !ok || len(featurings) == 0 {
+		return nil, false
+	}
+	predicate := apiJSONSysMLPredicate("featuringType")
+	var values []any
+	seen := make(map[rdf.Term]bool)
+	add := func(types []rdf.Term) {
+		for _, typ := range types {
+			if typ.IsIRI() && !seen[typ] {
+				seen[typ] = true
+				values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, typ)})
+			}
+		}
+	}
+	add(w.graph.ObjectsView(subject, predicate))
+	for _, featuring := range featurings {
+		if relationship, ok := w.evaluation.structure.subject(featuring); ok {
+			add(w.graph.ObjectsView(relationship, predicate))
+		}
+	}
+	return values, len(values) > 0
 }
 
 // completionOmitted reports a completed property the subject's element object

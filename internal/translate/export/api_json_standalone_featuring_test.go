@@ -141,3 +141,76 @@ func TestAPIJSONFeaturingTypeBesideAFeaturingOfAnUnwrittenFeature(t *testing.T) 
 		}
 	}
 }
+
+// A standalone `featuring` whose type another, unwritten document declares is written by the
+// type's id, as a `featured by` clause is; a feature whose only `featuring` declaration is in
+// an unwritten document has no featuringType, the declaration being no part of the graph.
+func TestAPIJSONFeaturingTypeAcrossAnUnwrittenDocument(t *testing.T) {
+	lib := source.New("lib.kerml", []byte(`package Lib { classifier T; feature g; }`))
+	app := source.New("app.kerml", []byte(`package App {
+	classifier U;
+	feature n;
+	featuring of n by Lib::T;
+	feature k featured by Lib::T;
+	feature mixed featured by U;
+	featuring mixed by Lib::T;
+	featuring Lib::g by U;
+}`))
+	for _, tc := range []struct {
+		name    string
+		written *source.SourceFile
+		want    map[string][]string
+		mapping map[string][]string
+	}{
+		{"the featuring type is not written", app, map[string][]string{
+			"App__n": {"Lib__T"}, "App__k": {"Lib__T"}, "App__mixed": {"App__U", "Lib__T"},
+		}, map[string][]string{"App__n": nil, "App__mixed": {"App__U"}}},
+		{"the featuring declaration is not written", lib, map[string][]string{"Lib__g": nil}, nil},
+	} {
+		graph, err := ModelElementGraphWith([]ModelDocument{
+			{File: lib, Root: parser.New(lib).ParseFile(), Referenced: tc.written != lib},
+			{File: app, Root: parser.New(app).ParseFile(), Referenced: tc.written != app},
+		}, IDQualifiedName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		document, err := WriteAPIJSON(graph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		elements := booleansElements(t, document)
+		ids := func(value any) []string {
+			var out []string
+			references, _ := value.([]any)
+			for _, reference := range references {
+				object, _ := reference.(map[string]any)
+				id, _ := object["@id"].(string)
+				out = append(out, id)
+			}
+			return out
+		}
+		for id, want := range tc.want {
+			element, ok := elements[id]
+			if !ok {
+				t.Fatalf("%s: %s is not an element of the form", tc.name, id)
+			}
+			if got := ids(element["featuringType"]); !slices.Equal(got, want) {
+				t.Errorf("%s: %s featuringType = %v, want %v", tc.name, id, got, want)
+			}
+		}
+		for id, want := range tc.mapping {
+			mapping, _ := elements[id][apiJSONMappingValuesKey].(map[string]any)
+			if got := ids(mapping["featuringType"]); !slices.Equal(got, want) {
+				t.Errorf("%s: the mapping value of %s featuringType is %v, want the written clauses %v", tc.name, id, got, want)
+			}
+		}
+		back, err := ReadAPIJSON(document)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if missing, added := tripleDiff(graph, back); len(missing)+len(added) > 0 {
+			t.Errorf("%s: the graph changed through the element form:\nmissing:\n%s\nadded:\n%s",
+				tc.name, strings.Join(missing, "\n"), strings.Join(added, "\n"))
+		}
+	}
+}
