@@ -1274,7 +1274,10 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 	fv := inst.FeatureValues[name]
 	err := ctx.storedBeforeStarting(func() error {
 		before := ctx.beforeWrite(fv)
-		_, err := inst.materializeIntrinsic(ctx, fv, name, open)
+		err := inst.holdMadeBefore(ctx, fv, name)
+		if err == nil && !fv.Materialized {
+			_, err = inst.materializeIntrinsic(ctx, fv, name, open)
+		}
 		ctx.afterWrite(fv, before)
 		return err
 	})
@@ -1282,6 +1285,23 @@ func (inst *Instance) materializeIntrinsicValue(ctx *Context, name string, open 
 		return nil, err
 	}
 	return fv, nil
+}
+
+// holdMadeBefore gives fv the object of the feature declared before it that the model leaves it no way to
+// differ from, classified by fv's type too; nothing where it makes its own.
+func (inst *Instance) holdMadeBefore(ctx *Context, fv *FeatureValue, name string) error {
+	first := ctx.madeAs(inst, name)
+	if first == "" {
+		return nil
+	}
+	made, err := inst.GetFeatureValue(ctx, first)
+	if err != nil {
+		return err
+	}
+	if err := ctx.classifyShared(fv.Feature, []Value{made.HeldValue()}); err != nil {
+		return err
+	}
+	return ctx.assignBindingValue(inst, fv, name, made.HeldValue())
 }
 
 // materializeIntrinsic evaluates fv from what the model states of its feature: a
@@ -2136,7 +2156,7 @@ func (ctx *Context) written(inst *Instance, name string) bool {
 }
 
 // valueOutside reports a value of fv that held, whose value other states, does not hold: values that must
-// differ violate held's multiplicity, and two objects that may be one are one the runtime does not build.
+// differ violate held's multiplicity, and two objects made apart that may be one are not merged.
 func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other string) error {
 	within := elementsOf(held.HeldValue())
 	for _, value := range elementsOf(fv.HeldValue()) {

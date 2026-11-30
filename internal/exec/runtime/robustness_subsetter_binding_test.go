@@ -14,7 +14,8 @@ import (
 // read order, twice: no stated value lies outside the subsetted feature, and one that would is reported on each read.
 func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 	// Rule: a feature stating a value (bound, default or initial) other than the one a feature it subsets holds is refused, on its reads and
-	// those of the features above and below it: as a multiplicity violation where the values must differ, as not supported where they are objects that may be one.
+	// those of the features above and below it, as a multiplicity violation, where the values must differ. Separately declared parts that may be
+	// one object are one, and only objects already made apart (a write) are not supported.
 	const (
 		ints   = "attribute w : ScalarValues::Integer; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = "
 		parts  = "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; "
@@ -26,17 +27,23 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		want                 error
 		within               map[string]string
 	}{
-		// Separately declared parts may be one object, which satisfies the model and the runtime does not build.
-		{name: "unify/two_subsetters", body: parts + "part u : Node :> w = z;", want: errOneValueNotBuilt,
-			wantText: "u and v " + oneObj + ", as w holds both"},
-		{name: "unify/own_binding", body: "part y : Node; part z : Node; part w : Node = z; part v : Node :> w = y;",
-			want: errOneValueNotBuilt, wantText: "v and w " + oneObj + ", as w holds both"},
-		{name: "unify/own_binding_of_an_optional", body: "part y : Node; part z : Node; part w : Node [0..1] = z; part v : Node :> w = y;", want: errOneValueNotBuilt, wantText: "v and w " + oneObj},
-		{name: "unify/own_binding_of_a_collection", body: "part y : Node; part z : Node; part w : Node [*] = z; part v : Node :> w = y;", want: errOneValueNotBuilt, wantText: "v and w " + oneObj},
-		{name: "unify/under_an_optional_subsetter", body: parts + "part m : Node [0..1] :> w; part u : Node :> m = z;",
-			want: errOneValueNotBuilt, wantText: "u and v " + oneObj + ", as w holds both"},
-		{name: "unify/under_a_bound_subsetter", body: parts + "part u : Node :> v = z;", want: errOneValueNotBuilt,
-			wantText: "u and v " + oneObj + ", as v holds both"},
+		// Separately declared parts the model gives no way to differ are one object: the first declared makes it.
+		{name: "one/two_subsetters", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> w = z;"},
+		{name: "one/subsetters_bound_to_each", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;"},
+		{name: "one/declared_after", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: "part w : Node; part v : Node :> w = y; part u : Node :> w = z; part y : Node; part z : A;"},
+		{name: "one/own_binding", within: map[string]string{"v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node = z; part v : Node :> w = y;"},
+		{name: "one/own_binding_of_an_optional", within: map[string]string{"v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node [0..1] = z; part v : Node :> w = y;"},
+		{name: "one/own_binding_of_a_collection", within: map[string]string{"v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node [*] = z; part v : Node :> w = y;"},
+		{name: "one/under_an_optional_subsetter", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part m : Node [0..1] :> w; part u : Node :> m = z;"},
+		{name: "one/under_a_bound_subsetter", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> v = z;"},
 		// Values that must differ leave no value for the feature holding one: an error of the model.
 		{name: "distinct/integers", body: ints + "4;", want: ErrMultiplicityViolation,
 			wantText: "u states a value other than the one v gives w, which holds at most one"},
@@ -71,8 +78,8 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: "attribute w : ScalarValues::Integer [*]; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = 4;"},
 		{name: "control/action_stating_no_multiplicity", within: map[string]string{"v": "w", "u": "w"},
 			body: "action y : Act; action z : Act; action w : Act; action v : Act :> w = y; action u : Act :> w = z;"},
-		{name: "unify/default_value_of_the_subsetted", body: "part y : Node; part z : Node; part w : Node default z; part v : Node :> w = y;",
-			want: errOneValueNotBuilt, wantText: "v and w " + oneObj + ", as w holds both"},
+		{name: "one/default_value_of_the_subsetted", within: map[string]string{"v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node default z; part v : Node :> w = y;"},
 		{name: "distinct/default_value_of_the_subsetted", body: "attribute w : ScalarValues::Integer default 5; attribute v : ScalarValues::Integer :> w = 7;",
 			want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold"},
 		{name: "distinct/default_value_of_an_optional", body: "attribute w : ScalarValues::Integer [0..1] default 7; attribute v : ScalarValues::Integer :> w = 9;",
@@ -101,11 +108,11 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		{name: "control/default_value_of_the_same_object", body: "part y : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default y;",
 			within: map[string]string{"v": "w", "u": "w"}},
 		{name: "control/equal_default_integer", body: ints[:len(ints)-2] + "default 3;", within: map[string]string{"v": "w", "u": "w"}},
-		// A default or initial value stays in the subsetted feature too: one other than its value is not supported.
-		{name: "unify/default_value", body: parts + "part u : Node :> w default z;", want: errOneValueNotBuilt,
-			wantText: "u and v " + oneObj + ", as w holds both"},
-		{name: "unify/initial_value", body: parts + "part u : Node :> w := z;", want: errOneValueNotBuilt,
-			wantText: "u and v " + oneObj + ", as w holds both"},
+		// A default or initial value stays in the subsetted feature too, as the one object.
+		{name: "one/default_value", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> w default z;"},
+		{name: "one/initial_value", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> w := z;"},
 		{name: "distinct/default_integer", body: ints[:len(ints)-2] + "default 4;", want: ErrMultiplicityViolation,
 			wantText: "other than the one v gives w"},
 		{name: "distinct/initial_integer", body: ints[:len(ints)-2] + ":= 4;", want: ErrMultiplicityViolation,
@@ -114,13 +121,17 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			within: map[string]string{"v": "w", "u": "w"}},
 		{name: "control/default_value_redefined", decls: "part def Base { part y : Node; part z : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default z; }",
 			body: "part :>> u = y;", specializes: "Base", within: map[string]string{"v": "w", "u": "w"}},
-		{name: "unify/two_default_values", body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w default z;", want: errOneValueNotBuilt, wantText: "u and v " + oneObj},
-		{name: "unify/default_value_before_a_binding", body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w = z;", want: errOneValueNotBuilt, wantText: "u and v " + oneObj},
-		{name: "unify/initial_value_of_the_subsetted", body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;", want: errOneValueNotBuilt, wantText: "v and w " + oneObj},
-		// A feature stating no value under a refused one is refused with it: its value is one of that feature's.
-		{name: "unify/below_the_refused", body: parts + "part u : Node :> w = z; part t : Node :> u;", want: errOneValueNotBuilt,
-			wantText: "u and v " + oneObj + ", as w holds both"},
-		{name: "unify/below_an_optional_below_the_refused", body: parts + "part u : Node :> w = z; part m : Node [0..1] :> u; part t : Node :> m;", want: errOneValueNotBuilt, wantText: "u and v " + oneObj + ", as w holds both"},
+		{name: "one/two_default_values", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w default z;"},
+		{name: "one/default_value_before_a_binding", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w = z;"},
+		{name: "one/initial_value_of_the_subsetted", within: map[string]string{"v": "w", "y": "w", "z": "w"},
+			body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;"},
+		// A feature stating no value below holds the one object too; one under a refused feature is refused with it.
+		{name: "one/below_the_refused", within: map[string]string{"t": "w", "u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> w = z; part t : Node :> u;"},
+		{name: "one/below_an_optional_below_the_refused", within: map[string]string{"t": "w", "u": "w", "v": "w", "y": "w", "z": "w"},
+			body: parts + "part u : Node :> w = z; part m : Node [0..1] :> u; part t : Node :> m;"},
 		{name: "distinct/below_the_refused", body: ints + "4; attribute t : ScalarValues::Integer :> u;", want: ErrMultiplicityViolation,
 			wantText: "other than the one v gives w"},
 		// A stated value reaches every feature required below it, through each feature between.

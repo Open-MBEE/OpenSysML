@@ -1072,6 +1072,11 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 	return attempt
 }
 
+// wholeFeatureEnd reports a binding end that is a feature of the binding's holder, whole and not a `default`.
+func wholeFeatureEnd(end lower.BindingEnd) bool {
+	return end.Path != "" && !strings.Contains(end.Path, ".") && end.Index == nil && !end.Default && len(end.Via) == 0
+}
+
 // boundConnectorsOf is the named feature of inst with the connector usages of inst whole-feature
 // bindings make one feature with it, in the order the bindings name them; the name alone where none do.
 func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
@@ -1082,9 +1087,7 @@ func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
 	if !isConnector(name) {
 		return []string{name}
 	}
-	whole := func(end lower.BindingEnd) bool {
-		return end.Path != "" && end.Index == nil && !end.Default && len(end.Via) == 0 && isConnector(end.Path)
-	}
+	whole := func(end lower.BindingEnd) bool { return wholeFeatureEnd(end) && isConnector(end.Path) }
 	var pairs [][2]string
 	for typ := range inst.eachType {
 		for _, binding := range ctx.objectBindings(typ) {

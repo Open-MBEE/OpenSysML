@@ -51,8 +51,8 @@ var (
 
 	// ErrTypeMismatch is returned when an operation receives a value of unexpected type.
 	ErrTypeMismatch = errors.New("type mismatch")
-	// errOneValueNotBuilt is returned when features sharing one value need an object the runtime does not
-	// build: one of unrelated types that are not disjoint, or one that two separately declared features hold.
+	// errOneValueNotBuilt is returned when features sharing one value hold objects already made apart, as by
+	// a write: nothing in the model keeps them from being one, and the runtime merges no two objects.
 	errOneValueNotBuilt = errors.New("not supported")
 
 	// ErrDivisionByZero is returned when a division or remainder has a zero

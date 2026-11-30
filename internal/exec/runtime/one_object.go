@@ -1,0 +1,96 @@
+package runtime
+
+import (
+	"slices"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+)
+
+// statedSibling names the feature of inst that feat's value names alone (`part v = y;`), "" for any other value.
+func (ctx *Context) statedSibling(inst *Instance, feat *EffectiveFeature) string {
+	ref, ok := feat.DefaultValue.(*ast.FeatureReference)
+	if !ok || ref.Name == nil || len(ref.Name.Parts) != 1 {
+		return ""
+	}
+	name := ref.Name.Parts[0].Text
+	fv := inst.FeatureValues[name]
+	if name == feat.Name || fv == nil || fv.Feature == nil {
+		return ""
+	}
+	if sym, found := ctx.pathSymbol(feat.DeclScope(), []string{name}); !found || !ctx.denotes(inst, sym, name) {
+		return ""
+	}
+	return name
+}
+
+// makesAlone reports a feature of inst making one object by its declaration alone: it states no value,
+// subsets no feature of inst and holds no subsetter's value.
+func (ctx *Context) makesAlone(inst *Instance, feat *EffectiveFeature) bool {
+	one := feat.Multiplicity.AtMostOne() && fewestOf(feat.Multiplicity) == 1
+	return one && feat.DefaultValue == nil && ctx.makesOwnObjects(feat, ctx.CompositeTypeOf(feat)) &&
+		len(ctx.declaredSubsettedNamesOf(inst, feat.Symbol)) == 0 && len(ctx.holdingSubsetters(inst, feat.Name, map[string]bool{})) == 0
+}
+
+// madeAs names the feature of inst whose object the named one is, where the model leaves the two no way to
+// differ: features naming them as their values, or bound to them, hold one value under a feature held to one
+// (KerML 1.0 §7.3.2.5: only disjoint types share no instance). The first declared makes the object; "" for it.
+func (ctx *Context) madeAs(inst *Instance, name string) string {
+	fv := inst.FeatureValues[name]
+	if fv == nil || fv.Feature == nil || !ctx.makesAlone(inst, fv.Feature) {
+		return ""
+	}
+	feats := ctx.FeaturesOfObject(inst)
+	same := make(map[string]string, len(feats))
+	var find func(string) string
+	find = func(n string) string {
+		if p, ok := same[n]; ok && p != n {
+			same[n] = find(p)
+			return same[n]
+		}
+		return n
+	}
+	union := func(a, b string) { same[find(a)] = find(b) }
+	// Bindings alone leave two made objects a conflict; a feature held to one value is what makes them one.
+	var held []string
+	for _, of := range feats {
+		// A `default` naming one is the whole value only of a feature held to one: a collection holds more beside it.
+		one := ctx.holdsOneValue(inst, of.Name)
+		stated := ctx.statedSibling(inst, of.Feature)
+		if stated != "" && !one && of.Feature.defaultIsFallback() {
+			stated = ""
+		}
+		if stated != "" {
+			union(of.Name, stated)
+		}
+		if stated == "" && !one {
+			continue
+		}
+		for _, sub := range ctx.holdingSubsetters(inst, of.Name, map[string]bool{}) {
+			if fewestOf(sub.Multiplicity) > 0 || sub.statesValue() {
+				union(of.Name, sub.Name)
+				held = append(held, sub.Name)
+			}
+		}
+	}
+	for typ := range inst.eachType {
+		for _, binding := range ctx.objectBindings(typ) {
+			if wholeFeatureEnd(binding.Ends[0]) && wholeFeatureEnd(binding.Ends[1]) && !ctx.bindingStatesLinks(binding) {
+				union(binding.Ends[0].Path, binding.Ends[1].Path)
+			}
+		}
+	}
+	class := find(name)
+	if !slices.ContainsFunc(held, func(sub string) bool { return find(sub) == class }) {
+		return ""
+	}
+	for _, of := range feats {
+		if find(of.Name) != class || !ctx.makesAlone(inst, of.Feature) {
+			continue
+		}
+		if of.Name == name || ctx.disjointTypes(of.Feature.Type, fv.Feature.Type) {
+			return ""
+		}
+		return of.Name
+	}
+	return ""
+}
