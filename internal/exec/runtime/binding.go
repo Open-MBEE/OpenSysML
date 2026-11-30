@@ -351,8 +351,10 @@ func (ctx *Context) bindingStatesLinks(binding lower.Binding) bool {
 	if _, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
 		return true
 	}
+	one := semantics.Bound{Value: 1, Known: true}
 	for _, end := range binding.Ends {
-		if _, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok {
+		// An end stated as the one link each value has by default states nothing more.
+		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok && r != (semantics.Range{Lower: one, Upper: one}) {
 			return true
 		}
 	}

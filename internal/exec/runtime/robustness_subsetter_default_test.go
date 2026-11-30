@@ -69,3 +69,24 @@ func TestRuntimeRobustnessSubsetterRingOfAnotherObject(t *testing.T) {
 		}
 	}
 }
+
+// A binding whose ends each state the one link every value has by default equates the connectors it
+// binds, as with no multiplicity: their required subsetters hold one connector in every read order.
+func TestRuntimeRobustnessBindingEndsOfOneShareConnector(t *testing.T) {
+	const decls = "part a : Node; part b : Node; connection def L { end p : Node; end q : Node; } " +
+		"connection real : L [1] connect a to b; connection link : L [1] connect a to b; " +
+		"connection r : L :> real; connection l : L :> link; "
+	paths := []string{"r", "l", "real", "link"}
+	for _, binding := range []string{"binding bind [1] link = [1] real;", "bind link = real;"} {
+		for _, order := range readOrders(paths) {
+			t.Run(binding+"/"+strings.Join(order, ","), func(t *testing.T) {
+				held := readsOfBox(t, decls+binding, order, nil)
+				for _, path := range paths[1:] {
+					if held[path] != held["r"] {
+						t.Errorf("%s = %s, want the connector of r, %s", path, held[path], held["r"])
+					}
+				}
+			})
+		}
+	}
+}
