@@ -156,6 +156,9 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 	if options.Interchange {
 		options.InheritedMembers = true
 	}
+	if options.Interchange {
+		graph = withUnresolvedReferenceCarriers(graph)
+	}
 	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
 		return err

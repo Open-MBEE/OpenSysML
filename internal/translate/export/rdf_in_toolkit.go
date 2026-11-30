@@ -2015,7 +2015,7 @@ func unresolvedRefsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		owner := firstIRI(graph, subject, "representedElement", "annotatedElement", pOwner)
@@ -2121,7 +2121,7 @@ func unresolvedNames(graph *rdf.Graph, meta func(rdf.Term) string) (map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		unresolvedID[identity.UnresolvedElementID(body)] = canonicalName(body)

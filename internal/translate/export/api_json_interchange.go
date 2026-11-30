@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -212,4 +213,46 @@ func (w *apiJSONElementWriter) interchangeDerived(
 		return nil, false
 	}
 	return spelled, true
+}
+
+// unresolvedReferenceLanguage marks the TextualRepresentation whose body is the name a membership
+// states for a member the writer could not resolve.
+const unresolvedReferenceLanguage = "x-sysmlv2-unresolved-reference"
+
+// withUnresolvedReferenceCarriers is graph with every memberElement stated as a name alone written
+// as the schema allows: a reference to the id that name mints, and the name as the body of a
+// TextualRepresentation the membership owns. The reader takes the name back from that body.
+func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
+	named := func(triple rdf.Triple) bool {
+		return triple.Predicate.Value == rdf.SysML+pMemberElement && !triple.Object.IsIRI() && triple.Subject.IsIRI()
+	}
+	if !slices.ContainsFunc(graph.Triples(), named) {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	add := func(subject rdf.Term, property string, object rdf.Term) {
+		triples = append(triples, rdf.Triple{Subject: subject, Predicate: rdf.IRI(rdf.SysML + property), Object: object})
+	}
+	for _, triple := range graph.Triples() {
+		id, identified := rdf.SubjectID(triple.Subject)
+		if !named(triple) || !identified {
+			triples = append(triples, triple)
+			continue
+		}
+		membership, name := triple.Subject, triple.Object.Value
+		add(membership, pMemberElement, rdf.ReferenceIRI(membership, identity.UnresolvedElementID(name)))
+		text := rdf.ReferenceIRI(membership, identity.DerivedID(id, "unresolved-reference"))
+		owning := rdf.ReferenceIRI(membership, identity.DerivedID(id, "unresolved-reference-membership"))
+		triples = append(triples,
+			rdf.Triple{Subject: text, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + "TextualRepresentation")},
+			rdf.Triple{Subject: owning, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + mOwningMembership)})
+		add(text, "language", rdf.String(unresolvedReferenceLanguage))
+		add(text, "body", rdf.String(name))
+		add(text, "representedElement", membership)
+		add(text, pOwningRelationship, owning)
+		add(owning, pOwningRelatedElement, membership)
+		add(owning, pOwnedRelatedElement, text)
+		add(membership, "ownedRelationship", owning)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
 }
