@@ -22,7 +22,7 @@ type placement struct {
 
 // placeRendering classifies every node of r. A rendering no Layout or Route
 // positions places nothing, and every form draws all of it. A start or final
-// node nothing positions, or one with no name, takes its place by the placed nodes its edges reach.
+// node nothing positions takes its place beside the placed nodes its edges reach.
 func placeRendering(r *Rendering) *placement {
 	p := &placement{placed: map[string]bool{}, extent: map[string]bool{}, derived: map[string]bool{}, parents: map[string]*Node{}, pictures: len(r.Pictures)}
 	// A Route about a usage steers the edge its owner draws to the usage's

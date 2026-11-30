@@ -1045,8 +1045,7 @@ const dotEndGap = 20
 
 // derivedBox is the box of a start or final node its neighbours place: centred
 // over the nodes its edges go to and dotEndGap above the topmost, or under the
-// nodes its edges come from and dotEndGap below the lowest. A step with no name stands
-// between the two sides when both have a box; ok is false while no neighbour has one.
+// nodes its edges come from and dotEndGap below the lowest.
 func (w *dotWriter) derivedBox(node *Node, edges []Edge) (nodeBox, bool) {
 	width, height := w.labels.dotBox(node)
 	if !endKind(node.Kind) {
