@@ -268,9 +268,11 @@ func TestSuccessionWithAChainedEndIsUnanswered(t *testing.T) {
 		if len(successions) != 2 {
 			t.Fatalf("fixture %d: %d successions, want 2", f, len(successions))
 		}
-		for _, property := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
-			if got := reflectedFeatures(model, successions[0], property); got != "unanswered" {
-				t.Errorf("fixture %d `first a then obj.child;` %s = %q, want unanswered", f, property, got)
+		// Recorded, a chained end is the feature its chain reaches, as a `then obj.child;` is recorded.
+		want := [][]string{{"unanswered", "unanswered", "unanswered"}, {"a child", "a", "child"}}[f]
+		for i, property := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
+			if got := reflectedFeatures(model, successions[0], property); got != want[i] {
+				t.Errorf("fixture %d `first a then obj.child;` %s = %q, want %s", f, property, got, want[i])
 			}
 		}
 		// A chained source makes the member a succession usage whose end owns the chain Feature.

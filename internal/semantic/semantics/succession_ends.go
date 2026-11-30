@@ -119,7 +119,7 @@ func successionEndMultiplicity(sym *symbols.Symbol) *ast.Multiplicity {
 	return nil
 }
 
-// successionEndTarget is the reference a `then` succession's target end names, nil for its source end.
+// successionEndTarget is the reference a `then` or `first a then b` succession's target end names, nil for its source end.
 func successionEndTarget(end *symbols.Symbol) *ast.QualifiedName {
 	if i, ok := symbols.ImpliedSuccessionEndIndex(end); !ok || i != 1 {
 		return nil
@@ -130,6 +130,8 @@ func successionEndTarget(end *symbols.Symbol) *ast.QualifiedName {
 		return edge.Target
 	case *ast.TransitionMember:
 		return edge.Target
+	case *ast.InitialNode:
+		return edge.Successor
 	case *ast.ControlFlowEdge:
 		return edge.Target
 	}

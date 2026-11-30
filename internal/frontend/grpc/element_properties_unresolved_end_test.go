@@ -114,3 +114,75 @@ func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
 		t.Fatalf("compared %d connectors, want the twelve of the model", compared)
 	}
 }
+
+// A `first a then b.c` succession's target end references the chain Feature it owns, a resolved end:
+// it is answered as the export states it, not dropped as an end that resolves to nothing.
+func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package Probe {
+	part def Driver { action ready; }
+	action def Chained { part driver : Driver; action p; first p then driver.ready; }
+}
+`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	converted, err := srv.Convert(context.Background(), &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}, ToFormat: "api-json",
+	})
+	if err != nil || converted.Error != "" {
+		t.Fatalf("Convert: %v %s", err, converted.Error)
+	}
+	elements, _ := apiJSONElements(t, converted.Content)
+	exported := func(value any) []string {
+		var ids []string
+		switch value := value.(type) {
+		case map[string]any:
+			ids = append(ids, fmt.Sprint(value["@id"]))
+		case []any:
+			for _, item := range value {
+				ids = append(ids, fmt.Sprint(item.(map[string]any)["@id"]))
+			}
+		}
+		return ids
+	}
+	compared := 0
+	for _, el := range elements {
+		if fmt.Sprint(el["@type"]) != "SuccessionAsUsage" {
+			continue
+		}
+		id, _ := el["@id"].(string)
+		if related := exported(el["relatedFeature"]); len(related) != 2 {
+			t.Fatalf("the export relates %v, want the source and the chain feature", related)
+		}
+		resp, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
+			ModelHash: parsed.ModelHash, ElementId: id,
+			Properties: []string{"relatedFeature", "relatedElement", "sourceFeature", "targetFeature", "source", "target"},
+		})
+		if err != nil || resp.Error != "" {
+			t.Fatalf("GetElementProperties(%s): %v %s", id, err, resp.Error)
+		}
+		for _, property := range resp.Properties {
+			if property.Unsupported != "" {
+				t.Errorf("%s is unsupported: %s", property.Name, property.Unsupported)
+				continue
+			}
+			var answered []string
+			for _, value := range property.Values {
+				if related := value.GetElement(); related != nil {
+					answered = append(answered, related.Id)
+				}
+			}
+			if want := exported(el[property.Name]); fmt.Sprint(answered) != fmt.Sprint(want) {
+				t.Errorf("%s = %v, want %v as exported", property.Name, answered, want)
+			}
+		}
+		compared++
+	}
+	if compared != 1 {
+		t.Fatalf("compared %d successions, want the one of the model", compared)
+	}
+}
