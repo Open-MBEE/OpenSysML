@@ -8,8 +8,7 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 )
 
-// TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing: Feature::featuringType derives
-// from every TypeFeaturing of the feature (KerML 8.3.3.3.4 deriveFeatureFeaturingType), so a
+// Feature::featuringType derives from every TypeFeaturing of the feature (KerML 8.3.3.3.4), so a
 // standalone `featuring` declaration answers as `featured by` does, and as Model.FeaturingTypes.
 func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 	srv := mustNewService(t, 10)
@@ -96,9 +95,8 @@ func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 	}
 }
 
-// A standard-library element is read from its own library document's form, which holds none of
-// the model's TypeFeaturings: a `featuring` of the model naming a library feature completes the
-// feature's featuringType, as Model.FeaturingTypes reads it (KerML 8.3.3.3.4).
+// A library element is read from its library document's form, which holds no TypeFeaturing of the
+// model: the model's `featuring` of a library feature completes its featuringType (KerML 8.3.3.3.4).
 func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{

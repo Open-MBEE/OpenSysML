@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// A library element's metaobject is read in the session: its featuringType holds the type a
-// `featuring` declaration of the session gives the library feature (KerML 8.3.3.3.4), and its
-// metadata the session's `about` annotation, neither of which the library alone states.
+// A library element's metaobject is read in the session: featuringType holds the session's
+// `featuring` types (KerML 8.3.3.3.4) and metadata its `about` annotations, beside the library's.
 func TestEvalReflectsOnALibraryElementInTheSession(t *testing.T) {
 	s := NewSession()
 	if res := s.SubmitFiles([]SourceFile{{Name: "p.kerml", Text: `package P {

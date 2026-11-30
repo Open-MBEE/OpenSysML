@@ -9,9 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// The element form writes the derived Feature::featuringType, which reads every TypeFeaturing
-// of the feature (KerML 8.3.3.3.4 deriveFeatureFeaturingType): a standalone `featuring`
-// declaration counts as `featured by` does, and the written clauses stay a mapping value.
+// The element form writes the derived Feature::featuringType (KerML 8.3.3.3.4): a standalone
+// `featuring` declaration counts as `featured by` does, and the written clauses stay a mapping value.
 func TestAPIJSONFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 	file := source.New("t.kerml", []byte(`package P {
 	classifier T;
@@ -142,9 +141,8 @@ func TestAPIJSONFeaturingTypeBesideAFeaturingOfAnUnwrittenFeature(t *testing.T) 
 	}
 }
 
-// A standalone `featuring` whose type another, unwritten document declares is written by the
-// type's id, as a `featured by` clause is; a feature whose only `featuring` declaration is in
-// an unwritten document has no featuringType, the declaration being no part of the graph.
+// A standalone `featuring` naming a type of an unwritten document is written by the type's id; a
+// feature whose only `featuring` is in an unwritten document has no featuringType in the graph.
 func TestAPIJSONFeaturingTypeAcrossAnUnwrittenDocument(t *testing.T) {
 	lib := source.New("lib.kerml", []byte(`package Lib { classifier T; feature g; }`))
 	app := source.New("app.kerml", []byte(`package App {

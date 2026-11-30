@@ -81,9 +81,8 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 	return resp
 }
 
-// addModelFeaturingTypes completes a library feature's featuringType with the types the model's
-// own `featuring` declarations give it: the library document's form holds none of the model's
-// TypeFeaturings, and Feature::featuringType reads every one of the feature (KerML 8.3.3.3.4).
+// addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
+// `featuring` declarations give it (KerML 8.3.3.3.4), which the library document's form lacks.
 func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

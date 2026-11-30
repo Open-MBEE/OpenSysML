@@ -19,10 +19,8 @@ const (
 	sharedFeaturing = "\x00featuring"
 )
 
-// docGather is what a workspace-wide index is built from per writable document,
-// collected syntactically so it is cheap to keep current: the `about` metadata
-// usages it declares, the attribute usages its packages declare, the
-// candidates for measurement units, and its standalone `featuring` declarations.
+// docGather is what a workspace-wide index is built from per writable document, collected
+// syntactically: its `about` metadata usages, unit candidates and standalone `featuring`s.
 type docGather struct {
 	about     []*symbols.Symbol
 	units     []*symbols.Symbol

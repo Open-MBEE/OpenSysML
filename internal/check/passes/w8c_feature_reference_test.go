@@ -1071,10 +1071,8 @@ func TestW8CFeatureReferenceClassificationOperand(t *testing.T) {
 	}
 }
 
-// A standalone `featuring` declaration gives the feature its featuring type
-// (KerML 8.3.3.3.4 deriveFeatureFeaturingType), which the normative subsetting and
-// redefinition rules (8.3.3.3.10) judge. The accessibility of a reference and of a
-// connector end is the pilot's rule, and the pilot reads only the inline clause.
+// A standalone `featuring` gives a feature its featuring type (KerML 8.3.3.3.4) for subsetting and
+// redefinition (8.3.3.3.10); reference and connector-end accessibility read the inline clause only.
 func TestW8CStandaloneFeaturing(t *testing.T) {
 	forms := map[string]string{
 		"standalone":                  `feature g; feature h; featuring g by T; featuring h by T;`,
