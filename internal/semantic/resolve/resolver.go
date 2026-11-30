@@ -272,11 +272,12 @@ type Resolver struct {
 	constraintRefs []constraintRef
 	// aliasTargets memoizes the canonical target of each alias. A separate
 	// resolving set makes cycles fail without recursing indefinitely.
-	// aliasMisses are the aliases that missed while an import's target was
-	// read, kept until the imports being read change: see suspend and resume.
 	aliasTargets   map[*symbols.Symbol]resolution
 	resolvingAlias map[*symbols.Symbol]bool
-	aliasMisses    map[*symbols.Symbol]bool
+	// aliasMisses are the aliases that missed for now, cutMisses those waiting
+	// on a lookup, by its depth: see suspend, resume and leave.
+	aliasMisses map[*symbols.Symbol]aliasMiss
+	cutMisses   map[int][]*symbols.Symbol
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -321,7 +322,7 @@ type Resolver struct {
 var memoSizeExempt = map[string]bool{
 	"resolving": true, "featuring": true, "redefining": true, "importStack": true,
 	"resolvingImports": true, "importVisits": true, "viewFiltersInProgress": true,
-	"colliding": true, "naming": true, "resolvingAlias": true, "aliasMisses": true, "suggesting": true,
+	"colliding": true, "naming": true, "resolvingAlias": true, "aliasMisses": true, "cutMisses": true, "suggesting": true,
 	"probing": true, "valuesInProgress": true, "owners": true, "dependents": true,
 }
 
@@ -385,7 +386,8 @@ func New(idx *symbols.Index) *Resolver {
 		inheritedImports:  map[*symbols.Symbol]bool{},
 		aliasTargets:      map[*symbols.Symbol]resolution{},
 		resolvingAlias:    map[*symbols.Symbol]bool{},
-		aliasMisses:       map[*symbols.Symbol]bool{},
+		aliasMisses:       map[*symbols.Symbol]aliasMiss{},
+		cutMisses:         map[int][]*symbols.Symbol{},
 		reportedQualified: map[*ast.QualifiedName]bool{},
 		invocationNames:   map[*ast.QualifiedName]bool{},
 		invocationScopes:  map[*ast.QualifiedName]*symbols.Scope{},
@@ -656,9 +658,36 @@ func (r *Resolver) Enter() int {
 	return len(r.frames)
 }
 
+// aliasMiss is an alias that missed for now: until is the depth of the lookup
+// it waits on, if any, and named whether its own target reference resolved.
+type aliasMiss struct {
+	until int
+	named bool
+}
+
 // Leave ends the innermost lookup and reports whether its answer is settled: no
 // guard cut a query short for a lookup outside it, so it saw every member.
 func (r *Resolver) Leave() bool {
+	return r.leave(false)
+}
+
+// missAlias records that sym missed for now.
+func (r *Resolver) missAlias(sym *symbols.Symbol, miss aliasMiss) {
+	r.aliasMisses[sym] = miss
+	if miss.until > 0 {
+		r.cutMisses[miss.until] = append(r.cutMisses[miss.until], sym)
+	}
+}
+
+// forgetAliasMisses has every alias that missed for now read afresh.
+func (r *Resolver) forgetAliasMisses() {
+	clear(r.aliasMisses)
+	clear(r.cutMisses)
+}
+
+// leave is Leave for a lookup that found nothing when nothing is set, which
+// settles the aliases that missed waiting on it.
+func (r *Resolver) leave(nothing bool) bool {
 	if r == nil {
 		return true
 	}
@@ -667,6 +696,23 @@ func (r *Resolver) Leave() bool {
 	r.frames = r.frames[:depth-1]
 	if depth > 1 && cut < r.frames[depth-2] {
 		r.frames[depth-2] = cut
+	}
+	missed := r.cutMisses[depth]
+	delete(r.cutMisses, depth)
+	for _, sym := range missed {
+		miss := r.aliasMisses[sym]
+		switch {
+		case cut < depth:
+			r.missAlias(sym, aliasMiss{until: cut, named: miss.named})
+		case !nothing || !miss.named:
+			delete(r.aliasMisses, sym)
+		case len(r.resolvingImports) > 0:
+			r.aliasMisses[sym] = aliasMiss{named: true}
+		default:
+			delete(r.aliasMisses, sym)
+			journalNew(r, r.aliasTargets, sym, sym.Decl)
+			r.aliasTargets[sym] = resolution{}
+		}
 	}
 	return cut >= depth
 }
@@ -716,12 +762,31 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		r.CutShort(depth)
 		return nil, false
 	}
-	r.resolving[qn] = r.Enter()
-	// A feature that took its name from qn is never what qn names.
-	res := r.walkQualified(scope, qn, hide.hiding(qn))
-	delete(r.resolving, qn)
-	// An alias standing for itself until its target is known answers this read only.
-	if !r.Leave() || r.aliasPending(res.sym) {
+	read := func() (resolution, bool) {
+		r.resolving[qn] = r.Enter()
+		// A feature that took its name from qn is never what qn names.
+		res := r.walkQualified(scope, qn, hide.hiding(qn))
+		delete(r.resolving, qn)
+		// An alias standing for itself until its target is known answers this read only.
+		pending := r.aliasPending(res.sym)
+		return res, r.leave(!res.ok || r.aliasMissed(res.sym)) && !pending
+	}
+	res, settled := read()
+	// A reference through an alias waits for the alias's own target reference,
+	// read here only when no lookup that it may itself wait on is under way.
+	if alias := res.sym; r.aliasUnread(alias) {
+		switch {
+		case len(r.frames) > 0 || len(r.resolvingImports) > 0:
+			settled = false
+		case !r.resolvingAlias[alias]:
+			r.resolvingAlias[alias] = true
+			r.AliasTarget(alias)
+			delete(r.resolvingAlias, alias)
+			res, settled = read()
+			settled = settled && !r.aliasUnread(res.sym)
+		}
+	}
+	if !settled {
 		return r.found(res)
 	}
 	// A failure met during a semantic query is not memoized: the reference it
