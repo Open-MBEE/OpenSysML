@@ -363,21 +363,21 @@ func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string
 	return values[0], true
 }
 
-// statedFeaturingTypes spells the featuring types the graph states for a feature whose derived
-// featuringType is unavailable: its own clauses, then the standalone TypeFeaturings of the graph.
+// statedFeaturingTypes spells the featuring types of a feature whose derived featuringType is
+// unavailable: its own clauses, the graph's standalone TypeFeaturings, then the implied ones.
 func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature metamodel.Element) (any, bool) {
 	featurings, ok := w.evaluation.structure.StandaloneTypeFeaturings(feature)
-	if !ok || len(featurings) == 0 {
+	if !ok {
 		return nil, false
 	}
 	predicate := apiJSONSysMLPredicate("featuringType")
 	var values []any
-	seen := make(map[rdf.Term]bool)
+	seen := make(map[string]bool)
 	add := func(types []rdf.Term) {
 		for _, typ := range types {
-			if typ.IsIRI() && !seen[typ] {
-				seen[typ] = true
-				values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, typ)})
+			if id := rdf.ReferenceID(subject, typ); typ.IsIRI() && !seen[id] {
+				seen[id] = true
+				values = append(values, APIJSONReference{ID: id})
 			}
 		}
 	}
@@ -387,7 +387,20 @@ func (w *apiJSONElementWriter) statedFeaturingTypes(subject rdf.Term, feature me
 			add(w.graph.ObjectsView(relationship, predicate))
 		}
 	}
-	return values, len(values) > 0
+	// With no stated type there is nothing to complete: the property stays as the graph has it.
+	stated := len(values)
+	if stated == 0 {
+		return nil, false
+	}
+	implied, _ := w.evaluation.evaluator.ImpliedFeaturingTypes(feature)
+	for _, value := range implied {
+		if id, ok := w.derivedElementID(value.Element); ok && value.Kind == metamodel.ElementValue && !seen[id] {
+			seen[id] = true
+			values = append(values, APIJSONReference{ID: id})
+		}
+	}
+	// The feature's own clauses alone are what the graph states, written as they are.
+	return values, len(featurings) > 0 || len(values) > stated
 }
 
 // completionOmitted reports a completed property the subject's element object

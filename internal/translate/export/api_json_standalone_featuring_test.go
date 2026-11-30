@@ -212,3 +212,59 @@ func TestAPIJSONFeaturingTypeAcrossAnUnwrittenDocument(t *testing.T) {
 		}
 	}
 }
+
+// A nested feature featured by a type of an unwritten document, inline or by a standalone
+// `featuring`, keeps its owning type among its featuring types (KerML 8.3.3.3.4).
+func TestAPIJSONFeaturingTypeOfANestedFeatureAcrossAnUnwrittenDocument(t *testing.T) {
+	lib := source.New("lib.kerml", []byte(`package Lib { classifier T; }`))
+	app := source.New("app.kerml", []byte(`package App {
+	classifier C {
+		feature inline featured by Lib::T;
+		feature standalone;
+		feature both featured by Lib::T;
+		feature plain;
+	}
+	classifier U;
+	featuring C::standalone by Lib::T;
+	featuring C::both by U;
+	feature top featured by Lib::T;
+}`))
+	graph, err := ModelElementGraphWith([]ModelDocument{
+		{File: lib, Root: parser.New(lib).ParseFile(), Referenced: true},
+		{File: app, Root: parser.New(app).ParseFile()},
+	}, IDQualifiedName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := WriteAPIJSON(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for id, want := range map[string][]string{
+		"App__C__inline":     {"Lib__T", "App__C"},
+		"App__C__standalone": {"Lib__T", "App__C"},
+		"App__C__both":       {"Lib__T", "App__U", "App__C"},
+		"App__C__plain":      {"App__C"},
+		"App__top":           {"Lib__T"},
+	} {
+		var got []string
+		references, _ := elements[id]["featuringType"].([]any)
+		for _, reference := range references {
+			object, _ := reference.(map[string]any)
+			name, _ := object["@id"].(string)
+			got = append(got, name)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s featuringType = %v, want %v", id, got, want)
+		}
+	}
+	back, err := ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if missing, added := tripleDiff(graph, back); len(missing)+len(added) > 0 {
+		t.Errorf("the graph changed through the element form:\nmissing:\n%s\nadded:\n%s",
+			strings.Join(missing, "\n"), strings.Join(added, "\n"))
+	}
+}

@@ -6978,14 +6978,29 @@ func (e *Evaluator) structureFeaturingTypes(
 		}
 		values = append(values, types...)
 	}
+	implied, reason, ok := e.structureImpliedFeaturingTypes(element, seen, class, property)
+	if !ok {
+		return unsupported(reason)
+	}
+	return uniqueStructureValueSequence(append(values, implied...), e.options.Structure), true, true
+}
+
+// structureImpliedFeaturingTypes are the featuring types no TypeFeaturing of the feature states:
+// its owning type, then those of its first chaining feature (KerML 8.3.3.3.4).
+func (e *Evaluator) structureImpliedFeaturingTypes(
+	element Element,
+	seen map[ElementKey]bool,
+	class, property string,
+) ([]Value, Reason, bool) {
+	var values []Value
 	owningMembership, handled, ok := e.structureOwningFeatureMembership(element)
 	if !handled || !ok {
-		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::owningFeatureMembership"})
+		return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::owningFeatureMembership"}, false
 	}
 	if owningMembership.Kind == MembershipValue {
 		owningType, handled, ok := e.structureOwningType(element)
 		if !handled || !ok {
-			return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::owningType"})
+			return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::owningType"}, false
 		}
 		if owningType.Kind == ElementValue {
 			values = append(values, owningType)
@@ -6993,24 +7008,31 @@ func (e *Evaluator) structureFeaturingTypes(
 	}
 	chains, handled, ok := e.structureFeatureChaining(element)
 	if !handled || !ok {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"}, false
 	}
 	if len(chains.Values) > 0 {
 		if chains.Values[0].Kind != ElementValue {
-			return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::chainingFeature"})
+			return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::chainingFeature"}, false
 		}
 		features, handled, ok := e.structureFeaturingTypes(
 			chains.Values[0].Element, seen, class, property,
 		)
 		if !handled || !ok {
-			return unsupported(Reason{
-				Category:   ReasonDependsOnUnsupported,
-				Dependency: class + "::" + property,
-			})
+			return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: class + "::" + property}, false
 		}
 		values = append(values, features.Values...)
 	}
-	return uniqueStructureValueSequence(values, e.options.Structure), true, true
+	return values, Reason{}, true
+}
+
+// ImpliedFeaturingTypes returns the featuring types of a feature that none of its TypeFeaturings
+// states, for a reader that spells the stated ones itself; false when they cannot be derived.
+func (e *Evaluator) ImpliedFeaturingTypes(feature Element) ([]Value, bool) {
+	if e == nil || e.options.Structure == nil {
+		return nil, false
+	}
+	values, _, ok := e.structureImpliedFeaturingTypes(feature, map[ElementKey]bool{feature.Key(): true}, "Feature", "featuringType")
+	return values, ok
 }
 
 func (e *Evaluator) structureMemberName(element Element, memberProperty, nameProperty string) (Value, bool, bool) {
