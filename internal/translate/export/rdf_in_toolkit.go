@@ -1469,6 +1469,7 @@ type defaultDropper struct {
 	featured           map[string]map[string]bool
 	chainIndex         map[string][]rdf.Term
 	featureOwner       map[string]rdf.Term
+	featureOwningType  map[string]rdf.Term
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1486,6 +1487,7 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 	}
 	unresolvedRef := unresolvedRefsIn(graph, meta)
 	backed, featured := backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects()))
+	featureOwner, featureOwningType := featureOwnersIn(graph, meta)
 	return &defaultDropper{
 		graph:              graph,
 		meta:               meta,
@@ -1495,7 +1497,8 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		backed:             backed,
 		featured:           featured,
 		chainIndex:         chainIndex,
-		featureOwner:       featureOwnersIn(graph, meta),
+		featureOwner:       featureOwner,
+		featureOwningType:  featureOwningType,
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1681,21 +1684,13 @@ func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 		return true
 	}
 	// A connector has its ends' shared type only by default: no type owns it, no clause features it.
-	if len(d.featured[subject.Value]) != 0 || d.hasOwningType(subject) {
+	if len(d.featured[subject.Value]) != 0 || len(d.owningTypesOf(subject)) != 0 {
 		return false
 	}
 	related := graph.Objects(subject, rdf.SysML+pRelatedFeature)
 	return len(related) > 0 && !slices.ContainsFunc(related, func(feature rdf.Term) bool {
 		return !d.ownedBy(feature, object) && !featuredBy(feature)
 	})
-}
-
-// hasOwningType reports a feature a type owns: it states an owning type, or its owner is a type.
-func (d *defaultDropper) hasOwningType(feature rdf.Term) bool {
-	return d.graph.HasProperty(feature, rdf.SysML+pOwningType) ||
-		slices.ContainsFunc(d.ownersOf(feature), func(owner rdf.Term) bool {
-			return ontology.IsAncestorOrSelf(d.meta(owner), "Type")
-		})
 }
 
 // ownersOf is what owns a feature: its stated owner and the owner of its owning membership.
@@ -1707,27 +1702,42 @@ func (d *defaultDropper) ownersOf(feature rdf.Term) []rdf.Term {
 	return owners
 }
 
-// ownedBy reports whether a type is a feature's owner or its stated owning type.
+// owningTypesOf is the type that owns a feature through a FeatureMembership: the owning type
+// it states, and the owner of its membership where that is a FeatureMembership.
+func (d *defaultDropper) owningTypesOf(feature rdf.Term) []rdf.Term {
+	types := d.graph.Objects(feature, rdf.SysML+pOwningType)
+	if owner, ok := d.featureOwningType[feature.Value]; ok {
+		types = append(types, owner)
+	}
+	return types
+}
+
+// ownedBy reports whether a type is a feature's owning type; a `member` feature has none.
 func (d *defaultDropper) ownedBy(feature, t rdf.Term) bool {
-	return slices.Contains(d.ownersOf(feature), t) || slices.Contains(d.graph.Objects(feature, rdf.SysML+pOwningType), t)
+	return slices.Contains(d.owningTypesOf(feature), t)
 }
 
 // featureOwnersIn is member -> owner for every owning membership, read from the ends a sparse
-// graph states as indexMemberships reads them.
-func featureOwnersIn(graph *rdf.Graph, meta func(rdf.Term) string) map[string]rdf.Term {
-	owners := map[string]rdf.Term{}
+// graph states as indexMemberships reads them, and the same for the FeatureMemberships alone.
+func featureOwnersIn(graph *rdf.Graph, meta func(rdf.Term) string) (owners, owningTypes map[string]rdf.Term) {
+	owners, owningTypes = map[string]rdf.Term{}, map[string]rdf.Term{}
 	for _, subject := range graph.Subjects() {
-		if !owningMembershipLike(meta(subject)) {
+		m := meta(subject)
+		if !owningMembershipLike(m) {
 			continue
 		}
 		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
 		member := firstIRI(graph, subject, pMemberElement, pOwnedMemberElement, pOwnedMemberFeature,
 			pOwnedVariantUsage, pOwnedResultExpression, pOwnedMemberParameter, pOwnedRelatedElement)
-		if owner.Value != "" && member.Value != "" {
-			owners[member.Value] = owner
+		if owner.Value == "" || member.Value == "" {
+			continue
+		}
+		owners[member.Value] = owner
+		if ontology.IsAncestorOrSelf(m, "FeatureMembership") {
+			owningTypes[member.Value] = owner
 		}
 	}
-	return owners
+	return owners, owningTypes
 }
 
 // statedFeaturingTypes is a featuringType list less the derived members its typed triples are

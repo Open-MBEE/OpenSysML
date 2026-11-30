@@ -236,3 +236,34 @@ func TestExternalConnectorFeaturingTypeIsStatedBesideAnOwningTypeOrADeclaration(
 		t.Errorf("d featuringType = %v, want b its TypeFeaturing declares and a the list states", got)
 	}
 }
+
+// A `member` feature has no owning type (KerML 8.3.3.3.4): a member connector keeps its
+// endpoint default, and the classifier a member feature states is not derived for it.
+func TestExternalMemberFeatureHasNoOwningTypeToDeriveAFeaturingTypeFrom(t *testing.T) {
+	const doc = `[
+		{"@type":"Package","@id":"k","declaredName":"K","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_a"},{"@id":"m_b"}]},
+		{"@type":"OwningMembership","@id":"m_a","isImpliedIncluded":false,"memberElement":{"@id":"a"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_b","isImpliedIncluded":false,"memberElement":{"@id":"b"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"Classifier","@id":"a","declaredName":"A","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_x"},{"@id":"m_y"}]},
+		{"@type":"Classifier","@id":"b","declaredName":"B","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_c"},{"@id":"m_f"}]},
+		{"@type":"FeatureMembership","@id":"m_x","isImpliedIncluded":false,"memberElement":{"@id":"x"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"FeatureMembership","@id":"m_y","isImpliedIncluded":false,"memberElement":{"@id":"y"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"OwningMembership","@id":"m_c","isImpliedIncluded":false,"memberElement":{"@id":"c"},"membershipOwningNamespace":{"@id":"b"}},
+		{"@type":"OwningMembership","@id":"m_f","isImpliedIncluded":false,"memberElement":{"@id":"f"},"membershipOwningNamespace":{"@id":"b"}},
+		{"@type":"Feature","@id":"x","declaredName":"x","isImpliedIncluded":false},
+		{"@type":"Feature","@id":"y","declaredName":"y","isImpliedIncluded":false},
+		{"@type":"Feature","@id":"f","declaredName":"f","isImpliedIncluded":false,"featuringType":[{"@id":"b"}]},
+		{"@type":"Connector","@id":"c","declaredName":"c","isImpliedIncluded":false,
+		 "featuringType":[{"@id":"a"}],"relatedFeature":[{"@id":"x"},{"@id":"y"}]}
+	]`
+	normative := deriveToolkitGraph(t, []byte(doc))
+	if got := objects(normative, elmt("c").Value, "featuringType"); len(got) != 0 {
+		t.Errorf("c featuringType = %v, want none: a is the default its ends share", got)
+	}
+	if got := objects(normative, elmt("f").Value, "featuringType"); len(got) != 1 || got[0] != elmt("b") {
+		t.Errorf("f featuringType = %v, want b: no FeatureMembership makes b its owning type", got)
+	}
+}
