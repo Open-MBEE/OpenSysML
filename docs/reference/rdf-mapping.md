@@ -2478,10 +2478,11 @@ stated and not listed. A feature's `featuringType` reads the standalone
 document that is not written declares is written by its id, after the feature's
 own `featured by` types, and a declaration in a document that is not written
 adds nothing, as a comment `about` the element in one adds none. A
-standard-library element is answered from its library document's form on every
-read (`GetElementProperties` included), so a `featuring` the model declares for
-a library feature is enforced by the checker and not reported on reads; no KerML
-clause backs that omission (8.3.3.3.4 would include the type). A membership's and an import's `visibility` the graph
+standard-library element is not written with a model, so the model's
+`featuring` of a library feature is written as its TypeFeaturing alone;
+`GetElementProperties` answers the library feature from its library document's
+form and adds the types the model's `featuring` declarations give it
+(KerML 8.3.3.3.4). A membership's and an import's `visibility` the graph
 leaves at the metamodel default is completed at it (`public`, 8.3.2.4.3;
 `private`, 8.3.2.4.2) and listed the same way. The inherited-member family
 (`inheritedMembership`, `feature`, `featureMembership`, `inheritedFeature`,

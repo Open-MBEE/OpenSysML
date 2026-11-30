@@ -3,6 +3,7 @@ package grpc
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -63,7 +64,37 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 	if ok && sym.Named() {
 		id = reader.model.Index.GetFQN(sym)
 	}
-	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+	resp := libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+	if ok {
+		reader.addModelFeaturingTypes(sym, resp)
+	}
+	return resp
+}
+
+// addModelFeaturingTypes completes a library feature's featuringType with the types the model's
+// own `featuring` declarations give it: the library document's form holds none of the model's
+// TypeFeaturings, and Feature::featuringType reads every one of the feature (KerML 8.3.3.3.4).
+func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	types := r.semantics.StandaloneFeaturingTypes(sym)
+	if len(types) == 0 {
+		return
+	}
+	for _, property := range resp.Properties {
+		if property.Name != "featuringType" || property.DefiningClass != "Feature" || property.Unsupported != "" {
+			continue
+		}
+		for _, typ := range types {
+			ref := r.ref(typ, r.structure.ElementFor(typ))
+			if !slices.ContainsFunc(property.Values, func(value *pb.ElementPropertyValue) bool {
+				element := value.GetElement()
+				return element != nil && (element.Id == ref.Id || ref.QualifiedName != "" && element.QualifiedName == ref.QualifiedName)
+			}) {
+				property.Values = append(property.Values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: ref}})
+			}
+		}
+	}
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without

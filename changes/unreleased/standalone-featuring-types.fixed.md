@@ -10,3 +10,5 @@
   When only some documents are written, a `featuring` declaration naming a feature or a
   type of an unwritten document no longer empties `featuringType` of the written features:
   the type is written by its id, and a declaration in an unwritten document adds nothing.
+  `GetElementProperties` reports the featuring types a model's `featuring` declarations
+  give a standard-library feature.

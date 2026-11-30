@@ -96,33 +96,81 @@ func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 	}
 }
 
-// A standard-library element is read from its own library document's form, which no document
-// of the model is part of: a `featuring` of the model naming a library feature is one of the
-// feature's featuring types in the model (Model.FeaturingTypes) and none in that form.
-func TestElementPropertiesLibraryFeatureIsReadWithoutTheModelsFeaturing(t *testing.T) {
+// A standard-library element is read from its own library document's form, which holds none of
+// the model's TypeFeaturings: a `featuring` of the model naming a library feature completes the
+// feature's featuringType, as Model.FeaturingTypes reads it (KerML 8.3.3.3.4).
+func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Language: "kerml",
 		Source: &pb.ParseFileRequest_Content{Content: `package P {
 		classifier T;
+		classifier U;
 		featuring Base::things by T;
+		featuring tf of Base::things by U;
+		featuring Base::things by T;
+		featuring Links::links by Base::Anything;
+		featuring Links::BinaryLink::source by U;
 	}`},
 	})
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
 	}
-	r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
-	if got := elementNames(r.property("Base::things", "featuringType").Values); len(got) != 0 {
-		t.Errorf("Base::things featuringType = %v, want the library document's none", got)
+	r := &elementReaderProbe{t: t, srv: srv, hash: parsed.ModelHash}
+	for name, want := range map[string][]string{
+		"Base::things":     {"P::T", "P::U"},
+		"Links::links":     {"Base::Anything"},
+		"Base::dataValues": nil,
+		"Objects::objects": nil,
+		// The library document's own featuring types come first.
+		"Links::BinaryLink::source": append(r.libraryFeaturingTypes("Links::BinaryLink::source"), "P::U"),
+	} {
+		if got := elementNames(r.property(name, "featuringType").Values); !slices.Equal(got, want) {
+			t.Errorf("%s featuringType = %v, want %v", name, got, want)
+		}
+		// The model declares what the read adds: an owned feature's owning type is the form's.
+		if got := r.modelFeaturingTypes(name); !slices.Equal(got, want) && name != "Links::BinaryLink::source" {
+			t.Errorf("Model.FeaturingTypes(%s) = %v, want %v", name, got, want)
+		}
 	}
-	cached, ok := r.srv.cache.Get(r.hash)
+	// Every property read at once answers the same value.
+	all, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{ModelHash: parsed.ModelHash, ElementId: "Base::things"})
+	if err != nil || all.Error != "" {
+		t.Fatalf("GetElementProperties(Base::things): %v %s", err, all.GetError())
+	}
+	for _, property := range all.Properties {
+		if property.Name == "featuringType" {
+			if got := elementNames(property.Values); !slices.Equal(got, []string{"P::T", "P::U"}) {
+				t.Errorf("Base::things featuringType among every property = %v, want [P::T P::U]", got)
+			}
+		}
+	}
+}
+
+// elementReaderProbe reads one model's elements over the service and over its semantic model.
+type elementReaderProbe struct {
+	t    *testing.T
+	srv  *Service
+	hash string
+}
+
+func (p *elementReaderProbe) property(element, name string) *pb.ElementProperty {
+	p.t.Helper()
+	r := &elementPropertiesReader{t: p.t, srv: p.srv, hash: p.hash}
+	return r.property(element, name)
+}
+
+// modelFeaturingTypes names Model.FeaturingTypes of an element.
+func (p *elementReaderProbe) modelFeaturingTypes(element string) []string {
+	p.t.Helper()
+	cached, ok := p.srv.cache.Get(p.hash)
 	if !ok {
-		t.Fatal("the parsed model is not cached")
+		p.t.Fatal("the parsed model is not cached")
 	}
 	reader := cached.elementReader()
-	sym, ok := reader.lookup("Base::things")
+	sym, ok := reader.lookup(element)
 	if !ok {
-		t.Fatal("Base::things is not an element of the model")
+		p.t.Fatalf("%s is not an element of the model", element)
 	}
 	reader.mu.Lock()
 	defer reader.mu.Unlock()
@@ -130,7 +178,19 @@ func TestElementPropertiesLibraryFeatureIsReadWithoutTheModelsFeaturing(t *testi
 	for _, featuring := range reader.semantics.FeaturingTypes(sym) {
 		names = append(names, reader.semantics.QualifiedNameOf(featuring))
 	}
-	if !slices.Equal(names, []string{"P::T"}) {
-		t.Errorf("Model.FeaturingTypes(Base::things) = %v, want [P::T]", names)
+	return names
+}
+
+// libraryFeaturingTypes names the featuring types a library feature has in a model declaring none for it.
+func (p *elementReaderProbe) libraryFeaturingTypes(element string) []string {
+	p.t.Helper()
+	parsed, err := p.srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Language: "kerml",
+		Source:   &pb.ParseFileRequest_Content{Content: `package Q { classifier T; }`},
+	})
+	if err != nil {
+		p.t.Fatalf("ParseFile: %v", err)
 	}
+	r := &elementPropertiesReader{t: p.t, srv: p.srv, hash: parsed.ModelHash}
+	return elementNames(r.property(element, "featuringType").Values)
 }
