@@ -158,9 +158,8 @@ func checkConnectorFeatures(t *testing.T, pkg, prelude string, cases []connector
 	}
 }
 
-// A connector with one end that resolves relates that end's feature alone, so it is the sourceFeature whichever end was
-// written first and no targetFeature is left (KerML 8.3.4.5.3 deriveConnectorSourceFeature, deriveConnectorTargetFeature),
-// for every connector kind, named or not.
+// A connector with one resolved end has that end's feature as sourceFeature, whichever end was written first, and no
+// targetFeature (KerML 8.3.4.5.3), for every connector kind, named or not.
 func TestLoneResolvedEndIsTheSourceFeature(t *testing.T) {
 	const prelude = `	port def Pt;
 	action def Acquire { out image : Real; }

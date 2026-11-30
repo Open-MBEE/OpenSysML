@@ -1635,12 +1635,8 @@ func (d *decoder) successionEndText(el *element, index int) (string, error) {
 	return d.referenceName(term, el)
 }
 
-// initialEndsAgree refuses a `first a then b` whose sysml:sourceFeature and
-// sysml:targetFeature are not the features its connector ends reference, the
-// first and the rest (KerML 8.3.4.5.3), or whose end declares a name, or
-// bounds on its source end: the notation states each end once, as the bare
-// feature it names, so writing it would drop the rest.
-// The target end's bounds it returns — `first a then [m] b` writes them.
+// initialEndsAgree refuses a `first a then b` whose stated source and target are not the first and the rest of its
+// ends' features (KerML 8.3.4.5.3) or whose end has a name or source bounds; it returns the target end's bounds.
 func (d *decoder) initialEndsAgree(el *element) (string, error) {
 	ends, err := d.standardEndFeatures(el)
 	if err != nil || len(ends) == 0 {
