@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -56,6 +57,30 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 		}
 		if got := heardBy(t, ctx, system, "m"); got != 1 {
 			t.Fatalf("system.m.heard = %d, want 1: the send did not arrive", got)
+		}
+	})
+
+	t.Run("a_receiving_end_that_is_a_collection_delivers_to_every_member", func(t *testing.T) {
+		src := strings.Replace(namespaceConnectionHead, "part system {", "part systems [2] {", 1) + `
+		interface link connect operator.outp to systems.inp;
+	}`
+		file := parseAndBuild(t, src)
+		idx, _, ctx := buildRuntime(t, "<test>", file)
+		if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		ids := ctx.occurrences[oneSymbol(t, idx, "test::systems")]
+		if len(ids) != 2 {
+			t.Fatalf("occurrences[systems] = %v, want the two receivers the connection reaches", ids)
+		}
+		for i, id := range ids {
+			system, ok := ctx.Instance(id)
+			if !ok {
+				t.Fatalf("systems object #%d not found", id)
+			}
+			if got := heardBy(t, ctx, system, "m"); got != 1 {
+				t.Errorf("systems#%d.m.heard = %d, want 1: the send did not arrive", i+1, got)
+			}
 		}
 	})
 

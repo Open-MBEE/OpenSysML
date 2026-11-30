@@ -183,6 +183,9 @@ func (ctx *Context) ownerDeliveries(
 					continue
 				}
 				addrs, err := ctx.featureAddresses(conn.Scope, owner, strings.Split(end, "."))
+				if err == nil && owner == nil && len(addrs) == 0 {
+					addrs, err = ctx.namespaceCollectionAddresses(conn.Scope, strings.Split(end, "."))
+				}
 				if err != nil {
 					return err
 				}
@@ -261,6 +264,23 @@ func (ctx *Context) namespaceConnections(scope *symbols.Scope) []lower.Connectio
 	}
 	ctx.model.namespaceConns[scope] = conns
 	return conns
+}
+
+// namespaceCollectionAddresses resolves a connection end led by a usage a package declares of
+// several objects to one address per object, as an end led by a part's collection resolves.
+func (ctx *Context) namespaceCollectionAddresses(scope *symbols.Scope, segments []string) ([]messageAddress, error) {
+	for n := 1; n < len(segments); n++ {
+		sym, ok := ctx.pathSymbol(scope, segments[:n])
+		if !ok || !ctx.namesObjects(sym) {
+			continue
+		}
+		owners, err := ctx.denotedObjects(sym)
+		if err != nil {
+			return nil, err
+		}
+		return ctx.addressesFrom(owners, segments[n:])
+	}
+	return nil, nil
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
