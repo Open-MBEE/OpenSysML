@@ -49,6 +49,7 @@ re-recorded. No baseline was edited by hand here.
 Both recorders were run on this tree with a Java 21 JDK and the pinned pilot
 tools (`2026-09.1`): `go run -C tools ./cmd/pilot-diff -update` and
 `go run -C tools ./cmd/pilot-apijson-diff -update`.
+The figures below are that recording, not the current baseline.
 
 - `docs/project/pilot-differential-baseline.json`: `tests/testdata` now records
   43 files and the totals read 940 files, 543 fully agreeing. Each new
