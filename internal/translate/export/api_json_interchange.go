@@ -119,6 +119,10 @@ func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 		value := interchangeEmpty(property)
 		if implied, stated := apiJSONStatedBoolean(property, element); stated {
 			value = implied
+		} else if property.Name == "isReference" {
+			// SysML 8.3.6.4 deriveUsageIsReference: a usage is referential exactly when not composite.
+			composite, _ := apiJSONMemberValue(element, "isComposite").(bool)
+			value = !composite
 		} else if property.Range == rdf.XSD+"boolean" {
 			// A derived or graph-stated flag (isConjugated, isComposite) has no stated default.
 			value = property.HasDefault && property.Default == "true"
