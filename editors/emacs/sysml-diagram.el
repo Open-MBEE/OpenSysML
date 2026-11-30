@@ -524,7 +524,7 @@ sections and the notices are prose and stay plain."
           (seq-doseq (notice notices)
             (insert "  - " notice "\n"))))))
     (when sysml-diagram--error
-      (add-face-text-property (point-min) (point-max) 'sysml-diagram-stale-face t))
+      (add-face-text-property (point-min) (point-max) 'sysml-diagram-stale-face))
     (goto-char (point-min))
     (forward-line (1- line))
     (move-to-column column)

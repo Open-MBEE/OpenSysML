@@ -91,8 +91,10 @@
     (sysml-diagram--settle (current-buffer) nil "parse error")
     (should (string-match-p "part cog" (buffer-string)))
     (should (string-match-p "stale: parse error" (format "%s" header-line-format)))
-    (should (memq 'sysml-diagram-stale-face
-                  (ensure-list (get-text-property (point-min) 'face))))
+    (goto-char (point-min))
+    (search-forward "part cog")
+    (should (equal (get-text-property (match-beginning 0) 'face)
+                   '(sysml-diagram-stale-face sysml-diagram-kind-face)))
     (sysml-diagram--settle (current-buffer) (sysml-diagram-test--json sysml-diagram-test--tree) nil)
     (should-not (string-match-p "stale" (format "%s" header-line-format)))))
 
