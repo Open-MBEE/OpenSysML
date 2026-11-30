@@ -898,10 +898,16 @@ func (m *Model) chainTargetChainings(chain *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// WrittenChainLength is the number of segments the chain Feature chain is written as, resolved or not.
+func (m *Model) WrittenChainLength(chain *symbols.Symbol) int { return writtenChainLength(chain) }
+
 // writtenChainLength is the number of segments a chain Feature's chain is written as.
 func writtenChainLength(chain *symbols.Symbol) int {
 	if chain.Chain == nil {
 		return 0
+	}
+	if connector := chain.Chain.Connector; connector != nil {
+		return len(connector.Facts.RelatedChains[chain.Chain.End])
 	}
 	if chain.Chain.Node == nil {
 		facts, ok := recordedRelationship(chain.Chain.Relationship)

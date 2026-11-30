@@ -2479,6 +2479,11 @@ func (m *Model) ConnectorRelatedFeaturesByEnd(sym *symbols.Symbol) []*symbols.Sy
 		// A recorded end with no symbol of its own (`connect a to b`) answers the
 		// feature its record names at its position; so do ends all inherited (a flow's).
 		recorded = m.recordedPositions(sym.Facts.RelatedFeatures)
+		for i := range recorded {
+			if chain := m.recordedEndChainFeature(sym, i); chain != nil {
+				recorded[i] = chain
+			}
+		}
 	} else {
 		paths = m.reflectiveConnectorEndPaths(sym)
 		if len(ends) == 0 {

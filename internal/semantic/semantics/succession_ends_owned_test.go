@@ -268,9 +268,8 @@ func TestSuccessionWithAChainedEndIsUnanswered(t *testing.T) {
 		if len(successions) != 2 {
 			t.Fatalf("fixture %d: %d successions, want 2", f, len(successions))
 		}
-		// A record-format divergence, not the spec's chain Feature (relatedFeatureRefs): recorded, the end names the feature
-		// its chain reaches, as a `then obj.child;` does. The gRPC suite asserts the chain Feature by id over the source model.
-		want := [][]string{{"unanswered", "unanswered", "unanswered"}, {"a child", "a", "child"}}[f]
+		// Recorded, the end references the chain Feature its record names (RelatedChains), as a `then obj.child;` does.
+		want := [][]string{{"unanswered", "unanswered", "unanswered"}, {"a <Feature>", "a", "<Feature>"}}[f]
 		for i, property := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
 			if got := reflectedFeatures(model, successions[0], property); got != want[i] {
 				t.Errorf("fixture %d `first a then obj.child;` %s = %q, want %s", f, property, got, want[i])

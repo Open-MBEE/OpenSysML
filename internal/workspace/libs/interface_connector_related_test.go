@@ -13,9 +13,8 @@ import (
 
 // A recorded connector answers relatedFeature, sourceFeature and targetFeature by end
 // position: the chain Feature of an end with a symbol of its own, from its recorded
-// reference subsetting, and for an end without one (`connect a.b to c`) the feature
-// the record names — a plain name, or the feature a chain reaches, since the record
-// carries no chain Feature for it.
+// reference subsetting, and for an end without one (`connect a.b to c`) what the
+// record names — a plain name, or the chain Feature of the chain it is written as.
 func TestRecordedConnectorRelatedFeaturesKeepEveryEnd(t *testing.T) {
 	const name = "connectors.sysml"
 	const text = `package P {
@@ -73,10 +72,10 @@ func TestRecordedConnectorRelatedFeaturesKeepEveryEnd(t *testing.T) {
 		want      []string
 	}{
 		{"plain", []string{"a", "b"}},
-		{"chained", []string{"q", "q"}},
-		{"mixed", []string{"p", "chain(a.inner.q)"}},
+		{"chained", []string{"chain(a.inner.q)", "chain(b.q)"}},
+		{"mixed", []string{"chain(c.p)", "chain(a.inner.q)"}},
 		{"named", []string{"chain(a.p)", "chain(c.p)"}},
-		{"bound", []string{"p", "p"}},
+		{"bound", []string{"chain(a.p)", "chain(c.p)"}},
 		// An end referencing nothing holds its position, so the one reference
 		// stays the second end's and is not read twice.
 		{"gap", []string{"chain(c.p)"}},
