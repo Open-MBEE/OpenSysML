@@ -55,7 +55,8 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "Element", name: "documentation", clause: "8.3.2.1.2 deriveElementDocumentation"},
 	{class: "Element", name: "textualRepresentation", clause: "8.3.2.1.2 deriveElementTextualRepresentation"},
 	{class: "Namespace", name: "ownedMembership", clause: "8.3.2.4.5 deriveNamespaceOwnedMembership"},
-	{class: "Namespace", name: "ownedMember", clause: "8.3.2.4.5 deriveNamespaceOwnedMember"},
+	// The graph's sysml:ownedMember leaves out a member the mapping states otherwise (a feature value, a condition).
+	{class: "Namespace", name: "ownedMember", clause: "8.3.2.4.5 deriveNamespaceOwnedMember", overStated: true},
 	{class: "Namespace", name: "ownedImport", clause: "8.3.2.4.5 deriveNamespaceOwnedImport"},
 	{class: "Namespace", name: "importedMembership", clause: "8.3.2.4.5 deriveNamespaceImportedMembership"},
 	{class: "AnnotatingElement", name: "annotatedElement", clause: "8.3.2.3.2 deriveAnnotatingElementAnnotatedElement"},
