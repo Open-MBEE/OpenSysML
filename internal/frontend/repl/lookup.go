@@ -37,6 +37,24 @@ func (s *Session) lookupSymbol(name string) (*symbols.Symbol, string, error) {
 	return s.lookupSymbolOfKinds(name)
 }
 
+// spelledAs keeps the matches a name ending in the segment last can denote. The index
+// registers names flat, so `P::'a::b'` and `P::a::b` read alike there: a member whose name
+// holds `::` answers the segment that spells it whole, and such a segment that member only.
+// Declarations of both spellings stay together, for the report of their clash.
+func spelledAs(matches []*symbols.Symbol, last string) []*symbols.Symbol {
+	kept := matches[:0:0]
+	for _, sym := range matches {
+		name := symbols.MemberName(sym)
+		if name == last || sym.ShortName == last || !strings.Contains(name, "::") && !strings.Contains(last, "::") {
+			kept = append(kept, sym)
+		}
+	}
+	if len(kept) != 0 && len(kept) != len(matches) {
+		return matches
+	}
+	return kept
+}
+
 // lookupSymbolOfKinds resolves a name as lookupSymbol does. want narrows the
 // suggestions offered when nothing resolves to the kinds the command can act
 // on, and decides nothing about what a resolved name denotes.
@@ -56,7 +74,7 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 	}
 
 	if qualified {
-		matches := idx.LookupQualified(name)
+		matches := spelledAs(idx.LookupQualified(name), segments[len(segments)-1])
 		switch len(matches) {
 		case 0:
 			// A name may reach through a declared feature into its type
