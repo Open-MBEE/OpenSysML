@@ -449,6 +449,13 @@ func (d *decoder) payloadText(el *element) (string, error) {
 				Note: "a payload with no name is written by its one type alone (SysML-textual-bnf PayloadFeature), so one that states anything else has no notation",
 			}
 		}
+		// `of : Fuel` declares a payload, which takes the name of the feature it redefines; `of Fuel` has none.
+		if _, declared := d.stringOf(payload, rdf.SysML+"name"); declared {
+			if _, leads := d.multiplicityPlacement(payload); leads {
+				return mult + " : " + typed[0], nil
+			}
+			return ": " + typed[0] + mult, nil
+		}
 		return typed[0] + mult, nil
 	}
 	// A named payload is written `p : T`, the one declared form the notation
