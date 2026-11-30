@@ -487,6 +487,20 @@ func (r *RowSet) Rows() []Row {
 	return out
 }
 
+// Len returns the number of result rows.
+func (r *RowSet) Len() int {
+	if r == nil {
+		return 0
+	}
+	return len(r.rows)
+}
+
+// Row returns an independent copy of the result row at index i.
+func (r *RowSet) Row(i int) Row {
+	row := r.rows[i]
+	return Row{element: row.element, cells: row.Cells(), depth: row.depth}
+}
+
 // Origin returns the entry query declaration.
 func (r *RowSet) Origin() symbols.Origin {
 	if r == nil {
