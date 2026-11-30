@@ -716,14 +716,20 @@ func (w *Workspace) diagnosticsLocked(name string, doc *Document) []diag.Diagnos
 	if doc.Recorded() {
 		return doc.recorded.diagnostics
 	}
-	w.settleGathersLocked()
-	if cached, ok := w.diagCache[name]; ok {
-		return cached
+	for {
+		w.settleGathersLocked()
+		if cached, ok := w.diagCache[name]; ok {
+			return cached
+		}
+		diags, _, trees := w.analyze(name, doc, nil)
+		// What the analysis read of a record's missing tree is short: analyze over the trees.
+		if trees && w.hydrateAllLocked() {
+			continue
+		}
+		w.diagCache[name] = diags
+		w.stampLocked(name)
+		return diags
 	}
-	diags, _ := w.analyze(name, doc, nil)
-	w.diagCache[name] = diags
-	w.stampLocked(name)
-	return diags
 }
 
 // stampLocked gives name's fresh analysis a number of its own. Caller holds the write lock.
@@ -751,12 +757,13 @@ func (w *Workspace) AnalysisStamp(name string) uint64 {
 // batch, else in a context of its own, reading the index, the analysis options
 // and the batch only, so documents can be analyzed at once; the reads returned
 // are that context's (the shared one's are the resolver's, see ReadsOf).
-func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) ([]diag.Diagnostic, *resolve.Reads) {
+func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	parseDiags := parser.AsDiagnostics(doc.ParseDiagnostics, doc.ParseWarnings)
 	if batch != nil {
 		return passes.AnalyzeInBatch(name, doc.Kind(), doc.AST, parseDiags, w.index, w.analysis, batch)
 	}
-	return passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked()), nil
+	diags, trees = passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked())
+	return diags, nil, trees
 }
 
 // LookupQualified resolves a fully-qualified name against the global index under

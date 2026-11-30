@@ -401,7 +401,7 @@ func (g *treeGraph) edgesOf(node *Node, site treeSite) {
 		}
 		edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member), Style: g.r.styleOf(site.view, member, g.out)}
 		g.r.memberEdge(member, &edge)
-		if member.Owner() == sym {
+		if declares(sym, member) {
 			edge.Route = g.r.routeOf(site.view, member, g.out)
 		}
 		g.add(edge, member)

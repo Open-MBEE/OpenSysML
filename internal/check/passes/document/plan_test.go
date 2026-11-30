@@ -168,7 +168,7 @@ package Fixture {
 		return sf.Text(span)
 	}}
 	passes.PrepareBatch(index, batch)
-	diagnostics, _ := passes.AnalyzeInBatch(name, source.KindSysML, root, parserDiagnostics(p), index, passes.Options{}, batch)
+	diagnostics, _, _ := passes.AnalyzeInBatch(name, source.KindSysML, root, parserDiagnostics(p), index, passes.Options{}, batch)
 	return diagnostics
 }
 

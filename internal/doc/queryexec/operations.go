@@ -126,6 +126,9 @@ func (e *executor) evaluateOwned(expression queryplan.Expression) (sequence, err
 	var result sequence
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		owned, err := e.ownedRows(expression, value)
 		if err != nil {
 			return sequence{}, err
@@ -135,8 +138,8 @@ func (e *executor) evaluateOwned(expression queryplan.Expression) (sequence, err
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return sequence{}, e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return sequence{}, err
 			}
 			seen[key] = struct{}{}
 			result.values = append(result.values, member)
@@ -203,6 +206,9 @@ func (e *executor) evaluateDescendants(expression queryplan.Expression) (sequenc
 	queue := make([]pending, 0, len(source.values))
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seen[keyOfRow(value)] = struct{}{}
 		queue = append(queue, pending{row: value})
 	}
@@ -222,8 +228,8 @@ func (e *executor) evaluateDescendants(expression queryplan.Expression) (sequenc
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return sequence{}, e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return sequence{}, err
 			}
 			seen[key] = struct{}{}
 			result.values = append(result.values, member)
@@ -249,6 +255,9 @@ func (e *executor) evaluateAncestors(expression queryplan.Expression) (sequence,
 	queue := make([]pending, 0, len(source.values))
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seen[keyOfRow(value)] = struct{}{}
 		queue = append(queue, pending{row: value})
 	}
@@ -267,8 +276,8 @@ func (e *executor) evaluateAncestors(expression queryplan.Expression) (sequence,
 		if _, duplicate := seen[key]; duplicate {
 			continue
 		}
-		if !e.consumeVisit() {
-			return sequence{}, e.budgetError(expression)
+		if err := e.spend(expression); err != nil {
+			return sequence{}, err
 		}
 		seen[key] = struct{}{}
 		result.values = append(result.values, owner)
@@ -312,6 +321,9 @@ func (e *executor) evaluateWhereType(expression queryplan.Expression) (sequence,
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		for j, test := range tests {
 			if (exact && e.valueIsExactly(value, test)) || (!exact && e.valueIsA(value, test)) {
 				matched[j] = true
@@ -415,6 +427,9 @@ func (e *executor) evaluateWhereMetadata(expression queryplan.Expression) (seque
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		sym := value.Declaration()
 		for _, annotation := range e.context.Model.AnnotationFactsOf(sym) {
 			types := e.context.Index.LookupQualified(annotation.TypeFQN)
@@ -457,6 +472,9 @@ func (e *executor) evaluateWhereName(expression queryplan.Expression) (sequence,
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		names, _, nameErr := e.propertyValues(value, query.PropertyName)
 		if nameErr != nil {
 			return sequence{}, nameErr
@@ -521,6 +539,9 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 	var columnErr error
 	columnComparable := false
 	for i := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		e.note(seen, source.values[i])
 		values, reach, origins, valueErr := e.featureValues(expression, source, i, property, columnIndex)
 		if valueErr != nil {
@@ -799,6 +820,9 @@ func (e *executor) evaluateOrderBy(expression queryplan.Expression) (sequence, e
 	seen := newCandidates()
 	var firstKey Value
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		e.note(seen, value)
 		values, reach, _, valueErr := e.featureValues(expression, source, i, property, columnIndex)
 		if valueErr != nil {
@@ -964,6 +988,9 @@ func (e *executor) evaluateProject(expression queryplan.Expression) (sequence, e
 		result.columns[len(p.properties)+i] = Column{name: column.name, origin: column.origin.Origin()}
 	}
 	for row, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		if result.cells[row], err = p.cells(value); err != nil {
 			return sequence{}, err
 		}
@@ -2070,12 +2097,16 @@ func relevel(depths []int64) {
 	}
 }
 
-func (e *executor) consumeVisit() bool {
+// spend takes one visit from the budget, failing once the context is done or the budget is spent.
+func (e *executor) spend(expression queryplan.Expression) error {
+	if err := e.interrupt.step(); err != nil {
+		return err
+	}
 	if e.budget.remaining <= 0 {
-		return false
+		return e.budgetError(expression)
 	}
 	e.budget.remaining--
-	return true
+	return nil
 }
 
 func (e *executor) budgetError(expression queryplan.Expression) error {

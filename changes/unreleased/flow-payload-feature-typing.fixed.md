@@ -1,0 +1,1 @@
+- **A flow payload typed by a feature validates.** `flow f of p : q from a.o to b.i;`, with `q` a usage, was rejected with `A usage must be typed by definitions`. The payload a flow declares is a KerML feature and no usage, so any type may type it, as the OMG pilot implementation accepts (#2798); a usage typed by a usage is reported as before.

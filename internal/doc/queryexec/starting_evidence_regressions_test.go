@@ -224,7 +224,8 @@ func TestStateActivityIndexDoesNotPublishAFailedScan(t *testing.T) {
 			Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
 			Roots: []Root{{Label: "controller", Object: controller}, {Label: "other", Object: other}},
 		},
-		budget: &visitBudget{remaining: 1},
+		budget:    &visitBudget{remaining: 1},
+		interrupt: &interrupt{},
 	}
 	idx := &stateActivityIndex{}
 	if err := idx.build(e, queryplan.Expression{}); err == nil {

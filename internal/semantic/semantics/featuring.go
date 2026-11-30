@@ -14,6 +14,8 @@ const occurrenceSnapshotsFQN = "Occurrences::Occurrence::snapshots"
 type FeaturingType struct {
 	Type      *symbols.Symbol
 	Snapshots bool
+	// Variable is the variable feature whose FeatureMembership implies the snapshots feature.
+	Variable *symbols.Symbol
 }
 
 // IsAnything reports whether t is Base::Anything, the featuring type of a feature that has none.
@@ -111,7 +113,7 @@ func (m *Model) impliedTypeFeaturings(feature *symbols.Symbol, deriving map[*sym
 			// A transition's transitionLink does not time vary (UsageMayTimeVary).
 			timeVarying = false
 		}
-		return []FeaturingType{m.impliedFeaturingType(owner, timeVarying)}
+		return []FeaturingType{m.impliedFeaturingType(owner, feature, timeVarying)}
 	case isExpressionParameterSymbol(feature):
 		// KerML checkFeatureFeatureMembershipTypeFeaturing: an expression owns its parameters.
 		return []FeaturingType{m.plainFeaturingType(owner)}
@@ -141,7 +143,7 @@ func (m *Model) impliedTypeFeaturings(feature *symbols.Symbol, deriving map[*sym
 		return m.impliedConnectorFeaturing(feature)
 	case m.ownedByFeatureMembership(owner, feature):
 		// KerML checkFeatureFeatureMembershipTypeFeaturing.
-		return []FeaturingType{m.impliedFeaturingType(owner, m.FeatureIsVariable(feature))}
+		return []FeaturingType{m.impliedFeaturingType(owner, feature, m.FeatureIsVariable(feature))}
 	}
 	return nil
 }
@@ -214,14 +216,14 @@ func (m *Model) plainFeaturingType(t *symbols.Symbol) FeaturingType {
 
 // impliedFeaturingType is the featuring type a FeatureMembership in owner implies: owner, or the
 // feature of owner's snapshots for a variable feature (KerML 1.1 §8.3.3.3.4 Feature::isFeaturingType).
-func (m *Model) impliedFeaturingType(owner *symbols.Symbol, variable bool) FeaturingType {
+func (m *Model) impliedFeaturingType(owner, feature *symbols.Symbol, variable bool) FeaturingType {
 	if !variable {
 		return m.plainFeaturingType(owner)
 	}
 	if snapshots := m.occurrenceSnapshots(); snapshots != nil && symbols.SameElement(m.ownerOf(snapshots), owner) {
 		return FeaturingType{Type: snapshots}
 	}
-	return FeaturingType{Type: owner, Snapshots: true}
+	return FeaturingType{Type: owner, Snapshots: true, Variable: feature}
 }
 
 func (m *Model) occurrenceSnapshots() *symbols.Symbol {

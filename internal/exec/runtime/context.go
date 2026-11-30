@@ -381,6 +381,9 @@ type Context struct {
 	// derivingFeatureValues holds the feature values whose defaults are being evaluated, so a
 	// default that refers back to its own feature value is reported as a cycle.
 	derivingFeatureValues map[featureValueRef]bool
+	// readingHolders holds the feature values being read as holders of another's objects
+	// (materializeHolders), so holders listing each other are each read once.
+	readingHolders map[featureValueRef]bool
 
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
@@ -477,6 +480,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 
 		materializingConnectors: make(map[connectorRef]bool),
 		derivingFeatureValues:   make(map[featureValueRef]bool),
+		readingHolders:          make(map[featureValueRef]bool),
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
@@ -1120,7 +1124,7 @@ func (ctx *Context) beginJournal() (commit, rollback func()) {
 	commit = func() {
 		ctx.journals--
 		if ctx.journals == 0 {
-			ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:mark.writes], ctx.journalUndos[:mark.undos]
+			ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, mark.writes), dropFrom(ctx.journalUndos, mark.undos)
 		}
 	}
 	rollback = func() {

@@ -148,6 +148,24 @@ func callerGone(ctx context.Context, err error) error {
 	return nil
 }
 
+// cancellationStride is how many elements or rows a request works through between two looks at its context.
+const cancellationStride = 256
+
+// pacedContext is a request's context, looked at once every cancellationStride steps, the first included.
+type pacedContext struct {
+	ctx   context.Context
+	steps int
+}
+
+// step counts one element or row, and answers the context's error once it is done.
+func (p *pacedContext) step() error {
+	p.steps++
+	if p.steps%cancellationStride != 1 {
+		return nil
+	}
+	return p.ctx.Err()
+}
+
 // heldAnswer is what a behavior run established: the values it left, or nothing.
 func heldAnswer(held map[string]runtime.Value, err error) analysis.Answer {
 	return analysis.ValuesAnswer(analysis.ValuesOf(held), err)

@@ -138,6 +138,9 @@ func (e *executor) evaluateDiffer(expression queryplan.Expression) (sequence, er
 	origin := expression.Origin()
 	result := sequence{columns: []Column{{name: key, origin: origin}, {name: "left", origin: origin}, {name: "right", origin: origin}}}
 	for row := range left.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		cell := sides[0].cell(row, sides[0].key)
 		other, both := sides[1].find(cell[0])
 		if !both {
