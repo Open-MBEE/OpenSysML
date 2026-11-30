@@ -446,13 +446,14 @@ type nasastd7009RegisterRead struct {
 
 // registerReads returns what the matrix's RequirementsIdentificationRegister rows read: the
 // `root` and `depth` the document planner resolves for each, bound or defaulted. A register
-// the planner refuses renders no table and reads nothing.
-func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) []nasastd7009RegisterRead {
-	var reads []nasastd7009RegisterRead
+// the planner refuses, or whose depth its Descendants refuses, renders no table and reads
+// nothing. registers reports whether the matrix has any such rows at all.
+func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) (reads []nasastd7009RegisterRead, registers bool) {
 	for _, register := range a.nested(matrix) {
 		if !a.isA(register, nasastd7009IdentificationRegister) {
 			continue
 		}
+		registers = true
 		reference, err := docplan.QueryReference(a.ctx.Index, a.model, a.ctx.Resolver(), register)
 		if err != nil {
 			continue
@@ -462,7 +463,7 @@ func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) []nasastd7009Re
 			reads = append(reads, read)
 		}
 	}
-	return reads
+	return reads, registers
 }
 
 // registerRead reads the root and depth of a planned register, typed by query, from the
@@ -598,11 +599,11 @@ func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols
 			}
 		}
 	}
-	reads := a.registerReads(matrix)
+	reads, registers := a.registerReads(matrix)
 	for _, read := range reads {
 		walkRead(read, credit)
 	}
-	if len(reads) == 0 {
+	if !registers {
 		kit.WalkSymbols(a.ctx, document, credit)
 	}
 	var missing []string

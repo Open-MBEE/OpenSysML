@@ -350,6 +350,7 @@ func TestNASASTD7009MatrixReadsItsRegistersDepthAsThePlannerResolvesIt(t *testin
 		{"signed zero", ``, `calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = +0; }`, 43},
 		{"signed depth", ``, `calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = +1; }`, 42},
 		{"default redeclared under another name", shallow, `calc register : Shallow { in :>> root = entries; }`, 43},
+		{"default redeclared at one level", `calc def OneLevel :> RequirementsIdentificationRegister { in d :>> depth default 1; }`, `calc register : OneLevel { in :>> root = entries; }`, 42},
 		{"redeclared default bound by the rows", shallow, `calc register : Shallow { in :>> root = entries; in :>> d = 1; }`, 42},
 		{"two types, the first one's default", flat, `calc register : RequirementsIdentificationRegister, Flat { in :>> root = entries; }`, 41},
 		{"two types, the specialization first", shallow, `calc register : Shallow, RequirementsIdentificationRegister { in :>> root = entries; }`, 43},
@@ -385,8 +386,9 @@ func TestNASASTD7009MatrixReadsItsRegistersDepthAsThePlannerResolvesIt(t *testin
 }
 
 // A register whose depth yields no table, null refused by the planner and a negative one by
-// the register's Descendants, reads no rows, so the matrix is audited over the document.
-func TestNASASTD7009MatrixWhoseRegisterRendersNoTableIsAuditedOverTheDocument(t *testing.T) {
+// the register's Descendants, reads no rows, so the matrix has no entry at all, wherever the
+// document declares them.
+func TestNASASTD7009MatrixWhoseRegisterRendersNoTableHasNoEntries(t *testing.T) {
 	for _, depth := range []string{"null", "-1"} {
 		t.Run(depth, func(t *testing.T) {
 			src := nasastd7009Model(`
@@ -407,8 +409,8 @@ func TestNASASTD7009MatrixWhoseRegisterRendersNoTableIsAuditedOverTheDocument(t 
 					got = append(got, d.Message)
 				}
 			}
-			if len(got) != 1 || !strings.Contains(got[0], "41 of the 43 requirements") {
-				t.Errorf("want one finding naming 41 of the 43 requirements, got %q", got)
+			if len(got) != 1 || !strings.Contains(got[0], "43 of the 43 requirements") {
+				t.Errorf("want one finding naming all 43 requirements, got %q", got)
 			}
 		})
 	}
