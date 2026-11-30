@@ -3,6 +3,7 @@ package export
 import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1465,6 +1466,10 @@ type defaultDropper struct {
 	nodeOwned          map[string]bool
 	membershipSubjects map[string]bool
 	backed             map[string]map[string]bool
+	featured           map[string]map[string]bool
+	chainIndex         map[string][]rdf.Term
+	featureOwner       map[string]rdf.Term
+	featureOwningType  map[string]rdf.Term
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1481,13 +1486,19 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		return nil, err
 	}
 	unresolvedRef := unresolvedRefsIn(graph, meta)
+	backed, featured := backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects()))
+	featureOwner, featureOwningType := featureOwnersIn(graph, meta)
 	return &defaultDropper{
 		graph:              graph,
 		meta:               meta,
 		membershipOwned:    membershipOwnedIn(graph, meta),
 		nodeOwned:          nodeOwnedIn(graph, meta),
 		membershipSubjects: membershipSubjectsIn(graph, meta),
-		backed:             backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects())),
+		backed:             backed,
+		featured:           featured,
+		chainIndex:         chainIndex,
+		featureOwner:       featureOwner,
+		featureOwningType:  featureOwningType,
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1611,7 +1622,11 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 // declared relationship backs.
 func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object rdf.Term) bool {
 	switch local {
-	case "type", "specializes", "subsets", "redefines", "references", "featuringType":
+	case "featuringType":
+		// A featuring type no TypeFeaturing declares is a statement unless the graph derives it.
+		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] &&
+			d.impliedIncluded(subject) && d.derivesFeaturingType(subject, object)
+	case "type", "specializes", "subsets", "redefines", "references":
 		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
 		// The argument list is derived from the parameters the expression
@@ -1633,6 +1648,9 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false
 	}
+	if json && local == "featuringType" {
+		return d.statedFeaturingTypes(triple.Subject, object)
+	}
 	if referenceNameProps[local] && object.Datatype() != rdf.OpenSysML+dtExpression && !json {
 		object = rdf.String(canonicalName(object.Value))
 	}
@@ -1645,6 +1663,138 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		}
 	}
 	return object, !d.dropsLiteral(triple.Subject, local, object)
+}
+
+// derivesFeaturingType reports a featuring type the feature has without stating it (KerML
+// 8.3.3.3.4): its owning type, one its owner or its first chaining feature is featured by, or
+// the one default of a connector.
+func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
+	graph := d.graph
+	if d.ownedBy(subject, object) {
+		return true
+	}
+	featuredBy := func(feature rdf.Term) bool {
+		return d.featured[feature.Value][object.Value] ||
+			slices.Contains(graph.Objects(feature, rdf.SysML+"featuringType"), object)
+	}
+	sources := d.ownersOf(subject)
+	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
+		sources = append(sources, links[0])
+	}
+	return slices.ContainsFunc(sources, featuredBy) || d.connectorDefault(subject, object)
+}
+
+// connectorDefault reports the one featuring type a connector has by default: no type owns it,
+// no clause features it, it states no other, and it is the one type its ends share.
+func (d *defaultDropper) connectorDefault(subject, object rdf.Term) bool {
+	if len(d.featured[subject.Value]) != 0 || len(d.owningTypesOf(subject)) != 0 ||
+		len(d.graph.Objects(subject, rdf.SysML+"featuringType")) != 1 {
+		return false
+	}
+	related := d.graph.Objects(subject, rdf.SysML+pRelatedFeature)
+	if len(related) == 0 {
+		return false
+	}
+	shared := d.typesFeaturing(related[0])
+	for _, feature := range related[1:] {
+		of := d.typesFeaturing(feature)
+		for t := range shared {
+			if !of[t] {
+				delete(shared, t)
+			}
+		}
+	}
+	return len(shared) == 1 && shared[object.Value]
+}
+
+// typesFeaturing is every type a feature is featured by: its owning type, the ones it states
+// and the ones its TypeFeaturings declare.
+func (d *defaultDropper) typesFeaturing(feature rdf.Term) map[string]bool {
+	types := map[string]bool{}
+	for _, t := range append(d.owningTypesOf(feature), d.graph.Objects(feature, rdf.SysML+"featuringType")...) {
+		types[t.Value] = true
+	}
+	for t := range d.featured[feature.Value] {
+		types[t] = true
+	}
+	return types
+}
+
+// ownersOf is what owns a feature: its stated owner and the owner of its owning membership.
+func (d *defaultDropper) ownersOf(feature rdf.Term) []rdf.Term {
+	owners := d.graph.Objects(feature, rdf.SysML+pOwner)
+	if owner, ok := d.featureOwner[feature.Value]; ok {
+		owners = append(owners, owner)
+	}
+	return owners
+}
+
+// owningTypesOf is the type that owns a feature through a FeatureMembership: the owning type
+// it states, and the owner of its membership where that is a FeatureMembership.
+func (d *defaultDropper) owningTypesOf(feature rdf.Term) []rdf.Term {
+	types := d.graph.Objects(feature, rdf.SysML+pOwningType)
+	if owner, ok := d.featureOwningType[feature.Value]; ok {
+		types = append(types, owner)
+	}
+	return types
+}
+
+// ownedBy reports whether a type is a feature's owning type; a `member` feature has none.
+func (d *defaultDropper) ownedBy(feature, t rdf.Term) bool {
+	return slices.Contains(d.owningTypesOf(feature), t)
+}
+
+// featureOwnersIn is member -> owner for every owning membership, read from the ends a sparse
+// graph states as indexMemberships reads them, and the same for the FeatureMemberships alone.
+func featureOwnersIn(graph *rdf.Graph, meta func(rdf.Term) string) (owners, owningTypes map[string]rdf.Term) {
+	owners, owningTypes = map[string]rdf.Term{}, map[string]rdf.Term{}
+	for _, subject := range graph.Subjects() {
+		m := meta(subject)
+		if !owningMembershipLike(m) {
+			continue
+		}
+		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
+		member := firstIRI(graph, subject, pMemberElement, pOwnedMemberElement, pOwnedMemberFeature,
+			pOwnedVariantUsage, pOwnedResultExpression, pOwnedMemberParameter, pOwnedRelatedElement)
+		if owner.Value == "" || member.Value == "" {
+			continue
+		}
+		owners[member.Value] = owner
+		if ontology.IsAncestorOrSelf(m, "FeatureMembership") {
+			owningTypes[member.Value] = owner
+		}
+	}
+	return owners, owningTypes
+}
+
+// statedFeaturingTypes is a featuringType list less the derived members its typed triples are
+// dropped for, in the order it states, and whether any member is left to state.
+func (d *defaultDropper) statedFeaturingTypes(subject rdf.Term, list rdf.Term) (rdf.Term, bool) {
+	derived := map[string]bool{}
+	for _, object := range d.graph.Objects(subject, rdf.SysML+"featuringType") {
+		if !d.dropsDerivedEdge(subject, "featuringType", object) {
+			continue
+		}
+		if spelled, err := rdf.ValueJSON(subject, object); err == nil {
+			derived[spelled] = true
+		}
+	}
+	members, err := rdf.ParseCollectionJSON(list.Value)
+	if len(derived) == 0 || err != nil {
+		// Nothing is dropped, or the list is malformed and is refused where it is reconciled.
+		return list, true
+	}
+	var stated []string
+	for _, member := range members {
+		spelled, err := member.JSON()
+		if err != nil {
+			return list, true
+		}
+		if !derived[spelled] {
+			stated = append(stated, spelled)
+		}
+	}
+	return rdf.String("[" + strings.Join(stated, ",") + "]"), len(stated) > 0
 }
 
 // dropsLiteral reports a literal that states a default or a derivable value.
@@ -1745,9 +1895,9 @@ func membershipSubjectsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[stri
 // restates each as a derived property on its owner; only an edge a minted
 // relationship element carries is a statement. A derived edge unbacked by one
 // is dropped — the toolkit marks the elements it derives these for with
-// isImpliedIncluded.
-func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) map[string]map[string]bool {
-	backed := map[string]map[string]bool{}
+// isImpliedIncluded. featured is the same for the TypeFeaturings alone.
+func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) (backed, featured map[string]map[string]bool) {
+	backed, featured = map[string]map[string]bool{}, map[string]map[string]bool{}
 	for _, subject := range graph.Subjects() {
 		m := meta(subject)
 		if m == "" || !relationshipLike(m) {
@@ -1772,10 +1922,16 @@ func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions port
 					backed[owner.Value] = map[string]bool{}
 				}
 				backed[owner.Value][object.Value] = true
+				if m == mTypeFeaturing {
+					if featured[owner.Value] == nil {
+						featured[owner.Value] = map[string]bool{}
+					}
+					featured[owner.Value][object.Value] = true
+				}
 			}
 		}
 	}
-	return backed
+	return backed, featured
 }
 
 // unresolvedRefsIn is member -> name for every memberElement the compact form
