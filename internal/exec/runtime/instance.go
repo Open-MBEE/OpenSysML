@@ -1879,7 +1879,8 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 // valueDisagrees reports a feature whose value read a feature subsetting it before that one drew from it and,
 // read with what that one drew, is another: no value of the subsetter agrees with it.
 func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	if !fv.Feature.statesValue() || fv.Written || fv.BindingDerived || len(fv.reads) == 0 {
+	// A `default` is stated once and lists no read: those it has are the subsetters held beside it.
+	if !fv.Feature.statesValue() || !ctx.derivable(fv) || len(fv.reads) == 0 {
 		return nil
 	}
 	for _, below := range ctx.subsettingFeaturesOf(inst, key.feature) {
@@ -1897,9 +1898,7 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 			return nil
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
-		// A `default` held beside what the subsetters hold is within the held values, not all of them.
-		beside := fv.Feature.defaultIsFallback() && !fv.Feature.Scalar()
-		if !beside && len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
+		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
 			return !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) })
 		}) {
 			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",

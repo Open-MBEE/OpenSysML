@@ -133,3 +133,22 @@ func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
 		}
 	}
 }
+
+// A write to a feature that a `default` of many values read reports no cycle on the feature holding
+// that default beside a subsetter's value: a `default` is stated once, and never reads the subsetter.
+func TestRuntimeRobustnessCollectionDefaultSourceWrite(t *testing.T) {
+	const body = "attribute s : ScalarValues::Integer = 1; attribute w : ScalarValues::Integer [*] default s; " +
+		"attribute v : ScalarValues::Integer :> w = 7;"
+	for _, order := range readOrders([]string{"w", "v"}) {
+		t.Run(strings.Join(order, ","), func(t *testing.T) {
+			held := readsOfBox(t, body, order, func(ctx *Context, box *Instance) {
+				if err := box.SetFeatureValue(ctx, "s", constInt(5)); err != nil {
+					t.Fatalf("write s: %v", err)
+				}
+			})
+			if held["w"] != "[1, 7]" || held["v"] != "[7]" {
+				t.Errorf("w = %s, v = %s, want [1, 7] and [7]", held["w"], held["v"])
+			}
+		})
+	}
+}
