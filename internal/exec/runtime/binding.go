@@ -1081,9 +1081,11 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 		return
 	}
 	// A connection that may hold no connector makes up none beside one that must hold some:
-	// the connectors the required one states are what the binding identifies both with.
+	// the connectors the required one states are what the binding identifies both with,
+	// unless a subsetter already gives the optional one connectors of its own.
 	if !otherSet && carryingRead == endMaterialized &&
 		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) &&
+		!ctx.endpointSubsetted(carrying) &&
 		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower > 0 }) {
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		if err != nil {
@@ -1109,6 +1111,12 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	}
 	lower := fv.Feature.Multiplicity.Lower
 	return lower.Known && !lower.Infinite && holds(lower.Value)
+}
+
+// endpointSubsetted reports whether a feature subsets the one a whole-feature end names.
+func (ctx *Context) endpointSubsetted(endpoint bindingEndpoint) bool {
+	loc := endpoint.locations[0]
+	return len(ctx.subsettingFeaturesOf(loc.instance, loc.name)) > 0 || ctx.reachedByASubsetter(loc.instance, loc.name)
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,

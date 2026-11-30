@@ -12,6 +12,8 @@ func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("unbound_optional_connection_is_unroutable", testUnboundOptionalConnectionIsUnroutable)
 	t.Run("optional_connection_with_a_subsetter_routes", testOptionalConnectionWithASubsetterRoutes)
 	t.Run("optional_connection_bound_to_a_required_one_holds_it", testOptionalConnectionBoundToARequiredOneHoldsIt)
+	t.Run("send_reads_no_connection_off_its_port", testSendReadsNoConnectionOffItsPort)
+	t.Run("bound_optional_connection_keeps_its_subsetter", testBoundOptionalConnectionKeepsItsSubsetter)
 }
 
 const optionalConnectionHead = `
@@ -76,6 +78,63 @@ func testOptionalConnectionBoundToARequiredOneHoldsIt(t *testing.T) {
 			if n := ElementCount(fv.HeldValue()); n != 1 {
 				t.Errorf("read order %v: %s holds %d connectors, want 1", order, name, n)
 			}
+		}
+	}
+}
+
+// testSendReadsNoConnectionOffItsPort: routing a send derives only the optional connections
+// joining its port, so a bound pair elsewhere makes no connector for it.
+func testSendReadsNoConnectionOffItsPort(t *testing.T) {
+	src := optionalConnectionHead + `
+			part a { port p : ~Wire; }
+			part b { port q : Wire; }
+			interface spare [0..*] connect a.p to b.q;
+			interface fixed connect a.p to b.q;
+			bind spare = fixed;
+			interface wired :> link connect operator.outp to system.inp;
+		}
+	}`
+	_, inst, err := instantiateInSource(t, src, "test::Box")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	for _, name := range []string{"spare", "fixed"} {
+		if inst.FeatureValues[name].Materialized {
+			t.Errorf("%s was read by a send over another port", name)
+		}
+	}
+}
+
+// testBoundOptionalConnectionKeepsItsSubsetter: the connector of a required subsetter is the
+// one the optional connection and its bound counterpart hold, in every read order.
+func testBoundOptionalConnectionKeepsItsSubsetter(t *testing.T) {
+	src := optionalConnectionHead + `
+			interface wired :> link connect operator.outp to system.inp;
+			interface real connect operator.outp to system.inp;
+			bind link = real;
+		}
+	}`
+	for _, order := range [][]string{
+		{"link", "real", "wired"}, {"real", "link", "wired"}, {"wired", "link", "real"}, {"wired", "real", "link"},
+	} {
+		ctx, inst, err := instantiateInSource(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		held := map[string]string{}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			elems := elementsOf(fv.HeldValue())
+			if len(elems) != 1 {
+				t.Fatalf("read order %v: %s holds %d connectors, want 1", order, name, len(elems))
+			}
+			held[name] = FormatValue(elems[0])
+		}
+		if held["wired"] != held["link"] || held["real"] != held["link"] {
+			t.Errorf("read order %v: link = %s, real = %s, wired = %s, want one connector", order, held["link"], held["real"], held["wired"])
 		}
 	}
 }
