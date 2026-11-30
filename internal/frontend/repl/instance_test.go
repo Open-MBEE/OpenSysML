@@ -637,3 +637,33 @@ func TestDebugSessionSurvivesAnAdditionToItsPackage(t *testing.T) {
 	}
 	wants(t, run(t, s, "%tokens"), "Active tokens")
 }
+
+// A name holding `::` and the path spelled alike are two declarations: redeclaring
+// one ends the debugger over a behavior under it and leaves the other's running.
+func TestRedeclaringAQuotedNameLeavesThePathsDebugger(t *testing.T) {
+	const (
+		model = `package P {
+	part def 'a::b' { action def Act { action s1; action s2; first s1 then s2; } }
+	package a { package b { action def Act { action t1; action t2; first t1 then t2; } } }
+}`
+		quoted = "package P { part def 'a::b' { action def Act { action s3; } } }"
+		path   = "package P { package a { package b { action def Act { action t3; } } } }"
+	)
+	for _, tc := range []struct{ name, debugged, other, own, ended string }{
+		{"the path", "P::a::b::Act", quoted, path, `action debugging session for "P::a::b::Act" ended (P::a::b::Act was redeclared)`},
+		{"the quoted name", "P::'a::b'::Act", path, quoted, `action debugging session for "P::'a::b'::Act" ended (P::'a::b' was redeclared)`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewSession()
+			s.Submit(model)
+			run(t, s, "%action "+tc.debugged)
+			if res := s.Submit(tc.other); hasNotice(res, "debugging session") {
+				t.Fatalf("redeclaring the other declaration reported %v", res.Notices)
+			}
+			wants(t, run(t, s, "%step"), "✓ Step complete")
+			if res := s.Submit(tc.own); !hasNotice(res, tc.ended) {
+				t.Fatalf("notices = %v, want %s", res.Notices, tc.ended)
+			}
+		})
+	}
+}
