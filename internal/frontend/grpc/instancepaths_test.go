@@ -170,17 +170,17 @@ func TestInstancePaths_OneLimitOverEveryRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	depth := protoconv.DefaultGraphBounds().Depth
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root}, port, depth, 3); len(paths) != 3 || truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root}, port, depth, 3); len(paths) != 3 || truncated {
 		t.Errorf("three allowed from one root: %d paths, truncated %v", len(paths), truncated)
 	}
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root, root}, port, depth, 3); len(paths) != 3 || !truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root, root}, port, depth, 3); len(paths) != 3 || !truncated {
 		t.Errorf("three allowed from two roots: %d paths, truncated %v", len(paths), truncated)
 	}
 	wheel, _, err := held.resolve("object", &pb.DocumentObject{Path: "Fuel::vehicle.wheels[1]"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root, wheel}, port, depth, 3); len(paths) != 3 || truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root, wheel}, port, depth, 3); len(paths) != 3 || truncated {
 		t.Errorf("a root past the limit that reaches the object no more: %d paths, truncated %v", len(paths), truncated)
 	}
 }
