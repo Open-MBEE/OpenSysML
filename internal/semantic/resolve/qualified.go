@@ -29,7 +29,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 		if res.ok {
 			res.sym = r.resolvedPart(qn, 0, res.sym)
 		}
-		if !res.ok || r.aliasReadNamesNothing(res.sym) {
+		if !res.ok || r.AliasNamesNothing(res.sym) {
 			r.unresolved(scope, qn)
 			return resolution{nil, false}
 		}
@@ -101,7 +101,7 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 			return resolution{nil, false}
 		}
 		cur = r.resolvedPart(qn, i, all[0])
-		if r.aliasReadNamesNothing(cur) {
+		if r.AliasNamesNothing(cur) {
 			r.unresolved(scope, qn)
 			return resolution{nil, false}
 		}

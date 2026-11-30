@@ -284,16 +284,15 @@ type Resolver struct {
 	constraintRefs []constraintRef
 	// aliasTargets memoizes the canonical target of each alias. A separate
 	// resolving set makes cycles fail without recursing indefinitely.
-	// aliasMisses are the aliases that missed while an import's target was read
-	// or a lookup was under way, kept until that one ends: see suspend, resume
-	// and leave. cutMisses lists them by the depth of the lookup they wait on.
 	// aliasLed is set when the import target last read missed for an alias whose
 	// own target is not yet known (importTargetOf).
 	aliasLed       bool
 	aliasTargets   map[*symbols.Symbol]resolution
 	resolvingAlias map[*symbols.Symbol]bool
-	aliasMisses    map[*symbols.Symbol]aliasMiss
-	cutMisses      map[int][]*symbols.Symbol
+	// aliasMisses are the aliases that missed for now, cutMisses those waiting
+	// on a lookup, by its depth: see suspend, resume and leave.
+	aliasMisses map[*symbols.Symbol]aliasMiss
+	cutMisses   map[int][]*symbols.Symbol
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -680,9 +679,8 @@ func (r *Resolver) Enter() int {
 	return len(r.frames)
 }
 
-// aliasMiss is an alias that missed for now. until is the depth of the lookup
-// a query was cut short for, 0 when only an import's read was under way; named
-// is set when the alias's own target reference resolved, to another alias.
+// aliasMiss is an alias that missed for now: until is the depth of the lookup
+// it waits on, if any, and named whether its own target reference resolved.
 type aliasMiss struct {
 	until int
 	named bool
@@ -708,10 +706,8 @@ func (r *Resolver) forgetAliasMisses() {
 	clear(r.cutMisses)
 }
 
-// leave is Leave for a lookup that found nothing when nothing is set. An alias
-// that missed because a query was cut short for this lookup assumed it found
-// nothing: it misses for good when that held and its own target reference
-// resolved, waits on the lookup this one was cut short for, or is read afresh.
+// leave is Leave for a lookup that found nothing when nothing is set, which
+// settles the aliases that missed waiting on it.
 func (r *Resolver) leave(nothing bool) bool {
 	if r == nil {
 		return true
@@ -787,14 +783,31 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		r.CutShort(depth)
 		return nil, false
 	}
-	r.resolving[qn] = r.Enter()
-	// A feature that took its name from qn is never what qn names.
-	res := r.walkQualified(scope, qn, hide.hiding(qn))
-	delete(r.resolving, qn)
-	// An alias standing for itself until its target is known, or whose own target
-	// reference is not read yet, answers this read only.
-	pending := r.aliasPending(res.sym) || r.aliasUnread(res.sym)
-	if !r.leave(!res.ok || r.aliasMissed(res.sym)) || (r.leadPassed && r.leadOf.Imported == qn) || pending {
+	read := func() (resolution, bool) {
+		r.resolving[qn] = r.Enter()
+		// A feature that took its name from qn is never what qn names.
+		res := r.walkQualified(scope, qn, hide.hiding(qn))
+		delete(r.resolving, qn)
+		// An alias standing for itself until its target is known answers this read only.
+		pending := r.aliasPending(res.sym)
+		return res, r.leave(!res.ok || r.aliasMissed(res.sym)) && !pending
+	}
+	res, settled := read()
+	// A reference through an alias waits for the alias's own target reference,
+	// read here only when no lookup that it may itself wait on is under way.
+	if alias := res.sym; r.aliasUnread(alias) {
+		switch {
+		case len(r.frames) > 0 || len(r.resolvingImports) > 0:
+			settled = false
+		case !r.resolvingAlias[alias]:
+			r.resolvingAlias[alias] = true
+			r.AliasTarget(alias)
+			delete(r.resolvingAlias, alias)
+			res, settled = read()
+			settled = settled && !r.aliasUnread(res.sym)
+		}
+	}
+	if !settled || (r.leadPassed && r.leadOf.Imported == qn) {
 		return r.found(res)
 	}
 	// A failure met during a semantic query is not memoized: the reference it
