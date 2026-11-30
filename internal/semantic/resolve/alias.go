@@ -52,12 +52,7 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 		return nil, false
 	}
 	r.resolvingAlias[sym] = true
-	defer func() {
-		delete(r.resolvingAlias, sym)
-		if len(r.resolvingAlias) == 0 && len(r.resolvingImports) == 0 {
-			clear(r.aliasMisses)
-		}
-	}()
+	defer delete(r.resolvingAlias, sym)
 
 	r.Enter()
 	target, ok := r.resolveAliasTarget(sym)
