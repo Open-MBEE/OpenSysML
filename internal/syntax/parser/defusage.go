@@ -1395,18 +1395,26 @@ func (p *Parser) parsePostModifiers(kind ast.UsageKind) featureMods {
 			m.isNonunique = true
 			p.advance()
 		case "terminate":
-			p.advance()
-			if kind != ast.UsageAction {
-				p.error(t.Span, "'terminate' closes an action usage: a "+kind.String()+" usage is no terminate action usage")
-				continue
+			if p.parseTerminateClose(kind, &m) {
+				return m
 			}
-			m.isTerminate = true
-			m.terminated = p.parseTerminatedOccurrence(t)
-			return m
 		default:
 			return m
 		}
 	}
+}
+
+// parseTerminateClose reads the `terminate` closing an action usage's declaration
+// into m and reports whether it closed one; any other kind has it diagnosed.
+func (p *Parser) parseTerminateClose(kind ast.UsageKind, m *featureMods) bool {
+	t := p.advance()
+	if kind != ast.UsageAction {
+		p.error(t.Span, "'terminate' closes an action usage: a "+kind.String()+" usage is no terminate action usage")
+		return false
+	}
+	m.isTerminate = true
+	m.terminated = p.parseTerminatedOccurrence(t)
+	return true
 }
 
 // parseTerminatedOccurrence reads the occurrence the `terminate` at kw names
@@ -4136,8 +4144,8 @@ func (p *Parser) parseFeatureSpecializationPart(u *ast.Usage) {
 	p.parseSpecializationsAfterMultiplicity(u, &seen)
 }
 
-// parseSpecializationsAfterMultiplicity parses the `ordered`/`nonunique` tail of
-// a MultiplicityPart and the FeatureSpecialization* that may follow it onto u.
+// parseSpecializationsAfterMultiplicity parses a MultiplicityPart's modifier tail, the
+// FeatureSpecialization* after it and a terminate action usage's closing `terminate` onto u.
 func (p *Parser) parseSpecializationsAfterMultiplicity(u *ast.Usage, seen *relClauseState) {
 	post := p.parsePostModifiers(u.Kind)
 	u.IsOrdered = u.IsOrdered || post.isOrdered
@@ -4146,7 +4154,17 @@ func (p *Parser) parseSpecializationsAfterMultiplicity(u *ast.Usage, seen *relCl
 	if post.terminated != nil {
 		u.Terminates = post.terminated
 	}
-	u.Relationships = append(u.Relationships, p.parseRelationshipsInto(p.usageDeclShape(u.Keyword), seen)...)
+	trailing := p.parseRelationshipsInto(p.usageDeclShape(u.Keyword), seen)
+	u.Relationships = append(u.Relationships, trailing...)
+	// `terminate` closes the whole declaration, so it also stands after these
+	// specializations (`action n[1] : T terminate;`).
+	if len(trailing) > 0 && !u.IsTerminate && p.atKeyword("terminate") {
+		var closing featureMods
+		if p.parseTerminateClose(u.Kind, &closing) {
+			u.IsTerminate = true
+			u.Terminates = closing.terminated
+		}
+	}
 }
 
 // declShape distinguishes the two declaration shapes a relationship clause may
