@@ -55,13 +55,16 @@ func (e *executor) evaluateVerdicts(expression queryplan.Expression) (sequence, 
 	}
 	var result sequence
 	for _, row := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		verdicts, err := e.verdictsOf(expression, row)
 		if err != nil {
 			return sequence{}, err
 		}
 		for _, verdict := range verdicts {
-			if !e.consumeVisit() {
-				return sequence{}, e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return sequence{}, err
 			}
 			if wanted == "" || verdict.kind == wanted {
 				result.values = append(result.values, VerdictValue(verdict))

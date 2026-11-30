@@ -40,8 +40,18 @@ func (s *Service) GetElementProperties(ctx context.Context, req *pb.GetElementPr
 			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// The reader is built once for every call on the model, so it is not abandoned midway.
 	reader := cached.elementReader()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	resp := s.elementProperties(reader, req)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	resp.ExcludedDocuments = reader.exclusions
 	return resp, nil
 }

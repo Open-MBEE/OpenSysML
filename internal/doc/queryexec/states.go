@@ -41,6 +41,9 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 	}
 	var result sequence
 	for _, row := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		inst, label, _ := row.Object()
 		machines := stateMachinesOf(inst)
 		if len(machines) == 0 {
@@ -55,8 +58,8 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 		}
 		for _, machine := range machines {
 			for _, leaf := range machine.State.ActiveStates() {
-				if !e.consumeVisit() {
-					return sequence{}, e.budgetError(expression)
+				if err := e.spend(expression); err != nil {
+					return sequence{}, err
 				}
 				result.values = append(result.values, StateValue(activeState(inst, label, machine, leaf)))
 			}
