@@ -1,0 +1,37 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="AssignmentBodies" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="Tank"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="level" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=ScalarValues::Integer
+                (*ast.QualifiedName))))))
+      (Membership visibility="default"
+        (Usage kind="part" name="tank" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=Tank
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="action" name="fill" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (AssignmentActionNode body=true
+            (Membership visibility="default"
+              (Documentation locale="")))
+          (Membership visibility="default"
+            (Usage kind="action" name="top" ref=false direction="none" composite=false derived=false ordered=false nonunique=false node=true
+              (AssignmentActionNode body=true
+                (Usage kind="action" name="settle" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))
+          (AssignmentActionNode body=true)
+          (*ast.AssignmentActionNode)
+          (AssignmentActionNode body=true)
+          (AssignmentActionNode body=true)
+          (AssignmentActionNode body=true
+            (Membership visibility="default"
+              (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false)))
+          (AssignmentActionNode body=true
+            (Membership visibility="default"
+              (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false)))
+          (Membership visibility="default"
+            (Usage kind="action" name="named" ref=false direction="none" composite=false derived=false ordered=false nonunique=false node=true
+              (AssignmentActionNode body=true
+                (Membership visibility="default"
+                  (Usage kind="item" name="sample" ref=false direction="in" composite=false derived=false ordered=false nonunique=false))))))))))

@@ -435,6 +435,14 @@ func dumpDeclaration(b *strings.Builder, n Node, depth int) bool {
 		}
 		writeChildren(b, depth, kids)
 		return true
+	case *AssignmentActionNode:
+		// Only a written body is dumped: a `;`-ended assignment keeps its one-line form.
+		if !v.HasBody {
+			return false
+		}
+		b.WriteString(`(AssignmentActionNode body=true`)
+		writeChildren(b, depth, v.Members)
+		return true
 	case *SendStatement:
 		// The `to`/`via` distinction decides how the message is routed, so a
 		// golden that did not show it would not lock the parse.

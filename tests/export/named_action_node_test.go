@@ -373,8 +373,9 @@ func TestReferenceInsideANamedConditionalConvertsBack(t *testing.T) {
 		{"typed", "action n : Act if true {\n            action k;\n            action j subsets k;\n        }"},
 		{"name-only", "action n if true {\n            action k;\n            action j subsets k;\n        }"},
 		{"typed with an else", "action n : Act if true {\n            action k;\n        } else {\n            action k;\n            action j subsets k;\n        }"},
-		{"typed, an annotation about a member node", "action n : Act if true {\n            assign p.w := 1;\n            action k assign p.w := 2;\n" +
-			"            metadata IdentityMetadata::ElementId about k {\n                id = \"11111111-2222-3333-4444-555555555555\";\n            }\n        }"},
+		{"typed, an annotation about a member node", "action n : Act if true {\n" +
+			"            metadata : IdentityMetadata::ElementId about k { id = \"11111111-2222-3333-4444-555555555555\"; }\n" +
+			"            assign p.w := 1;\n            action k assign p.w := 2;\n        }"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package P {\n    part def PD { attribute w; }\n    part p : PD;\n    action def Act;\n    action def A {\n        " + tc.node + "\n    }\n}\n"

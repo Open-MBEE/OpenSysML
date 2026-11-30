@@ -92,10 +92,13 @@ func DeclaredNameAndMembers(node ast.Node) (Name, []ast.Node) {
 		if ShorthandRelationship(n) {
 			return Name{}, BodyMembers(n)
 		}
-		// A named send node is the statement it is written as, whose body
+		// A named send or assignment node is the statement it is written as, whose body
 		// declares the node's own members.
-		if send, ok := NodeStatement(n).(*ast.SendStatement); ok {
-			return identName(n.Ident), send.Members
+		switch statement := NodeStatement(n).(type) {
+		case *ast.SendStatement:
+			return identName(n.Ident), statement.Members
+		case *ast.AssignmentActionNode:
+			return identName(n.Ident), statement.Members
 		}
 		return identName(n.Ident), BodyMembers(n)
 	case *ast.Import:
@@ -171,6 +174,10 @@ func BehaviorNameAndMembers(node ast.Node) (Name, []ast.Node, bool) {
 		return NameOf(n.Name), nil, true
 	case *ast.WhileLoopActionNode:
 		return Name{}, n.Body, true
+	case *ast.SendStatement:
+		return Name{}, n.Members, true
+	case *ast.AssignmentActionNode:
+		return Name{}, n.Members, true
 	case *ast.IfActionNode:
 		branches := make([]ast.Node, 0, 2)
 		for _, branch := range n.Branches() {
