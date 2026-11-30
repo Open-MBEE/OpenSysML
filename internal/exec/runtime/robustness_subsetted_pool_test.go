@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -460,13 +461,19 @@ const subsettedValueCycleMakesNoObject = `package P {
 		part x : Node;
 		part listed : Node [*] = (x, r);
 		ref part r [1] subsets listed;
+		part many : Node [*] = m;
+		part m [*] subsets many;
+		part some : Node [*] = b;
+		part b [0..2] subsets some;
+		part any : Node [*] = n;
+		part n [0..*] subsets any;
 	}
 }`
 
 // testSubsettedValueCycleMakesNoObject reads a feature valued by an optional subsetter, and one valued
 // by a referential subsetter, each of which makes no object: the cycle is reported in either order, each time.
 func testSubsettedValueCycleMakesNoObject(t *testing.T) {
-	for _, order := range [][2]string{{"pool", "s"}, {"s", "pool"}, {"listed", "r"}, {"r", "listed"}} {
+	for _, order := range [][2]string{{"pool", "s"}, {"s", "pool"}, {"listed", "r"}, {"r", "listed"}, {"many", "m"}, {"m", "many"}, {"some", "b"}, {"b", "some"}, {"any", "n"}, {"n", "any"}} {
 		t.Run(order[0]+" first", func(t *testing.T) {
 			idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-cycle-makes-no-object>", parseAndBuild(t, subsettedValueCycleMakesNoObject))
 			inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
@@ -474,7 +481,7 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 				t.Fatalf("instantiate: %v", err)
 			}
 			subsetted := order[0]
-			if subsetted == "s" || subsetted == "r" {
+			if slices.Contains([]string{"s", "r", "m", "b", "n"}, subsetted) {
 				subsetted = order[1]
 			}
 			for read := 1; read <= 3; read++ {

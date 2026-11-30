@@ -1153,6 +1153,9 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 // makesOwnObjects reports whether a subsetter of the composite type makes the objects its lower
 // bound asks where it draws none: not a data, referential, abstract or optional one.
 func (ctx *Context) makesOwnObjects(feat *EffectiveFeature, composite *symbols.Symbol) bool {
+	if lower := feat.Multiplicity.Lower; lower.Known && !lower.Infinite && lower.Value == 0 {
+		return false
+	}
 	return composite != nil && !ctx.holdsData(feat) && !ctx.holdsOnlyContributions(feat)
 }
 
