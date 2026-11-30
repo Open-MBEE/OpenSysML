@@ -1720,7 +1720,7 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 // refuseBoundOutside reports a feature stating a value (bound, default or initial) other than the one a feature
 // it subsets holds, on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
 func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	if fv.Feature == nil || fv.Feature.Symbol == nil || fv.Feature.DefaultValue == nil || !fv.Materialized {
+	if fv.Feature == nil || fv.Feature.Symbol == nil || !fv.Materialized {
 		return nil
 	}
 	if err, checked := ctx.boundOutside[key]; checked {
@@ -1728,7 +1728,12 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	}
 	// Marked before the subsetted features are read, as each may read this one back.
 	ctx.boundOutside[key] = nil
-	err := inst.boundOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	var err error
+	if seen := map[string]bool{key.feature: true}; fv.Feature.DefaultValue != nil {
+		err = inst.boundOutsideSubsetted(ctx, fv, fv, seen)
+	} else {
+		err = inst.subsettedBoundOutside(ctx, fv, seen)
+	}
 	if errors.Is(err, errStillMaterializing) {
 		delete(ctx.boundOutside, key)
 		return nil
@@ -1763,6 +1768,32 @@ func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValu
 		}
 		if err := inst.boundOutsideSubsetted(ctx, fv, subsetted, seen); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// subsettedBoundOutside is refuseBoundOutside of a feature stating no value: the refusal of a feature it
+// subsets that states one, as its value is one of that feature's.
+func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen map[string]bool) error {
+	for _, name := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+		subsetted := inst.FeatureValues[name]
+		if seen[name] || subsetted == nil || subsetted.Feature == nil || subsetted.Feature.Symbol == nil {
+			continue
+		}
+		seen[name] = true
+		if subsetted.Feature.DefaultValue == nil {
+			if err := inst.subsettedBoundOutside(ctx, subsetted, seen); err != nil {
+				return err
+			}
+			continue
+		}
+		subsettedKey := featureValueRef{instance: inst.ID, feature: name}
+		if ctx.materializing[subsettedKey] > 0 || !subsetted.Materialized && len(ctx.materializing) > 0 {
+			return errStillMaterializing
+		}
+		if _, err := inst.GetFeatureValue(ctx, name); err != nil && ctx.boundOutside[subsettedKey] != nil {
+			return fmt.Errorf("subsetted feature %s of %s: %w", name, fv.Feature.Name, err)
 		}
 	}
 	return nil
@@ -2029,7 +2060,7 @@ func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[stri
 			single := ctx.singleValuedAmong(inst, bound)
 			leader := ctx.leadingSubsetter(inst, sub)
 			leads := leader != nil && slices.Contains(self, leader.Name)
-			if single != nil && leader != nil && !leads {
+			if single != nil && (leader != nil && !leads || ctx.statesReadableValue(inst, single)) {
 				return single
 			}
 			for _, name := range bound {
@@ -2046,6 +2077,13 @@ func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[stri
 		}
 	}
 	return nil
+}
+
+// statesReadableValue reports a feature of inst stating its value with `=` or `:=` that no read is
+// materializing: one that is reads its value from the feature asking, which then makes it.
+func (ctx *Context) statesReadableValue(inst *Instance, fv *FeatureValue) bool {
+	return fv.Feature.DefaultValue != nil && !fv.Feature.defaultIsFallback() &&
+		ctx.materializing[featureValueRef{instance: inst.ID, feature: fv.Feature.Name}] == 0
 }
 
 // singleValuedAmong is the first of the named features of inst holding at most one value, nil where none does.

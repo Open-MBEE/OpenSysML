@@ -93,6 +93,22 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			refused: "u", want: errOneValueNotBuilt, wantText: "u and v " + oneObj, within: map[string]string{"v": "w"}},
 		{name: "unify/initial_value_of_the_subsetted", body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;",
 			refused: "v", want: errOneValueNotBuilt, wantText: "v and w " + oneObj},
+		// A feature stating no value under a refused one is refused with it: its value is one of that feature's.
+		{name: "unify/below_the_refused", body: parts + "part u : Node :> w = z; part t : Node :> u;", refused: "u,t", want: errOneValueNotBuilt,
+			wantText: "u and v " + oneObj + ", as w holds both", within: map[string]string{"v": "w"}},
+		{name: "unify/below_an_optional_below_the_refused", body: parts + "part u : Node :> w = z; part m : Node [0..1] :> u; part t : Node :> m;",
+			refused: "u,t", want: errOneValueNotBuilt, wantText: "u and v " + oneObj + ", as w holds both", within: map[string]string{"v": "w"}},
+		{name: "distinct/below_the_refused", body: ints + "4; attribute t : ScalarValues::Integer :> u;", refused: "u,t", want: ErrMultiplicityViolation,
+			wantText: "other than the one v gives w", within: map[string]string{"v": "w"}},
+		// A stated value reaches every feature required below it, through each feature between.
+		{name: "control/chain_below_a_bound", body: "part y : Node; part w : Node = y; part v : Node :> w; part u : Node :> v; part t : Node :> u;",
+			within: map[string]string{"v": "w", "u": "v", "t": "u"}},
+		{name: "control/chain_of_integers_below_a_bound", body: "attribute w : ScalarValues::Integer = 4; attribute v : ScalarValues::Integer :> w; " +
+			"attribute u : ScalarValues::Integer :> v;", within: map[string]string{"v": "w", "u": "v"}},
+		{name: "control/below_an_optional_below_a_bound", body: "part y : Node; part w : Node = y; part v : Node [0..1] :> w; part u : Node :> v;",
+			within: map[string]string{"v": "w", "u": "v"}},
+		{name: "control/below_a_collection_below_a_bound", body: "part y : Node; part z : Node; part w : Node [*] = (y, z); part v : Node [2] :> w; " +
+			"part u : Node :> v;", within: map[string]string{"v": "w", "u": "v"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			head := "part def Box"
@@ -102,7 +118,7 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			src := "package test { part def Node; part def A :> Node; part def D :> Node disjoint from A; action def Act; " +
 				"enum def Color { red; green; } " + tc.decls + " " + head + " { " + tc.body + " } }"
 			var names []string
-			for _, name := range []string{"u", "v", "w"} {
+			for _, name := range []string{"t", "u", "v", "w"} {
 				if strings.Contains(tc.decls+tc.body, " "+name+" ") {
 					names = append(names, name)
 				}
@@ -116,10 +132,11 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 					held := map[string][]Value{}
 					for _, name := range order {
 						fv, err := inst.GetFeatureValue(ctx, name)
+						refused := slices.Contains(strings.Split(tc.refused, ","), name)
 						switch {
-						case name != tc.refused && err != nil:
+						case !refused && err != nil:
 							t.Errorf("read order %v: %s: %v", order, name, err)
-						case name != tc.refused:
+						case !refused:
 							held[name] = elementsOf(fv.HeldValue())
 						case !errors.Is(err, tc.want) || !strings.Contains(err.Error(), tc.wantText):
 							t.Errorf("read order %v: %s: %v, want %v: %s", order, name, err, tc.want, tc.wantText)

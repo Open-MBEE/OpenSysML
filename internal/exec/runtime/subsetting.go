@@ -1169,7 +1169,7 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 	for _, slot := range subsetted {
 		sub := slot.name
 		subFV, ok := slot.holder.FeatureValues[sub]
-		if !ok || !((ctx.valueBinds(subFV.Feature) && !subFV.Feature.defaultIsFallback()) || subFV.Written || subFV.BindingDerived) {
+		if !ok || !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) {
 			continue
 		}
 		subKey := featureValueRef{instance: slot.holder.ID, feature: sub}
@@ -1185,6 +1185,10 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
 				return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)
 			}
+		} else if err := ctx.boundOutside[subKey]; err != nil {
+			// A subsetted feature refused on its reads is refused here as there, though it holds a value.
+			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
+			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, refused)
 		}
 		held, err := ctx.HeldElements(subFV.HeldValue())
 		if err != nil {
@@ -1210,6 +1214,27 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
+}
+
+// holdsStated reports a feature of holder holding values by declaration: its own (a value, a write or a
+// binding, not a `default`), or those of a feature it is held to one value under that holds such.
+func (ctx *Context) holdsStated(holder *Instance, fv *FeatureValue, seen map[string]bool) bool {
+	if fv.Feature == nil || seen[fv.Feature.Name] {
+		return false
+	}
+	seen[fv.Feature.Name] = true
+	if (ctx.valueBinds(fv.Feature) && !fv.Feature.defaultIsFallback()) || fv.Written || fv.BindingDerived {
+		return true
+	}
+	if fv.Feature.Symbol == nil || fv.Feature.DefaultValue != nil || fewestOf(fv.Feature.Multiplicity) == 0 {
+		return false
+	}
+	for _, name := range ctx.declaredSubsettedNamesOf(holder, fv.Feature.Symbol) {
+		if above := holder.FeatureValues[name]; above != nil && ctx.holdsStated(holder, above, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // poolAdmits reports whether fv may hold v drawn from what it subsets: an object its types classify,
