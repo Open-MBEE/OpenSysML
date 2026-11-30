@@ -30,6 +30,7 @@ const toolValuesModel = `package test {
 	part def Odd {
 		attribute ratio = 1/3;
 		ref mixed = (zhub, 1/3);
+		ref mixedToo = (zhub, 1/3);
 		part zhub : Hub;
 	}
 	part odd : Odd;
@@ -225,8 +226,8 @@ func TestRuntimeRobustnessToolValues(t *testing.T) {
 			t.Fatalf("InvokeCalc: %v", err)
 		}
 		sent := runner.calls[0].Inputs[0].Value.Instance
-		if got := strings.Join(sent.Omitted, ","); got != "mixed,ratio" {
-			t.Fatalf("omitted = %q, want mixed,ratio", got)
+		if got := strings.Join(sent.Omitted, ","); got != "mixed,mixedToo,ratio" {
+			t.Fatalf("omitted = %q, want mixed,mixedToo,ratio", got)
 		}
 		// mixed reaches the hub first and is omitted, so zhub sends it in full, not by reference.
 		if len(sent.Features) != 1 || sent.Features[0].Name != "zhub" {
@@ -234,6 +235,11 @@ func TestRuntimeRobustnessToolValues(t *testing.T) {
 		}
 		if hub := sent.Features[0].Value.Instance; hub == nil || hub.Reference || len(hub.Features) != 1 {
 			t.Errorf("zhub = %+v, want the hub in full", hub)
+		}
+		// An omitted feature reads none of its objects: the budget of two covers odd and its hub.
+		ctx.maxElements = 2
+		if _, err := ctx.InvokeCalc(calcNamed(t, scope, "Weigh"), []Value{evalText(t, ctx, scope, "odd")}, scope); err != nil {
+			t.Fatalf("InvokeCalc within the budget: %v", err)
 		}
 	})
 	t.Run("cyclic_object", func(t *testing.T) {

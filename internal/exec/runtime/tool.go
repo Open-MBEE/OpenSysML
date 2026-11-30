@@ -554,17 +554,16 @@ func (ctx *Context) toolInput(tool string, param *symbols.Symbol, held Value) (T
 type toolSnapshot struct {
 	ctx   *Context
 	sent  map[int64]bool
-	order []int64
 	depth int
+	// probing reads no object: it answers whether a value is carried before any is sent.
+	probing bool
 }
 
-// forget unmarks the objects sent since mark, whose feature is not sent after all, so a
-// later holder sends them in full rather than as a reference to nothing.
-func (s *toolSnapshot) forget(mark int) {
-	for _, id := range s.order[mark:] {
-		delete(s.sent, id)
-	}
-	s.order = s.order[:mark]
+// carries reports whether a feature's value is carried, reading none of the objects it
+// holds: one is marked sent only under a feature that is sent.
+func (s *toolSnapshot) carries(held Value) (bool, error) {
+	_, carried, err := toolValueOf(held, &toolSnapshot{ctx: s.ctx, depth: s.depth, probing: true})
+	return carried, err
 }
 
 // spelled reports whether an object's feature can hold v: only JSON carries an object,
@@ -585,6 +584,9 @@ func (s *toolSnapshot) spelled(v semantics.Value) bool {
 // instance is the object id as the protocol carries it: in full the first time, by
 // reference after, and without its features past ToolInstanceDepth.
 func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
+	if s.probing {
+		return ToolValue{Instance: &ToolInstance{ID: id}}, nil
+	}
 	if s.sent[id] {
 		return ToolValue{Instance: &ToolInstance{ID: id, Reference: true}}, nil
 	}
@@ -603,7 +605,6 @@ func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
 			s.ctx.maxElements, ErrElementLimitExceeded, MaxElementsEnvVar)
 	}
 	s.sent[id] = true
-	s.order = append(s.order, id)
 	s.depth++
 	defer func() { s.depth-- }()
 	// Name order, since reading a feature materializes the object it holds and so decides its id.
@@ -622,19 +623,20 @@ func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
 		if !fv.Materialized || held.Kind == ValInvalid || held.Kind == ValNull {
 			continue
 		}
-		mark := len(s.order)
-		value, carried, err := toolValueOf(held, s)
+		if s.unvalued(held, fv) {
+			continue
+		}
+		carried, err := s.carries(held)
 		if err != nil {
 			return ToolValue{}, err
 		}
 		if !carried {
-			s.forget(mark)
 			out.Omitted = append(out.Omitted, name)
 			continue
 		}
-		if s.unvalued(held, fv) {
-			s.forget(mark)
-			continue
+		value, _, err := toolValueOf(held, s)
+		if err != nil {
+			return ToolValue{}, err
 		}
 		out.Features = append(out.Features, ToolFeature{Name: name, Value: value})
 	}
