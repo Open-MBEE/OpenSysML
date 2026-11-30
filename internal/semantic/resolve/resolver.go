@@ -791,8 +791,9 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	// A feature that took its name from qn is never what qn names.
 	res := r.walkQualified(scope, qn, hide.hiding(qn))
 	delete(r.resolving, qn)
-	// An alias standing for itself until its target is known answers this read only.
-	pending := r.aliasPending(res.sym)
+	// An alias standing for itself until its target is known, or whose own target
+	// reference is not read yet, answers this read only.
+	pending := r.aliasPending(res.sym) || r.aliasUnread(res.sym)
 	if !r.leave(!res.ok || r.aliasMissed(res.sym)) || (r.leadPassed && r.leadOf.Imported == qn) || pending {
 		return r.found(res)
 	}

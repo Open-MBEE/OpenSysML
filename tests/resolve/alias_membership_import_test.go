@@ -240,6 +240,24 @@ func TestAliasMissedUnderALookupIsReadAfresh(t *testing.T) {
 	}
 }
 
+// A reference through an alias that names an alias whose own target is
+// unresolved is reported: neither alias names an element (KerML 8.2.3.2).
+func TestAliasChainEndingAtNothingIsReported(t *testing.T) {
+	for _, src := range []string{
+		`package Q { part def T :> T::A { alias B for S::m; alias A for B; } }`,
+		`package Q { part def T :> T::A { alias C for S::m; alias B for C; alias A for B; } }`,
+	} {
+		r, _, _ := resolvedDoc(t, src)
+		reported := false
+		for _, d := range r.Diagnostics {
+			reported = reported || strings.HasPrefix(d.Message, "unresolved reference: T::A")
+		}
+		if !reported {
+			t.Errorf("%s: expected T::A to be reported unresolved, got %v", src, r.Diagnostics)
+		}
+	}
+}
+
 // A long ring of aliases an import leads into is settled once, not walked again
 // for every alias in it: resolving the document stays well inside the bound.
 func TestAliasRingIsSettledOnce(t *testing.T) {
