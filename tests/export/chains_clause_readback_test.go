@@ -85,6 +85,53 @@ func TestChainsClauseOfAnUndeclaredFeatureIsRefusedFromInterchange(t *testing.T)
 	}
 }
 
+// A nameless `feature chains a.b;` is KerML only: read as SysML, `chains` is its name. The graph and
+// the default element form record the grammar and keep it; -interchange records none, so its
+// read-back is refused rather than written as a feature named `chains`.
+func TestNamelessChainsClauseIsKeptOrRefused(t *testing.T) {
+	t.Parallel()
+	const src = `package K {
+    classifier A { feature b; }
+    classifier C {
+        feature a : A;
+        feature chains a.b;
+    }
+}
+`
+	const want = "feature chains a.b;"
+	turtle, err := convert.Convert("c.kerml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("c.ttl", graphAlone(t, turtle, true), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil || !strings.Contains(string(back), want) {
+		t.Errorf("the graph alone should read back %q, got %v\n%s", want, err, back)
+	}
+	for name, interchange := range map[string]bool{"default": false, "interchange": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			document, err := convert.ConvertWith(
+				"c.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: interchange},
+			)
+			if err != nil {
+				t.Fatalf("to the element form: %v", err)
+			}
+			if got := strings.Count(string(document), `"@type": "FeatureChaining"`); got != 2 {
+				t.Errorf("the element document holds %d FeatureChaining elements, want the 2 links of the chain", got)
+			}
+			back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+			switch {
+			case !interchange && (err != nil || !strings.Contains(string(back), want)):
+				t.Errorf("the read-back should state %q, got %v\n%s", want, err, back)
+			case interchange && err == nil:
+				t.Errorf("the read-back should be refused, got\n%s", back)
+			case interchange && !strings.Contains(err.Error(), "cannot convert the references the graph links"):
+				t.Errorf("the refusal should name the references the graph links, got %v", err)
+			}
+		})
+	}
+}
+
 // A later `chains` clause opens in the feature the one before it chains last (KerML 8.2.3.5.2),
 // so `chains b chains f.a` links B::f, not the sibling f, and reads back as the chain b.f.a.
 func TestLaterChainsClauseLinksAMemberOfThePreviousChainingFeature(t *testing.T) {
