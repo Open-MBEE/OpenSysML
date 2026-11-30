@@ -888,15 +888,28 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 	}
 	var target *symbols.Symbol
 	var ok bool
-	r.resolvingImports[imp] = true
+	r.suspend(imp)
 	// The target is read on its own, apart from the lookup that needs it.
 	r.aside(func() { target, ok = r.resolveImportTarget(scope, imp) })
-	delete(r.resolvingImports, imp)
+	r.resume(imp)
 	if ok && remember && !r.aliasPending(target) {
 		journalNew(r, r.importTargets, imp, imp)
 		r.importTargets[imp] = resolution{sym: target, ok: true}
 	}
 	return target, ok
+}
+
+// suspend begins the read of imp's target: imp surfaces no member until resume.
+// An alias that missed under the imports read so far may resolve under these.
+func (r *Resolver) suspend(imp *ast.Import) {
+	r.resolvingImports[imp] = true
+	clear(r.aliasMisses)
+}
+
+// resume ends the read of imp's target that suspend began.
+func (r *Resolver) resume(imp *ast.Import) {
+	delete(r.resolvingImports, imp)
+	clear(r.aliasMisses)
 }
 
 // aliasPending reports whether sym is an alias standing for itself that is not
