@@ -6951,9 +6951,24 @@ func (e *Evaluator) structureFeaturingTypes(
 			Detail:   class + "::" + property + " owned TypeFeaturing relationships are unavailable",
 		})
 	}
-	values := make([]Value, 0)
+	featurings := make([]Element, 0, len(relations.Values))
 	for _, relation := range relations.Values {
-		types, ok := e.relationshipEndpoints(relation.Element, "featuringType")
+		featurings = append(featurings, relation.Element)
+	}
+	// Feature::featuringType reads every TypeFeaturing of the feature, not its owned ones alone (KerML 8.3.3.3.4).
+	if standalone, ok := e.options.Structure.(TypeFeaturingStructure); ok {
+		others, ok := standalone.StandaloneTypeFeaturings(element)
+		if !ok {
+			return unsupported(Reason{
+				Category: ReasonUnrepresentedEndpoint,
+				Detail:   class + "::" + property + " standalone TypeFeaturing relationships are unavailable",
+			})
+		}
+		featurings = append(featurings, others...)
+	}
+	values := make([]Value, 0)
+	for _, relation := range featurings {
+		types, ok := e.relationshipEndpoints(relation, "featuringType")
 		if !ok {
 			return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "TypeFeaturing::featuringType"})
 		}

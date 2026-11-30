@@ -732,6 +732,21 @@ func (s *SymbolStructure) Annotations(element Element) ([]Element, bool) {
 	return s.relationshipsOf(s.model.MetadataAnnotationsOf(sym)), true
 }
 
+// StandaloneTypeFeaturings lists the `featuring f by T;` declarations that feature the element.
+func (s *SymbolStructure) StandaloneTypeFeaturings(element Element) ([]Element, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sym, ok := s.symbolOfLocked(element)
+	if !ok {
+		// An element that stands for no symbol has no name a declaration could feature it by.
+		if element.IsMembership || element.Symbol == nil {
+			return nil, true
+		}
+		sym = element.Symbol
+	}
+	return s.relationshipsOf(s.model.StandaloneTypeFeaturings(sym)), true
+}
+
 // LibraryMember is the library symbol whose membership a library membership's handle
 // names: the member an owning membership owns, or the alias a Membership is.
 func (s *SymbolStructure) LibraryMember(membership Element) (*symbols.Symbol, bool) {

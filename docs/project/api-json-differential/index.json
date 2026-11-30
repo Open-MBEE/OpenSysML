@@ -1097,8 +1097,8 @@
         "presentEqual": 2447825,
         "presentDifferent": 175497,
         "oursMissing": 196070,
-        "pilotMissing": 92358,
-        "absentBoth": 2642516,
+        "pilotMissing": 92359,
+        "absentBoth": 2642515,
         "indeterminate": 76637,
         "pilotNondeterministic": 587
       },
@@ -1247,8 +1247,8 @@
           "presentEqual": 133445,
           "presentDifferent": 11452,
           "oursMissing": 7717,
-          "pilotMissing": 9510,
-          "absentBoth": 120143,
+          "pilotMissing": 9511,
+          "absentBoth": 120142,
           "indeterminate": 1841,
           "pilotNondeterministic": 9
         },

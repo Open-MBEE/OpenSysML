@@ -5,3 +5,5 @@
   `subsetting-featuring-types` or `redefinition-no-inherited`; such models were accepted.
   A reference to `g` in an expression and a connector end naming it are still judged by
   the inline clause alone, as the pilot implementation judges them.
+  The reflective reads agree: `GetElementProperties` and the api-json element form answer
+  `featuringType` with the declared type too, which the pilot's export leaves out.

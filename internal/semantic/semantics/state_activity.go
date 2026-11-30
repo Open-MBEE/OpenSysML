@@ -50,6 +50,27 @@ func (m *Model) FeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
 // StandaloneFeaturingTypes returns the featuring types that `featuring sym by T;`
 // declarations anywhere in the workspace give sym, in document then declaration order.
 func (m *Model) StandaloneFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, featuring := range m.standaloneFeaturingsOf(sym) {
+		if !slices.Contains(out, featuring.typ) {
+			out = append(out, featuring.typ)
+		}
+	}
+	return out
+}
+
+// StandaloneTypeFeaturings returns the `featuring sym by T;` declarations that feature sym,
+// the TypeFeaturing relationships sym does not own, in document then declaration order.
+func (m *Model) StandaloneTypeFeaturings(sym *symbols.Symbol) []*symbols.Symbol {
+	featurings := m.standaloneFeaturingsOf(sym)
+	out := make([]*symbols.Symbol, 0, len(featurings))
+	for _, featuring := range featurings {
+		out = append(out, featuring.rel)
+	}
+	return out
+}
+
+func (m *Model) standaloneFeaturingsOf(sym *symbols.Symbol) []typeFeaturing {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
@@ -68,16 +89,21 @@ func (m *Model) StandaloneFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol 
 	return m.standaloneFeaturing.bySym[sym]
 }
 
-// standaloneFeaturing keys the featuring types of the standalone `featuring` declarations by
-// the feature featured and by its declaration, which a re-indexed twin of the feature shares.
+// typeFeaturing is one standalone `featuring` declaration and the featuring type it states.
+type typeFeaturing struct {
+	rel, typ *symbols.Symbol
+}
+
+// standaloneFeaturing keys the standalone `featuring` declarations by the feature featured
+// and by its declaration, which a re-indexed twin of the feature shares.
 type standaloneFeaturing struct {
-	bySym  map[*symbols.Symbol][]*symbols.Symbol
-	byDecl map[ast.Node][]*symbols.Symbol
+	bySym  map[*symbols.Symbol][]typeFeaturing
+	byDecl map[ast.Node][]typeFeaturing
 }
 
 // indexStandaloneFeaturing resolves the ends of every gathered `featuring` declaration.
 func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
-	index := &standaloneFeaturing{bySym: map[*symbols.Symbol][]*symbols.Symbol{}, byDecl: map[ast.Node][]*symbols.Symbol{}}
+	index := &standaloneFeaturing{bySym: map[*symbols.Symbol][]typeFeaturing{}, byDecl: map[ast.Node][]typeFeaturing{}}
 	m.featuringBuilding = m.resolver.Enter()
 	defer func() {
 		m.featuringBuilding = 0
@@ -90,11 +116,9 @@ func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
 			if featured == nil || featuring == nil {
 				continue
 			}
-			if !slices.Contains(index.bySym[featured], featuring) {
-				index.bySym[featured] = append(index.bySym[featured], featuring)
-			}
-			if featured.Decl != nil && !slices.Contains(index.byDecl[featured.Decl], featuring) {
-				index.byDecl[featured.Decl] = append(index.byDecl[featured.Decl], featuring)
+			index.bySym[featured] = append(index.bySym[featured], typeFeaturing{rel: rel, typ: featuring})
+			if featured.Decl != nil {
+				index.byDecl[featured.Decl] = append(index.byDecl[featured.Decl], typeFeaturing{rel: rel, typ: featuring})
 			}
 		}
 	}

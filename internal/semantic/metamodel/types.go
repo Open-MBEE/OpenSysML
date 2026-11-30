@@ -159,6 +159,12 @@ type AnnotationStructure interface {
 	Annotations(Element) ([]Element, bool)
 }
 
+// TypeFeaturingStructure lists the TypeFeaturing relationships whose featureOfType is the
+// element and that it does not own, each a `featuring f by T;` declaration of its own.
+type TypeFeaturingStructure interface {
+	StandaloneTypeFeaturings(Element) ([]Element, bool)
+}
+
 // ElementIdentityStructure optionally supplies stable API identities for
 // elements whose derived values contain an ID rather than an element handle.
 type ElementIdentityStructure interface {
