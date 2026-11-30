@@ -2074,10 +2074,10 @@ func (ctx *Context) statedBeside(inst *Instance, name, other string) bool {
 	})
 }
 
-// statingValueOf names the feature stating the value the subsetted feature holds: itself with `=`, `:=` or a `default`
+// statingValueOf names the feature stating the value the subsetted feature holds: itself assigned one or with `=`, `:=` or a `default`
 // stating one, else the subsetter stating one that leads a single-valued one; empty where subsetters' values add up.
 func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name string) string {
-	if subsetted.Feature.statesValue() {
+	if subsetted.Feature.statesValue() || subsetted.Written {
 		return name
 	}
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {

@@ -357,3 +357,35 @@ func TestRuntimeRobustnessSubsetterSiblingWrite(t *testing.T) {
 		})
 	}
 }
+
+// A feature assigned an object beside a subsetter bound to another is named, with the subsetter, by the refusal on each.
+func TestRuntimeRobustnessSubsetterBindingBesideAWrite(t *testing.T) {
+	const src = "package test { part def Node; part def Box { part o : Node; part y : Node; part w : Node; part v : Node :> w = y; } }"
+	for _, tc := range []struct{ source, wantText string }{
+		{source: "o", wantText: "v and w must hold one object, as w holds both"},
+		{source: "y"},
+	} {
+		for _, order := range readOrders([]string{"w", "v"}) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			fv, err := inst.GetFeatureValue(ctx, tc.source)
+			if err != nil {
+				t.Fatalf("%s: %v", tc.source, err)
+			}
+			if err := inst.SetFeatureValue(ctx, "w", fv.HeldValue()); err != nil {
+				t.Fatalf("w := %s: %v", tc.source, err)
+			}
+			for _, name := range order {
+				_, err := inst.GetFeatureValue(ctx, name)
+				switch {
+				case tc.wantText == "" && err != nil:
+					t.Errorf("w := %s, read order %v: %s: %v", tc.source, order, name, err)
+				case tc.wantText != "" && (!errors.Is(err, errOneValueNotBuilt) || !strings.Contains(err.Error(), tc.wantText)):
+					t.Errorf("w := %s, read order %v: %s: err = %v, want not supported naming %q", tc.source, order, name, err, tc.wantText)
+				}
+			}
+		}
+	}
+}
