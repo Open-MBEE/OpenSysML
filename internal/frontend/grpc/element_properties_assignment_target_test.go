@@ -54,25 +54,26 @@ func TestElementPropertiesReadChainedAssignmentTarget(t *testing.T) {
 		expect(base, "owningMembership", base+"_om FeatureValue")
 		expect(base+"_om", "value", base+" FeatureReferenceExpression")
 		expect(base+"_om", "featureWithValue", target+" ReferenceUsage")
-		expect(node, "ownedRelationship",
-			target+"_om ParameterMembership",
-			node+"_ptarget_om OwningMembership",
-			node+"_pvalueParameter_om ParameterMembership")
-		// The written target is a reference to what follows the base: it binds no operand.
-		expect(node+"_ptarget_om", "ownedMemberElement", node+"_ptarget FeatureReferenceExpression")
-		expect(node+"_ptarget", "parameter", node+"_ptarget_pout Feature")
 	}
-	expect(two+"_ptarget", "referent", "R__PQ__q AttributeUsage")
-	expect(two+"_ptarget", "ownedRelationship",
-		two+"_ptarget_preferent Membership",
-		two+"_ptarget_pout_om ReturnParameterMembership")
-	// Two features after the base are a chain Feature the reference owns.
-	expect(three+"_ptarget", "referent", three+"_ptarget_preferent Feature")
+	// One feature after the base is a Membership the assignment owns, as the pilot exports it
+	// (SysML.xtext FeatureChainMember).
+	expect(two, "ownedRelationship",
+		two+"_ptargetParameter_om ParameterMembership",
+		two+"_ptarget Membership",
+		two+"_pvalueParameter_om ParameterMembership")
+	expect(two+"_ptarget", "memberElement", "R__PQ__q AttributeUsage")
+	expect(two+"_ptarget", "membershipOwningNamespace", two+" AssignmentActionUsage")
+	// Two features after the base are a chain Feature the assignment owns.
+	expect(three, "ownedRelationship",
+		three+"_ptargetParameter_om ParameterMembership",
+		three+"_ptarget_om OwningMembership",
+		three+"_pvalueParameter_om ParameterMembership")
+	expect(three+"_ptarget_om", "ownedMemberElement", three+"_ptarget Feature")
 	expect(three+"_ptarget", "ownedRelationship",
-		three+"_ptarget_preferent_om OwningMembership",
-		three+"_ptarget_pout_om ReturnParameterMembership")
-	expect(three+"_ptarget_preferent", "chainingFeature", "R__PQ__r PartUsage", "R__PQ__r__s AttributeUsage")
+		three+"_ptarget_pfc0 FeatureChaining",
+		three+"_ptarget_pfc1 FeatureChaining")
+	expect(three+"_ptarget", "chainingFeature", "R__PQ__r PartUsage", "R__PQ__r__s AttributeUsage")
 	// An unchained target has no base: its parameter owns only the feature it nests.
 	expect(one+"_ptargetParameter", "ownedRelationship", one+"_ptargetParameter_ptargetFeature_om FeatureMembership")
-	expect(one+"_ptarget", "referent", "R__A__v ReferenceUsage")
+	expect(one+"_ptarget", "memberElement", "R__A__v ReferenceUsage")
 }

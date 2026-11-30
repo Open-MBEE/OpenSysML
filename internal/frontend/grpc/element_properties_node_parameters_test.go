@@ -52,7 +52,7 @@ func TestElementPropertiesReadActionNodeParameters(t *testing.T) {
 			assign,
 			[]string{
 				assign + "_ptargetParameter_om ParameterMembership",
-				assign + "_ptarget_om OwningMembership",
+				assign + "_ptarget Membership",
 				assign + "_pvalueParameter_om ParameterMembership",
 			},
 			[]string{assign + "_ptargetParameter ReferenceUsage", assign + "_pvalueParameter ReferenceUsage"},

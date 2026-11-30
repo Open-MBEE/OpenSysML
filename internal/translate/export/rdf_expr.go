@@ -1280,6 +1280,19 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		// A chain feature is written as its `a.b.c` reference wherever the
 		// property that names it is written, not as an expression.
 		parents[triple.Object.Value] = append(parents[triple.Object.Value], triple.Subject)
+		if el, ok := d.byIRI[triple.Subject.Value]; ok && triple.Predicate.Value == rdf.OpenSysML+xTarget {
+			// The chain an assignment owns as its written target is the text after its base.
+			text, kept := d.expressionText(triple.Object)
+			if !kept {
+				if text, err = d.referenceName(triple.Object, el); err != nil {
+					return err
+				}
+			}
+			if el.expressions == nil {
+				el.expressions = map[string]string{}
+			}
+			el.expressions[triple.Predicate.Value] = text
+		}
 		return nil
 	}
 	featureValueOwner, skip, err := d.valueOwner(triple, valueTargets, directValues)
@@ -1558,14 +1571,10 @@ func (d *decoder) assignmentTargetBase(node rdf.Term) (rdf.Term, bool) {
 // chainOperand is the element the first segment of chain is written after: the base of the
 // chain an assignment's target references, else "" for a chain written from its own root.
 func (d *decoder) chainOperand(chain rdf.Term) string {
-	written, ok := d.graph.Object(chain, rdf.SysML+pOwner)
-	if !ok {
+	if _, chained := d.assignmentTargetBase(chain); !chained {
 		return ""
 	}
-	if _, chained := d.assignmentTargetBase(written); !chained {
-		return ""
-	}
-	return d.operandElement(written)
+	return d.operandElement(chain)
 }
 
 // assignmentTargetMember is the one feature an assignment's written target reaches from its
@@ -1574,14 +1583,11 @@ func (d *decoder) assignmentTargetMember(node rdf.Term) (rdf.Term, bool) {
 	if _, ok := d.assignmentTargetBase(node); !ok {
 		return rdf.Term{}, false
 	}
-	member, ok := d.graph.Object(node, rdf.SysML+pReferent)
-	if !ok || !member.IsIRI() {
+	if d.metaclass(node) != mMembership {
 		return rdf.Term{}, false
 	}
-	if chain, err := d.chainFeatureTerm(member); err != nil || chain {
-		return rdf.Term{}, false
-	}
-	return member, true
+	member, ok := d.graph.Object(node, rdf.SysML+pMemberElement)
+	return member, ok && member.IsIRI()
 }
 
 // assignmentTargetLink reports a FeatureChaining of the chain an assignment's target
@@ -1594,11 +1600,7 @@ func (d *decoder) assignmentTargetLink(node rdf.Term) bool {
 	if !ok {
 		return false
 	}
-	written, ok := d.graph.Object(chain, rdf.SysML+pOwner)
-	if !ok {
-		return false
-	}
-	_, chained := d.assignmentTargetBase(written)
+	_, chained := d.assignmentTargetBase(chain)
 	return chained
 }
 
@@ -1709,10 +1711,14 @@ func (d *decoder) expressionForm(node rdf.Term, in *element) (operand, error) {
 		return primary("*", nil)
 	case mNullExpression:
 		return primary("null", nil)
-	case mFeatureReference:
+	case mMembership:
+		// The written target of an assignment: the feature it names, after its base where it has one.
 		if member, ok := d.assignmentTargetMember(node); ok {
 			return primary(d.segmentName(node, member, in))
 		}
+		return primary(d.expressionReference(node, rdf.SysML+pMemberElement, in,
+			"an assignment's target names the feature it assigns"))
+	case mFeatureReference:
 		return primary(d.expressionReference(node, rdf.SysML+pReferent, in,
 			"a feature reference names the feature it reads"))
 	case mMetadataAccess:

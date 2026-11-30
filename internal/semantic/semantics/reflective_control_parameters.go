@@ -44,6 +44,10 @@ type controlParts struct {
 	// second nested in the first; referent is the name of the feature assigned.
 	startingAt, accessedFeature *symbols.Symbol
 	referent                    *ast.QualifiedName
+	// targetMembership is the Membership through which an assignment names the one feature its
+	// target writes, nil for a chain of several; targetMember is that feature's name.
+	targetMembership *symbols.Symbol
+	targetMember     *ast.QualifiedName
 }
 
 // controlPartsOf are the parts of the control action sym, synthesized once per model so every
@@ -134,6 +138,16 @@ func (m *Model) controlPartsOf(sym *symbols.Symbol) *controlParts {
 				part.Expr.Slot = slot
 			}
 			return part
+		}
+		if _, links := ast.WrittenTarget(d.Target); namesAssignmentTarget(d.Target) {
+			parts.targetMember = links[0]
+			parts.targetMembership = &symbols.Symbol{
+				Kind:       symbols.SymbolRelationship,
+				DocName:    sym.DocName,
+				DeclSpan:   d.Target.Span(),
+				Visibility: sym.Visibility,
+				Implicit:   &symbols.ImplicitRelationship{Owner: sym, Form: symbols.ImplicitReferenceMembership, Slot: "ptarget"},
+			}
 		}
 		parts.startingAt = nested(target, "targetFeature")
 		parts.accessedFeature = nested(parts.startingAt, "accessedFeature")

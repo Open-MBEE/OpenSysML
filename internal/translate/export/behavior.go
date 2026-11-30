@@ -193,8 +193,8 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 			// The target parameter nests the feature assigned and the one accessed
 			// (SysML.xtext TargetParameter, TargetFeature).
 			target := e.nodeParameter(subject, xTargetParameter, mParameterMembership)
-			base, links := ast.TargetChain(n.Target)
-			if len(links) > 0 {
+			base, links := ast.WrittenTarget(n.Target)
+			if base != nil {
 				if err := e.assignmentTargetBase(subject, target, owner, base); err != nil {
 					return true, err
 				}
@@ -202,7 +202,7 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 			e.nodeParameter(e.nodeParameter(target, xTargetFeature, mFeatureMembership), xAccessedFeature, mFeatureMembership)
 			var err error
 			if len(links) > 0 {
-				err = e.assignmentTargetLinks(subject, n.Target, links)
+				err = e.assignmentTargetMember(subject, n.Target, links)
 			} else {
 				err = e.expression(subject, e.sysx(xTarget), xTarget, owner, n.Target)
 			}
@@ -563,25 +563,26 @@ func (e *encoder) assignmentTargetBase(subject, parameter rdf.Term, owner string
 	return e.expressionOwnership(value, parameter, mFeatureValue)
 }
 
-// assignmentTargetLinks emits the written target of a chained assignment: a reference to the
-// features chained onto the base, which it does not own again.
-func (e *encoder) assignmentTargetLinks(subject rdf.Term, target ast.Node, links []*ast.QualifiedName) error {
+// assignmentTargetMember emits the written target of an assignment as the pilot exports it
+// (SysML.xtext FeatureChainMember): a Membership naming the feature, or the chain Feature it owns.
+func (e *encoder) assignmentTargetMember(subject rdf.Term, target ast.Node, links []*ast.QualifiedName) error {
 	written := e.ids.mintedNode(rdf.ExpressionIRI(subject, xTarget), subject, xTarget)
+	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
 	e.graph.Add(subject, e.sysx(xTarget), written)
 	chained := source.Span{Offset: links[0].Span().Offset, Len: target.Span().End() - links[0].Span().Offset}
 	e.graph.Add(written, e.sysx(xSourceText), rdf.String(strings.TrimSpace(e.src.code(chained))))
-	e.graph.Add(written, e.sysml(pElementID), rdf.String(rdf.LocalName(written.Value)))
-	e.typed(written, mFeatureReference)
 	if len(links) == 1 && !qualifiedNameHasChain(links[0]) {
-		e.featureReferent(written, e.reference(links[0]))
-	} else {
-		var features []rdf.Term
-		for _, link := range links {
-			features = append(features, e.chainLinkReferences(link)...)
-		}
-		e.referentChain(written, features)
+		e.referenceMembershipAt(subject, e.reference(links[0]), written)
+		e.graph.Add(written, e.sysml(pMembershipOwningNamespace), subject)
+		return nil
 	}
-	e.resultParameter(written)
+	e.typed(written, mFeature)
+	e.graph.Add(written, e.sysml(pElementID), rdf.String(rdf.LocalName(written.Value)))
+	var features []rdf.Term
+	for _, link := range links {
+		features = append(features, e.chainLinkReferences(link)...)
+	}
+	e.featureChainings(written, features)
 	return e.expressionOwnership(written, subject, mOwningMembership)
 }
 

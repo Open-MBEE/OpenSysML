@@ -181,6 +181,23 @@ func TargetChain(target Node) (base Node, links []*QualifiedName) {
 	return base, links
 }
 
+// WrittenTarget splits an assignment's target into the expression its chain starts from, nil
+// for a name alone, and the features written after it; links is nil for any other target.
+func WrittenTarget(target Node) (base Node, links []*QualifiedName) {
+	if base, links = TargetChain(target); len(links) > 0 {
+		return base, links
+	}
+	switch t := target.(type) {
+	case *QualifiedName:
+		return nil, []*QualifiedName{t}
+	case *FeatureReference:
+		if t.Name != nil {
+			return nil, []*QualifiedName{t.Name}
+		}
+	}
+	return nil, nil
+}
+
 // QualifiedNameHasChain reports whether name reaches its element through a
 // dotted feature chain (`a.b`), which the metamodel owns as a chain feature.
 func QualifiedNameHasChain(name *QualifiedName) bool {

@@ -1267,10 +1267,13 @@ func TestChainedAssignmentTargetOwnsItsBaseOnce(t *testing.T) {
 		"expr:R__A__two_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
 		"expr:R__A__three_ptargetParameter_pvalue_om\n    a sysml:FeatureValue ;",
 		"expr:R__A__two_ptargetParameter_pvalue\n    a sysml:FeatureReferenceExpression ;",
-		"expr:R__A__two_ptarget\n    a sysml:FeatureReferenceExpression ;",
-		"expr:R__A__three_ptarget\n    a sysml:FeatureReferenceExpression ;",
-		"expr:R__A__three_ptarget_preferent\n    a sysml:Feature ;",
-		"expr:R__A__three_ptarget_preferent_pfc1\n    a sysml:FeatureChaining ;",
+		// The written target is the FeatureChainMember the assignment owns (SysML.xtext
+		// AssignmentNodeDeclaration), as the pilot exports it: a Membership, or the chain it owns.
+		"expr:R__A__two_ptarget\n    a sysml:Membership ;",
+		"expr:R__A__one_ptarget\n    a sysml:Membership ;",
+		"expr:R__A__three_ptarget\n    a sysml:Feature ;",
+		"expr:R__A__three_ptarget_om\n    a sysml:OwningMembership ;",
+		"expr:R__A__three_ptarget_pfc1\n    a sysml:FeatureChaining ;",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the graph should state %q", want)
@@ -1278,7 +1281,8 @@ func TestChainedAssignmentTargetOwnsItsBaseOnce(t *testing.T) {
 	}
 	for _, absent := range []string{
 		"expr:R__A__two_ptarget_pa0", "expr:R__A__three_ptarget_pa0",
-		"expr:R__A__one_ptargetParameter_pvalue", "expr:R__A__three_ptarget_preferent_pfc2",
+		"expr:R__A__one_ptargetParameter_pvalue", "expr:R__A__three_ptarget_pfc2",
+		"expr:R__A__one_ptarget_om", "expr:R__A__two_ptarget_om", "_ptarget_pout", "_ptarget_preferent",
 	} {
 		if strings.Contains(text, absent) {
 			t.Errorf("the graph should not state %q", absent)
