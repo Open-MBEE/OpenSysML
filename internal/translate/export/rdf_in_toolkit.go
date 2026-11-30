@@ -349,6 +349,7 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.deriveQualifiedNames()
 	deriveTransitionHeads(graph, meta)
 	n.derivePerformExpressions()
+	n.deriveTerminateTargets()
 	n.markImplicitKinds()
 	return graph, statedNames, nil
 }
@@ -1248,6 +1249,26 @@ func (n *normalizer) derivePerformExpressions() {
 			// A type the graph holds is spelled from the typing, as the mapping's own graph has it.
 			if !target.IsIRI() {
 				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+			}
+		}
+	}
+}
+
+// deriveTerminateTargets writes the expression a terminate action owns through a plain
+// membership back as the occurrence its `terminate` names.
+func (n *normalizer) deriveTerminateTargets() {
+	graph := n.graph
+	for _, subject := range graph.Subjects() {
+		if n.meta(subject) != mTerminate || graph.HasProperty(subject, rdf.OpenSysML+xExpression) {
+			continue
+		}
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			if n.meta(membership) != mOwningMembership {
+				continue
+			}
+			if target := firstIRI(graph, membership, pOwnedMemberElement, pMemberElement); expressionMetaclasses[n.meta(target)] {
+				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+				break
 			}
 		}
 	}
