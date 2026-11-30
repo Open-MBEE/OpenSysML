@@ -136,12 +136,17 @@ func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
 	if err != nil || all.Error != "" {
 		t.Fatalf("GetElementProperties(Base::things): %v %s", err, all.GetError())
 	}
+	found := 0
 	for _, property := range all.Properties {
 		if property.Name == "featuringType" {
+			found++
 			if got := elementNames(property.Values); !slices.Equal(got, []string{"P::T", "P::U"}) {
 				t.Errorf("Base::things featuringType among every property = %v, want [P::T P::U]", got)
 			}
 		}
+	}
+	if found != 1 {
+		t.Errorf("Base::things lists featuringType %d times among every property, want once", found)
 	}
 }
 

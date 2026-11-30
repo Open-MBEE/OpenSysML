@@ -75,25 +75,32 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		id = reader.model.Index.GetFQN(sym)
 	}
 	resp := libraryElementProperties(id, req.Properties, s.looksUpByName(req))
-	if ok {
+	if ok && resp.Error == "" {
+		// A read of every property lists only what the library form populates.
+		if len(req.Properties) == 0 && !slices.ContainsFunc(resp.Properties, isFeaturingType) {
+			named := libraryElementProperties(id, []string{"featuringType"}, s.looksUpByName(req))
+			if reader.addModelFeaturingTypes(sym, named) {
+				resp.Properties = append(resp.Properties, named.Properties...)
+			}
+			return resp
+		}
 		reader.addModelFeaturingTypes(sym, resp)
 	}
 	return resp
 }
 
 // addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
-// `featuring` declarations give it (KerML 8.3.3.3.4), which the library document's form lacks.
-func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) {
+// `featuring` declarations give it (KerML 8.3.3.3.4), and reports whether it had any to add.
+func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	types := r.semantics.StandaloneFeaturingTypes(sym)
-	if len(types) == 0 {
-		return
-	}
+	added := false
 	for _, property := range resp.Properties {
-		if property.Name != "featuringType" || property.DefiningClass != "Feature" || property.Unsupported != "" {
+		if len(types) == 0 || !isFeaturingType(property) {
 			continue
 		}
+		added = true
 		for _, typ := range types {
 			ref := r.ref(typ, r.structure.ElementFor(typ))
 			if !slices.ContainsFunc(property.Values, func(value *pb.ElementPropertyValue) bool {
@@ -104,6 +111,12 @@ func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.Get
 			}
 		}
 	}
+	return added
+}
+
+// isFeaturingType reports whether a read property is a supported Feature::featuringType.
+func isFeaturingType(property *pb.ElementProperty) bool {
+	return property.Name == "featuringType" && property.DefiningClass == "Feature" && property.Unsupported == ""
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without
