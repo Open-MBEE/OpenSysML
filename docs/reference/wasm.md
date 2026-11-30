@@ -363,9 +363,9 @@ package, since a module runs only under the `wasm_exec.js` of the Go toolchain t
 module is built the way the browser REPL's is — without inlining the module's own packages —
 and it writes LSP messages through the protocol library's reflection encoder instead of its
 generated append encoders, which about 15% of the gzipped size pays for with about 13% of the
-analysis speed. The PDF backend and the repository-sync package are not linked: a WebAssembly
-build cannot run Graphviz, and a language server never pushes a branch. The native `sysml-lsp`
-keeps the generated encoders and every backend.
+analysis speed. The PDF backend, the repository-sync package and the Graphviz process launcher
+are not linked: a WebAssembly build starts no process, and a language server never pushes a
+branch. The native `sysml-lsp` keeps the generated encoders and every backend.
 
 The embedded standard-library snapshot is compressed and inflated once at startup, so the
 raw module carries about 1.2 MB of it rather than the 5.5 MB index stream; the gzipped
