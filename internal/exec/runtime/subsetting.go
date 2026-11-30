@@ -710,26 +710,30 @@ func (ctx *Context) subsettersOf(typ *symbols.Symbol, name string) []EffectiveFe
 func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Value, error) {
 	var values []Value
 	var seen map[int64]bool
-	_, err := ctx.eachSubsetterOf(inst, name, false, func(holder *Instance, feat *EffectiveFeature) error {
-		// A subsetter drawing its values from this feature adds none to it.
-		if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
+	// A connector usage bound to another is one feature with it, so the subsetters of each add to both.
+	for _, bound := range ctx.boundConnectorsOf(inst, name) {
+		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, feat *EffectiveFeature) error {
+			// A subsetter drawing its values from this feature adds none to it.
+			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
+				return nil
+			}
+			sub, err := holder.GetFeatureValue(ctx, feat.Name)
+			if err != nil {
+				return err
+			}
+			held, err := ctx.HeldElements(sub.HeldValue())
+			if err != nil {
+				return err
+			}
+			values, seen = appendUniqueInstances(values, held, seen)
 			return nil
-		}
-		sub, err := holder.GetFeatureValue(ctx, feat.Name)
+		}, func(denoted []Value) { values, seen = appendUniqueInstances(values, denoted, seen) })
 		if err != nil {
-			return err
+			return nil, err
 		}
-		held, err := ctx.HeldElements(sub.HeldValue())
-		if err != nil {
-			return err
-		}
-		values, seen = appendUniqueInstances(values, held, seen)
-		return nil
-	}, func(denoted []Value) { values, seen = appendUniqueInstances(values, denoted, seen) })
-	if err != nil {
-		return nil, err
 	}
-	if values, err = ctx.endContributions(inst, name, values, seen); err != nil {
+	values, err := ctx.endContributions(inst, name, values, seen)
+	if err != nil {
 		return nil, err
 	}
 	if err := ctx.chargeElements(int64(len(values))); err != nil {

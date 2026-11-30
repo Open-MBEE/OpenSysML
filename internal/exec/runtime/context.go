@@ -388,6 +388,10 @@ type Context struct {
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
 	collectingSubsets map[featureValueRef]bool
+	// leadingSubsetters holds the single-valued feature values reading their leading subsetter.
+	leadingSubsetters map[featureValueRef]bool
+	// readingLed holds the feature values reading the single-valued feature whose value they hold.
+	readingLed map[featureValueRef]bool
 	// readingSubsetted holds the optional features whose subsetted collections are
 	// being read ahead of them, so two subsetting each other do not recurse.
 	readingSubsetted map[featureValueRef]bool
@@ -487,6 +491,8 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
+		leadingSubsetters:       make(map[featureValueRef]bool),
+		readingLed:              make(map[featureValueRef]bool),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
 		readingHoldersOf:        make(map[featureValueRef]bool),

@@ -958,9 +958,9 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 	var leftValue, rightValue Value
 	var leftSet, rightSet bool
 	if leftCarries {
-		leftValue, leftSet, rightValue, rightSet, err = ctx.readBindingEnds(owner, left, right, rightCarries, false, carryingRead)
+		leftValue, leftSet, rightValue, rightSet, err = ctx.readBindingEnds(owner, left, right, rightCarries, carryingRead)
 	} else {
-		rightValue, rightSet, leftValue, leftSet, err = ctx.readBindingEnds(owner, right, left, leftCarries, true, carryingRead)
+		rightValue, rightSet, leftValue, leftSet, err = ctx.readBindingEnds(owner, right, left, leftCarries, carryingRead)
 	}
 	if err != nil {
 		attempt.err = err
@@ -1056,9 +1056,70 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 	return attempt
 }
 
+// boundConnectorsOf is the named feature of inst with the connector usages of inst whole-feature
+// bindings make one feature with it, in the order the bindings name them; the name alone where none do.
+func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
+	isConnector := func(name string) bool {
+		fv := inst.FeatureValues[name]
+		return fv != nil && fv.Feature != nil && ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol)
+	}
+	if !isConnector(name) {
+		return []string{name}
+	}
+	whole := func(end lower.BindingEnd) bool {
+		return end.Path != "" && end.Index == nil && !end.Default && len(end.Via) == 0 && isConnector(end.Path)
+	}
+	var pairs [][2]string
+	for typ := range inst.eachType {
+		for _, binding := range ctx.objectBindings(typ) {
+			if whole(binding.Ends[0]) && whole(binding.Ends[1]) && !ctx.bindingLinksNothing(binding) {
+				pairs = append(pairs, [2]string{binding.Ends[0].Path, binding.Ends[1].Path})
+			}
+		}
+	}
+	in := map[string]bool{name: true}
+	for grew := true; grew; {
+		grew = false
+		for _, pair := range pairs {
+			if in[pair[0]] != in[pair[1]] {
+				in[pair[0]], in[pair[1]], grew = true, true, true
+			}
+		}
+	}
+	if len(in) == 1 {
+		return []string{name}
+	}
+	bound := make([]string, 0, len(in))
+	for _, pair := range pairs {
+		for _, end := range pair {
+			if in[end] && !slices.Contains(bound, end) {
+				bound = append(bound, end)
+			}
+		}
+	}
+	return bound
+}
+
+// boundSubsettingFeaturesOf is subsettingFeaturesOf over the named feature and the connector usages bound to it.
+func (ctx *Context) boundSubsettingFeaturesOf(inst *Instance, name string) []EffectiveFeature {
+	bound := ctx.boundConnectorsOf(inst, name)
+	if len(bound) == 1 {
+		return ctx.subsettingFeaturesOf(inst, name)
+	}
+	var out []EffectiveFeature
+	for _, name := range bound {
+		for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
+			if !slices.ContainsFunc(out, func(f EffectiveFeature) bool { return f.Name == feat.Name }) {
+				out = append(out, feat)
+			}
+		}
+	}
+	return out
+}
+
 // readBindingEnds reads the other end first, through its own bindings, so what it holds is what the
 // carrying end becomes; a spread other end is materialized once the carrying end has nothing of its own.
-func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndpoint, otherCarries, otherLeads bool, carryingRead endRead,
+func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndpoint, otherCarries bool, carryingRead endRead,
 ) (carryingValue Value, carryingSet bool, otherValue Value, otherSet bool, err error) {
 	otherRead := endBound
 	if otherCarries {
@@ -1084,20 +1145,7 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 	// a subsetter below it may hold one of its own, which leaves the binding as it was.
 	if !otherSet && carryingRead == endMaterialized &&
 		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) &&
-		!ctx.endpointSubsetted(carrying) &&
 		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower > 0 }) {
-		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
-		if err != nil {
-			return
-		}
-	}
-	// Read from the other connection first, such a subsetter's connectors are the ones both hold;
-	// where both connections have one, those under the binding's first end.
-	if !otherSet && carryingRead == endMaterialized &&
-		ctx.endpointConnectorLower(carrying, func(int64) bool { return true }) &&
-		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower == 0 }) &&
-		ctx.endpointSubsetted(other) &&
-		(otherLeads || !ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) || !ctx.endpointSubsetted(carrying)) {
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		if err != nil {
 			return
@@ -1122,34 +1170,6 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	}
 	lower := fv.Feature.Multiplicity.Lower
 	return lower.Known && !lower.Infinite && holds(lower.Value)
-}
-
-// endpointSubsetted reports whether a feature that may hold connectors of its own subsets the
-// one a whole-feature end names, directly or through subsetters that may hold none.
-func (ctx *Context) endpointSubsetted(endpoint bindingEndpoint) bool {
-	loc := endpoint.locations[0]
-	return ctx.subsetterMayHold(loc.instance, loc.name, map[string]bool{})
-}
-
-// subsetterMayHold reports whether a subsetter of the named feature may hold values of its own: it is
-// declared elsewhere, requires some, states its value, or has such a subsetter in turn.
-func (ctx *Context) subsetterMayHold(inst *Instance, name string, seen map[string]bool) bool {
-	if seen[name] {
-		return false
-	}
-	seen[name] = true
-	for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
-		if lower := feat.Multiplicity.Lower; !lower.Known || lower.Infinite || lower.Value > 0 {
-			return true
-		}
-		if feat.DefaultValue != nil {
-			return true
-		}
-		if ctx.subsetterMayHold(inst, feat.Name, seen) {
-			return true
-		}
-	}
-	return ctx.reachedByASubsetter(inst, name)
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,

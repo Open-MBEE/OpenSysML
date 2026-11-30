@@ -1301,6 +1301,9 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 	// optional one demands none: each, a connector included, holds only contributions —
 	// unless the declaration's body binds a feature of the one object it then holds.
 	if ctx.holdsOnlyContributions(fv.Feature) {
+		if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
+			return fv, err
+		}
 		// A binding stating a link makes an optional subsetter hold a value its other end holds.
 		if composite := ctx.CompositeTypeOf(fv.Feature); composite != nil {
 			if held, err := inst.materializeFromSubsetted(ctx, fv, name, composite); err != nil || held {
@@ -1480,6 +1483,13 @@ func (inst *Instance) materializeComposite(ctx *Context, fv *FeatureValue, name 
 		return fv, err
 	}
 
+	if held, err := inst.holdLedValue(ctx, fv, name); err != nil || held {
+		return fv, err
+	}
+	if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
+		return fv, err
+	}
+
 	if !mult.Upper.Infinite && mult.Upper.Value == 1 {
 		// Scalar: instantiate one, held by this feature before its behaviors
 		// start, so one addressing it back reads the object held here.
@@ -1640,6 +1650,207 @@ func (inst *Instance) holdContributions(ctx *Context, fv *FeatureValue, name str
 		return nil, err
 	}
 	return inst.holdContributed(ctx, fv, name, contributed)
+}
+
+// holdSubsetterObjects makes a single-valued fv hold what its leading subsetter holds rather than an
+// object of its own, as a collection holds its subsetters' as members (KerML 1.1 §7.3.4.4); false where that holds none.
+func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name string) (bool, error) {
+	if !fv.Feature.Scalar() {
+		return false, nil
+	}
+	var contributed []Value
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil {
+		key := featureValueRef{instance: inst.ID, feature: name}
+		// Features subsetting each other in a ring hold one object, made where the ring closes.
+		if ctx.leadingSubsetters[key] {
+			return false, nil
+		}
+		ctx.leadingSubsetters[key] = true
+		led, err := inst.GetFeatureValue(ctx, leader.Name)
+		delete(ctx.leadingSubsetters, key)
+		if err != nil {
+			return false, fmt.Errorf("subsetting feature %s of %s: %w", leader.Name, name, err)
+		}
+		if contributed, err = ctx.HeldElements(led.HeldValue()); err != nil {
+			return false, err
+		}
+	} else if ctx.reachedBelow(inst, name, map[string]bool{}) {
+		var err error
+		if contributed, err = ctx.subsettingContributions(inst, name); err != nil {
+			return false, err
+		}
+	}
+	if len(contributed) == 0 {
+		return false, nil
+	}
+	_, err := inst.holdContributed(ctx, fv, name, contributed)
+	return err == nil, err
+}
+
+// reachedBelow reports whether a subsetter declared elsewhere reaches the named feature of inst,
+// itself or through the optional subsetters below it.
+func (ctx *Context) reachedBelow(inst *Instance, name string, seen map[string]bool) bool {
+	if seen[name] {
+		return false
+	}
+	bound := ctx.boundConnectorsOf(inst, name)
+	for _, name := range bound {
+		seen[name] = true
+	}
+	if slices.ContainsFunc(bound, func(name string) bool { return ctx.reachedByASubsetter(inst, name) }) {
+		return true
+	}
+	for _, feat := range ctx.boundSubsettingFeaturesOf(inst, name) {
+		if !seen[feat.Name] && ctx.reachedBelow(inst, feat.Name, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// leadingSubsetter is the subsetter whose value a single-valued feature of inst holds: the first stating
+// a value, else the first required one making its own, each reached through optional ones; nil where none is.
+func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeature {
+	holders := ctx.holdingSubsetters(inst, name, map[string]bool{})
+	for i := range holders {
+		if holders[i].DefaultValue != nil {
+			return &holders[i]
+		}
+	}
+	if len(holders) > 0 {
+		return &holders[0]
+	}
+	return nil
+}
+
+// holdingSubsetters is the subsetters of the named feature that state a value or must make one, in
+// declaration order, those below an optional subsetter in its place.
+func (ctx *Context) holdingSubsetters(inst *Instance, name string, seen map[string]bool) []EffectiveFeature {
+	if seen[name] {
+		return nil
+	}
+	for _, bound := range ctx.boundConnectorsOf(inst, name) {
+		seen[bound] = true
+	}
+	var out []EffectiveFeature
+	for _, feat := range ctx.boundSubsettingFeaturesOf(inst, name) {
+		// A feature already on the chain closes a ring and holds what the chain does.
+		if seen[feat.Name] {
+			continue
+		}
+		if holder := ctx.valueHolder(inst, &feat); holder != nil {
+			out = append(out, *holder)
+			continue
+		}
+		out = append(out, ctx.holdingSubsetters(inst, feat.Name, seen)...)
+	}
+	return out
+}
+
+// valueHolder is the feature of inst stating a value or making one that feat holds the value of:
+// feat itself, else a connector usage bound to it; nil where feat need hold none.
+func (ctx *Context) valueHolder(inst *Instance, feat *EffectiveFeature) *EffectiveFeature {
+	if feat.DefaultValue != nil && !feat.defaultIsFallback() || ctx.requiresOwnObject(feat) {
+		return feat
+	}
+	for _, name := range ctx.boundConnectorsOf(inst, feat.Name) {
+		if fv := inst.FeatureValues[name]; fv != nil && fv.Feature != nil && name != feat.Name && ctx.requiresOwnObject(fv.Feature) {
+			return fv.Feature
+		}
+	}
+	return nil
+}
+
+// requiresOwnObject reports whether a feature stating no value must hold an object or connector it makes.
+func (ctx *Context) requiresOwnObject(feat *EffectiveFeature) bool {
+	lower := feat.Multiplicity.Lower
+	if !lower.Known || lower.Infinite || lower.Value == 0 || ctx.valueBinds(feat) || ctx.holdsOnlyContributions(feat) {
+		return false
+	}
+	return ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) || ctx.CompositeTypeOf(feat) != nil && !ctx.holdsData(feat)
+}
+
+// ledFeature is the single-valued feature above fv, through optional ones and bindings, whose value
+// another subsetter leads or that draws its own from above: fv holds its value. Nil where none is.
+func (ctx *Context) ledFeature(inst *Instance, feat *EffectiveFeature) *FeatureValue {
+	if !ctx.requiresOwnObject(feat) {
+		return nil
+	}
+	self := ctx.boundConnectorsOf(inst, feat.Name)
+	seen := map[string]bool{}
+	for _, name := range self {
+		seen[name] = true
+	}
+	return ctx.ledAbove(inst, self, self, seen)
+}
+
+// ledAbove is ledFeature over what the named features subset, for the bound features self.
+func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[string]bool) *FeatureValue {
+	for _, name := range names {
+		fv := inst.FeatureValues[name]
+		if fv == nil || fv.Feature == nil || fv.Feature.Symbol == nil {
+			continue
+		}
+		for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+			if seen[sub] {
+				continue
+			}
+			bound := ctx.boundConnectorsOf(inst, sub)
+			single := ctx.singleValuedAmong(inst, bound)
+			leader := ctx.leadingSubsetter(inst, sub)
+			leads := leader != nil && slices.Contains(self, leader.Name)
+			if single != nil && leader != nil && !leads {
+				return single
+			}
+			for _, name := range bound {
+				seen[name] = true
+			}
+			// A feature self leads holds self's value, so self leads what that one leads in turn.
+			above := self
+			if leads {
+				above = slices.Concat(self, bound)
+			}
+			if led := ctx.ledAbove(inst, bound, above, seen); led != nil {
+				return led
+			}
+		}
+	}
+	return nil
+}
+
+// singleValuedAmong is the first of the named features of inst holding at most one value, nil where none does.
+func (ctx *Context) singleValuedAmong(inst *Instance, names []string) *FeatureValue {
+	for _, name := range names {
+		if fv := inst.FeatureValues[name]; fv != nil && fv.Feature != nil && fv.Feature.Scalar() {
+			return fv
+		}
+	}
+	return nil
+}
+
+// holdLedValue makes fv hold the value of the single-valued feature it subsets that another
+// subsetter leads, so the subsetters of one hold one object; false where fv subsets none such.
+func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
+	subFV := ctx.ledFeature(inst, fv.Feature)
+	if subFV == nil {
+		return false, nil
+	}
+	key := featureValueRef{instance: inst.ID, feature: name}
+	if ctx.readingLed[key] {
+		return false, nil
+	}
+	ctx.readingLed[key] = true
+	led, err := inst.GetFeatureValue(ctx, subFV.Feature.Name)
+	delete(ctx.readingLed, key)
+	if err != nil {
+		return false, fmt.Errorf("subsetted feature %s of %s: %w", subFV.Feature.Name, name, err)
+	}
+	held, err := ctx.HeldElements(led.HeldValue())
+	if err != nil || len(held) == 0 {
+		return false, err
+	}
+	_, err = inst.holdContributed(ctx, fv, name, held)
+	return err == nil, err
 }
 
 // holdContributed makes fv hold the values the features subsetting it contribute,
