@@ -634,7 +634,7 @@ func (e *encoder) encodeTransition(n *ast.TransitionMember, head func(rdf.Term),
 	e.transitionKeyword(subject, n)
 	// The members ahead of the trigger come first, in the grammar's order.
 	e.transitionHeadMembers(subject, n)
-	succession, membership, err := e.transitionSuccession(subject, n, owner, e.transitionSourceTerm(n, n.Source, nil, e.names.Preceding[n]))
+	succession, membership, err := e.transitionSuccession(subject, n, n, owner, e.transitionSourceTerm(n, n.Source, nil, e.names.Preceding[n]))
 	if err != nil {
 		return err
 	}
@@ -710,7 +710,7 @@ func (e *encoder) encodeTransition(n *ast.TransitionMember, head func(rdf.Term),
 	if source := e.transitionSourceTerm(n, n.Source, nil, e.names.Preceding[n]); source.Value != "" {
 		e.graph.Add(subject, e.sysml(pSource), source)
 	}
-	e.graph.Add(subject, e.sysml(pTarget), e.edgeReference(n.Target))
+	e.graph.Add(subject, e.sysml(pTarget), e.transitionTargetReference(n, n.Target))
 	return nil
 }
 
@@ -731,7 +731,7 @@ func (e *encoder) encodeGuardedTarget(n *ast.ControlFlowEdge, head func(rdf.Term
 	if err := e.expressionAs(subject, e.sysx(xGuard), xGuard, owner, n.Guard, mTransitionFeatureMembership); err != nil {
 		return err
 	}
-	succession, membership, err := e.transitionSuccession(subject, &ast.TransitionMember{Target: n.Target}, owner, source)
+	succession, membership, err := e.transitionSuccession(subject, n, &ast.TransitionMember{Target: n.Target}, owner, source)
 	if err != nil {
 		return err
 	}
@@ -742,7 +742,7 @@ func (e *encoder) encodeGuardedTarget(n *ast.ControlFlowEdge, head func(rdf.Term
 	if source.Value != "" {
 		e.graph.Add(subject, e.sysml(pSource), source)
 	}
-	e.graph.Add(subject, e.sysml(pTarget), e.edgeReference(n.Target))
+	e.graph.Add(subject, e.sysml(pTarget), e.transitionTargetReference(n, n.Target))
 	return nil
 }
 
@@ -753,7 +753,7 @@ func (e *encoder) encodeTargetTransition(n *ast.SuccessionEdge, head func(rdf.Te
 	e.graph.Add(subject, e.sysx(xTransitionSyntax), rdf.String(targetTransitionSyntax))
 	source := e.transitionSourceTerm(n, n.Source, n.SourceMember, e.names.Preceding[n])
 	e.targetTransitionHeadMembers(subject, source, e.ids.declSym[n])
-	succession, membership, err := e.transitionSuccession(subject, &ast.TransitionMember{Target: n.Target, TargetMultiplicity: n.TargetMultiplicity}, owner, source)
+	succession, membership, err := e.transitionSuccession(subject, n, &ast.TransitionMember{Target: n.Target, TargetMultiplicity: n.TargetMultiplicity}, owner, source)
 	if err != nil {
 		return err
 	}
@@ -770,7 +770,7 @@ func (e *encoder) encodeTargetTransition(n *ast.SuccessionEdge, head func(rdf.Te
 	if source.Value != "" {
 		e.graph.Add(subject, e.sysml(pSource), source)
 	}
-	e.graph.Add(subject, e.sysml(pTarget), e.edgeReference(n.Target))
+	e.graph.Add(subject, e.sysml(pTarget), e.transitionTargetReference(n, n.Target))
 	return nil
 }
 
@@ -860,7 +860,7 @@ const transitionLinkSuffix = "_transitionlink"
 // TransitionSuccession holds an empty source end and an end referring to the
 // target): the succession and its two end features; the caller links the
 // OwningMembership into the member order the grammar states.
-func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember, owner string, source rdf.Term) (rdf.Term, rdf.Term, error) {
+func (e *encoder) transitionSuccession(subject rdf.Term, decl ast.Node, n *ast.TransitionMember, owner string, source rdf.Term) (rdf.Term, rdf.Term, error) {
 	succession := e.ids.minted(rdf.IRI(subject.Value+transitionSuccessionSuffix), subject, transitionSuccessionSuffix)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(succession), succession, rdf.OwningMembershipSuffix)
 	e.typed(succession, mSuccession)
@@ -875,7 +875,7 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 	if qualifiedNameHasChain(n.Target) {
 		target.target = n.Target
 	} else {
-		target.targetTerm = e.edgeReference(n.Target)
+		target.targetTerm = e.transitionTargetReference(decl, n.Target)
 	}
 	targetReference, err := e.connectorEnd(succession, target)
 	if err != nil {
@@ -888,6 +888,21 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 		e.connectorRelated(succession, nil, []rdf.Term{source, targetReference})
 	}
 	return succession, membership, nil
+}
+
+// transitionTargetReference is the feature the transition decl declares goes to: the member target names, or the
+// `done` its state inherits, which names no vertex for the resolver to link (SysML 2.0 §8.3.18.9 TransitionUsage::target).
+func (e *encoder) transitionTargetReference(decl ast.Node, target *ast.QualifiedName) rdf.Term {
+	reference := e.edgeReference(target)
+	if reference.IsIRI() || qualifiedText(target) != ast.DoneFeature {
+		return reference
+	}
+	if targets, ok := e.ids.model.ReflectiveElements(e.ids.declSym[decl], "target"); ok && len(targets) == 1 {
+		if term := e.symbolTerm(targets[0]); term.IsIRI() && term.Value != "" {
+			return term
+		}
+	}
+	return reference
 }
 
 // transitionSourceTerm is the state a transition leaves, as its TransitionUsage::source states it: the

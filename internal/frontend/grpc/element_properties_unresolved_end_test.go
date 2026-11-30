@@ -115,8 +115,8 @@ func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
 	}
 }
 
-// A `first a then b.c` succession's target end references the chain Feature it owns, a resolved end:
-// it is answered as the export states it, not dropped as an end that resolves to nothing.
+// A `first a then b.c` succession's target end references the chain Feature its ReferenceSubsetting owns, a resolved
+// end (KerML 1.0 §8.3.4.5.3): it is answered by the id the export states, not dropped as an end resolving to nothing.
 func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 	srv := mustNewService(t, 10)
 	defer srv.Close()
@@ -136,7 +136,7 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 	if err != nil || converted.Error != "" {
 		t.Fatalf("Convert: %v %s", err, converted.Error)
 	}
-	elements, _ := apiJSONElements(t, converted.Content)
+	elements, byID := apiJSONElements(t, converted.Content)
 	exported := func(value any) []string {
 		var ids []string
 		switch value := value.(type) {
@@ -155,8 +155,8 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 			continue
 		}
 		id, _ := el["@id"].(string)
-		if related := exported(el["relatedFeature"]); len(related) != 2 {
-			t.Fatalf("the export relates %v, want the source and the chain feature", related)
+		if related := exported(el["relatedFeature"]); len(related) != 2 || fmt.Sprint(byID[related[1]]["@type"]) != "Feature" {
+			t.Fatalf("the export relates %v, want the source and the chain Feature", related)
 		}
 		resp, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
 			ModelHash: parsed.ModelHash, ElementId: id,

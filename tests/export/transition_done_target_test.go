@@ -1,0 +1,103 @@
+package export_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+)
+
+// A transition to `done` goes to the done its state inherits, States::StateAction::done, which redefines
+// Action's (KerML 1.0 §8.3.3.1.10): its target and its succession's related features state it (SysML 2.0 §8.3.18.9).
+func TestTransitionToDoneTargetsTheStatesDone(t *testing.T) {
+	const src = `package P {
+	state def Machine { state s2; transition first s2 then done; }
+	state def Stated { state s2; succession first s2 then done; }
+	action def Act { action a; succession first a then done; }
+}
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byID := map[string]map[string]any{}
+	for _, element := range elements {
+		byID[element["@id"].(string)] = element
+	}
+	ids := func(value any) []string {
+		var out []string
+		switch v := value.(type) {
+		case map[string]any:
+			out = append(out, fmt.Sprint(v["@id"]))
+		case []any:
+			for _, item := range v {
+				out = append(out, fmt.Sprint(item.(map[string]any)["@id"]))
+			}
+		}
+		return out
+	}
+	ownerName := func(element map[string]any) string {
+		owner, _ := element["owner"].(map[string]any)
+		name, _ := byID[fmt.Sprint(owner["@id"])]["name"].(string)
+		return name
+	}
+	// The stated successions name the library features outright: the state's done and the action's.
+	done := map[string]string{}
+	var transition, owned map[string]any
+	for _, element := range elements {
+		switch element["@type"] {
+		case "SuccessionAsUsage":
+			if owner := ownerName(element); owner == "Stated" || owner == "Act" {
+				if targets := ids(element["targetFeature"]); len(targets) == 1 {
+					done[owner] = targets[0]
+				}
+			} else {
+				owned = element
+			}
+		case "TransitionUsage":
+			transition = element
+		}
+	}
+	if done["Stated"] == "" || done["Act"] == "" || done["Stated"] == done["Act"] || byID[done["Stated"]] != nil {
+		t.Fatalf("the stated successions target %q and %q, want the state's and the action's library done", done["Stated"], done["Act"])
+	}
+	if transition == nil || owned == nil {
+		t.Fatalf("no transition with its succession in the export")
+	}
+	source := ids(owned["sourceFeature"])
+	if len(source) != 1 || byID[source[0]]["name"] != "s2" {
+		t.Fatalf("the transition's succession leaves %v, want s2", source)
+	}
+	want := map[string]string{
+		"relatedFeature": fmt.Sprint([]string{source[0], done["Stated"]}),
+		"relatedElement": fmt.Sprint([]string{source[0], done["Stated"]}),
+		"targetFeature":  fmt.Sprint([]string{done["Stated"]}),
+		"target":         fmt.Sprint([]string{done["Stated"]}),
+	}
+	for property, expected := range want {
+		if got := fmt.Sprint(ids(owned[property])); got != expected {
+			t.Errorf("succession %s = %s, want %s", property, got, expected)
+		}
+	}
+	if got := fmt.Sprint(ids(transition["target"])); got != want["target"] {
+		t.Errorf("transition target = %s, want %s", got, want["target"])
+	}
+
+	ttl, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to ttl: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", ttl, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if !strings.Contains(string(back), "transition first s2 then done;") {
+		t.Errorf("the transition does not read back as written:\n%s", back)
+	}
+}
