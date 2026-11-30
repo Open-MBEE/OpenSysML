@@ -80,7 +80,9 @@
 // withholds its answer the same way. The engine stops the work of a parse, and
 // of a conversion of a model of several documents, at its next document or
 // analysis pass, and that of a query or a render within a few hundred elements
-// or at its next phase; any other call it started still runs to its end, as a
+// or at its next phase, that of a migration at its next phase, and that of an
+// instantiation or a search for an object's paths within a few hundred
+// objects; any other call it started still runs to its end, as a
 // service's does. After Close every call is refused with CodeUnavailable,
 // and closing twice is not an error.
 //
