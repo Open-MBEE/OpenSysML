@@ -86,8 +86,11 @@
 
 (ert-deftest sysml-mode-declaration-names ()
   (sysml-test--faces #'sysml-mode
-                     "standard library package Lib { part def 'Quoted Def'; alias A for B; }"
+                     "standard library package Lib { part def 'Quoted Def'; alias A for B; part def P::'Q R'::Engine; }"
                      '(("Lib" sysml-declaration-name-face)
+                       ("P::" sysml-namespace-face)
+                       ("'Q R'::" sysml-quoted-name-face)
+                       ("Engine" sysml-declaration-name-face)
                        ("'Quoted Def'" sysml-declaration-name-face)
                        ("A " sysml-declaration-name-face)
                        ("library" sysml-modifier-keyword-face))))
