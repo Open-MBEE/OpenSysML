@@ -201,7 +201,9 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 			return true, err
 		}
 		// The body AssignmentNode ends in declares the assignment's own members, after its parameters.
-		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(n.HasBody))
+		if n.HasBody {
+			e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(true))
+		}
 		return true, e.encode(n.Members, fqn, subject)
 
 	case *ast.SendStatement:
