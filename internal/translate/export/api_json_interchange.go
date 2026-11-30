@@ -215,16 +215,26 @@ func (w *apiJSONElementWriter) interchangeDerived(
 	return spelled, true
 }
 
-// unresolvedReferenceLanguage marks the TextualRepresentation whose body is the name a membership
-// states for a member the writer could not resolve.
+// unresolvedReferenceLanguage marks the TextualRepresentation whose body is the name a relationship
+// states for an element the writer could not resolve.
 const unresolvedReferenceLanguage = "x-sysmlv2-unresolved-reference"
 
-// withUnresolvedReferenceCarriers is graph with every memberElement stated as a name alone written
-// as the schema allows: a reference to the id that name mints, and the name as the body of a
-// TextualRepresentation the membership owns. The reader takes the name back from that body.
+// withUnresolvedReferenceCarriers is graph with every memberElement, and every chainingFeature of a
+// FeatureChaining, stated as a name alone written as the schema allows: a reference to the id that
+// name mints, and the name as the body of a TextualRepresentation the relationship owns. The reader
+// takes the name back from that body.
 func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	named := func(triple rdf.Triple) bool {
-		return triple.Predicate.Value == rdf.SysML+pMemberElement && !triple.Object.IsIRI() && triple.Subject.IsIRI()
+		if triple.Object.IsIRI() || !triple.Subject.IsIRI() {
+			return false
+		}
+		switch triple.Predicate.Value {
+		case rdf.SysML + pMemberElement:
+			return true
+		case rdf.SysML + pChainingFeature:
+			return graph.Type(triple.Subject) == rdf.SysML+mFeatureChaining
+		}
+		return false
 	}
 	if !slices.ContainsFunc(graph.Triples(), named) {
 		return graph
@@ -239,20 +249,22 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 			triples = append(triples, triple)
 			continue
 		}
-		membership, name := triple.Subject, triple.Object.Value
-		add(membership, pMemberElement, rdf.ReferenceIRI(membership, identity.UnresolvedElementID(name)))
-		text := rdf.ReferenceIRI(membership, identity.DerivedID(id, "unresolved-reference"))
-		owning := rdf.ReferenceIRI(membership, identity.DerivedID(id, "unresolved-reference-membership"))
+		owner, name := triple.Subject, triple.Object.Value
+		add(owner, rdf.LocalName(triple.Predicate.Value), rdf.ReferenceIRI(owner, identity.UnresolvedElementID(name)))
+		// The relationship's id need not be a uuid, so the carrier's ids derive under the space it names.
+		space := identity.NamespaceOf(id)
+		text := rdf.ReferenceIRI(owner, identity.DerivedID(space, "unresolved-reference"))
+		owning := rdf.ReferenceIRI(owner, identity.DerivedID(space, "unresolved-reference-membership"))
 		triples = append(triples,
 			rdf.Triple{Subject: text, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + "TextualRepresentation")},
 			rdf.Triple{Subject: owning, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + mOwningMembership)})
 		add(text, "language", rdf.String(unresolvedReferenceLanguage))
 		add(text, "body", rdf.String(name))
-		add(text, "representedElement", membership)
+		add(text, "representedElement", owner)
 		add(text, pOwningRelationship, owning)
-		add(owning, pOwningRelatedElement, membership)
+		add(owning, pOwningRelatedElement, owner)
 		add(owning, pOwnedRelatedElement, text)
-		add(membership, "ownedRelationship", owning)
+		add(owner, "ownedRelationship", owning)
 	}
 	return rdf.NewGraphOf(triples, graph.Prefixes)
 }

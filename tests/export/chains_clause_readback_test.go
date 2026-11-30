@@ -64,24 +64,30 @@ func TestChainsClauseReadsBackFromTheElementForm(t *testing.T) {
 }
 
 // A `chains` clause naming a feature the model does not declare has no element for -interchange
-// to refer to, so its read-back is refused rather than written without the clause.
-func TestChainsClauseOfAnUndeclaredFeatureIsRefusedFromInterchange(t *testing.T) {
+// to refer to: each such link is carried by name, and the clause reads back as written.
+func TestChainsClauseOfAnUndeclaredFeatureReadsBackFromInterchange(t *testing.T) {
 	t.Parallel()
-	const src = "package K {\n    feature freeChain chains nowhere.inner;\n}\n"
-	document, err := convert.ConvertWith(
-		"c.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true},
-	)
-	if err != nil {
-		t.Fatalf("to the element form: %v", err)
-	}
-	back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
-	if err == nil {
-		t.Fatalf("the read-back should be refused, got\n%s", back)
-	}
-	for _, want := range []string{"cannot convert the FeatureChaining", "it states no chainingFeature"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the refusal should state %q, got %v", want, err)
-		}
+	for _, clause := range []string{
+		"feature freeChain chains nowhere.inner;",
+		"feature lastLink chains a.nowhere;",
+		"feature oneLink chains nowhere;",
+		"feature later chains a chains nowhere;",
+	} {
+		t.Run(clause, func(t *testing.T) {
+			t.Parallel()
+			src := "package K {\n    feature a;\n    " + clause + "\n}\n"
+			document, err := convert.ConvertWith(
+				"c.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true},
+			)
+			if err != nil {
+				t.Fatalf("to the element form: %v", err)
+			}
+			want := strings.Replace(clause, "chains a chains nowhere", "chains a.nowhere", 1)
+			back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+			if err != nil || !strings.Contains(string(back), want) {
+				t.Errorf("the read-back should state %q, got %v\n%s", want, err, back)
+			}
+		})
 	}
 }
 
