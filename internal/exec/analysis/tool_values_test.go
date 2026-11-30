@@ -1,0 +1,67 @@
+package analysis
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+)
+
+// An enumeration literal crosses as the object naming it, and an object as its id, its
+// type and its feature values; a repeat and a truncated object carry no features.
+func TestToolProtocolSpellsLiteralsAndObjects(t *testing.T) {
+	idle := &runtime.ToolEnumLiteral{LiteralID: "M::Mode::idle", EnumerationID: "M::Mode", Name: "idle"}
+	cases := map[string]struct {
+		value runtime.ToolValue
+		want  string
+	}{
+		"literal": {runtime.ToolValue{Enum: idle}, `{"literalId":"M::Mode::idle","enumerationId":"M::Mode","name":"idle"}`},
+		"object": {runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 3, TypeID: "M::Car", Omitted: []string{"f"}, Features: []runtime.ToolFeature{
+			{Name: "mass", Value: runtime.ToolValue{Value: semantics.Value{Kind: semantics.ValInt, Int: 2}, Unit: "kg"}},
+			{Name: "mode", Value: runtime.ToolValue{Enum: idle}},
+			{Name: "hub", Value: runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 3, Reference: true}}},
+		}}}, `{"instanceId":"3","typeId":"M::Car","features":{"hub":{"value":{"instanceId":"3"}},"mass":{"value":2,"unit":"kg"},"mode":{"value":{"literalId":"M::Mode::idle","enumerationId":"M::Mode","name":"idle"}}},"omitted":["f"]}`},
+		"featureless": {runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 4, TypeID: "M::Hub"}}, `{"instanceId":"4","typeId":"M::Hub","features":{}}`},
+		"truncated":   {runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 9, TypeID: "M::Hub", Truncated: true}}, `{"instanceId":"9","typeId":"M::Hub","truncated":true}`},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got, err := encodeValue(tc.value)
+			if err != nil || string(got) != tc.want {
+				t.Fatalf("encodeValue = %s, %v; want %s", got, err, tc.want)
+			}
+		})
+	}
+}
+
+// A tool answers a literal as the object it was sent, alone or as the elements of a list.
+func TestToolReplyReadsLiterals(t *testing.T) {
+	outputs, err := ToolReplyOf("MC", []byte(`{"outputs":{"m":{"value":{"literalId":"M::Mode::idle","enumerationId":"M::Mode","name":"idle"}},"ms":{"value":[{"literalId":"M::Mode::idle"},{"literalId":"M::Mode::busy"}]}}}`))
+	if err != nil {
+		t.Fatalf("ToolReplyOf: %v", err)
+	}
+	if m := outputs["m"].Enum; m == nil || m.LiteralID != "M::Mode::idle" || m.EnumerationID != "M::Mode" || m.Name != "idle" {
+		t.Errorf("m = %+v, want the literal M::Mode::idle", outputs["m"])
+	}
+	ms := outputs["ms"].Items
+	if len(ms) != 2 || ms[0].Enum == nil || ms[1].Enum == nil || ms[1].Enum.LiteralID != "M::Mode::busy" {
+		t.Errorf("ms = %+v, want two literals", outputs["ms"])
+	}
+	if got := RenderReply(outputs); got == "" {
+		t.Error("RenderReply spells nothing for a literal")
+	}
+}
+
+// An argument spells a literal by its name and refuses an object, which only JSON carries.
+func TestInvocationArgumentSpellsALiteralByName(t *testing.T) {
+	got, err := valueText("MC", "mode", runtime.ToolValue{Enum: &runtime.ToolEnumLiteral{LiteralID: "M::Mode::idle", Name: "idle"}})
+	if err != nil || got != "idle" {
+		t.Fatalf("valueText = %q, %v; want idle", got, err)
+	}
+	_, err = valueText("MC", "car", runtime.ToolValue{Instance: &runtime.ToolInstance{ID: 1}})
+	var fault *runtime.ToolError
+	if !errors.As(err, &fault) || fault.Kind != runtime.ToolUnsentInput {
+		t.Fatalf("valueText = %v, want a ToolUnsentInput", err)
+	}
+}

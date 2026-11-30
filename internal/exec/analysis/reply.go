@@ -854,9 +854,14 @@ func jsonWireKind(v any) string {
 		return "boolean"
 	case string:
 		return "string"
+	case map[string]any:
+		return literalWireKind
 	}
 	return ""
 }
+
+// literalWireKind is the wire kind of an enumeration literal object.
+const literalWireKind = "literal"
 
 // jsonOutputValue reads one resolved value against the declared type: a number, boolean or
 // string scalar, or an array of them as a sequence whose elements share one kind; an object

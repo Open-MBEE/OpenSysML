@@ -3,6 +3,8 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -66,10 +68,41 @@ func (c *ToolCall) Context() *Context {
 // empty — the sequence's Unit is shared by every item); an empty sequence is a non-nil empty
 // slice. Readers always allocate Items non-nil.
 type ToolValue struct {
-	Value semantics.Value
-	Text  string
-	Unit  string
-	Items []ToolValue
+	Value    semantics.Value
+	Text     string
+	Unit     string
+	Items    []ToolValue
+	Enum     *ToolEnumLiteral // non-nil for an enumeration literal; Value, Text and Unit empty
+	Instance *ToolInstance    // non-nil for an object; Value, Text and Unit empty
+}
+
+// ToolInstanceDepth bounds how deep an object sent to a tool carries the objects it holds:
+// one held below this many levels is sent Truncated.
+const ToolInstanceDepth = 8
+
+// ToolInstance is an object as the protocol carries it into a tool: its identity within the
+// call, its type's qualified name and the values of the features its model declares.
+type ToolInstance struct {
+	ID        int64
+	TypeID    string
+	Features  []ToolFeature // in name order
+	Omitted   []string      // the features whose values the protocol does not carry
+	Reference bool          // repeats an object the same input carried in full; no features
+	Truncated bool          // lies past ToolInstanceDepth; no features
+}
+
+// ToolFeature is one feature value of a ToolInstance.
+type ToolFeature struct {
+	Name  string
+	Value ToolValue
+}
+
+// ToolEnumLiteral is an enumeration literal as the protocol carries it: LiteralID, its
+// qualified name, is its identity, beside its enumeration's and its own name.
+type ToolEnumLiteral struct {
+	LiteralID     string
+	EnumerationID string
+	Name          string
 }
 
 // ToolAnswer is what one invocation established: the values bound to the call's outputs by
@@ -420,7 +453,7 @@ func (e *ActionExecutor) toolCall(execution *toolExecution) (*ToolCall, error) {
 					errUnboundParameter, SymbolText(e.performed), name)
 			}
 			if bound {
-				sent, err := toolInput(tool, param.Symbol, held)
+				sent, err := e.ctx.toolInput(tool, param.Symbol, held)
 				if err != nil {
 					return nil, err
 				}
@@ -499,40 +532,135 @@ func (ctx *Context) performanceParameters(performed, callee *symbols.Symbol) ([]
 	return ctx.actionParametersOf(held), nil
 }
 
-// toolInput is one parameter's value as the protocol carries it (a scalar, a quantity with its
-// unit by short names); a one-element collection is sent as its element, several as Items.
-func toolInput(tool string, param *symbols.Symbol, held Value) (ToolValue, error) {
+// toolInput is one parameter's value as the protocol carries it (see ToolValue); a
+// one-element collection is sent as its element, several as Items.
+func (ctx *Context) toolInput(tool string, param *symbols.Symbol, held Value) (ToolValue, error) {
 	held = soleElement(held)
-	if v, ok := ToolValueOf(held); ok {
+	snapshot := &toolSnapshot{ctx: ctx, sent: map[int64]bool{}}
+	v, ok, err := toolValueOf(held, snapshot)
+	if err != nil {
+		return ToolValue{}, &ToolError{Tool: tool, Kind: ToolUnsentInput, Detail: fmt.Sprintf("%s: %v", param.Name, err)}
+	}
+	if ok {
 		return v, nil
 	}
 	return ToolValue{}, &ToolError{Tool: tool, Kind: ToolUnsentInput,
 		Detail: fmt.Sprintf("%s holds %s, which the protocol does not carry", param.Name, DescribeValue(held))}
 }
 
-// ToolValueOf is a value as the tool protocol carries it; false for one it does not carry.
-// A sequence carries its elements in Items; a unit every element shares is hoisted
-// to the sequence's Unit.
+// toolSnapshot carries the objects of one input: which it has sent in full already, and
+// how deep below the input's own value the object being read lies.
+type toolSnapshot struct {
+	ctx   *Context
+	sent  map[int64]bool
+	depth int
+}
+
+// instance is the object id as the protocol carries it: in full the first time, by
+// reference after, and without its features past ToolInstanceDepth.
+func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
+	if s.sent[id] {
+		return ToolValue{Instance: &ToolInstance{ID: id, Reference: true}}, nil
+	}
+	inst, ok := s.ctx.getInstance(id)
+	if !ok {
+		return ToolValue{}, fmt.Errorf("object %d is no longer held by the run", id)
+	}
+	out := &ToolInstance{ID: id, TypeID: symbols.FQNOf(inst.Type)}
+	if s.depth >= ToolInstanceDepth {
+		out.Truncated = true
+		return ToolValue{Instance: out}, nil
+	}
+	s.sent[id] = true
+	s.depth++
+	defer func() { s.depth-- }()
+	// Name order, since reading a feature materializes the object it holds and so decides its id.
+	for _, name := range slices.Sorted(maps.Keys(inst.FeatureValues)) {
+		if fv := inst.FeatureValues[name]; fv.Feature == nil || s.ctx.libraryDeclared(fv.Feature.Symbol) {
+			continue
+		}
+		fv, err := inst.GetFeatureValue(s.ctx, name)
+		if err != nil {
+			return ToolValue{}, fmt.Errorf("reading %s of %s: %w", name, out.TypeID, err)
+		}
+		held := fv.Value
+		if !fv.Feature.Scalar() {
+			held = fv.Values
+		}
+		if !fv.Materialized || held.Kind == ValInvalid || held.Kind == ValNull {
+			continue
+		}
+		value, carried, err := toolValueOf(held, s)
+		if err != nil {
+			return ToolValue{}, err
+		}
+		if !carried {
+			out.Omitted = append(out.Omitted, name)
+			continue
+		}
+		if s.unvalued(held, fv) {
+			continue
+		}
+		out.Features = append(out.Features, ToolFeature{Name: name, Value: value})
+	}
+	return ToolValue{Instance: out}, nil
+}
+
+// unvalued reports a feature nothing gave a value: the object of a library type that
+// stands for it by multiplicity alone.
+func (s *toolSnapshot) unvalued(held Value, fv *FeatureValue) bool {
+	id, ok := held.Object()
+	if !ok || !fv.Assumed && fv.Written {
+		return false
+	}
+	inst, ok := s.ctx.getInstance(id)
+	return ok && s.ctx.libraryDeclared(inst.Type)
+}
+
+// ToolValueOf is a value as the tool protocol carries it; false for one it does not carry,
+// which here includes an object: only a tool's input reads one.
 func ToolValueOf(held Value) (ToolValue, bool) {
+	v, ok, _ := toolValueOf(held, nil)
+	return v, ok
+}
+
+// toolValueOf is ToolValueOf reading an object through snapshot, when there is one.
+func toolValueOf(held Value, snapshot *toolSnapshot) (ToolValue, bool, error) {
 	switch held.Kind {
+	case ValInstance:
+		if snapshot == nil {
+			break
+		}
+		v, err := snapshot.instance(held.Instance)
+		return v, err == nil, err
 	case ValConst:
 		if held.Const.Kind == semantics.ValInvalid || held.Const.Kind == semantics.ValInfinity {
 			break
 		}
-		return ToolValue{Value: held.Const}, true
+		return ToolValue{Value: held.Const}, true, nil
 	case ValString:
-		return ToolValue{Text: held.Str()}, true
+		return ToolValue{Text: held.Str()}, true, nil
+	case ValEnumLiteral:
+		lit := held.Literal()
+		if lit == nil {
+			break
+		}
+		enum := &ToolEnumLiteral{LiteralID: symbols.FQNOf(lit), Name: lit.Name}
+		if owner := semantics.EnumerationOwning(lit); owner != nil {
+			enum.EnumerationID = symbols.FQNOf(owner)
+		}
+		return ToolValue{Enum: enum}, true, nil
 	case ValQuantity:
 		q := held.Quantity()
-		return ToolValue{Value: q.Num, Unit: q.Unit.Product.ShortSpelling().String()}, true
+		return ToolValue{Value: q.Num, Unit: q.Unit.Product.ShortSpelling().String()}, true, nil
 	case ValSequence:
 		elements := held.Sequence().Elements()
 		items := make([]ToolValue, 0, len(elements))
 		shared, sharedSet := "", false
 		for _, element := range elements {
-			item, ok := ToolValueOf(element)
+			item, ok, err := toolValueOf(element, snapshot)
 			if !ok {
-				return ToolValue{}, false
+				return ToolValue{}, false, err
 			}
 			if !sharedSet {
 				shared, sharedSet = item.Unit, true
@@ -546,9 +674,9 @@ func ToolValueOf(held Value) (ToolValue, bool) {
 				items[i].Unit = ""
 			}
 		}
-		return ToolValue{Unit: shared, Items: items}, true
+		return ToolValue{Unit: shared, Items: items}, true, nil
 	}
-	return ToolValue{}, false
+	return ToolValue{}, false, nil
 }
 
 // Bind reads the tool's outputs, keyed by ToolVariable name, as the values of the call's
@@ -695,9 +823,23 @@ func (ctx *Context) protocolScope(fallback *symbols.Scope) *symbols.Scope {
 // toolOutputValue converts one answered value to the run's, by its unit and the
 // parameter's declared quantity kind; malformed builds the refusal of one that cannot be.
 func (ctx *Context) toolOutputValue(scope *symbols.Scope, malformed func(string, ...any) error, out ToolOutput, answered ToolValue) (Value, error) {
+	if answered.Enum != nil {
+		if answered.Unit != "" {
+			return Value{}, malformed("enumeration literal %s is measured in %s", answered.Enum.LiteralID, answered.Unit)
+		}
+		val, err := ctx.ToolLiteralValue(answered.Enum)
+		if err != nil {
+			return Value{}, malformed("%v", err)
+		}
+		return val, nil
+	}
 	if answered.Value.Kind == semantics.ValInvalid {
 		if answered.Unit != "" {
 			return Value{}, malformed("text %q is measured in %s", answered.Text, answered.Unit)
+		}
+		if lit := ctx.toolLiteralNamed(out.Declared, answered.Text); lit != nil {
+			val, _, err := ctx.EnumerationLiteralValue(lit)
+			return val, err
 		}
 		return NewStringValue(answered.Text), nil
 	}
@@ -716,6 +858,44 @@ func (ctx *Context) toolOutputValue(scope *symbols.Scope, malformed func(string,
 		return Value{}, malformed("%s does not measure %s: %v", answered.Unit, out.Parameter, err)
 	}
 	return quantityResult(converted, nil)
+}
+
+// ToolLiteralValue resolves a carried enumeration literal by its identity: the model's own
+// declaration of that qualified name, which the carried enumeration must agree with.
+func (ctx *Context) ToolLiteralValue(carried *ToolEnumLiteral) (Value, error) {
+	if carried.LiteralID == "" {
+		return Value{}, errors.New("an enumeration literal names no literalId")
+	}
+	for _, sym := range ctx.model.resolver.Index().LookupQualified(carried.LiteralID) {
+		owner := semantics.EnumerationOwning(sym)
+		if owner == nil {
+			continue
+		}
+		if fqn := symbols.FQNOf(owner); carried.EnumerationID != "" && carried.EnumerationID != fqn {
+			return Value{}, fmt.Errorf("%s is a literal of %s, not of %s", carried.LiteralID, fqn, carried.EnumerationID)
+		}
+		val, _, err := ctx.EnumerationLiteralValue(sym)
+		return val, err
+	}
+	return Value{}, fmt.Errorf("%s is not an enumeration literal of this model", carried.LiteralID)
+}
+
+// toolLiteralNamed is the one literal of that name the enumerations typing an output
+// declare, nil when there is none or more than one.
+func (ctx *Context) toolLiteralNamed(declared *symbols.Symbol, name string) *symbols.Symbol {
+	var found *symbols.Symbol
+	for _, typ := range ctx.model.semantics.FeatureTypes(declared) {
+		for _, lit := range ctx.model.semantics.LiteralsOf(typ) {
+			if lit.Name != name || lit == found {
+				continue
+			}
+			if found != nil {
+				return nil
+			}
+			found = lit
+		}
+	}
+	return found
 }
 
 // toolMeasuredUnits reads a unit the answer spells and resolves the unit its
