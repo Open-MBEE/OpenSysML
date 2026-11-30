@@ -655,9 +655,8 @@ func (p *Parser) bodyArgument() (ast.Node, bool) {
 	return p.parseBodyExpr(p.peek().Span.Offset), true
 }
 
-// bodyIsArgument reports whether the braced body ahead is an invocation's. It is when a token no
-// member starts with follows it, the node's own body being its last part, or when it ends in an
-// expression: what follows its last top-level ';', or the last member closed by a '}', reads as one.
+// bodyIsArgument reports whether the braced body ahead is an invocation's: the value goes on
+// after it, or what follows its last top-level ';' or member '}' reads as a result expression.
 func (p *Parser) bodyIsArgument() bool {
 	afterSemicolon, afterBrace, end := 1, 0, -1
 	for n, depth := 1, 1; end < 0; n++ {

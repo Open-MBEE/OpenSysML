@@ -27,8 +27,7 @@ func (s *Server) DocumentSymbol(ctx context.Context, params *protocol.DocumentSy
 }
 
 // walkDocumentSymbols converts a scope's members (and their child scopes) into
-// a DocumentSymbol tree. The declarations of a metadata annotation's body, and of an unnamed
-// assignment's or send's, live in an anonymous child scope no member owns, so those are walked too.
+// a DocumentSymbol tree, with the anonymous child scopes no member owns (isStatementBodyScope).
 func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.DocumentSymbol {
 	var out []protocol.DocumentSymbol
 	for _, sym := range scope.Members() {

@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// Assignments whose bodies open with a parameter and nest one in another, through a plain action
-// or a named assignment, are each read once: forty levels parse at once, where reading every level
-// twice would not finish.
+// Assignment bodies that open with a parameter and nest, through a plain action or a named
+// assignment, are each read once: forty levels parse, where reading each twice would not finish.
 func TestNestedAssignmentBodiesParseOnce(t *testing.T) {
 	const depth = 40
 	for name, nested := range map[string]string{
