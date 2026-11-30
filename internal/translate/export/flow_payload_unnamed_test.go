@@ -54,13 +54,7 @@ func TestUnnamedFlowPayloadKeepsItsSpellingFromTheGraphAlone(t *testing.T) {
 // A graph that names its payload and does not flag it declared, as another producer writes the
 // derived name of `of T`, is written by its type alone.
 func TestUnnamedFlowPayloadIsDeclaredByItsFlagNotItsName(t *testing.T) {
-	unflagged := rdf.NewGraph()
-	for _, triple := range withoutSourceLayout(normativeGraph(t, unnamedPayloadSource)).Triples() {
-		if triple.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
-			unflagged.AddTriple(triple)
-		}
-	}
-	notation, err := ToSysML(unflagged)
+	notation, err := ToSysML(withoutPayloadFlag(withoutSourceLayout(normativeGraph(t, unnamedPayloadSource))))
 	if err != nil {
 		t.Fatalf("ToSysML: %v", err)
 	}
@@ -68,5 +62,39 @@ func TestUnnamedFlowPayloadIsDeclaredByItsFlagNotItsName(t *testing.T) {
 		if !strings.Contains(string(notation), want) {
 			t.Errorf("notation lacks %q:\n%s", want, notation)
 		}
+	}
+}
+
+// withoutPayloadFlag drops the flag of a declared payload, as a graph written before it lacks it.
+func withoutPayloadFlag(graph *rdf.Graph) *rdf.Graph {
+	out := rdf.NewGraph()
+	for _, triple := range graph.Triples() {
+		if triple.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+			out.AddTriple(triple)
+		}
+	}
+	return out
+}
+
+// A graph that keeps its source text and lacks the flag is written from that text: the flag a
+// re-encoding of the text adds is no disagreement with a graph that never stated it.
+func TestUnflaggedFlowPayloadKeepsItsSourceText(t *testing.T) {
+	const src = `package M {
+    item def Fuel;
+    part def P {
+        action a { out o : Fuel; }
+        action b { in i : Fuel; }
+        flow redefining of :>> payload : Fuel from a.o to b.i;
+        flow declared of : Fuel from a.o to b.i;
+        flow empty of '' : Fuel from a.o to b.i;
+    }
+}
+`
+	notation, err := ToSysML(withoutPayloadFlag(normativeGraph(t, src)))
+	if err != nil {
+		t.Fatalf("ToSysML: %v", err)
+	}
+	if string(notation) != src {
+		t.Errorf("notation differs from the source text the graph keeps:\n%s", notation)
 	}
 }

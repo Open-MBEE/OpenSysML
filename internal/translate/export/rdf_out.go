@@ -1577,7 +1577,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			// A flow owns its payload through a FeatureMembership
 			// (SysML-textual-bnf FlowPayloadFeatureMember, :845-846).
 			metaclass, ok = mPayloadFeature, true
-			if n.Ident.Name == "" && n.Ident.ShortName == "" && e.declaredPayload(n) {
+			if !n.Ident.Declared() && e.declaredPayload(n) {
 				e.graph.Add(subject, e.sysx(xDeclaredPayload), rdf.Bool(true))
 			}
 			h.membershipClass = mFeatureMembership

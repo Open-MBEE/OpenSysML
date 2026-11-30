@@ -354,11 +354,22 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 	for _, t := range check.Triples() {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
-			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) {
+			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
+			!payloadFlagOmitted(graph, t) {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// payloadFlagOmitted reports whether t flags a payload declared where the graph read states no
+// such flag for it, as one written before the flag does: its source text still stands.
+func payloadFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+		return false
+	}
+	_, stated := graph.Object(t.Subject, rdf.OpenSysML+xDeclaredPayload)
+	return !stated
 }
 
 // disagreeingAddresses lists, for each subject the two graphs address by
