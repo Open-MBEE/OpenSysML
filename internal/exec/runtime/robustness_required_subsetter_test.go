@@ -26,6 +26,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		{name: "two_required_under_a_required", features: []string{"w", "v :> w", "a :> v", "b :> v"}, values: 1},
 		{name: "required_optional_required", features: []string{"w", "a [0..1] :> w", "v :> a"}, values: 1},
 		{name: "diamond", features: []string{"w", "a :> w", "b :> w", "v :> a, b"}, values: 1},
+		{name: "diamond_above_a_required", features: []string{"w", "a :> w", "b :> w", "v :> a, b", "u :> v"}, values: 1},
 		{name: "under_many", features: []string{"pool [*]", "w :> pool", "v :> w"}, values: 1},
 		{name: "two_under_many", features: []string{"pool [*]", "w :> pool", "v :> pool"}, values: 2},
 		{name: "ring", features: []string{"w :> v", "v :> w"}, values: 1, ring: true},

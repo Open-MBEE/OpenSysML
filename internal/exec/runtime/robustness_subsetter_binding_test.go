@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // TestRuntimeRobustnessSubsetterBinding reads features stating values under a feature they subset, in every
@@ -120,6 +122,12 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		// A `default` no subsetter supersedes is the feature's value, and so that of the features required below it.
 		{name: "control/chain_of_integers_below_a_default", body: "attribute w : ScalarValues::Integer default 4; attribute v : ScalarValues::Integer :> w; " +
 			"attribute u : ScalarValues::Integer :> v;", within: map[string]string{"v": "w", "u": "v"}},
+		// A value stated below a required subsetter is the one the features above hold, a required sibling with them.
+		{name: "control/stated_below_a_required_beside_a_required", within: map[string]string{"w": "y", "v": "w", "u": "w", "t": "u"},
+			body: "part y : Node; part w : Node; part v : Node :> w; part u : Node :> w; part t : Node :> u = y;"},
+		// A subsetter bound to the feature it subsets holds that feature's own value.
+		{name: "control/bound_to_the_subsetted", body: "part w : Node; part v : Node :> w = w; part u : Node :> v;",
+			within: map[string]string{"v": "w", "u": "v"}},
 		{name: "control/below_an_optional_below_a_bound", body: "part y : Node; part w : Node = y; part v : Node [0..1] :> w; part u : Node :> v;",
 			within: map[string]string{"v": "w", "u": "v"}},
 		{name: "control/below_a_collection_below_a_bound", body: "part y : Node; part z : Node; part w : Node [*] = (y, z); part v : Node [2] :> w; " +
@@ -195,6 +203,62 @@ func TestRuntimeRobustnessSubsetterBindingElsewhere(t *testing.T) {
 				if _, err := holder.GetFeatureValue(ctx, name); !errors.Is(err, ErrMultiplicityViolation) || !strings.Contains(err.Error(), want) {
 					t.Errorf("read order %v: %s: %v, want the multiplicity violation: %s", order, path, err, want)
 				}
+			}
+		}
+	}
+}
+
+// TestRuntimeRobustnessSubsetterBindingAfterWrite writes the value a subsetter's stated one is compared with: each
+// read after the write reports what the values then are.
+func TestRuntimeRobustnessSubsetterBindingAfterWrite(t *testing.T) {
+	ctx, inst, err := instantiateWithLibraries(t, `package test { part def Box {
+		attribute w : ScalarValues::Integer := 3; attribute u : ScalarValues::Integer :> w = 4; } }`, "test::Box")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	for _, step := range []struct {
+		write   int64
+		refused bool
+	}{{write: 3, refused: true}, {write: 4}, {write: 5, refused: true}, {write: 4}} {
+		value := Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValInt, Int: step.write}}
+		if err := inst.SetFeatureValue(ctx, "w", value); err != nil {
+			t.Fatalf("w := %d: %v", step.write, err)
+		}
+		for _, name := range []string{"u", "w", "u"} {
+			_, err := inst.GetFeatureValue(ctx, name)
+			if step.refused != errors.Is(err, ErrMultiplicityViolation) || !step.refused && err != nil {
+				t.Errorf("after w := %d: %s: %v, want refused = %t", step.write, name, err, step.refused)
+			}
+		}
+	}
+}
+
+// TestRuntimeRobustnessPartialConnectionBinding binds two connections with a stated number of links: they stay
+// two features, each holding its own subsetter's connector and not the other's, in either read order.
+func TestRuntimeRobustnessPartialConnectionBinding(t *testing.T) {
+	for _, binding := range []string{"binding [1] bind [0..*] link = [0..*] real;", "binding [0..1] bind link = real;"} {
+		src := optionalConnectionHead + `
+			interface wired [1] :> link connect operator.outp to system.inp;
+			interface real [0..*] connect operator.outp to system.inp;
+			interface extra [1] :> real connect operator.outp to system.inp;
+			` + binding + `
+		}
+	}`
+		for _, order := range [][]string{{"link", "real", "wired", "extra"}, {"extra", "wired", "real", "link"}} {
+			ctx, inst, err := instantiateInSource(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			held := map[string]string{}
+			for _, name := range order {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s: read order %v: %s: %v", binding, order, name, err)
+				}
+				held[name] = FormatValue(fv.HeldValue())
+			}
+			if held["link"] != "["+held["wired"]+"]" || held["real"] != "["+held["extra"]+"]" || held["wired"] == held["extra"] {
+				t.Errorf("%s: read order %v: %v, want link holding wired's connector alone and real extra's", binding, order, held)
 			}
 		}
 	}

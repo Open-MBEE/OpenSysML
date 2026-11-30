@@ -916,8 +916,11 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 	defer delete(ctx.readingSubsetted, key)
 	for _, name := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
 		sub, ok := inst.FeatureValues[name]
-		if !ok || sub.Materialized || sub.Feature.Scalar() ||
-			ctx.collectingSubsets[featureValueRef{instance: inst.ID, feature: name}] ||
+		// A collection whose value is being derived reads fv: one holding objects without it is not sent back to it.
+		subKey := featureValueRef{instance: inst.ID, feature: name}
+		holds := ctx.populatedBelow(inst, fv.Feature.Name) || ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature))
+		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] && holds ||
+			ctx.collectingSubsets[subKey] ||
 			ctx.readingSubsetted[featureValueRef{instance: inst.ID, feature: name}] ||
 			ctx.hasImpliedSubsetter(inst, name) {
 			continue
@@ -1110,6 +1113,10 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
 		own := ctx.valuesAlsoIn(pool, made)
 		pool = append(own, ctx.valuesNotIn(pool, own)...)
+		// An optional one, which draws none, keeps the object it made where the subsetted feature holds it.
+		if fewestOf(mult) == 0 && len(own) == len(made) {
+			return true, nil
+		}
 	}
 	taken := ctx.siblingSubsetterValues(fv, slots)
 	draw, err := ctx.bindingWitnesses(inst, name, composite, pool, pooled, taken)
@@ -1157,7 +1164,8 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 // makesOwnObjects reports whether a subsetter of the composite type makes the objects its lower
 // bound asks where it draws none: not a data, referential, abstract or optional one.
 func (ctx *Context) makesOwnObjects(feat *EffectiveFeature, composite *symbols.Symbol) bool {
-	if lower := feat.Multiplicity.Lower; lower.Known && !lower.Infinite && lower.Value == 0 {
+	// An optional feature makes one only where its body binds a feature of the object it then holds.
+	if lower := feat.Multiplicity.Lower; lower.Known && !lower.Infinite && lower.Value == 0 && !ctx.bodyBindsAFeature(feat) {
 		return false
 	}
 	return composite != nil && !ctx.holdsData(feat) && !ctx.holdsOnlyContributions(feat)
@@ -1181,6 +1189,10 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			// an object of its own; a data, referential or optional fv, which makes none, is a cycle.
 			if ctx.derivingFeatureValues[subKey] && ctx.makesOwnObjects(fv.Feature, composite) {
 				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
+			}
+			// One a required feature below populates holds that feature's objects, which the value then reads.
+			if ctx.derivingFeatureValues[subKey] && ctx.populatedBelow(inst, fv.Feature.Name) {
+				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
 				return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)
@@ -1214,6 +1226,11 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
+}
+
+// populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.
+func (ctx *Context) populatedBelow(inst *Instance, name string) bool {
+	return len(ctx.holdingSubsetters(inst, name, map[string]bool{})) > 0
 }
 
 // holdsStated reports a feature of holder holding values by declaration: its own (a value, a write or a

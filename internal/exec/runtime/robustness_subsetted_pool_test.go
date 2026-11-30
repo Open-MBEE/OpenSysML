@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -27,6 +28,8 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a subsetter of the value naming it and of another feature is a multiplicity violation in either order", testSubsettedValuedBySubsetterAndAnother)
 	t.Run("a data subsetter read before the value naming it holds a value of it", testSubsettedValueCycleSubsetterFirst)
 	t.Run("an optional or referential subsetter valuing what it subsets is a cycle on every read", testSubsettedValueCycleMakesNoObject)
+	t.Run("an optional subsetter holding an object valuing what it subsets reads in every order", testSubsettedValuedByOptionalHoldingAnObject)
+	t.Run("a value no draw of the subsetter it reads agrees with is reported on every read", testSubsettedValueDisagrees)
 }
 
 const subsettedOccurrences = `package P {
@@ -333,7 +336,7 @@ func testSubsettedValuedBySubsetterRewritten(t *testing.T) {
 }
 
 // testSubsettedValuedBySubsetterMemberRewritten rewrites x, which members' value names beside the
-// subsetter: in either read order members then holds the new x and the object the subsetter holds.
+// subsetter: in either read order members then holds the new x and the object the subsetter held before.
 func testSubsettedValuedBySubsetterMemberRewritten(t *testing.T) {
 	for _, order := range [][2]string{{"members", "extra"}, {"extra", "members"}} {
 		t.Run(order[0]+" first", func(t *testing.T) {
@@ -351,14 +354,15 @@ func testSubsettedValuedBySubsetterMemberRewritten(t *testing.T) {
 			}
 			object(order[0])
 			object(order[1])
+			before := object("extra")
 			y := object("y")
 			if err := inst.SetFeatureValue(ctx, "x", y); err != nil {
 				t.Fatalf("write x: %v", err)
 			}
 			object(order[0])
 			extra := object("extra")
-			if ctx.equalValues(extra, y) {
-				t.Errorf("extra = %s after x := y, want an object of its own, not y", FormatValue(extra))
+			if !ctx.equalValues(extra, before) {
+				t.Errorf("extra = %s after x := y, want the object it held before, %s", FormatValue(extra), FormatValue(before))
 			}
 			members := elementsOf(object("members"))
 			if len(members) != 2 || !ctx.equalValues(members[0], y) || !ctx.equalValues(members[1], extra) {
@@ -496,5 +500,63 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that holds an
+// object all the same, made for a body binding a feature or by a required feature below it: one object, in every order.
+func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		names      []string
+	}{
+		{"body binding a feature, single-valued", "part pool : Node = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}},
+		{"body binding a feature, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}},
+		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}},
+		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package test { part def Node { attribute n : ScalarValues::Integer; } part def Box { " + tc.body + " } }"
+			for _, order := range readOrders(tc.names) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				for read := range 3 {
+					var held []Value
+					for _, name := range order {
+						fv, err := inst.GetFeatureValue(ctx, name)
+						if err != nil {
+							t.Fatalf("read order %v, read %d: %s: %v", order, read, name, err)
+						}
+						held = append(held, elementsOf(fv.HeldValue())...)
+					}
+					if len(held) != len(order) || slices.ContainsFunc(held, func(v Value) bool { return !ctx.equalValues(v, held[0]) }) {
+						t.Errorf("read order %v, read %d: held %v, want one object in each", order, read, held)
+					}
+				}
+			}
+		})
+	}
+}
+
+// testSubsettedValueDisagrees reads a value that tests its subsetter and names the object the test rules
+// out, whatever the subsetter draws: no value of it agrees, which each read of either reports.
+func testSubsettedValueDisagrees(t *testing.T) {
+	src := "package test { part def Node; part def Box { part x : Node; part y : Node; " +
+		"part chosen : Node [*] = if sel == y ? x else y; part sel : Node [1] subsets chosen; } }"
+	for _, order := range readOrders([]string{"chosen", "sel"}) {
+		ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for read := range 3 {
+			for _, name := range order {
+				_, err := inst.GetFeatureValue(ctx, name)
+				if !errors.Is(err, ErrCyclicFeatureValue) || !strings.Contains(err.Error(), "no value sel draws from it agrees with it") {
+					t.Errorf("read order %v, read %d: %s: %v, want %v naming sel", order, read, name, err, ErrCyclicFeatureValue)
+				}
+			}
+		}
 	}
 }

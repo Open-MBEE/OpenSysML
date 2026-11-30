@@ -109,6 +109,8 @@ type FeatureValue struct {
 	// intrinsic marks a value the feature's declarations alone materialized, which
 	// every occurrence of the shape holds alike (see shared_default.go).
 	intrinsic bool
+	// made is the object a single-valued feature made for itself, which it holds again when it makes one anew.
+	made int64
 }
 
 // HeldValue is the value the feature value reads as: its collection when the feature is
@@ -1537,6 +1539,12 @@ func (inst *Instance) materializeComposite(ctx *Context, fv *FeatureValue, name 
 	if !mult.Upper.Infinite && mult.Upper.Value == 1 {
 		// Scalar: instantiate one, held by this feature before its behaviors
 		// start, so one addressing it back reads the object held here.
+		// The object it made before a value it read changed is the one it holds again, with what that object holds.
+		if own := ctx.instances[fv.made]; own != nil && own.owner == inst && own.ownerFeature == name && ctx.checkNotDestroyed(own) == nil {
+			fv.Value = Value{Kind: ValInstance, Instance: own.ID}
+			fv.Materialized, fv.intrinsic = true, true
+			return fv, inst.holdSubsettersBeside(ctx, fv, name)
+		}
 		mark := len(ctx.created)
 		childInst, err := ctx.materialize(composite, 0, inst, name)
 		if err != nil {
@@ -1544,7 +1552,7 @@ func (inst *Instance) materializeComposite(ctx *Context, fv *FeatureValue, name 
 			return nil, err
 		}
 		fv.Value = Value{Kind: ValInstance, Instance: childInst.ID}
-		fv.Materialized, fv.intrinsic = true, true
+		fv.Materialized, fv.intrinsic, fv.made = true, true, childInst.ID
 		if err := ctx.startClassifierBehaviors(childInst, mark); err != nil {
 			return nil, err
 		}
@@ -1768,6 +1776,9 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	if err == nil {
 		err = inst.subsetterBoundOutside(ctx, fv, key)
 	}
+	if err == nil {
+		err = inst.valueDisagrees(ctx, fv, key)
+	}
 	delete(ctx.checkingOutside, key)
 	// A verdict that waited for another still being reached is reached again on the next read.
 	delete(ctx.awaitedOutside, key)
@@ -1782,6 +1793,38 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	}
 	ctx.boundOutside[key] = err
 	return err
+}
+
+// valueDisagrees reports a feature whose value read a feature subsetting it before that one drew from it and,
+// read with what that one drew, is another: no value of the subsetter agrees with it.
+func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key featureValueRef) error {
+	if !fv.Feature.statesValue() || fv.Written || fv.BindingDerived || len(fv.reads) == 0 {
+		return nil
+	}
+	for _, below := range ctx.subsettingFeaturesOf(inst, key.feature) {
+		subsetter := inst.FeatureValues[below.Name]
+		if subsetter == nil || !slices.Contains(fv.reads, subsetter) {
+			continue
+		}
+		// One still drawing holds the object it made meanwhile: this verdict waits for what it draws.
+		if subKey := (featureValueRef{instance: inst.ID, feature: below.Name}); !subsetter.Materialized || ctx.materializing[subKey] > 0 {
+			ctx.awaitedOutside[subKey] = true
+			return nil
+		}
+		again, err := ctx.evalFeatureValueDefault(inst, fv, key.feature)
+		if err != nil {
+			return nil
+		}
+		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
+		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
+			return !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) })
+		}) {
+			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",
+				ErrCyclicFeatureValue, inst.Type.Name, key.feature, key.feature, below.Name, below.Name)
+		}
+		return nil
+	}
+	return nil
 }
 
 // boundOutsideElsewhere is refuseBoundOutside of fv for the features of other objects it subsets that state a value.
