@@ -218,3 +218,22 @@ package P {
 	public import S::*;
 }`)
 }
+
+// An alias that missed while the lookup of the name leading to it was under way
+// is read afresh once that lookup ends: the reference through it is reported.
+func TestAliasMissedUnderALookupIsReadAfresh(t *testing.T) {
+	r, _, _ := resolvedDoc(t, `package Q { part def T :> T::A { alias A for S::m; } }`)
+	want := map[string]bool{"T::A": false, "S::m": false}
+	for _, d := range r.Diagnostics {
+		for w := range want {
+			if strings.HasPrefix(d.Message, "unresolved reference: "+w) {
+				want[w] = true
+			}
+		}
+	}
+	for w, found := range want {
+		if !found {
+			t.Errorf("expected %s to be reported unresolved, got %v", w, r.Diagnostics)
+		}
+	}
+}
