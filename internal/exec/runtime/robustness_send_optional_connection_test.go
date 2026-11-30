@@ -210,8 +210,8 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	}
 }
 
-// Rule: a feature holds what the features subsetting it hold, in every read order, so one holding a single value shares it with the required
-// features subsetting it, at any depth and through optional ones; connections bound to each other are one feature, so each holds the other's.
+// Rule: a connection holds what the connections subsetting it hold, in every read order: one held to a single connector shares it with
+// them, one stating no multiplicity adds theirs to its own; connections bound to each other are one feature, so each holds the other's.
 func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	const ends = " connect operator.outp to system.inp;"
 	chains := []struct {

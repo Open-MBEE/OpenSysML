@@ -12,7 +12,7 @@ import (
 // subsetting them, as each kind of usage stating one value and stating none, in every read order.
 func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 	// Rule: a feature holds what the features subsetting it hold, in every read order: one held to a single value (stated,
-	// inherited from what it subsets, or implicit for a part, item or port) shares it with them, any other adds theirs to its own.
+	// inherited from what it subsets, or implicit for an attribute, item, part or port) shares it with them, any other adds theirs to its own.
 	shapes := []struct {
 		name     string
 		features []string
@@ -47,24 +47,13 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		{name: "states", keyword: "state", typed: " : Mode", ends: ";"},
 		{name: "occurrences", keyword: "occurrence", typed: " : Event", ends: ";"},
 	}
-	type form struct {
-		kind, shape int
-		one         bool
-	}
-	var forms []form
-	for k := range kinds {
-		for s := range shapes {
-			forms = append(forms, form{k, s, false}, form{k, s, true})
-		}
-	}
-	for _, f := range forms {
-		kind, shape, stated := kinds[f.kind], shapes[f.shape], "bare"
-		if f.one {
-			stated = "one"
-		}
-		t.Run(kind.name+"/"+stated+"/"+shape.name, func(t *testing.T) {
-			var body strings.Builder
-			body.WriteString(`
+	for _, kind := range kinds {
+		for _, shape := range shapes {
+			for _, stated := range []string{"bare", "one"} {
+				one := stated == "one"
+				t.Run(kind.name+"/"+stated+"/"+shape.name, func(t *testing.T) {
+					var body strings.Builder
+					body.WriteString(`
 	package test {
 		item def Ping;
 		port def Wire { in item request : Ping; }
@@ -77,72 +66,74 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			part system { port inp : Wire; }
 			part operator { port outp : ~Wire; }
 `)
-			var names []string
-			subsetted := map[string][]string{}
-			// own counts the values a shape stating no single value makes: one for each feature stating no multiplicity.
-			want, own := shape.values, 0
-			for i, feature := range shape.features {
-				declared, above, subsets := strings.Cut(feature, " :> ")
-				name, many, _ := strings.Cut(declared, " ")
-				if many == "" {
-					own++
-					if f.one {
-						many = "[1]"
+					var names []string
+					subsetted := map[string][]string{}
+					// own counts the values a shape stating no single value makes: one for each feature stating no multiplicity.
+					want, own := shape.values, 0
+					for i, feature := range shape.features {
+						declared, above, subsets := strings.Cut(feature, " :> ")
+						name, many, _ := strings.Cut(declared, " ")
+						if many == "" {
+							own++
+							if one {
+								many = "[1]"
+							}
+						} else if i == 0 && !one {
+							want = 0
+						}
+						names = append(names, name)
+						fmt.Fprintf(&body, "\t\t\t%s %s%s", kind.keyword, name, kind.typed)
+						if many != "" {
+							body.WriteString(" " + many)
+						}
+						if subsets {
+							body.WriteString(" :> " + above)
+							subsetted[name] = strings.Split(above, ", ")
+						}
+						body.WriteString(kind.ends + "\n")
 					}
-				} else if i == 0 && !f.one {
-					want = 0
-				}
-				names = append(names, name)
-				fmt.Fprintf(&body, "\t\t\t%s %s%s", kind.keyword, name, kind.typed)
-				if many != "" {
-					body.WriteString(" " + many)
-				}
-				if subsets {
-					body.WriteString(" :> " + above)
-					subsetted[name] = strings.Split(above, ", ")
-				}
-				body.WriteString(kind.ends + "\n")
-			}
-			if !f.one && !shape.ring && (!kind.implicit || want == 0) {
-				want = own
-			}
-			src := body.String() + "\t\t}\n\t}"
-			for _, order := range readOrders(names) {
-				ctx, inst, err := instantiateInSource(t, src, "test::Box")
-				if err != nil {
-					t.Fatalf("instantiate: %v", err)
-				}
-				held := map[string][]string{}
-				var all []string
-				for _, name := range order {
-					fv, err := inst.GetFeatureValue(ctx, name)
-					if err != nil {
-						t.Fatalf("read order %v: %s: %v", order, name, err)
+					if !one && !shape.ring && (!kind.implicit || want == 0) {
+						want = own
 					}
-					for _, elem := range elementsOf(fv.HeldValue()) {
-						held[name] = append(held[name], FormatValue(elem))
-					}
-					slices.Sort(held[name])
-					all = append(all, held[name]...)
-				}
-				slices.Sort(all)
-				if made := len(slices.Compact(all)); made != want {
-					t.Errorf("read order %v: %d values in %v, want %d", order, made, held, want)
-				}
-				for name, above := range subsetted {
-					if len(held[name]) == 0 {
-						t.Errorf("read order %v: %s holds nothing", order, name)
-					}
-					for _, pool := range above {
-						for _, value := range held[name] {
-							if !slices.Contains(held[pool], value) {
-								t.Errorf("read order %v: %s = %v outside %s = %v", order, name, held[name], pool, held[pool])
+					src := body.String() + "\t\t}\n\t}"
+					for _, order := range readOrders(names) {
+						ctx, inst, err := instantiateInSource(t, src, "test::Box")
+						if err != nil {
+							t.Fatalf("instantiate: %v", err)
+						}
+						held := map[string][]string{}
+						var all []string
+						for _, name := range order {
+							fv, err := inst.GetFeatureValue(ctx, name)
+							if err != nil {
+								t.Fatalf("read order %v: %s: %v", order, name, err)
+							}
+							for _, elem := range elementsOf(fv.HeldValue()) {
+								held[name] = append(held[name], FormatValue(elem))
+							}
+							slices.Sort(held[name])
+							all = append(all, held[name]...)
+						}
+						slices.Sort(all)
+						if made := len(slices.Compact(all)); made != want {
+							t.Errorf("read order %v: %d values in %v, want %d", order, made, held, want)
+						}
+						for name, above := range subsetted {
+							if len(held[name]) == 0 {
+								t.Errorf("read order %v: %s holds nothing", order, name)
+							}
+							for _, pool := range above {
+								for _, value := range held[name] {
+									if !slices.Contains(held[pool], value) {
+										t.Errorf("read order %v: %s = %v outside %s = %v", order, name, held[name], pool, held[pool])
+									}
+								}
 							}
 						}
 					}
-				}
+				})
 			}
-		})
+		}
 	}
 	// An optional feature valued by an optional subsetter holds what the required one below that holds.
 	t.Run("optional_valued_by_an_optional_subsetter_over_a_required_one", func(t *testing.T) {
