@@ -141,15 +141,15 @@ func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol
 }
 
 // pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when a
-// recursive import reaches its namespace or a named import there may bring the name:
-// the index registers nothing either brings, which may hide what it does register.
+// recursive import or one of an inherited target reaches its namespace, or a named import
+// there may bring the name: the index registers nothing they bring, which may hide what it does.
 func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
 	if sep < 0 {
 		return nil, false
 	}
 	ns, name := fqn[:sep], fqn[sep+len("::"):]
-	if !idx.ReachesRecursiveImport(ns) && !idx.namedByImport(ns, name) {
+	if !idx.ReachesRecursiveImport(ns) && !idx.namedByImport(ns, name) && !idx.reachesInheritedTarget(ns, true, map[string]bool{}) {
 		return nil, false
 	}
 	return idx.readByNameLookup(ns, name)
@@ -192,6 +192,52 @@ func (idx *Index) reachesRecursiveImport(fqn string, private bool, seen map[stri
 		if imp.fqn != "" && (private || !imp.private) && idx.reachesRecursiveImport(imp.fqn, imp.all, seen) {
 			return true
 		}
+	}
+	return false
+}
+
+// reachesInheritedTarget reports whether the namespace under fqn states a wildcard import
+// whose target a namespace around it may inherit, or imports the members of a namespace
+// one reaches; private tells whether its private imports count.
+func (idx *Index) reachesInheritedTarget(fqn string, private bool, seen map[string]bool) bool {
+	if seen[fqn] {
+		return false
+	}
+	seen[fqn] = true
+	stated, resolved := idx.imports(fqn), idx.lastTargets.at(fqn)
+	for i, imp := range resolved {
+		if !private && imp.private {
+			continue
+		}
+		if imp.fqn != "" {
+			if idx.reachesInheritedTarget(imp.fqn, imp.all, seen) {
+				return true
+			}
+			continue
+		}
+		if i < len(stated) && idx.targetMayBeInherited(fqn, stated[i].target) {
+			return true
+		}
+	}
+	return false
+}
+
+// targetMayBeInherited reports whether a namespace on the way out from fqn may inherit
+// the first segment of target before one that owns it is reached.
+func (idx *Index) targetMayBeInherited(fqn, target string) bool {
+	first, _, _ := strings.Cut(target, "::")
+	for prefix := fqn; prefix != ""; {
+		if idx.declaresUnder(prefix + "::" + first) {
+			return false
+		}
+		if idx.mayInherit(prefix) {
+			return true
+		}
+		i := lastSeparator(prefix)
+		if i < 0 {
+			break
+		}
+		prefix = prefix[:i]
 	}
 	return false
 }

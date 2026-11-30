@@ -126,6 +126,25 @@ func besideImportModels(yield func(key, lib, src, ns string, want map[string]str
 			package S { }
 		`, own), "Far", want)
 	}
+	// A namespace an enclosing type inherits is found before one of its name owned further
+	// out (KerML 8.2.3.5.4), so an import of its members brings the inherited one's.
+	for _, base := range []string{":> Base", ""} {
+		for _, ns := range []string{"P::D::K", "Far"} {
+			want := map[string]string{"T": "P::Base::X::T", "Outer": ""}
+			if base == "" {
+				want = map[string]string{"T": "P::X::T", "Outer": "P::X::Outer"}
+			}
+			yield("import of an inherited namespace's members"+base+" read below "+ns, "", fmt.Sprintf(`
+				package P {
+					package X { part def T; part def Outer; }
+					part def Base { package X { part def T; } }
+					part def D %s { package K { public import X::*; } }
+				}
+				package Far { public import P::D::K::*; }
+				package S { }
+			`, base), ns, want)
+		}
+	}
 }
 
 // A reader of the index alone reads each name below a namespace as name lookup
@@ -168,8 +187,8 @@ func TestIndexReaderBesideAnotherImportOfTheName(t *testing.T) {
 			}
 		}
 	})
-	if models != 87 {
-		t.Errorf("%d models, want 87", models)
+	if models != 91 {
+		t.Errorf("%d models, want 91", models)
 	}
 }
 

@@ -857,6 +857,13 @@ seek:
 		idx.readName(key)
 		// A member the namespace owns is found before any import of its name.
 		owned := idx.declaresUnder(key)
+		if !owned && idx.mayInherit(prefix) {
+			// What the namespace inherits is the semantic model's to answer.
+			if idx.leftToLookup != nil {
+				idx.leftToLookup[stated] = true
+			}
+			return ""
+		}
 		if !owned && idx.namesByLookup(prefix, key, true, &walk) {
 			// The segment is bound as name lookup reads it here, when the index can tell.
 			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
@@ -1002,7 +1009,7 @@ func (idx *Index) leavesToLookup(fqn string, look *targetLookup) bool {
 }
 
 // leftBy reports whether a namespace on the way out from fqn binds the first segment
-// of target, a wildcard import fqn states, by a named import or an alias.
+// of target, a wildcard import fqn states, by a named import or an alias, or may inherit it.
 func (idx *Index) leftBy(fqn, target string, look *targetLookup) bool {
 	first, _, _ := strings.Cut(target, "::")
 	walk := lookupWalk{name: first, importer: fqn, target: target, seen: look.unseen()}
@@ -1014,7 +1021,7 @@ func (idx *Index) leftBy(fqn, target string, look *targetLookup) bool {
 		if idx.declaresUnder(key) {
 			break
 		}
-		if idx.namesByLookup(prefix, key, true, &walk) || (prefix != fqn && idx.leftBrings(prefix, first, look)) {
+		if idx.mayInherit(prefix) || idx.namesByLookup(prefix, key, true, &walk) || (prefix != fqn && idx.leftBrings(prefix, first, look)) {
 			return true
 		}
 		if _, ok := idx.wildcardTargetAt(key); ok {
@@ -1052,6 +1059,15 @@ func (idx *Index) memberTarget(fqn, path string, all bool, look *targetLookup) s
 		}
 	}
 	return fqn
+}
+
+// mayInherit reports whether a namespace declared under fqn is no package: it may
+// inherit a member, which name lookup finds before what is owned further out (KerML 8.2.3.5.4).
+func (idx *Index) mayInherit(fqn string) bool {
+	imported := idx.reexported.at(fqn)
+	return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
+		return !imported.has(sym) && sym.Kind != SymbolPackage && sym.Kind != SymbolAlias
+	})
 }
 
 // declaresUnder reports whether a member its namespace owns, not an alias or an
