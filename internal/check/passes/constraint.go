@@ -588,7 +588,8 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 			out = append(out, t)
 		}
 	}
-	for _, featuring := range cc.model.DerivedFeaturingTypes(sym) {
+	// A standalone `featuring` declaration gives no featuring context here, as in the pilot.
+	for _, featuring := range cc.model.OwnedFeaturingTypes(sym) {
 		add(featuring.Type)
 	}
 	for _, t := range cc.featuringContextsVia(cc.firstChainingFeature(sym), via) {

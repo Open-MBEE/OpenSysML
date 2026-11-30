@@ -26,21 +26,26 @@ func (m *Model) FeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || sym == nil {
 		return nil
 	}
-	var out []*symbols.Symbol
-	if sym.Recorded() {
-		out = m.RecordedRelationshipTargets(sym, ast.RelFeaturedBy)
-	} else {
-		for _, rel := range RelationshipsOf(sym) {
-			if rel == nil || rel.Kind != ast.RelFeaturedBy {
-				continue
-			}
-			if target := m.RelationshipTarget(sym, rel); target != nil {
-				out = append(out, target)
-			}
-		}
-	}
+	out := m.ownedFeaturingTypes(sym)
 	for _, target := range m.StandaloneFeaturingTypes(sym) {
 		if !slices.Contains(out, target) {
+			out = append(out, target)
+		}
+	}
+	return out
+}
+
+// ownedFeaturingTypes returns the types the `featured by` clauses of sym itself name.
+func (m *Model) ownedFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	if sym.Recorded() {
+		return m.RecordedRelationshipTargets(sym, ast.RelFeaturedBy)
+	}
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelFeaturedBy {
+			continue
+		}
+		if target := m.RelationshipTarget(sym, rel); target != nil {
 			out = append(out, target)
 		}
 	}

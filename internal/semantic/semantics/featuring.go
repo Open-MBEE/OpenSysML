@@ -40,7 +40,7 @@ func (m *Model) DerivedFeaturingTypes(feature *symbols.Symbol) []FeaturingType {
 	}
 	m.computingDerivedFeaturing[feature] = m.resolver.Enter()
 	defer delete(m.computingDerivedFeaturing, feature)
-	out := m.derivedFeaturingTypes(feature, map[*symbols.Symbol]bool{})
+	out := m.derivedFeaturingTypes(feature, map[*symbols.Symbol]bool{}, m.FeaturingTypes)
 	// A derivation a resolution guard cut short is recomputed, not memoized.
 	if !m.resolver.Leave() {
 		return out
@@ -50,7 +50,18 @@ func (m *Model) DerivedFeaturingTypes(feature *symbols.Symbol) []FeaturingType {
 	return out
 }
 
-func (m *Model) derivedFeaturingTypes(feature *symbols.Symbol, deriving map[*symbols.Symbol]bool) []FeaturingType {
+// OwnedFeaturingTypes derives the featuring types from the TypeFeaturings a feature and its chained
+// features own, leaving out standalone `featuring` declarations: the pilot's accessibility check reads these.
+func (m *Model) OwnedFeaturingTypes(feature *symbols.Symbol) []FeaturingType {
+	if m == nil || feature == nil {
+		return nil
+	}
+	defer m.own(feature).LeaveDoc()
+	return m.derivedFeaturingTypes(feature, map[*symbols.Symbol]bool{}, m.ownedFeaturingTypes)
+}
+
+// derivedFeaturingTypes derives the featuring types of feature, declared naming the types its declarations state.
+func (m *Model) derivedFeaturingTypes(feature *symbols.Symbol, deriving map[*symbols.Symbol]bool, declared func(*symbols.Symbol) []*symbols.Symbol) []FeaturingType {
 	if feature == nil || !(feature.IsFeature() || feature.Expr != nil) || deriving[feature] {
 		return nil
 	}
@@ -65,14 +76,14 @@ func (m *Model) derivedFeaturingTypes(feature *symbols.Symbol, deriving map[*sym
 		}
 		out = append(out, t)
 	}
-	for _, declared := range m.FeaturingTypes(feature) {
-		add(m.plainFeaturingType(declared))
+	for _, t := range declared(feature) {
+		add(m.plainFeaturingType(t))
 	}
 	for _, implied := range m.impliedTypeFeaturings(feature, deriving) {
 		add(implied)
 	}
 	if chaining := m.ChainingFeatures(feature); len(chaining) > 0 {
-		for _, t := range m.derivedFeaturingTypes(chaining[0], deriving) {
+		for _, t := range m.derivedFeaturingTypes(chaining[0], deriving, declared) {
 			add(t)
 		}
 	}
@@ -119,26 +130,26 @@ func (m *Model) impliedTypeFeaturings(feature *symbols.Symbol, deriving map[*sym
 		return []FeaturingType{m.plainFeaturingType(owner)}
 	case feature.Kind == symbols.SymbolMultiplicity:
 		// KerML checkMultiplicityTypeFeaturing: a feature's multiplicity shares its featuring types.
-		return m.derivedFeaturingTypes(owner, deriving)
+		return m.derivedFeaturingTypes(owner, deriving, m.FeaturingTypes)
 	case feature.Expr != nil && feature.Expr.Role == symbols.ExpressionBound:
 		// KerML checkMultiplicityRangeExpressionTypeFeaturing: a bound shares its range's, and
 		// the bound of an owned cross feature's range its owning end's.
 		bounded := feature.Expr.Owner
 		if end := m.owningEndOf(m.ownerOf(bounded)); end != nil {
-			return m.derivedFeaturingTypes(end, deriving)
+			return m.derivedFeaturingTypes(end, deriving, m.FeaturingTypes)
 		}
 		return m.impliedTypeFeaturings(bounded, deriving)
 	case feature.Expr != nil && (feature.Expr.Role == symbols.ExpressionValue || feature.Expr.Role == symbols.ExpressionArgument ||
 		feature.Expr.Role == symbols.ExpressionChangeWrapper):
 		// KerML checkExpressionTypeFeaturing: a value shares its featureWithValue's, an operand its parameter's,
 		// the wrapper of a change trigger's condition included.
-		return m.derivedFeaturingTypes(owner, deriving)
+		return m.derivedFeaturingTypes(owner, deriving, m.FeaturingTypes)
 	case IsVariant(feature) && IsVariation(owner):
 		// SysML checkUsageVariationUsageTypeFeaturing: a variant shares its variation usage's.
 		if !m.reflectiveMetaclassConforms(owner, "Usage") {
 			return nil
 		}
-		return m.derivedFeaturingTypes(owner, deriving)
+		return m.derivedFeaturingTypes(owner, deriving, m.FeaturingTypes)
 	case m.OwningType(feature) == nil && m.reflectiveMetaclassConforms(feature, "Connector"):
 		return m.impliedConnectorFeaturing(feature)
 	case m.ownedByFeatureMembership(owner, feature):
