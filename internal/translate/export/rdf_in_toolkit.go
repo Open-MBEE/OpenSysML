@@ -1468,6 +1468,7 @@ type defaultDropper struct {
 	backed             map[string]map[string]bool
 	featured           map[string]map[string]bool
 	chainIndex         map[string][]rdf.Term
+	featureOwner       map[string]rdf.Term
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1494,6 +1495,7 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		backed:             backed,
 		featured:           featured,
 		chainIndex:         chainIndex,
+		featureOwner:       featureOwnersIn(graph, meta),
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1661,22 +1663,59 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 }
 
 // derivesFeaturingType reports a featuring type the feature has without stating it (KerML
-// 8.3.3.3.4): its owning type, or one its owner or its first chaining feature is featured by.
+// 8.3.3.3.4): its owning type, one its owner or its first chaining feature is featured by, or
+// one every feature a connector relates is owned or featured by.
 func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 	graph := d.graph
-	owners := graph.Objects(subject, rdf.SysML+pOwner)
-	if owner := d.memberOwnerOf[subject.Value]; owner != "" {
-		owners = append(owners, rdf.IRI(owner))
-	}
-	if slices.Contains(owners, object) || slices.Contains(graph.Objects(subject, rdf.SysML+pOwningType), object) {
+	if d.ownedBy(subject, object) {
 		return true
 	}
-	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
-		owners = append(owners, links[0])
+	featuredBy := func(feature rdf.Term) bool {
+		return slices.Contains(graph.Objects(feature, rdf.SysML+"featuringType"), object)
 	}
-	return slices.ContainsFunc(owners, func(source rdf.Term) bool {
-		return slices.Contains(graph.Objects(source, rdf.SysML+"featuringType"), object)
+	sources := d.ownersOf(subject)
+	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
+		sources = append(sources, links[0])
+	}
+	if slices.ContainsFunc(sources, featuredBy) {
+		return true
+	}
+	related := graph.Objects(subject, rdf.SysML+pRelatedFeature)
+	return len(related) > 0 && !slices.ContainsFunc(related, func(feature rdf.Term) bool {
+		return !d.ownedBy(feature, object) && !featuredBy(feature)
 	})
+}
+
+// ownersOf is what owns a feature: its stated owner and the owner of its owning membership.
+func (d *defaultDropper) ownersOf(feature rdf.Term) []rdf.Term {
+	owners := d.graph.Objects(feature, rdf.SysML+pOwner)
+	if owner, ok := d.featureOwner[feature.Value]; ok {
+		owners = append(owners, owner)
+	}
+	return owners
+}
+
+// ownedBy reports whether a type is a feature's owner or its stated owning type.
+func (d *defaultDropper) ownedBy(feature, t rdf.Term) bool {
+	return slices.Contains(d.ownersOf(feature), t) || slices.Contains(d.graph.Objects(feature, rdf.SysML+pOwningType), t)
+}
+
+// featureOwnersIn is member -> owner for every owning membership, read from the ends a sparse
+// graph states as indexMemberships reads them.
+func featureOwnersIn(graph *rdf.Graph, meta func(rdf.Term) string) map[string]rdf.Term {
+	owners := map[string]rdf.Term{}
+	for _, subject := range graph.Subjects() {
+		if !owningMembershipLike(meta(subject)) {
+			continue
+		}
+		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
+		member := firstIRI(graph, subject, pMemberElement, pOwnedMemberElement, pOwnedMemberFeature,
+			pOwnedVariantUsage, pOwnedResultExpression, pOwnedMemberParameter, pOwnedRelatedElement)
+		if owner.Value != "" && member.Value != "" {
+			owners[member.Value] = owner
+		}
+	}
+	return owners
 }
 
 // statedFeaturingTypes is a featuringType list less the derived members its typed triples are
