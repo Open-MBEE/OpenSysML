@@ -394,6 +394,10 @@ type Context struct {
 	readingLed map[featureValueRef]bool
 	// boundOutside holds, per bound feature value checked, the error of its value lying outside a feature it subsets.
 	boundOutside map[featureValueRef]error
+	// checkingOutside marks the feature values whose boundOutside verdict is being reached.
+	checkingOutside map[featureValueRef]bool
+	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
+	awaitedOutside map[featureValueRef]bool
 	// materializing counts the reads materializing each feature value.
 	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
@@ -498,6 +502,8 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		leadingSubsetters:       make(map[featureValueRef]bool),
 		readingLed:              make(map[featureValueRef]bool),
 		boundOutside:            make(map[featureValueRef]error),
+		checkingOutside:         make(map[featureValueRef]bool),
+		awaitedOutside:          make(map[featureValueRef]bool),
 		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),

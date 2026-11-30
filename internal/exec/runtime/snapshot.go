@@ -424,6 +424,7 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 		*ctx.journalWrites[i].fv = ctx.journalWrites[i].prior
 	}
 	ctx.journalWrites = ctx.journalWrites[:mark.writes]
+	ctx.forgetBoundOutside()
 	for i := len(ctx.journalUndos) - 1; i >= mark.undos; i-- {
 		ctx.journalUndos[i]()
 	}

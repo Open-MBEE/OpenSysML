@@ -97,7 +97,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 					}
 					src := body.String() + "\t\t}\n\t}"
 					for _, order := range readOrders(names) {
-						ctx, inst, err := instantiateInSource(t, src, "test::Box")
+						ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 						if err != nil {
 							t.Fatalf("instantiate: %v", err)
 						}
@@ -155,7 +155,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			}
 			slices.Sort(names)
 			for _, order := range readOrders(names) {
-				ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 				if err != nil {
 					t.Fatalf("instantiate: %v", err)
 				}
@@ -187,7 +187,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		}
 	}`
 		for _, order := range readOrders([]string{"pool", "s", "t"}) {
-			ctx, inst, err := instantiateInSource(t, src, "test::Box")
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 			if err != nil {
 				t.Fatalf("instantiate: %v", err)
 			}
@@ -230,7 +230,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 				}
 			}
 			for _, order := range readOrders(feats) {
-				ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 				if err != nil {
 					t.Fatalf("instantiate: %v", err)
 				}

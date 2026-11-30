@@ -94,9 +94,9 @@ func TestSubsetterDeclaredElsewhereIsHeld(t *testing.T) {
 			part bag : Bag;
 			part bench { attribute a : Integer :> bag.vals = 3; }
 			attribute top : Integer :> bag.vals = 4;`, "test::bag", "vals", "[3, 4]"},
-		{"default yields to an attribute nested under a namespace usage", `
+		{"redefined default holds beside an attribute nested under a namespace usage stating its value", `
 			part def Bag { attribute one : Integer[0..1] default 7; }
-			part bag : Bag;
+			part bag : Bag { attribute :>> one = 9; }
 			part bench { attribute a : Integer :> bag.one = 9; }`, "test::bag", "one", "9"},
 		{"namespace usages contribute in declaration order", `
 			part def Bag { attribute vals : Integer[*]; }

@@ -350,6 +350,7 @@ func (ctx *Context) invalidate(dependents []*FeatureValue) (deriving []*FeatureV
 		default:
 			ctx.noteProbeWrite(dep)
 			ctx.noteFeatureWrite(dep)
+			ctx.forgetBoundOutside()
 			held := dep.HeldValue()
 			dep.Value, dep.Values, dep.Materialized, dep.intrinsic = Value{}, Value{}, false, false
 			ctx.releaseStandIns(held)

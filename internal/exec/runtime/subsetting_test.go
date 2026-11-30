@@ -295,8 +295,9 @@ func TestDefaultNullCollectionHoldsTheMembersSubsettingIt(t *testing.T) {
 // TestDefaultIsFallbackOnlyWhereWrittenDefault: a collection bound with `=`
 // holds what the binding states whatever subsets it; a scalar `default null`
 // yields to the one member subsetting it, and two members violate its
-// multiplicity rather than being dropped. A constant scalar default yields
-// to its subsetter too, while one nothing subsets is still folded.
+// multiplicity rather than being dropped. A constant scalar default stands
+// against a subsetter stating another value, which each read reports
+// (KerML 1.1 §7.4.11), while one nothing subsets is still folded.
 func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 
@@ -328,26 +329,31 @@ func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	}
 
 	rated := instantiateNamed(t, ctx, idx, "test::rated")
-	for name, want := range map[string]string{"rating": "7", "measured": "7", "limit": "9"} {
-		fv, err := rated.GetFeatureValue(ctx, name)
-		if err != nil {
-			t.Fatalf("GetFeatureValue(%s): %v", name, err)
+	for _, name := range []string{"rating", "measured"} {
+		_, err := rated.GetFeatureValue(ctx, name)
+		if !errors.Is(err, ErrMultiplicityViolation) || !strings.Contains(err.Error(), "measured states a value that rating, stating another, does not hold") {
+			t.Errorf("GetFeatureValue(%s) error = %v, want the multiplicity violation of measured against rating", name, err)
 		}
-		if got := FormatValue(fv.HeldValue()); got != want {
-			t.Errorf("%s = %s, want %s", name, got, want)
-		}
+	}
+	fv, err = rated.GetFeatureValue(ctx, "limit")
+	if err != nil {
+		t.Fatalf("GetFeatureValue(limit): %v", err)
+	}
+	if got := FormatValue(fv.HeldValue()); got != "9" {
+		t.Errorf("limit = %s, want 9", got)
 	}
 }
 
 // TestClassifierSubsetterSupersedesAFoldedDefault: a classifier added to an object
-// brings its subsetters with it, whether the constant default it supersedes comes
+// brings its subsetters with it, whether the constant default they subset comes
 // along with it or was folded when the object was created, and whether the
-// subsetter is a new feature or redefines one the object already has.
+// subsetter is a new feature or redefines one the object already has: the default
+// stands, and the subsetter stating another value is reported on the feature's read.
 func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
-	cases := []struct{ usage, classifier, feature string }{
-		{"plain", "Rated", "rating"},
-		{"scored", "Measuring", "score"},
-		{"gauged", "Reporting", "level"},
+	cases := []struct{ usage, classifier, feature, subsetter string }{
+		{"plain", "Rated", "rating", "measured"},
+		{"scored", "Measuring", "score", "measured"},
+		{"gauged", "Reporting", "level", "reading"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.usage, func(t *testing.T) {
@@ -356,12 +362,12 @@ func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 			if err := ctx.classify(inst, idx.LookupQualified("test::" + tc.classifier)[0]); err != nil {
 				t.Fatalf("classify(%s): %v", tc.classifier, err)
 			}
-			fv, err := inst.GetFeatureValue(ctx, tc.feature)
-			if err != nil {
-				t.Fatalf("GetFeatureValue(%s): %v", tc.feature, err)
-			}
-			if got := FormatValue(fv.HeldValue()); got != "7" {
-				t.Errorf("%s = %s after classifying as %s, want the subsetter's 7", tc.feature, got, tc.classifier)
+			want := tc.subsetter + " states a value that " + tc.feature + ", stating another, does not hold"
+			for _, name := range []string{tc.feature, tc.subsetter} {
+				_, err := inst.GetFeatureValue(ctx, name)
+				if !errors.Is(err, ErrMultiplicityViolation) || !strings.Contains(err.Error(), want) {
+					t.Errorf("GetFeatureValue(%s) after classifying as %s: %v, want the multiplicity violation: %s", name, tc.classifier, err, want)
+				}
 			}
 		})
 	}
@@ -369,15 +375,15 @@ func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 
 // TestSubsetterContributionIsTypedByTheSubsettedFeature: what a subsetter
 // contributes is judged by the subsetted feature's own type, and a refused
-// contribution leaves the feature unmaterialized.
+// contribution is reported on the feature's read and on the subsetter's.
 func TestSubsetterContributionIsTypedByTheSubsettedFeature(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 	inst := instantiateNamed(t, ctx, idx, "test::sized")
 	if _, err := inst.GetFeatureValue(ctx, "size"); !errors.Is(err, ErrTypeMismatch) {
 		t.Errorf("sized.GetFeatureValue(size) error = %v, want ErrTypeMismatch", err)
 	}
-	if fv := inst.FeatureValues["size"]; fv.Materialized || fv.Value.Kind != ValInvalid || fv.Values.Kind != ValInvalid {
-		t.Errorf("sized.size = %+v after the refusal, want it left unmaterialized", fv)
+	if _, err := inst.GetFeatureValue(ctx, "exact"); !errors.Is(err, ErrTypeMismatch) {
+		t.Errorf("sized.GetFeatureValue(exact) error = %v, want ErrTypeMismatch", err)
 	}
 }
 

@@ -1217,17 +1217,15 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 }
 
 // holdsStated reports a feature of holder holding values by declaration: its own (a value, a write or a
-// binding, not a `default`), or those of a feature it is held to one value under that holds such.
+// binding, not a `default null`), or those of a feature it is held to one value under that holds such.
 func (ctx *Context) holdsStated(holder *Instance, fv *FeatureValue, seen map[string]bool) bool {
 	if fv.Feature == nil || seen[fv.Feature.Name] {
 		return false
 	}
 	seen[fv.Feature.Name] = true
-	if (ctx.valueBinds(fv.Feature) && !fv.Feature.defaultIsFallback()) || fv.Written || fv.BindingDerived {
-		return true
-	}
-	// A `default` is held where no subsetter states a value or makes one in its place.
-	if ctx.valueBinds(fv.Feature) && len(ctx.holdingSubsetters(holder, fv.Feature.Name, map[string]bool{})) == 0 {
+	// A `default` of many values leaves its subsetters their own, held beside it.
+	stated := fv.Feature.statesValue() && (!fv.Feature.defaultIsFallback() || fv.Feature.Scalar())
+	if (ctx.valueBinds(fv.Feature) && stated) || fv.Written || fv.BindingDerived {
 		return true
 	}
 	if fv.Feature.Symbol == nil || fv.Feature.DefaultValue != nil || fewestOf(fv.Feature.Multiplicity) == 0 {

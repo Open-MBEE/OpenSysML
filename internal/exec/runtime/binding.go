@@ -345,6 +345,20 @@ func (ctx *Context) bindingLinksNothing(binding lower.Binding) bool {
 	return false
 }
 
+// bindingStatesLinks reports a binding stating how many links it makes, on itself or an end: one that may
+// link only some of the values of the features it binds, which so stay two features.
+func (ctx *Context) bindingStatesLinks(binding lower.Binding) bool {
+	if _, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
+		return true
+	}
+	for _, end := range binding.Ends {
+		if _, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (ctx *Context) resolveBindingValue(inst *Instance, name string) (Value, bool, error) {
 	target, ok := inst.FeatureValues[name]
 	if !ok {
@@ -1072,7 +1086,7 @@ func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
 	var pairs [][2]string
 	for typ := range inst.eachType {
 		for _, binding := range ctx.objectBindings(typ) {
-			if whole(binding.Ends[0]) && whole(binding.Ends[1]) && !ctx.bindingLinksNothing(binding) {
+			if whole(binding.Ends[0]) && whole(binding.Ends[1]) && !ctx.bindingStatesLinks(binding) {
 				pairs = append(pairs, [2]string{binding.Ends[0].Path, binding.Ends[1].Path})
 			}
 		}

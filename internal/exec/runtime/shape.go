@@ -40,13 +40,23 @@ func (f *EffectiveFeature) Scalar() bool {
 }
 
 // defaultIsFallback reports whether DefaultValue was written with `default`: a
-// value the feature holds only when nothing else populates it.
+// value the feature holds unless one is given it or a redefinition states another.
 func (f *EffectiveFeature) defaultIsFallback() bool {
 	if f.DefaultDecl == nil {
 		return false
 	}
 	usage, ok := f.DefaultDecl.Decl.(*ast.Usage)
 	return ok && usage.ValueIsDefault
+}
+
+// statesValue reports whether DefaultValue gives the feature values of its own: any but a `default null`,
+// which leaves the feature to what subsets it.
+func (f *EffectiveFeature) statesValue() bool {
+	if f.DefaultValue == nil {
+		return false
+	}
+	_, none := f.DefaultValue.(*ast.NullExpr)
+	return !f.defaultIsFallback() || !none
 }
 
 // Binds reports whether DefaultValue was written with `=`: a binding the feature
