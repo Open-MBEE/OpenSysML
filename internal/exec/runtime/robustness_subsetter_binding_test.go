@@ -105,6 +105,9 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			within: map[string]string{"v": "w", "u": "v", "t": "u"}},
 		{name: "control/chain_of_integers_below_a_bound", body: "attribute w : ScalarValues::Integer = 4; attribute v : ScalarValues::Integer :> w; " +
 			"attribute u : ScalarValues::Integer :> v;", within: map[string]string{"v": "w", "u": "v"}},
+		// A `default` no subsetter supersedes is the feature's value, and so that of the features required below it.
+		{name: "control/chain_of_integers_below_a_default", body: "attribute w : ScalarValues::Integer default 4; attribute v : ScalarValues::Integer :> w; " +
+			"attribute u : ScalarValues::Integer :> v;", within: map[string]string{"v": "w", "u": "v"}},
 		{name: "control/below_an_optional_below_a_bound", body: "part y : Node; part w : Node = y; part v : Node [0..1] :> w; part u : Node :> v;",
 			within: map[string]string{"v": "w", "u": "v"}},
 		{name: "control/below_a_collection_below_a_bound", body: "part y : Node; part z : Node; part w : Node [*] = (y, z); part v : Node [2] :> w; " +

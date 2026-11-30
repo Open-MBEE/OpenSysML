@@ -1226,6 +1226,10 @@ func (ctx *Context) holdsStated(holder *Instance, fv *FeatureValue, seen map[str
 	if (ctx.valueBinds(fv.Feature) && !fv.Feature.defaultIsFallback()) || fv.Written || fv.BindingDerived {
 		return true
 	}
+	// A `default` is held where no subsetter states a value or makes one in its place.
+	if ctx.valueBinds(fv.Feature) && len(ctx.holdingSubsetters(holder, fv.Feature.Name, map[string]bool{})) == 0 {
+		return true
+	}
 	if fv.Feature.Symbol == nil || fv.Feature.DefaultValue != nil || fewestOf(fv.Feature.Multiplicity) == 0 {
 		return false
 	}

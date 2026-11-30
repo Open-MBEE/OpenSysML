@@ -23,7 +23,8 @@ const valueDocument = `
 		attribute phase : Phase = Phase::flight;
 		attribute bands : String[0..*] = ("optical", "ultraviolet");
 		attribute margin : Real;
-		ref gain :> aperture = 1.2;
+		attribute readings : Real [0..*];
+		ref gain :> readings = 1.2;
 	}
 	part telescope : Telescope;
 	part def Report :> Document {
