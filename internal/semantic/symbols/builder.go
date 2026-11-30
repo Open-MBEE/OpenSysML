@@ -201,10 +201,12 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 		buildAnonymousNode(scope, d, SymbolSendActionUsage, d.Members, vis, trivia)
 		return true
 	case *ast.AssignmentActionNode, *ast.TerminateStatement, *ast.PerformActionNode:
-		// A bare `assign x := v;`, `terminate;` or `perform a;` is the action usage its owner owns
-		// (SysML.xtext AssignmentNode, TerminateNode, PerformActionUsage), as a bare `send` is.
+		// A bare `assign x := v;`, `terminate;` or `perform a;` is the action usage its owner owns, as a
+		// bare `send` is; written on an action usage (`action a assign x := v { … }`), its body is that usage's.
 		if kind := statementNodeKind(scope, d); kind != SymbolUnknown {
-			buildAnonymousNode(scope, d, kind, nil, vis, trivia)
+			buildAnonymousNode(scope, d, kind, ast.NodeBodyMembers(d), vis, trivia)
+		} else {
+			buildMembers(scope, ast.NodeBodyMembers(d))
 		}
 		return true
 	case *ast.SuccessionEdge:

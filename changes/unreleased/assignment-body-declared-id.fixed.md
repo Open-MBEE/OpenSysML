@@ -1,0 +1,15 @@
+- An assignment may end in a body (`assign x := 1 { … }`, `action a assign x := 1 { … }`), as the
+  grammar gives it; the parser asked for `;`. A transition's effect takes the same body
+  (`do assign x := 1 { … } then Ready;`, SysML v2 §8.2.2.18.3 `TransitionAssignmentActionUsage`),
+  after which the transition goes on to its `then`. The pilot implementation 2026-09.1 accepts
+  both forms. Converting from RDF, an unnamed assignment whose
+  element id is not the one its position implies states the id in that body instead of being
+  refused, and an `about` annotation written in an `if` branch or a loop body, an `ElementId` one
+  included, now annotates the element it names: it was ignored, so a node declared there lost its
+  declared id. An unnamed `if`, `while` or `for` node with such an id is still refused, since the
+  notation gives it neither a name nor a body of its own.
+  Running an assignment whose body declares anything but annotations is refused, since those
+  members are not performed.
+  A member of an unnamed assignment's or send's body that holds a reference (`assign x := 1 { part q : P; }`,
+  the transition-effect form included) is now written back from RDF: the body's members had no
+  qualified name on the reading side, so the conversion was refused.

@@ -61,9 +61,8 @@ func collectFeaturing(scope *symbols.Scope, g *docGather, seen map[*symbols.Symb
 	})
 }
 
-// collectAbout walks a scope tree — anonymous members included, so `metadata :
-// T about x;` and `@T about x;` count like a named usage — for its `about`
-// metadata usages.
+// collectAbout gathers a scope tree's `about` metadata usages (`metadata : T about x;`, `@T about x;`),
+// those of anonymous members and of branch and loop bodies included.
 func (m *Model) collectAbout(scope *symbols.Scope, g *docGather, seen map[*symbols.Symbol]bool) {
 	if scope == nil {
 		return
@@ -81,6 +80,12 @@ func (m *Model) collectAbout(scope *symbols.Scope, g *docGather, seen map[*symbo
 		m.collectAbout(sym.Scope, g, seen)
 		return true
 	})
+	// An `if` branch or a loop body is a namespace no symbol owns, reached as a child of the scope it is in.
+	for _, child := range scope.Children() {
+		if child.BodyLocal() {
+			m.collectAbout(child, g, seen)
+		}
+	}
 }
 
 // collectUnitCandidates walks a scope tree's packages for the attribute usages
