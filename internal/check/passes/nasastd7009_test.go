@@ -383,3 +383,33 @@ func TestNASASTD7009MatrixReadsItsRegistersDepthAsThePlannerResolvesIt(t *testin
 		})
 	}
 }
+
+// A register whose depth yields no table, null refused by the planner and a negative one by
+// the register's Descendants, reads no rows, so the matrix is audited over the document.
+func TestNASASTD7009MatrixWhoseRegisterRendersNoTableIsAuditedOverTheDocument(t *testing.T) {
+	for _, depth := range []string{"null", "-1"} {
+		t.Run(depth, func(t *testing.T) {
+			src := nasastd7009Model(`
+			private import DocumentQueries::*;
+			part entries {
+				requirement a : MS40 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/intended-use.md"; } }
+			}
+			requirement b : MS6 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/critical-decisions.md"; } }
+			part def Matrix :> RequirementsIdentificationMatrix {
+				part rows : Section {
+					part table : Table { calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = ` + depth + `; } }
+				}
+			}
+			part matrix : Matrix;`)
+			var got []string
+			for _, d := range w8dDiags(t, src) {
+				if d.Code == CodeNASASTD7009MatrixMissingReq {
+					got = append(got, d.Message)
+				}
+			}
+			if len(got) != 1 || !strings.Contains(got[0], "41 of the 43 requirements") {
+				t.Errorf("want one finding naming 41 of the 43 requirements, got %q", got)
+			}
+		})
+	}
+}

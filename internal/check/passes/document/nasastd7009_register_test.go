@@ -20,6 +20,7 @@ func TestNASASTD7009RegisterFormsThePlannerRefusesRenderNoTable(t *testing.T) {
 	for _, tc := range []struct{ name, register, code string }{
 		{"root bound under another name", `calc register : RequirementsIdentificationRegister { in r :>> root = entries; }`, "document-plan-unknown-parameter"},
 		{"named invocation", `calc register = RequirementsIdentificationRegister(root = entries);`, "document-plan-unknown-query"},
+		{"null depth", `calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = null; }`, "document-plan-binding-multiplicity"},
 		{"positional invocation", `calc register = RequirementsIdentificationRegister(entries);`, "document-plan-unknown-query"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
