@@ -217,7 +217,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 					return nil, false, err
 				}
 				var runReads *resolve.Reads
-				doc.Unfiltered, runReads = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
+				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
 					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
 				reads[inputs[i].name] = runReads
 			}
