@@ -149,8 +149,8 @@ With either client, a model opened over TRAMP is run on its own host: the server
 `sysml` are looked for there, `sysml-lsp-server-path` names a file of that host, and
 the command is given the host's own file names. They are looked for as `sysml-lsp` and
 `sysml` there, without the `.exe` of an Emacs on Windows. With Eglot, `sysml` is looked
-for beside a server entered at the `C-u M-x eglot` prompt, which may be a `~/...` name
-of that host.
+for beside a server entered at the `C-u M-x eglot` prompt, which may be a `~/...` or
+`~account/...` name of that host.
 
 Bind `sysml-eglot-run-element` if you like:
 

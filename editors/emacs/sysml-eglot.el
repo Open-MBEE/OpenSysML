@@ -278,9 +278,29 @@ another server."
 (add-to-list 'eglot-server-programs
              '((sysml-mode kerml-mode) . sysml-eglot--server-command))
 
+(declare-function tramp-tramp-file-p "tramp")
+(declare-function tramp-dissect-file-name "tramp")
+(declare-function tramp-get-home-directory "tramp")
+
+(defun sysml-eglot--remote-home-name (name host)
+  "Return NAME, a file of a home directory of HOST, as HOST names it, or nil.
+HOST is the remote prefix of a file name.  The home directory of another
+account is asked of HOST: Emacs expands `~account' only for an account
+this machine has too.  It is nil for an account HOST does not have."
+  (if (string-match "\\`~\\([^/]+\\)" name)
+      (when-let* (((fboundp 'tramp-get-home-directory))
+                  ((tramp-tramp-file-p host))
+                  (home (tramp-get-home-directory (tramp-dissect-file-name host)
+                                                  (match-string 1 name)))
+                  ;; The shell there answers with the name it was asked.
+                  ((file-name-absolute-p home))
+                  ((not (string-prefix-p "~" home))))
+        (concat (directory-file-name home) (substring name (match-end 0))))
+    (file-local-name (expand-file-name (concat host name)))))
+
 (defun sysml-eglot--name-remote-program-in-full (args)
   "Return ARGS, the arguments of `eglot', with a remote home directory named.
-A program entered at its prompt as a file of the home directory, for a
+A program entered at its prompt as a file of a home directory, for a
 model on another host, is named in full as that host names it: Eglot
 quotes the command for the shell there, which then leaves `~' as it is.
 The home directory of an account that host does not have is left as entered."
@@ -291,10 +311,7 @@ The home directory of an account that host does not have is left as entered."
               ((stringp program))
               ((string-prefix-p "~" program))
               (host (file-remote-p (project-root project)))
-              (named (file-local-name (expand-file-name (concat host program))))
-              ;; TRAMP puts the name of an account it does not find under
-              ;; the home directory of the one logged in.
-              ((not (string-suffix-p (concat "/" program) named))))
+              (named (sysml-eglot--remote-home-name program host)))
         `(,modes ,project ,class ,(cons named (cdr contact)) ,@rest)
       args)))
 

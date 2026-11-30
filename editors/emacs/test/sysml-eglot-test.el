@@ -238,6 +238,21 @@ The user has allowed the project's build to be run."
                                       (expand-file-name (concat host "~root/")))
                                      "tools/sysml-lsp"))))
         (should-not (string-search "~" (car started)))
+        ;; An account this machine does not have is one of that host all the same.
+        (cl-letf* ((ask (symbol-function 'tramp-sh-handle-get-home-directory))
+                   ((symbol-function 'tramp-sh-handle-get-home-directory)
+                    (lambda (vec &optional user)
+                      (if (equal user "sysml-far-only")
+                          "/home/sysml-far-only"
+                        (funcall ask vec user)))))
+          (should-not (file-name-absolute-p "~sysml-far-only/x"))
+          (eglot '(sysml-mode) project 'eglot-lsp-server
+                 '("~sysml-far-only/tools/sysml-lsp" "-strict") '("sysml"))
+          (should (equal started
+                         '("/home/sysml-far-only/tools/sysml-lsp" "-strict")))
+          (eglot '(sysml-mode) project 'eglot-lsp-server
+                 '("~sysml-far-only") '("sysml"))
+          (should (equal started '("/home/sysml-far-only"))))
         (eglot '(sysml-mode) project 'eglot-lsp-server
                '("~sysml-no-such-account/sysml-lsp") '("sysml"))
         (should (equal started '("~sysml-no-such-account/sysml-lsp")))
