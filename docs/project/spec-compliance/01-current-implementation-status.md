@@ -30,6 +30,7 @@ what cannot be checked by anything is in
 - Parameter binding (positional + named arguments)
 - Parameter defaults (own and inherited)
 - Inherited parameters and result through a typed calc usage, including redeclaration
+- A binding inherited by a part reading the calc usage the part redefines, not the usage the binding was declared against (`runtime/calc_usage.go` `EvalContext.redefiningCalcUsage`; `instance_binding_reads_redefined_calc_usage`)
 - Nested calc invocation, and invocation from a constraint
 - Statement bodies: local declarations, assignment, `if`/`else`, `while`, `loop … until`, `for`, and early `return`
 - Effects and termination: a calculation is an action, so the `send`, `accept`, `terminate`, `perform`, nested action and outside assignment its body states are performed under the rules of an action body, and every loop iteration spends a step of the budget
