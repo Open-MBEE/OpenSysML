@@ -1537,14 +1537,14 @@ func (inst *Instance) materializeComposite(ctx *Context, fv *FeatureValue, name 
 	}
 
 	if !mult.Upper.Infinite && mult.Upper.Value == 1 {
-		// Scalar: instantiate one, held by this feature before its behaviors
-		// start, so one addressing it back reads the object held here.
 		// The object it made before a value it read changed is the one it holds again, with what that object holds.
 		if own := ctx.instances[fv.made]; own != nil && own.owner == inst && own.ownerFeature == name && ctx.checkNotDestroyed(own) == nil {
 			fv.Value = Value{Kind: ValInstance, Instance: own.ID}
 			fv.Materialized, fv.intrinsic = true, true
 			return fv, inst.holdSubsettersBeside(ctx, fv, name)
 		}
+		// Scalar: instantiate one, held by this feature before its behaviors
+		// start, so one addressing it back reads the object held here.
 		mark := len(ctx.created)
 		childInst, err := ctx.materialize(composite, 0, inst, name)
 		if err != nil {

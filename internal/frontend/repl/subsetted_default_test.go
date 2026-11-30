@@ -68,3 +68,22 @@ func TestEvalReadsADefaultThroughTheFeaturesSubsettingIt(t *testing.T) {
 		}
 	}
 }
+
+// A package-level feature holds any number of values, so a `default` beside a subsetter stating another is no conflict.
+func TestEvalReadsAPackageLevelDefaultBesideASubsetterWithoutAConflict(t *testing.T) {
+	const model = `package Q {
+    private import ScalarValues::*;
+    attribute rating : Integer default 5;
+    attribute measured : Integer :> rating = 7;
+}`
+	for _, order := range [][]string{{"rating", "measured"}, {"measured", "rating"}} {
+		s := NewSession()
+		submitModel(t, s, model)
+		for _, name := range order {
+			got := evalOK(t, s, "Q::"+name)
+			if name == "measured" && !strings.Contains(got, "= 7") {
+				t.Errorf("%%eval Q::measured (order %v) = %q, want 7", order, got)
+			}
+		}
+	}
+}

@@ -292,12 +292,8 @@ func TestDefaultNullCollectionHoldsTheMembersSubsettingIt(t *testing.T) {
 	}
 }
 
-// TestDefaultIsFallbackOnlyWhereWrittenDefault: a collection bound with `=`
-// holds what the binding states whatever subsets it; a scalar `default null`
-// yields to the one member subsetting it, and two members violate its
-// multiplicity rather than being dropped. A constant scalar default stands
-// against a subsetter stating another value, which each read reports
-// (KerML 1.1 §7.4.11), while one nothing subsets is still folded.
+// TestDefaultIsFallbackOnlyWhereWrittenDefault: a `=` collection holds what it states; a `default null` leaves the feature to its
+// subsetters; a default stating a value stands, and a subsetter stating another is reported on each read (KerML 1.1 §7.4.11).
 func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 
@@ -344,11 +340,8 @@ func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	}
 }
 
-// TestClassifierSubsetterSupersedesAFoldedDefault: a classifier added to an object
-// brings its subsetters with it, whether the constant default they subset comes
-// along with it or was folded when the object was created, and whether the
-// subsetter is a new feature or redefines one the object already has: the default
-// stands, and the subsetter stating another value is reported on the feature's read.
+// TestClassifierSubsetterSupersedesAFoldedDefault: a classifier added to an object brings its subsetters with it, folded default or
+// not, new feature or redefinition: the default stands, and the subsetter stating another value is reported on each read.
 func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 	cases := []struct{ usage, classifier, feature, subsetter string }{
 		{"plain", "Rated", "rating", "measured"},
@@ -373,9 +366,8 @@ func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 	}
 }
 
-// TestSubsetterContributionIsTypedByTheSubsettedFeature: what a subsetter
-// contributes is judged by the subsetted feature's own type, and a refused
-// contribution is reported on the feature's read and on the subsetter's.
+// TestSubsetterContributionIsTypedByTheSubsettedFeature: what a subsetter contributes is judged by the subsetted feature's
+// own type, and a refused contribution is reported on the feature's read and on the subsetter's.
 func TestSubsetterContributionIsTypedByTheSubsettedFeature(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 	inst := instantiateNamed(t, ctx, idx, "test::sized")
