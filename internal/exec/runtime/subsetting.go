@@ -717,6 +717,10 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
 				return nil
 			}
+			// So does one that is to draw one of the values this feature's `default` states.
+			if fv := inst.FeatureValues[name]; fv != nil && ctx.drawsDefaultOf(feat, ctx.CompositeTypeOf(feat), fv) {
+				return nil
+			}
 			sub, err := holder.GetFeatureValue(ctx, feat.Name)
 			if err != nil {
 				return err
@@ -1181,7 +1185,7 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 	for _, slot := range subsetted {
 		sub := slot.name
 		subFV, ok := slot.holder.FeatureValues[sub]
-		if !ok || !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) {
+		if !ok || !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) && !ctx.drawsDefaultOf(fv.Feature, composite, subFV) {
 			continue
 		}
 		subKey := featureValueRef{instance: slot.holder.ID, feature: sub}
@@ -1230,6 +1234,14 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		}
 	}
 	return kept, pooled, nil
+}
+
+// drawsDefaultOf reports a required feature making no object of its own below one holding a `default` of
+// many values: with none to hold beside the default, it holds one of those the default states.
+func (ctx *Context) drawsDefaultOf(feat *EffectiveFeature, composite *symbols.Symbol, subsetted *FeatureValue) bool {
+	above := subsetted.Feature
+	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && !above.Scalar() &&
+		!feat.statesValue() && fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite)
 }
 
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.

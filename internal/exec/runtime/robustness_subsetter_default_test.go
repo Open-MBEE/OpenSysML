@@ -90,3 +90,25 @@ func TestRuntimeRobustnessBindingEndsOfOneShareConnector(t *testing.T) {
 		}
 	}
 }
+
+// A required feature making no object of its own below a `default` of many values holds one of the
+// values the default states, in either read order, and adds none beside them.
+func TestRuntimeRobustnessRequiredSubsetterDrawsCollectionDefault(t *testing.T) {
+	cases := []struct{ name, body, v, w string }{
+		{"reference", "part z : Node; part w : Node [*] default z; ref part v : Node :> w;", "", ""},
+		{"attribute", "attribute w : ScalarValues::Integer [*] default 1; attribute v : ScalarValues::Integer :> w;", "1", "[1]"},
+	}
+	for _, tc := range cases {
+		for _, order := range readOrders([]string{"v", "w"}) {
+			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+				held := readsOfBox(t, tc.body, order, nil)
+				if held["w"] != "["+held["v"]+"]" || strings.Contains(held["v"], "unknown") {
+					t.Errorf("v = %s, w = %s, want w holding only v's value", held["v"], held["w"])
+				}
+				if tc.v != "" && (held["v"] != tc.v || held["w"] != tc.w) {
+					t.Errorf("v = %s, w = %s, want %s and %s", held["v"], held["w"], tc.v, tc.w)
+				}
+			})
+		}
+	}
+}
