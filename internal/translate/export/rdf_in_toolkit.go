@@ -349,6 +349,7 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.deriveSatisfySubjects()
 	n.deriveQualifiedNames()
 	deriveTransitionHeads(graph, meta)
+	deriveAssignmentOperands(graph, meta)
 	n.derivePerformExpressions()
 	n.deriveTerminateTargets()
 	n.markImplicitKinds()
@@ -778,7 +779,8 @@ func (n *normalizer) deriveSuccessionEnds() {
 	graph := n.graph
 	for _, subject := range graph.Subjects() {
 		m := n.meta(subject)
-		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") {
+		// A succession flow's ends are its flow ends, which the flow form writes.
+		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") || flowMetaclasses[m] {
 			continue
 		}
 		owner := n.memberOwner[subject.Value]
@@ -990,6 +992,10 @@ func (n *normalizer) markBodies() {
 		// A satisfy's members are its head's subject parameter and the
 		// relationships it implies, not a body.
 		if m == "SatisfyRequirementUsage" {
+			continue
+		}
+		// An assignment's parameters and target are its head's operands, not a body.
+		if m == mAssignment && n.onlyAssignmentOperands(subject) {
 			continue
 		}
 		// A relationship's members that are metadata usages are its `#`
@@ -1304,6 +1310,55 @@ func (n *normalizer) markImplicitKinds() {
 		}
 		if !graph.HasProperty(subject, rdf.OpenSysML+xDeclaredKeyword) {
 			graph.Add(subject, rdf.OpenSysMLTerm(xImplicitKind), rdf.Bool(true))
+		}
+	}
+}
+
+// onlyAssignmentOperands reports whether an assignment owns nothing but the parameters and the
+// target expression its head writes.
+func (n *normalizer) onlyAssignmentOperands(subject rdf.Term) bool {
+	for _, membership := range n.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		member := firstIRI(n.graph, membership, pOwnedRelatedElement, pMemberElement)
+		switch m := n.meta(membership); {
+		case assignmentParameter(mAssignment, m, n.meta(member)):
+		case m == mOwningMembership && ontology.IsAncestorOrSelf(n.meta(member), mExpression):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// deriveAssignmentOperands links an AssignmentActionUsage stating neither operand to the two its
+// members hold: the expression it owns for the target, and the value of its value parameter.
+func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
+	for _, subject := range graph.Subjects() {
+		if meta(subject) != mAssignment || graph.HasProperty(subject, rdf.OpenSysML+xTarget) ||
+			graph.HasProperty(subject, rdf.OpenSysML+xAssignedValue) {
+			continue
+		}
+		var targets, values []rdf.Term
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			member := firstIRI(graph, membership, pOwnedRelatedElement, pMemberElement)
+			switch meta(membership) {
+			case mOwningMembership:
+				if ontology.IsAncestorOrSelf(meta(member), mExpression) {
+					targets = append(targets, member)
+				}
+			case mParameterMembership:
+				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
+					if value := firstIRI(graph, owned, pValue, pOwnedRelatedElement); meta(owned) == mFeatureValue && value.Value != "" {
+						values = append(values, value)
+					}
+				}
+			}
+		}
+		// Anything but one of each is no assignment this mapping wrote: the decoder refuses it.
+		if len(targets) == 1 && len(values) == 1 {
+			// The assignment form (SysML.xtext AssignmentNode) spells the keyword.
+			graph.Add(subject, rdf.OpenSysMLTerm(xDeclaredKeyword), rdf.String("assign"))
+			graph.Add(subject, rdf.OpenSysMLTerm(xTarget), targets[0])
+			graph.Add(subject, rdf.OpenSysMLTerm(xAssignedValue), values[0])
 		}
 	}
 }

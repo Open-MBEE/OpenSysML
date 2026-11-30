@@ -1543,6 +1543,10 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// A loop's body names nothing: what it owns is addressed under the loop.
 			return target, nil
 		}
+		if d.statementPart(rdf.IRI(target.iri)) {
+			// A flow's end and an assignment's parameter name nothing: the statement writes them.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",

@@ -1068,7 +1068,8 @@ func (index *apiJSONIndex) expression(object *apiJSONElementData) bool {
 	}
 	if owner := index.nodeOwner[object.id]; owner != "" {
 		return expressionIDs[owner] || expressionMetaclasses[types[owner]] ||
-			messageParameterEnd(types[owner], index.nodeOwnerMeta[object.id], object.typ)
+			messageParameterEnd(types[owner], index.nodeOwnerMeta[object.id], object.typ) ||
+			assignmentParameter(types[owner], index.nodeOwnerMeta[object.id], object.typ)
 	}
 	if owner := index.relationshipOwner[object.id]; owner != "" && expressionIDs[owner] {
 		// A referent Membership is a node; other owned relationships are
@@ -1085,6 +1086,13 @@ func (index *apiJSONIndex) expression(object *apiJSONElementData) bool {
 // FlowUsage, so the metaclass alone decides nothing here.
 func messageParameterEnd(ownerType, membershipType, memberType string) bool {
 	return flowMetaclasses[ownerType] && membershipType == mParameterMembership && memberType == mEventOccurrenceUsage
+}
+
+// assignmentParameter reports whether an element is a parameter of an assignment: a ReferenceUsage
+// an AssignmentActionUsage owns through a ParameterMembership (SysML.xtext TargetParameterMember,
+// NodeParameterMember), a part of the statement and never a member written in a body.
+func assignmentParameter(ownerType, membershipType, memberType string) bool {
+	return ownerType == mAssignment && membershipType == mParameterMembership && memberType == mReferenceUsage
 }
 
 // nodeMembershipMetaclass reports whether an element of this metaclass can
