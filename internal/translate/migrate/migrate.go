@@ -4159,14 +4159,33 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 }
 
 // reservePairName reserves for a pair of d the name, or name with a numeric suffix, that
-// neither is taken in the scope nor would capture a reference already written in it.
+// neither is taken in the scope nor hides there what a reference may name.
 func (m *migration) reservePairName(d *sysmlv1.Element, name string) string {
 	base := name
-	for i := 2; m.nameTakenBut(d, m.scope, name) || m.referredPast(m.scope, name); i++ {
+	for i := 2; m.nameTakenBut(d, m.scope, name) || m.hidesName(m.scope, name); i++ {
 		name = fmt.Sprintf("%s %d", base, i)
 	}
 	m.takeFor(d, m.scope, name)
 	return name
+}
+
+// hidesName reports whether a member of scope named name would hide what a reference in
+// its body names: one already written, a member of an enclosing scope, or an imported one.
+func (m *migration) hidesName(scope *sysmlv1.Element, name string) bool {
+	chain := scopeChain(scope)
+	if m.referredPast(scope, name) || m.nameTaken(nil, name) || (len(chain) > 0 && m.shadows(chain[1:], name)) {
+		return true
+	}
+	for _, s := range chain {
+		for _, p := range m.importedPackages(s) {
+			for _, c := range p.Children {
+				if m.nameOf(c) == name && m.written(c) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // freshName returns name, or name with a numeric suffix, not yet taken in owner,
