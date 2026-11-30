@@ -15,6 +15,7 @@ func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("send_reads_no_connection_off_its_port", testSendReadsNoConnectionOffItsPort)
 	t.Run("bound_optional_connection_keeps_its_subsetter", testBoundOptionalConnectionKeepsItsSubsetter)
 	t.Run("bound_optional_connection_with_an_empty_subsetter_holds_the_required_one", testBoundOptionalConnectionWithAnEmptySubsetter)
+	t.Run("bound_optional_connection_keeps_an_indirect_subsetter", testBoundOptionalConnectionKeepsAnIndirectSubsetter)
 }
 
 const optionalConnectionHead = `
@@ -161,6 +162,46 @@ func testBoundOptionalConnectionWithAnEmptySubsetter(t *testing.T) {
 			}
 			if n := ElementCount(fv.HeldValue()); name != "wired" && n != 1 {
 				t.Errorf("read order %v: %s holds %d connectors, want 1", order, name, n)
+			}
+		}
+	}
+}
+
+// testBoundOptionalConnectionKeepsAnIndirectSubsetter: a required connection subsetting the
+// optional one through another optional one still gives it its connector.
+func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
+	src := optionalConnectionHead + `
+			interface mid [0..1] :> link connect operator.outp to system.inp;
+			interface wired :> mid connect operator.outp to system.inp;
+			interface real connect operator.outp to system.inp;
+			bind link = real;
+		}
+	}`
+	for _, order := range [][]string{
+		{"link", "real", "mid", "wired"},
+		{"real", "link", "mid", "wired"},
+		{"wired", "mid", "link", "real"},
+		{"mid", "link", "real", "wired"},
+	} {
+		ctx, inst, err := instantiateInSource(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		held := map[string]string{}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			elems := elementsOf(fv.HeldValue())
+			if len(elems) != 1 {
+				t.Fatalf("read order %v: %s holds %d connectors, want 1", order, name, len(elems))
+			}
+			held[name] = FormatValue(elems[0])
+		}
+		for _, name := range []string{"real", "mid", "wired"} {
+			if held[name] != held["link"] {
+				t.Errorf("read order %v: link = %s, %s = %s, want one connector", order, held["link"], name, held[name])
 			}
 		}
 	}

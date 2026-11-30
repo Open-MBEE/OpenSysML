@@ -1114,15 +1114,29 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 }
 
 // endpointSubsetted reports whether a feature that may hold connectors of its own subsets the
-// one a whole-feature end names: one declared elsewhere, or one whose multiplicity requires some.
+// one a whole-feature end names, directly or through subsetters that may hold none.
 func (ctx *Context) endpointSubsetted(endpoint bindingEndpoint) bool {
 	loc := endpoint.locations[0]
-	for _, feat := range ctx.subsettingFeaturesOf(loc.instance, loc.name) {
+	return ctx.subsetterMayHold(loc.instance, loc.name, map[string]bool{})
+}
+
+// subsetterMayHold reports whether the named feature of inst has a subsetter that may hold
+// values of its own: one declared elsewhere, one whose multiplicity requires some, or one
+// that has such a subsetter in turn.
+func (ctx *Context) subsetterMayHold(inst *Instance, name string, seen map[string]bool) bool {
+	if seen[name] {
+		return false
+	}
+	seen[name] = true
+	for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
 		if lower := feat.Multiplicity.Lower; !lower.Known || lower.Infinite || lower.Value > 0 {
 			return true
 		}
+		if ctx.subsetterMayHold(inst, feat.Name, seen) {
+			return true
+		}
 	}
-	return ctx.reachedByASubsetter(loc.instance, loc.name)
+	return ctx.reachedByASubsetter(inst, name)
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,
