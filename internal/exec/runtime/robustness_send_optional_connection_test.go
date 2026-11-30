@@ -210,8 +210,8 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	}
 }
 
-// Rule: an optional connection bound to a required one holds the same connectors as it in every read order, the required one's
-// unless a chain of subsetters below it reaches one that must hold one, states its value or is declared elsewhere: then theirs.
+// Rule: an optional connection bound to a required one holds the same connectors as it in every read order: those of the required
+// subsetters a chain below it reaches, else the required one's; a subsetter stating its value or declared elsewhere keeps its own.
 func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	const ends = " connect operator.outp to system.inp;"
 	chains := []struct {
