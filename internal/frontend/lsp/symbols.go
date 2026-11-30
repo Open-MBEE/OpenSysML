@@ -8,6 +8,7 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // DocumentSymbol returns the hierarchical symbol tree for a document, a bundled
@@ -26,8 +27,8 @@ func (s *Server) DocumentSymbol(ctx context.Context, params *protocol.DocumentSy
 }
 
 // walkDocumentSymbols converts a scope's members (and their child scopes) into
-// a DocumentSymbol tree. A metadata annotation body's declarations live in an
-// anonymous child scope no member owns, so those scopes are walked too.
+// a DocumentSymbol tree. The declarations of a metadata annotation's body, and of an unnamed
+// assignment's or send's, live in an anonymous child scope no member owns, so those are walked too.
 func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.DocumentSymbol {
 	var out []protocol.DocumentSymbol
 	for _, sym := range scope.Members() {
@@ -46,11 +47,20 @@ func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.Documen
 		out = append(out, ds)
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) {
+		if isAnnotationBodyScope(child) || isStatementBodyScope(child) {
 			out = append(out, walkDocumentSymbols(pos, child)...)
 		}
 	}
 	return out
+}
+
+// isStatementBodyScope reports the scope of an assignment's or send's own body.
+func isStatementBodyScope(scope *symbols.Scope) bool {
+	switch scope.Node().(type) {
+	case *ast.AssignmentActionNode, *ast.SendStatement:
+		return scope.Owner() == nil || !scope.Owner().Named()
+	}
+	return false
 }
 
 // lspSymbolKind maps a core SymbolKind to the LSP SymbolKind.
@@ -115,7 +125,7 @@ func collectWorkspaceSymbols(scope *symbols.Scope, container, query string, pos 
 		}
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) {
+		if isAnnotationBodyScope(child) || isStatementBodyScope(child) {
 			collectWorkspaceSymbols(child, container, query, pos, docURI, out)
 		}
 	}

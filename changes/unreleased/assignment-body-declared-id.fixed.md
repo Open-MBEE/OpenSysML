@@ -24,4 +24,6 @@
   once, and the library snapshot format is bumped for the assignment's body.
   A body that ends in documentation or a member rather than a result (`assign y := x { in p; doc /* … */ }`)
   is the assignment's own, decided by looking ahead instead of by parsing the body twice, and an action
-  with a comment before its `send` is written back from RDF.
+  with a comment before its `send` is written back from RDF. A body with no result that the value goes on
+  after (`assign y := F { in i : Integer; };`, or the same before `else`) is the invocation's, as before.
+  The editor outline lists the members of an unnamed assignment's or send's body.
