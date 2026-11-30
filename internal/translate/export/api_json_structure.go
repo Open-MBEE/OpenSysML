@@ -747,10 +747,15 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 	if !ok {
 		return false
 	}
+	class, _ := s.metaclass(subject)
+	// The conversion writes a specialization's name it could not resolve as a literal in the element's place.
+	named := ontology.IsAncestorOrSelf(class, "Specialization")
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
-		// The conversion writes a name it could not resolve as a literal in the element's place.
 		if !object.IsIRI() {
-			return true
+			if named {
+				return true
+			}
+			continue
 		}
 		if _, ok := s.element(object); !ok {
 			return true
