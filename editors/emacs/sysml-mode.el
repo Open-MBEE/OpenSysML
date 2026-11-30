@@ -761,35 +761,73 @@ PROGRAM is `ssh'."
                         (and (equal (file-name-base program) "ssh") 22))))
     (format "%s" port)))
 
+(defun sysml--ssh-login (vec program)
+  "Return the user, host and port `ssh' would reach the TRAMP file name VEC with.
+PROGRAM is what the method of VEC logs in with.  `ssh -G' on this machine
+reads its configuration and answers without connecting.  It is nil for
+another program, for a VEC reached through a hop, where `ssh' runs on
+another machine, and where `ssh' does not answer."
+  (when (and (equal (file-name-base program) "ssh")
+             (not (tramp-file-name-hop vec)))
+    (let* ((default-directory temporary-file-directory)
+           (spec `(("%h" . ,(tramp-file-name-host vec))
+                   ("%u" . ,(tramp-file-name-user vec))
+                   ("%p" . ,(tramp-file-name-port vec))))
+           ;; As TRAMP does, an argument whose value the name lacks is left out.
+           (args (seq-mapcat
+                  (lambda (arg)
+                    (let ((words (mapcar (lambda (word)
+                                           (cond ((not (stringp word)) nil)
+                                                 ((assoc word spec)
+                                                  (cdr (assoc word spec)))
+                                                 ((string-search "%" word) nil)
+                                                 (t word)))
+                                         arg)))
+                      (and (seq-every-p #'stringp words) words)))
+                  (sysml--login-args vec))))
+      (with-temp-buffer
+        (when (eq 0 (ignore-errors
+                      (apply #'call-process program nil '(t nil) nil "-G" args)))
+          (let ((answer (mapcar (lambda (key)
+                                  (goto-char (point-min))
+                                  (and (re-search-forward
+                                        (format "^%s \\(.+\\)$" key) nil t)
+                                       (match-string 1)))
+                                '("user" "hostname" "port"))))
+            (and (seq-every-p #'stringp answer) answer)))))))
+
 (defun sysml--login (file &optional logged-in)
   "Return what identifies the account the remote FILE is reached with, or nil.
 It is the program its TRAMP method logs in with and the arguments of
-`sysml--login-args', the user, the host, the port of `sysml--login-port'
-and the hops to it; nil for a file no TRAMP method reaches, or one that
-logs in with no program.  With LOGGED-IN non-nil, a FILE that names no
-user is given the one of `sysml--login-user'."
+`sysml--login-args', the domain, the hops to it, and the user, host and
+port of `sysml--ssh-login'.  Where that is nil they are those FILE
+names, with the port of `sysml--login-port' and, with LOGGED-IN non-nil,
+the user of `sysml--login-user' for a FILE that names none.  It is nil
+for a file no TRAMP method reaches, or one that logs in with no program."
   ;; A method TRAMP does not know is an error to it.
   (when-let* (((fboundp 'tramp-tramp-file-p))
               ((tramp-tramp-file-p file))
               (vec (ignore-errors (tramp-dissect-file-name file)))
               (program (ignore-errors
                          (tramp-get-method-parameter vec 'tramp-login-program))))
-    (list program
-          (sysml--login-args vec)
-          (or (tramp-file-name-user vec)
-              (and logged-in (sysml--login-user vec)))
-          (tramp-file-name-domain vec)
-          (tramp-file-name-host vec)
-          (sysml--login-port vec program)
-          (tramp-file-name-hop vec))))
+    `(,program
+      ,(sysml--login-args vec)
+      ,(tramp-file-name-domain vec)
+      ,(tramp-file-name-hop vec)
+      ,@(or (sysml--ssh-login vec program)
+            (list (or (tramp-file-name-user vec)
+                      (and logged-in (sysml--login-user vec)))
+                  (tramp-file-name-host vec)
+                  (sysml--login-port vec program))))))
 
 (defun sysml--same-host-p (file other)
   "Return non-nil when the files FILE and OTHER are on the same host.
 Two remote files are when they are named alike there, or reached with
 the same account by methods that log in with the same program given
 the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do.
-A file that names no user is of the same account as another that names
-none, or as one naming the account its own connection logged in."
+Where `ssh' does not say whom a file that names no user is of, it is of
+the same account as another that names none, or as one naming the
+account its own connection logged in."
   (or (equal (file-remote-p file) (file-remote-p other))
       (when-let* ((login (sysml--login file)))
         (or (equal login (sysml--login other))

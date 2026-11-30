@@ -680,6 +680,71 @@ user's other settings."
                                            "/scpx:far:/more" "/sshx:other:/lib"))
                    '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))))
 
+(defmacro sysml-test--with-ssh-config (config &rest body)
+  "Run BODY with the methods `sysmlssh' and `sysmlscp' reading the ssh CONFIG.
+It is skipped where `ssh' cannot say how it would log in."
+  (declare (indent 1))
+  `(let* ((file (make-temp-file "ssh-config" nil nil ,config))
+          (method `((tramp-login-program "ssh")
+                    (tramp-login-args (("-F" ,file) ("-l" "%u") ("-p" "%p") ("%h")))
+                    (tramp-remote-shell "/bin/sh")
+                    (tramp-remote-shell-args ("-c")))))
+     (require 'tramp)
+     (unwind-protect
+         (let ((tramp-methods `(("sysmlssh" ,@method) ("sysmlscp" ,@method)
+                                ,@tramp-methods)))
+           (skip-unless (eq 0 (ignore-errors
+                                (call-process "ssh" nil nil nil "-F" file "-G" "far"))))
+           ,@body)
+       (delete-file file))))
+
+(ert-deftest sysml-mode-run-paths-match-the-user-ssh-would-log-in ()
+  ;; No connection is open: the configuration of `ssh' names the account.
+  (sysml-test--with-ssh-config "Host far\n  User root\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:root@far:/lib"
+                                      "/sysmlscp:someone@far:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:root@far:/work/a/m.sysml"
+                                    '("/sysmlssh:root@far:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:root@far:/work/a" "/sysmlssh:root@far:/lib")))))
+
+(ert-deftest sysml-mode-run-paths-match-the-port-ssh-would-reach ()
+  ;; The configuration of `ssh' gives the port of a name that has none.
+  (sysml-test--with-ssh-config "Host far\n  Port 2222\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:far#2222:/lib"
+                                      "/sysmlscp:far#22:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:far#22:/work/a/m.sysml"
+                                    '("/sysmlssh:far#22:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:far#22:/work/a")))))
+
+(ert-deftest sysml-mode-run-paths-leave-out-an-alias-another-method-sends-elsewhere ()
+  ;; Two methods of `ssh' whose arguments send one alias to two machines.
+  (sysml-test--with-ssh-config "Host far\n  HostName one.example\n"
+    (let* ((elsewhere (make-temp-file "ssh-config" nil nil
+                                      "Host far\n  HostName two.example\n"))
+           (tramp-methods
+            `(("sysmlelsewhere"
+               (tramp-login-program "ssh")
+               (tramp-login-args (("-F" ,elsewhere) ("-l" "%u") ("-p" "%p") ("%h")))
+               (tramp-remote-shell "/bin/sh")
+               (tramp-remote-shell-args ("-c")))
+              ,@tramp-methods)))
+      (unwind-protect
+          (progn
+            (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                            '("/sysmlssh:far:/work/a" "/sysmlscp:far:/lib"
+                                              "/sysmlelsewhere:far:/more"))
+                           '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+            ;; The run is on the host of the model, whichever folder is last.
+            (should (equal (sysml-run-paths "/sysmlelsewhere:far:/work/a/m.sysml"
+                                            '("/sysmlelsewhere:far:/work/a"
+                                              "/sysmlssh:far:/lib"))
+                           '("/sysmlelsewhere:far:/work/a"))))
+        (delete-file elsewhere)))))
+
 ;; Stands for `tramp-get-remote-uid': the test account may have no name.
 (defun sysml-test--remote-uid (_vec _id-format) "someone")
 
