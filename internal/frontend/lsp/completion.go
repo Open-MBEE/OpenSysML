@@ -119,6 +119,17 @@ func (c *completionItems) add(item protocol.CompletionItem) {
 	c.items = append(c.items, item)
 }
 
+// addNamed offers item under the name label, inserted as the notation spells it: a name
+// that is no basic name is quoted, so `pkg::T` completes to the one name it is.
+func (c *completionItems) addNamed(item protocol.CompletionItem, label string) {
+	item.Label = label
+	item.InsertText.Clear()
+	if text := source.NameText(label); text != label {
+		item.InsertText.Set(text)
+	}
+	c.add(item)
+}
+
 // addSymbol offers a declared element with its real kind, detail and docs, under
 // both names a short-named declaration is referable by (`part def <v> Vehicle`),
 // the short name a redefining feature takes from the redefined one included.
@@ -127,17 +138,16 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 		return
 	}
 	item := protocol.CompletionItem{
-		Label:  symbols.MemberName(sym),
 		Kind:   completionKind(sym.Kind),
 		Detail: protocol.NewOptional(s.completionDetail(sym)),
 	}
 	if doc := s.symbolDocumentation(sym); doc != nil {
 		item.Documentation = doc
 	}
-	c.add(item)
-	if short := s.ws.ShortNameOf(sym); short != "" && short != item.Label {
-		item.Label = short
-		c.add(item)
+	name := symbols.MemberName(sym)
+	c.addNamed(item, name)
+	if short := s.ws.ShortNameOf(sym); short != "" && short != name {
+		c.addNamed(item, short)
 	}
 }
 
@@ -148,14 +158,13 @@ func (c *completionItems) addNamedSymbol(s *Server, label string, sym *symbols.S
 		return
 	}
 	item := protocol.CompletionItem{
-		Label:  label,
 		Kind:   completionKind(sym.Kind),
 		Detail: protocol.NewOptional(s.completionDetail(sym)),
 	}
 	if doc := s.symbolDocumentation(sym); doc != nil {
 		item.Documentation = doc
 	}
-	c.add(item)
+	c.addNamed(item, label)
 }
 
 func (c *completionItems) list() *protocol.CompletionList {

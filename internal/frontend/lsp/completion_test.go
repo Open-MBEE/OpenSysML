@@ -721,3 +721,25 @@ func TestCompletionOffersAQuotedNameSpellingASeparatorWhole(t *testing.T) {
 		t.Errorf("completion offers 'T', which Far::T does not resolve to; got %v", labelsOf(items))
 	}
 }
+
+// A name that is no basic name is inserted quoted, so what is completed reads as that
+// one name: `Far::pkg::T` would name the T of a pkg, and `a b` is no name at all.
+func TestCompletionInsertsANameNeedingQuotesQuoted(t *testing.T) {
+	src := "package Lib { part def <Spare> 'pkg::T'; part def 'a b'; part def Plain; part def <'s n'> Short; }\n" +
+		"package Far { public import Lib::*; alias 'an alias' for Lib::Plain; package pkg { part def T; } }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for label, want := range map[string]string{
+		"pkg::T": "'pkg::T'", "a b": "'a b'", "s n": "'s n'", "an alias": "'an alias'",
+		"Plain": "", "Spare": "", "Short": "", "pkg": "",
+	} {
+		item, ok := items[label]
+		if !ok {
+			t.Errorf("completion missing %q; got %v", label, labelsOf(items))
+			continue
+		}
+		if got, _ := item.InsertText.Get(); got != want {
+			t.Errorf("%q inserts %q, want %q", label, got, want)
+		}
+	}
+}
