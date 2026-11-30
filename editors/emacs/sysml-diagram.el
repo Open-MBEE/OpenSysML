@@ -461,6 +461,29 @@ ID is the node it draws, or nil for a table row."
 (defconst sysml-diagram--tabular-kinds '("table" "matrix")
   "The rendering kinds whose result is columns and rows rather than a diagram.")
 
+(defun sysml-diagram--highlight-tree (text)
+  "Return TEXT, a text form drawing nodes, with its node tree highlighted as SysML.
+The tree is the paragraph before the first section, whose heading line
+ends in a colon and is followed by indented entries; the header, the
+sections and the notices are prose and stay plain."
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (let* ((end (if (re-search-forward "\n\n[^ \n][^\n]*:\n  " nil t)
+                    (1+ (match-beginning 0))
+                  (point-max)))
+           (start (progn (goto-char end)
+                         (if (search-backward "\n\n" nil t) (match-end 0) (point-min))))
+           (tree (buffer-substring start end)))
+      (delete-region start end)
+      (goto-char start)
+      (insert (with-temp-buffer
+                (insert tree)
+                (delay-mode-hooks (sysml-mode))
+                (font-lock-ensure)
+                (buffer-string))))
+    (buffer-string)))
+
 (defun sysml-diagram--draw ()
   "Redraw the current view buffer from its last rendering."
   (let ((inhibit-read-only t)
@@ -480,11 +503,10 @@ ID is the node it draws, or nil for a table row."
           (insert (propertize stated 'face 'shadow) "\n\n")))
       (cond
        ((equal sysml-diagram--form "text")
-        (insert (with-temp-buffer
-                  (insert (plist-get result :artifact))
-                  (delay-mode-hooks (sysml-mode))
-                  (font-lock-ensure)
-                  (buffer-string))))
+        (insert (if (or (seq-empty-p (plist-get result :nodes))
+                        (member (plist-get result :kind) sysml-diagram--tabular-kinds))
+                    (plist-get result :artifact)
+                  (sysml-diagram--highlight-tree (plist-get result :artifact)))))
        ((member (plist-get result :kind) sysml-diagram--tabular-kinds)
         (sysml-diagram--insert-table (plist-get result :columns) (plist-get result :rows)))
        (t

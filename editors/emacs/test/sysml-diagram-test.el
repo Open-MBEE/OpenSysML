@@ -322,17 +322,31 @@ Emacs may lack."
     (sysml-diagram--draw)
     (should (equal (buffer-substring-no-properties (point-min) (point-max)) "part def A\n  part b\n"))))
 
-(ert-deftest sysml-diagram-highlights-the-text-form-as-sysml ()
+(ert-deftest sysml-diagram-highlights-the-text-form-tree-as-sysml ()
   (with-temp-buffer
     (sysml-diagram-mode)
     (setq sysml-diagram--view "#tree"
           sysml-diagram--form "text"
-          sysml-diagram--result (sysml-diagram-test--json
-                                 "{\"view\":\"\",\"kind\":\"tree\",\"stated\":\"\",\"form\":\"text\",\"artifact\":\"part def Engine : Power\\n\",\"nodes\":[],\"edges\":[],\"notices\":[],\"version\":1}"))
+          sysml-diagram--result
+          (sysml-diagram-test--json
+           (concat "{\"view\":\"\",\"kind\":\"tree\",\"stated\":\"\",\"form\":\"text\",\"artifact\":\""
+                   "tree rendering (the view states no rendering; a tree is the default)\\n\\n"
+                   "part def Engine : Power\\n  doc n2\\n\\n"
+                   "relationships:\\n  doc n2 .. Engine\\n\\n"
+                   "not represented:\\n  - the view's filter excludes it; no state rendering\\n  - it's not drawn\\n\","
+                   "\"nodes\":[{\"id\":\"n1\",\"kind\":\"part def\",\"name\":\"Engine\",\"type\":\"Power\",\"detail\":\"\"}],"
+                   "\"edges\":[],\"notices\":[],\"version\":1}")))
     (sysml-diagram--draw)
-    (should (eq (get-text-property 1 'face) 'sysml-declaration-keyword-face))
-    (should (eq (get-text-property 10 'face) 'sysml-declaration-name-face))
-    (should (eq (get-text-property 19 'face) 'sysml-type-reference-face))))
+    (let ((faced (lambda (needle)
+                   (goto-char (point-min))
+                   (search-forward needle)
+                   (get-text-property (match-beginning 0) 'face))))
+      (should (eq (funcall faced "part def") 'sysml-declaration-keyword-face))
+      (should (eq (funcall faced "Engine :") 'sysml-declaration-name-face))
+      (should (eq (funcall faced "Power") 'sysml-type-reference-face))
+      (dolist (prose '("view states" "default" "relationships:" "doc n2 .." "not represented"
+                       "view's filter" "'s filter" "state rendering" "it's not"))
+        (should-not (funcall faced prose))))))
 
 (ert-deftest sysml-diagram-defaults-to-the-one-declared-view ()
   (should (equal (sysml-diagram--default-view '(("V::a" "a" t nil) ("#tree" "t" t nil))) "V::a"))
