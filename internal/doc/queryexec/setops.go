@@ -107,6 +107,10 @@ func (e *executor) evaluateUnion(expression queryplan.Expression) (sequence, err
 			appendSelected(&result, input, i)
 		}
 	}
+	// A union is a new scope: only the rows it emits supply evidence above it.
+	result.unfiltered = append([]Value(nil), result.values...)
+	result.unfilteredCells = cloneCellRows(result.cells)
+	result.starting = nil
 	return result, nil
 }
 
