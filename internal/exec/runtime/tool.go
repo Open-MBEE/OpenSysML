@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -553,7 +554,32 @@ func (ctx *Context) toolInput(tool string, param *symbols.Symbol, held Value) (T
 type toolSnapshot struct {
 	ctx   *Context
 	sent  map[int64]bool
+	order []int64
 	depth int
+}
+
+// forget unmarks the objects sent since mark, whose feature is not sent after all, so a
+// later holder sends them in full rather than as a reference to nothing.
+func (s *toolSnapshot) forget(mark int) {
+	for _, id := range s.order[mark:] {
+		delete(s.sent, id)
+	}
+	s.order = s.order[:mark]
+}
+
+// spelled reports whether an object's feature can hold v: only JSON carries an object,
+// and a JSON number is a finite decimal.
+func (s *toolSnapshot) spelled(v semantics.Value) bool {
+	if s == nil || s.depth == 0 {
+		return true
+	}
+	switch v.Kind {
+	case semantics.ValRational:
+		return !strings.Contains(v.FormatRational(), "/")
+	case semantics.ValReal:
+		return !math.IsInf(v.Real, 0) && !math.IsNaN(v.Real)
+	}
+	return true
 }
 
 // instance is the object id as the protocol carries it: in full the first time, by
@@ -577,6 +603,7 @@ func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
 			s.ctx.maxElements, ErrElementLimitExceeded, MaxElementsEnvVar)
 	}
 	s.sent[id] = true
+	s.order = append(s.order, id)
 	s.depth++
 	defer func() { s.depth-- }()
 	// Name order, since reading a feature materializes the object it holds and so decides its id.
@@ -595,15 +622,18 @@ func (s *toolSnapshot) instance(id int64) (ToolValue, error) {
 		if !fv.Materialized || held.Kind == ValInvalid || held.Kind == ValNull {
 			continue
 		}
+		mark := len(s.order)
 		value, carried, err := toolValueOf(held, s)
 		if err != nil {
 			return ToolValue{}, err
 		}
 		if !carried {
+			s.forget(mark)
 			out.Omitted = append(out.Omitted, name)
 			continue
 		}
 		if s.unvalued(held, fv) {
+			s.forget(mark)
 			continue
 		}
 		out.Features = append(out.Features, ToolFeature{Name: name, Value: value})
@@ -639,7 +669,7 @@ func toolValueOf(held Value, snapshot *toolSnapshot) (ToolValue, bool, error) {
 		v, err := snapshot.instance(held.Instance)
 		return v, err == nil, err
 	case ValConst:
-		if held.Const.Kind == semantics.ValInvalid || held.Const.Kind == semantics.ValInfinity {
+		if held.Const.Kind == semantics.ValInvalid || held.Const.Kind == semantics.ValInfinity || !snapshot.spelled(held.Const) {
 			break
 		}
 		return ToolValue{Value: held.Const}, true, nil
@@ -657,6 +687,9 @@ func toolValueOf(held Value, snapshot *toolSnapshot) (ToolValue, bool, error) {
 		return ToolValue{Enum: enum}, true, nil
 	case ValQuantity:
 		q := held.Quantity()
+		if !snapshot.spelled(q.Num) {
+			break
+		}
 		return ToolValue{Value: q.Num, Unit: q.Unit.Product.ShortSpelling().String()}, true, nil
 	case ValSequence:
 		// Read through the element budget: a lazily held collection is refused before it is listed.

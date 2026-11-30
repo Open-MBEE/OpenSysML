@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -575,15 +574,12 @@ func encodeInstance(inst *runtime.ToolInstance) (json.RawMessage, error) {
 	}
 	features := make(map[string]protocolValue, len(inst.Features))
 	for _, feature := range inst.Features {
-		// A value JSON cannot spell, such as the Rational 1/3, is omitted like any other not carried.
 		value, err := encodeValue(feature.Value)
 		if err != nil {
-			wired.Omitted = append(slices.Clone(wired.Omitted), feature.Name)
-			continue
+			return nil, fmt.Errorf("%s: %w", feature.Name, err)
 		}
 		features[feature.Name] = protocolValue{Value: value, Unit: feature.Value.Unit}
 	}
-	slices.Sort(wired.Omitted)
 	var err error
 	if wired.Features, err = json.Marshal(features); err != nil {
 		return nil, err

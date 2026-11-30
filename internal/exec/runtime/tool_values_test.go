@@ -27,6 +27,17 @@ const toolValuesModel = `package test {
 	}
 	part def Link { ref part next : Link; }
 	part chain : Link { :>> next = chain; }
+	part def Odd {
+		attribute ratio = 1/3;
+		ref mixed = (zhub, 1/3);
+		part zhub : Hub;
+	}
+	part odd : Odd;
+	calc def Weigh {
+		metadata ToolExecution { toolName = "T"; uri = "u"; }
+		in ref o : Odd { @ToolVariable { name = "o"; } }
+		return : String[1];
+	}
 	part def Fleet { part cars : Hub[5000]; }
 	part fleet : Fleet;
 	part car : Car;
@@ -204,6 +215,25 @@ func TestRuntimeRobustnessToolValues(t *testing.T) {
 		_, err = ctx.InvokeCalc(calcNamed(t, scope, "Survey"), []Value{cars}, scope)
 		if err == nil || !strings.Contains(err.Error(), "listing all 5000 values") || !strings.Contains(err.Error(), ErrElementLimitExceeded.Error()) {
 			t.Fatalf("InvokeCalc = %v, want the element budget's refusal", err)
+		}
+	})
+	t.Run("feature_json_cannot_spell", func(t *testing.T) {
+		ctx, scope := analysisFixture(t, toolValuesModel)
+		runner := &recordingRunner{answer: map[string]ToolValue{"result": {Text: "ok"}}}
+		ctx.SetToolRunner(runner)
+		if _, err := ctx.InvokeCalc(calcNamed(t, scope, "Weigh"), []Value{evalText(t, ctx, scope, "odd")}, scope); err != nil {
+			t.Fatalf("InvokeCalc: %v", err)
+		}
+		sent := runner.calls[0].Inputs[0].Value.Instance
+		if got := strings.Join(sent.Omitted, ","); got != "mixed,ratio" {
+			t.Fatalf("omitted = %q, want mixed,ratio", got)
+		}
+		// mixed reaches the hub first and is omitted, so zhub sends it in full, not by reference.
+		if len(sent.Features) != 1 || sent.Features[0].Name != "zhub" {
+			t.Fatalf("features = %+v, want zhub alone", sent.Features)
+		}
+		if hub := sent.Features[0].Value.Instance; hub == nil || hub.Reference || len(hub.Features) != 1 {
+			t.Errorf("zhub = %+v, want the hub in full", hub)
 		}
 	})
 	t.Run("cyclic_object", func(t *testing.T) {
