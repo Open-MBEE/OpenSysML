@@ -211,6 +211,41 @@ func TestGeneratedDerivationNameDoesNotHideAnImportedMember(t *testing.T) {
 	wantClean(t, "imported member", r)
 }
 
+// Nor is it a name a package nested in the scope imports, when a member of an enclosing
+// scope already holds the first suffix.
+func TestGeneratedDerivationNameDoesNotHideAMemberImportedBelow(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_outer" name="Link 2"/>
+    <packagedElement xmi:type="uml:Package" xmi:id="_lib" name="Modes">
+      <packagedElement xmi:type="uml:Enumeration" xmi:id="_mode" name="Link 3">
+        <ownedLiteral xmi:type="uml:EnumerationLiteral" xmi:id="_track" name="TRACK"/>
+      </packagedElement>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="_sys" name="System">
+      <packagedElement xmi:type="uml:Package" xmi:id="_inner" name="Inner">
+        <packageImport xmi:type="uml:PackageImport" xmi:id="_imp" importedPackage="_lib"/>
+        <packagedElement xmi:type="uml:Class" xmi:id="_car" name="Car">
+          <ownedAttribute xmi:type="uml:Property" xmi:id="_m_prop" name="mode" type="_mode"/>
+          <ownedRule xmi:type="uml:Constraint" xmi:id="_r1" name="tracking" constrainedElement="_car">
+            <specification xmi:type="uml:OpaqueExpression" xmi:id="_sp1"><body>mode == 'Link 3'::TRACK</body></specification>
+          </ownedRule>
+        </packagedElement>
+      </packagedElement>
+      <packagedElement xmi:type="uml:Class" xmi:id="_child" name="Child"/>
+      <packagedElement xmi:type="uml:Class" xmi:id="_parent" name="Parent"/>
+      <packagedElement xmi:type="uml:Abstraction" xmi:id="_link" name="Link" client="_child" supplier="_parent"/>
+    </packagedElement>`, `
+  <sysml:ValueType xmi:id="_s0" base_DataType="_mode"/>
+  <sysml:Block xmi:id="_s2" base_Class="_car"/>
+  <sysml:Requirement xmi:id="_q1" base_Class="_child" id="R1" text="Child."/>
+  <sysml:Requirement xmi:id="_q2" base_Class="_parent" id="R2" text="Parent."/>
+  <sysml:Requirement xmi:id="_q5" base_Class="_outer" id="R3" text="Outer."/>
+  <sysml:Refine xmi:id="_q3" base_Abstraction="_link"/>
+  <sysml:DeriveReqt xmi:id="_q4" base_Abstraction="_link"/>`)
+	wantLine(t, r.Notation, "connection def 'Link 4' :> RequirementDerivation::Derivation {")
+	wantClean(t, "member imported below", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {

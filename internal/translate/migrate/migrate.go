@@ -4161,31 +4161,67 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 // reservePairName reserves for a pair of d the name, or name with a numeric suffix, that
 // neither is taken in the scope nor hides there what a reference may name.
 func (m *migration) reservePairName(d *sysmlv1.Element, name string) string {
+	seen := m.namesSeenFrom(m.scope)
 	base := name
-	for i := 2; m.nameTakenBut(d, m.scope, name) || m.hidesName(m.scope, name); i++ {
+	for i := 2; m.nameTakenBut(d, m.scope, name) || seen[name] || m.referredPast(m.scope, name); i++ {
 		name = fmt.Sprintf("%s %d", base, i)
 	}
 	m.takeFor(d, m.scope, name)
 	return name
 }
 
-// hidesName reports whether a member of scope named name would hide what a reference in
-// its body names: one already written, a member of an enclosing scope, or an imported one.
-func (m *migration) hidesName(scope *sysmlv1.Element, name string) bool {
-	chain := scopeChain(scope)
-	if m.referredPast(scope, name) || m.nameTaken(nil, name) || (len(chain) > 0 && m.shadows(chain[1:], name)) {
-		return true
+// namesSeenFrom is the names a reference written in scope's body or below it may resolve
+// outside scope's own members, which a new member of scope so named would hide: the members
+// of the enclosing scopes and what they, scope and the namespaces nested in it import.
+func (m *migration) namesSeenFrom(scope *sysmlv1.Element) map[string]bool {
+	seen := map[string]bool{}
+	for _, r := range m.model.Roots {
+		if !m.isLibrary(r) {
+			seen[m.nameOf(r)] = true
+		}
 	}
-	for _, s := range chain {
-		for _, p := range m.importedPackages(s) {
-			for _, c := range p.Children {
-				if m.nameOf(c) == name && m.written(c) {
-					return true
-				}
+	for _, s := range scopeChain(scope) {
+		if s != scope {
+			for _, c := range s.Children {
+				seen[m.nameOf(c)] = true
+			}
+			for n := range m.taken[s] {
+				seen[n] = true
+			}
+		}
+		m.importedNames(s, seen)
+	}
+	if scope != nil {
+		var walk func(*sysmlv1.Element)
+		walk = func(e *sysmlv1.Element) {
+			for _, c := range e.Children {
+				m.importedNames(c, seen)
+				walk(c)
+			}
+		}
+		walk(scope)
+	}
+	delete(seen, "")
+	return seen
+}
+
+// importedNames adds to seen the names ns imports: the written members of the packages
+// it imports and the elements it imports, under their aliases.
+func (m *migration) importedNames(ns *sysmlv1.Element, seen map[string]bool) {
+	for _, p := range m.importedPackages(ns) {
+		for _, c := range p.Children {
+			if m.written(c) {
+				seen[m.nameOf(c)] = true
 			}
 		}
 	}
-	return false
+	for _, imp := range ns.Owned("elementImport") {
+		if alias := imp.Attrs["alias"]; alias != "" {
+			seen[alias] = true
+		} else if t := m.model.Ref(imp, "importedElement"); t != nil && !t.IsProxy() && m.written(t) {
+			seen[m.writtenName(t)] = true
+		}
+	}
 }
 
 // freshName returns name, or name with a numeric suffix, not yet taken in owner,
