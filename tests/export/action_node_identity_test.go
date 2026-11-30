@@ -1,10 +1,12 @@
 package export_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
 // An unnamed assignment, which no `about` can name, states its declared id in the body it ends in, and a
@@ -94,5 +96,62 @@ func TestAboutAnnotationInABranchStatesTheID(t *testing.T) {
 	}
 	if !strings.Contains(string(again), stated) {
 		t.Errorf("the action lost its declared id on the way back:\n%s", back)
+	}
+}
+
+// sysx:hasBody is stated on the assignment that ends in a body and on no other, in Turtle and in the
+// api-json element form; the interchange form, which holds only metaclass properties, never states it.
+func TestAssignmentStatesHasBodyOnlyWithABody(t *testing.T) {
+	const src = "package P {\n    action def A {\n        attribute x : ScalarValues::Integer;\n" +
+		"        assign x := 1;\n        assign x := 2 {\n            doc /* why */\n        }\n    }\n}\n"
+
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	var stated []string
+	for _, block := range strings.Split(string(turtle), "\n\n") {
+		if !strings.Contains(block, "    a sysml:AssignmentActionUsage ;") {
+			continue
+		}
+		switch {
+		case strings.Contains(block, `sysx:hasBody "true"^^xsd:boolean`):
+			stated = append(stated, "true")
+		case strings.Contains(block, "sysx:hasBody"):
+			stated = append(stated, "other")
+		default:
+			stated = append(stated, "absent")
+		}
+	}
+	if got := strings.Join(stated, ","); got != "absent,true" {
+		t.Errorf("turtle states sysx:hasBody on the two assignments as %s, want absent,true:\n%s", got, turtle)
+	}
+
+	for _, form := range []struct {
+		name    string
+		options export.APIJSONOptions
+		want    string
+	}{
+		{"api-json", export.APIJSONOptions{}, "absent,true"},
+		{"interchange", export.APIJSONOptions{Interchange: true}, "absent,absent"},
+	} {
+		t.Run(form.name, func(t *testing.T) {
+			document, elements := interchangeElementsOf(t, src, form.options)
+			var stated []string
+			for _, element := range elements {
+				if string(element["@type"]) != `"AssignmentActionUsage"` {
+					continue
+				}
+				if value, ok := element["sysx:hasBody"]; ok {
+					stated = append(stated, string(value))
+				} else {
+					stated = append(stated, "absent")
+				}
+			}
+			slices.Sort(stated)
+			if got := strings.Join(stated, ","); got != form.want {
+				t.Errorf("the elements state sysx:hasBody on the two assignments as %s, want %s:\n%s", got, form.want, document)
+			}
+		})
 	}
 }
