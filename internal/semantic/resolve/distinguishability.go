@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -194,11 +195,19 @@ func (r *Resolver) keepProvisional(scope *symbols.Scope, c *importCollisions, pe
 	r.provisional[scope] = provisionalCollisions{c: c, pending: pending}
 }
 
-// cycleRounds bounds the rounds a cycle of imports is given to agree on what it hides.
+// cycleRounds bounds the rounds a cycle of imports is given to agree on what it hides
+// before it is taken as one that cannot: see (*Resolver).settleCycle.
 const cycleRounds = 16
 
 // importCycle settles the namespaces of a cycle of imports together: each round computes
 // every one from what the round before had the others hide, until a round changes nothing.
+//
+// Not every cycle has such a round. Where A imports X and B, and B imports Y and A, and
+// X and Y each declare E, A hides E only while B brings its own, and B only while A does:
+// the rounds alternate between both hiding E and neither. Once a round repeats an earlier
+// one the cycle cannot agree, and from then on a namespace keeps hiding what it has
+// hidden: E is hidden in both, as it is where the same imports form no cycle. What is
+// hidden then only grows, so those rounds end.
 type importCycle struct {
 	// assumed is what each namespace hid the round before, nothing in the first;
 	// members lists the namespaces the rounds have asked for, in the order asked.
@@ -236,8 +245,14 @@ func (r *Resolver) settleCycle(scope *symbols.Scope) (settled *importCollisions,
 	defer func() {
 		r.cycle = nil
 		r.collisionCut = cut
+		if ok {
+			// What was undecided below a namespace is decided now the cycle is.
+			r.belowCut = nil
+		}
 	}()
 	var reads map[*symbols.Scope]*readCapture
+	var earlier []map[*symbols.Scope]*importCollisions
+	keeping := false
 	for round := 0; ; round++ {
 		next := map[*symbols.Scope]*importCollisions{}
 		reads = map[*symbols.Scope]*readCapture{}
@@ -256,16 +271,21 @@ func (r *Resolver) settleCycle(scope *symbols.Scope) (settled *importCollisions,
 			if !complete {
 				return nil, false
 			}
+			if keeping {
+				c = stillHiding(cycle.assumed[member], c)
+			}
 			next[member], reads[member] = c, read
 		}
-		agreed := len(next) == len(cycle.assumed)
-		for member, c := range next {
-			agreed = agreed && sameCollisions(cycle.assumed[member], c)
-		}
-		cycle.assumed = next
-		if agreed || round == cycleRounds {
+		if sameRound(cycle.assumed, next) {
 			break
 		}
+		if !keeping {
+			keeping = round == cycleRounds || slices.ContainsFunc(earlier, func(was map[*symbols.Scope]*importCollisions) bool {
+				return sameRound(was, next)
+			})
+			earlier = append(earlier, cycle.assumed)
+		}
+		cycle.assumed = next
 	}
 	for _, member := range cycle.members {
 		if read, computed := reads[member]; computed {
@@ -273,6 +293,43 @@ func (r *Resolver) settleCycle(scope *symbols.Scope) (settled *importCollisions,
 		}
 	}
 	return cycle.assumed[scope], true
+}
+
+// sameRound reports whether two rounds had every namespace bring and hide the same.
+func sameRound(a, b map[*symbols.Scope]*importCollisions) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for member, c := range b {
+		if !sameCollisions(a[member], c) {
+			return false
+		}
+	}
+	return true
+}
+
+// stillHiding is c hiding what before hid as well.
+func stillHiding(before, c *importCollisions) *importCollisions {
+	if before == nil || len(before.hidden) == 0 {
+		return c
+	}
+	kept := &importCollisions{
+		names:    c.names,
+		byName:   c.byName,
+		hidden:   maps.Clone(before.hidden),
+		collided: maps.Clone(before.collided),
+	}
+	maps.Copy(kept.hidden, c.hidden)
+	for name, members := range c.collided {
+		held := slices.Clone(kept.collided[name])
+		for _, member := range members {
+			if !slices.Contains(held, member) {
+				held = append(held, member)
+			}
+		}
+		kept.collided[name] = held
+	}
+	return kept
 }
 
 // sameCollisions reports whether a and b bring and hide the same memberships.
@@ -506,7 +563,8 @@ func (r *Resolver) withoutHiddenImports(scope *symbols.Scope, name string, syms 
 				break
 			}
 		}
-		if !hidden || r.importBrings(scope, name, sym) || r.collisionCut {
+		// A round of a cycle being settled reads what the round before decided: nothing is undecided.
+		if !hidden || r.importBrings(scope, name, sym) || r.collisionCut && r.cycle == nil {
 			out = append(out, sym)
 		}
 	}
@@ -686,20 +744,18 @@ func (r *Resolver) collidedThrough(scope *symbols.Scope, name string, seen map[*
 		return nil
 	}
 	seen[scope] = true
-	if hidden := r.importedCollisions(scope).collided[name]; len(hidden) > 0 {
-		return hidden
-	}
+	hidden := r.importedCollisions(scope).collided[name]
 	for _, imp := range r.scopeImports(scope) {
 		if imp.Kind != ast.ImportNamespace || r.resolvingImports[imp] {
 			continue
 		}
 		if target, ok := r.importTargetOf(scope, imp); ok && target != nil && target.Scope != nil {
-			if hidden := r.collidedThrough(target.Scope, name, seen); len(hidden) > 0 {
-				return hidden
+			if below := r.collidedThrough(target.Scope, name, seen); len(below) > 0 {
+				hidden = append(slices.Clip(hidden), below...)
 			}
 		}
 	}
-	return nil
+	return hidden
 }
 
 // hiddenImportsOf lists, for an unqualified name written in scope that

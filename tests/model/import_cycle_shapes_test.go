@@ -179,6 +179,76 @@ var importCycleShapes = []importCycleShape{
 		anyOrder:   true,
 		unresolved: []string{"part a : E; -> E"},
 	},
+	{
+		// A hides E only while B brings Y's, and B only while A brings X's: no reading has
+		// both or neither, so the cycle cannot agree and E is hidden in each.
+		name: "a cycle whose members each hide a name only while the other does not",
+		packages: []string{
+			"package X { part def E; }",
+			"package Y { part def E; }",
+			"package A { public import X::*; public import B::*; }",
+			"package B { public import Y::*; public import A::*; }",
+			"package UA { private import A::*; part a : E; }",
+			"package UB { private import B::*; part b : E; }",
+		},
+		anyOrder:   true,
+		unresolved: []string{"part a : E; -> E", "part b : E; -> E"},
+	},
+	{
+		// B and C hide E whatever A does, so A brings W's alone. F is hidden in B only
+		// while A and C bring W's, and in them only while B brings X's: hidden in each.
+		name: "a cycle that cannot agree on one name and does on another",
+		packages: []string{
+			"package B { public import A::*; public import X::*; public import Y::*; public import C::*; }",
+			"package UA { private import A::*; part ea : E; part fa : F; }",
+			"package Y { part def E; }",
+			"package X { part def E; part def F; }",
+			"package A { public import W::*; public import B::*; }",
+			"package C { public import A::*; public import W::*; public import Y::*; }",
+			"package W { part def F; part def E; }",
+			"package UC { private import C::*; part ec : E; part fc : F; }",
+			"package UB { private import B::*; part eb : E; part fb : F; }",
+		},
+		anyOrder: true,
+		unresolved: []string{
+			"part eb : E; -> E", "part ec : E; -> E",
+			"part fa : F; -> F", "part fb : F; -> F", "part fc : F; -> F",
+		},
+	},
+	{
+		// A hides F between X and Y, C between X and Z, so B, importing C alone, has none.
+		// B and C own an E, and A hides the E it reads from Y, B and X.
+		name: "members of a cycle that each hide what the next would bring on",
+		packages: []string{
+			"package X { part def E; part def F; }",
+			"package B { public import C::*; part def E; }",
+			"package C { public import A::*; public import Z::*; public import X::*; part def E; }",
+			"package Y { part def F; part def E; }",
+			"package Z { part def E; part def F; }",
+			"package UA { private import A::*; part ea : E; part fa : F; }",
+			"package A { public import Y::*; public import B::*; public import X::*; }",
+			"package UB { private import B::*; part eb : E; part fb : F; }",
+			"package UC { private import C::*; part ec : E; part fc : F; }",
+		},
+		anyOrder:   true,
+		unresolved: []string{"part ea : E; -> E", "part fa : F; -> F", "part fb : F; -> F", "part fc : F; -> F"},
+	},
+	{
+		// B hides F between X and Y, so A and C read Y's alone; C hides E between A's and Y's.
+		name: "a name hidden in one member of a cycle is brought to the others once",
+		packages: []string{
+			"package B { public import X::*; public import Y::*; public import C::*; part def E; }",
+			"package X { part def F; part def E; }",
+			"package C { public import A::*; public import Y::*; }",
+			"package Y { part def F; part def E; }",
+			"package UA { private import A::*; part ea : E; part fa : F; }",
+			"package UC { private import C::*; part ec : E; part fc : F; }",
+			"package A { public import Y::*; public import B::*; part def E; }",
+			"package UB { private import B::*; part eb : E; part fb : F; }",
+		},
+		anyOrder:   true,
+		unresolved: []string{"part ec : E; -> E", "part fb : F; -> F"},
+	},
 }
 
 // unresolvedIn analyses the packages as one document and lists its unresolved references.
