@@ -157,7 +157,9 @@ for a server reached over a socket."
         (when-let* ((program (sysml-eglot--remote-program process)))
           (if (file-name-directory program)
               ;; Expanded alone, an absolute name is one of this machine.
-              (let ((file (expand-file-name (sysml--on-host program t))))
+              (let ((file (expand-file-name (if (file-name-absolute-p program)
+                                                (sysml--on-host program t)
+                                              program))))
                 (and (file-executable-p file) (file-local-name file)))
             (sysml--executable-find program t)))
       (when-let* ((command (process-command process))

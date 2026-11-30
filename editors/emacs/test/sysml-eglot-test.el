@@ -197,6 +197,23 @@ The user has allowed the project's build to be run."
         (when process (delete-process process))
         (delete-directory chosen t)))))
 
+(ert-deftest sysml-eglot-finds-a-remote-server-named-from-the-project-root ()
+  ;; Eglot starts the server in the project root: a relative name is one there.
+  (sysml-test--with-remote-host root _path
+    (let ((default-directory (file-remote-p root))
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (dolist (f '("sysml-lsp" "sysml"))
+        (sysml-test--executable (expand-file-name (concat "tools/" f) root)))
+      (dolist (entered '("./tools/sysml-lsp" "tools/sysml-lsp"))
+        (cl-letf (((symbol-function 'jsonrpc--process) #'ignore)
+                  ((symbol-function 'sysml-eglot--remote-program)
+                   (lambda (_) entered)))
+          (should (equal (sysml-eglot--running-server 'server root)
+                         (file-local-name (expand-file-name "tools/sysml-lsp" root))))
+          (should (equal (sysml-eglot--find-tool 'server (list root))
+                         (expand-file-name "tools/sysml" root))))))))
+
 (ert-deftest sysml-eglot-names-a-remote-home-directory-entered-at-the-prompt ()
   ;; Eglot quotes the command for the shell of the other host, which then
   ;; does not expand `~': the program is named in full before it is started.
