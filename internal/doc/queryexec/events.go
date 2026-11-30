@@ -138,6 +138,9 @@ func (e *executor) evaluateEvents(expression queryplan.Expression) (sequence, er
 		}
 		only = make(map[int64]struct{}, len(source.values))
 		for _, row := range source.values {
+			if err := e.interrupt.step(); err != nil {
+				return sequence{}, err
+			}
 			inst, _, _ := row.Object()
 			only[inst.ID] = struct{}{}
 		}
@@ -164,8 +167,8 @@ func (e *executor) evaluateEvents(expression queryplan.Expression) (sequence, er
 				continue
 			}
 		}
-		if !e.consumeVisit() {
-			return sequence{}, e.budgetError(expression)
+		if err := e.spend(expression); err != nil {
+			return sequence{}, err
 		}
 		result.values = append(result.values, EventValue(eventFromRecord(e.context.Runtime, labels, record, index)))
 	}
