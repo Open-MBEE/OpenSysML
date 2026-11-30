@@ -12,15 +12,15 @@
     },
     "properties": {
       "presentEqual": 274,
-      "presentDifferent": 29,
+      "presentDifferent": 28,
       "oursMissing": 37,
       "pilotMissing": 8,
       "absentBoth": 401,
-      "indeterminate": 12,
+      "indeterminate": 13,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 36,
-    "extensionProperties": 76,
+    "extensionProperties": 77,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -291,7 +291,7 @@
     "StateDefinition.ownedInterface": [0,0,0,0,1,0,0],
     "StateDefinition.ownedIntersecting": [0,0,0,0,1,0,0],
     "StateDefinition.ownedItem": [0,0,0,0,1,0,0],
-    "StateDefinition.ownedMember": [0,1,0,0,0,0,0],
+    "StateDefinition.ownedMember": [0,0,0,0,0,1,0],
     "StateDefinition.ownedMembership": [1,0,0,0,0,0,0],
     "StateDefinition.ownedMetadata": [0,0,0,0,1,0,0],
     "StateDefinition.ownedOccurrence": [1,0,0,0,0,0,0],

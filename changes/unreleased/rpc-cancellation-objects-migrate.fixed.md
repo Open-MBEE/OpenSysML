@@ -1,0 +1,1 @@
+- `Migrate`, `Instantiate`, `InstancePaths` and `GetElementProperties` stop once their caller cancels or their deadline passes, and fail with `CANCELLED` or `DEADLINE_EXCEEDED`: an instantiation at the next object it would make, keeping none, a path search within a few hundred objects, a migration and a property read at their next phase.

@@ -46,7 +46,7 @@ func TestManifestReadsOneEntryPerJSONFile(t *testing.T) {
 	if e := entries[1]; e.Version != "2024.1" || e.Executable != "/opt/mc/bin/mc" || len(e.Variables) != 2 || e.File != filepath.Join(dir, "modelcenter.json") {
 		t.Errorf("ModelCenter %+v, want its fields as written", e)
 	}
-	if e := entries[0]; e.Executable != filepath.Join(dir, "bin", "local") {
+	if e := entries[0]; e.Executable != filepath.Join(linksFollowed(t, dir), "bin", "local") {
 		t.Errorf("Local's executable %s, want it resolved against the entry's directory", e.Executable)
 	}
 	if e := entries[2]; e.Executable != "octave" {
@@ -301,7 +301,12 @@ func TestToolReplyIsOneObjectOfOutputsOrAnError(t *testing.T) {
 		"repeated unit":      {`{"outputs":{"a":{"value":1,"unit":"m","unit":"s"}}}`, runtime.ToolMalformed, "names outputs.a.unit twice"},
 		"repeated past list": {`{"outputs":{"a":{"value":[1,2]},"a":{"value":3}}}`, runtime.ToolMalformed, "names outputs.a twice"},
 		"no value":           {`{"outputs":{"a":{"unit":"m"}}}`, runtime.ToolMalformed, "no value"},
-		"object value":       {`{"outputs":{"a":{"value":{"x":1}}}}`, runtime.ToolMalformed, "not a number, boolean or string"},
+		"object value":       {`{"outputs":{"a":{"value":{"x":1}}}}`, runtime.ToolMalformed, `an object with member "x" is not an enumeration literal`},
+		"literal no id":      {`{"outputs":{"a":{"value":{"name":"idle"}}}}`, runtime.ToolMalformed, "an object without a literalId is not an enumeration literal"},
+		"literal id number":  {`{"outputs":{"a":{"value":{"literalId":3}}}}`, runtime.ToolMalformed, "literalId is a number, not a string"},
+		"measured literal":   {`{"outputs":{"a":{"value":{"literalId":"M::idle"},"unit":"m"}}}`, runtime.ToolMalformed, "a literal has no unit"},
+		"answered object":    {`{"outputs":{"a":{"value":{"instanceId":"1"}}}}`, runtime.ToolMalformed, `an object with member "instanceId" is not an enumeration literal`},
+		"mixed literal list": {`{"outputs":{"a":{"value":[{"literalId":"M::idle"},"idle"]}}}`, runtime.ToolMalformed, "element 1 is a string after element 0 is a literal"},
 		"huge number":        {`{"outputs":{"a":{"value":1e999}}}`, runtime.ToolMalformed, "not a finite number"},
 		"measured truth":     {`{"outputs":{"a":{"value":true,"unit":"m"}}}`, runtime.ToolMalformed, "boolean has no unit"},
 		"measured text":      {`{"outputs":{"a":{"value":"x","unit":"m"}}}`, runtime.ToolMalformed, "string has no unit"},

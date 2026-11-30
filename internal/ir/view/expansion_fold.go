@@ -172,14 +172,14 @@ func (f *expansionFold) size(sym, owner *symbols.Symbol, path expansion, depth i
 	geometry := f.q.geometryOf(sym, owner, &Rendering{})
 	cut := depth >= f.q.bound || geometry != nil && geometry.Collapsed
 	for _, member := range f.q.members(sym) {
-		if recursive != nil && member.Owner() != sym {
+		if recursive != nil && !declares(sym, member) {
 			continue
 		}
 		if !f.drawsMember(sym, member) {
 			continue
 		}
 		if f.kind == KindInterconnection && (r.drawsConnector(member) ||
-			casePin(sym, member) || constraintParameter(sym, member) || member.Kind == symbols.SymbolPortUsage && member.Owner() != sym) {
+			casePin(sym, member) || constraintParameter(sym, member) || member.Kind == symbols.SymbolPortUsage && !declares(sym, member)) {
 			continue
 		}
 		if cut && !pinnedAt(sym, member) {
@@ -314,7 +314,7 @@ func (f *expansionFold) keeps(member *symbols.Symbol) bool {
 }
 
 func (f *expansionFold) omits(owner, member *symbols.Symbol) bool {
-	return member.Owner() != owner && len(f.q.r.model.MaskingRedefinedFeatures(member)) == 0 && !f.keeps(member)
+	return !declares(owner, member) && len(f.q.r.model.MaskingRedefinedFeatures(member)) == 0 && !f.keeps(member)
 }
 
 func (f *expansionFold) drawsMember(owner, member *symbols.Symbol) bool {

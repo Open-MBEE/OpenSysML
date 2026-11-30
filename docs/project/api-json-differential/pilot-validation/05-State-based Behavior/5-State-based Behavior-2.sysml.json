@@ -20,7 +20,7 @@
       "pilotNondeterministic": 1
     },
     "unkeyedReferences": 283,
-    "extensionProperties": 695,
+    "extensionProperties": 696,
     "duplicateElements": {
       "ours": 0,
       "pilot": 130
@@ -30,7 +30,7 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 317,
+      "ours": 318,
       "pilot": 339
     }
   },

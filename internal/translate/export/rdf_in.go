@@ -713,11 +713,13 @@ type decoder struct {
 	dupID map[string]bool
 	// memberships is keyed by membership IRI, and owningMembership by the IRI of
 	// the member each one owns.
-	memberships          map[string]membership
-	owningMembership     map[string]membership
-	nodeMemberships      map[string]membership
-	nodeMembership       map[string]bool
-	expressionNodes      map[string]bool
+	memberships      map[string]membership
+	owningMembership map[string]membership
+	nodeMemberships  map[string]membership
+	nodeMembership   map[string]bool
+	expressionNodes  map[string]bool
+	// openBodyMembers are the expression-body members being written, by IRI.
+	openBodyMembers      map[string]bool
 	featureValues        map[string]rdf.Term
 	portDefinitions      portDefinitionIndex
 	referenceSubsettings map[string][]rdf.Term
@@ -739,12 +741,14 @@ type decoder struct {
 	// printed and usedExpr are written as source text in this pass and rebuilt
 	// canonically; demoted and demotedExpr had their text proved stale earlier.
 	// holders answers blame's reverse lookups over graph for one demoteStale pass.
-	holders     holderIndex
-	printed     map[*element]bool
-	rebuilt     map[*element]bool
-	demoted     map[*element]bool
-	usedExpr    map[string]bool
-	demotedExpr map[string]bool
+	holders holderIndex
+	printed map[*element]bool
+	// aboutWritten are the nodes whose identity the body they are a member of states about them.
+	aboutWritten map[*element]bool
+	rebuilt      map[*element]bool
+	demoted      map[*element]bool
+	usedExpr     map[string]bool
+	demotedExpr  map[string]bool
 	// folded maps a succession written as the `then` ahead of its target to
 	// that target, whose notation states it.
 	folded map[*element]*element
@@ -769,6 +773,8 @@ type decoder struct {
 	bodyAt map[*element]region
 	// nl is the line ending rebuilt notation is written with.
 	nl string
+	// identityHidden caches identityPackageHidden once identityHiddenKnown is set.
+	identityHidden, identityHiddenKnown bool
 }
 
 // newline is the line ending most of the stored element text uses, as the
@@ -1029,6 +1035,13 @@ func (d *decoder) isNodeMembership(subject rdf.Term) bool {
 // isExpressionIRI reports whether a term belongs to the expression namespace.
 func (d *decoder) isExpressionIRI(term rdf.Term) bool {
 	return term.IsIRI() && strings.HasPrefix(term.Value, rdf.Expression)
+}
+
+// definedEndFeature accepts a derived connector property naming a graph-defined
+// end; this writer keeps such properties on the feature the end references.
+func (d *decoder) definedEndFeature(term rdf.Term) bool {
+	return d.isExpressionIRI(term) && d.metaclass(term) != "" &&
+		d.graph.BoolValue(term, rdf.SysML+pIsEnd)
 }
 
 // expressionOwner reports whether a term can own an expression parameter.
@@ -1415,6 +1428,11 @@ func (d *decoder) checkReferences() error {
 			// A chain is written as its `a.b.c` text wherever it is reached.
 			continue
 		}
+		if d.derivedConnectorFeature(triple) && d.definedEndFeature(triple.Object) {
+			// A derived connector property may name a defined end feature, which
+			// carries sysx:endElement when indexed, instead of a named element.
+			continue
+		}
 		if d.metaclass(triple.Subject) == mReferenceSubsetting &&
 			(triple.Predicate.Value == rdf.SysML+pSource ||
 				triple.Predicate.Value == rdf.SysML+pTarget) {
@@ -1506,6 +1524,10 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			return target, nil
 		}
 		if mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(target.iri)) {
+			return target, nil
+		}
+		if d.boolOf(target, rdf.OpenSysML+xIsLoopBody) {
+			// A loop's body names nothing: what it owns is addressed under the loop.
 			return target, nil
 		}
 		return nil, &UnsupportedError{
@@ -1939,6 +1961,20 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 			if err != nil {
 				return err
 			}
+			// The text is the head alone, so a member written from the graph has its identity stated here.
+			var rebuilt []*element
+			for _, child := range children {
+				if _, ok := d.verbatim(child); !ok {
+					rebuilt = append(rebuilt, child)
+				}
+			}
+			about, err := d.memberNodeAnnotations(rebuilt)
+			if err != nil {
+				return err
+			}
+			for _, line := range about {
+				b.WriteString(indent + "    " + line + d.nl)
+			}
 			for _, child := range children {
 				if err := d.print(b, child, depth+1); err != nil {
 					return err
@@ -1985,6 +2021,22 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
 	annotations := d.identityAnnotations(el)
+	if el.metaclass == mAssignment {
+		// An assignment takes no body: the body it is a member of states its identity.
+		if err := d.identityStatedByOwner(el, "assignment"); err != nil {
+			return err
+		}
+		annotations = nil
+	}
+	if d.aboutWritten[el] {
+		// A send's body would hold the annotation at the position its payload has.
+		annotations = nil
+	}
+	about, err := d.memberNodeAnnotations(children)
+	if err != nil {
+		return err
+	}
+	annotations = append(annotations, about...)
 	if cross := d.ownedCrossFeature(el); cross != nil {
 		about, err := d.headFeatureAnnotations(cross, "cross feature")
 		if err != nil {
@@ -2078,25 +2130,69 @@ func (d *decoder) identityAnnotations(el *element) []string {
 // payload — as `about` annotations in the owner's body, naming it by its name
 // or, failing that, its short name. what names the feature in a refusal.
 func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]string, error) {
-	identity := d.identityOf(feature)
-	if len(identity) == 0 {
-		return nil, nil
-	}
-	name, ok := d.nameOf(feature, rdf.SysML+pDeclaredName)
-	if !ok {
-		name, ok = d.nameOf(feature, rdf.SysML+pDeclaredShortName)
-	}
-	if !ok {
+	out, named := d.aboutAnnotations(feature)
+	if !named {
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the %s <%s>", what, feature.iri),
 			Note: "its identity is annotated `about` it in the body of the element whose head writes it, and it declares no name for the annotation to say",
 		}
 	}
+	return out, nil
+}
+
+// bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
+var bodilessNodes = map[string]string{mAssignment: "assignment", mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
+
+// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named send, `about` it,
+// for the head of the body the members are in: between two members it would end their `then` chain.
+func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 	var out []string
+	for _, member := range members {
+		form, bodiless := bodilessNodes[member.metaclass]
+		if !bodiless && member.metaclass != mSend {
+			continue
+		}
+		about, named := d.aboutAnnotations(member)
+		if !named && !bodiless {
+			continue
+		}
+		if !named {
+			return nil, d.behaviorUnannotatable(member, form)
+		}
+		if len(about) > 0 {
+			d.aboutWritten[member] = true
+			out = append(out, about...)
+		}
+	}
+	return out, nil
+}
+
+// identityStatedByOwner refuses a node taking no body of its own whose identity no enclosing body states.
+func (d *decoder) identityStatedByOwner(el *element, form string) error {
+	if len(d.identityOf(el)) > 0 && !d.aboutWritten[el] {
+		return d.behaviorUnannotatable(el, form)
+	}
+	return nil
+}
+
+// aboutAnnotations writes an element's identity as `about` annotations naming it by its name or,
+// failing that, its short name; named is false where it has an identity to state and neither name.
+func (d *decoder) aboutAnnotations(el *element) (out []string, named bool) {
+	identity := d.identityOf(el)
+	if len(identity) == 0 {
+		return nil, true
+	}
+	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
+	if !ok {
+		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok {
+		return nil, false
+	}
 	for _, a := range identity {
 		out = append(out, a.about(nameText(name)))
 	}
-	return out, nil
+	return out, true
 }
 
 // identityOf is the identity the notation must declare: a ProjectRef on a scope root,
@@ -2112,7 +2208,7 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 				fields = append(fields, fmt.Sprintf("%s = %s;", f.name, source.StringText(f.value)))
 			}
 		}
-		out = append(out, identityAnnotation{"IdentityMetadata::ProjectRef", strings.Join(fields, " ")})
+		out = append(out, identityAnnotation{d.identityMetaclass(identity.ProjectRefFQN), strings.Join(fields, " ")})
 	}
 	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.qname) &&
 		!d.modeDerivedUUID(el.elementID, el.qname, d.rootQNameOf(el)) && !d.subactionMembershipID(el)) {
@@ -2120,9 +2216,47 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 			d.implied++
 			return out
 		}
-		out = append(out, identityAnnotation{"IdentityMetadata::ElementId", fmt.Sprintf("id = %s;", source.StringText(el.elementID))})
+		out = append(out, identityAnnotation{d.identityMetaclass(identity.ElementIdFQN), fmt.Sprintf("id = %s;", source.StringText(el.elementID))})
 	}
 	return out
+}
+
+// identityMetaclass spells an identity metadata definition as an annotation's type: from the
+// root namespace where the graph names something else as its library package is named.
+func (d *decoder) identityMetaclass(fqn string) string {
+	if d.identityPackageHidden() {
+		return "$::" + fqn
+	}
+	return fqn
+}
+
+// identityPackageNames are the properties stating a name an element is looked up by.
+var identityPackageNames = map[string]bool{
+	rdf.SysML + pDeclaredName: true, rdf.SysML + pDeclaredShortName: true,
+	rdf.SysML + pName: true, rdf.SysML + "shortName": true,
+	rdf.SysML + pMemberName: true, rdf.SysML + pMemberShortName: true,
+}
+
+// identityPackageHidden reports whether any subject but the library package and its membership bears
+// that package's name: one in scope of an annotation would be read as its type's first segment.
+func (d *decoder) identityPackageHidden() bool {
+	if d.identityHiddenKnown {
+		return d.identityHidden
+	}
+	d.identityHiddenKnown = true
+	pkg, _, _ := strings.Cut(identity.ElementIdFQN, "::")
+	for _, t := range d.graph.Triples() {
+		if !identityPackageNames[t.Predicate.Value] || t.Object.Value != pkg {
+			continue
+		}
+		id, _ := d.graph.Lexical(t.Subject, rdf.SysML+pElementID)
+		qname, _ := d.graph.Lexical(t.Subject, rdf.SysML+pQualifiedName)
+		if !NormativeSubject(id, qname) {
+			d.identityHidden = true
+			break
+		}
+	}
+	return d.identityHidden
 }
 
 // modeDerivedUUID reports whether id is the elementId the uuid id form derives
@@ -2456,6 +2590,15 @@ func (d *decoder) enumeratedValue(el *element) bool {
 }
 
 func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
+	canonicalKeyword := usageKeyword(kind)
+	if written, ok := kermlTypeKeyword[el.metaclass]; ok {
+		canonicalKeyword = written
+	}
+	return d.usageHeadAs(el, kind, d.keywordOr(el, canonicalKeyword))
+}
+
+// usageHeadAs writes the head of a usage declared with the given kind keyword.
+func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (string, error) {
 	// A head that binds ends is written from the form it states; one relating
 	// ends without a form is refused rather than written back without them.
 	endForm, hasEnds := d.stringOf(el, rdf.OpenSysML+xEndForm)
@@ -2493,11 +2636,6 @@ func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 		// without the word, which only an explicit direction earns.
 		words = append(words, direction)
 	}
-	canonicalKeyword := usageKeyword(kind)
-	if written, ok := kermlTypeKeyword[el.metaclass]; ok {
-		canonicalKeyword = written
-	}
-	keyword := d.keywordOr(el, canonicalKeyword)
 	// A `message` is the flow whose ends are event occurrences it owns as
 	// parameters; their metaclass says `message` where the graph states none.
 	if kind == ast.UsageFlow && keyword == usageKeyword(kind) {
@@ -2876,7 +3014,7 @@ func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 		// A qualified usage's redefinition follows the reference as `:>>`
 		// (SysML.xtext PerformActionUsageDeclaration & co.); `event` spells it.
 		if usageQualifier[el.metaclass] != "" {
-			redefined, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelRedefines])
+			redefined, err := d.clauseNames(el, ast.RelRedefines)
 			if err != nil {
 				return "", err
 			}
@@ -2972,7 +3110,7 @@ func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 		skip = append(skip, ast.RelTyping)
 	}
 	if isResult && el.metaclass == mReferenceUsage {
-		subsets, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelSubsets])
+		subsets, err := d.clauseNames(el, ast.RelSubsets)
 		if err != nil {
 			return "", err
 		}
@@ -3016,8 +3154,15 @@ func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 	// A terminate action usage closes its head with `terminate` (SysML.xtext TerminateActionUsage).
 	if el.metaclass == mTerminate {
 		head += " terminate"
+		if target, ok := d.stringOf(el, rdf.OpenSysML+xExpression); ok {
+			head += " " + target
+		}
 	}
 	value, hasValue := d.stringOf(el, rdf.SysML+pValue)
+	// An assignment stating no sysx:assignedValue is an older graph's, whose value is the operand after `:=`.
+	if _, assigned := d.stringOf(el, rdf.OpenSysML+xAssignedValue); el.metaclass == mAssignment && !assigned {
+		hasValue = false
+	}
 	// `assert c;`, `assert c[1]` and `assert c { … }` name the `c` they refer to;
 	// a declared `c` is read only where a typing, specialization or value follows.
 	if asserted && len(identWords) > 0 && !strings.HasPrefix(identWords[0], "<") &&
@@ -4555,17 +4700,22 @@ func (d *decoder) spelledHead(el *element) []headClause {
 		if len(targets) == 0 {
 			continue
 		}
-		var candidates []headClause
+		var free, repeated []headClause
 		for _, kind := range headClauseKinds[metaclass] {
 			for index, object := range objects[kind] {
 				clause := headClause{kind: kind, index: index}
-				if slices.Contains(targets, object) && !taken[clause] {
-					candidates = append(candidates, clause)
-					break
+				if !slices.Contains(targets, object) {
+					continue
 				}
+				if taken[clause] {
+					repeated = append(repeated, clause)
+					continue
+				}
+				free = append(free, clause)
+				break
 			}
 		}
-		if clause, ok := d.headClauseOf(owned, candidates); ok {
+		if clause, ok := d.headClauseOf(owned, free, repeated); ok {
 			taken[clause] = true
 			clauses = append(clauses, clause)
 		}
@@ -4573,30 +4723,52 @@ func (d *decoder) spelledHead(el *element) []headClause {
 	return clauses
 }
 
-// headClauseOf picks the clause a relationship element states among the candidates its
-// metaclass admits: the keyword it carries decides between several, else the kinds' fixed order.
-func (d *decoder) headClauseOf(owned rdf.Term, candidates []headClause) (headClause, bool) {
-	switch len(candidates) {
-	case 0:
-		return headClause{}, false
-	case 1:
-		return candidates[0], true
-	}
+// headClauseOf picks the clause a relationship element states: the one its keyword names, else
+// a free clause before a repeated one (`: T, T`), each in the kinds' fixed order.
+func (d *decoder) headClauseOf(owned rdf.Term, free, repeated []headClause) (headClause, bool) {
 	if keyword, ok := d.graph.Object(owned, rdf.OpenSysML+xHeadClause); ok {
-		for _, clause := range candidates {
+		for _, clause := range slices.Concat(free, repeated) {
 			if relationshipSyntax[clause.kind] == keyword.Value {
 				return clause, true
 			}
 		}
 	}
-	for _, kind := range relationshipOrder {
-		for _, clause := range candidates {
-			if clause.kind == kind {
-				return clause, true
+	for _, candidates := range [][]headClause{free, repeated} {
+		for _, kind := range relationshipOrder {
+			for _, clause := range candidates {
+				if clause.kind == kind {
+					return clause, true
+				}
 			}
 		}
+		if len(candidates) > 0 {
+			return candidates[0], true
+		}
 	}
-	return candidates[0], true
+	return headClause{}, false
+}
+
+// clauseNames are the names el's head states for kind as its relationship elements order
+// them, a repeated one (`:> a, a`) as often as they state it.
+func (d *decoder) clauseNames(el *element, kind ast.RelationshipKind) ([]string, error) {
+	names, err := d.referenceList(el, rdf.SysML+relationshipProperty[kind])
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	written := make([]bool, len(names))
+	for _, clause := range d.spelledHead(el) {
+		if !clause.multiplicity && clause.kind == kind && clause.index < len(names) {
+			out = append(out, names[clause.index])
+			written[clause.index] = true
+		}
+	}
+	for index, name := range names {
+		if !written[index] {
+			out = append(out, name)
+		}
+	}
+	return out, nil
 }
 
 func (d *decoder) multiplicityText(el *element) string {
@@ -4891,6 +5063,12 @@ func (d *decoder) spelledName(el *element) string {
 	for i, cur := len(segments)-1, el; i >= 0; i-- {
 		segment := segments[i]
 		name := identityName(segment)
+		if cur != nil && cur != el && len(naming.Segments(cur.qname)) <= i && strings.HasPrefix(el.qname, cur.qname+"::") {
+			// The statement a named conditional or loop node is written as has a
+			// place in the name and no element: the node is cur, one segment up.
+			spelled = append(spelled, segment)
+			continue
+		}
 		if cur != nil && naming.PositionalSegment(segment) {
 			effective, ok := d.effectiveName(cur)
 			if ok && effective != name {

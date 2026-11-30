@@ -14,6 +14,7 @@
 package migrate
 
 import (
+	"context"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -24,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/simresults"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/mtip"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
@@ -92,6 +94,17 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+	// Context stops MigrateOptions between its phases once it is done: the
+	// migration then fails with the context's own error. Nil never stops it.
+	Context context.Context
+}
+
+// gone is the error of a done context, nil while it is live or absent.
+func (o Options) gone() error {
+	if o.Context == nil {
+		return nil
+	}
+	return o.Context.Err()
 }
 
 // Migrate reads a SysML v1 model as UML XMI, or a zip archive (such as a
@@ -108,15 +121,25 @@ func MigrateOptions(name string, data []byte, opts Options) (*Result, error) {
 	if _, err := imageBaseURL(opts.ImageBaseURL); err != nil {
 		return nil, err
 	}
+	if err := opts.gone(); err != nil {
+		return nil, err
+	}
 	model, err := sysmlv1.Parse(data)
 	if err != nil {
+		return nil, err
+	}
+	if err := opts.gone(); err != nil {
 		return nil, err
 	}
 	if opts.Layout != nil && len(opts.Layout.Diagrams) > 0 && layoutJoins(model, opts.Layout) == 0 {
 		return nil, fmt.Errorf("%s: none of its %d diagram records matches a diagram of %s; the layout file was exported from a different project",
 			opts.LayoutSource, len(opts.Layout.Diagrams), name)
 	}
-	return FromModelOptions(name, model, opts), nil
+	result := FromModelOptions(name, model, opts)
+	if err := opts.gone(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // imageBaseURL parses the server a relative <img src> resolves against; it
@@ -2126,10 +2149,7 @@ func (m *migration) effectiveTypes(f *sysmlv1.Element) []*sysmlv1.Element {
 
 // article is the indefinite article before a word: "an item", "a part".
 func article(word string) string {
-	if strings.ContainsRune("aeiou", rune(word[0])) {
-		return "an "
-	}
-	return "a "
+	return diag.IndefiniteArticle(word) + " "
 }
 
 // instanceOf reports whether an instance written to specialize the

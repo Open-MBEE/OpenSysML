@@ -96,6 +96,11 @@ type Model struct {
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
+	// boundSubjects memoizes the declaration a case's subject binds, so a query
+	// projecting it over many rows resolves each binding once (see bound_subject.go).
+	boundSubjects map[*symbols.Symbol]boundSubjectResult
+	// computingBoundSubjects guards a binding whose resolution reaches its own case.
+	computingBoundSubjects map[*symbols.Symbol]bool
 	// implicitSubsettings memoizes the owner feature each nested usage implicitly
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
@@ -222,9 +227,22 @@ type Model struct {
 	expressionParts         map[*symbols.Symbol]*expressionParts
 	transitionParts         map[*symbols.Symbol]*transitionParts
 	sendParts               map[*symbols.Symbol]*sendParts
-	ownedAnnotations        map[*symbols.Symbol][]*symbols.Symbol
-	annotatingRels          map[*symbols.Symbol][]*symbols.Symbol
-	ownedImports            map[*symbols.Symbol][]*symbols.Symbol
+	controlParts            map[*symbols.Symbol]*controlParts
+	// impliedBindings, bindingOfConnector and impliedChains hold the elements implied binding connectors need.
+	impliedBindings    map[*symbols.Symbol][]*impliedBinding
+	bindingOfConnector map[*symbols.Symbol]*impliedBinding
+	impliedChains      map[*symbols.Symbol]*impliedChain
+	impliedFeatures    map[*symbols.Symbol]*impliedFeatures
+	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
+	includesImplied bool
+	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
+	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
+	// impliedMemberships memoizes ImpliedMemberships.
+	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
+	ownedAnnotations   map[*symbols.Symbol][]*symbols.Symbol
+	annotatingRels     map[*symbols.Symbol][]*symbols.Symbol
+	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
 	// rootNamespaces memoizes each document's reflected RootNamespace (see reflective_root.go).
 	rootNamespaces map[string]*symbols.Symbol
 }
@@ -276,6 +294,8 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
+		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
+		computingBoundSubjects: make(map[*symbols.Symbol]bool),
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),
@@ -397,6 +417,12 @@ func RelationshipsOf(sym *symbols.Symbol) []*ast.Relationship {
 		return bodyParamRelationships(d, sym.Name)
 	case *ast.SubjectMember:
 		return subjectRelationships(d)
+	case *ast.WhileLoopActionNode:
+		// A `for` variable shares its loop's node, which states the variable's head.
+		if IsLoopVariable(sym) {
+			return d.VariableRelationships
+		}
+		return nil
 	case *ast.AssumeMember:
 		return d.Relationships
 	case *ast.RequireMember:
@@ -453,6 +479,9 @@ func bodyParamRelationships(body *ast.BodyExpr, name string) []*ast.Relationship
 func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil {
 		return nil
+	}
+	if sym.Inclusion != nil {
+		return m.inclusionSupertypes(sym)
 	}
 	defer m.own(sym).LeaveDoc()
 	// An assumption answers every query under it, which it cuts short so nothing is memoized.
@@ -553,6 +582,12 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 		out = append(out, redefined)
 	}
 
+	// A constructor's named argument feature redefines the instantiated type's feature it names (KerML 8.3.4.8.3).
+	if formal, named := m.constructorArgumentFormal(sym); named && formal != nil && !seen[formal] {
+		seen[formal] = true
+		out = append(out, formal)
+	}
+
 	// An untyped parameter of a body a collection function applies is bound to each
 	// element of the collection, so it takes the elements' types (see bodyparam.go).
 	for _, typ := range m.BodyParameterElementTypes(sym) {
@@ -605,6 +640,15 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 		seen[redefined] = true
 		out = append(out, redefined)
+	}
+
+	// A parameter a control action's notation implies redefines the parameter of its role in
+	// each general of the action (see reflective_control_parameters.go).
+	for _, redefined := range m.controlParameterRedefinitions(sym) {
+		if redefined != sym && !seen[redefined] {
+			seen[redefined] = true
+			out = append(out, redefined)
+		}
 	}
 
 	// A declaration in a metadata body redefines the metadata type's feature of
@@ -1065,7 +1109,7 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 		return nil
 	}
 	if types := m.TypedFeatureTypes(sym); len(types) > 0 {
-		return types
+		return m.withUntypedResultGenerals(sym, types)
 	}
 	var types []*symbols.Symbol
 	// The definition its kind implies types the usage before the base feature's
@@ -1092,6 +1136,29 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 		return []*symbols.Symbol{base}
 	}
 	return nil
+}
+
+// withUntypedResultGenerals narrows an expression result's types by those of each untyped feature
+// it specializes: that feature's kind types it, which no typing the result reaches says.
+func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.Symbol) []*symbols.Symbol {
+	if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionResult {
+		return types
+	}
+	all := types
+	for _, general := range m.expressionElementGenerals(sym) {
+		if general == nil || general == sym || !general.IsFeature() || len(m.TypedFeatureTypes(general)) > 0 {
+			continue
+		}
+		for _, typ := range m.FeatureTypeSet(general) {
+			if !containsElement(all, typ) {
+				all = append(slices.Clip(all), typ)
+			}
+		}
+	}
+	if len(all) == len(types) {
+		return types
+	}
+	return m.mostSpecificTypes(all)
 }
 
 // TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a

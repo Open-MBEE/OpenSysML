@@ -447,3 +447,48 @@ func withoutTyping(t *testing.T, turtle, id string) string {
 	}
 	return strings.Join(kept, "\n\n")
 }
+
+// A succession flow that declares its payload states no sysx:endForm, as a
+// flow does not, and is written back from its metaclass the same way.
+func TestSuccessionFlowDeclaredPayloadComesBackFromTheGraphAlone(t *testing.T) {
+	const model = `package S {
+    item def Fuel;
+    part def A { out item i : Fuel; }
+    part def B { in item j : Fuel; }
+    part def Ctx {
+        item cargo : Fuel;
+        part x : A;
+        part y : B;
+        succession flow f of fuel : Fuel from x.i to y.j;
+        succession flow of fuel : Fuel from x.i to y.j;
+        succession flow g of fuel[1] ordered : Fuel from x.i to y.j;
+        succession flow h of fuel : Fuel = cargo from x.i to y.j;
+        succession flow k of fuel : Fuel from x.i to y.j {
+            attribute w : Fuel;
+        }
+        succession flow n of Fuel from x.i to y.j;
+    }
+}
+`
+	turtle, back := graphOnlyRoundTrip(t, "s.sysml", []byte(model))
+	for _, want := range []string{
+		"elmt:S__Ctx__f\n    a sysml:SuccessionFlowUsage ;",
+		"elmt:S__Ctx__f__fuel\n    a sysml:PayloadFeature ;",
+	} {
+		if !strings.Contains(string(turtle), want) {
+			t.Errorf("the graph should state %q:\n%s", want, turtle)
+		}
+	}
+	for _, want := range []string{
+		"succession flow f of fuel : Fuel from x.i to y.j;\n",
+		"succession flow of fuel : Fuel from x.i to y.j;\n",
+		"succession flow g of fuel[1] ordered : Fuel from x.i to y.j;\n",
+		"succession flow h of fuel : Fuel = cargo from x.i to y.j;\n",
+		"succession flow k of fuel : Fuel from x.i to y.j {\n",
+		"succession flow n of Fuel from x.i to y.j;\n",
+	} {
+		if !strings.Contains(string(back), want) {
+			t.Errorf("the notation should contain %q:\n%s", want, back)
+		}
+	}
+}

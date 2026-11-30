@@ -307,7 +307,7 @@ func (ctx *Context) drawDueOrder(due []clockWaiter) (int, error) {
 	}
 	choice.alike = ctx.heldAlike
 	holder := ctx.slotHolders()
-	classifyChoice(&choice, fps, func(i, j int) lower.Relation { return ctx.relationBy(due[i], due[j], holder) })
+	classifyChoice(ctx.choiceSerials, &choice, fps, func(i, j int) lower.Relation { return ctx.relationBy(due[i], due[j], holder) })
 	scheduling := ctx.scheduling()
 	pick := scheduling.choose(choice, nil)
 	if err := scheduling.refusal(); err != nil {
@@ -458,6 +458,7 @@ func (ctx *Context) yieldTurn(driver clockWaiter, progress *dueProgress) error {
 // runWaiter runs one executor's turn of due work, recording the run when the
 // executor is an object's behavior.
 func (ctx *Context) runWaiter(w clockWaiter, progress *dueProgress) (bool, error) {
+	ctx.reachWaiter(w)
 	behavior := ctx.behaviorOf(w)
 	if ctx.trace != nil {
 		if behavior != nil {

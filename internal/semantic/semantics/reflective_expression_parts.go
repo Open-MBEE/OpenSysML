@@ -64,7 +64,9 @@ func expressionElementMetaclassName(sym *symbols.Symbol) string {
 			return "Expression"
 		case symbols.ExpressionTriggerAction:
 			return "AcceptActionUsage"
-		case symbols.ExpressionPayload, symbols.ExpressionConnectorEnd, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionTransitionLink:
+		case symbols.ExpressionLoopBody:
+			return "ActionUsage"
+		case symbols.ExpressionPayload, symbols.ExpressionAccess, symbols.ExpressionConnectorEnd, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionTransitionLink:
 			return "ReferenceUsage"
 		case symbols.ExpressionTransitionSuccession:
 			return "SuccessionAsUsage"
@@ -316,6 +318,17 @@ func (m *Model) ExpressionResult(expr *symbols.Symbol) *symbols.Symbol {
 	return nil
 }
 
+// ConstructorNamedFeature is the feature of the instantiated type typ a constructor's
+// named argument names, which the argument's result feature redefines (KerML 8.3.4.8.3); nil when none.
+func (m *Model) ConstructorNamedFeature(typ *symbols.Symbol, name *ast.QualifiedName) *symbols.Symbol {
+	if m == nil || typ == nil || name == nil || len(name.Parts) == 0 {
+		return nil
+	}
+	// The last part, not the text's last segment: an unrestricted name may hold `::`.
+	formal, _ := m.LookupMember(typ, name.Parts[len(name.Parts)-1].Text)
+	return formal
+}
+
 // constructorArgumentFormal is the instantiated type's feature a constructor argument param stands for:
 // by name (`new T(x = 1)`, named true) or by position (KerML 8.3.4.8.3); nil when none resolves.
 func (m *Model) constructorArgumentFormal(param *symbols.Symbol) (formal *symbols.Symbol, named bool) {
@@ -339,11 +352,7 @@ func (m *Model) constructorArgumentFormal(param *symbols.Symbol) (formal *symbol
 	}
 	typ := m.referencedSymbol(expr, ctor.Type)
 	if name := operands[index].Name; name != nil {
-		if typ == nil {
-			return nil, true
-		}
-		formal, _ = m.LookupMember(typ, symbols.LastSegment(name.Text()))
-		return formal, true
+		return m.ConstructorNamedFeature(typ, name), true
 	}
 	if typ == nil {
 		return nil, false
@@ -473,6 +482,13 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		m.memberships[sym] = out
 		return out
 	}
+	if isLoopBody(sym) {
+		// A loop's body owns what it declares and the statements it writes, in source order.
+		out := m.withBodyMemberships(sym, nil, 0, make(map[*symbols.Symbol]bool))
+		out = mergeMemberships(out, statementMembershipsOf(sym, m.statementNodes(sym)))
+		m.memberships[sym] = out
+		return out
+	}
 	out := m.ownedExpressionMemberships(sym)
 	m.memberships[sym] = out
 	return out
@@ -525,6 +541,15 @@ func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbo
 		out = appendOwningMembership(out, sym, value)
 	} else if value := m.sendParameterValue(sym); value != nil {
 		out = appendOwningMembership(out, sym, value)
+	} else {
+		// A control action's parameter owns its value, then the feature an assignment's target nests.
+		if value := m.controlParameterValue(sym); value != nil && value.Expr.Slot != "target" {
+			// A chained target's base is owned by the chain the assignment writes whole.
+			out = appendOwningMembership(out, sym, value)
+		}
+		for _, feature := range m.accessFeatures(sym) {
+			out = appendOwningMembership(out, sym, feature)
+		}
 	}
 	return out
 }
@@ -1059,6 +1084,9 @@ func (m *Model) chainFeatureMemberships(chain *symbols.Symbol) []*symbols.Symbol
 
 // ChainingFeatures are the features a chain Feature chains, in order.
 func (m *Model) ChainingFeatures(chain *symbols.Symbol) []*symbols.Symbol {
+	if chain != nil && chain.Inclusion != nil {
+		return m.impliedChainingFeatures(chain)
+	}
 	links := []*symbols.Symbol{}
 	if chain == nil || (chain.Chain == nil && chain.Expr == nil) {
 		// Only a chain a relationship targets or an expression writes owns FeatureChainings.

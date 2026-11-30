@@ -24,6 +24,8 @@ type apiJSONCompletedProperty struct {
 	clause string
 	// defaultValue completes a non-derived attribute at its metamodel default when set.
 	defaultValue any
+	// declaring is the class declaring the property, where class narrows the metaclasses the entry applies to.
+	declaring string
 	// overStated marks a property the graph states with the mapping's own, narrower
 	// meaning: the element form writes the derived value and keeps the stated one as a mapping value.
 	overStated bool
@@ -53,7 +55,8 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "Element", name: "documentation", clause: "8.3.2.1.2 deriveElementDocumentation"},
 	{class: "Element", name: "textualRepresentation", clause: "8.3.2.1.2 deriveElementTextualRepresentation"},
 	{class: "Namespace", name: "ownedMembership", clause: "8.3.2.4.5 deriveNamespaceOwnedMembership"},
-	{class: "Namespace", name: "ownedMember", clause: "8.3.2.4.5 deriveNamespaceOwnedMember"},
+	// The graph's sysml:ownedMember leaves out a member the mapping states otherwise (a feature value, a condition).
+	{class: "Namespace", name: "ownedMember", clause: "8.3.2.4.5 deriveNamespaceOwnedMember", overStated: true},
 	{class: "Namespace", name: "ownedImport", clause: "8.3.2.4.5 deriveNamespaceOwnedImport"},
 	{class: "Namespace", name: "importedMembership", clause: "8.3.2.4.5 deriveNamespaceImportedMembership"},
 	{class: "AnnotatingElement", name: "annotatedElement", clause: "8.3.2.3.2 deriveAnnotatingElementAnnotatedElement"},
@@ -74,6 +77,8 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "Type", name: "feature", clause: "8.3.3.1.10 deriveTypeFeature"},
 	{class: "Type", name: "inheritedFeature", clause: "8.3.3.1.10 deriveTypeInheritedFeature"},
 	{class: "Type", name: "directedFeature", clause: "8.3.3.1.10 deriveTypeDirectedFeature"},
+	// The graph's sysml:input of a send action is its owned parameters alone.
+	{class: "SendActionUsage", declaring: "Type", name: "input", clause: "8.3.3.1.10 deriveTypeInput", overStated: true},
 	{class: "Type", name: "input", clause: "8.3.3.1.10 deriveTypeInput"},
 	{class: "Type", name: "output", clause: "8.3.3.1.10 deriveTypeOutput"},
 	{class: "Type", name: "endFeature", clause: "8.3.3.1.10 deriveTypeEndFeature"},
@@ -102,7 +107,12 @@ var apiJSONCompletedProperties = []apiJSONCompletedProperty{
 	{class: "Conjugation", name: "owningType", clause: "8.3.3.1.2 owningType"},
 	{class: "Disjoining", name: "owningType", clause: "8.3.3.1.4 owningType"},
 	{class: "Step", name: "behavior", clause: "8.3.4.6.3 deriveStepBehavior"},
+	// The graph's sysml:function of a constructor is the type it instantiates, which the mapping reads back.
+	{class: "ConstructorExpression", declaring: "Expression", name: "function", clause: "8.3.4.7.3 deriveExpressionFunction", overStated: true},
 	{class: "Expression", name: "function", clause: "8.3.4.7.3 deriveExpressionFunction"},
+	{class: "ConstructorExpression", declaring: "InstantiationExpression", name: "instantiatedType", clause: "8.3.4.8.7 deriveInstantiationExpressionInstantiatedType"},
+	// The graph's sysml:argument of a constructor follows the written order.
+	{class: "ConstructorExpression", declaring: "InstantiationExpression", name: "argument", clause: "8.3.4.8.3 deriveConstructorExpressionArgument", overStated: true},
 	{class: "Expression", name: "result", clause: "8.3.4.7.3 deriveExpressionResult"},
 	{class: "MultiplicityRange", name: "bound", clause: "8.3.4.11.2 deriveMultiplicityRangeBound"},
 	{class: "Usage", name: "owningDefinition", clause: "SysML 8.3.6.4 deriveUsageOwningDefinition"},
@@ -239,11 +249,11 @@ func apiJSONCompletedPropertiesOf(metaclass string) []apiJSONMetaclassCompletion
 	return cached.([]apiJSONMetaclassCompletion)
 }
 
-// completionElement is the semantic element the writer completes subject's derived
-// properties from; a library reference and an external-form graph are not completed.
+// completionElement is the semantic element subject's derived properties are completed from:
+// none for a library reference, or for an external-form graph outside the interchange form.
 func (w *apiJSONElementWriter) completionElement(subject rdf.Term, metaclass string) (metamodel.Element, bool) {
 	if metaclass == "" || w.evaluation == nil || w.evaluation.evaluator == nil || w.evaluation.structure == nil ||
-		LibraryReference(w.graph, subject) || apiJSONExternalForm(w.graph, w.scratch) {
+		LibraryReference(w.graph, subject) || (!w.options.Interchange && apiJSONExternalForm(w.graph, w.scratch)) {
 		return metamodel.Element{}, false
 	}
 	return w.evaluation.structure.element(subject)
@@ -255,6 +265,10 @@ func (w *apiJSONElementWriter) derivedOverStated(subject rdf.Term, metaclass, ke
 	for _, property := range apiJSONCompletedPropertiesOf(metaclass) {
 		if !property.overStated || property.name != key {
 			continue
+		}
+		// An external writer stated the derived value itself, so its statement stands.
+		if apiJSONExternalForm(w.graph, w.scratch) {
+			return nil, false
 		}
 		semanticElement, ok := w.completionElement(subject, metaclass)
 		if !ok {
@@ -304,11 +318,15 @@ func (w *apiJSONElementWriter) completeDerived(subject rdf.Term, metaclass strin
 // completedValue evaluates one completed property of subject and spells it in
 // the element form; a value the form does not spell is reported as omitted.
 func (w *apiJSONElementWriter) completedValue(subject rdf.Term, metaclass string, semanticElement metamodel.Element, property apiJSONMetaclassCompletion) (any, bool) {
-	value, supported := w.evaluation.evaluator.PropertyReadOnlyUncached(semanticElement, property.class, property.name)
+	class := property.class
+	if property.declaring != "" {
+		class = property.declaring
+	}
+	value, supported := w.evaluation.evaluator.PropertyReadOnlyUncached(semanticElement, class, property.name)
 	if !supported {
-		reason, explained := w.evaluation.evaluator.Explain(semanticElement, property.class, property.name)
+		reason, explained := w.evaluation.evaluator.Explain(semanticElement, class, property.name)
 		if !explained {
-			reason = metamodel.Reason{Category: metamodel.ReasonNoRule, Detail: property.class + "::" + property.name}
+			reason = metamodel.Reason{Category: metamodel.ReasonNoRule, Detail: class + "::" + property.name}
 		}
 		w.completionOmitted(subject, metaclass, property.name, reason)
 		return nil, false

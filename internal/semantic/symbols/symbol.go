@@ -246,6 +246,18 @@ func (k SymbolKind) Family() string {
 	return spacedWords(name)
 }
 
+// Phrase names the kind in words for a message: "part definition", "attribute usage", "package".
+func (k SymbolKind) Phrase() string {
+	family := k.Family()
+	switch {
+	case k.IsDefinition():
+		return family + " definition"
+	case k.IsFeature():
+		return family + " usage"
+	}
+	return family
+}
+
 // IsFeature reports whether k classifies a KerML Feature (KerML 1.0 §8.3.3): a
 // usage of any kind, a connector end or a multiplicity, never a type or a namespace.
 func (k SymbolKind) IsFeature() bool {
@@ -496,6 +508,10 @@ type Symbol struct {
 	// Chain is the chain target this symbol denotes as a feature, or nil for
 	// every ordinary symbol (see ChainingFeature).
 	Chain *ChainingFeature
+
+	// Inclusion is set on an element held for an implied relationship, or nil for
+	// every other symbol (see InclusionElement).
+	Inclusion *InclusionElement
 }
 
 // EmptyNames is the set of a symbol's identifiers that are the empty name.
@@ -566,4 +582,7 @@ type AnnotationValueFacts struct {
 	Feature string
 	Value   FilterValue
 	Values  []FilterValue
+	// Bound reports whether the annotation body writes this feature, as opposed
+	// to its value coming from the metadata type's default.
+	Bound bool
 }

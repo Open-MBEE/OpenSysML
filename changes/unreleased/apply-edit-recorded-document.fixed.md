@@ -1,0 +1,1 @@
+- `opensysml/applyModelEdit` no longer panics, taking `sysml-lsp` down with it, when another document of the workspace was read from the record cache instead of parsed: a second run of the server over a directory of two or more files answered any edit that way. The edit now parses such documents first, so a rename also rewrites the references they hold (#2748).

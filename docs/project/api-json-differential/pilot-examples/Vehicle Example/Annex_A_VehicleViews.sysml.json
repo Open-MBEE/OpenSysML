@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 69534,
-      "presentDifferent": 5057,
+      "presentEqual": 69546,
+      "presentDifferent": 5045,
       "oursMissing": 5368,
       "pilotMissing": 2387,
       "absentBoth": 75390,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 13
     },
     "unkeyedReferences": 5270,
-    "extensionProperties": 8189,
+    "extensionProperties": 8213,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -755,7 +755,7 @@
     "AttributeUsage.ownedFeatureMembership": [1,0,0,0,68,0,0],
     "AttributeUsage.ownedImport": [0,0,0,0,69,0,0],
     "AttributeUsage.ownedIntersecting": [0,0,0,0,69,0,0],
-    "AttributeUsage.ownedMember": [57,9,0,0,3,0,0],
+    "AttributeUsage.ownedMember": [66,0,0,0,3,0,0],
     "AttributeUsage.ownedMembership": [66,0,0,0,3,0,0],
     "AttributeUsage.ownedRedefinition": [15,0,0,0,54,0,0],
     "AttributeUsage.ownedRelationship": [69,0,0,0,0,0,0],
@@ -4215,7 +4215,7 @@
     "PartUsage.ownedFeatureMembership": [36,0,0,0,54,0,0],
     "PartUsage.ownedImport": [0,0,0,0,90,0,0],
     "PartUsage.ownedIntersecting": [0,0,0,0,90,0,0],
-    "PartUsage.ownedMember": [83,1,0,0,3,3,0],
+    "PartUsage.ownedMember": [84,0,0,0,3,3,0],
     "PartUsage.ownedMembership": [87,0,0,0,3,0,0],
     "PartUsage.ownedRedefinition": [1,0,0,0,89,0,0],
     "PartUsage.ownedRelationship": [90,0,0,0,0,0,0],
@@ -4706,7 +4706,7 @@
     "ReferenceUsage.ownedFeatureMembership": [0,0,0,0,64,0,0],
     "ReferenceUsage.ownedImport": [0,0,0,0,64,0,0],
     "ReferenceUsage.ownedIntersecting": [0,0,0,0,64,0,0],
-    "ReferenceUsage.ownedMember": [33,1,0,0,30,0,0],
+    "ReferenceUsage.ownedMember": [34,0,0,0,30,0,0],
     "ReferenceUsage.ownedMembership": [34,0,0,0,30,0,0],
     "ReferenceUsage.ownedRedefinition": [29,0,0,0,35,0,0],
     "ReferenceUsage.ownedRelationship": [62,0,0,0,2,0,0],
@@ -5564,7 +5564,7 @@
     "StateUsage.ownedFeatureMembership": [0,3,0,0,5,0,0],
     "StateUsage.ownedImport": [0,0,0,0,8,0,0],
     "StateUsage.ownedIntersecting": [0,0,0,0,8,0,0],
-    "StateUsage.ownedMember": [0,3,0,0,5,0,0],
+    "StateUsage.ownedMember": [1,2,0,0,5,0,0],
     "StateUsage.ownedMembership": [3,0,0,0,5,0,0],
     "StateUsage.ownedRedefinition": [0,0,0,0,8,0,0],
     "StateUsage.ownedRelationship": [3,0,0,0,5,0,0],

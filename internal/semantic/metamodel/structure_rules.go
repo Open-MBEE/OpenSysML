@@ -87,17 +87,23 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			}
 		}
 	}
-	if class == "Type" && oneOf(name, "feature", "input") && element.Symbol != nil &&
-		e.resolver != nil && e.resolver.Index() != nil {
-		if _, library := identity.LibraryCatalog(e.resolver.Index()).ElementForSymbol(element.Symbol); library {
-			if e.model == nil || !e.completeMembers(element.Symbol) {
-				return Value{}, true, false
+	if class == "Type" && oneOf(name, "feature", "input") && e.resolver != nil && e.resolver.Index() != nil {
+		symbol := element.Symbol
+		if symbol == nil && name == "feature" {
+			// A structure names a library type by identity; its features are the catalogued symbol's.
+			symbol = e.structureElementSymbol(element)
+		}
+		if symbol != nil {
+			if _, library := identity.LibraryCatalog(e.resolver.Index()).ElementForSymbol(symbol); library {
+				if e.model == nil || !e.completeMembers(symbol) {
+					return Value{}, true, false
+				}
+				features, ok := e.model.ReflectiveElements(symbol, "feature")
+				if !ok {
+					return Value{}, true, false
+				}
+				return symbolSequence(features), true, true
 			}
-			features, ok := e.model.ReflectiveElements(element.Symbol, "feature")
-			if !ok {
-				return Value{}, true, false
-			}
-			return symbolSequence(features), true, true
 		}
 	}
 	if _, ok := structure.Metaclass(element); !ok {
@@ -469,13 +475,41 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "receiverArgument":
 			return e.structureActionArgument(element, "receiverArgument", 3)
 		}
+	case "ForLoopActionUsage":
+		if name == "loopVariable" {
+			return e.structureLoopVariable(element)
+		}
+	case "EventOccurrenceUsage":
+		if name == "eventOccurrence" {
+			return e.structureReferencedTarget(element, class, name, "OccurrenceUsage")
+		}
 	case "PerformActionUsage":
 		if name == "performedAction" {
-			return e.structurePerformedAction(element)
+			return e.structureReferencedTarget(element, class, name, "ActionUsage")
 		}
 	case "ExhibitStateUsage":
 		if name == "exhibitedState" {
-			return e.structurePerformedAction(element)
+			return e.structureReferencedTarget(element, class, name, "StateUsage")
+		}
+	case "AssertConstraintUsage":
+		if name == "assertedConstraint" {
+			return e.structureReferencedTarget(element, class, name, "ConstraintUsage")
+		}
+	case "Package":
+		if name == "filterCondition" {
+			return e.structureFilterConditions(element)
+		}
+	case "BooleanExpression":
+		if name == "predicate" {
+			return e.structurePredicate(element)
+		}
+	case "MetadataFeature":
+		if name == "metaclass" {
+			return e.structureMetaclass(element)
+		}
+	case "CalculationDefinition":
+		if name == "calculation" {
+			return e.structureFilteredEffectiveFeatures(element, "CalculationUsage")
 		}
 	case "Definition":
 		switch name {
@@ -640,25 +674,6 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 				}
 				return elementValue(ElementOf(function)), true, true
 			}
-			if constructor, known := e.isMetaclass(element, "ConstructorExpression"); !known {
-				e.recordUnsupportedReason(
-					element, "Expression", name,
-					Reason{
-						Category: ReasonUnrepresentedElement,
-						Detail:   "Expression::function expression metaclass is unavailable",
-					},
-				)
-				return Value{}, true, false
-			} else if constructor {
-				e.recordUnsupportedReason(
-					element, "Expression", name,
-					Reason{
-						Category: ReasonNotApplicable,
-						Detail:   "Expression::function is not defined for a ConstructorExpression",
-					},
-				)
-				return Value{}, true, false
-			}
 			function, handled, ok := e.structureTypedFeatureTypes(element, "Function", true)
 			if !handled || !ok || function.Kind != NullValue {
 				return function, handled, ok
@@ -698,7 +713,7 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "result":
 			return e.structureResultFeatures(element, "Expression", "result")
 		case "isModelLevelEvaluable":
-			return e.structureAttribute(element, name)
+			return e.structureExpressionModelLevelEvaluable(element)
 		}
 	case "InstantiationExpression":
 		switch name {
@@ -725,7 +740,7 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "result":
 			return e.structureResultFeatures(element, "Function", "result")
 		case "isModelLevelEvaluable":
-			return e.structureAttribute(element, name)
+			return e.structureFunctionModelLevelEvaluable(element)
 		}
 	case "Connector":
 		switch name {
@@ -4087,38 +4102,6 @@ func (e *Evaluator) structureDirectedFeatures(element Element, property string) 
 		e.recordUnsupportedReason(element, "Type", property, reason)
 		return Value{}, true, false
 	}
-	if property == "input" {
-		send, known := e.isMetaclass(element, "SendActionUsage")
-		if known && send {
-			members, handled, ok := e.structureOwnedMembers(element)
-			if !handled || !ok {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedEndpoint,
-					Detail:   "SendActionUsage::input owned arguments are unavailable",
-				})
-			}
-			var inputs []Value
-			for _, member := range members.Values {
-				if member.Kind != ElementValue {
-					return unsupported(Reason{
-						Category: ReasonUnrepresentedEndpoint,
-						Detail:   "SendActionUsage::input owned argument is not an element",
-					})
-				}
-				expression, known := e.isMetaclass(member.Element, "Expression")
-				if !known {
-					return unsupported(Reason{
-						Category: ReasonUnrepresentedEndpoint,
-						Detail:   "SendActionUsage::input owned argument has no represented metaclass",
-					})
-				}
-				if expression {
-					inputs = append(inputs, member)
-				}
-			}
-			return sequence(inputs...), true, true
-		}
-	}
 	ownedFeatures, ownedHandled, ownedOK := e.structureOwnedFeatures(element)
 	if !ownedHandled || !ownedOK {
 		return unsupported(Reason{
@@ -7281,6 +7264,27 @@ func (e *Evaluator) structureFirstParameter(element Element) (Value, bool, bool)
 	return parameters.Values[0], true, true
 }
 
+// structureLoopVariable derives ForLoopActionUsage::loopVariable: the first owned feature
+// when it is a ReferenceUsage, else null (SysML 8.3.17.9 deriveForLoopActionUsageLoopVariable).
+func (e *Evaluator) structureLoopVariable(element Element) (Value, bool, bool) {
+	features, handled, ok := e.structureOwnedFeatures(element)
+	if !handled || !ok {
+		return Value{}, true, false
+	}
+	if len(features.Values) == 0 || features.Values[0].Kind != ElementValue {
+		return nullValue(), true, true
+	}
+	first := features.Values[0]
+	matches, known := e.isMetaclass(first.Element, "ReferenceUsage")
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return first, true, true
+}
+
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
 	target, handled, ok := e.structureReferencedFeature(element)
 	if !handled || !ok {
@@ -8506,6 +8510,11 @@ func (e *Evaluator) structureInvocationArguments(element Element) (Value, bool, 
 		}
 	}
 	if len(actualFeatures) > len(formalInputs) {
+		// The structure states an n-ary operator (a sequence `a, b, c`) as one expression over
+		// the binary library function, so its arguments are its input values in order.
+		if _, stated := e.statedOperator(element); stated && !constructor {
+			return e.structureInputValues(element)
+		}
 		return Value{}, true, false
 	}
 
@@ -8563,7 +8572,7 @@ func (e *Evaluator) structureInvocationArguments(element Element) (Value, bool, 
 				if input.Kind != ElementValue {
 					return Value{}, true, false
 				}
-				if sameStructureElement(explicit[index][0], input.Element, e.options.Structure) {
+				if e.sameDeclaredElement(explicit[index][0], input.Element) {
 					formalIndex = candidate
 					break
 				}
@@ -9020,6 +9029,16 @@ func sameStructureElement(left, right Element, structure Structure) bool {
 		}
 	}
 	return left.Key() == right.Key()
+}
+
+// sameDeclaredElement also matches a library element the structure names by identity
+// against the catalogued symbol declaring it.
+func (e *Evaluator) sameDeclaredElement(left, right Element) bool {
+	if sameStructureElement(left, right, e.options.Structure) {
+		return true
+	}
+	leftSymbol := e.structureElementSymbol(left)
+	return leftSymbol != nil && leftSymbol == e.structureElementSymbol(right)
 }
 
 func slicesClone(values []Value) []Value {
