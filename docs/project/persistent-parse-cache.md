@@ -87,13 +87,7 @@ one of them still rechecks the documents whose verdicts read it.
   return a content-derived model hash and accept `base_model_hash`; making those calls the
   warm/restore surface keeps every client and capability list unchanged. A dedicated "warm this
   hash" RPC was rejected as wire surface with no extra expressive power: the service decides from
-  the bytes it already has. A separate surface adds `ParseSourcesRequest.keep` for a different
-  purpose: a transient parse neither promotes nor inserts into the in-memory parsed-model LRU.
-  It still reads a kept entry for the same bytes, so an undo back to a cached state compares
-  against that answer's own analysis stamps. That field does not control restore. With a record
-  cache configured, a `keep=false` parse can still restore trees from disk and write parse and
-  analysis records, because record I/O is independent of the in-memory LRU and leaves its
-  eviction contract intact. A restore still runs validation passes over the restored trees, not
+  the bytes it already has. A restore still runs validation passes over the restored trees, not
   parses, to prime incremental `affected`, but only when every document parsed clean: a set with
   a syntax error publishes no semantic diagnostics, so it carries no stamps for a later edit.
 - **Parse records in their own directory.** Analysis-record readers list the cache root for
