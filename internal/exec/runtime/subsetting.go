@@ -1244,13 +1244,14 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 	return kept, pooled, nil
 }
 
-// drawsDefaultOf reports a required feature of holder, neither written nor bound and making no object of its
-// own, below one holding a `default` of many values and no feature stating its own: it holds one the default states.
+// drawsDefaultOf reports a required feature of holder, neither written nor bound, making no object of its own and
+// given none from below, under a `default` of many values and no feature stating its own: it holds one the default states.
 func (ctx *Context) drawsDefaultOf(holder *Instance, fv *FeatureValue, composite *symbols.Symbol, subsetted *FeatureValue) bool {
 	feat, above := fv.Feature, subsetted.Feature
 	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && above.statesValue() && !above.Scalar() &&
 		!feat.statesValue() && !fv.Written && !fv.BindingDerived && !ctx.boundByOwners(holder, feat.Name) &&
-		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite) && !ctx.subsetsStated(holder, fv)
+		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite) && !ctx.subsetsStated(holder, fv) &&
+		!ctx.populatedBelow(holder, feat.Name)
 }
 
 // delistDrawnDefaults delists from fv, about to be read first, the features whose `default` it draws from:
