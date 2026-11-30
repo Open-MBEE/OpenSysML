@@ -1354,7 +1354,8 @@ func (inst *Instance) holdDefaultBeside(ctx *Context, fv *FeatureValue, name str
 	}
 	held := elementsOf(stated)
 	for _, value := range contributed {
-		if !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) }) {
+		// An object is held once; a data value again only where the feature is nonunique.
+		if !fv.Feature.Unique && value.Kind != ValInstance || !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) }) {
 			held = append(held, value)
 		}
 	}

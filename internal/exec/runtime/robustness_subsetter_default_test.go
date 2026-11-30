@@ -112,3 +112,24 @@ func TestRuntimeRobustnessRequiredSubsetterDrawsCollectionDefault(t *testing.T) 
 		}
 	}
 }
+
+// A `default` of many values holds beside it every value a subsetter contributes: a repeated data
+// value again where the feature is nonunique, once where it is not.
+func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
+	const integer = "ScalarValues::Integer"
+	cases := []struct{ name, body, w, v string }{
+		{"nonunique repeats", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " [2] nonunique :> w = (2, 2);", "[1, 2, 2]", "[2, 2]"},
+		{"nonunique repeats the default", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " :> w = 1;", "[1, 1]", "[1]"},
+		{"unique holds the default once", "attribute w : " + integer + " [*] default 1; attribute v : " + integer + " :> w = 1;", "[1]", "[1]"},
+	}
+	for _, tc := range cases {
+		for _, order := range readOrders([]string{"w", "v"}) {
+			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+				held := readsOfBox(t, tc.body, order, nil)
+				if held["w"] != tc.w || held["v"] != tc.v {
+					t.Errorf("w = %s, v = %s, want %s and %s", held["w"], held["v"], tc.w, tc.v)
+				}
+			})
+		}
+	}
+}
