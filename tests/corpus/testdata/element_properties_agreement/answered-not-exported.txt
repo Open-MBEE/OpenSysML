@@ -91,7 +91,7 @@ AttributeUsage::ownedConjugator	1	symbol-45
 AttributeUsage::owningDefinition	1	symbol-45
 AttributeUsage::owningFeatureMembership	2	symbol-45
 AttributeUsage::owningType	2	symbol-45
-AttributeUsage::type	457	symbol-19
+AttributeUsage::type	456	symbol-19
 AttributeUsage::unioningType	1	symbol-45
 Behavior::parameter	12	symbol-27
 Behavior::step	9	symbol-24
@@ -340,7 +340,7 @@ Feature::type	6662	symbol-19
 FeatureChainExpression::instantiatedType	504	symbol-29
 FeatureChainExpression::isModelLevelEvaluable	282	symbol-45
 FeatureChainExpression::operand	504	symbol-30
-FeatureChaining::relatedElement	299	symbol-10
+FeatureChaining::relatedElement	305	symbol-10
 FeatureInverting::documentation	1	symbol-50
 FeatureInverting::ownedAnnotation	1	symbol-05
 FeatureInverting::ownedElement	1	symbol-50

@@ -242,6 +242,11 @@ func chainTextIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[string]
 	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named {
 		return "", false, nil
 	}
+	return chainLinksText(graph, meta, index, unresolved, subject)
+}
+
+// chainLinksText writes the chain `a.b.c` the FeatureChainings subject owns spell.
+func chainLinksText(graph *rdf.Graph, meta func(rdf.Term) string, index map[string][]rdf.Term, unresolved map[string]string, subject rdf.Term) (string, bool, error) {
 	features, err := chainLinksOf(graph, meta, index, subject)
 	if err != nil {
 		return "", false, err
@@ -320,6 +325,9 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 		return nil, nil, err
 	}
 	if err := n.deriveReferents(); err != nil {
+		return nil, nil, err
+	}
+	if err := n.deriveChainsClauses(); err != nil {
 		return nil, nil, err
 	}
 	n.deriveMultiplicities()
@@ -614,6 +622,32 @@ func (n *normalizer) deriveChainingFeatures() error {
 		}
 		for _, link := range links {
 			graph.Add(subject, rdf.SysMLTerm(pChainingFeature), link)
+		}
+	}
+	return nil
+}
+
+// deriveChainsClauses states the `chains a.b` clause of a declared feature from the
+// FeatureChainings it owns, which are all the element form states the clause by.
+func (n *normalizer) deriveChainsClauses() error {
+	graph := n.graph
+	unresolvedID, _ := unresolvedNames(graph, n.meta)
+	for _, subject := range graph.Subjects() {
+		if n.memberOwner[subject.Value] == (rdf.Term{}) || n.nodeMember[subject.Value] ||
+			graph.HasProperty(subject, rdf.SysML+relationshipProperty[ast.RelChains]) {
+			continue
+		}
+		if isChain, err := n.chainFeature(subject); err != nil {
+			return err
+		} else if isChain {
+			continue
+		}
+		text, ok, err := chainLinksText(graph, n.meta, n.chainIndex, unresolvedID, subject)
+		if err != nil {
+			return err
+		}
+		if ok {
+			graph.Add(subject, rdf.SysMLTerm(relationshipProperty[ast.RelChains]), rdf.TypedLiteral(text, rdf.OpenSysML+dtExpression))
 		}
 	}
 	return nil

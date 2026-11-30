@@ -2017,7 +2017,11 @@ and both together — where the ordered links disagree, the graph is refused
 rather than read one way. A graph holds each triple once, so a repeated link
 (`n.next.next`) appears once in the derived `sysml:chainingFeature` list, in
 first-occurrence order; the ordered `FeatureChaining` elements carry the full
-chain and are the list the reader takes. A chain reached in an expression
+chain and are the list the reader takes. A declared feature's own `chains a.b`
+clause makes that feature the chain: beside its `sysml:chains` it owns one
+`FeatureChaining` element per link (`<feature>_pfc0`, …), and where the element
+form states the clause by those alone (`-interchange`) the clause is read from
+them. A chain reached in an expression
 (`attribute x = a.b.c;`) is the nested `sysml:FeatureChainExpression` tree, and
 the chain a `a.b()` invocation reaches is a chain feature an `sysml:OwningMembership`
 owns (KerML `OwnedFeatureChainMember`), the same element an end's carries.

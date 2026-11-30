@@ -612,6 +612,21 @@ func (e *encoder) hasFeatureChaining(subject rdf.Term) bool {
 // featureChainings relates a chain feature to its ordered links: one
 // FeatureChaining per link, beside the derived chainingFeature list.
 func (e *encoder) featureChainings(chain rdf.Term, links []rdf.Term) {
+	e.chainings(chain, links, func(position string) rdf.Term {
+		return e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position)
+	})
+}
+
+// declaredChainings is featureChainings for a declared feature's `chains` clauses, whose
+// FeatureChainings are elements it owns as it owns its other relationships.
+func (e *encoder) declaredChainings(feature rdf.Term, links []rdf.Term) {
+	e.chainings(feature, links, func(position string) rdf.Term {
+		suffix := rdf.ExpressionNodeID("", position)
+		return e.ids.minted(rdf.RelationshipIRI(feature, suffix), feature, suffix)
+	})
+}
+
+func (e *encoder) chainings(chain rdf.Term, links []rdf.Term, mint func(position string) rdf.Term) {
 	spec := normativeRelationship{
 		metaclass:  mFeatureChaining,
 		sourceEnds: []string{"featureChained", pSource, pOwningRelatedElement},
@@ -619,9 +634,7 @@ func (e *encoder) featureChainings(chain rdf.Term, links []rdf.Term) {
 		ownedProps: []string{"ownedFeatureChaining", pOwnedRelationship},
 	}
 	for i, link := range links {
-		position := fmt.Sprintf("fc%d", i)
-		e.emitRelationshipAt(chain, link, spec,
-			e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position))
+		e.emitRelationshipAt(chain, link, spec, mint(fmt.Sprintf("fc%d", i)))
 		e.graph.Add(chain, e.sysml(pChainingFeature), link)
 	}
 }

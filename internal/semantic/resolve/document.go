@@ -608,8 +608,13 @@ func (r *Resolver) resolveMultiplicity(scope *symbols.Scope, mult *ast.Multiplic
 // name. Redefinitions resolve in the inherited scope, and reference subsettings
 // resolve outside decl's own name binding (see refFilter).
 func (r *Resolver) resolveRelationships(scope *symbols.Scope, decl ast.Node, rels []*ast.Relationship) {
+	var chain chainingClauses
 	for _, rel := range rels {
 		if rel != nil && rel.Target != nil {
+			if rel.Kind == ast.RelChains {
+				r.resolveChainsClause(scope, rel, &chain)
+				continue
+			}
 			// Unwrap FeatureReference if needed (relationship targets parsed as expressions)
 			target := rel.Target
 			if fr, ok := target.(*ast.FeatureReference); ok {
@@ -686,12 +691,60 @@ func (r *Resolver) resolveHeaderRelationships(parent, header *symbols.Scope, dec
 		r.resolveRelationships(parent, decl, rels)
 		return
 	}
+	var chain chainingClauses
 	for _, rel := range rels {
 		if rel == nil || rel.Target == nil {
 			continue
 		}
+		if rel.Kind == ast.RelChains {
+			r.resolveChainsClause(r.relationshipScope(parent, header, rel), rel, &chain)
+			continue
+		}
 		r.resolveRelationships(r.relationshipScope(parent, header, rel), decl, []*ast.Relationship{rel})
 	}
+}
+
+// chainingClauses is the state of a head's `chains` clauses as they resolve in order:
+// whether one came before, and the feature it chains last (nil when unresolved).
+type chainingClauses struct {
+	open bool
+	last *symbols.Symbol
+}
+
+// resolveChainsClause resolves one `chains` clause: the first in scope, a later one in the
+// feature the clause before it chains last (KerML 8.2.3.5.2), which unresolved leaves it unread.
+func (r *Resolver) resolveChainsClause(scope *symbols.Scope, rel *ast.Relationship, chain *chainingClauses) {
+	target := rel.Target
+	if fr, ok := target.(*ast.FeatureReference); ok {
+		target = fr.Name
+	}
+	first := !chain.open
+	chain.open = true
+	switch {
+	case !first && chain.last == nil:
+	case !first:
+		chain.last = r.resolveChaining(scope, chain.last, target)
+	default:
+		switch t := target.(type) {
+		case *ast.QualifiedName:
+			chain.last, _ = r.ResolveQualified(scope, t)
+		case *ast.FeatureChainExpr:
+			chain.last = r.resolveFeatureChain(scope, t)
+		}
+	}
+}
+
+// resolveChaining reads target's names from previous on, reporting the one that names no member.
+func (r *Resolver) resolveChaining(scope *symbols.Scope, previous *symbols.Symbol, target ast.Node) *symbols.Symbol {
+	switch t := target.(type) {
+	case *ast.FeatureReference:
+		return r.resolveChaining(scope, previous, t.Name)
+	case *ast.QualifiedName:
+		return r.resolveMemberChain(scope, r.chainedFrom(scope, previous), t, t)
+	case *ast.FeatureChainExpr:
+		return r.chainFrom(scope, t, r.resolveChaining(scope, previous, t.Operand)).sym
+	}
+	return nil
 }
 
 // relationshipScope is the scope a head relationship's target resolves in: the

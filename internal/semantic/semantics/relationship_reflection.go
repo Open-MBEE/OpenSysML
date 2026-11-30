@@ -200,10 +200,48 @@ func (m *Model) chainPath(owner *symbols.Symbol, kind ast.RelationshipKind, node
 	return resolved
 }
 
+// declaredChain is the chain a feature's `chains a.b` clauses state (KerML 8.3.3.3.6): the number of
+// features they are written as, and those features in order up to the first unresolved.
+func (m *Model) declaredChain(sym *symbols.Symbol) (written int, resolved []*symbols.Symbol) {
+	if sym == nil || sym.Implicit != nil || sym.Recorded() || m.resolver == nil {
+		return 0, nil
+	}
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelChains || rel.Target == nil {
+			continue
+		}
+		resolve := m.chainTargetResolver(sym, ast.RelChains)
+		if written > 0 {
+			// A later clause opens in the feature the one before it chains last (KerML 8.2.3.5.2).
+			var previous *symbols.Symbol
+			if len(resolved) == written {
+				previous = resolved[written-1]
+			}
+			resolve = func(prefix ast.Node) (*symbols.Symbol, bool) {
+				return m.resolver.ResolveChainingTarget(sym.OwnerScope, previous, prefix)
+			}
+		}
+		length, links := 1, []*symbols.Symbol(nil)
+		if node := chainNode(rel.Target); node != nil {
+			length, links = len(chainPrefixes(node)), chainPrefix(node, resolve)
+		} else if target, ok := resolve(rel.Target); ok && target != nil {
+			links = []*symbols.Symbol{target}
+		}
+		if len(resolved) == written {
+			resolved = append(resolved, links...)
+		}
+		written += length
+	}
+	return written, resolved
+}
+
 // chainingFeaturesOf is Feature::chainingFeature of the feature a relationship's chain target (`s.y`)
 // denotes: the chain's features in order up to the first unresolved (KerML 8.3.3.3.4); empty otherwise.
 func (m *Model) chainingFeaturesOf(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym.Chain == nil {
+		if _, declared := m.declaredChain(sym); declared != nil {
+			return declared
+		}
 		// A chain held for an implied relationship chains what its derivation recorded.
 		return m.impliedChainingFeatures(sym)
 	}

@@ -44,7 +44,7 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 	if owner.Recorded() {
 		return recordedImplicitRelationships(owner)
 	}
-	ordinal := 0
+	ordinal, chained := 0, false
 	rels := RelationshipsOf(owner)
 	for i, rel := range rels {
 		if rel == nil {
@@ -52,6 +52,18 @@ func (m *Model) implicitRelationshipsOf(owner *symbols.Symbol) []*symbols.Symbol
 		}
 		if implicitRelationshipKind(rel.Kind) && !IncludeUseCaseEcho(rels, i) {
 			out = append(out, implicitRelationshipSymbol(owner, ordinal, rel.Kind, rel.Conjugated, rel))
+		}
+		if rel.Kind == ast.RelChains && !chained {
+			// The `chains a.b` clauses are one FeatureChaining per feature they are written as (KerML 8.3.3.3.3).
+			chained = true
+			written, resolved := m.declaredChain(owner)
+			for link := 0; link < written; link++ {
+				var target *symbols.Symbol
+				if link < len(resolved) {
+					target = resolved[link]
+				}
+				out = append(out, featureChainingSymbol(owner, link, target))
+			}
 		}
 		ordinal++
 	}
@@ -884,18 +896,23 @@ func (m *Model) chainTargetChainings(chain *symbols.Symbol) []*symbols.Symbol {
 		if i < len(resolved) {
 			target = resolved[i]
 		}
-		out = append(out, &symbols.Symbol{
-			Kind:       symbols.SymbolRelationship,
-			DocName:    chain.DocName,
-			DeclSpan:   chain.DeclSpan,
-			Visibility: chain.Visibility,
-			Implicit: &symbols.ImplicitRelationship{
-				Owner: chain, Ordinal: len(out), Form: symbols.ImplicitFeatureChaining,
-				Member: target, Slot: fmt.Sprintf("fc%d", len(out)),
-			},
-		})
+		out = append(out, featureChainingSymbol(chain, i, target))
 	}
 	return out
+}
+
+// featureChainingSymbol reflects the i-th FeatureChaining of chain, to target (nil when unresolved).
+func featureChainingSymbol(chain *symbols.Symbol, i int, target *symbols.Symbol) *symbols.Symbol {
+	return &symbols.Symbol{
+		Kind:       symbols.SymbolRelationship,
+		DocName:    chain.DocName,
+		DeclSpan:   chain.DeclSpan,
+		Visibility: chain.Visibility,
+		Implicit: &symbols.ImplicitRelationship{
+			Owner: chain, Ordinal: i, Form: symbols.ImplicitFeatureChaining,
+			Member: target, Slot: fmt.Sprintf("fc%d", i),
+		},
+	}
 }
 
 // writtenChainLength is the number of segments a chain Feature's chain is written as.

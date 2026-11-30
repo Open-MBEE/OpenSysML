@@ -18,6 +18,30 @@ func (r *Resolver) ResolveTarget(scope *symbols.Scope, target ast.Node) (*symbol
 	return r.resolveTarget(scope, target, nil)
 }
 
+// ResolveChainingTarget is ResolveTarget for a `chains` clause after the first, whose names
+// open in previous, the feature the clause before it chains last (KerML 8.2.3.5.2).
+func (r *Resolver) ResolveChainingTarget(scope *symbols.Scope, previous *symbols.Symbol, target ast.Node) (*symbols.Symbol, bool) {
+	if previous == nil {
+		return nil, false
+	}
+	switch t := target.(type) {
+	case *ast.FeatureReference:
+		return r.ResolveChainingTarget(scope, previous, t.Name)
+	case *ast.QualifiedName:
+		if t == nil {
+			return nil, false
+		}
+		return r.memberChain(scope, r.chainedFrom(scope, previous), t, t)
+	case *ast.FeatureChainExpr:
+		owner, ok := r.ResolveChainingTarget(scope, previous, t.Operand)
+		if !ok || t.Member == nil {
+			return nil, false
+		}
+		return r.memberChain(scope, r.chainedFrom(scope, owner), t.Member, t)
+	}
+	return nil, false
+}
+
 func (r *Resolver) resolveVia(scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
 	if qn == nil {
 		return nil, false
@@ -407,6 +431,9 @@ type Reference struct {
 	// Head is set when QN is written in a head relationship of a declaration
 	// with a scope of its own, where the target may resolve ahead of Scope.
 	Head *HeadRelationship
+	// Chained holds the targets of the `chains` clauses written before the one QN is in,
+	// in whose last feature QN's clause opens (KerML 8.2.3.5.2).
+	Chained []ast.Node
 }
 
 // HeadRelationship places a reference in a declaration's head relationship: its
@@ -484,6 +511,9 @@ func (r *Resolver) ResolveReference(ref Reference) (*symbols.Symbol, bool) {
 		r.InCondition(func() { sym, ok = r.ResolveReference(ref) })
 		return sym, ok
 	}
+	if len(ref.Chained) > 0 {
+		return r.resolveChainedReference(ref)
+	}
 	if ref.Via {
 		return r.resolveVia(ref.Scope, ref.QN)
 	}
@@ -545,6 +575,27 @@ func (r *Resolver) resolveChainSegment(ref Reference, hide *refFilter) (*symbols
 		}
 	}
 	return r.memberChain(ref.Scope, owner, ref.QN, ref.Chain)
+}
+
+// resolveChainedReference resolves ref as a name of a `chains` clause after the first, as
+// resolveChainsClause reads it.
+func (r *Resolver) resolveChainedReference(ref Reference) (*symbols.Symbol, bool) {
+	previous, ok := r.ResolveTarget(ref.Scope, ref.Chained[0])
+	for _, clause := range ref.Chained[1:] {
+		if !ok {
+			return nil, false
+		}
+		previous, ok = r.ResolveChainingTarget(ref.Scope, previous, clause)
+	}
+	var chain ast.Node = ref.QN
+	if ok && ref.Chain != nil {
+		chain = ref.Chain
+		previous, ok = r.ResolveChainingTarget(ref.Scope, previous, ref.Chain.Operand)
+	}
+	if !ok {
+		return nil, false
+	}
+	return r.memberChain(ref.Scope, r.chainedFrom(ref.Scope, previous), ref.QN, chain)
 }
 
 // resolveConstructedName resolves ref as a member of the constructed owner it

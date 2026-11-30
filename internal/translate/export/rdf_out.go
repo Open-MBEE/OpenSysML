@@ -3264,10 +3264,14 @@ func (e *encoder) wroteKindKeyword(n *ast.Usage) bool {
 // materializeRelationships emits, as ownedRelationship is ordered.
 func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Relationship) {
 	chains := chainTargets(rels)
+	var declared []rdf.Term
 	for _, kind := range relationshipOrder {
 		for _, rel := range rels {
 			if rel == nil || rel.Target == nil || rel.Kind != kind {
 				continue
+			}
+			if kind == ast.RelChains {
+				declared = append(declared, e.chainLinks(rel.Target)...)
 			}
 			// A name is a reference; a feature chain is the chain Feature the
 			// materialized relationship owns, other expressions written text.
@@ -3284,6 +3288,11 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 				continue
 			}
 			e.headRelationship(subject, kind, rdf.TypedLiteral(e.text(rel.Target), rdf.OpenSysML+dtExpression), rel)
+		}
+		if kind == ast.RelChains {
+			// A `chains a.b` clause makes the feature itself the chain (KerML 8.3.3.3.6), so
+			// it owns the FeatureChainings the element form states the clause by.
+			e.declaredChainings(subject, declared)
 		}
 	}
 }
@@ -3369,6 +3378,16 @@ func chainTargets(rels []*ast.Relationship) map[*ast.Relationship]int {
 // headChain mints the chain Feature a head relationship's chain target stands
 // for (`:>> a.b`), which the materialized relationship owns.
 func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
+	slot := fmt.Sprintf("chain%d", k)
+	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+	e.typed(chain, mFeature)
+	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
+	e.featureChainings(chain, e.chainLinks(target))
+	return chain
+}
+
+// chainLinks are the features a chain target (`a.b`) names, in order.
+func (e *encoder) chainLinks(target ast.Node) []rdf.Term {
 	var links []rdf.Term
 	switch target := target.(type) {
 	case *ast.QualifiedName:
@@ -3378,12 +3397,7 @@ func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
 			links = append(links, e.reference(segment))
 		}
 	}
-	slot := fmt.Sprintf("chain%d", k)
-	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
-	e.typed(chain, mFeature)
-	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
-	e.featureChainings(chain, links)
-	return chain
+	return links
 }
 
 // relationshipEnd writes one end of a keyword-first relationship, as a link

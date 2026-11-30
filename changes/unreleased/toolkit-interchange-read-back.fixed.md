@@ -8,3 +8,6 @@
   toolkit export's `perform action charge : Charge;` is read with the type spelled as it resolves,
   not always qualified. The reference reported when a written reference does not read back is the
   same on every run.
+- A KerML feature's `chains a.b` clause is no longer dropped when the model is read back from
+  `sysml -convert api-json -interchange`: the feature now owns one `FeatureChaining` element per
+  link in every RDF form, and the clause is read from them where nothing else states it.
