@@ -24,6 +24,9 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 	if err := s.requireCapability(CapabilityMigrate); err != nil {
 		return nil, err
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	from, err := migrateFrom(req)
 	if err != nil {
 		return nil, err
@@ -47,7 +50,11 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 		Experimental:       true,
 		ExperimentalNotice: convert.Notice(from, to),
 	}
+	opts.Context = ctx
 	migrated, err := convert.Migrate(name, data, to, opts)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		resp.Error = err.Error()
 		return resp, nil
@@ -66,6 +73,9 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 	}
 	for _, path := range slices.Sorted(maps.Keys(migrated.Files)) {
 		resp.Files = append(resp.Files, &pb.MigrationFile{Path: path, Content: migrated.Files[path]})
+	}
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
 	}
 	return resp, nil
 }
