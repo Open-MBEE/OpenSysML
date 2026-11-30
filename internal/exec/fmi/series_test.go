@@ -310,7 +310,7 @@ func TestSeriesIsNeverACollapsedStopTimeValue(t *testing.T) {
 }
 
 // TestSeriesRejectsAWrongSampleCount guards sample count, time ordering,
-// finiteness and per-variable lengths.
+// finiteness, absent instants and per-variable lengths.
 func TestSeriesRejectsAWrongSampleCount(t *testing.T) {
 	p, _ := seriesFixture(t)
 	for name, reply := range map[string]string{
@@ -319,6 +319,7 @@ func TestSeriesRejectsAWrongSampleCount(t *testing.T) {
 		"missing series variable": `{"protocol": 1, "time": 3.0, "outputs": {}, "series": {"times": [0.0, 1.0, 2.0, 3.0, 4.0], "outputs": {}}}`,
 		"unordered times":         `{"protocol": 1, "time": 3.0, "outputs": {}, "series": {"times": [0.0, 2.0, 1.0, 3.0, 4.0], "outputs": {"T": [1.0, 2.0, 3.0, 4.0, 5.0]}}}`,
 		"non-finite time":         `{"protocol": 1, "time": 3.0, "outputs": {}, "series": {"times": [0.0, 1.0, "NaN", 3.0, 4.0], "outputs": {"T": [1.0, 2.0, 3.0, 4.0, 5.0]}}}`,
+		"missing time":            `{"protocol": 1, "time": 3.0, "outputs": {}, "series": {"times": [null, 0.75, 1.5, 2.25, 3.0], "outputs": {"T": [1.0, 2.0, 3.0, 4.0, 5.0]}}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			scratch(t, "reply.json", reply)
