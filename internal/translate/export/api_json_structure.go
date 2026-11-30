@@ -748,10 +748,12 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 		return false
 	}
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
-		if object.IsIRI() {
-			if _, ok := s.element(object); !ok {
-				return true
-			}
+		// The conversion writes a name it could not resolve as a literal in the element's place.
+		if !object.IsIRI() {
+			return true
+		}
+		if _, ok := s.element(object); !ok {
+			return true
 		}
 	}
 	return false
