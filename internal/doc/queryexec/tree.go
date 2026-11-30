@@ -40,6 +40,9 @@ func (e *executor) evaluateTree(expression queryplan.Expression) (sequence, erro
 	nodes := make([]*treeNode, 0, len(source.values)+len(ancestors.values))
 	index := make(map[rowKey]int, len(source.values)+len(ancestors.values))
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		key := keyOfRow(value)
 		if _, present := index[key]; !present {
 			index[key] = len(nodes)
@@ -157,8 +160,8 @@ func (e *executor) typedNesting(
 				if _, seen := visited[key]; seen {
 					continue
 				}
-				if !e.consumeVisit() {
-					return nil, e.budgetError(expression)
+				if err := e.spend(expression); err != nil {
+					return nil, err
 				}
 				visited[key] = struct{}{}
 				queue = append(queue, part)

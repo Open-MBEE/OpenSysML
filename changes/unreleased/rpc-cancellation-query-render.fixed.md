@@ -1,0 +1,1 @@
+- `Query`, `RunDocumentQuery`, `RenderDocument`, `RenderView` and `ExportGraphs` stop once their caller cancels or their deadline passes, and fail with `CANCELLED` or `DEADLINE_EXCEEDED`: a query within a few hundred elements or rows, a render at its next phase. They used to run to their end and only withhold the answer.
