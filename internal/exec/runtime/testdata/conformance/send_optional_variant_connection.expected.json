@@ -1,0 +1,15 @@
+{
+  "type": "state",
+  "evaluate": "OptionalVariantRouting::Router::Route",
+  "performers": [
+    {
+      "object": "OptionalVariantRouting::alpha",
+      "error": "send reaches no receiving port: port \"outPort\" is joined to no port that can receive it"
+    },
+    {
+      "object": "OptionalVariantRouting::beta",
+      "finalState": "diverted",
+      "stateVisits": ["start", "sending", "diverted"]
+    }
+  ]
+}
