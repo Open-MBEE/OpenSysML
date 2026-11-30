@@ -46,12 +46,15 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 			return resolution{sym: sym, ok: true}
 		}
 
-		r.importsMissed = importMiss{}
-		if sym, ok := r.visibleMember(r.scopeOwner(s), name, hide); ok {
+		owner := r.scopeOwner(s)
+		sym, ok, missed := r.visibleMemberReading(owner, name, hide)
+		if ok {
 			return resolution{sym: sym, ok: true}
 		}
+		// Only the imports of s itself were read: an owner may hold another namespace.
+		missed = missed && owner != nil && owner.Scope == s
 
-		if sym, ok := r.importedName(s, name, hide); ok {
+		if sym, ok := r.importedName(s, name, hide, missed); ok {
 			return resolution{sym: sym, ok: true}
 		}
 	}
@@ -71,11 +74,12 @@ func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide
 }
 
 // importedName finds name among the imports scope inherits, then its own.
-func (r *Resolver) importedName(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, bool) {
+// With missed, its own were just read for name and none held it.
+func (r *Resolver) importedName(scope *symbols.Scope, name string, hide *refFilter, missed bool) (*symbols.Symbol, bool) {
 	if sym, ok := r.lookupInheritedImports(scope, name); ok && !hide.hides(sym) {
 		return sym, true
 	}
-	if sym, ok := r.lookupImports(scope, name); ok && !hide.hides(sym) {
+	if sym, ok := r.lookupImports(scope, name, missed); ok && !hide.hides(sym) {
 		return sym, true
 	}
 	return nil, false
@@ -387,6 +391,13 @@ func (r *Resolver) namesVisibleFeature(scope *symbols.Scope, decl, target ast.No
 // visibleMember resolves name as a member of sym, skipping what hide covers, so
 // that a feature which borrowed a name does not mask the one it took it from.
 func (r *Resolver) visibleMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	found, ok, _ := r.visibleMemberReading(sym, name, hide)
+	return found, ok
+}
+
+// visibleMemberReading is visibleMember, reporting as well whether it read
+// every import of sym for name and none held it.
+func (r *Resolver) visibleMemberReading(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool, bool) {
 	// What a feature of sym redefines, sym does not inherit, so no name of it
 	// resolves here (KerML 8.3.3.3.6); only a redefinition of it is exempt.
 	admits := func(found *symbols.Symbol) (*symbols.Symbol, bool) {
@@ -400,25 +411,27 @@ func (r *Resolver) visibleMember(sym *symbols.Symbol, name string, hide *refFilt
 		// by the caller, so only contributed ones remain.
 		found, ok := r.lookupContributedMember(sym, name, hide)
 		if !ok {
-			return nil, false
+			return nil, false, false
 		}
-		return admits(found)
+		found, ok = admits(found)
+		return found, ok, false
 	}
-	found, ok := r.lookupMember(sym, name, hide)
+	found, ok, missed := r.memberThrough(sym, name, hide, nil)
 	if !ok {
-		return nil, false
+		return nil, false, missed
 	}
 	if found, ok = admits(found); !ok {
-		return nil, false
+		return nil, false, false
 	}
 	if !hide.hides(found) {
-		return found, true
+		return found, true, false
 	}
 	found, ok = r.lookupContributedMember(sym, name, hide)
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
-	return admits(found)
+	found, ok = admits(found)
+	return found, ok, false
 }
 
 // implicitlyNamedMember returns the anonymous member of scope that binds name by
@@ -517,18 +530,10 @@ func isParameter(sym *symbols.Symbol) bool {
 	return false
 }
 
-// importMiss is a read of every import of scope that found no member called name.
-type importMiss struct {
-	scope *symbols.Scope
-	name  string
-}
-
 // lookupImports checks every import declared directly in scope for a member
-// matching name.
-func (r *Resolver) lookupImports(scope *symbols.Scope, name string) (*symbols.Symbol, bool) {
-	// The member lookup of the namespace just read these imports for name and found none.
-	missed := r.importsMissed == importMiss{scope: scope, name: name}
-	r.importsMissed = importMiss{}
+// matching name. With missed they were just read for it and none held it, so
+// only the imports being resolved are passed over.
+func (r *Resolver) lookupImports(scope *symbols.Scope, name string, missed bool) (*symbols.Symbol, bool) {
 	for _, imp := range r.scopeImports(scope) {
 		if r.resolvingImports[imp] {
 			r.passOver(imp, name)

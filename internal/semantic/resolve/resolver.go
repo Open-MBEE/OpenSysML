@@ -293,8 +293,6 @@ type Resolver struct {
 	// on a lookup, by its depth: see suspend, resume and leave.
 	aliasMisses map[*symbols.Symbol]aliasMiss
 	cutMisses   map[int][]*symbols.Symbol
-	// importsMissed is the read of a namespace's imports the unqualified walk need not repeat.
-	importsMissed importMiss
 	// suggestions are the spellings an unresolvable name may have meant, kept
 	// per name and scope; names is the index's name table they are looked up in.
 	// suggesting holds the suggestions being scored, so scoring one cannot
@@ -586,17 +584,25 @@ func (r *Resolver) lookupMember(sym *symbols.Symbol, name string, hide *refFilte
 // lookupMemberThrough is lookupMember reading only the imports of sym that
 // visible admits, every one when it is nil.
 func (r *Resolver) lookupMemberThrough(sym *symbols.Symbol, name string, hide *refFilter, visible func(*ast.Import) bool) (*symbols.Symbol, bool) {
+	found, ok, _ := r.memberThrough(sym, name, hide, visible)
+	return found, ok
+}
+
+// memberThrough is lookupMemberThrough, reporting as well whether it read every
+// import of sym for name and none held it.
+func (r *Resolver) memberThrough(sym *symbols.Symbol, name string, hide *refFilter, visible func(*ast.Import) bool) (*symbols.Symbol, bool, bool) {
 	if sym == nil {
-		return nil, false
+		return nil, false, false
 	}
 	if r.model == nil {
-		return r.featureOf(sym, name, newFeatureWalk(hide))
+		found, ok := r.featureOf(sym, name, newFeatureWalk(hide))
+		return found, ok, false
 	}
 	if found, ok := r.model.LookupMember(sym, name); ok {
-		return found, true
+		return found, true, false
 	}
 	if sym.Scope == nil {
-		return nil, false
+		return nil, false, false
 	}
 	for _, imp := range r.scopeImports(sym.Scope) {
 		if r.resolvingImports[imp] || (visible != nil && !visible(imp)) {
@@ -606,13 +612,10 @@ func (r *Resolver) lookupMemberThrough(sym *symbols.Symbol, name string, hide *r
 			continue
 		}
 		if found, ok := r.matchImport(sym.Scope, imp, name); ok {
-			return found, true
+			return found, true, false
 		}
 	}
-	if visible == nil {
-		r.importsMissed = importMiss{scope: sym.Scope, name: name}
-	}
-	return nil, false
+	return nil, false, visible == nil
 }
 
 // inheritedMember resolves name as a member sym inherits, or the feature of sym

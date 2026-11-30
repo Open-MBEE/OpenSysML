@@ -35,11 +35,9 @@ func TestNestedImportIsFoundBeforeAnOuterMember(t *testing.T) {
 	}
 }
 
-// A view exposing many packages, each named from outside it through imports that
-// do not hold the name, with aliases of sibling-imported packages beside it,
-// analyses promptly and cleanly.
-func TestViewExposingManyAliasedPackagesAnalysesPromptly(t *testing.T) {
-	const n = 120
+// exposedAliasModel is n packages, each exposed by one view and named from
+// outside it, with an alias of a package nested in each imported beside them.
+func exposedAliasModel(n int) []byte {
 	var src strings.Builder
 	for i := range n {
 		fmt.Fprintf(&src, "package Pk%d { part def D%d; part p%d : D%d; package In%d { part def E%d; } }\n", i, i, i, i, i, i)
@@ -61,12 +59,19 @@ func TestViewExposingManyAliasedPackagesAnalysesPromptly(t *testing.T) {
 		fmt.Fprintf(&src, " part q%d : Al::A%d::E%d;", i, i, i)
 	}
 	src.WriteString(" }")
+	return []byte(src.String())
+}
 
+// Most names in such a model are found outside the namespace using them, whose
+// imports do not hold them. It analyses promptly and cleanly.
+func TestViewExposingManyAliasedPackagesAnalysesPromptly(t *testing.T) {
+	const n = 120
+	src := exposedAliasModel(n)
 	limit := testbudget.Deadline(t, 10*time.Second)
 	done := make(chan int, 1)
 	go func() {
 		ws := model.NewWorkspace()
-		ws.Open("big.sysml", []byte(src.String()), 1)
+		ws.Open("big.sysml", src, 1)
 		done <- len(ws.Diagnostics("big.sysml"))
 	}()
 	select {
@@ -76,5 +81,22 @@ func TestViewExposingManyAliasedPackagesAnalysesPromptly(t *testing.T) {
 		}
 	case <-time.After(limit):
 		t.Fatalf("a view exposing %d packages did not analyse in %v", n, limit)
+	}
+}
+
+// The imports of a namespace are read once for a name they do not hold; reading
+// them as its members and again as its imports took 2.7 times as long at 300.
+func BenchmarkViewExposingAliasedPackages(b *testing.B) {
+	for _, n := range []int{100, 300} {
+		src := exposedAliasModel(n)
+		b.Run(fmt.Sprintf("packages=%d", n), func(b *testing.B) {
+			for b.Loop() {
+				ws := model.NewWorkspace()
+				ws.Open("big.sysml", src, 1)
+				if count := len(ws.Diagnostics("big.sysml")); count != 0 {
+					b.Fatalf("the model is valid SysML; got %d diagnostics", count)
+				}
+			}
+		})
 	}
 }
