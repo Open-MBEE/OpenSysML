@@ -3167,7 +3167,8 @@ class Connection:
         constraint, each requirement and each satisfaction assertion whose
         subject lies in the object's tree is evaluated against the object
         carrying it — a wheel's constraint against each wheel, not against the
-        car.
+        car. The objects a ``ref`` usage is bound to are checked too, each
+        once under the first path that reaches it.
 
         Args:
             symbol_id (str): FQN of the part definition or usage an object of

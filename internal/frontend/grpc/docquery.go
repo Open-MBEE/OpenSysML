@@ -92,7 +92,13 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 	if err != nil {
 		return nil, err
 	}
-	result, err := queryexec.Execute(program, qctx, bindings, queryexec.Options{})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	result, err := queryexec.Execute(program, qctx, bindings, queryexec.Options{Context: ctx})
+	if gone := callerGone(ctx, err); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		status := held.documentStatus(queryexec.LocateInline(inline, err))
 		if req.AsView {
@@ -100,9 +106,16 @@ func (s *Service) RunDocumentQuery(ctx context.Context, req *pb.RunDocumentQuery
 		}
 		return nil, status
 	}
-	response := rowSetResponse(qctx.Index, result)
+	response, err := rowSetResponse(ctx, qctx.Index, result)
+	if err != nil {
+		return nil, err
+	}
 	if req.AsView {
 		response.ResultView, _ = spec.Write(qctx, result, nil)
+	}
+	// A caller gone during the writing gets no answer.
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if !s.capabilities.has(CapabilityBigIntValues) && slices.ContainsFunc(response.Rows, rowHoldsBigInt) {
 		// DocumentValue has no unsupported arm to stand in for a wide Integer.
@@ -212,7 +225,14 @@ func (s *Service) RenderDocument(ctx context.Context, req *pb.RenderDocumentRequ
 	if err != nil {
 		return nil, err
 	}
-	rendered, err := docset.Render(qctx, sym, cachedSourceText(cached), docset.Options{Form: form})
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rendered, err := docset.Render(qctx, sym, cachedSourceText(cached), docset.Options{Form: form, Context: ctx})
+	// A caller gone during the render gets no answer, written or refused.
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, held.documentStatus(err)
 	}
@@ -332,7 +352,7 @@ func boundValue(cached *CachedModel, sem *semantics.Model, held *heldObjects, pa
 }
 
 // rowSetResponse converts an executed row set, keeping the engine's order.
-func rowSetResponse(idx *symbols.Index, result *queryexec.RowSet) *pb.RunDocumentQueryResponse {
+func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.RowSet) (*pb.RunDocumentQueryResponse, error) {
 	columns := result.Columns()
 	response := &pb.RunDocumentQueryResponse{
 		Columns: make([]*pb.DocumentQueryColumn, 0, len(columns)),
@@ -340,9 +360,13 @@ func rowSetResponse(idx *symbols.Index, result *queryexec.RowSet) *pb.RunDocumen
 	for _, column := range columns {
 		response.Columns = append(response.Columns, &pb.DocumentQueryColumn{Name: column.Name()})
 	}
-	rows := result.Rows()
-	response.Rows = make([]*pb.DocumentQueryRow, 0, len(rows))
-	for _, row := range rows {
+	response.Rows = make([]*pb.DocumentQueryRow, 0, result.Len())
+	pace := pacedContext{ctx: ctx}
+	for i := range result.Len() {
+		if err := pace.step(); err != nil {
+			return nil, err
+		}
+		row := result.Row(i)
 		cells := row.Cells()
 		pbRow := &pb.DocumentQueryRow{
 			Element: documentValue(idx, row.Element()),
@@ -358,7 +382,7 @@ func rowSetResponse(idx *symbols.Index, result *queryexec.RowSet) *pb.RunDocumen
 		}
 		response.Rows = append(response.Rows, pbRow)
 	}
-	return response
+	return response, nil
 }
 
 // documentValue converts one engine value, naming an element by qualified name
