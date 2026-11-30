@@ -91,6 +91,13 @@ func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (target *symbols.Symb
 		if !ok {
 			return nil, cur != sym
 		}
+		// What is already known of the alias reached answers for the rest of the chain.
+		if known, ok := r.aliasTargets[next]; ok {
+			return known.sym, true
+		}
+		if _, missed := r.aliasMisses[next]; missed {
+			return nil, true
+		}
 		cur = next
 	}
 	return nil, false
