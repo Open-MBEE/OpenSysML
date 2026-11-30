@@ -316,7 +316,11 @@ production reader of `Symbol.Decl` under `internal/semantic`, `internal/check`,
    a record; the reverse-reference index is built from the references a
    document's body writes, which its record does not carry, so
    `ReferencesTo`, `NameReferencesTo` and `RenameConflict` hydrate the
-   recorded documents first and answer as over a loaded workspace. Only a
+   recorded documents first and answer as over a loaded workspace. An
+   analysis pass that reads other documents' trees — the layout pass, which
+   draws a view to tell what it places — says so (`Context.RequireTrees`), and
+   `Diagnostics` and `DiagnosticsAll` hydrate and analyze again when a recorded
+   document was held, so the report is the one a loaded workspace gives. Only a
    record-level question with no operation to hydrate for — a document
    query's `Project` over a recorded value — still reports the
    `NeedsHydration` to its caller.

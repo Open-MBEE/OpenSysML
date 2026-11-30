@@ -340,6 +340,121 @@ user's other settings."
                                    (lambda (a b) (string< (car a) (car b)))))))
           (delete-directory second t))))))
 
+(defun sysml-test--after-reading-saved-builds (function)
+  "Return advice calling FUNCTION once a save has read the answers file."
+  (lambda (read &rest args)
+    (prog1 (apply read args)
+      (funcall function))))
+
+(ert-deftest sysml-mode-keeps-an-answer-saved-while-it-saves-another ()
+  ;; Another Emacs saves between this one's read of the file and its rename.
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let* ((sysml--project-builds-lock-wait 30)
+           (ready nil)
+           (other (make-process
+                   :name "sysml-test-saver" :noquery t :connection-type 'pipe
+                   :filter (lambda (_process output)
+                             (when (string-search "saving" output) (setq ready t)))
+                   :command
+                   (list (expand-file-name invocation-name invocation-directory)
+                         "-Q" "--batch" "-L" (file-name-directory (locate-library "sysml-mode"))
+                         "-l" "sysml-mode" "--eval"
+                         (prin1-to-string
+                          `(let ((sysml-project-builds-file ,sysml-project-builds-file)
+                                 (sysml--project-builds-lock-wait 30))
+                             (message "saving")
+                             (sysml--save-project-build "/other/" nil))))))
+           (advice (sysml-test--after-reading-saved-builds
+                    (lambda ()
+                      (while (and (not ready) (process-live-p other))
+                        (accept-process-output other 0.05))
+                      ;; Long enough for the other to save, were nothing to hold it back.
+                      (with-timeout (2)
+                        (while (process-live-p other)
+                          (accept-process-output other 0.05)))))))
+      (unwind-protect
+          (progn
+            (advice-add 'sysml--saved-project-builds :around advice)
+            (unwind-protect
+                (sysml--save-project-build root t)
+              (advice-remove 'sysml--saved-project-builds advice))
+            (with-timeout (30)
+              (while (process-live-p other)
+                (accept-process-output other 0.05)))
+            (should (equal (process-exit-status other) 0))
+            (should (equal (sort (sysml-test--saved-builds)
+                                 (lambda (a b) (string< (car a) (car b))))
+                           (sort (list '("/other/" . nil) (cons root t))
+                                 (lambda (a b) (string< (car a) (car b))))))
+            (should-not (file-exists-p (concat sysml-project-builds-file ".lock"))))
+        (when (process-live-p other)
+          (delete-process other))))))
+
+(ert-deftest sysml-mode-takes-over-the-lock-of-a-session-that-died ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((sysml--project-builds-lock-wait 0.2)
+          (lock (concat sysml-project-builds-file ".lock")))
+      (write-region "elsewhere 1 0 0" nil lock)
+      (sysml--save-project-build root t)
+      (should (equal (sysml-test--saved-builds) (list (cons root t))))
+      (should-not (file-exists-p lock)))))
+
+(ert-deftest sysml-mode-leaves-a-lock-taken-since-its-holder-was-judged-dead ()
+  ;; Two savers take over a dead session's lock at once, and the first holds it now.
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((lock (concat sysml-project-builds-file ".lock")))
+      (write-region "the first saver" nil lock)
+      (sysml--take-over-project-builds-lock lock "elsewhere 1 0 0")
+      (should (equal (sysml--project-builds-lock-holder lock) "the first saver"))
+      (should (equal (directory-files (file-name-directory lock) nil "builds")
+                     '("builds.eld.lock")))
+      (sysml--take-over-project-builds-lock lock "the first saver")
+      (should-not (directory-files (file-name-directory lock) nil "builds")))))
+
+(ert-deftest sysml-mode-gives-up-on-a-lock-that-keeps-changing-hands ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((sysml--project-builds-lock-wait 0.1)
+          (lock (concat sysml-project-builds-file ".lock"))
+          (holders 0))
+      (write-region "0" nil lock)
+      (cl-letf (((symbol-function 'sleep-for)
+                 (lambda (&rest _)
+                   (write-region (number-to-string (cl-incf holders)) nil lock))))
+        (sysml-test--answering t asked saved
+          (should (sysml--find-server root))
+          (should (sysml--find-server root))
+          (should (= (length asked) 1))
+          (should-not (saved))
+          (should (file-exists-p lock)))))))
+
+(ert-deftest sysml-mode-leaves-the-answers-of-a-session-that-took-over-its-lock ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (write-region (prin1-to-string (list '("/other/" . t))) nil sysml-project-builds-file)
+    (let* ((lock (concat sysml-project-builds-file ".lock"))
+           (advice (sysml-test--after-reading-saved-builds
+                    (lambda () (write-region "elsewhere 1 0 0" nil lock)))))
+      (advice-add 'sysml--saved-project-builds :around advice)
+      (unwind-protect
+          (should-error (sysml--save-project-build root t))
+        (advice-remove 'sysml--saved-project-builds advice))
+      (should (equal (sysml-test--saved-builds) (list '("/other/" . t))))
+      (should (file-exists-p lock))
+      (should (equal (directory-files (file-name-directory lock) nil "builds")
+                     '("builds.eld" "builds.eld.lock"))))))
+
+(ert-deftest sysml-mode-frees-the-lock-when-a-save-fails ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (write-region "(not . answers)" nil sysml-project-builds-file)
+    (should-error (sysml--save-project-build root t))
+    (should (equal (directory-files (file-name-directory sysml-project-builds-file) nil "builds")
+                   '("builds.eld")))))
+
 (ert-deftest sysml-mode-sees-an-answer-another-session-changed ()
   (sysml-test--with-project-build root
     (sysml-test--answering t asked saved

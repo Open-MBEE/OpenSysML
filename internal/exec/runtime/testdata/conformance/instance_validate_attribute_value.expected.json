@@ -1,0 +1,17 @@
+{
+  "type": "instance",
+  "libraries": true,
+  "instantiate": "test::example",
+  "validation": {
+    "verdicts": [
+      {"kind": "constraint", "assertion": "assert constraint rootRule", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "sample", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint floorPositive", "object": "sample.limits", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "spares[1]", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint floorPositive", "object": "spares[1].limits", "status": "holds"},
+      {"kind": "constraint", "assertion": "assert constraint positive", "object": "spares[2]", "status": "violated", "error": "evaluated to false"},
+      {"kind": "constraint", "assertion": "assert constraint floorPositive", "object": "spares[2].limits", "status": "holds"}
+    ],
+    "valid": false
+  }
+}

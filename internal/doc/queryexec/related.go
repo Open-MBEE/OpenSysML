@@ -22,6 +22,7 @@ const (
 	relationshipVerification   = "verification"
 	relationshipDerivation     = "derivation"
 	relationshipRefinement     = "refinement"
+	relationshipDependency     = "dependency"
 )
 
 // Traversal directions: outgoing follows an edge from its source to its
@@ -92,6 +93,9 @@ func (e *executor) evaluateRelated(expression queryplan.Expression) (sequence, e
 	}
 	seeds := make([]*symbols.Symbol, len(source.values))
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seeds[i], _ = value.Element()
 	}
 	var result sequence
@@ -159,13 +163,17 @@ func (e *executor) traverseRelated(
 		if walk.maxDepth.reached(next.depth) {
 			continue
 		}
-		for _, neighbor := range e.relatedNeighbors(walk.kind, walk.direction, next.sym) {
+		neighbors, err := e.relatedNeighbors(walk.kind, walk.direction, next.sym)
+		if err != nil {
+			return err
+		}
+		for _, neighbor := range neighbors {
 			key := symbols.KeyOf(neighbor)
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return err
 			}
 			seen[key] = struct{}{}
 			if !visit(neighbor) {
@@ -184,7 +192,7 @@ func supportedRelationship(kind string) bool {
 	switch kind {
 	case relationshipConnection, relationshipAllocation,
 		relationshipSatisfaction, relationshipVerification,
-		relationshipDerivation, relationshipRefinement:
+		relationshipDerivation, relationshipRefinement, relationshipDependency:
 		return true
 	}
 	return false
@@ -194,16 +202,19 @@ func supportedRelationship(kind string) bool {
 // sym in the given direction, in declaration order. Outgoing lineage reads
 // sym's own declared relationships; every other combination reads the edge
 // tables built from the workspace's declarations.
-func (e *executor) relatedNeighbors(kind, direction string, sym *symbols.Symbol) []*symbols.Symbol {
+func (e *executor) relatedNeighbors(kind, direction string, sym *symbols.Symbol) ([]*symbols.Symbol, error) {
 	if relKind, lineage := lineageKinds[kind]; lineage && direction == directionOutgoing {
-		return e.lineageTargets(sym, relKind)
+		return e.lineageTargets(sym, relKind), nil
 	}
-	edges := e.relationshipEdges(kind)
+	edges, err := e.relationshipEdges(kind)
+	if err != nil {
+		return nil, err
+	}
 	table := edges.outgoing
 	if direction == directionIncoming {
 		table = edges.incoming
 	}
-	return table[symbols.KeyOf(sym)]
+	return table[symbols.KeyOf(sym)], nil
 }
 
 // lineageTargets resolves the targets of sym's declared relationships of the
@@ -223,40 +234,49 @@ func (e *executor) lineageTargets(sym *symbols.Symbol, kind ast.RelationshipKind
 
 // relationshipEdges returns one kind's edge tables, built on first use by scanning
 // the workspace's documents in name order. The scan is memoized and uncharged;
-// only the elements a traversal reaches pay the visit budget.
-func (e *executor) relationshipEdges(kind string) *relationshipEdges {
+// only the elements a traversal reaches pay the visit budget. A scan its
+// context ends is not kept.
+func (e *executor) relationshipEdges(kind string) (*relationshipEdges, error) {
 	if cached, ok := e.related.lookup(kind, e.context); ok {
-		return cached
+		return cached, nil
 	}
 	edges := &relationshipEdges{
 		outgoing: make(map[symbols.ElementKey][]*symbols.Symbol),
 		incoming: make(map[symbols.ElementKey][]*symbols.Symbol),
 	}
 	for _, document := range e.context.Index.WorkspaceDocuments() {
-		e.scanScope(edges, kind, e.context.Index.DocumentRoot(document))
+		if err := e.scanScope(edges, kind, e.context.Index.DocumentRoot(document)); err != nil {
+			return nil, err
+		}
 	}
 	e.related.entries[kind] = edges
-	return edges
+	return edges, nil
 }
 
 // scanScope records the edges of one relationship kind that the declarations
 // in scope and its nested scopes state.
-func (e *executor) scanScope(edges *relationshipEdges, kind string, scope *symbols.Scope) {
+func (e *executor) scanScope(edges *relationshipEdges, kind string, scope *symbols.Scope) error {
 	if scope == nil {
-		return
+		return nil
 	}
 	for _, member := range scope.AllMembers() {
+		if err := e.interrupt.step(); err != nil {
+			return err
+		}
 		e.scanSymbol(edges, kind, member)
 	}
 	for _, child := range scope.Children() {
-		e.scanScope(edges, kind, child)
+		if err := e.scanScope(edges, kind, child); err != nil {
+			return err
+		}
 	}
+	return nil
 }
 
 // scanSymbol records the edges the given symbol's declaration states: the
 // resolved targets of a lineage relationship, the resolved end features of a
 // connector usage, the subject and requirement of a satisfaction assertion,
-// the requirements of a derivation, or the ends of a refinement dependency.
+// the requirements of a derivation, or the ends of a dependency or refinement.
 func (e *executor) scanSymbol(edges *relationshipEdges, kind string, sym *symbols.Symbol) {
 	if relKind, lineage := lineageKinds[kind]; lineage {
 		for _, target := range e.lineageTargets(sym, relKind) {

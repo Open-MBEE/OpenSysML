@@ -8,4 +8,4 @@
 # verifies, because a ref is mutable. Change them together.
 EXTENSIONS_REPO="${EXTENSIONS_REPO:-https://github.com/Open-MBEE/OpenSysML-Extensions-Library.git}"
 EXTENSIONS_REF="${EXTENSIONS_REF:-main}"
-EXTENSIONS_COMMIT="${EXTENSIONS_COMMIT:-ed220a20ea0de754eb60a5353bf3d2a523d34e0b}"
+EXTENSIONS_COMMIT="${EXTENSIONS_COMMIT:-503ddbd3c7bafd3f9c398c0612b3e4d690b97347}"
