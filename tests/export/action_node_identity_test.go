@@ -156,9 +156,8 @@ func TestAssignmentStatesHasBodyOnlyWithABody(t *testing.T) {
 	}
 }
 
-// A transition's effect assignment ends in a body as any other does: the graph states sysx:hasBody on it
-// and on no bodiless effect, the id its body declares is honoured, and the notation comes back from the
-// graph alone with the transition's `then` after the body.
+// A transition's effect assignment states sysx:hasBody only with a body, keeps the id its body declares,
+// and is written back from the graph alone with the transition's `then` after the body.
 func TestTransitionEffectAssignmentBodyRoundTrips(t *testing.T) {
 	const src = "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n    state def S {\n" +
 		"        attribute x : ScalarValues::Integer;\n        state idle;\n        state ready;\n" +
