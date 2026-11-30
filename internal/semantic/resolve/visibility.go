@@ -213,8 +213,8 @@ func (r *Resolver) resolveImportTarget(scope *symbols.Scope, imp *ast.Import) (*
 // import does not surface members while its own target is looked up.
 func (r *Resolver) resolveImportName(scope *symbols.Scope, qn *ast.QualifiedName, imp *ast.Import) (*symbols.Symbol, bool) {
 	if !r.resolvingImports[imp] {
-		r.resolvingImports[imp] = true
-		defer delete(r.resolvingImports, imp)
+		r.suspend(imp)
+		defer r.resume(imp)
 	}
 	var sym *symbols.Symbol
 	var ok bool
