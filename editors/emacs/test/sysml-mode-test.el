@@ -609,6 +609,44 @@ user's other settings."
       (sysml-test--executable (concat (file-remote-p root) (expand-file-name "sysml" path)))
       (should (equal (sysml-find-tool nil root t) (expand-file-name "sysml" path))))))
 
+;; Emacs on Windows names its own executables with `.exe', which a host
+;; reached over TRAMP does not.
+(ert-deftest sysml-mode-names-an-executable-as-its-host-does ()
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (local (file-name-as-directory (make-temp-file "local" t)))
+           (default-directory root)
+           (sysml-lsp-server-path nil)
+           (sysml-project-builds (list (cons root t) (cons local t))))
+      (unwind-protect
+          (progn
+            (dolist (f '("sysml-lsp" "sysml"))
+              (sysml-test--executable (expand-file-name f path))
+              (sysml-test--executable (expand-file-name (concat "bin/" f) root))
+              (sysml-test--executable (expand-file-name (concat "bin/" f ".exe") local)))
+            (let ((sysml--executable-suffix ".exe")
+                  (exec-suffixes '(".exe" ""))
+                  (exec-path nil))
+              ;; On the path of the other host, and beside the server there.
+              (should (equal (sysml--find-server nil t) (expand-file-name "sysml-lsp" path)))
+              (should (equal (sysml-find-tool nil nil t) (expand-file-name "sysml" path)))
+              (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                             (concat host (expand-file-name "sysml" path))))
+              ;; A build of the other host, and one of this machine.
+              (should (equal (sysml--find-server root t)
+                             (expand-file-name "bin/sysml-lsp" root)))
+              (should (equal (sysml-find-tool nil root t)
+                             (expand-file-name "bin/sysml" root)))
+              (let ((default-directory local))
+                (should (equal (sysml--find-server local)
+                               (expand-file-name "bin/sysml-lsp.exe" local)))
+                (should (equal (sysml-find-tool nil local)
+                               (expand-file-name "bin/sysml.exe" local)))
+                (should (equal (sysml-find-tool (expand-file-name "bin/sysml-lsp.exe" local)
+                                                nil)
+                               (expand-file-name "bin/sysml.exe" local))))))
+        (delete-directory local t)))))
+
 (ert-deftest sysml-mode-run-paths-are-those-of-the-host-of-the-file ()
   (let ((file "/sysmlmock:far:/work/a/m.sysml"))
     (should (equal (sysml-run-paths file '("/work/a" "/sysmlmock:far:/work/a"

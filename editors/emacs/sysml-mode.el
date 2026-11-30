@@ -409,9 +409,17 @@ Point is at the line's first non-blank character."
 
 ;;;; The language server
 
-(defconst sysml--server-executable
-  (if (eq system-type 'windows-nt) "sysml-lsp.exe" "sysml-lsp")
-  "File name of the language server.")
+(defconst sysml--server-executable "sysml-lsp"
+  "Name of the language server; see `sysml--executable-name'.")
+
+(defconst sysml--executable-suffix (if (eq system-type 'windows-nt) ".exe" "")
+  "What the file name of an executable ends in on this machine.")
+
+(defun sysml--executable-name (name where)
+  "Return the file name of the executable NAME on the host of the file WHERE.
+On this machine it ends in `sysml--executable-suffix'.  A host reached
+over TRAMP is one with a POSIX shell, where it has no such ending."
+  (if (file-remote-p where) name (concat name sysml--executable-suffix)))
 
 (defcustom sysml-lsp-server-path nil
   "Absolute path to the `sysml-lsp' executable.
@@ -534,7 +542,8 @@ run what that checkout supplies."
   "Return the executable NAME in the `bin/' of project ROOT, or nil.
 ROOT may be nil."
   (when-let* ((root)
-              (candidate (expand-file-name (concat "bin/" name) root))
+              (candidate (expand-file-name
+                          (concat "bin/" (sysml--executable-name name root)) root))
               ((file-executable-p candidate)))
     candidate))
 
@@ -586,7 +595,8 @@ of `default-directory', as `executable-find' returns it there."
 (defun sysml--executable-find (name remote)
   "Return the executable NAME found on the variable `exec-path', or nil.
 With REMOTE non-nil the path is that of the host of `default-directory',
-and the name returned is the one that host knows it by.  The directory
+and the name returned is the one that host knows it by, with none of
+the endings of `exec-suffixes', which are this machine's.  The directory
 that path ends with there in place of `exec-directory', the current
 one, is not searched: it may be a checkout, whose executables run only
 when allowed."
@@ -596,7 +606,7 @@ when allowed."
       (when-let* ((path (butlast (exec-path)))
                   (found (locate-file name
                                       (mapcar (lambda (dir) (concat host dir)) path)
-                                      exec-suffixes #'file-executable-p)))
+                                      nil #'file-executable-p)))
         (file-local-name found))
     (executable-find name)))
 
@@ -691,9 +701,8 @@ a match: the buffer is read-only, so a replacement must pass it by."
 ;; A Run or Evaluate code lens's command is the client's to carry out, by
 ;; running `sysml'.  This is the part of that every client shares.
 
-(defconst sysml--tool
-  (if (eq system-type 'windows-nt) "sysml.exe" "sysml")
-  "File name of the command-line tool a Run or Evaluate lens runs.")
+(defconst sysml--tool "sysml"
+  "Name of the command-line tool a Run or Evaluate lens runs.")
 
 (defconst sysml--run-flags
   '(("action" . "-action")
@@ -712,8 +721,9 @@ SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
 `exec-path' are those of the host of `default-directory', as for
 `sysml--find-server', and so is a tool found on that path."
   (or (when-let* ((server)
-                  (sibling (expand-file-name
-                            sysml--tool (file-name-directory (sysml--on-host server remote)))))
+                  (dir (file-name-directory (sysml--on-host server remote)))
+                  (sibling (expand-file-name (sysml--executable-name sysml--tool dir)
+                                             dir)))
         (and (file-executable-p sibling) sibling))
       (sysml--project-build sysml--tool root)
       (sysml--instead-of-project-build sysml--tool root
