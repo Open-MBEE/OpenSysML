@@ -5,7 +5,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -135,7 +134,7 @@ func (w *impliedWriter) ofIdentityAnnotation(sym *symbols.Symbol) bool {
 	for owner := writtenOwner(sym); owner != nil; {
 		if owner.OwnerScope != nil {
 			for scope := owner.OwnerScope; scope != nil; scope = scope.Parent() {
-				if identity.InAnnotation(w.e.implied.model, scope) {
+				if w.e.names.Skip(scope.Node()) {
 					return true
 				}
 			}

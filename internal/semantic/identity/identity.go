@@ -582,27 +582,3 @@ func (b *builder) identityAnnotation(scope *symbols.Scope, node ast.Node) bool {
 	}
 	return false
 }
-
-// InAnnotation reports a scope that is the body of an ElementId or ProjectRef annotation, which a
-// conversion states as an id or a scope and not as an element of its own.
-func InAnnotation(model *semantics.Model, scope *symbols.Scope) bool {
-	node, parent := scope.Node(), scope.Parent()
-	if node == nil || parent == nil {
-		return false
-	}
-	var targets []*symbols.Symbol
-	if sym := parent.MemberDeclaring(node); sym != nil {
-		targets = model.AnnotatedElementsOf(sym)
-	}
-	if len(targets) == 0 && parent.Owner() != nil {
-		targets = []*symbols.Symbol{parent.Owner()}
-	}
-	for _, target := range targets {
-		for _, site := range model.AnnotationSitesOf(target) {
-			if site.Node == node && (site.TypeFQN == ElementIdFQN || site.TypeFQN == ProjectRefFQN) {
-				return true
-			}
-		}
-	}
-	return false
-}
