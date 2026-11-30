@@ -210,8 +210,8 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	}
 }
 
-// Rule: an optional connection bound to a required one holds the required one's connectors, unless a
-// chain of subsetters below it reaches one that must hold one, states its value or is declared elsewhere.
+// Rule: an optional connection bound to a required one holds the same connectors as it in every read order, the required one's
+// unless a chain of subsetters below it reaches one that must hold one, states its value or is declared elsewhere: then theirs.
 func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	const ends = " connect operator.outp to system.inp;"
 	chains := []struct {
@@ -220,6 +220,7 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 		in         string
 		allEmpty   bool
 		bound      bool
+		connectors int
 		box, tail  string
 	}{
 		{name: "required", subsetters: []string{"w :> link"}},
@@ -230,6 +231,7 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 		{name: "optional_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a"}, allEmpty: true},
 		{name: "required_optional", subsetters: []string{"w :> link", "a [0..1] :> w"}},
 		{name: "required_required", subsetters: []string{"w :> link", "v :> w"}},
+		{name: "two_required", subsetters: []string{"w :> link", "v :> link"}, connectors: 2},
 		{name: "optional_optional_required", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a", "w :> b"}},
 		{name: "optional_optional_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a", "c [0..1] :> b"}, allEmpty: true},
 		{name: "two_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> link"}, allEmpty: true},
@@ -283,8 +285,9 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 				direct[name] = strings.HasSuffix(sub, ":> link")
 			}
 			src := body.String() + "\t\t}\n\t\t" + chain.tail + "\n\t}"
-			// link and real hold the same one connector, a chain of optional subsetters none, and
-			// with link read first a direct unbound subsetter holds no connector outside link.
+			// link and real hold the same connectors, a chain of optional subsetters none, a direct
+			// unbound subsetter none outside link, and every read order shares connectors alike.
+			want, shape := max(chain.connectors, 1), ""
 			for _, order := range readOrders(names) {
 				ctx, inst, err := instantiateInSource(t, src, box)
 				if err != nil {
@@ -299,19 +302,33 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 					for _, elem := range elementsOf(fv.HeldValue()) {
 						held[name] = append(held[name], FormatValue(elem))
 					}
+					slices.Sort(held[name])
 				}
-				if len(held["real"]) != 1 || !slices.Equal(held["link"], held["real"]) {
-					t.Errorf("read order %v: link = %v, real = %v, want the same one connector", order, held["link"], held["real"])
+				if len(held["real"]) != want || !slices.Equal(held["link"], held["real"]) {
+					t.Errorf("read order %v: link = %v, real = %v, want the same %d", order, held["link"], held["real"], want)
 				}
 				if chain.bound && len(held["a"]) != 1 {
 					t.Errorf("read order %v: a = %v, want the connector it is bound to", order, held["a"])
+				}
+				sharing := ""
+				for _, name := range names {
+					for _, other := range names {
+						sharing += fmt.Sprint(len(held[name]), slices.Equal(held[name], held[other]), " ")
+					}
+				}
+				if shape == "" {
+					shape = sharing
+				}
+				if sharing != shape {
+					t.Errorf("read order %v shares connectors unlike read order %v: %v", order, names, held)
 				}
 				for name, isDirect := range direct {
 					switch {
 					case chain.allEmpty && len(held[name]) != 0:
 						t.Errorf("read order %v: %s = %v, want none", order, name, held[name])
-					case isDirect && !chain.bound && slices.Index(order, "link") < slices.Index(order, "real") &&
-						!slices.Equal(held[name], held["link"]) && len(held[name]) != 0:
+					case isDirect && !chain.bound && slices.ContainsFunc(held[name], func(c string) bool {
+						return !slices.Contains(held["link"], c)
+					}):
 						t.Errorf("read order %v: %s = %v outside link = %v", order, name, held[name], held["link"])
 					}
 				}
