@@ -925,7 +925,7 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 			if parent := m.base.Cell(frame); parent != nil && parent.FQN != "" {
 				holder = parent.FQN
 			}
-			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, so it is not placed and the view leaves it undrawn", holder))
+			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, so no Layout is written and the view draws it by the placed nodes round it", holder))
 		}
 		return
 	}

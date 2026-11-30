@@ -156,3 +156,67 @@ func TestDrawioInlineImportMovesANodeTheViewsLayoutFolds(t *testing.T) {
 		t.Errorf("the edited model states %d Layouts about rotor in the view, want the one rewritten and none inline:\n%s", n, res.Content)
 	}
 }
+
+const unnamedStepOtherFlowModel = `package W {
+	action runA { action load; then action; then action weld; }
+	action runB { action pack; then action ship; }
+	view both : StandardViewDefinitions::ActionFlowView {
+		expose runA;
+		expose runB;
+	}
+	view onlyA : StandardViewDefinitions::ActionFlowView {
+		expose runA;
+	}
+}
+`
+
+// A move in one flow keeps the step with no name of a flow the file left alone drawn in the
+// imported view, and writes nothing on its declaration, which would place it in every view.
+func TestDrawioMovedNodeKeepsTheUnnamedStepOfAnUntouchedFlowDrawn(t *testing.T) {
+	edited, imp, re := swimlaneRoundTripOf(t, unnamedStepOtherFlowModel, "W::both", cellNamed("W::runB::pack"), shifted(t, 40, 30))
+	wantV, wantE := drawioCounts(edited)
+	if v, e := drawioCounts(re); v != wantV || e != wantE {
+		t.Errorf("W::both draws %d vertices and %d edges after the import, the file had %d and %d (notices %q)", v, e, wantV, wantE, imp.Notices)
+	}
+	for _, e := range imp.Edits {
+		if e.Kind == view.DrawioEditLayout && e.FQN == "" {
+			t.Errorf("a Layout is written on a declaration no name reaches: %+v", e)
+		}
+	}
+}
+
+// A node with no name nothing positions is drawn by the placed nodes round it in a view placing
+// others: between the steps before and after it, by the one side it has, or under its siblings.
+func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
+	for name, body := range map[string]string{
+		"between": "action load; then action; then action weld;",
+		"chain":   "action load; then action; then action; then action weld;",
+		"first":   "first start; then action; then action load; then action weld;",
+		"last":    "action load; then action weld; then action;",
+		"alone":   "action load; then action weld; action;",
+	} {
+		t.Run(name, func(t *testing.T) {
+			model := "package W {\n\taction runA { " + body + " }\n\taction runB { action pack; then action ship; }\n" +
+				"\tview both : StandardViewDefinitions::ActionFlowView { expose runA; expose runB; }\n}\n"
+			edited, imp, re := swimlaneRoundTripOf(t, model, "W::both", cellNamed("W::runB::pack"), shifted(t, 40, 30))
+			wantV, wantE := drawioCounts(edited)
+			if v, e := drawioCounts(re); v != wantV || e != wantE {
+				t.Errorf("W::both draws %d vertices and %d edges after the import, the file had %d and %d (notices %q)", v, e, wantV, wantE, imp.Notices)
+			}
+			var boxes []view.DrawioBox
+			for i := range re.Cells {
+				c := &re.Cells[i]
+				if !c.Vertex || c.Relative || re.Cell(c.Parent) == nil || re.Cell(c.Parent).FQN != "W::runA" {
+					continue
+				}
+				for _, other := range boxes {
+					if c.Geometry.X < other.X+other.Width && other.X < c.Geometry.X+c.Geometry.Width &&
+						c.Geometry.Y < other.Y+other.Height && other.Y < c.Geometry.Y+c.Geometry.Height {
+						t.Errorf("%q at %+v is drawn over a step at %+v", c.Label, c.Geometry, other)
+					}
+				}
+				boxes = append(boxes, c.Geometry)
+			}
+		})
+	}
+}
