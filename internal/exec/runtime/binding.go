@@ -1080,11 +1080,35 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		return
 	}
+	// A connection that may hold no connector makes up none beside one that must hold some:
+	// the connectors the required one states are what the binding identifies both with.
+	if !otherSet && carryingRead == endMaterialized &&
+		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) &&
+		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower > 0 }) {
+		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
+		if err != nil {
+			return
+		}
+	}
 	if otherSet && carryingRead == endMaterialized {
 		carryingRead = endBound
 	}
 	carryingValue, carryingSet, err = ctx.bindingEndpointValue(carrying, owner, carryingRead)
 	return
+}
+
+// endpointConnectorLower reports whether a whole-feature end names one connector usage whose
+// multiplicity has a known finite lower bound that holds.
+func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(int64) bool) bool {
+	if endpoint.expr != nil || endpoint.selects() || len(endpoint.locations) != 1 {
+		return false
+	}
+	fv := endpoint.locations[0].instance.FeatureValues[endpoint.locations[0].name]
+	if fv == nil || fv.Feature == nil || !ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) {
+		return false
+	}
+	lower := fv.Feature.Multiplicity.Lower
+	return lower.Known && !lower.Infinite && holds(lower.Value)
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,

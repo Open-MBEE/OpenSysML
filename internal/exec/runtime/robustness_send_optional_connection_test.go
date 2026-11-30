@@ -11,6 +11,7 @@ import (
 func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("unbound_optional_connection_is_unroutable", testUnboundOptionalConnectionIsUnroutable)
 	t.Run("optional_connection_with_a_subsetter_routes", testOptionalConnectionWithASubsetterRoutes)
+	t.Run("optional_connection_bound_to_a_required_one_holds_it", testOptionalConnectionBoundToARequiredOneHoldsIt)
 }
 
 const optionalConnectionHead = `
@@ -51,5 +52,30 @@ func testOptionalConnectionWithASubsetterRoutes(t *testing.T) {
 	}`
 	if _, _, err := instantiateInSource(t, src, "test::Box"); err != nil {
 		t.Fatalf("instantiate: %v", err)
+	}
+}
+
+// testOptionalConnectionBoundToARequiredOneHoldsIt: neither end of the binding reads empty,
+// whichever is read first, and the send routes.
+func testOptionalConnectionBoundToARequiredOneHoldsIt(t *testing.T) {
+	src := optionalConnectionHead + `
+			interface real connect operator.outp to system.inp;
+			bind link = real;
+		}
+	}`
+	for _, order := range [][]string{{"link", "real"}, {"real", "link"}} {
+		ctx, inst, err := instantiateInSource(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read %s first of %v: %v", name, order, err)
+			}
+			if n := ElementCount(fv.HeldValue()); n != 1 {
+				t.Errorf("read order %v: %s holds %d connectors, want 1", order, name, n)
+			}
+		}
 	}
 }
