@@ -2,6 +2,8 @@ package export_test
 
 import (
 	"bytes"
+	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -92,6 +94,32 @@ func TestToolkitUnmatchedLibraryStubRefusesReadBack(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A library stub the interchange form keeps states what the schema requires of its metaclass:
+// its name from its qualified name, a boolean at its default, each other property empty.
+func TestToolkitKeptLibraryStubIsStatedInFull(t *testing.T) {
+	t.Parallel()
+	rewritten := toolkitRewritten(t, "library_identity.toolkit.full.json", export.APIJSONOptions{Interchange: true})
+	var elements []map[string]any
+	if err := json.Unmarshal(rewritten, &elements); err != nil {
+		t.Fatal(err)
+	}
+	for _, element := range elements {
+		if element["qualifiedName"] != "ScalarValues::Real" {
+			continue
+		}
+		for key, want := range map[string]any{
+			"name": "Real", "declaredName": "Real", "isAbstract": false, "owner": nil,
+			"ownedRelationship": []any{}, "feature": []any{}, "shortName": nil,
+		} {
+			if got, stated := element[key]; !stated || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s = %v (stated %t), want %v", key, got, stated, want)
+			}
+		}
+		return
+	}
+	t.Fatal("the element document holds no stub for ScalarValues::Real")
 }
 
 // toolkitStubAlsoTyped reads library_identity with its foreign-id stub (a DataType) also typed class.

@@ -222,6 +222,9 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 				return !settled.HasProperty(subject, rdf.SysML+member.key)
 			})
 		}
+		if library && options.Interchange && !options.IncludeLibraryStubs {
+			element = interchangeLibraryStub(settled.Type(subject), element)
+		}
 		if referenced != nil {
 			apiJSONNoteReferencedIDs(referenced, element)
 		}

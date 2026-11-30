@@ -2,9 +2,11 @@ package export
 
 import (
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
@@ -96,6 +98,31 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 				break
 			}
 		}
+	}
+	return element
+}
+
+// interchangeLibraryStub states every property the schema gives a kept library stub's metaclass: its
+// name from its qualified name, a boolean at its default, and each other one empty.
+func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
+	metaclass := strings.TrimPrefix(typ, rdf.SysML)
+	var name any
+	if qualified, ok := apiJSONMemberValue(element, pQualifiedName).(string); ok {
+		if segments, ok := source.QualifiedNameSegments(qualified); ok && len(segments) > 0 {
+			name = segments[len(segments)-1]
+		}
+	}
+	for _, property := range apiJSONInterchangeProperties(metaclass) {
+		if apiJSONHasMember(element, property.Name) {
+			continue
+		}
+		value := interchangeEmpty(property)
+		if implied, stated := apiJSONStatedBoolean(property, element); stated {
+			value = implied
+		} else if property.Name == pDeclaredName || property.Name == "name" {
+			value = name
+		}
+		element = append(element, apiJSONMember{key: property.Name, value: value})
 	}
 	return element
 }
