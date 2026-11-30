@@ -103,7 +103,7 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 }
 
 // interchangeLibraryStub states every property the schema gives a kept library stub's metaclass: its
-// name from its qualified name, a boolean at its default, and each other one empty.
+// name from its qualified name, a derived one by its rule, a boolean at its default, the rest empty.
 func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 	metaclass := strings.TrimPrefix(typ, rdf.SysML)
 	var name any
@@ -119,6 +119,13 @@ func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 		value := interchangeEmpty(property)
 		if implied, stated := apiJSONStatedBoolean(property, element); stated {
 			value = implied
+		} else if id, ok := apiJSONMemberValue(element, "@id").(string); ok && property.Name == "featureTarget" {
+			// KerML 8.3.3.3.4 deriveFeatureFeatureTarget: a feature with no chaining targets itself.
+			value = APIJSONReference{ID: id}
+		} else if property.Name == "isModelLevelEvaluable" && property.DefiningClass == "Expression" {
+			// KerML 8.3.4.8: a literal, null or metadata access expression is model-level evaluable.
+			value = slices.ContainsFunc([]string{"LiteralExpression", "NullExpression", "MetadataAccessExpression"},
+				func(ancestor string) bool { return ontology.IsAncestorOrSelf(metaclass, ancestor) })
 		} else if property.Name == "isReference" {
 			// SysML 8.3.6.4 deriveUsageIsReference: a usage is referential exactly when not composite.
 			composite, _ := apiJSONMemberValue(element, "isComposite").(bool)
