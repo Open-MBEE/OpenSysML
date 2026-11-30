@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
@@ -37,32 +38,27 @@ func (s *Session) lookupSymbol(name string) (*symbols.Symbol, string, error) {
 	return s.lookupSymbolOfKinds(name)
 }
 
-// spelledAs keeps the matches a name ending in the segment last can denote. The index
-// registers names flat, so `P::'a::b'` and `P::a::b` read alike there: a member whose name
-// holds `::` answers the segment that spells it whole, and such a segment that member only.
-// Declarations of both spellings stay together, for the report of their clash.
-func spelledAs(matches []*symbols.Symbol, last string) []*symbols.Symbol {
-	kept := matches[:0:0]
-	for _, sym := range matches {
-		if symbols.Spells(sym, last) {
-			kept = append(kept, sym)
-		}
-	}
-	if len(kept) != 0 && len(kept) != len(matches) {
-		return matches
-	}
-	return kept
-}
-
 // lookupSymbolOfKinds resolves a name as lookupSymbol does. want narrows the
 // suggestions offered when nothing resolves to the kinds the command can act
 // on, and decides nothing about what a resolved name denotes.
 func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
+	sym, fqn, err := s.resolveNamed(name, want...)
+	if err != nil {
+		return nil, "", err
+	}
+	return sym, heldName(sym, fqn), nil
+}
+
+// resolveNamed is lookupSymbolOfKinds with the name the index registers the symbol under.
+func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
 	// A name the notation reads is resolved by the text it names; anything else is
 	// looked up as typed, so the failure reported is about what was typed.
 	qualified, segments := strings.Contains(name, "::"), strings.Split(name, "::")
 	if p := s.parseName(name); p.ok {
 		name, qualified, segments = p.name, p.qualified, p.segments
+	} else if held := heldSegments(name); !slices.Contains(held, "") && strings.Join(held, "::") != name {
+		// A held name (My Pkg::'a::b') quotes only what holds `::`.
+		name, qualified, segments = strings.Join(held, "::"), len(held) > 1, held
 	}
 	docScopes := s.docScopes()
 	// The library is searched even from an empty session, so a qualified
@@ -73,7 +69,7 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 	}
 
 	if qualified {
-		matches := spelledAs(idx.LookupQualified(name), segments[len(segments)-1])
+		matches := symbolfacts.SpelledBy(idx.LookupQualified(name), segments)
 		switch len(matches) {
 		case 0:
 			// The index registers no import under a name holding `::`, which
@@ -140,11 +136,11 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 // object its qualifier names, since the last segment is the feature read from
 // it. The second result is the found object's FQN, for reporting.
 func (s *Session) owningInstance(fqn string) (*runtime.Instance, string) {
-	segments := strings.Split(fqn, "::")
-	if len(segments) < 2 {
+	owner, ok := heldOwner(fqn)
+	if !ok {
 		return nil, ""
 	}
-	return s.objectNamed(strings.Join(segments[:len(segments)-1], "::"))
+	return s.objectNamed(owner)
 }
 
 // objectNamed returns the object a fully-qualified name denotes: the one
@@ -165,11 +161,15 @@ func (s *Session) heldRoot(fqn string) (*runtime.Instance, string, []string) {
 	if fqn == "" {
 		return nil, "", nil
 	}
-	segments := strings.Split(fqn, "::")
+	segments := naming.Segments(fqn)
 	for i := len(segments); i > 0; i-- {
 		key := strings.Join(segments[:i], "::")
 		if inst, ok := s.instances[key]; ok {
-			return inst, key, segments[i:]
+			rest := segments[i:]
+			for j, segment := range rest {
+				rest[j] = naming.Unquote(segment)
+			}
+			return inst, key, rest
 		}
 	}
 	return nil, "", nil

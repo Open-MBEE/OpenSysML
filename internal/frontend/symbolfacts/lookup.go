@@ -19,18 +19,18 @@ import (
 // model's own element, which is what the client asked about.
 func LookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
 	segments := NameSegments(id)
-	if syms := spelledBy(idx.LookupQualified(id), segments); len(syms) > 0 {
+	if syms := SpelledBy(idx.LookupQualified(id), segments); len(syms) > 0 {
 		return modelFirst(idx, syms)
 	}
 	if plain := strings.Join(segments, "::"); plain != id {
-		return modelFirst(idx, spelledBy(idx.LookupQualified(plain), segments))
+		return modelFirst(idx, SpelledBy(idx.LookupQualified(plain), segments))
 	}
 	return nil
 }
 
-// spelledBy keeps the matches of a qualified name whose own names fit its segments: the index
+// SpelledBy keeps the matches of a qualified name whose own names fit its segments: the index
 // records a name holding `::` and a path of that spelling alike, and only one of them was written.
-func spelledBy(matches []*symbols.Symbol, segments []string) []*symbols.Symbol {
+func SpelledBy(matches []*symbols.Symbol, segments []string) []*symbols.Symbol {
 	kept := matches[:0:0]
 	for _, sym := range matches {
 		if spells(sym, segments) {

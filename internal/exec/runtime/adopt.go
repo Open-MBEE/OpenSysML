@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -67,19 +68,19 @@ func (ctx *Context) Changed(shapes *Shapes) (string, bool) {
 		return "", false
 	}
 	for i := len(shapes.types) - 1; i >= 0; i-- {
-		fqn := shapes.types[i]
-		if !ctx.resolvesTo(fqn, shapes.digests[fqn]) {
-			return fqn, true
+		name := shapes.types[i]
+		if !ctx.resolvesTo(name, shapes.digests[name]) {
+			return naming.Recorded(name), true
 		}
 	}
 	return "", false
 }
 
-// resolvesTo reports whether some declaration of the qualified name still has
-// the recorded shape.
-func (ctx *Context) resolvesTo(fqn, digest string) bool {
-	for _, cand := range ctx.model.resolver.Index().LookupQualified(fqn) {
-		if ctx.shapeDigest(cand) == digest {
+// resolvesTo reports whether some declaration a shape was recorded under the name of
+// still has the recorded shape.
+func (ctx *Context) resolvesTo(name, digest string) bool {
+	for _, cand := range ctx.model.resolver.Index().LookupQualified(naming.Recorded(name)) {
+		if ctx.shapeName(cand) == name && ctx.shapeDigest(cand) == digest {
 			return true
 		}
 	}
@@ -129,15 +130,15 @@ func (ctx *Context) recordShape(sym *symbols.Symbol, shapes *Shapes) {
 // recordReached records sym's shape and the shapes of the types its features
 // hold: a change to any of them is a change to what an object of sym holds.
 func (ctx *Context) recordReached(sym *symbols.Symbol, shapes *Shapes) {
-	fqn := ctx.fqnOf(sym)
-	if fqn == "" {
+	name := ctx.shapeName(sym)
+	if name == "" {
 		return
 	}
-	if _, done := shapes.digests[fqn]; done {
+	if _, done := shapes.digests[name]; done {
 		return
 	}
-	shapes.digests[fqn] = ctx.shapeDigest(sym)
-	shapes.types = append(shapes.types, fqn)
+	shapes.digests[name] = ctx.shapeDigest(sym)
+	shapes.types = append(shapes.types, name)
 	if _, named := ctx.libraryShapeIdentity(sym); named {
 		return
 	}
@@ -432,6 +433,12 @@ func (ctx *Context) fqnOf(sym *symbols.Symbol) string {
 	return idx.GetFQN(sym)
 }
 
+// shapeName is the name a declaration's shape is recorded under: its qualified name as an
+// identity (naming.DeclaredNames), which tells `P::'a::b'` from the path `P::a::b`.
+func (ctx *Context) shapeName(sym *symbols.Symbol) string {
+	return naming.DeclaredNames(ctx.fqnOf(sym), symbols.NameChain(sym))
+}
+
 // Adopt takes obj — and every object it holds — over from prev into this
 // context, keeping the identity and the values they carry across a re-analysis
 // of the document they were materialized from. Each object is rebound to the
@@ -555,7 +562,7 @@ func (a *adoption) rebindShaped(sym *symbols.Symbol, what string) (*symbols.Symb
 		return nil, err
 	}
 	fqn := a.ctx.fqnOf(found)
-	want, recorded := a.shapes.digests[fqn]
+	want, recorded := a.shapes.digests[a.ctx.shapeName(found)]
 	if !recorded {
 		return nil, &adoptError{Type: fqn, Reason: "the shape it was materialized against was not recorded"}
 	}
@@ -862,8 +869,10 @@ func (a *adoption) rebind(sym *symbols.Symbol, what string) (*symbols.Symbol, er
 	}
 	idx := a.ctx.model.resolver.Index()
 	var found *symbols.Symbol
+	names := symbols.NameChain(sym)
 	for _, cand := range idx.LookupQualified(fqn) {
-		if cand.Kind != sym.Kind {
+		// A name holding `::` is registered as the path spelled alike is.
+		if cand.Kind != sym.Kind || !slices.Equal(symbols.NameChain(cand), names) {
 			continue
 		}
 		if found != nil {
