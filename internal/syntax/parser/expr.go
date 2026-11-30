@@ -647,20 +647,54 @@ func (p *Parser) atBodyExprMember() bool {
 }
 
 // bodyArgument parses the body a name is invoked with. Where the '{' may instead open an action
-// node's body, it is an argument only when it reads as one cleanly and yields a result.
+// node's body, it is an argument only when it ends in a result expression.
 func (p *Parser) bodyArgument() (ast.Node, bool) {
-	if !p.nodeBodyAhead {
-		return p.parseBodyExpr(p.peek().Span.Offset), true
+	if p.nodeBodyAhead && !p.bodyYieldsResult() {
+		return nil, false
+	}
+	return p.parseBodyExpr(p.peek().Span.Offset), true
+}
+
+// bodyYieldsResult reports whether the braced body ahead ends in an expression: what follows its
+// last top-level ';', or the last member closed by a '}', reads as one up to the closing brace.
+func (p *Parser) bodyYieldsResult() bool {
+	afterSemicolon, afterBrace, end := 1, 0, -1
+	for n, depth := 1, 1; end < 0; n++ {
+		switch p.peekN(n).Kind {
+		case lexer.EOF:
+			return false
+		case lexer.LBrace:
+			depth++
+		case lexer.RBrace:
+			switch depth--; depth {
+			case 0:
+				end = n
+			case 1:
+				afterBrace = n + 1
+			}
+		case lexer.Semicolon:
+			if depth == 1 {
+				afterSemicolon = n + 1
+			}
+		}
+	}
+	return p.exprEndsAt(afterSemicolon, end) || afterBrace > afterSemicolon && p.exprEndsAt(afterBrace, end)
+}
+
+// exprEndsAt reports whether the tokens from start up to end ahead read as one expression. It is a
+// trial: the parser is left where it was.
+func (p *Parser) exprEndsAt(start, end int) bool {
+	if start == end {
+		return false
 	}
 	cp := p.checkpoint()
 	defer p.release()
-	diagnostics := len(p.Diagnostics)
-	body := p.parseBodyExpr(p.peek().Span.Offset)
-	if b, ok := body.(*ast.BodyExpr); ok && b.Result != nil && len(p.Diagnostics) == diagnostics {
-		return body, true
-	}
-	p.restore(cp)
-	return nil, false
+	defer p.restore(cp)
+	defer func(ahead bool) { p.nodeBodyAhead = ahead }(p.nodeBodyAhead)
+	p.nodeBodyAhead = false
+	p.pos += start
+	p.ParseExpression()
+	return p.pos == cp.pos+end && len(p.Diagnostics) == cp.diagnosticLen
 }
 
 // parseBodyExpr parses `{ [doc] (in param ;)* (member)* resultExpr }`.
