@@ -1848,6 +1848,12 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			return err
 		}
 		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(n.HasBody))
+		if n.Terminates != nil {
+			// `action stop terminate process;` names the occurrence it terminates after its head.
+			if err := e.expression(subject, e.sysx(xExpression), xExpression, within, n.Terminates.Target); err != nil {
+				return err
+			}
+		}
 		if !local && (inBody || n.Kind == ast.UsageMetadata) {
 			e.metadataBodies[fqn] = true
 		}

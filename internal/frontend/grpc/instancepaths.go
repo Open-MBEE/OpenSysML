@@ -40,7 +40,13 @@ func (s *Service) InstancePaths(ctx context.Context, req *pb.InstancePathsReques
 	for _, root := range held.roots() {
 		labels[root.Object.ID] = root.Label
 	}
-	found, truncated := pathsFromRoots(held.rt, held.rootObjects(), target, protoconv.DefaultGraphBounds().Depth, maxInstancePaths)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	found, truncated, err := pathsFromRoots(ctx, held.rt, held.rootObjects(), target, protoconv.DefaultGraphBounds().Depth, maxInstancePaths)
+	if err != nil {
+		return nil, err
+	}
 	resp := &pb.InstancePathsResponse{Truncated: truncated}
 	for _, rp := range found {
 		pbRoot := &pb.InstanceRoot{InstanceId: rp.root.ID}
@@ -65,24 +71,30 @@ type rootPath struct {
 // pathsFromRoots lists the paths to target from each root in turn, at most
 // limit in all: once the limit is spent, a later root that still reaches the
 // target makes the answer truncated rather than longer.
-func pathsFromRoots(rt *runtime.Context, roots []*runtime.Instance, target *runtime.Instance, depth, limit int) ([]rootPath, bool) {
+func pathsFromRoots(ctx context.Context, rt *runtime.Context, roots []*runtime.Instance, target *runtime.Instance, depth, limit int) ([]rootPath, bool, error) {
 	var paths []rootPath
 	truncated := false
 	for _, root := range roots {
 		remaining := limit - len(paths)
 		if remaining <= 0 {
-			more := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: 1})
+			more := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: 1, Context: ctx})
+			if more.Err != nil {
+				return nil, false, more.Err
+			}
 			if len(more.Steps) > 0 || more.Truncated {
 				truncated = true
 				break
 			}
 			continue
 		}
-		found := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: remaining})
+		found := rt.PathsTo(root, target, runtime.PathBounds{Depth: depth, Paths: remaining, Context: ctx})
+		if found.Err != nil {
+			return nil, false, found.Err
+		}
 		truncated = truncated || found.Truncated
 		for _, steps := range found.Steps {
 			paths = append(paths, rootPath{root: root, steps: steps})
 		}
 	}
-	return paths, truncated
+	return paths, truncated, nil
 }

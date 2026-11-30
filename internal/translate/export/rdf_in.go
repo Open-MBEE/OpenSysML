@@ -788,6 +788,8 @@ type decoder struct {
 	bodyAt map[*element]region
 	// nl is the line ending rebuilt notation is written with.
 	nl string
+	// identityHidden caches identityPackageHidden once identityHiddenKnown is set.
+	identityHidden, identityHiddenKnown bool
 }
 
 // newline is the line ending most of the stored element text uses, as the
@@ -2221,7 +2223,7 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 				fields = append(fields, fmt.Sprintf("%s = %s;", f.name, source.StringText(f.value)))
 			}
 		}
-		out = append(out, identityAnnotation{"IdentityMetadata::ProjectRef", strings.Join(fields, " ")})
+		out = append(out, identityAnnotation{d.identityMetaclass(identity.ProjectRefFQN), strings.Join(fields, " ")})
 	}
 	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.qname) &&
 		!d.modeDerivedUUID(el.elementID, el.qname, d.rootQNameOf(el)) && !d.subactionMembershipID(el)) {
@@ -2229,9 +2231,47 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 			d.implied++
 			return out
 		}
-		out = append(out, identityAnnotation{"IdentityMetadata::ElementId", fmt.Sprintf("id = %s;", source.StringText(el.elementID))})
+		out = append(out, identityAnnotation{d.identityMetaclass(identity.ElementIdFQN), fmt.Sprintf("id = %s;", source.StringText(el.elementID))})
 	}
 	return out
+}
+
+// identityMetaclass spells an identity metadata definition as an annotation's type: from the
+// root namespace where the graph names something else as its library package is named.
+func (d *decoder) identityMetaclass(fqn string) string {
+	if d.identityPackageHidden() {
+		return "$::" + fqn
+	}
+	return fqn
+}
+
+// identityPackageNames are the properties stating a name an element is looked up by.
+var identityPackageNames = map[string]bool{
+	rdf.SysML + pDeclaredName: true, rdf.SysML + pDeclaredShortName: true,
+	rdf.SysML + pName: true, rdf.SysML + "shortName": true,
+	rdf.SysML + pMemberName: true, rdf.SysML + pMemberShortName: true,
+}
+
+// identityPackageHidden reports whether any subject but the library package and its membership bears
+// that package's name: one in scope of an annotation would be read as its type's first segment.
+func (d *decoder) identityPackageHidden() bool {
+	if d.identityHiddenKnown {
+		return d.identityHidden
+	}
+	d.identityHiddenKnown = true
+	pkg, _, _ := strings.Cut(identity.ElementIdFQN, "::")
+	for _, t := range d.graph.Triples() {
+		if !identityPackageNames[t.Predicate.Value] || t.Object.Value != pkg {
+			continue
+		}
+		id, _ := d.graph.Lexical(t.Subject, rdf.SysML+pElementID)
+		qname, _ := d.graph.Lexical(t.Subject, rdf.SysML+pQualifiedName)
+		if !NormativeSubject(id, qname) {
+			d.identityHidden = true
+			break
+		}
+	}
+	return d.identityHidden
 }
 
 // modeDerivedUUID reports whether id is the elementId the uuid id form derives
@@ -3129,6 +3169,9 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A terminate action usage closes its head with `terminate` (SysML.xtext TerminateActionUsage).
 	if el.metaclass == mTerminate {
 		head += " terminate"
+		if target, ok := d.stringOf(el, rdf.OpenSysML+xExpression); ok {
+			head += " " + target
+		}
 	}
 	value, hasValue := d.stringOf(el, rdf.SysML+pValue)
 	// An assignment stating no sysx:assignedValue is an older graph's, whose value is the operand after `:=`.

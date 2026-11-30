@@ -1261,6 +1261,29 @@ func holdsObjects(feat *EffectiveFeature) bool {
 	return objectFeature(feat.Symbol)
 }
 
+// holdsObjectValues reports whether a feature's values are objects its owner holds:
+// an object usage's, or the structured values of an attribute.
+func (ctx *Context) holdsObjectValues(feat *EffectiveFeature) bool {
+	return holdsObjects(feat) || feat.Symbol != nil && ctx.namesStructuredValue(feat.Symbol)
+}
+
+// reachesObjects reports whether a feature's values are objects validating its owner
+// reaches: the ones it holds, and the ones a reference usage of it is bound to.
+func (ctx *Context) reachesObjects(feat *EffectiveFeature) bool {
+	return ctx.holdsObjectValues(feat) || feat.Symbol != nil && ctx.referencesObjects(feat)
+}
+
+// referencesObjects reports whether a feature is a reference usage that may be bound to
+// objects: a subject or a parameter is bound per evaluation, and one typed by data holds values.
+func (ctx *Context) referencesObjects(feat *EffectiveFeature) bool {
+	sym := feat.Symbol
+	if sym.Kind != symbols.SymbolReferenceUsage || isSubjectUsage(sym) || semantics.IsBehaviorParameter(sym) {
+		return false
+	}
+	_, declared := sym.Decl.(*ast.Usage)
+	return declared && !ctx.model.semantics.IsDataType(feat.Type)
+}
+
 // objectFeature reports whether sym declares a feature whose values are objects.
 func objectFeature(sym *symbols.Symbol) bool {
 	if sym == nil {
