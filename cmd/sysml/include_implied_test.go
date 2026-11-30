@@ -116,8 +116,7 @@ func TestRecordedConversionReportsImpliedOmitted(t *testing.T) {
 	}
 }
 
-// Two project scopes convert with implied relationships included whatever the id form, the
-// interchange form of the API JSON among them.
+// Two project scopes convert with implied relationships included whatever the id form.
 func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()
@@ -130,7 +129,7 @@ func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
 		}
 		files = append(files, file)
 	}
-	for _, form := range [][]string{{"ttl"}, {"ttl", "-id", "uuid"}, {"api-json", "-id", "uuid"}, {"api-json", "-interchange"}, {"api-json", "-interchange", "-id", "uuid"}} {
+	for _, form := range [][]string{{"ttl"}, {"ttl", "-id", "uuid"}, {"api-json"}, {"api-json", "-id", "uuid"}} {
 		var out, notes bytes.Buffer
 		cmd := exec.Command(binary, append(append([]string{"-include-implied", "-convert"}, form...), files...)...)
 		cmd.Stdout, cmd.Stderr = &out, &notes
@@ -144,6 +143,39 @@ func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
 		}
 		if !strings.Contains(out.String(), implied) {
 			t.Errorf("-convert %v states no %s", form, implied)
+		}
+	}
+}
+
+// The interchange form carries no marker to read included implied relationships back by, so the
+// two are refused together, for one document and for several, and nothing is written.
+func TestConvertRefusesInterchangeIncludingImplied(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	var files []string
+	for name, text := range map[string]string{
+		"m4": "package M4 { part def A { part x; } part a : A { part y; } }\n",
+		"m5": "package M5 { part def A; part a : A; }\n",
+	} {
+		file := filepath.Join(dir, name+".sysml")
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	for _, inputs := range [][]string{files[:1], files[1:], files} {
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, append([]string{"-convert", "api-json", "-interchange", "-include-implied"}, inputs...)...)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err == nil {
+			t.Errorf("-interchange -include-implied of %d document(s) is accepted", len(inputs))
+		}
+		if !strings.Contains(notes.String(), convert.ErrInterchangeIncludesImplied.Error()) || out.Len() != 0 {
+			t.Errorf("-interchange -include-implied of %d document(s) wrote %d bytes and said %q", len(inputs), out.Len(), notes.String())
+		}
+		// Without the option the same documents convert.
+		if err := exec.Command(binary, append([]string{"-convert", "api-json", "-interchange"}, inputs...)...).Run(); err != nil {
+			t.Errorf("-interchange of %d document(s): %v", len(inputs), err)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package convert
 
 import (
 	"bytes"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -390,5 +391,18 @@ func TestIncludedOutputOfAModelDeclaringAnElementID(t *testing.T) {
 		if strings.Contains(subject.Value, "ElementId") || strings.Contains(subject.Value, "__id_") {
 			t.Errorf("<%s> is written for the annotation", subject.Value)
 		}
+	}
+}
+
+// In process the interchange form refuses implied relationships as the command does.
+func TestInterchangeRefusesIncludedImplied(t *testing.T) {
+	opts := Options{IncludeImplied: true, Interchange: true}
+	if _, err := ConvertWith("m.sysml", []byte(impliedModel), FormatSysML, FormatAPIJSON, opts); !errors.Is(err, ErrInterchangeIncludesImplied) {
+		t.Errorf("one document: %v", err)
+	}
+	var out bytes.Buffer
+	err := ConvertModelTo(&out, []Input{{Name: "m.sysml", Data: []byte(impliedModel)}}, FormatAPIJSON, opts)
+	if !errors.Is(err, ErrInterchangeIncludesImplied) || out.Len() != 0 {
+		t.Errorf("a model of documents: %v, %d bytes written", err, out.Len())
 	}
 }

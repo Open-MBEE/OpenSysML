@@ -410,6 +410,9 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 	if includeImplied && from != convert.FormatSysML {
 		return opts, errors.New("-include-implied applies to a model in the textual notation: the implied relationships are those of the model as analyzed")
 	}
+	if includeImplied && interchangeForm {
+		return opts, convert.ErrInterchangeIncludesImplied
+	}
 	opts.IncludeImplied = includeImplied
 	if keepLineBreaks && (from != convert.FormatSysML || to != convert.FormatSysML) {
 		return opts, errors.New("-keep-line-breaks applies to -convert sysml or kerml of a model in that notation")

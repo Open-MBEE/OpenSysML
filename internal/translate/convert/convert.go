@@ -253,11 +253,19 @@ func ConvertModel(inputs []Input, to Format, opts Options) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// ErrInterchangeIncludesImplied refuses the interchange form with implied relationships included:
+// it carries no marker, so the document would read back as an external writer's, not as written.
+var ErrInterchangeIncludesImplied = errors.New("-interchange does not combine with -include-implied: the interchange form leaves out " +
+	"the marker that tells included implied relationships from authored ones, so the document would not read back as the model as written")
+
 // ConvertModelTo is ConvertModel writing to out; the API's JSON element array is
 // written an element at a time rather than built whole.
 func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) error {
 	if to != FormatTurtle && to != FormatAPIJSON {
 		return fmt.Errorf("a model of several documents converts to %s or %s, not %s", FormatTurtle, FormatAPIJSON, to)
+	}
+	if opts.IncludeImplied && opts.Interchange {
+		return ErrInterchangeIncludesImplied
 	}
 	var graph *rdf.Graph
 	if to == FormatTurtle || opts.WritesLibraryStubs() {
@@ -438,6 +446,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		return written(rdf.WriteTurtle(graph), nil)
 
 	case from == FormatSysML && to == FormatAPIJSON:
+		if opts.IncludeImplied && opts.Interchange {
+			return nil, ErrInterchangeIncludesImplied
+		}
 		toGraph := export.ElementGraphWith
 		switch {
 		case opts.WritesLibraryStubs() && opts.IncludeImplied:

@@ -2782,6 +2782,11 @@ option reproduces the included output. A graph in which an element owns a
 relationship stating `isImplied` without stating `isImpliedIncluded` is refused
 (`validateElementIsImpliedIncluded`, KerML 8.3.2.1.2).
 
+`-interchange` refuses the option. Its document leaves out the `sysx:` keys, the
+marker of this mapping among them, so it would read back as an external writer's
+element form with the implied relationships kept as authored. How such a
+document is to be read is a later step.
+
 Two things to know about agreement with reflection. In the default output,
 reflection answers derived values that rest on implied relationships (a part
 usage's `type` through its implied subsetting) while the output leaves the
