@@ -1350,8 +1350,11 @@ func hasNonEndSubsetter(subsetters []EffectiveFeature) bool {
 // subsetting it hold (KerML 1.1 §7.3.4.5): a requirement's `actors` is its actor parameters.
 func (inst *Instance) materializeReferentialCollection(ctx *Context, fv *FeatureValue, name string, open *openPopulation) (*FeatureValue, error) {
 	// A collection only connector ends subset (`participant`) is answered by the ends, not gathered here.
-	if fv.Feature.Scalar() || !hasNonEndSubsetter(ctx.subsettingFeaturesOf(inst, name)) && !ctx.reachedByASubsetter(inst, name) {
+	if !hasNonEndSubsetter(ctx.subsettingFeaturesOf(inst, name)) && !ctx.reachedByASubsetter(inst, name) {
 		return fv, nil
+	}
+	if fv.Feature.Scalar() {
+		return inst.holdReferentialSubsetters(ctx, fv, name)
 	}
 	// A subsetter without a value yet (`otherParticipants` of a port no interface connects)
 	// leaves the collection unread rather than failing it.
@@ -1377,6 +1380,19 @@ func (inst *Instance) materializeReferentialCollection(ctx *Context, fv *Feature
 		return fv, nil
 	}
 	return inst.holdContributed(ctx, fv, name, contributed)
+}
+
+// holdReferentialSubsetters makes a referential feature of one representative value, which makes none of its
+// own, hold what the features subsetting it hold; one of them without a value yet leaves it unread.
+func (inst *Instance) holdReferentialSubsetters(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
+	held, err := inst.holdSubsetterObjects(ctx, fv, name)
+	if err == nil && !held {
+		err = inst.holdSubsettersBeside(ctx, fv, name)
+	}
+	if errors.Is(err, ErrNoValue) {
+		return fv, nil
+	}
+	return fv, err
 }
 
 // materializeVariation binds a variation to the variant its default selects.
@@ -1732,7 +1748,11 @@ func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name 
 	if !fv.Feature.MultiplicityDefaulted || ctx.holdsOneValue(inst, name) {
 		return nil
 	}
-	held, seen := appendUniqueInstances(nil, []Value{fv.Value}, nil)
+	var held []Value
+	var seen map[int64]bool
+	if fv.Value.Kind == ValInstance {
+		held, seen = appendUniqueInstances(nil, []Value{fv.Value}, nil)
+	}
 	// A subsetter stating or making a value is read itself: an optional one above it may not hold it yet.
 	for _, holder := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
 		sub, err := inst.GetFeatureValue(ctx, holder.Name)
@@ -1749,9 +1769,13 @@ func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name 
 	if err != nil {
 		return err
 	}
-	if held, _ = appendUniqueInstances(held, contributed, seen); len(held) > 1 {
+	switch held, _ = appendUniqueInstances(held, contributed, seen); {
+	case len(held) > 1:
 		fv.Values = sequenceOf(held)
+	case len(held) == 1:
+		fv.Value = held[0]
 	}
+	fv.Materialized = fv.Materialized || len(held) > 0
 	return nil
 }
 

@@ -135,6 +135,46 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			}
 		}
 	}
+	// A referential feature makes no value of its own, so it holds only what the features subsetting it hold.
+	for _, referential := range []struct {
+		name, body string
+		subsetted  map[string]string
+	}{
+		{name: "required", body: "ref part w : Node; part v : Node :> w;", subsetted: map[string]string{"v": "w"}},
+		{name: "two_required", body: "ref part w : Node; part a : Node :> w; part b : Node :> w;", subsetted: map[string]string{"a": "w", "b": "w"}},
+		{name: "optional", body: "ref part w : Node [0..1]; part v : Node :> w;", subsetted: map[string]string{"v": "w"}},
+		{name: "required_under_optional", body: "ref part w : Node; part m : Node [0..1] :> w; part v : Node :> m;",
+			subsetted: map[string]string{"v": "m", "m": "w"}},
+		{name: "action_stating_no_multiplicity", body: "ref action w : Act; action v : Act :> w;", subsetted: map[string]string{"v": "w"}},
+	} {
+		t.Run("referential/"+referential.name, func(t *testing.T) {
+			src := "package test { part def Node; action def Act; part def Box { " + referential.body + " } }"
+			names := []string{"w"}
+			for name := range referential.subsetted {
+				names = append(names, name)
+			}
+			slices.Sort(names)
+			for _, order := range readOrders(names) {
+				ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				held := map[string]string{}
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("read order %v: %s: %v", order, name, err)
+					}
+					held[name] = FormatValue(fv.HeldValue())
+				}
+				for name, above := range referential.subsetted {
+					if !strings.HasPrefix(held[name], "instance(") || held[name] != held[above] {
+						t.Errorf("read order %v: %s = %s, %s = %s, want one object", order, name, held[name], above, held[above])
+					}
+				}
+			}
+		})
+	}
 	// An optional feature valued by an optional subsetter holds what the required one below that holds.
 	t.Run("optional_valued_by_an_optional_subsetter_over_a_required_one", func(t *testing.T) {
 		const src = `
