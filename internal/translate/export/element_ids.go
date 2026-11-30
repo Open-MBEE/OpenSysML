@@ -139,6 +139,11 @@ func identityIDsOf(res *resolve.Resolver, encoders []*encoder, referenced []bool
 			return nil, err
 		}
 	}
+	return recordedElementIDs(res, encoders), nil
+}
+
+// recordedElementIDs records each written declaration's id from the encoders' identity tables, making no claim.
+func recordedElementIDs(res *resolve.Resolver, encoders []*encoder) *ElementIDs {
 	ids := newElementIDTables(res, encoders)
 	for _, e := range encoders {
 		parents := e.parentDeclarations()
@@ -146,7 +151,7 @@ func identityIDsOf(res *resolve.Resolver, encoders []*encoder, referenced []bool
 			ids.recordDeclaration(e, node, parents)
 		}
 	}
-	return ids, nil
+	return ids
 }
 
 func newElementIDTables(res *resolve.Resolver, encoders []*encoder) *ElementIDs {

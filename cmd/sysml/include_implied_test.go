@@ -1,0 +1,94 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+)
+
+// -include-implied writes a model's implied relationships to Turtle and API JSON, leaves the default
+// output as it was, says what output in the notation leaves out, and is refused where it has no meaning.
+func TestConvertIncludeImplied(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	model := filepath.Join(dir, "p.sysml")
+	const text = "package P {\n    part def A;\n    part a : A;\n}\n"
+	if err := os.WriteFile(model, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	convertFile := func(file string, args ...string) (stdout, stderr string) {
+		t.Helper()
+		cmd := exec.Command(binary, append([]string{file}, args...)...)
+		var out, errs bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errs
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, errs.String())
+		}
+		return out.String(), errs.String()
+	}
+	convertTo := func(args ...string) (stdout, stderr string) {
+		t.Helper()
+		return convertFile(model, args...)
+	}
+	for _, form := range []struct{ format, implied, included string }{
+		{"ttl", `sysml:isImplied "true"^^xsd:boolean`, `sysml:isImpliedIncluded "true"^^xsd:boolean`},
+		{"api-json", `"isImplied": true`, `"isImpliedIncluded": true`},
+	} {
+		if plain, _ := convertTo("-convert", form.format); strings.Contains(plain, form.implied) || strings.Contains(plain, form.included) {
+			t.Errorf("-convert %s states an implied relationship without -include-implied", form.format)
+		}
+		included, _ := convertTo("-convert", form.format, "-include-implied")
+		if !strings.Contains(included, form.implied) || !strings.Contains(included, form.included) {
+			t.Errorf("-convert %s -include-implied states no %s or no %s", form.format, form.implied, form.included)
+		}
+		// Read back, the included output is the model as written, and the reader says what it left out.
+		saved := filepath.Join(dir, "included."+map[string]string{"ttl": "ttl", "api-json": "json"}[form.format])
+		if err := os.WriteFile(saved, []byte(included), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		back, notes := convertFile(saved, "-convert", "sysml")
+		if back != text {
+			t.Errorf("the %s written with -include-implied reads back as\n%s\nwant\n%s", form.format, back, text)
+		}
+		if !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+			t.Errorf("reading the %s written with -include-implied said %q, want the notice that implied relationships are left out", form.format, notes)
+		}
+	}
+	out, notes := convertTo("-convert", "sysml", "-include-implied")
+	if out != text {
+		t.Errorf("-convert sysml -include-implied wrote\n%s\nwant the model as written", out)
+	}
+	if !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-convert sysml -include-implied said %q, want the notice that implied relationships are left out", notes)
+	}
+	if _, notes := convertTo("-convert", "sysml"); strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Error("-convert sysml gives the notice without -include-implied")
+	}
+
+	ttl := filepath.Join(dir, "included.ttl")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"without -convert", []string{model, "-include-implied"}, "-include-implied requires -convert"},
+		{"of a graph", []string{ttl, "-convert", "api-json", "-include-implied"}, "-include-implied applies to a model in the textual notation"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := exec.Command(binary, tc.args...).CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+				t.Fatalf("exit = %v, want status 2\n%s", err, out)
+			}
+			if !strings.Contains(string(out), tc.want) {
+				t.Errorf("stderr = %q, want it to say %q", out, tc.want)
+			}
+		})
+	}
+}

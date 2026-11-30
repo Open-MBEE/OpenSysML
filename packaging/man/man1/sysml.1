@@ -289,6 +289,15 @@ With \-convert sysml or kerml, keep the author's line breaks and fix
 indentation and spacing only, instead of laying statements out one per line
 (default off)
 .TP
+.B \-include\-implied
+With \-convert ttl or api\-json of a model in the notation, include the
+model's implied relationships (KerML 8.3.2.1): each implied specialization,
+redefinition, type featuring and binding connector is written as an element
+stating isImplied, with the elements held for it, and every element states
+isImpliedIncluded. With \-convert sysml or kerml they are left out, which a
+notice says: the notation has no form for an implied relationship (default
+off)
+.TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
 every KerML and SysML file of it, as one model whose elements carry their

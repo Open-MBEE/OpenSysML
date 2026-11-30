@@ -1480,6 +1480,15 @@ ReferenceSubsetting::referencingFeature	spec-examples	309	309	0	0	299	299	0	0	0
 ReferenceSubsetting::referencingFeature	testdata	20	20	0	0	16	16	0	0	0
 ReferenceSubsetting::referencingFeature	examples	1235	1235	0	0	1171	1171	0	0	0
 ReferenceSubsetting::referencingFeature	manual-examples	93	93	0	0	93	93	0	0	0
+Relationship::isImplied	training	6726	6726	0	0	6990	6990	0	0	0
+Relationship::isImplied	pilot-examples	23615	23615	0	0	24172	24172	0	0	0
+Relationship::isImplied	pilot-validation	8222	8222	0	0	8355	8355	0	0	0
+Relationship::isImplied	kerml-examples	5196	5196	0	0	5465	5465	0	0	0
+Relationship::isImplied	spec-examples	7016	7016	0	0	8570	8570	0	0	0
+Relationship::isImplied	testdata	1465	1465	0	0	1617	1617	0	0	0
+Relationship::isImplied	examples	34473	34473	0	0	35714	35714	0	0	0
+Relationship::isImplied	probes	26	26	0	0	30	30	0	0	0
+Relationship::isImplied	manual-examples	5378	5378	0	0	5620	5620	0	0	0
 Relationship::ownedRelatedElement	training	6726	4643	2083	0	6990	4990	2000	0	0
 Relationship::ownedRelatedElement	pilot-examples	23615	16345	7270	0	24172	17076	7096	0	0
 Relationship::ownedRelatedElement	pilot-validation	8222	5719	2503	0	8355	5964	2391	0	0

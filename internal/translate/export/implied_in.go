@@ -1,0 +1,115 @@
+package export
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+)
+
+// ImpliedOmittedNotice says what output in the notation leaves out of a model whose implied
+// relationships are included: the notation states none as implied, and `:>` would read back as written.
+const ImpliedOmittedNotice = "implied relationships are left out of the textual notation, which has no form " +
+	"for a relationship that is implied: one written as a specialization would read back as authored"
+
+// includesImplied reports a graph this mapping wrote with implied relationships included: an element
+// states Element::isImpliedIncluded true beside the mapping's marker (writeImplied).
+func includesImplied(graph *rdf.Graph) bool {
+	for _, t := range graph.Triples() {
+		if t.Predicate.Value == rdf.SysML+pIsImpliedIncluded && !t.Object.IsIRI() && t.Object.Value == "true" &&
+			graph.BoolValue(t.Subject, rdf.OpenSysML+xStatedDefaults) {
+			return true
+		}
+	}
+	return false
+}
+
+// dropIncludedImplied removes what inclusion added to a graph: each implied relationship, every element
+// one owns, each statement naming one, and the flag. What remains is the graph written without them.
+func dropIncludedImplied(graph *rdf.Graph) error {
+	included := map[rdf.Term]bool{}
+	for _, subject := range graph.Subjects() {
+		if graph.BoolValue(subject, rdf.SysML+pIsImplied) {
+			included[subject] = true
+		}
+	}
+	// An element an implied relationship owns, directly or through what it owns, is held for it.
+	for grown := true; grown; {
+		grown = false
+		for _, subject := range graph.Subjects() {
+			if included[subject] {
+				continue
+			}
+			for _, owning := range []string{pOwningRelationship, pOwner} {
+				if owner, ok := graph.Object(subject, rdf.SysML+owning); ok && included[owner] {
+					included[subject], grown = true, true
+					break
+				}
+			}
+		}
+	}
+	// An annotation names its members by id, which an element and an expression element of one id share.
+	ids := make(map[string]bool, len(included))
+	for subject := range included {
+		ids[rdf.ReferenceID(rdf.Term{}, subject)] = true
+	}
+	var failure error
+	graph.RewriteTriples(func(t *rdf.Triple) bool {
+		switch {
+		case included[t.Subject], t.Object.IsIRI() && included[t.Object]:
+			return false
+		case t.Predicate.Value == rdf.SysML+pIsImpliedIncluded:
+			return false
+		case t.Predicate.Value == rdf.OpenSysML+xStatedDefaults:
+			return !graph.HasProperty(t.Subject, rdf.SysML+pIsImpliedIncluded)
+		case !rdf.IsAnnotationJSON(t.Predicate.Value):
+			return true
+		}
+		members, err := rdf.ParseCollectionJSON(t.Object.Value)
+		if err != nil {
+			// A malformed annotation is reported where collections are reconciled.
+			return true
+		}
+		var kept []string
+		for _, member := range members {
+			if member.ID != "" && ids[rdf.ReferenceID(rdf.Term{}, rdf.ReferenceIRI(t.Subject, member.ID))] {
+				continue
+			}
+			text, err := member.JSON()
+			if err != nil {
+				failure = fmt.Errorf("annotation %s of <%s>: %w", rdf.LocalName(t.Predicate.Value), t.Subject.Value, err)
+				return true
+			}
+			kept = append(kept, text)
+		}
+		if len(kept) == len(members) {
+			return true
+		}
+		if len(kept) < 2 {
+			// A collection of fewer than two members is its statement alone (AnnotateCollections).
+			return false
+		}
+		t.Object = rdf.String("[" + strings.Join(kept, ",") + "]")
+		return true
+	})
+	return failure
+}
+
+// checkImpliedIncluded refuses a graph in which an element owns an implied relationship without
+// stating Element::isImpliedIncluded true (KerML 8.3.2.1.2 validateElementIsImpliedIncluded).
+func checkImpliedIncluded(graph *rdf.Graph) error {
+	for _, relationship := range graph.Subjects() {
+		if !graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+			continue
+		}
+		owner, ok := graph.Object(relationship, rdf.SysML+pOwningRelatedElement)
+		if !ok || !graph.HasProperty(owner, rdf.RDFType) || graph.BoolValue(owner, rdf.SysML+pIsImpliedIncluded) {
+			continue
+		}
+		return &UnsupportedError{
+			What: "<" + owner.Value + ">, which owns the implied relationship <" + relationship.Value + ">",
+			Note: "an element owning a relationship that states isImplied must state isImpliedIncluded true (validateElementIsImpliedIncluded)",
+		}
+	}
+	return nil
+}

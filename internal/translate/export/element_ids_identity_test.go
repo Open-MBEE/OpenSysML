@@ -34,7 +34,7 @@ func TestElementIDsByIdentityAreTheWrittenIDs(t *testing.T) {
 			continue
 		}
 		docs := []ModelDocument{{File: sf, Root: root}}
-		graph, _, encoders, err := modelToRDF(docs, IDQualifiedName)
+		graph, _, encoders, err := modelToRDF(docs, IDQualifiedName, false)
 		if err != nil {
 			continue
 		}
@@ -166,7 +166,7 @@ const writtenRelationshipsModel = "package R {\n\tprivate import ScalarValues::*
 func TestElementIDReaderMintsEveryWrittenRelationship(t *testing.T) {
 	sf, _, doc := readerIndex(t, "r.sysml", writtenRelationshipsModel)
 	docs := []ModelDocument{{File: sf, Root: doc.Root}}
-	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName)
+	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName, false)
 	if err != nil {
 		t.Fatalf("modelToRDF: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestElementIDReaderClaimsWhatTheWriterClaims(t *testing.T) {
 	_, _, written := readerIndex(t, "w.sysml", "package W { part def C; }\n")
 	_, _, referenced := readerIndex(t, "r.sysml", "package R {\n\t@IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n\tpart def A { @IdentityMetadata::ElementId { id = \"shared\"; } }\n\tpart def B { @IdentityMetadata::ElementId { id = \"shared\"; } }\n}\n")
 	docs := []ModelDocument{{File: written.File, Root: written.Root}, {File: referenced.File, Root: referenced.Root, Referenced: true}}
-	if _, _, _, err := modelToRDF(docs, IDQualifiedName); err != nil {
+	if _, _, _, err := modelToRDF(docs, IDQualifiedName, false); err != nil {
 		t.Fatalf("the writer refuses the model the test assumes it accepts: %v", err)
 	}
 	if _, err := NewElementIDs(docs); err != nil {
@@ -317,7 +317,7 @@ const boundEndsModel = `package P {
 func TestElementIDReaderMintsEveryBoundEnd(t *testing.T) {
 	sf, _, doc := readerIndex(t, "ends.sysml", boundEndsModel)
 	docs := []ModelDocument{{File: sf, Root: doc.Root}}
-	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName)
+	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName, false)
 	if err != nil {
 		t.Fatalf("modelToRDF: %v", err)
 	}

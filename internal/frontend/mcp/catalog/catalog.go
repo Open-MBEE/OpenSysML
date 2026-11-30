@@ -264,6 +264,7 @@ var Unserved = map[string]string{
 	"portable":            "MigrateRequest has no portable field",
 	"keep-line-breaks":    "ConvertRequest has no keep-line-breaks field",
 	"interchange":         "ConvertRequest has no interchange field",
+	"include-implied":     "ConvertRequest has no include-implied field",
 	"render-all":          "no RPC renders every declared view",
 	"render-overlay":      "RenderViewRequest has no overlay field",
 	"list":                noListing,

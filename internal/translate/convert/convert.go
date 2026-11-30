@@ -216,6 +216,9 @@ type Options struct {
 	// Interchange has the API JSON output hold each element as the normative SysML.json
 	// describes it (export.APIJSONOptions.Interchange).
 	Interchange bool
+	// IncludeImplied writes each implied relationship as an element stating isImplied (KerML 8.3.2.1);
+	// output in the notation, which has no form for one, leaves them out (ImpliedOmittedNotice).
+	IncludeImplied bool
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
@@ -267,7 +270,11 @@ func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) erro
 		if err != nil {
 			return err
 		}
-		if graph, err = export.ModelElementGraphWith(documents, opts.ID); err != nil {
+		toGraph := export.ModelElementGraphWith
+		if opts.IncludeImplied {
+			toGraph = export.ModelElementGraphIncludingImplied
+		}
+		if graph, err = toGraph(documents, opts.ID); err != nil {
 			return err
 		}
 	}
@@ -280,6 +287,9 @@ func ModelGraph(inputs []Input, opts Options) (*rdf.Graph, error) {
 	documents, err := modelDocuments(inputs)
 	if err != nil {
 		return nil, err
+	}
+	if opts.IncludeImplied {
+		return export.ModelToRDFIncludingImplied(documents, opts.ID)
 	}
 	return export.ModelToRDFWith(documents, opts.ID)
 }
@@ -417,7 +427,11 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		return syntax, nil
 
 	case from == FormatSysML && to == FormatTurtle:
-		graph, err := sysmlToRDFWith(name, data, opts.ID)
+		toGraph := export.ToRDFWith
+		if opts.IncludeImplied {
+			toGraph = export.ToRDFIncludingImplied
+		}
+		graph, err := sysmlToGraph(name, data, opts.ID, toGraph)
 		if err != nil {
 			return nil, err
 		}
@@ -425,8 +439,13 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 
 	case from == FormatSysML && to == FormatAPIJSON:
 		toGraph := export.ElementGraphWith
-		if opts.WritesLibraryStubs() {
+		switch {
+		case opts.WritesLibraryStubs() && opts.IncludeImplied:
+			toGraph = export.ToRDFIncludingImplied
+		case opts.WritesLibraryStubs():
 			toGraph = export.ToRDFWith
+		case opts.IncludeImplied:
+			toGraph = export.ElementGraphIncludingImplied
 		}
 		graph, err := sysmlToGraph(name, data, opts.ID, toGraph)
 		if err != nil {
