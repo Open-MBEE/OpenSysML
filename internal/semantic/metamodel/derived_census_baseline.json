@@ -85,7 +85,7 @@
         "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-11-30"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [

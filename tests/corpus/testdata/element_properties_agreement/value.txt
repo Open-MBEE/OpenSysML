@@ -78,10 +78,6 @@ BindingConnectorAsUsage::inheritedFeature	16	symbol-51
 BindingConnectorAsUsage::inheritedMembership	16	symbol-51
 BindingConnectorAsUsage::member	16	symbol-51
 BindingConnectorAsUsage::membership	16	symbol-51
-BindingConnectorAsUsage::relatedElement	1	export-57
-BindingConnectorAsUsage::relatedFeature	1	symbol-52
-BindingConnectorAsUsage::source	1	export-57
-BindingConnectorAsUsage::sourceFeature	1	export-09
 Classifier::feature	2	symbol-51
 Classifier::featureMembership	2	symbol-51
 Classifier::isConjugated	1	export-56
@@ -181,9 +177,6 @@ FlowUsage::input	6	symbol-53
 FlowUsage::isAbstract	19	export-56
 FlowUsage::member	6	symbol-51
 FlowUsage::membership	6	symbol-51
-FlowUsage::relatedElement	2	symbol-80
-FlowUsage::relatedFeature	2	export-57
-FlowUsage::sourceFeature	2	export-09
 FlowUsage::type	2	export-01
 IfActionUsage::ownedFeature	7	symbol-53
 IncludeUseCaseUsage::declaredName	4	symbol-01
@@ -458,10 +451,10 @@ SuccessionAsUsage::inheritedFeature	8	symbol-51
 SuccessionAsUsage::inheritedMembership	8	symbol-51
 SuccessionAsUsage::member	8	symbol-51
 SuccessionAsUsage::membership	8	symbol-51
-SuccessionAsUsage::relatedElement	53	export-57
-SuccessionAsUsage::relatedFeature	53	export-57
-SuccessionAsUsage::source	37	export-57
-SuccessionAsUsage::sourceFeature	48	export-09
+SuccessionAsUsage::relatedElement	38	export-57
+SuccessionAsUsage::relatedFeature	38	export-57
+SuccessionAsUsage::source	25	export-57
+SuccessionAsUsage::sourceFeature	25	export-09
 SuccessionAsUsage::target	34	export-57
 SuccessionAsUsage::targetFeature	34	export-10
 TransitionUsage::member	15	symbol-51

@@ -7734,14 +7734,12 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 					Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
 				})
 			}
+			// An end whose reference names nothing relates nothing; the other ends still do (KerML 8.3.4.5.3).
+			if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+				continue
+			}
 			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
 			if !ok {
-				if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
-					return unsupported(Reason{
-						Category: ReasonUnresolvedReference,
-						Detail:   "Connector::relatedFeature ReferenceSubsetting target is unresolved",
-					})
-				}
 				return unsupported(Reason{
 					Category: ReasonUnrepresentedEndpoint,
 					Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",

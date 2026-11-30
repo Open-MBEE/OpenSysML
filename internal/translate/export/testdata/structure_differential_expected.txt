@@ -16,9 +16,9 @@ root examples: models 71, skipped 0, matched 57724, unmatched 29
   CaseUsage::caseDefinition: equal 32, different 6, symbol-missing 0, symbol-extra 0
   ConnectionUsage::connectionDefinition: equal 66, different 96, symbol-missing 0, symbol-extra 0
   Connector::association: equal 174, different 561, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 423, different 307, symbol-missing 3, symbol-extra 2
-  Connector::sourceFeature: equal 423, different 307, symbol-missing 3, symbol-extra 2
-  Connector::targetFeature: equal 423, different 307, symbol-missing 3, symbol-extra 2
+  Connector::relatedFeature: equal 423, different 310, symbol-missing 0, symbol-extra 2
+  Connector::sourceFeature: equal 423, different 310, symbol-missing 0, symbol-extra 2
+  Connector::targetFeature: equal 426, different 307, symbol-missing 0, symbol-extra 2
   ConstraintUsage::constraintDefinition: equal 291, different 174, symbol-missing 0, symbol-extra 24
   Definition::ownedUsage: equal 727, different 5, symbol-missing 0, symbol-extra 0
   Definition::usage: equal 725, different 7, symbol-missing 0, symbol-extra 0
@@ -68,9 +68,9 @@ root examples: models 71, skipped 0, matched 57724, unmatched 29
   PartUsage::partDefinition: equal 736, different 175, symbol-missing 0, symbol-extra 50
   PortUsage::portDefinition: equal 124, different 2, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 34238, different 2, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 33693, different 329, symbol-missing 6, symbol-extra 212
-  Relationship::source: equal 33925, different 310, symbol-missing 3, symbol-extra 2
-  Relationship::target: equal 33695, different 327, symbol-missing 6, symbol-extra 212
+  Relationship::relatedElement: equal 33693, different 332, symbol-missing 3, symbol-extra 212
+  Relationship::source: equal 33925, different 313, symbol-missing 0, symbol-extra 2
+  Relationship::target: equal 33698, different 327, symbol-missing 3, symbol-extra 212
   RenderingUsage::renderingDefinition: equal 0, different 0, symbol-missing 0, symbol-extra 21
   RequirementDefinition::text: equal 25, different 0, symbol-missing 38, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 291, different 57, symbol-missing 0, symbol-extra 24
@@ -191,9 +191,9 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11485, unmatched
   ConcernUsage::concernDefinition: equal 0, different 2, symbol-missing 0, symbol-extra 2
   ConnectionUsage::connectionDefinition: equal 5, different 9, symbol-missing 0, symbol-extra 0
   Connector::association: equal 73, different 92, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 81, different 81, symbol-missing 3, symbol-extra 0
-  Connector::sourceFeature: equal 81, different 81, symbol-missing 3, symbol-extra 0
-  Connector::targetFeature: equal 81, different 81, symbol-missing 3, symbol-extra 0
+  Connector::relatedFeature: equal 81, different 84, symbol-missing 0, symbol-extra 0
+  Connector::sourceFeature: equal 81, different 84, symbol-missing 0, symbol-extra 0
+  Connector::targetFeature: equal 84, different 81, symbol-missing 0, symbol-extra 0
   ConstraintUsage::constraintDefinition: equal 14, different 25, symbol-missing 0, symbol-extra 6
   Definition::ownedAction: equal 342, different 3, symbol-missing 0, symbol-extra 0
   Definition::ownedConnection: equal 343, different 2, symbol-missing 0, symbol-extra 0
@@ -242,9 +242,9 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11485, unmatched
   PartUsage::partDefinition: equal 188, different 75, symbol-missing 0, symbol-extra 9
   PortUsage::portDefinition: equal 24, different 11, symbol-missing 0, symbol-extra 6
   Relationship::ownedRelatedElement: equal 6816, different 2, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 6661, different 92, symbol-missing 6, symbol-extra 59
-  Relationship::source: equal 6734, different 81, symbol-missing 3, symbol-extra 0
-  Relationship::target: equal 6661, different 92, symbol-missing 6, symbol-extra 59
+  Relationship::relatedElement: equal 6661, different 95, symbol-missing 3, symbol-extra 59
+  Relationship::source: equal 6734, different 84, symbol-missing 0, symbol-extra 0
+  Relationship::target: equal 6664, different 92, symbol-missing 3, symbol-extra 59
   RenderingUsage::renderingDefinition: equal 0, different 0, symbol-missing 0, symbol-extra 5
   RequirementDefinition::text: equal 0, different 0, symbol-missing 4, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 8, different 10, symbol-missing 0, symbol-extra 4
@@ -298,9 +298,9 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62125, unmatched 83
   Connector::association: equal 285, different 404, symbol-missing 0, symbol-extra 1
   Connector::connectorEnd: equal 689, different 1, symbol-missing 0, symbol-extra 0
   Connector::defaultFeaturingType: equal 689, different 1, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 459, different 217, symbol-missing 6, symbol-extra 8
-  Connector::sourceFeature: equal 467, different 209, symbol-missing 6, symbol-extra 8
-  Connector::targetFeature: equal 459, different 217, symbol-missing 6, symbol-extra 8
+  Connector::relatedFeature: equal 444, different 223, symbol-missing 0, symbol-extra 23
+  Connector::sourceFeature: equal 452, different 215, symbol-missing 0, symbol-extra 23
+  Connector::targetFeature: equal 450, different 217, symbol-missing 0, symbol-extra 23
   ConstraintUsage::constraintDefinition: equal 145, different 139, symbol-missing 0, symbol-extra 19
   Definition::ownedUsage: equal 1107, different 6, symbol-missing 0, symbol-extra 0
   Definition::usage: equal 1100, different 13, symbol-missing 0, symbol-extra 0
@@ -365,9 +365,9 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62125, unmatched 83
   PortUsage::portDefinition: equal 322, different 30, symbol-missing 0, symbol-extra 32
   Relationship::ownedRelatedElement: equal 37227, different 9, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 37227, different 9, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 36665, different 344, symbol-missing 14, symbol-extra 213
-  Relationship::source: equal 36951, different 271, symbol-missing 6, symbol-extra 8
-  Relationship::target: equal 36673, different 336, symbol-missing 14, symbol-extra 213
+  Relationship::relatedElement: equal 36650, different 350, symbol-missing 8, symbol-extra 228
+  Relationship::source: equal 36936, different 277, symbol-missing 0, symbol-extra 23
+  Relationship::target: equal 36664, different 336, symbol-missing 8, symbol-extra 228
   RenderingUsage::renderingDefinition: equal 4, different 1, symbol-missing 0, symbol-extra 6
   RequirementDefinition::text: equal 20, different 0, symbol-missing 21, symbol-extra 0
   RequirementUsage::actorParameter: equal 184, different 0, symbol-missing 1, symbol-extra 0
@@ -433,9 +433,9 @@ root examples/spec-examples: models 473, skipped 38, matched 12805, unmatched 41
   ConnectionUsage::connectionDefinition: equal 11, different 6, symbol-missing 0, symbol-extra 1
   Connector::association: equal 79, different 81, symbol-missing 0, symbol-extra 6
   Connector::defaultFeaturingType: equal 163, different 3, symbol-missing 0, symbol-extra 0
-  Connector::relatedFeature: equal 120, different 41, symbol-missing 4, symbol-extra 1
-  Connector::sourceFeature: equal 120, different 41, symbol-missing 4, symbol-extra 1
-  Connector::targetFeature: equal 120, different 41, symbol-missing 4, symbol-extra 1
+  Connector::relatedFeature: equal 72, different 45, symbol-missing 0, symbol-extra 49
+  Connector::sourceFeature: equal 72, different 45, symbol-missing 0, symbol-extra 49
+  Connector::targetFeature: equal 76, different 41, symbol-missing 0, symbol-extra 49
   ConstraintUsage::constraintDefinition: equal 34, different 21, symbol-missing 0, symbol-extra 18
   Definition::ownedAction: equal 222, different 2, symbol-missing 0, symbol-extra 0
   Definition::ownedConnection: equal 223, different 1, symbol-missing 0, symbol-extra 0
@@ -493,9 +493,9 @@ root examples/spec-examples: models 473, skipped 38, matched 12805, unmatched 41
   PortUsage::portDefinition: equal 18, different 8, symbol-missing 0, symbol-extra 13
   Relationship::ownedRelatedElement: equal 7444, different 15, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 7457, different 2, symbol-missing 0, symbol-extra 0
-  Relationship::relatedElement: equal 7309, different 67, symbol-missing 8, symbol-extra 75
-  Relationship::source: equal 7399, different 55, symbol-missing 4, symbol-extra 1
-  Relationship::target: equal 7312, different 64, symbol-missing 8, symbol-extra 75
+  Relationship::relatedElement: equal 7261, different 71, symbol-missing 4, symbol-extra 123
+  Relationship::source: equal 7351, different 59, symbol-missing 0, symbol-extra 49
+  Relationship::target: equal 7268, different 64, symbol-missing 4, symbol-extra 123
   RenderingUsage::renderingDefinition: equal 3, different 0, symbol-missing 0, symbol-extra 1
   RequirementDefinition::text: equal 15, different 0, symbol-missing 1, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 27, different 6, symbol-missing 0, symbol-extra 10
