@@ -1080,9 +1080,8 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		return
 	}
-	// A connection that may hold no connector makes up none beside one that must hold some:
-	// the binding identifies both with the connectors the required one states, unless some
-	// subsetter below the optional one may hold a connector, which leaves the binding as it was.
+	// An optional connection bound to a required one holds the required one's connectors, unless
+	// a subsetter below it may hold one of its own, which leaves the binding as it was.
 	if !otherSet && carryingRead == endMaterialized &&
 		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) &&
 		!ctx.endpointSubsetted(carrying) &&
@@ -1120,9 +1119,8 @@ func (ctx *Context) endpointSubsetted(endpoint bindingEndpoint) bool {
 	return ctx.subsetterMayHold(loc.instance, loc.name, map[string]bool{})
 }
 
-// subsetterMayHold reports whether the named feature of inst has a subsetter that may hold
-// values of its own: one declared elsewhere, one whose multiplicity requires some, one that
-// states its value, or one that has such a subsetter in turn.
+// subsetterMayHold reports whether a subsetter of the named feature may hold values of its own: it is
+// declared elsewhere, requires some, states its value, or has such a subsetter in turn.
 func (ctx *Context) subsetterMayHold(inst *Instance, name string, seen map[string]bool) bool {
 	if seen[name] {
 		return false

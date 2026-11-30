@@ -210,13 +210,8 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	}
 }
 
-// testBoundOptionalConnectionSubsetterChains states the rule of the binding: an optional
-// connection bound to a required one holds the required one's connectors, unless a chain of
-// subsetters below it reaches one that must hold a connector (a lower bound of at least 1),
-// that states its value, or that is declared elsewhere, which leaves the binding as it was. Each model is `link` bound
-// to `real` over the subsetters listed, read in every order: the two always hold the same
-// one connector, a chain of optional subsetters holds none, and with `link` read before
-// `real` every direct subsetter's connector is one `link` holds, save a bound subsetter's.
+// Rule: an optional connection bound to a required one holds the required one's connectors, unless a
+// chain of subsetters below it reaches one that must hold one, states its value or is declared elsewhere.
 func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 	const ends = " connect operator.outp to system.inp;"
 	chains := []struct {
@@ -288,6 +283,8 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 				direct[name] = strings.HasSuffix(sub, ":> link")
 			}
 			src := body.String() + "\t\t}\n\t\t" + chain.tail + "\n\t}"
+			// link and real hold the same one connector, a chain of optional subsetters none, and
+			// with link read first a direct unbound subsetter holds no connector outside link.
 			for _, order := range readOrders(names) {
 				ctx, inst, err := instantiateInSource(t, src, box)
 				if err != nil {

@@ -474,13 +474,8 @@ func (ctx *Context) objectConnections(typeSym *symbols.Symbol) []lower.Connectio
 	return conns
 }
 
-// realizedConnections drops the connections a variation offers but the owner
-// routing through them did not select: a `variant interface`'s connection joins
-// its ends only where that variant is the one its variation is bound to
-// (SysML v2 §7.20). It drops as well the connections an object declares that hold
-// no connector: a connection usage is a feature of the object, and one whose
-// multiplicity admits none and that nothing binds joins nothing (KerML §7.4.12).
-// Only a connection joining the sending port is read, so a send derives no other.
+// realizedConnections drops a variant's connection its owner did not select (SysML v2 §7.20) and, of
+// those joining the send, an object's optional connection that holds no connector (KerML §7.4.12).
 func (ctx *Context) realizedConnections(
 	conns []lower.Connection, self *Instance, joins func(lower.Connection) bool,
 ) []lower.Connection {
@@ -504,9 +499,8 @@ func (ctx *Context) joiningSend(send lower.Send) func(lower.Connection) bool {
 	}
 }
 
-// holdsNoConnector reports whether the connection usage an object declares holds
-// no connector on that object. Only one whose multiplicity admits none is read, so
-// routing materializes no connector a required usage would not be asked for.
+// holdsNoConnector reports whether an object's connection usage holds no connector on it. Only one
+// whose multiplicity admits none is read, so routing materializes none for a required usage.
 func (ctx *Context) holdsNoConnector(conn lower.Connection, self *Instance) bool {
 	if conn.Owner != lower.OwnerObject || self == nil || conn.Name == "" {
 		return false
