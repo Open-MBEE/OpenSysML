@@ -126,6 +126,24 @@ The user has allowed the project's build to be run."
       (should (equal (sysml-eglot--server-command nil (cons 'transient root))
                      (list (expand-file-name "sysml-lsp" path)))))))
 
+;; Eglot sends a remote server every folder by its host-local name, so a
+;; folder read back from that name looks like one on the server's host.
+(ert-deftest sysml-eglot-leaves-out-a-folder-of-this-machine-for-a-remote-file ()
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (shared (concat host path))
+           (file (expand-file-name "m.sysml" root)))
+      (cl-letf (((symbol-function 'eglot-current-server) (lambda () 'server))
+                ((symbol-function 'eglot--project) (lambda (_) (cons 'transient root)))
+                ((symbol-function 'eglot--trueroot) #'ignore)
+                ((symbol-function 'project-external-roots)
+                 (lambda (_) (list "/only-local/" shared))))
+        (let ((folders (sysml-eglot--folders 'server)))
+          (should (equal (mapcar #'file-remote-p folders) (list host nil host)))
+          (should (equal (mapcar #'file-local-name (sysml-run-paths file folders))
+                         (mapcar #'directory-file-name
+                                 (list (file-local-name root) path)))))))))
+
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe
     (let ((sysml-lsp-server-path nil)

@@ -120,9 +120,19 @@ no two lenses share the qualified name, the one given to `sysml'."
          lenses)))
 
 (defun sysml-eglot--folders (server)
-  "Return the file names of SERVER's workspace folders."
-  (mapcar (lambda (folder) (eglot-uri-to-path (plist-get folder :uri)))
-          (eglot-workspace-folders server)))
+  "Return the file names of SERVER's workspace folders.
+They are the root and the external roots of its project.  One on the
+project's host is named as the server's files are, by its true name
+under the root.  One on another host keeps its own name: read back from
+what the server is sent, it would be named as a folder of that host."
+  (let* ((project (eglot--project server))
+         (root (project-root project))
+         (host (file-remote-p root)))
+    (mapcar (lambda (dir)
+              (if (equal (file-remote-p dir) host)
+                  (eglot-uri-to-path (eglot-path-to-uri dir))
+                dir))
+            (cons root (project-external-roots project)))))
 
 (defun sysml-eglot--running-server (server root)
   "Return the executable of SERVER on this machine, or nil.
