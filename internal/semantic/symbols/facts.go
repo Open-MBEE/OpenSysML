@@ -354,14 +354,7 @@ func SendStatementOf(decl ast.Node) *ast.SendStatement {
 	case *ast.SendStatement:
 		return d
 	case *ast.Usage:
-		if d.Kind != ast.UsageAction || !d.IsActionNode || len(d.Members) != 1 {
-			return nil
-		}
-		member := d.Members[0]
-		if m, ok := member.(*ast.Membership); ok {
-			member = m.Member
-		}
-		send, _ := member.(*ast.SendStatement)
+		send, _ := ast.ActionNodeStatement(d).(*ast.SendStatement)
 		return send
 	}
 	return nil

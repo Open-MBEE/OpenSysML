@@ -22,3 +22,6 @@
   body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.
+  A body that ends in documentation or a member rather than a result (`assign y := x { in p; doc /* … */ }`)
+  is the assignment's own, decided by looking ahead instead of by parsing the body twice, and an action
+  with a comment before its `send` is written back from RDF.
