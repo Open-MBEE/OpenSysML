@@ -1,6 +1,7 @@
 package metamodel
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,8 @@ type SymbolStructure struct {
 	// identities, when set, spells every element by the API element form's id (SetIdentities);
 	// else a named declared element carries its identity-table id and an anonymous one none.
 	identities func(*symbols.Symbol) (string, bool)
+	// unread, when set, reports a document the model is read without (SetUnreadDocuments).
+	unread func(document string) bool
 
 	mu        sync.Mutex
 	elements  []symbolElement
@@ -744,7 +747,19 @@ func (s *SymbolStructure) StandaloneTypeFeaturings(element Element) ([]Element, 
 		}
 		sym = element.Symbol
 	}
-	return s.relationshipsOf(s.model.StandaloneTypeFeaturings(sym)), true
+	featurings := s.model.StandaloneTypeFeaturings(sym)
+	if s.unread != nil {
+		featurings = slices.DeleteFunc(slices.Clone(featurings), func(rel *symbols.Symbol) bool { return s.unread(rel.DocName) })
+	}
+	return s.relationshipsOf(featurings), true
+}
+
+// SetUnreadDocuments names the documents the model is read without: a relationship one of
+// them declares about an element of another document is not read.
+func (s *SymbolStructure) SetUnreadDocuments(unread func(document string) bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unread = unread
 }
 
 // LibraryMember is the library symbol whose membership a library membership's handle

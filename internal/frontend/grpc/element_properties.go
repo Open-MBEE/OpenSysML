@@ -94,7 +94,13 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	types := r.semantics.StandaloneFeaturingTypes(sym)
+	var types []*symbols.Symbol
+	for _, featuring := range r.semantics.StandaloneTypeFeaturings(sym) {
+		// A declaration of a document the model is read without is not read.
+		if typ := r.semantics.StandaloneFeaturingType(featuring); typ != nil && r.excluded[featuring.DocName] == nil {
+			types = append(types, typ)
+		}
+	}
 	added := false
 	for _, property := range resp.Properties {
 		if len(types) == 0 || !isFeaturingType(property) {
@@ -231,6 +237,7 @@ func (m *CachedModel) elementReader() *elementReader {
 			reader.exclusions = append(reader.exclusions, left)
 			reader.excluded[left.Document] = left
 		}
+		structure.SetUnreadDocuments(func(document string) bool { return reader.excluded[document] != nil })
 		if reader.ids != nil {
 			structure.SetIdentities(reader.ids.Of)
 			// The ownership walk reads the semantic model, which memoizes

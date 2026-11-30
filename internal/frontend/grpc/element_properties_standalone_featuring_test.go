@@ -197,3 +197,34 @@ func (p *elementReaderProbe) libraryFeaturingTypes(element string) []string {
 	r := &elementPropertiesReader{t: p.t, srv: p.srv, hash: parsed.ModelHash}
 	return elementNames(r.property(element, "featuringType").Values)
 }
+
+// A `featuring` declaration of an excluded document gives no feature a featuring type on a read.
+func TestElementPropertiesFeaturingTypeLeavesOutAnExcludedDocument(t *testing.T) {
+	r := parseDocumentsForElementProperties(t,
+		&pb.SourceDocument{Name: "a.kerml", Language: "kerml", Source: &pb.SourceDocument_Content{Content: `package A {
+	classifier T;
+	feature g;
+	featuring Links::links by T;
+}`}},
+		&pb.SourceDocument{Name: "c.kerml", Language: "kerml", Source: &pb.SourceDocument_Content{Content: `package C {
+	classifier X;
+	featuring Base::things by X;
+	featuring Links::links by X;
+	featuring A::g by X;
+	classifier Broken { ; }`}},
+	)
+	for name, want := range map[string][]string{"Base::things": nil, "Links::links": {"A::T"}, "A::g": nil} {
+		resp := r.read(name, "featuringType")
+		if got := excludedNames(resp); !slices.Equal(got, []string{"c.kerml"}) {
+			t.Fatalf("excluded documents = %v, want [c.kerml]", got)
+		}
+		if got := elementNames(r.property(name, "featuringType").Values); !slices.Equal(got, want) {
+			t.Errorf("%s featuringType = %v, want %v", name, got, want)
+		}
+	}
+	for _, property := range r.read("Base::things").Properties {
+		if property.Name == "featuringType" {
+			t.Errorf("Base::things lists featuringType %v among every property, want it left out", elementNames(property.Values))
+		}
+	}
+}

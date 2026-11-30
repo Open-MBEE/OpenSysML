@@ -64,6 +64,12 @@ func (m *Model) StandaloneFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol 
 	return out
 }
 
+// StandaloneFeaturingType returns the featuring type a standalone `featuring` declaration states.
+func (m *Model) StandaloneFeaturingType(featuring *symbols.Symbol) *symbols.Symbol {
+	_, typ := m.relationshipMemberEnds(featuring)
+	return typ
+}
+
 // StandaloneTypeFeaturings returns the `featuring sym by T;` declarations that feature sym,
 // the TypeFeaturing relationships sym does not own, in document then declaration order.
 func (m *Model) StandaloneTypeFeaturings(sym *symbols.Symbol) []*symbols.Symbol {
