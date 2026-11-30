@@ -133,15 +133,35 @@ what the server is sent, it would be named as a folder of that host."
                 dir))
             (cons root (project-external-roots project)))))
 
+(defun sysml-eglot--remote-program (process)
+  "Return the program of PROCESS, a server Eglot started on another host.
+TRAMP keeps the command it was given there, which Eglot makes a shell
+script of: a terminal setting, then the server's command, each word
+quoted for that shell."
+  (when-let* ((process)
+              (command (process-get process 'remote-command))
+              (script (car (last command)))
+              ((stringp script))
+              ((string-match "\\`stty raw > /dev/null; *\\(\\(?:\\\\.\\|[^ \\\\]\\)+\\)"
+                             script)))
+    (replace-regexp-in-string "\\\\\\(.\\)" "\\1" (match-string 1 script))))
+
 (defun sysml-eglot--running-server (server root)
-  "Return the executable of SERVER on this machine, or nil.
+  "Return the executable of SERVER, or nil.
 A relative name is one in ROOT, the project root Eglot started SERVER in.
-It is nil for a server on another host or reached over a socket."
-  (when-let* (((not (file-remote-p default-directory)))
-              (command (process-command (jsonrpc--process server)))
-              ((consp command)))
-    (let ((default-directory (or root default-directory)))
-      (executable-find (car command)))))
+An executable on another host is named as that host names it.  It is nil
+for a server reached over a socket."
+  (let ((process (jsonrpc--process server))
+        (default-directory (or root default-directory)))
+    (if (file-remote-p default-directory)
+        (when-let* ((program (sysml-eglot--remote-program process)))
+          (if (file-name-directory program)
+              (let ((file (expand-file-name program)))
+                (and (file-executable-p file) (file-local-name file)))
+            (sysml--executable-find program t)))
+      (when-let* ((command (process-command process))
+                  ((consp command)))
+        (executable-find (car command))))))
 
 (defun sysml-eglot--find-tool (server folders)
   "Return the `sysml' executable to run elements with, or nil.

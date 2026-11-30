@@ -113,16 +113,17 @@ The user has allowed the project's build to be run."
                              :project-root root)))))))
 
 (ert-deftest sysml-eglot-finds-the-tool-on-the-host-of-a-remote-buffer ()
-  ;; Eglot's process for a server on another host is the connection to it,
-  ;; so the server is looked up again, on that host.
+  ;; A process that names no server on that host, as one reached over a
+  ;; socket: the server is looked up again, on that host.
   (sysml-test--with-remote-host root path
     (dolist (f '("sysml-lsp" "sysml"))
       (sysml-test--executable (expand-file-name f path)))
     (let ((default-directory root)
           (sysml-lsp-server-path nil)
           (exec-path nil))
-      (should (equal (sysml-eglot--find-tool 'server (list root))
-                     (concat (file-remote-p root) (expand-file-name "sysml" path))))
+      (cl-letf (((symbol-function 'jsonrpc--process) #'ignore))
+        (should (equal (sysml-eglot--find-tool 'server (list root))
+                       (concat (file-remote-p root) (expand-file-name "sysml" path)))))
       (should (equal (sysml-eglot--server-command nil (cons 'transient root))
                      (list (expand-file-name "sysml-lsp" path)))))))
 
@@ -159,6 +160,35 @@ The user has allowed the project's build to be run."
         (let ((folders (sysml-eglot--folders 'server)))
           (should (equal (mapcar #'file-remote-p folders) (list host host)))
           (should (equal (sysml-run-paths file folders) folders)))))))
+
+(ert-deftest sysml-eglot-finds-the-tool-beside-a-remote-server-that-is-running ()
+  ;; The server entered at the prompt of C-u M-x eglot for a model on another
+  ;; host: TRAMP runs the command Eglot makes of it, and keeps it.
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (chosen (file-name-as-directory (make-temp-file "chosen dir" t)))
+           (default-directory root)
+           (sysml-lsp-server-path nil)
+           (exec-path nil)
+           process)
+      (unwind-protect
+          (progn
+            ;; The installation found by default is not the one entered.
+            (dolist (f '("sysml-lsp" "sysml"))
+              (sysml-test--executable (expand-file-name f path)))
+            (sysml-test--executable (expand-file-name "sysml-lsp" chosen)
+                                    "#!/bin/sh\nexec sleep 60\n")
+            (sysml-test--executable (expand-file-name "sysml" chosen))
+            (setq process (make-process
+                           :name "sysml-lsp" :noquery t :file-handler t
+                           :connection-type 'pipe
+                           :command (eglot--cmd (list (expand-file-name "sysml-lsp" chosen)
+                                                      "-strict"))))
+            (cl-letf (((symbol-function 'jsonrpc--process) (lambda (_) process)))
+              (should (equal (sysml-eglot--find-tool 'server (list root))
+                             (concat host (expand-file-name "sysml" chosen))))))
+        (when process (delete-process process))
+        (delete-directory chosen t)))))
 
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe
