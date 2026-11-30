@@ -562,3 +562,59 @@ func TestSwimlanesPlacedAloneKeepTheirFlowsApartInDrawio(t *testing.T) {
 		})
 	}
 }
+
+// placedOffsets lays a view of the placed-swimlane fixture out and returns how far a node is drawn from another.
+func placedOffsets(t *testing.T, viewName string) func(node, from *Node) (dx, dy float64) {
+	t.Helper()
+	rendering := render(t, "action-swimlane-layout.sysml", viewName)
+	a := newArranger(labelsOf(rendering.Roots, false, nil, rendering.Shown), rendering.portView(Options{}.Ports))
+	a.layout(rendering)
+	return func(node, from *Node) (float64, float64) {
+		if node == nil || from == nil {
+			t.Fatalf("%s: node %v drawn from %v, want both", viewName, node, from)
+		}
+		box, frame := a.boxes[node.ID], a.boxes[from.ID]
+		return box.X - frame.X, box.Y - frame.Y
+	}
+}
+
+// A placed subflow an unplaced flow moves under its header carries what is placed in it:
+// its placed node, and its placed lane with the node placed in that lane.
+func TestMovedPlacedSubflowCarriesWhatIsPlacedInIt(t *testing.T) {
+	t.Run("node", func(t *testing.T) {
+		rendering := render(t, "action-swimlane-layout.sysml", "PlacedLane::subflowView")
+		offset := placedOffsets(t, "PlacedLane::subflowView")
+		build := findNode(t, rendering.Roots, "build")
+		if dx, dy := offset(findNode(t, rendering.Roots, "weld"), build); dx != 30 || dy != 70 {
+			t.Errorf("weld is %v,%v from build, want the stated offset of 30,70", dx, dy)
+		}
+		// cut is held by a lane no Layout places, drawn around it.
+		if dx, dy := offset(findNode(t, rendering.Roots, "cut"), build); dx != 180 || dy != 100 {
+			t.Errorf("cut is %v,%v from build, want the stated offset of 180,100", dx, dy)
+		}
+	})
+	t.Run("lane", func(t *testing.T) {
+		rendering := render(t, "action-swimlane-layout.sysml", "PlacedLane::subflowLaneView")
+		offset := placedOffsets(t, "PlacedLane::subflowLaneView")
+		strike, lift := findNode(t, rendering.Roots, "strike"), findNode(t, rendering.Roots, "lift")
+		if dx, dy := offset(laneOf(t, rendering, "lift"), strike); dx != 20 || dy != 60 {
+			t.Errorf("the lane of lift is %v,%v from strike, want the stated offset of 20,60", dx, dy)
+		}
+		if dx, dy := offset(lift, strike); dx != 40 || dy != 120 {
+			t.Errorf("lift is %v,%v from strike, want the stated offset of 40,120", dx, dy)
+		}
+	})
+}
+
+// A placed lane an unplaced flow moves carries the placed subflow it holds, and the node placed in that subflow.
+func TestMovedPlacedSwimlaneCarriesItsPlacedSubflow(t *testing.T) {
+	rendering := render(t, "action-swimlane-layout.sysml", "PlacedLane::laneSubflowView")
+	offset := placedOffsets(t, "PlacedLane::laneSubflowView")
+	shape, finish := findNode(t, rendering.Roots, "shape"), findNode(t, rendering.Roots, "finish")
+	if dx, dy := offset(shape, laneOf(t, rendering, "shape")); dx != 30 || dy != 60 {
+		t.Errorf("shape is %v,%v from its lane, want the stated offset of 30,60", dx, dy)
+	}
+	if dx, dy := offset(finish, shape); dx != 30 || dy != 70 {
+		t.Errorf("finish is %v,%v from shape, want the stated offset of 30,70", dx, dy)
+	}
+}

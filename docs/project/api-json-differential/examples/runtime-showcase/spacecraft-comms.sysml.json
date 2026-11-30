@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 5691,
-      "presentDifferent": 1101,
+      "presentEqual": 5700,
+      "presentDifferent": 1092,
       "oursMissing": 456,
       "pilotMissing": 284,
       "absentBoth": 7536,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 829,
-    "extensionProperties": 989,
+    "extensionProperties": 998,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -441,7 +441,7 @@
     "AttributeUsage.ownedFeatureMembership": [0,0,0,0,9,0,0],
     "AttributeUsage.ownedImport": [0,0,0,0,9,0,0],
     "AttributeUsage.ownedIntersecting": [0,0,0,0,9,0,0],
-    "AttributeUsage.ownedMember": [0,9,0,0,0,0,0],
+    "AttributeUsage.ownedMember": [9,0,0,0,0,0,0],
     "AttributeUsage.ownedMembership": [9,0,0,0,0,0,0],
     "AttributeUsage.ownedRedefinition": [0,0,0,0,9,0,0],
     "AttributeUsage.ownedRelationship": [9,0,0,0,0,0,0],
