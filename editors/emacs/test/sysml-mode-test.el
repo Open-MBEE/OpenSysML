@@ -680,6 +680,43 @@ user's other settings."
                                            "/scpx:far:/more" "/sshx:other:/lib"))
                    '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))))
 
+;; Stands for `tramp-get-remote-uid': the test account may have no name.
+(defun sysml-test--remote-uid (_vec _id-format) "someone")
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-default-port ()
+  ;; `ssh' reaches port 22 when the file name gives none.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/ssh:far#22:/lib"
+                                           "/scp:far#22:/more" "/ssh:far#2222:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))
+    (should (equal (sysml-run-paths "/ssh:far#22:/work/a/m.sysml"
+                                    '("/ssh:far#22:/work/a" "/scp:far:/lib"))
+                   '("/ssh:far#22:/work/a" "/ssh:far#22:/lib")))
+    ;; No port is known for a method that logs in with another program.
+    (should-not (sysml--same-host-p "/sudo:far:/lib" "/sudo:far#22:/lib"))))
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-account-logged-in ()
+  ;; A file name that gives no user is of the account its connection logged in.
+  (sysml-test--with-remote-host root _path
+    (cl-letf (((symbol-function 'tramp-get-remote-uid) #'sysml-test--remote-uid))
+      (let* ((host (tramp-file-name-host (tramp-dissect-file-name root)))
+             (named (format "/sysmlmock:someone@%s:" host))
+             (other (format "/sysmlmock:another@%s:" host))
+             (folder (directory-file-name root))
+             (local (file-local-name folder)))
+        (should (file-exists-p root))
+        (should (equal (sysml-run-paths (concat root "m.sysml")
+                                        (list folder (concat named "/lib")
+                                              (concat other "/lib")))
+                       (list folder (concat (file-remote-p root) "/lib"))))
+        (should (equal (sysml-run-paths (concat named "/work/m.sysml")
+                                        (list (concat named "/work") folder))
+                       (list (concat named "/work") (concat named local))))
+        (should (equal (sysml-run-paths (concat other "/work/m.sysml")
+                                        (list (concat other "/work") folder))
+                       (list (concat other "/work"))))))))
+
 (ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
   (sysml-test--with-remote-host root path
     (let* ((tool (expand-file-name "sysml" path))

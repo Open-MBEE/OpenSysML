@@ -36,6 +36,10 @@
 (declare-function tramp-dissect-file-name "tramp")
 (declare-function tramp-get-method-parameter "tramp")
 (declare-function tramp-file-name-user "tramp")
+(declare-function tramp-file-name-port-or-default "tramp")
+(declare-function tramp-get-connection-process "tramp")
+(declare-function tramp-get-remote-uid "tramp")
+(defvar tramp-unknown-id-string)
 (declare-function tramp-file-name-domain "tramp")
 (declare-function tramp-file-name-host "tramp")
 (declare-function tramp-file-name-port "tramp")
@@ -741,11 +745,29 @@ left out: they do not choose the machine, as in `ssh' and `sshx'."
                               arg)))
               (tramp-get-method-parameter vec 'tramp-login-args)))
 
-(defun sysml--login (file)
+(defun sysml--login-user (vec)
+  "Return the account the connection of the TRAMP file name VEC logged in, or nil.
+It is asked of a connection already made only, and nil when unknown."
+  (when-let* (((process-live-p (tramp-get-connection-process vec)))
+              (user (ignore-errors (tramp-get-remote-uid vec 'string)))
+              ((not (equal user tramp-unknown-id-string))))
+    user))
+
+(defun sysml--login-port (vec program)
+  "Return the port the TRAMP file name VEC is reached at with PROGRAM, or nil.
+One that names none is reached at the port of its method, or at 22 when
+PROGRAM is `ssh'."
+  (when-let* ((port (or (tramp-file-name-port-or-default vec)
+                        (and (equal (file-name-base program) "ssh") 22))))
+    (format "%s" port)))
+
+(defun sysml--login (file &optional logged-in)
   "Return what identifies the account the remote FILE is reached with, or nil.
 It is the program its TRAMP method logs in with and the arguments of
-`sysml--login-args', the user, the host and the hops to it; nil for a
-file no TRAMP method reaches, or one that logs in with no program."
+`sysml--login-args', the user, the host, the port of `sysml--login-port'
+and the hops to it; nil for a file no TRAMP method reaches, or one that
+logs in with no program.  With LOGGED-IN non-nil, a FILE that names no
+user is given the one of `sysml--login-user'."
   ;; A method TRAMP does not know is an error to it.
   (when-let* (((fboundp 'tramp-tramp-file-p))
               ((tramp-tramp-file-p file))
@@ -754,20 +776,24 @@ file no TRAMP method reaches, or one that logs in with no program."
                          (tramp-get-method-parameter vec 'tramp-login-program))))
     (list program
           (sysml--login-args vec)
-          (tramp-file-name-user vec)
+          (or (tramp-file-name-user vec)
+              (and logged-in (sysml--login-user vec)))
           (tramp-file-name-domain vec)
           (tramp-file-name-host vec)
-          (tramp-file-name-port vec)
+          (sysml--login-port vec program)
           (tramp-file-name-hop vec))))
 
 (defun sysml--same-host-p (file other)
   "Return non-nil when the files FILE and OTHER are on the same host.
 Two remote files are when they are named alike there, or reached with
 the same account by methods that log in with the same program given
-the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do."
+the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do.
+A file that names no user is of the same account as another that names
+none, or as one naming the account its own connection logged in."
   (or (equal (file-remote-p file) (file-remote-p other))
       (when-let* ((login (sysml--login file)))
-        (equal login (sysml--login other)))))
+        (or (equal login (sysml--login other))
+            (equal (sysml--login file t) (sysml--login other t))))))
 
 (defun sysml-run-paths (file folders)
   "Return the model paths to load when running an element declared in FILE.
