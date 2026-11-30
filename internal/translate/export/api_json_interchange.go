@@ -1,6 +1,7 @@
 package export
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -142,8 +143,11 @@ func interchangeLibraryStub(typ string, element apiJSONObject) apiJSONObject {
 			value = apiJSONMemberValue(element, "ownedConjugator") != nil ||
 				ontology.IsAncestorOrSelf(metaclass, "ConjugatedPortDefinition")
 		case property.Name == "featureTarget" && id != "":
-			// KerML 8.3.3.3.4 deriveFeatureFeatureTarget: a feature with no chaining targets itself.
+			// KerML 8.3.3.3.4 deriveFeatureFeatureTarget: the last chaining feature, else the feature itself.
 			value = APIJSONReference{ID: id}
+			if chain := reflect.ValueOf(apiJSONMemberValue(element, "chainingFeature")); chain.Kind() == reflect.Slice && chain.Len() > 0 {
+				value = chain.Index(chain.Len() - 1).Interface()
+			}
 		case property.Name == "isModelLevelEvaluable" && property.DefiningClass == "Expression":
 			// KerML 8.3.4.8: a literal, null or metadata access expression is model-level evaluable.
 			value = slices.ContainsFunc([]string{"LiteralExpression", "NullExpression", "MetadataAccessExpression"},

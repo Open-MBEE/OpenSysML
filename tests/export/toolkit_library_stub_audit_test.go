@@ -15,11 +15,11 @@ import (
 const toolkitStubID = "11111111-2222-4333-8444-555555555555"
 
 // toolkitKeptStub is the interchange form's element for library_identity's foreign-id stub
-// when the fixture types it as class.
-func toolkitKeptStub(t *testing.T, class string) map[string]any {
+// when the fixture types it as class and states the further members given.
+func toolkitKeptStub(t *testing.T, class, members string) map[string]any {
 	t.Helper()
 	document := bytes.Replace(toolkitFixture(t, "library_identity.toolkit.full.json"),
-		[]byte(`"@type": "DataType"`), []byte(`"@type": "`+class+`"`), 1)
+		[]byte(`"@type": "DataType"`), []byte(`"@type": "`+class+`"`+members), 1)
 	graph, err := export.ReadAPIJSON(document)
 	if err != nil {
 		t.Fatalf("ReadAPIJSON: %v", err)
@@ -54,7 +54,7 @@ func TestToolkitKeptLibraryStubFollowsTheWritersRules(t *testing.T) {
 	for _, class := range ontology.Classes() {
 		t.Run(class.Name, func(t *testing.T) {
 			t.Parallel()
-			stub := toolkitKeptStub(t, class.Name)
+			stub := toolkitKeptStub(t, class.Name, "")
 			seen := map[string]bool{}
 			for _, declared := range ontology.Properties() {
 				property, ok := ontology.PropertyOf(class.Name, declared.Name)
@@ -103,7 +103,7 @@ func TestToolkitKeptLibraryStubAgainstTheNormativeSchema(t *testing.T) {
 	schemas := requireNormativeSchemas(t)
 	valid := map[string]bool{}
 	for _, class := range ontology.Classes() {
-		stub := toolkitKeptStub(t, class.Name)
+		stub := toolkitKeptStub(t, class.Name, "")
 		gap := newNormativeSchemaGap()
 		if err := gap.record(schemas, stub); err != nil {
 			t.Fatal(err)
@@ -167,5 +167,15 @@ func TestToolkitKeptLibraryStubKeepsAQuotedName(t *testing.T) {
 				t.Errorf("read back: %v\nwant: %v", err, want)
 			}
 		})
+	}
+}
+
+// A kept feature stub that states its chaining features targets the last of them, not itself.
+func TestToolkitKeptLibraryStubTargetsItsLastChainingFeature(t *testing.T) {
+	t.Parallel()
+	const link = "22222222-2222-4333-8444-555555555555"
+	stub := toolkitKeptStub(t, "Feature", `, "chainingFeature": [{"@id": "`+link+`"}]`)
+	if got, want := stub["featureTarget"], (map[string]any{"@id": link}); !reflect.DeepEqual(got, want) {
+		t.Errorf("featureTarget = %v, want %v", got, want)
 	}
 }

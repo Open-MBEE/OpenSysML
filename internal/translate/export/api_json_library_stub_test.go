@@ -34,6 +34,11 @@ func TestInterchangeLibraryStubDerivesItsFlags(t *testing.T) {
 		{"owned conjugator", "PortDefinition",
 			apiJSONObject{{key: "ownedConjugator", value: APIJSONReference{ID: "c"}}},
 			map[string]any{"isConjugated": true}},
+		{"unchained feature", "Feature", apiJSONObject{{key: "@id", value: "f"}},
+			map[string]any{"featureTarget": APIJSONReference{ID: "f"}}},
+		{"chained feature", "Feature", apiJSONObject{{key: "@id", value: "f"},
+			{key: "chainingFeature", value: []any{APIJSONReference{ID: "a"}, APIJSONReference{ID: "b"}}}},
+			map[string]any{"featureTarget": APIJSONReference{ID: "b"}}},
 		{"quoted name", "DataType", nil, map[string]any{"name": "it's", "declaredName": "it's"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
