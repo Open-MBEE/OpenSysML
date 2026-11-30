@@ -455,12 +455,12 @@ func (p *Parser) parseBase() ast.Node {
 		}
 		// Handle body expression invocations: `forAll { in i; expr }`
 		// Only if LBrace followed by 'in' keyword (body expression parameter)
-		if !p.nodeBodyAhead && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
-			bodyStart := p.peek().Span.Offset
-			bodyExpr := p.parseBodyExpr(bodyStart)
-			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{bodyExpr}, BareArgument: true}
-			inv.NodeSpan = p.spanFrom(start)
-			return setBase(inv)
+		if p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
+			if bodyExpr, ok := p.bodyArgument(); ok {
+				inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{bodyExpr}, BareArgument: true}
+				inv.NodeSpan = p.spanFrom(start)
+				return setBase(inv)
+			}
 		}
 		fr := &ast.FeatureReference{Name: qn}
 		fr.NodeSpan = p.spanFrom(start)
@@ -647,6 +647,23 @@ func (p *Parser) atBodyExprMember() bool {
 }
 
 // parseBodyExpr parses `{ [doc] (in param ;)* (member)* resultExpr }`.
+// bodyArgument parses the body a name is invoked with. Where the '{' may instead open an action
+// node's body, it is an argument only when it reads as one cleanly and yields a result.
+func (p *Parser) bodyArgument() (ast.Node, bool) {
+	if !p.nodeBodyAhead {
+		return p.parseBodyExpr(p.peek().Span.Offset), true
+	}
+	cp := p.checkpoint()
+	defer p.release()
+	diagnostics := len(p.Diagnostics)
+	body := p.parseBodyExpr(p.peek().Span.Offset)
+	if b, ok := body.(*ast.BodyExpr); ok && b.Result != nil && len(p.Diagnostics) == diagnostics {
+		return body, true
+	}
+	p.restore(cp)
+	return nil, false
+}
+
 func (p *Parser) parseBodyExpr(start int) ast.Node {
 	p.advance() // {
 	defer p.pushBodyContext(bodyOther)()

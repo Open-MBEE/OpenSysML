@@ -67,3 +67,27 @@ func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
 	}
 	sourceTextFreeRoundTrip(t, src)
 }
+
+// An assignment's value invoked with a body in parentheses is written back from the graph without
+// them, and that notation reads as the same invocation rather than as the assignment's body.
+func TestAssignmentValueInvokedWithABodyRoundTrips(t *testing.T) {
+	const src = "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+		"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
+		"        assign x := (F { in i : ScalarValues::Integer; i });\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	stripped := withoutTriples(t, turtle, "sysx:sourceText")
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+	}
+	if got := withoutTriples(t, again, "sysx:sourceText"); string(got) != string(stripped) {
+		t.Errorf("the graph of the notation written back differs:\n%s\nwant\n%s", got, stripped)
+	}
+}

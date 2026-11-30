@@ -29,5 +29,11 @@ package AssignmentBodies {
 		action named assign tank.level := tank.level {
 			in item sample;
 		}
+		// A body that yields a result is the argument its name is invoked with, in a conditional too.
+		assign tank.level := pick { in i : ScalarValues::Integer; i };
+		assign tank.level := if tank.level > 0 ? pick { in i : ScalarValues::Integer; i } else 0;
+		assign tank.level := pick { in i : ScalarValues::Integer; i } {
+			doc /* The assignment's own body. */
+		}
 	}
 }
