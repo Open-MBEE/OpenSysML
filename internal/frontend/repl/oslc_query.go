@@ -188,7 +188,7 @@ func (m *replQueryModel) collectQuerySymbol(sym *symbols.Symbol, out *[]*symbols
 
 func (m *replQueryModel) Identity(sym *symbols.Symbol) string {
 	if identity := corequery.QualifiedIdentity(m.index, sym); identity != "" {
-		return naming.Declared(identity)
+		return naming.DeclaredNames(identity, symbols.NameChain(sym))
 	}
 	m.positionalNames()
 	return m.positional[sym]

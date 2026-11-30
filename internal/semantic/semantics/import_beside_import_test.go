@@ -199,3 +199,33 @@ func TestNameLookupOfAQuotedNameThroughEachImport(t *testing.T) {
 		}
 	}
 }
+
+// A path is read segment by segment: `Far::pkg::T` names neither the member `T` of a package
+// named `'Far::pkg'` nor the member `'pkg::T'` of `Far`, and each quoted name reads its own.
+func TestNameLookupTellsAPathFromAQuotedNameOfItsSpelling(t *testing.T) {
+	m, root := buildModel(t, `
+		package 'Far::pkg' { part def T; }
+		package Far { part def 'pkg::T'; }
+		package S { }
+	`)
+	from := sym(t, root, "S").Scope
+	for _, tc := range []struct {
+		parts []string
+		want  bool
+	}{
+		{[]string{"Far", "pkg", "T"}, false},
+		{[]string{"Far::pkg", "T"}, true},
+		{[]string{"Far", "pkg::T"}, true},
+	} {
+		for _, global := range []bool{false, true} {
+			name := &ast.QualifiedName{Global: global}
+			for _, part := range tc.parts {
+				name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+			}
+			found, ok := m.resolver.ResolveQualified(from, name)
+			if (ok && found != nil) != tc.want {
+				t.Errorf("global=%v: name lookup of %q finds %v, want found=%v", global, tc.parts, found, tc.want)
+			}
+		}
+	}
+}

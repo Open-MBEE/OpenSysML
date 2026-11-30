@@ -2932,6 +2932,13 @@ func MemberName(sym *Symbol) string {
 	return LastSegment(sym.Name)
 }
 
+// Spells reports whether name, one segment as written, may be the name sym is a member under:
+// the index records a name holding `::` and a path of that spelling alike, which this tells apart.
+func Spells(sym *Symbol, name string) bool {
+	own := MemberName(sym)
+	return own == name || sym.ShortName == name || !strings.Contains(own, "::") && !strings.Contains(name, "::")
+}
+
 // DeclaredIn reports whether the namespace registered under prefix declares
 // sym, as opposed to holding it as a membership an import brought in.
 func (idx *Index) DeclaredIn(prefix string, sym *Symbol) bool {

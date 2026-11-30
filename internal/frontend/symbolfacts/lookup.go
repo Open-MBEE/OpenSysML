@@ -1,6 +1,7 @@
 package symbolfacts
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -16,13 +17,41 @@ import (
 // Model elements come before library homonyms: an ID naming both denotes the
 // model's own element, which is what the client asked about.
 func LookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
-	if syms := idx.LookupQualified(id); len(syms) > 0 {
+	segments := NameSegments(id)
+	if syms := spelledBy(idx.LookupQualified(id), segments); len(syms) > 0 {
 		return modelFirst(idx, syms)
 	}
 	if plain, ok := UnquotedName(id); ok && plain != id {
-		return modelFirst(idx, idx.LookupQualified(plain))
+		return modelFirst(idx, spelledBy(idx.LookupQualified(plain), segments))
 	}
 	return nil
+}
+
+// spelledBy keeps the matches of a qualified name whose own names fit its segments: the index
+// records a name holding `::` and a path of that spelling alike, and only one of them was written.
+func spelledBy(matches []*symbols.Symbol, segments []string) []*symbols.Symbol {
+	kept := matches[:0:0]
+	for _, sym := range matches {
+		if spells(sym, segments) {
+			kept = append(kept, sym)
+		}
+	}
+	return kept
+}
+
+// spells reports whether segments name sym: its own name wherever either holds `::`, and its
+// owners' too when segments spell the path it is declared at rather than one an import gives it.
+func spells(sym *symbols.Symbol, segments []string) bool {
+	if sym.OwnerScope == nil {
+		return true
+	}
+	if !symbols.Spells(sym, segments[len(segments)-1]) {
+		return false
+	}
+	owners := symbols.NameChain(sym)
+	owners = owners[:len(owners)-1]
+	written := segments[:len(segments)-1]
+	return strings.Join(owners, "::") != strings.Join(written, "::") || slices.Equal(owners, written)
 }
 
 // LookupNamedMember is LookupNamed for an ID the index registers no declaration

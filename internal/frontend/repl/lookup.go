@@ -44,8 +44,7 @@ func (s *Session) lookupSymbol(name string) (*symbols.Symbol, string, error) {
 func spelledAs(matches []*symbols.Symbol, last string) []*symbols.Symbol {
 	kept := matches[:0:0]
 	for _, sym := range matches {
-		name := symbols.MemberName(sym)
-		if name == last || sym.ShortName == last || !strings.Contains(name, "::") && !strings.Contains(last, "::") {
+		if symbols.Spells(sym, last) {
 			kept = append(kept, sym)
 		}
 	}

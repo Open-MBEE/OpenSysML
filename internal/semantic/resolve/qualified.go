@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -156,7 +157,7 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 	memberFQN := r.registeredFQN(cur) + "::" + name
 	if len(all) == 0 && r.idx != nil {
 		origin := r.memberLookupOrigin(cur, from)
-		found := r.idx.LookupQualifiedFrom(memberFQN, origin)
+		found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
 		if !global {
 			found = notConflatedWith(cur, found)
 		}
@@ -198,6 +199,15 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 		}
 	}
 	return all
+}
+
+// spelled keeps the index entries name, one segment, may name (symbols.Spells).
+func spelled(cands []*symbols.Symbol, name string) []*symbols.Symbol {
+	misread := func(sym *symbols.Symbol) bool { return sym != nil && !symbols.Spells(sym, name) }
+	if !slices.ContainsFunc(cands, misread) {
+		return cands
+	}
+	return slices.DeleteFunc(slices.Clone(cands), misread)
 }
 
 // notConflatedWith drops candidates owned by another namespace that merely
