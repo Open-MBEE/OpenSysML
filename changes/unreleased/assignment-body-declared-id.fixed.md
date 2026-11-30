@@ -10,3 +10,6 @@
   notation gives it neither a name nor a body of its own.
   Running an assignment whose body declares anything but annotations is refused, since those
   members are not performed.
+  A member of an unnamed assignment's or send's body that holds a reference (`assign x := 1 { part q : P; }`,
+  the transition-effect form included) is now written back from RDF: the body's members had no
+  qualified name on the reading side, so the conversion was refused.
