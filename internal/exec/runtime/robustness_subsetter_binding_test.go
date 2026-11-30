@@ -298,3 +298,62 @@ func TestRuntimeRobustnessSubsetterSharedValueAfterWrite(t *testing.T) {
 		}
 	}
 }
+
+// A write to any feature among those sharing one value is read by each of them, and two writes of
+// objects that may be one are the object the runtime does not build.
+func TestRuntimeRobustnessSubsetterSiblingWrite(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		writes     []string
+		names      []string
+		want       error
+	}{
+		{name: "second_sibling", body: "part w : Node; part v : Node :> w; part u : Node :> w;", writes: []string{"u := o"}, names: []string{"w", "v", "u"}},
+		{name: "below_a_sibling", body: "part w : Node; part v : Node :> w; part u : Node :> w; part t : Node :> u;", writes: []string{"t := o"},
+			names: []string{"w", "v", "u", "t"}},
+		{name: "below_an_optional", body: "part w : Node; part m : Node [0..1] :> w; part v : Node :> w; part u : Node :> m;", writes: []string{"u := o"},
+			names: []string{"w", "m", "v", "u"}},
+		{name: "both_siblings_one_object", body: "part w : Node; part v : Node :> w; part u : Node :> w;", writes: []string{"v := o", "u := o"},
+			names: []string{"w", "v", "u"}},
+		{name: "both_siblings_two_objects", body: "part w : Node; part v : Node :> w; part u : Node :> w;", writes: []string{"v := o", "u := p"},
+			names: []string{"w", "v", "u"}, want: errOneValueNotBuilt},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package test { part def Node; part def Box { part o : Node; part p : Node; " + tc.body + " } }"
+			for _, order := range readOrders(tc.names) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				for _, name := range order {
+					if _, err := inst.GetFeatureValue(ctx, name); err != nil {
+						t.Fatalf("read order %v: %s: %v", order, name, err)
+					}
+				}
+				var o Value
+				for _, write := range tc.writes {
+					target, source, _ := strings.Cut(write, " := ")
+					fv, err := inst.GetFeatureValue(ctx, source)
+					if err != nil {
+						t.Fatalf("%s: %v", source, err)
+					}
+					o = fv.HeldValue()
+					if err := inst.SetFeatureValue(ctx, target, o); err != nil {
+						t.Fatalf("%s: %v", write, err)
+					}
+				}
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					switch {
+					case tc.want != nil && !errors.Is(err, tc.want):
+						t.Errorf("read order %v: %s: err = %v, want %v", order, name, err, tc.want)
+					case tc.want == nil && err != nil:
+						t.Errorf("read order %v: %s: %v", order, name, err)
+					case tc.want == nil && !ctx.equalValues(fv.HeldValue(), o):
+						t.Errorf("read order %v: %s = %s, want the object written, %s", order, name, FormatValue(fv.HeldValue()), FormatValue(o))
+					}
+				}
+			}
+		})
+	}
+}

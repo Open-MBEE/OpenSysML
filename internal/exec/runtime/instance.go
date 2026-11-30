@@ -1845,7 +1845,7 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	outer := ctx.awaitedOutside
 	ctx.awaitedOutside = map[featureValueRef]bool{}
 	var err error
-	if seen := map[string]bool{key.feature: true}; fv.Feature.DefaultValue != nil {
+	if seen := map[string]bool{key.feature: true}; fv.Feature.DefaultValue != nil || fv.Written {
 		err = inst.boundOutsideSubsetted(ctx, fv, fv, seen)
 	} else {
 		err = inst.subsettedBoundOutside(ctx, fv, seen)
@@ -1964,7 +1964,7 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		if holder == inst {
 			seen[feat.Name] = true
 		}
-		if !feat.statesValue() {
+		if !feat.statesValue() && !ctx.written(holder, feat.Name) {
 			// A feature stating none is passed through to those below it that do, without being read.
 			for _, below := range ctx.subsettingFeaturesOf(holder, feat.Name) {
 				if err := stated(holder, &below); err != nil {
@@ -2067,10 +2067,10 @@ func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen
 	return nil
 }
 
-// statedBeside reports a subsetter of the named feature of inst, other than the one named, stating a value.
+// statedBeside reports a subsetter of the named feature of inst, other than the one named, stating a value or assigned one.
 func (ctx *Context) statedBeside(inst *Instance, name, other string) bool {
 	return slices.ContainsFunc(ctx.holdingSubsetters(inst, name, map[string]bool{}), func(feat EffectiveFeature) bool {
-		return feat.Name != other && feat.statesValue()
+		return feat.Name != other && (feat.statesValue() || ctx.written(inst, feat.Name))
 	})
 }
 
@@ -2083,10 +2083,16 @@ func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
 		return ""
 	}
-	if leader := ctx.leadingSubsetter(inst, name); leader != nil && leader.DefaultValue != nil {
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil && (leader.DefaultValue != nil || ctx.written(inst, leader.Name)) {
 		return leader.Name
 	}
 	return ""
+}
+
+// written reports a feature of inst holding a value assigned to it.
+func (ctx *Context) written(inst *Instance, name string) bool {
+	fv := inst.FeatureValues[name]
+	return fv != nil && fv.Written
 }
 
 // valueOutside reports a value of fv that held, whose value other states, does not hold: values that must
@@ -2270,6 +2276,10 @@ func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeat
 
 // leaderBut is leadingSubsetter over the subsetters not named in none.
 func (ctx *Context) leaderBut(inst *Instance, name string, none map[string]bool) *EffectiveFeature {
+	// One assigned a value holds it whatever the others state or make.
+	if written := ctx.writtenBelow(inst, name, maps.Clone(none)); written != nil {
+		return written
+	}
 	if stating := ctx.statingBelow(inst, name, maps.Clone(none)); stating != nil {
 		return stating
 	}
@@ -2279,10 +2289,32 @@ func (ctx *Context) leaderBut(inst *Instance, name string, none map[string]bool)
 	return nil
 }
 
+// writtenBelow is the first feature below the named one of inst assigned a value, in declaration order.
+func (ctx *Context) writtenBelow(inst *Instance, name string, seen map[string]bool) *EffectiveFeature {
+	if seen[name] {
+		return nil
+	}
+	for _, bound := range ctx.boundConnectorsOf(inst, name) {
+		seen[bound] = true
+	}
+	for _, feat := range ctx.boundSubsettingFeaturesOf(inst, name) {
+		if seen[feat.Name] {
+			continue
+		}
+		if ctx.written(inst, feat.Name) {
+			return &feat
+		}
+		if written := ctx.writtenBelow(inst, feat.Name, seen); written != nil {
+			return written
+		}
+	}
+	return nil
+}
+
 // statesNone reports a feature of inst whose stated value, read, is empty.
 func (ctx *Context) statesNone(inst *Instance, feat *EffectiveFeature) bool {
 	fv := inst.FeatureValues[feat.Name]
-	return feat.DefaultValue != nil && fv != nil && fv.Materialized && len(elementsOf(fv.HeldValue())) == 0
+	return fv != nil && (feat.DefaultValue != nil || fv.Written) && fv.Materialized && len(elementsOf(fv.HeldValue())) == 0
 }
 
 // settledLeader is leadingSubsetter once each subsetter stating a value ahead of it is read, as one stating none leads nothing.
@@ -2464,8 +2496,9 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 	if _, err = inst.holdContributed(ctx, fv, name, held); err != nil {
 		return false, err
 	}
-	// A write to the feature it shares its value with is one it reads again.
+	// The two hold one value, so a write to either is one the other reads again.
 	ctx.listRead(led, fv)
+	ctx.listRead(fv, led)
 	return true, nil
 }
 
