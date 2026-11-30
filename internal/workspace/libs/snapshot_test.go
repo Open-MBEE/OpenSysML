@@ -60,9 +60,6 @@ func TestEmbeddedSnapshotIsCurrent(t *testing.T) {
 	if stdlibSnapshot == nil {
 		t.Skip("no snapshot embedded; `make stdlib-snapshot` generates one")
 	}
-	if !bytes.HasPrefix(stdlibSnapshot, []byte{0x1f, 0x8b}) {
-		t.Fatal("the embedded snapshot is not gzipped; run `go generate ./internal/workspace/libs`")
-	}
 	embedded, err := plainSnapshot(stdlibSnapshot)
 	if err != nil {
 		t.Fatalf("decompress the embedded snapshot: %v", err)

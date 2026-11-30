@@ -613,7 +613,7 @@ extension-libraries-pin-check: stdlib-snapshot ## After moving the extension-lib
 # GOOS/GOARCH the binary is being built for.
 stdlib-snapshot: ## Generate $(LIBS_DIR)/stdlib.snapshot and the Go file embedding it, the snapshot of the bundled library the binaries carry
 	@# The generator imports package libs, which an embedding without its snapshot cannot compile.
-	rm -f $(LIBS_DIR)/snapshot_embedded.go
+	rm -f $(LIBS_DIR)/snapshot_embedded.go $(LIBS_DIR)/snapshot_embedded_native.go $(LIBS_DIR)/snapshot_embedded_wasm.go
 	GOOS= GOARCH= go generate ./$(LIBS_DIR)
 
 ontology-table: ## Regenerate the metamodel table from the pilot SysML.ecore that scripts/pilot-pin.sh pins
@@ -660,7 +660,7 @@ clean: ## Remove build artifacts
 	rm -rf $(GO_COUNTER_DIR)
 	rm -f sysml sysml-lsp sysml-grpc sysml-jupyter-kernel sysml-mcp
 	rm -f cmd/*/rsrc_windows_*.syso
-	rm -f $(LIBS_DIR)/stdlib.snapshot $(LIBS_DIR)/stdlib.snapshot.gz $(LIBS_DIR)/snapshot_embedded.go
+	rm -f $(LIBS_DIR)/stdlib.snapshot $(LIBS_DIR)/stdlib.snapshot.gz $(LIBS_DIR)/snapshot_embedded.go $(LIBS_DIR)/snapshot_embedded_native.go $(LIBS_DIR)/snapshot_embedded_wasm.go
 	rm -rf $(SITE_DIR)
 	@# Only the default destination; an overridden SELF_MODEL_OUT is the caller's.
 	rm -rf build/self-model

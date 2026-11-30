@@ -286,11 +286,13 @@ source → lexer → parser → AST → symbol index → resolve → passes
   trees, scopes, symbols, wildcard-import expansion, facts — serialized at build time
   (`make stdlib-snapshot`, which is `go generate ./internal/workspace/libs` and a prerequisite of
   every Makefile build and test target). The generator compresses it to `stdlib.snapshot.gz` and
-  writes `snapshot_embedded.go`, a generated, gitignored file whose `init` hands the compressed
-  bytes to `stdlibSnapshot`; a process inflates and decodes them instead of parsing, when the
+  writes two generated, gitignored embed files whose `init` hands the snapshot to
+  `stdlibSnapshot`: `snapshot_embedded_native.go` embeds the plain form so startup stays fast,
+  and `snapshot_embedded_wasm.go` embeds the compressed form so a WebAssembly module carries
+  1.2 MB instead of the 5.5 MB stream. A process decodes it instead of parsing, when the
   recorded digest of the library files, the format version and the CRC-32C over the stream all
   hold; otherwise (an edited file, a library-path override, a stale or damaged blob) it parses
-  the files as before. The three files are generated artifacts, gitignored rather than committed:
+  the files as before. The four files are generated artifacts, gitignored rather than committed:
   a tree without them — a
   `go install` from the module proxy — still compiles, and its binaries load the files, noted at
   debug level only; a snapshot that fails to decode is a build defect and is warned about.

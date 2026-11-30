@@ -61,13 +61,21 @@ func TestRunWritesTheSnapshotAndItsEmbedding(t *testing.T) {
 	if want := got; !bytes.Equal(gunzip(t, compressed), want) {
 		t.Fatalf("%s (%d bytes) does not decompress to the written snapshot", snapshotGzName, len(compressed))
 	}
-	embed, err := os.ReadFile(filepath.Join(dir, embedName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{"// Code generated ", "package libs\n", "//go:embed " + snapshotGzName + "\n", "stdlibSnapshot = embeddedSnapshot"} {
-		if !strings.Contains(string(embed), want) {
-			t.Errorf("%s lacks %q:\n%s", embedName, want, embed)
+	for _, embed := range []struct {
+		name string
+		want []string
+	}{
+		{embedNativeName, []string{"// Code generated ", "//go:build !wasm\n", "package libs\n", "//go:embed " + snapshotName + "\n", "stdlibSnapshot = embeddedSnapshot"}},
+		{embedWasmName, []string{"// Code generated ", "//go:build wasm\n", "package libs\n", "//go:embed " + snapshotGzName + "\n", "stdlibSnapshot = embeddedSnapshot"}},
+	} {
+		data, err := os.ReadFile(filepath.Join(dir, embed.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range embed.want {
+			if !strings.Contains(string(data), want) {
+				t.Errorf("%s lacks %q:\n%s", embed.name, want, data)
+			}
 		}
 	}
 	if !strings.HasPrefix(stdout.String(), "wrote "+filepath.Join(dir, snapshotName)+" (") {
@@ -104,11 +112,10 @@ func TestRunWritesWherePackageLibsEmbeds(t *testing.T) {
 	if !bytes.Equal(got, fresh(t)) {
 		t.Fatalf("%s is not a fresh snapshot after run", snapshotName)
 	}
-	if _, err := os.Stat(filepath.Join(dir, snapshotGzName)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, embedName)); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{snapshotGzName, embedNativeName, embedWasmName} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -124,8 +131,10 @@ func TestRunWritesAnAbsoluteOutputFromOutsideTheRepository(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, snapshotName)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, snapshotGzName)); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{snapshotGzName, embedNativeName, embedWasmName} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
