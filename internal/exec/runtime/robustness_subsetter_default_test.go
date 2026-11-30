@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -150,5 +151,30 @@ func TestRuntimeRobustnessCollectionDefaultSourceWrite(t *testing.T) {
 				t.Errorf("w = %s, v = %s, want [1, 7] and [7]", held["w"], held["v"])
 			}
 		})
+	}
+}
+
+// A data value a subsetter states that the subsetted feature's type admits none like is a type mismatch on
+// reads of both, in either order, whether the subsetted feature holds one value or many.
+func TestRuntimeRobustnessSubsetterValueOfAnotherType(t *testing.T) {
+	cases := []struct{ name, body string }{
+		{"one value", `attribute w : ScalarValues::Integer; attribute v : ScalarValues::String :> w = "x";`},
+		{"many values", `attribute w : ScalarValues::Integer [*]; attribute v : ScalarValues::String :> w = "x";`},
+		{"through a feature between", `attribute w : ScalarValues::Integer [*]; attribute u [*] :> w; attribute v : ScalarValues::String :> u = "x";`},
+	}
+	for _, tc := range cases {
+		for _, order := range readOrders([]string{"w", "v"}) {
+			t.Run(tc.name+"/"+strings.Join(order, ","), func(t *testing.T) {
+				ctx, box, err := instantiateWithLibraries(t, "package test { part def Box { "+tc.body+" } }", "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				for _, name := range order {
+					if _, err := box.GetFeatureValue(ctx, name); !errors.Is(err, ErrTypeMismatch) {
+						t.Errorf("read %s: %v, want a type mismatch", name, err)
+					}
+				}
+			})
+		}
 	}
 }

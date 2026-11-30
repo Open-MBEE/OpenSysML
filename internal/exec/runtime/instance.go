@@ -1845,10 +1845,12 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	ctx.checkingOutside[key] = true
 	outer := ctx.awaitedOutside
 	ctx.awaitedOutside = map[featureValueRef]bool{}
-	var err error
-	if seen := map[string]bool{key.feature: true}; fv.Feature.DefaultValue != nil || fv.Written {
+	err := inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	switch seen := map[string]bool{key.feature: true}; {
+	case err != nil:
+	case fv.Feature.DefaultValue != nil || fv.Written:
 		err = inst.boundOutsideSubsetted(ctx, fv, fv, seen)
-	} else {
+	default:
 		err = inst.subsettedBoundOutside(ctx, fv, seen)
 	}
 	if err == nil && fv.Feature.statesValue() && ctx.subsetsElsewhere(inst, key.feature) {
@@ -1936,6 +1938,33 @@ func (inst *Instance) boundOutsideElsewhere(ctx *Context, fv *FeatureValue, key 
 		}
 		if err != nil && !errors.Is(err, ErrCyclicFeatureValue) && !errors.Is(err, ErrNoValue) {
 			return fmt.Errorf("subsetted feature %s of %s: %w", slot.name, key.feature, err)
+		}
+	}
+	return nil
+}
+
+// typedOutsideSubsetted reports a data value fv states that the type of a feature of inst above subsets, or one
+// that one subsets in turn, admits none like: a value of the subsetter is one of each (KerML 1.1 §7.3.4.4).
+func (inst *Instance) typedOutsideSubsetted(ctx *Context, fv, above *FeatureValue, seen map[string]bool) error {
+	if !fv.Feature.statesValue() && !fv.Written {
+		return nil
+	}
+	for _, name := range ctx.declaredSubsettedNamesOf(inst, above.Feature.Symbol) {
+		subsetted := inst.FeatureValues[name]
+		if seen[name] || subsetted == nil || subsetted.Feature == nil || subsetted.Feature.Symbol == nil {
+			continue
+		}
+		seen[name] = true
+		for _, value := range elementsOf(fv.HeldValue()) {
+			if _, object := value.Object(); object || subsetted.Feature.Type == nil {
+				continue
+			}
+			if refusal, refused := ctx.elementRefusal(subsetted.Feature.DeclScope(), subsetted.Feature.Type, &value, admitDeclared); refused {
+				return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, fv.Feature.Name, ErrTypeMismatch, refusal)
+			}
+		}
+		if err := inst.typedOutsideSubsetted(ctx, fv, subsetted, seen); err != nil {
+			return err
 		}
 	}
 	return nil
