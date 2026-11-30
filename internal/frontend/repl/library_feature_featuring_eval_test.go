@@ -37,3 +37,26 @@ func TestEvalReflectsOnALibraryElementInTheSession(t *testing.T) {
 		t.Errorf("an empty session reads Base::things featuringType = %q, want none", got)
 	}
 }
+
+// A session that declares nothing answers a reflective read of a library element from the
+// library alone, and one whose declarations say nothing of the element answers the same.
+func TestEvalReflectsOnALibraryElementAsTheLibraryStates(t *testing.T) {
+	reads := []struct{ expr, want string }{
+		{"(Occurrences::Occurrence::self meta KerML::Feature).featuringType",
+			"[meta(Occurrences::Occurrence : KerML::Kernel::Class)]"},
+		{"Base::dataValues.metadata", "[meta(Base::dataValues : KerML::Core::Feature)]"},
+		{"(Base::things meta KerML::Feature).featuringType", "[]"},
+	}
+	unrelated := NewSession()
+	if res := unrelated.SubmitFiles([]SourceFile{{Name: "q.kerml", Text: "package Q { classifier T; feature f; featuring f by T; }\n"}}); hasSyntaxError(res) {
+		t.Fatalf("model does not parse: %v", res.Diagnostics)
+	}
+	for name, s := range map[string]*Session{"no declarations": NewSession(), "unrelated declarations": unrelated} {
+		for _, read := range reads {
+			want := "✓ " + read.expr + "\n  = " + read.want
+			if got := metaOK(t, s, "%eval "+read.expr); got != want {
+				t.Errorf("%s: %%eval %s printed %q, want %q", name, read.expr, got, want)
+			}
+		}
+	}
+}
