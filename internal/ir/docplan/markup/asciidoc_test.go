@@ -2,7 +2,9 @@ package markup
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup/markuptest"
 )
@@ -296,7 +299,7 @@ func TestAsciiDocUnreadableAnswer(t *testing.T) {
 // an unsupported language.
 func TestAsciiDocMissingConverter(t *testing.T) {
 	t.Setenv(AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing {
 		t.Fatalf("error = %v, want the converter missing", err)
@@ -315,7 +318,7 @@ func TestAsciiDocMissingConverter(t *testing.T) {
 func TestAsciiDocMissingDefaultConverterNamesPath(t *testing.T) {
 	t.Setenv(AsciiDocEnv, "")
 	t.Setenv("PATH", t.TempDir())
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing || tool.Named || tool.Tool != asciiDocTool {
 		t.Fatalf("error = %v, want the default converter %s missing", err, asciiDocTool)
@@ -359,8 +362,7 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh to run the fake converter")
 	}
-	path := filepath.Join(t.TempDir(), "asciidoctor-json")
-	script := "#!/bin/sh\ncat >/dev/null\n"
+	script := "cat >/dev/null\n"
 	if stderr != "" {
 		script += "printf '%s\\n' " + shellQuote(stderr) + " >&2\n"
 	}
@@ -368,7 +370,14 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 		script += "printf '%s' " + shellQuote(stdout) + "\n"
 	}
 	script += "exit " + string(rune('0'+code)) + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+	return scriptConverter(t, script)
+}
+
+// scriptConverter is a converter that runs the shell script given.
+func scriptConverter(t *testing.T, script string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "asciidoctor-json")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil { // #nosec G306 -- an executable test double
 		t.Fatal(err)
 	}
 	return path
@@ -381,7 +390,7 @@ func shellQuote(s string) string {
 // A converter that exits non-zero fails the parse with its message.
 func TestAsciiDocConverterFailure(t *testing.T) {
 	t.Setenv(AsciiDocEnv, fakeConverter(t, "", "asciidoctor: FAILED: unterminated block", 1))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || tool.Missing || !strings.Contains(tool.Error(), "unterminated block") {
 		t.Fatalf("error = %v, want the converter failing with its message", err)
@@ -400,7 +409,7 @@ func TestAsciiDocParsesThroughTheConverter(t *testing.T) {
 	if !ok {
 		t.Fatal("no AsciiDoc parser")
 	}
-	got, err := p.Parse(body)
+	got, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +427,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		t.Fatalf("no recorded bodies: %v", err)
 	}
 	for _, name := range bodies {
-		output, err := runAsciiDoc(readFixture(t, name))
+		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
 			if required := os.Getenv(toolchainRequiredEnv); required != "" {
@@ -434,7 +443,83 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 			t.Errorf("the installed converter answers\n%s\nwhere %s records\n%s", output, recorded, want)
 		}
 	}
-	if _, err := (AsciiDoc{}).Parse("= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
+	if _, err := (AsciiDoc{}).Parse(context.Background(), "= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
 		t.Errorf("a document header parsed: %v", err)
+	}
+}
+
+// A converter still running when its caller's context is done is stopped, and
+// the parse fails with the context's error rather than as a converter failure.
+func TestAsciiDocStopsWithItsContext(t *testing.T) {
+	started := filepath.Join(t.TempDir(), "started")
+	fakeConverter(t, "", "", 0) // skips where no shell runs the double
+	t.Setenv(AsciiDocEnv, scriptConverter(t, ": >"+shellQuote(started)+"\nexec sleep 60\n"))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	begun := time.Now()
+	_, err := AsciiDoc{}.Parse(ctx, "a\n")
+	var tool *ToolError
+	if !errors.Is(err, context.Canceled) || errors.As(err, &tool) {
+		t.Fatalf("error = %v, want the context's", err)
+	}
+	if took := time.Since(begun); took > 30*time.Second {
+		t.Errorf("the parse returned after %s, want it stopped with its context", took)
+	}
+}
+
+// A parse past the limit of running converters waits its turn, starts none
+// while it waits, and gives the wait up when its context is done.
+func TestAsciiDocWaitsItsTurn(t *testing.T) {
+	started := filepath.Join(t.TempDir(), "started")
+	fakeConverter(t, "", "", 0)
+	t.Setenv(AsciiDocEnv, scriptConverter(t, ": >"+shellQuote(started)+"\ncat >/dev/null\nprintf '{}'\n"))
+	for range cap(asciiDocSlots) {
+		asciiDocSlots <- struct{}{}
+	}
+	release := func() {
+		for range cap(asciiDocSlots) {
+			<-asciiDocSlots
+		}
+	}
+	released := false
+	defer func() {
+		if !released {
+			release()
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if _, err := (AsciiDoc{}).Parse(ctx, "a\n"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("error = %v, want the context's deadline", err)
+	}
+	if _, err := os.Stat(started); err == nil {
+		t.Fatal("a converter was started past the limit")
+	}
+	release()
+	released = true
+	if _, err := (AsciiDoc{}).Parse(context.Background(), "a\n"); err != nil {
+		t.Fatalf("with a turn free: %v", err)
+	}
+	if _, err := os.Stat(started); err != nil {
+		t.Fatalf("no converter ran with a turn free: %v", err)
+	}
+}
+
+// A converter answering more than the limit is cut off and fails the parse.
+func TestAsciiDocOutputLimit(t *testing.T) {
+	fakeConverter(t, "", "", 0)
+	t.Setenv(AsciiDocEnv, scriptConverter(t, fmt.Sprintf("cat >/dev/null\nhead -c %d /dev/zero\n", asciiDocOutputLimit+1)))
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
+	var tool *ToolError
+	if !errors.As(err, &tool) || tool.Missing || !strings.Contains(tool.Error(), "answered more than 32 MiB") {
+		t.Fatalf("error = %v, want the converter failing over its answer's size", err)
 	}
 }

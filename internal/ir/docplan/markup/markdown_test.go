@@ -1,6 +1,7 @@
 package markup
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -14,7 +15,7 @@ func parse(t *testing.T, body string) []Block {
 	if !ok {
 		t.Fatal("no Markdown parser")
 	}
-	blocks, err := p.Parse(body)
+	blocks, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatalf("parse %q: %v", body, err)
 	}
@@ -166,7 +167,7 @@ func TestMarkdownLists(t *testing.T) {
 func TestMarkdownHeadings(t *testing.T) {
 	body := "Intro.\n\n# Top *one*\n\nText.\n\n## The `sysml` tool ##\n\nSetext\n======\n\nLower\n-----\n\n###### Six"
 	p, _ := For("markdown")
-	blocks, err := p.Parse(body)
+	blocks, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +227,7 @@ func TestMarkdownRefusedConstructs(t *testing.T) {
 		"a\n\n| a | b |\n|---|---|\n| 1 | 2 |": "",
 	} {
 		p, _ := For("markdown")
-		_, err := p.Parse(body)
+		_, err := p.Parse(context.Background(), body)
 		if want == "" {
 			if err != nil {
 				t.Errorf("%q: refused as %v, want a paragraph (no GFM)", body, err)
