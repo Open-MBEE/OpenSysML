@@ -10,3 +10,6 @@
   (`transition first s2 then done;`): the `States::StateAction::done` its state inherits is the
   transition's `target` and its succession's second `relatedFeature`, `targetFeature` and `target`
   (SysML 2.0 §8.3.18.9), as `GetElementProperties` answered. The export stated none.
+- `GetElementProperties` answers the source end of a state body's `then` after `do action d;`,
+  `exit action x;` or `entry action e;`: the action that member performs, as the exports state it. The end
+  was answered as referencing nothing, so `relatedFeature` held the target alone and `sourceFeature` was the target.

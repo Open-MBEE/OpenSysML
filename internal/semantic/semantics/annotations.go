@@ -2629,6 +2629,12 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	if target = memberSymbol(sym.OwnerScope, end.Node); target != nil {
 		return target, false
 	}
+	// A state's `do action d;` declares the action it performs, which a `then` after it leaves.
+	if actions := subactionActions(end.Node); len(actions) == 1 {
+		if target = memberSymbol(sym.OwnerScope, memberDecl(actions[0])); target != nil {
+			return target, false
+		}
+	}
 	// `then assign x := 1;` sequences the statement itself, which the structure
 	// reflects as a node of the owner's body (statementNodes).
 	for _, statement := range m.statementNodes(owner) {

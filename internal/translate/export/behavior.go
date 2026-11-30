@@ -137,6 +137,20 @@ func (e *encoder) doneReference(succession ast.Node) rdf.Term {
 	return e.libraryReference(libraryDone)
 }
 
+// inheritedDone is the done a state body's `then done;` names when the body declares none: the one its state
+// inherits, States::StateAction::done, which the resolver links no vertex for.
+func (e *encoder) inheritedDone(succession ast.Node, name *ast.QualifiedName) (rdf.Term, bool) {
+	if qualifiedText(name) != ast.DoneFeature || e.edgeReference(name).IsIRI() {
+		return rdf.Term{}, false
+	}
+	related := e.ids.model.ConnectorRelatedFeaturesByEnd(e.ids.declSym[succession])
+	if len(related) != 2 || related[1] == nil {
+		return rdf.Term{}, false
+	}
+	term := e.symbolTerm(related[1])
+	return term, term.IsIRI() && term.Value != ""
+}
+
 // encodeBehavior emits the triples of a behavioral node, reporting whether the
 // node was one. head writes the properties every member carries.
 func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf.Term, fqn, owner string, index int) (bool, error) {
@@ -404,7 +418,9 @@ func (e *encoder) encodeSuccessionEdge(n *ast.SuccessionEdge, head func(rdf.Term
 			return err
 		}
 		target := connectorEndSpec{owner: owner, slot: "end1", index: 1, memberName: e.ids.model.ImpliedEndName(ast.UsageSuccession, 1), mult: n.TargetMultiplicity}
-		if n.Target != nil {
+		if done, inherited := e.inheritedDone(n, n.Target); inherited {
+			target.targetTerm = done
+		} else if n.Target != nil {
 			target.target = n.Target
 		} else if _, done := n.TargetMember.(*ast.FinalNode); done {
 			// `then done;` targets the library's Actions::Action::done, the
@@ -1225,6 +1241,9 @@ func (e *encoder) edgeEnds(subject rdf.Term, node ast.Node, owner string, src, t
 			continue
 		}
 		term := e.edgeReference(end.end.name)
+		if done, inherited := e.inheritedDone(node, end.end.name); inherited {
+			term = done
+		}
 		related = append(related, term)
 		// A name the parser took from the member before that links no element
 		// still binds that member: the graph states it by position as well.

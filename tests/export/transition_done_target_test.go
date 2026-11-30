@@ -201,3 +201,110 @@ func TestStateBodyThenDoneIsATransitionToTheStatesDone(t *testing.T) {
 		t.Errorf("the state body does not read back as written:\n%s", back)
 	}
 }
+
+// After `entry`, `do` or `exit`, a state body's `then done;` is a succession the state owns whose target end, an unnamed
+// ReferenceUsage, references the done the state inherits (KerML 1.0 §8.3.4.5.3); it adds no `done` member to the body.
+func TestStateSubactionThenDoneTargetsTheStatesDone(t *testing.T) {
+	bodies := map[string]string{
+		"entry":        "entry; then done;",
+		"entry action": "entry action e; then done;",
+		"do":           "do action d; then done;",
+		"exit":         "exit action x; then done;",
+	}
+	for form, body := range bodies {
+		t.Run(form, func(t *testing.T) {
+			src := "package P {\n\tstate def M { " + body + " }\n\tstate def Stated { state s2; succession first s2 then done; }\n" +
+				"\tstate def Local { state done; " + body + " }\n}\n"
+			out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatalf("to api-json: %v", err)
+			}
+			var elements []map[string]any
+			if err := json.Unmarshal(out, &elements); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			byID := map[string]map[string]any{}
+			for _, element := range elements {
+				byID[element["@id"].(string)] = element
+			}
+			ids := func(value any) []string {
+				var out []string
+				switch v := value.(type) {
+				case map[string]any:
+					out = append(out, fmt.Sprint(v["@id"]))
+				case []any:
+					for _, item := range v {
+						out = append(out, fmt.Sprint(item.(map[string]any)["@id"]))
+					}
+				}
+				return out
+			}
+			ownerName := func(element map[string]any) string {
+				ref, _ := element["owner"].(map[string]any)
+				name, _ := byID[fmt.Sprint(ref["@id"])]["name"].(string)
+				return name
+			}
+			want := map[string]string{}
+			successions := map[string]map[string]any{}
+			for _, element := range elements {
+				owner := ownerName(element)
+				switch {
+				case element["@type"] == "SuccessionAsUsage" && owner == "Stated":
+					if targets := ids(element["targetFeature"]); len(targets) == 1 && byID[targets[0]] == nil {
+						want["M"] = targets[0]
+					}
+				case element["@type"] == "SuccessionAsUsage":
+					successions[owner] = element
+				case element["name"] == "done" && owner == "M":
+					t.Errorf("M declares a %s named done, want none", element["@type"])
+				case element["name"] == "done" && owner == "Local":
+					want["Local"] = fmt.Sprint(element["@id"])
+				}
+			}
+			if want["M"] == "" || want["Local"] == "" {
+				t.Fatalf("no library done stated (%q) or no declared done (%q)", want["M"], want["Local"])
+			}
+			for _, state := range []string{"M", "Local"} {
+				succession := successions[state]
+				if succession == nil {
+					t.Errorf("%s owns no succession for its `then done;`", state)
+					continue
+				}
+				done := fmt.Sprint([]string{want[state]})
+				related := ids(succession["relatedFeature"])
+				if len(related) != 2 || fmt.Sprint(related[1:]) != done || fmt.Sprint(ids(succession["targetFeature"])) != done {
+					t.Errorf("%s succession relates %v and targets %v, want its source and %s", state, related, ids(succession["targetFeature"]), done)
+				}
+				ends := ids(succession["connectorEnd"])
+				if len(ends) != 2 {
+					t.Errorf("%s succession has ends %v, want two", state, ends)
+					continue
+				}
+				end := byID[ends[1]]
+				if end["@type"] != "ReferenceUsage" || end["declaredName"] != nil {
+					t.Errorf("%s target end is a %v named %v, want an unnamed ReferenceUsage", state, end["@type"], end["declaredName"])
+				}
+				var referenced []string
+				for _, id := range ids(end["ownedRelationship"]) {
+					if rel := byID[id]; rel["@type"] == "ReferenceSubsetting" {
+						referenced = append(referenced, ids(rel["referencedFeature"])...)
+					}
+				}
+				if fmt.Sprint(referenced) != done {
+					t.Errorf("%s target end references %v, want %s", state, referenced, done)
+				}
+			}
+			ttl, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to ttl: %v", err)
+			}
+			back, err := convert.Convert("m.ttl", ttl, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if !strings.Contains(string(back), "state def M { "+body+" }") {
+				t.Errorf("the state body does not read back as written:\n%s", back)
+			}
+		})
+	}
+}

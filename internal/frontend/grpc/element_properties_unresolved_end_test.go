@@ -118,14 +118,36 @@ func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
 // A `first a then b.c` succession's target end references the chain Feature its ReferenceSubsetting owns, a resolved
 // end (KerML 1.0 §8.3.4.5.3): it is answered by the id the export states, not dropped as an end resolving to nothing.
 func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
-	srv := mustNewService(t, 10)
-	defer srv.Close()
-	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
-		Source: &pb.ParseFileRequest_Content{Content: `package Probe {
+	compareSuccessionsWithExport(t, `package Probe {
 	part def Driver { action ready; }
 	action def Chained { part driver : Driver; action p; first p then driver.ready; }
 }
-`},
+`, 1, "Feature")
+}
+
+// A state body's `then` after a `do`, `exit` or `entry` action leaves the action that member performs: both ends
+// are answered as the export states them, for a state and for the done the state inherits (KerML 1.0 §8.3.4.5.3).
+func TestElementPropertiesAnswerASubactionSuccessionsEnds(t *testing.T) {
+	compareSuccessionsWithExport(t, `package Probe {
+	state def EntryState { entry action e; then s1; state s1; }
+	state def DoState { do action d; then s1; state s1; }
+	state def ExitState { exit action x; then s1; state s1; }
+	state def EntryDone { entry action e; then done; }
+	state def DoDone { do action d; then done; }
+	state def ExitDone { exit action x; then done; }
+	state def BareEntryDone { entry; then done; }
+}
+`, 7, "")
+}
+
+// compareSuccessionsWithExport parses a model declaring count successions and holds what GetElementProperties
+// answers for each one's ends to the api-json export, whose second related feature is of targetType when stated.
+func compareSuccessionsWithExport(t *testing.T, model string, count int, targetType string) {
+	t.Helper()
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: model},
 	})
 	if err != nil {
 		t.Fatalf("ParseFile: %v", err)
@@ -155,8 +177,9 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 			continue
 		}
 		id, _ := el["@id"].(string)
-		if related := exported(el["relatedFeature"]); len(related) != 2 || fmt.Sprint(byID[related[1]]["@type"]) != "Feature" {
-			t.Fatalf("the export relates %v, want the source and the chain Feature", related)
+		related := exported(el["relatedFeature"])
+		if len(related) != 2 || (targetType != "" && fmt.Sprint(byID[related[1]]["@type"]) != targetType) {
+			t.Fatalf("the export relates %v, want a source and a target %s", related, targetType)
 		}
 		resp, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
 			ModelHash: parsed.ModelHash, ElementId: id,
@@ -182,7 +205,7 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 		}
 		compared++
 	}
-	if compared != 1 {
-		t.Fatalf("compared %d successions, want the one of the model", compared)
+	if compared != count {
+		t.Fatalf("compared %d successions, want the %d of the model", compared, count)
 	}
 }

@@ -171,9 +171,9 @@ type bodyBuilder struct {
 	sourceMultiplicity *ast.Multiplicity
 	targetMultiplicity *ast.Multiplicity
 
-	// transitionTarget is set where a `then x;` is a state body's TargetTransitionUsage (SysML.xtext:1764),
-	// whose end references `done` by name as it does any state: no done node is declared there.
-	transitionTarget bool
+	// stateBody is set for a state's body, where the end of a `then x;` references `done` by name as it does any
+	// state (SysML.xtext:1764 TargetTransitionUsage, :1796 EntryTransitionMember): no done node is declared there.
+	stateBody bool
 }
 
 func (p *Parser) newBodyBuilder() *bodyBuilder {
@@ -211,8 +211,8 @@ func (b *bodyBuilder) atSuccession() bool {
 	} else {
 		return false
 	}
-	if b.transitionTarget && next.Kind == lexer.Identifier && p.peekN(nextAt+1).Kind == lexer.Semicolon {
-		// `then done;` after a state: the transition's target, the done the state inherits.
+	if b.stateBody && next.Kind == lexer.Identifier && p.peekN(nextAt+1).Kind == lexer.Semicolon {
+		// `then done;` in a state body names the done the state inherits, as an edge's end.
 		return false
 	}
 	if b.namesEdgeEnd(kw, nextAt) {
