@@ -29,6 +29,7 @@ func TestLSPDependencies(t *testing.T) {
 		for _, prefix := range []string{
 			module + "/internal/doc/docpdf",
 			module + "/internal/translate/interop/reposync",
+			"os/exec",
 		} {
 			if hasDependencyPrefix(dependency, prefix) {
 				return true
