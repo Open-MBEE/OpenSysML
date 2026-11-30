@@ -281,8 +281,11 @@ from Turtle, API JSON or a repository branch keeps its ids); the mapping's own
 sysx: keys are left out, a source note (sysx:Note) is not written, and a
 pseudostate, which the mapping types outside the metamodel as
 sysx:Pseudostate, is written as the default form writes it, so the document is
-for exchange, not for reading back as written. A property this implementation
-does not derive stays absent (default off)
+for exchange, not for reading back as written. A graph read in an external
+writer's element form gets its derived properties from the statements it
+carries: one resting on an implied element the graph omits is written empty,
+and a property the graph owns but does not state stays absent. A property this
+implementation does not derive stays absent (default off)
 .TP
 .B \-keep\-line\-breaks
 With \-convert sysml or kerml, keep the author's line breaks and fix

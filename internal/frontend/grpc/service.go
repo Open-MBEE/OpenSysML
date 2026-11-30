@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -1450,6 +1451,10 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Lookup symbol
 	syms := cached.LookupSymbol(req.SymbolId)
 	if len(syms) == 0 {
@@ -1465,19 +1470,35 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	defer held.lock(ctx)()
 	runtimeCtx := held.rt
 
+	// A caller that goes away raises the runtime's interrupt, so no further object is made.
+	var gone atomic.Bool
+	defer context.AfterFunc(ctx, func() { gone.Store(true) })()
+	runtimeCtx.SetInterrupt(&gone)
+	defer runtimeCtx.SetInterrupt(nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Serializing the graph materializes the objects under the root, so it is
 	// part of the creation: past the held-objects bound, none of them stays.
 	var graph protoconv.InstanceGraph
-	inst, err := runtimeCtx.InstantiateRead(sym, func(inst *runtime.Instance) error {
+	inst, err := runtimeCtx.InstantiateWhole(sym, func(inst *runtime.Instance) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		graph = s.instanceGraphToProto(runtimeCtx, inst, cached)
 		for _, err := range graph.Errors {
 			if errors.Is(err, runtime.ErrInstanceLimitExceeded) {
 				return err
 			}
 		}
-		return nil
+		// A context done by now fails the read, which abandons the objects just made.
+		return ctx.Err()
 	})
 	if err != nil {
+		if stopped := ctx.Err(); stopped != nil {
+			return nil, stopped
+		}
 		if status := held.exhausted(err); status != nil {
 			return nil, status
 		}
