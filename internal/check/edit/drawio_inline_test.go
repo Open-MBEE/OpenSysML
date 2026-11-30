@@ -247,3 +247,45 @@ func TestDrawioInlineImportPinsADroppedNestedNodeInline(t *testing.T) {
 		})
 	}
 }
+
+// TestDrawioInlineImportStatesAnInheritedMemberInTheView moves a member an owner inherits, placed
+// by the Layout the view states through its declaring owner: the view states the inheritor's own.
+func TestDrawioInlineImportStatesAnInheritedMemberInTheView(t *testing.T) {
+	const declared = "\t\tmetadata Layout about Tank::valve { x = 400; y = 300; collapsed = true; }\n"
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Tank { part valve; }
+	part def Plant { part tank : Tank; }
+	view v : GeneralView {
+		expose Plant::**;
+` + declared + `		metadata Layout about Plant { x = 40; y = 30; }
+		metadata Layout about Plant::tank { x = 200; y = 30; }
+	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	inherited := func(cell *view.DrawioCell) bool { return cell.FQN == "P::Tank::valve" }
+	valve := drawioFirst(exported, inherited)
+	if valve == nil {
+		t.Fatal("the export draws no inherited valve")
+	}
+	edited := drawioMutate(t, document, valve.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	editedFile, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply %+v: %v", imp.Edits, err)
+	}
+	content := string(res.Content)
+	if !strings.Contains(content, declared) ||
+		!strings.Contains(content, "about P::Plant::tank::valve { x = 440; y = 300; collapsed = true; }") {
+		t.Fatalf("the view does not state the valve's place as the tank has it, the declaring owner's left as written:\n%s", content)
+	}
+	_, redrawn, reoptions := drawioModel(t, content, "P::v")
+	_, re := drawioExport(t, redrawn, reoptions)
+	was, again := editedFile.Cell(valve.ID), drawioFirst(re, inherited)
+	if again == nil || again.Geometry.X != was.Geometry.X || again.Geometry.Y != was.Geometry.Y || !again.Collapsed {
+		t.Errorf("the valve was folded at %+v, re-exported as %+v", was.Geometry, again)
+	}
+}

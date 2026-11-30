@@ -104,7 +104,9 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 			continue
 		}
 		if target.owner != nil {
-			if via := sem.MemberLayoutOwner(site, target.sym); via == nil || via.Decl != target.owner.Decl {
+			// One stated through the declaring owner places every inheritor's: the view is given this owner's own.
+			via := sem.MemberLayoutOwner(site, target.sym)
+			if declaring := target.sym.Owner(); via == nil || via.Decl != target.owner.Decl && (declaring == nil || via.Decl != declaring.Decl) {
 				continue
 			}
 		}
