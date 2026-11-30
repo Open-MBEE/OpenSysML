@@ -396,8 +396,8 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 }
 
 // relatedFeatureRefs names a connector's related features by end position, zero
-// for an end referencing none. A record carries no chain Feature, so a chained end
-// names the feature its chain reaches; a recorded end with a symbol of its own
+// for an end referencing none. A record carries no chain Feature, so a chained end (a connector's, a `then b.c;`
+// or a `first a then b.c;` succession's) names the feature its chain reaches; a recorded end with a symbol of its own
 // derives the chain Feature from its recorded reference subsetting instead.
 func (w *interfaceWriter) relatedFeatureRefs(of *symbols.Symbol, related []*symbols.Symbol) []symbols.ElementRef {
 	out := make([]symbols.ElementRef, len(related))
