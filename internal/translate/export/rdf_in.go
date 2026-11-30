@@ -4534,6 +4534,23 @@ func (d *decoder) typingNames(el *element) ([]string, error) {
 	return out, nil
 }
 
+// chainsNames spells the `chains` clause of el: from the FeatureChainings el owns, each link
+// by the shortest name reaching it, else as the text the graph states for the clause.
+func (d *decoder) chainsNames(el *element) ([]string, error) {
+	links, err := d.chainLinks(rdf.IRI(el.iri))
+	if err != nil {
+		return nil, err
+	}
+	if len(links) == 0 || slices.ContainsFunc(links, func(link rdf.Term) bool { return !link.IsIRI() || d.byIRI[link.Value] == nil }) {
+		return d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelChains])
+	}
+	parts, err := d.segmentsText(links, el)
+	if err != nil {
+		return nil, err
+	}
+	return []string{strings.Join(parts, ".")}, nil
+}
+
 func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.RelationshipKind) ([]string, error) {
 	targets := map[ast.RelationshipKind][]string{}
 	for _, kind := range relationshipOrder {
@@ -4544,6 +4561,8 @@ func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.Re
 		var err error
 		if kind == ast.RelTyping {
 			names, err = d.typingNames(el)
+		} else if kind == ast.RelChains {
+			names, err = d.chainsNames(el)
 		} else {
 			names, err = d.referenceList(el, rdf.SysML+relationshipProperty[kind])
 		}
@@ -4680,6 +4699,14 @@ func (d *decoder) spelledHead(el *element) []headClause {
 		if metaclass == mOwningMembership {
 			if member, ok := d.graph.Object(owned, rdf.SysML+pMemberElement); ok && d.metaclass(member) == mMultiplicityRange {
 				clauses = append(clauses, headClause{multiplicity: true})
+			}
+			continue
+		}
+		// The FeatureChainings of a `chains` clause stand where the clause was spelled.
+		if metaclass == mFeatureChaining {
+			if clause := (headClause{kind: ast.RelChains}); !taken[clause] {
+				taken[clause] = true
+				clauses = append(clauses, clause)
 			}
 			continue
 		}

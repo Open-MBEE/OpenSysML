@@ -152,3 +152,83 @@ func TestLaterChainsClauseLinksAMemberOfThePreviousChainingFeature(t *testing.T)
 		t.Errorf("the notation read back should state %q\n%s", want, back)
 	}
 }
+
+// The element form states a `chains` clause as FeatureChainings alone, so the clause read back is
+// spelled from the features they link: qualified past a nearer feature of the same name, once for
+// the chain several clauses spell, where the head stated it, and with no `featured by` of its own.
+func TestChainsClauseIsSpelledFromItsLinksFromInterchange(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ src, want, absent string }{
+		"a first link a nearer feature shadows": {
+			src: `package K {
+    package P { classifier A { feature inner; } feature x : A; }
+    classifier C {
+        feature x;
+        feature c chains P::x.inner;
+    }
+}
+`,
+			want: "c chains P::x.inner;",
+		},
+		"a later clause naming its link by qualified name": {
+			src: `package K {
+    classifier F { feature a; }
+    classifier B { feature f : F; }
+    feature b : B;
+    feature c chains b chains f.F::a;
+}
+`,
+			want: "c chains b.f.a;",
+		},
+		"an inherited first link": {
+			src: `package K {
+    classifier X { feature x; }
+    classifier A { feature inner : X; }
+    classifier C specializes A { feature c chains inner.x; }
+}
+`,
+			want:   "c chains inner.x;",
+			absent: "featured by",
+		},
+		"a clause ahead of inverse of": {
+			src: `package K {
+    classifier A { feature inner; feature back; }
+    feature free : A;
+    feature c chains free.inner inverse of A::back;
+}
+`,
+			want: "c chains free.inner inverse of A::back;",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			document, err := convert.ConvertWith(
+				"c.kerml", []byte(c.src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true},
+			)
+			if err != nil {
+				t.Fatalf("to the element form: %v", err)
+			}
+			back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("read back: %v", err)
+			}
+			if !strings.Contains(string(back), c.want) {
+				t.Errorf("the notation read back should state %q\n%s", c.want, back)
+			}
+			if c.absent != "" && strings.Contains(string(back), c.absent) {
+				t.Errorf("the notation read back should state no %q\n%s", c.absent, back)
+			}
+			turtle, err := convert.Convert("c.kerml", []byte(c.src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to Turtle: %v", err)
+			}
+			graph, err := convert.Convert("c.ttl", graphAlone(t, turtle, true), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("read back from the graph alone: %v", err)
+			}
+			if !strings.Contains(string(graph), c.want) {
+				t.Errorf("the notation read back from the graph alone should state %q\n%s", c.want, graph)
+			}
+		})
+	}
+}

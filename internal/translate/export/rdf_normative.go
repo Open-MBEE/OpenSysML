@@ -130,6 +130,8 @@ type normativeRelationship struct {
 type declarationHead struct {
 	anchor int
 	items  []headItem
+	// chainings are the FeatureChainings each `chains` clause states, clause by clause.
+	chainings [][]rdf.Term
 }
 
 // headItem is one head clause: a specialization clause by its kind and the
@@ -185,9 +187,15 @@ func (e *encoder) materializeRelationships(subject rdf.Term) {
 	}
 	head := e.heads[subject]
 	if head != nil {
+		chained := 0
 		for _, item := range head.spelled() {
 			if item.multiplicity {
 				block = append(block, item.element)
+				continue
+			}
+			if item.kind == ast.RelChains && chained < len(head.chainings) {
+				block = append(block, head.chainings[chained]...)
+				chained++
 				continue
 			}
 			if at, ok := pendingAt(item, position); ok {
@@ -619,24 +627,28 @@ func (e *encoder) featureChainings(chain rdf.Term, links []rdf.Term) {
 
 // declaredChainings is featureChainings for a declared feature's `chains` clauses, whose
 // FeatureChainings are elements it owns as it owns its other relationships.
-func (e *encoder) declaredChainings(feature rdf.Term, links []rdf.Term) {
-	e.chainings(feature, links, func(position string) rdf.Term {
+func (e *encoder) declaredChainings(feature rdf.Term, links []rdf.Term) []rdf.Term {
+	return e.chainings(feature, links, func(position string) rdf.Term {
 		suffix := rdf.ExpressionNodeID("", position)
 		return e.ids.minted(rdf.RelationshipIRI(feature, suffix), feature, suffix)
 	})
 }
 
-func (e *encoder) chainings(chain rdf.Term, links []rdf.Term, mint func(position string) rdf.Term) {
+func (e *encoder) chainings(chain rdf.Term, links []rdf.Term, mint func(position string) rdf.Term) []rdf.Term {
 	spec := normativeRelationship{
 		metaclass:  mFeatureChaining,
 		sourceEnds: []string{"featureChained", pSource, pOwningRelatedElement},
 		targetEnds: []string{pChainingFeature, pTarget},
 		ownedProps: []string{"ownedFeatureChaining", pOwnedRelationship},
 	}
+	relations := make([]rdf.Term, 0, len(links))
 	for i, link := range links {
-		e.emitRelationshipAt(chain, link, spec, mint(fmt.Sprintf("fc%d", i)))
+		relation := mint(fmt.Sprintf("fc%d", i))
+		e.emitRelationshipAt(chain, link, spec, relation)
 		e.graph.Add(chain, e.sysml(pChainingFeature), link)
+		relations = append(relations, relation)
 	}
+	return relations
 }
 
 // conjugateSegment addresses an unnamed implied conjugate under its owner.

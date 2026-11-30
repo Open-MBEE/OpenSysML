@@ -3271,6 +3271,7 @@ func (e *encoder) wroteKindKeyword(n *ast.Usage) bool {
 func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Relationship) {
 	chains := chainTargets(rels)
 	var declared []rdf.Term
+	var clauses []int
 	for _, kind := range relationshipOrder {
 		for _, rel := range rels {
 			if rel == nil || rel.Target == nil || rel.Kind != kind {
@@ -3278,6 +3279,7 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 			}
 			if kind == ast.RelChains {
 				declared = append(declared, e.chainLinks(rel.Target)...)
+				clauses = append(clauses, len(declared))
 			}
 			// A name is a reference; a feature chain is the chain Feature the
 			// materialized relationship owns, other expressions written text.
@@ -3298,7 +3300,14 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 		if kind == ast.RelChains {
 			// A `chains a.b` clause makes the feature itself the chain (KerML 8.3.3.3.6), so
 			// it owns the FeatureChainings the element form states the clause by.
-			e.declaredChainings(subject, declared)
+			chainings := e.declaredChainings(subject, declared)
+			for i, end := range clauses {
+				start := 0
+				if i > 0 {
+					start = clauses[i-1]
+				}
+				e.headOf(subject).chainings = append(e.headOf(subject).chainings, chainings[start:end])
+			}
 		}
 	}
 }

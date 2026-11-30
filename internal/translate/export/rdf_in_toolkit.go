@@ -232,6 +232,17 @@ func chainFeatureIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[stri
 	return ok, err
 }
 
+// declaredMember reports whether a type or namespace owns subject as a member it declares,
+// which an unnamed `feature chains a.b;` is and the chain a relationship or expression owns is not.
+func declaredMember(graph *rdf.Graph, meta func(rdf.Term) string, subject rdf.Term) bool {
+	membership := firstIRI(graph, subject, pOwningMembership, pOwningRelationship)
+	if m := meta(membership); m != mOwningMembership && m != mFeatureMembership {
+		return false
+	}
+	owner := meta(firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement, pOwner))
+	return owner != "" && !expressionMetaclasses[owner]
+}
+
 // chainTextIn writes the chain `a.b.c` an unnamed Feature's FeatureChainings
 // spell, as notation: each segment its declared name or, through unresolved,
 // the name the writer could not resolve to an element of the document.
@@ -239,7 +250,7 @@ func chainTextIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[string]
 	if meta(subject) == "" || !ontology.IsAncestorOrSelf(meta(subject), mFeature) {
 		return "", false, nil
 	}
-	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named {
+	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named || declaredMember(graph, meta, subject) {
 		return "", false, nil
 	}
 	return chainLinksText(graph, meta, index, unresolved, subject)
@@ -1461,7 +1472,7 @@ var (
 	// The collapsed head properties a minted relationship restates.
 	collapsedProps = map[string]bool{
 		"type": true, "specializes": true, "subsets": true,
-		"redefines": true, "references": true,
+		"redefines": true, "references": true, "featuringType": true,
 	}
 	// The structural ends an element owns and is owned through: a chain
 	// segment stays an element to these, a written name to everything else.
@@ -1479,7 +1490,7 @@ var (
 		pFunction: true, pClient: true, pSupplier: true, pSource: true,
 		pTarget: true, "relatedElement": true, "importedNamespace": true,
 		"type": true, "specializes": true, "subsets": true,
-		"redefines": true, "references": true,
+		"redefines": true, "references": true, "featuringType": true,
 	}
 )
 
