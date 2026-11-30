@@ -2782,7 +2782,8 @@ option reproduces the included output. A graph in which an element owns a
 relationship stating `isImplied` without stating `isImpliedIncluded` is refused
 (`validateElementIsImpliedIncluded`, KerML 8.3.2.1.2).
 
-`-interchange` refuses the option. Its document leaves out the `sysx:` keys, the
+`-interchange` refuses the option, and a graph written with it (Turtle or API
+JSON converted again). Its document leaves out the `sysx:` keys, the
 marker of this mapping among them, so it would read back as an external writer's
 element form with the implied relationships kept as authored. How such a
 document is to be read is a later step.

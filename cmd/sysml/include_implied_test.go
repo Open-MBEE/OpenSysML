@@ -179,3 +179,35 @@ func TestConvertRefusesInterchangeIncludingImplied(t *testing.T) {
 		}
 	}
 }
+
+func TestConvertRefusesInterchangeOfAnIncludedGraph(t *testing.T) {
+	// Converting the included output again is the same document by two steps, so it is refused alike.
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	model := filepath.Join(dir, "m.sysml")
+	if err := os.WriteFile(model, []byte("package M4 { part def A { part x; } part a : A { part y; } }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, form := range []string{"ttl", "api-json"} {
+		ext := map[string]string{"ttl": ".ttl", "api-json": ".json"}[form]
+		included, plain := filepath.Join(dir, "included"+ext), filepath.Join(dir, "plain"+ext)
+		if err := exec.Command(binary, "-convert", form, "-include-implied", "-o", included, model).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command(binary, "-convert", form, "-o", plain, model).Run(); err != nil {
+			t.Fatal(err)
+		}
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, "-convert", "api-json", "-interchange", included)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err == nil {
+			t.Errorf("-interchange of included %s is accepted", form)
+		}
+		if !strings.Contains(notes.String(), convert.ErrInterchangeIncludesImplied.Error()) || out.Len() != 0 {
+			t.Errorf("-interchange of included %s wrote %d bytes and said %q", form, out.Len(), notes.String())
+		}
+		if err := exec.Command(binary, "-convert", "api-json", "-interchange", plain).Run(); err != nil {
+			t.Errorf("-interchange of default %s: %v", form, err)
+		}
+	}
+}

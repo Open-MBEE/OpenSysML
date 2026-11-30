@@ -406,3 +406,29 @@ func TestInterchangeRefusesIncludedImplied(t *testing.T) {
 		t.Errorf("a model of documents: %v, %d bytes written", err, out.Len())
 	}
 }
+
+// A graph written with implied relationships included is refused the interchange form as the model is.
+func TestInterchangeRefusesAnIncludedGraph(t *testing.T) {
+	for _, form := range []Format{FormatTurtle, FormatAPIJSON} {
+		included, err := ConvertWith("m.sysml", []byte(impliedModel), FormatSysML, form, Options{IncludeImplied: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		err = ConvertTo(&out, "m", included, form, FormatAPIJSON, Options{Interchange: true})
+		if !errors.Is(err, ErrInterchangeIncludesImplied) || out.Len() != 0 {
+			t.Errorf("included %s: %v, %d bytes written", form, err, out.Len())
+		}
+		// The same graph converts without the interchange form, and a graph without them in it.
+		if _, err := ConvertWith("m", included, form, FormatAPIJSON, Options{}); err != nil {
+			t.Errorf("included %s to api-json: %v", form, err)
+		}
+		plain, err := ConvertWith("m.sysml", []byte(impliedModel), FormatSysML, form, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ConvertWith("m", plain, form, FormatAPIJSON, Options{Interchange: true}); err != nil {
+			t.Errorf("default %s to the interchange form: %v", form, err)
+		}
+	}
+}

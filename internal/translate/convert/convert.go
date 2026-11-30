@@ -519,6 +519,9 @@ func FromGraphWith(graph *rdf.Graph, to Format, opts Options) ([]byte, error) {
 
 // FromGraphTo is FromGraphWith writing to out.
 func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error {
+	if to == FormatAPIJSON && opts.Interchange && export.IncludesImplied(graph) {
+		return ErrInterchangeIncludesImplied
+	}
 	var data []byte
 	var err error
 	switch {
