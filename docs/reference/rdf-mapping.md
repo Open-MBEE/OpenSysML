@@ -2727,6 +2727,10 @@ fails the conversion, naming the element's position. That happens where
 reflection holds an element the default output has no form for: seen at some
 filter conditions (`[@T]`, `filter @T and …`), bare action parameters (`in a;`)
 and successions to control nodes (`first a then join1;`).
+An `@ElementId` or `@ProjectRef` annotation is written as an id or a project
+scope and not as an element, so nothing is included for it; in a graph of more
+than one project scope an included element carries the scope qualifier of the
+element it belongs to.
 
 An included element's id extends the id of the element it belongs to:
 `_impliedspecialization<n>`, `_impliedtyping<n>`, `_impliedsubsetting<n>`,

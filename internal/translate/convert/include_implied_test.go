@@ -261,3 +261,98 @@ func TestIncludedOutputRefusesAPartialSet(t *testing.T) {
 		t.Errorf("a model with an implied relationship of an unwritten element converts with %v", err)
 	}
 }
+
+const scopedOne = `package P {
+    @IdentityMetadata::ProjectRef { projectId = "one"; branch = "main"; }
+    part def A { attribute x : ScalarValues::Integer = 1 + 2; }
+    part a : A;
+}
+`
+
+const scopedTwo = `package Q {
+    @IdentityMetadata::ProjectRef { projectId = "two"; branch = "main"; }
+    part def A { attribute x : ScalarValues::Integer = 3 + 4; attribute y = x; }
+    part a : A { :>> x = 5; }
+}
+`
+
+// bindingEnds is the source and target each implied binding connector of graph states, by subject.
+func bindingEnds(graph *rdf.Graph) map[string][2]string {
+	ends := map[string][2]string{}
+	for _, subject := range graph.Subjects() {
+		if rdf.LocalName(graph.Type(subject)) != "BindingConnector" || !strings.Contains(subject.Value, "_heldbinding") {
+			continue
+		}
+		source, _ := graph.Object(subject, rdf.SysML+"source")
+		target, _ := graph.Object(subject, rdf.SysML+"target")
+		ends[subject.Value] = [2]string{source.Value, target.Value}
+	}
+	return ends
+}
+
+// In a graph of two project scopes an included element takes its owner's scope, expression
+// parameters included, and its ends are those the one-scope conversion states, under the qualifier.
+func TestIncludedBindingsKeepTheirEndsAcrossProjectScopes(t *testing.T) {
+	opts := Options{IncludeImplied: true}
+	both, err := ModelGraph([]Input{{Name: "one.sysml", Data: []byte(scopedOne)}, {Name: "two.sysml", Data: []byte(scopedTwo)}}, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scoped := bindingEnds(both)
+	want := map[string][2]string{}
+	for qualifier, text := range map[string]string{".one:": scopedOne, ".two:": scopedTwo} {
+		qualify := func(iri string) string {
+			for _, namespace := range []string{rdf.Element, rdf.Expression} {
+				if id, ok := strings.CutPrefix(iri, namespace); ok {
+					return namespace + qualifier + id
+				}
+			}
+			t.Fatalf("<%s> is not an element or expression subject", iri)
+			return ""
+		}
+		alone := bindingEnds(impliedGraph(t, text, opts))
+		if len(alone) == 0 {
+			t.Fatalf("%s: the one-scope conversion states no implied binding connector", qualifier)
+		}
+		for subject, ends := range alone {
+			want[qualify(subject)] = [2]string{qualify(ends[0]), qualify(ends[1])}
+		}
+	}
+	if len(scoped) != len(want) {
+		t.Errorf("the two scopes state %d implied binding connectors, each alone %d in all", len(scoped), len(want))
+	}
+	for subject, ends := range want {
+		if scoped[subject] != ends {
+			t.Errorf("<%s> runs %v, want %v", subject, scoped[subject], ends)
+		}
+	}
+	// The binding of the operand `1` of `1 + 2`, spelled out.
+	binding := rdf.Expression + ".one:P__A__x_pvalue_pin0_heldbinding0"
+	if got, pin := scoped[binding], rdf.Expression+".one:P__A__x_pvalue_pin0"; got != [2]string{binding + "_heldend0_heldchain0", pin} {
+		t.Errorf("<%s> runs %v", binding, got)
+	}
+	for _, triple := range both.Triples() {
+		object := triple.Object
+		if object.IsIRI() && strings.Contains(object.Value, "_held") && !both.HasProperty(object, rdf.RDFType) {
+			t.Fatalf("<%s> %s refers to <%s>, which the graph does not state", triple.Subject.Value, rdf.LocalName(triple.Predicate.Value), object.Value)
+		}
+	}
+}
+
+// An ElementId annotation is written as its element's id, so nothing is included for it or its body.
+func TestIncludedOutputOfAModelDeclaringAnElementID(t *testing.T) {
+	const model = `package P {
+    part def A { @IdentityMetadata::ElementId { id = "shared"; } attribute x : ScalarValues::Integer = 1 + 2; }
+    part a : A;
+}
+`
+	graph := impliedGraph(t, model, Options{IncludeImplied: true})
+	if impliedByMetaclass(graph)["Subclassification"] == 0 {
+		t.Error("the output states no implied Subclassification")
+	}
+	for _, subject := range graph.Subjects() {
+		if strings.Contains(subject.Value, "ElementId") || strings.Contains(subject.Value, "__id_") {
+			t.Errorf("<%s> is written for the annotation", subject.Value)
+		}
+	}
+}

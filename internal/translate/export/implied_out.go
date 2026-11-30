@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -75,7 +76,7 @@ func (e *encoder) writeImplied() {
 	root := e.implied.model.RootNamespace(e.file.Name())
 	var included []*symbols.Symbol
 	for _, sym := range ids.Reachable() {
-		if !includedElement(sym) || w.document(sym) != root {
+		if !includedElement(sym) || w.document(sym) != root || w.ofIdentityAnnotation(sym) {
 			continue
 		}
 		if _, ok := w.term(sym); !ok {
@@ -107,8 +108,8 @@ func (e *encoder) writeImplied() {
 	}
 }
 
-// document is the root Namespace of the document sym's written owner is declared in.
-func (w *impliedWriter) document(sym *symbols.Symbol) *symbols.Symbol {
+// writtenOwner is the element that is not an included one which sym is included for.
+func writtenOwner(sym *symbols.Symbol) *symbols.Symbol {
 	for sym != nil && includedElement(sym) {
 		if sym.Inclusion != nil {
 			sym = sym.Inclusion.Owner
@@ -116,10 +117,37 @@ func (w *impliedWriter) document(sym *symbols.Symbol) *symbols.Symbol {
 			sym = sym.Implicit.Owner
 		}
 	}
+	return sym
+}
+
+// document is the root Namespace of the document sym's written owner is declared in.
+func (w *impliedWriter) document(sym *symbols.Symbol) *symbols.Symbol {
+	sym = writtenOwner(sym)
 	if sym == nil {
 		return nil
 	}
 	return w.e.implied.model.RootNamespace(sym.DocName)
+}
+
+// ofIdentityAnnotation reports an element included for an ElementId or ProjectRef annotation or one
+// inside it: the output states the annotation as an id or a scope, so it has no owner to complete.
+func (w *impliedWriter) ofIdentityAnnotation(sym *symbols.Symbol) bool {
+	for owner := writtenOwner(sym); owner != nil; {
+		if owner.OwnerScope != nil {
+			for scope := owner.OwnerScope; scope != nil; scope = scope.Parent() {
+				if identity.InAnnotation(w.e.implied.model, scope) {
+					return true
+				}
+			}
+			return false
+		}
+		owners, _ := w.structure.RelatedElements(w.structure.ElementFor(owner), "owner")
+		if len(owners) != 1 {
+			return false
+		}
+		owner, _ = w.structure.SymbolOf(owners[0])
+	}
+	return false
 }
 
 // term is the subject sym is written as: the one the graph already states for its id, a library
@@ -142,12 +170,29 @@ func (w *impliedWriter) written(sym *symbols.Symbol) rdf.Term {
 	return w.e.symbolTerm(sym)
 }
 
+// qualifier is what the graph's subject ids carry before the id of an element of sym's project
+// scope: the scope qualifier where the graph holds more than one scope, and nothing otherwise.
+func (w *impliedWriter) qualifier(sym *symbols.Symbol) string {
+	for owner := writtenOwner(sym); owner != nil; {
+		local, known := w.ids.Of(owner)
+		if id, ok := rdf.SubjectID(w.written(owner)); ok && known && strings.HasSuffix(id, local) {
+			return strings.TrimSuffix(id, local)
+		}
+		owners, _ := w.structure.RelatedElements(w.structure.ElementFor(owner), "owner")
+		if len(owners) != 1 {
+			return ""
+		}
+		owner, _ = w.structure.SymbolOf(owners[0])
+	}
+	return ""
+}
+
 func (w *impliedWriter) computeTerm(sym *symbols.Symbol) rdf.Term {
 	id, ok := w.ids.Of(sym)
 	if !ok {
 		return w.written(sym)
 	}
-	if subject, ok := w.subjects[id]; ok {
+	if subject, ok := w.subjects[w.qualifier(sym)+id]; ok {
 		return subject
 	}
 	if !includedElement(sym) {
