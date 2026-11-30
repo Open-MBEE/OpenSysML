@@ -202,3 +202,37 @@ func TestExternalFeaturingTypeDerivedThroughSparseEndsIsNotAFeaturedByClause(t *
 		}
 	}
 }
+
+// A connector's endpoint default holds only where no type owns it and no TypeFeaturing features
+// it (KerML checkConnectorTypeFeaturing): beside either, the type its ends share is a statement.
+func TestExternalConnectorFeaturingTypeIsStatedBesideAnOwningTypeOrADeclaration(t *testing.T) {
+	const doc = `[
+		{"@type":"Package","@id":"k","declaredName":"K","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_a"},{"@id":"m_b"},{"@id":"m_d"}]},
+		{"@type":"OwningMembership","@id":"m_a","isImpliedIncluded":false,"memberElement":{"@id":"a"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_b","isImpliedIncluded":false,"memberElement":{"@id":"b"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_d","isImpliedIncluded":false,"memberElement":{"@id":"d"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"Classifier","@id":"a","declaredName":"A","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_x"},{"@id":"m_y"}]},
+		{"@type":"Classifier","@id":"b","declaredName":"B","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_c"}]},
+		{"@type":"FeatureMembership","@id":"m_x","isImpliedIncluded":false,"memberElement":{"@id":"x"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"FeatureMembership","@id":"m_y","isImpliedIncluded":false,"memberElement":{"@id":"y"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"FeatureMembership","@id":"m_c","isImpliedIncluded":false,"memberElement":{"@id":"c"},"membershipOwningNamespace":{"@id":"b"}},
+		{"@type":"Feature","@id":"x","declaredName":"x","isImpliedIncluded":false},
+		{"@type":"Feature","@id":"y","declaredName":"y","isImpliedIncluded":false},
+		{"@type":"Connector","@id":"c","declaredName":"c","isImpliedIncluded":false,
+		 "featuringType":[{"@id":"b"},{"@id":"a"}],"relatedFeature":[{"@id":"x"},{"@id":"y"}]},
+		{"@type":"Connector","@id":"d","declaredName":"d","isImpliedIncluded":false,
+		 "featuringType":[{"@id":"b"},{"@id":"a"}],"relatedFeature":[{"@id":"x"},{"@id":"y"}],"ownedRelationship":[{"@id":"t"}]},
+		{"@type":"TypeFeaturing","@id":"t","isImpliedIncluded":false,
+		 "featureOfType":{"@id":"d"},"featuringType":{"@id":"b"},"owningRelatedElement":{"@id":"d"}}
+	]`
+	normative := deriveToolkitGraph(t, []byte(doc))
+	if got := objects(normative, elmt("c").Value, "featuringType"); len(got) != 1 || got[0] != elmt("a") {
+		t.Errorf("c featuringType = %v, want a alone: its owning type b is derived, a is stated", got)
+	}
+	if got := objects(normative, elmt("d").Value, "featuringType"); len(got) != 2 {
+		t.Errorf("d featuringType = %v, want b its TypeFeaturing declares and a the list states", got)
+	}
+}

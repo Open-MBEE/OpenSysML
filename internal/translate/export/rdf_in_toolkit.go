@@ -1664,7 +1664,7 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 
 // derivesFeaturingType reports a featuring type the feature has without stating it (KerML
 // 8.3.3.3.4): its owning type, one its owner or its first chaining feature is featured by, or
-// one every feature a connector relates is owned or featured by.
+// the default of a connector, which every feature it relates is owned or featured by.
 func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 	graph := d.graph
 	if d.ownedBy(subject, object) {
@@ -1680,10 +1680,22 @@ func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
 	if slices.ContainsFunc(sources, featuredBy) {
 		return true
 	}
+	// A connector has its ends' shared type only by default: no type owns it, no clause features it.
+	if len(d.featured[subject.Value]) != 0 || d.hasOwningType(subject) {
+		return false
+	}
 	related := graph.Objects(subject, rdf.SysML+pRelatedFeature)
 	return len(related) > 0 && !slices.ContainsFunc(related, func(feature rdf.Term) bool {
 		return !d.ownedBy(feature, object) && !featuredBy(feature)
 	})
+}
+
+// hasOwningType reports a feature a type owns: it states an owning type, or its owner is a type.
+func (d *defaultDropper) hasOwningType(feature rdf.Term) bool {
+	return d.graph.HasProperty(feature, rdf.SysML+pOwningType) ||
+		slices.ContainsFunc(d.ownersOf(feature), func(owner rdf.Term) bool {
+			return ontology.IsAncestorOrSelf(d.meta(owner), "Type")
+		})
 }
 
 // ownersOf is what owns a feature: its stated owner and the owner of its owning membership.
