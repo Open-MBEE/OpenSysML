@@ -91,6 +91,18 @@ func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (target *symbols.Symb
 		if !ok {
 			return nil, cur != sym
 		}
+		// An alias already followed answers for the rest, a miss as long as it waits.
+		if next != nil && next.Kind == symbols.SymbolAlias {
+			if cached, known := r.aliasTargets[next]; known {
+				return cached.sym, true
+			}
+			if miss, missed := r.aliasMisses[next]; missed && (miss.until > 0 || len(r.resolvingImports) > 0) {
+				if miss.until > 0 {
+					r.CutShort(miss.until)
+				}
+				return nil, true
+			}
+		}
 		cur = next
 	}
 	return nil, false

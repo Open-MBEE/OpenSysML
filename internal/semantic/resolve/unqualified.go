@@ -936,15 +936,6 @@ func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
 	return !done
 }
 
-// aliasReadNamesNothing is AliasNamesNothing once the alias's own target
-// reference is read, which a reference through the alias waits for.
-func (r *Resolver) aliasReadNamesNothing(sym *symbols.Symbol) bool {
-	if _, missed := r.aliasMisses[sym]; !missed && !r.resolvingAlias[sym] && r.aliasUnread(sym) {
-		r.AliasTarget(sym)
-	}
-	return r.AliasNamesNothing(sym)
-}
-
 // aliasMissed reports whether sym is an alias standing for itself that named
 // nothing when its target was last read.
 func (r *Resolver) aliasMissed(sym *symbols.Symbol) bool {

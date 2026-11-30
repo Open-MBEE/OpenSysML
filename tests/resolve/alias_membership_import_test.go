@@ -240,28 +240,38 @@ func TestAliasMissedUnderALookupIsReadAfresh(t *testing.T) {
 	}
 }
 
-// A reference through an alias that names an alias whose own target is
-// unresolved is reported: neither alias names an element (KerML 8.2.3.2).
+// A reference through aliases that end at an unresolved name is reported in
+// whatever order the aliases are declared: none names an element (KerML 8.2.3.2).
 func TestAliasChainEndingAtNothingIsReported(t *testing.T) {
-	for _, src := range []string{
-		`package Q { part def T :> T::A { alias B for S::m; alias A for B; } }`,
-		`package Q { part def T :> T::A { alias C for S::m; alias B for C; alias A for B; } }`,
-	} {
-		r, _, _ := resolvedDoc(t, src)
-		reported := false
-		for _, d := range r.Diagnostics {
-			reported = reported || strings.HasPrefix(d.Message, "unresolved reference: T::A")
-		}
-		if !reported {
-			t.Errorf("%s: expected T::A to be reported unresolved, got %v", src, r.Diagnostics)
-		}
+	const a, b, c = "alias A for B; ", "alias B for C; ", "alias C for S::m; "
+	bodies := map[string]string{
+		"2 forward":   "alias B for S::m; alias A for B; ",
+		"2 reversed":  "alias A for B; alias B for S::m; ",
+		"3 forward":   c + b + a,
+		"3 reversed":  a + b + c,
+		"3 mixed ACB": a + c + b,
+		"3 mixed BAC": b + a + c,
+		"3 mixed BCA": b + c + a,
+		"3 mixed CAB": c + a + b,
+	}
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			r, _, _ := resolvedDoc(t, `package Q { part def T :> T::A { `+body+`} }`)
+			reported := false
+			for _, d := range r.Diagnostics {
+				reported = reported || strings.HasPrefix(d.Message, "unresolved reference: T::A")
+			}
+			if !reported {
+				t.Errorf("expected T::A to be reported unresolved, got %v", r.Diagnostics)
+			}
+		})
 	}
 }
 
 // A long ring of aliases an import leads into is settled once, not walked again
 // for every alias in it: resolving the document stays well inside the bound.
 func TestAliasRingIsSettledOnce(t *testing.T) {
-	const ring = 1024
+	const ring = 4096
 	var src strings.Builder
 	src.WriteString("package R { package X { part def EX; } }\npackage P {\n\tprivate import R::X;\n")
 	for i := range ring {
@@ -278,7 +288,7 @@ func TestAliasRingIsSettledOnce(t *testing.T) {
 		if reported == 0 {
 			t.Fatal("expected EX to be reported: the ring names no namespace")
 		}
-	case <-time.After(30 * time.Second):
-		t.Fatalf("a ring of %d aliases was not resolved in 30s", ring)
+	case <-time.After(5 * time.Second):
+		t.Fatalf("a ring of %d aliases was not resolved in 5s", ring)
 	}
 }
