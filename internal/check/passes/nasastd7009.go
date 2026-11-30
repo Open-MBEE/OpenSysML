@@ -2,12 +2,13 @@ package passes
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -436,67 +437,124 @@ func (a *nasastd7009Audit) loadRequirements() {
 }
 
 // nasastd7009RegisterRead is what one RequirementsIdentificationRegister reads: the
-// descendants of root, depth levels down.
+// descendants of root, depth levels down, or all of them when unbounded.
 type nasastd7009RegisterRead struct {
-	root  *symbols.Scope
-	depth int64
+	root      *symbols.Scope
+	depth     int64
+	unbounded bool
 }
 
-// registerReads returns what the matrix's RequirementsIdentificationRegister rows read, from
-// the `root` and `depth` each binds as the document planner reads them.
+// registerReads returns what the matrix's RequirementsIdentificationRegister rows read: the
+// `root` and `depth` the document planner resolves for each, bound or defaulted. A register
+// the planner refuses renders no table and reads nothing.
 func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) []nasastd7009RegisterRead {
 	var reads []nasastd7009RegisterRead
 	for _, register := range a.nested(matrix) {
 		if !a.isA(register, nasastd7009IdentificationRegister) {
 			continue
 		}
-		read := nasastd7009RegisterRead{depth: a.registerDefaultDepth()}
-		for _, parameter := range a.features(register) {
-			usage, _ := parameter.Decl.(*ast.Usage)
-			if usage == nil || usage.Value == nil {
-				continue
-			}
-			switch a.model.EffectiveNameOf(parameter) {
-			case "root":
-				if target, _ := a.ctx.Resolver().ResolveTarget(parameter.OwnerScope, usage.Value); target != nil {
-					read.root = target.Scope
-				}
-			case "depth":
-				if depth, ok := integerLiteral(usage.Value); ok {
-					read.depth = depth
-				}
-			}
+		reference, err := docplan.QueryReference(a.ctx.Index, a.model, a.ctx.Resolver(), register)
+		if err != nil {
+			continue
 		}
-		if read.root != nil && !slices.Contains(reads, read) {
+		query := docplan.QueryTarget(a.ctx.Index, a.model, a.ctx.Resolver(), register)
+		if read, ok := a.registerRead(reference, query); ok && !slices.Contains(reads, read) {
 			reads = append(reads, read)
 		}
 	}
 	return reads
 }
 
-// registerDefaultDepth reads the default of the library register's `depth`, unbounded
-// when the library states none.
-func (a *nasastd7009Audit) registerDefaultDepth() int64 {
-	if scope := a.defs[nasastd7009IdentificationRegister].Scope; scope != nil {
-		if parameter, ok := scope.LookupLocal("depth"); ok {
-			if usage, _ := parameter.Decl.(*ast.Usage); usage != nil {
-				if depth, ok := integerLiteral(usage.Value); ok {
-					return depth
-				}
+// registerRead reads the root and depth of a planned register, typed by query, from the
+// values its usage binds and, for a parameter left unbound, the default the planner retained.
+func (a *nasastd7009Audit) registerRead(reference *docplan.QueryRef, query *symbols.Symbol) (nasastd7009RegisterRead, bool) {
+	read := nasastd7009RegisterRead{unbounded: true}
+	planned := map[string]queryplan.Parameter{}
+	for _, definition := range reference.Program().Definitions() {
+		if definition.Name() == reference.Entry() {
+			for _, parameter := range definition.Parameters() {
+				planned[parameter.Name] = parameter
 			}
 		}
 	}
-	return math.MaxInt64
+	for _, declared := range a.model.BehaviorParametersOf(query) {
+		parameter, ok := planned[declared.Symbol.Name]
+		if !ok {
+			continue
+		}
+		switch a.registerParameter(declared.Symbol) {
+		case "root":
+			for _, value := range boundValues(reference, parameter.Name) {
+				if element, ok := value.Element(); ok && element.Scope != nil {
+					read.root = element.Scope
+				}
+			}
+		case "depth":
+			depth, bounded, ok := registerDepth(reference, parameter)
+			if !ok {
+				return read, false
+			}
+			read.depth, read.unbounded = depth, !bounded
+		}
+	}
+	return read, read.root != nil
 }
 
-// integerLiteral reads a non-negative integer literal.
-func integerLiteral(node ast.Node) (int64, bool) {
-	literal, _ := node.(*ast.LiteralInteger)
-	if literal == nil {
-		return 0, false
+// registerParameter names the parameter of the library register that parameter is or
+// redefines, under whatever name the model redeclares it.
+func (a *nasastd7009Audit) registerParameter(parameter *symbols.Symbol) string {
+	register := a.defs[nasastd7009IdentificationRegister]
+	seen := map[*symbols.Symbol]bool{}
+	for queue := []*symbols.Symbol{parameter}; len(queue) > 0; queue = queue[1:] {
+		sym := queue[0]
+		if sym == nil || seen[sym] {
+			continue
+		}
+		seen[sym] = true
+		if sym.Owner() == register {
+			return sym.Name
+		}
+		queue = append(queue, a.model.RedefinedFeatures(sym)...)
 	}
-	value, err := strconv.ParseInt(literal.Value, 10, 64)
-	return value, err == nil && value >= 0
+	return ""
+}
+
+// boundValues returns the values a planned register binds to the named parameter.
+func boundValues(reference *docplan.QueryRef, name string) []docplan.BindingValue {
+	for _, binding := range reference.Bindings() {
+		if binding.Parameter() == name {
+			return binding.Values()
+		}
+	}
+	return nil
+}
+
+// registerDepth reads the depth a planned register walks to, as the register's Descendants
+// reads its maxDepth: so many levels, or unbounded when it is null or was never stated. It is
+// not ok for a depth the query executor refuses.
+func registerDepth(reference *docplan.QueryRef, parameter queryplan.Parameter) (depth int64, bounded, ok bool) {
+	for _, binding := range reference.Bindings() {
+		if binding.Parameter() != parameter.Name {
+			continue
+		}
+		values := binding.Values()
+		if len(values) == 0 {
+			return 0, false, true
+		}
+		depth, ok = values[0].Integer()
+		return depth, true, ok && len(values) == 1 && depth >= 0
+	}
+	if !parameter.HasDefault {
+		return 0, false, true
+	}
+	switch kind, value := parameter.Default.Literal(); kind {
+	case queryplan.LiteralNull:
+		return 0, false, true
+	case queryplan.LiteralInteger:
+		depth, err := strconv.ParseInt(value, 10, 64)
+		return depth, true, err == nil && depth >= 0
+	}
+	return 0, false, false
 }
 
 // walkRead visits the symbols a register read reaches, each once: the members of its root
@@ -504,7 +562,7 @@ func integerLiteral(node ast.Node) (int64, bool) {
 func walkRead(read nasastd7009RegisterRead, visit func(*symbols.Symbol)) {
 	seen := map[*symbols.Symbol]bool{}
 	level := []*symbols.Scope{read.root}
-	for depth := int64(0); depth < read.depth && len(level) > 0; depth++ {
+	for depth := int64(0); (read.unbounded || depth < read.depth) && len(level) > 0; depth++ {
 		var next []*symbols.Scope
 		for _, scope := range level {
 			for _, member := range scope.AllMembers() {

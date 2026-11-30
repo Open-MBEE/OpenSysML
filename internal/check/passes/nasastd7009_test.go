@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -333,5 +334,52 @@ func TestNASASTD7009MatrixCountsOnlyTheEntriesWithinItsRegistersDepth(t *testing
 		if got := finding(matrix(depth)); !strings.Contains(got, "41 of the 43 requirements") || strings.Contains(got, "[M&S 6]") {
 			t.Errorf("with %q the finding names an entry the register reads: %s", depth, got)
 		}
+	}
+}
+
+// The register's depth is whatever the document planner resolves for it: a signed literal,
+// the default a specialization redeclares under another name, and the default of the first
+// type when the rows name two.
+func TestNASASTD7009MatrixReadsItsRegistersDepthAsThePlannerResolvesIt(t *testing.T) {
+	const shallow = `calc def Shallow :> RequirementsIdentificationRegister { in d :>> depth default 0; }`
+	const flat = `calc def Flat :> RequirementsIdentificationRegister { in :>> depth default 0; }`
+	for _, tc := range []struct {
+		name, defs, register string
+		missing              int
+	}{
+		{"signed zero", ``, `calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = +0; }`, 43},
+		{"signed depth", ``, `calc register : RequirementsIdentificationRegister { in :>> root = entries; in :>> depth = +1; }`, 42},
+		{"default redeclared under another name", shallow, `calc register : Shallow { in :>> root = entries; }`, 43},
+		{"redeclared default bound by the rows", shallow, `calc register : Shallow { in :>> root = entries; in :>> d = 1; }`, 42},
+		{"two types, the first one's default", flat, `calc register : RequirementsIdentificationRegister, Flat { in :>> root = entries; }`, 41},
+		{"two types, the specialization first", shallow, `calc register : Shallow, RequirementsIdentificationRegister { in :>> root = entries; }`, 43},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := nasastd7009Model(`
+			private import DocumentQueries::*;
+			part entries {
+				requirement a : MS40 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/intended-use.md"; } }
+				part later {
+					requirement b : MS6 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/critical-decisions.md"; } }
+				}
+			}
+			` + tc.defs + `
+			part def Matrix :> RequirementsIdentificationMatrix {
+				part rows : Section {
+					part table : Table { ` + tc.register + ` }
+				}
+			}
+			part matrix : Matrix;`)
+			want := fmt.Sprintf("%d of the 43 requirements", tc.missing)
+			var got []string
+			for _, d := range w8dDiags(t, src) {
+				if d.Code == CodeNASASTD7009MatrixMissingReq {
+					got = append(got, d.Message)
+				}
+			}
+			if len(got) != 1 || !strings.Contains(got[0], want) {
+				t.Errorf("want one finding naming %s, got %q", want, got)
+			}
+		})
 	}
 }
