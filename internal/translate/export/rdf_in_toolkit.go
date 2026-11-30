@@ -1494,7 +1494,7 @@ var (
 	// The collapsed head properties a minted relationship restates.
 	collapsedProps = map[string]bool{
 		"type": true, "specializes": true, "subsets": true,
-		"redefines": true, "references": true, "featuringType": true,
+		"redefines": true, "references": true,
 	}
 	// The structural ends an element owns and is owned through: a chain
 	// segment stays an element to these, a written name to everything else.
@@ -1512,7 +1512,7 @@ var (
 		pFunction: true, pClient: true, pSupplier: true, pSource: true,
 		pTarget: true, "relatedElement": true, "importedNamespace": true,
 		"type": true, "specializes": true, "subsets": true,
-		"redefines": true, "references": true, "featuringType": true,
+		"redefines": true, "references": true,
 	}
 )
 
