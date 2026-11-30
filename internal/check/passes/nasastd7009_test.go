@@ -298,3 +298,40 @@ func TestNASASTD7009SilentWithoutTheLibrary(t *testing.T) {
 		}
 	}
 }
+
+func TestNASASTD7009MatrixCountsOnlyTheEntriesWithinItsRegistersDepth(t *testing.T) {
+	matrix := func(depth string) string {
+		return nasastd7009Model(`
+		private import DocumentQueries::*;
+		part entries {
+			requirement a : MS40 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/intended-use.md"; } }
+			part later {
+				requirement b : MS6 { @Applicability { applicable = Applicable::yes; recordLocation = "docs/critical-decisions.md"; } }
+			}
+		}
+		part def Matrix :> RequirementsIdentificationMatrix {
+			part rows : Section {
+				part table : Table { calc register : RequirementsIdentificationRegister { in :>> root = entries; ` + depth + ` } }
+			}
+		}
+		part matrix : Matrix;`)
+	}
+	finding := func(src string) string {
+		t.Helper()
+		w8dWantLines(t, src, CodeNASASTD7009MatrixMissingReq, 16)
+		for _, d := range w8dDiags(t, src) {
+			if d.Code == CodeNASASTD7009MatrixMissingReq {
+				return d.Message
+			}
+		}
+		return ""
+	}
+	if got := finding(matrix("in :>> depth = 1;")); !strings.Contains(got, "42 of the 43 requirements of NASA-STD-7009B: [M&S 6],") {
+		t.Errorf("finding credits an entry deeper than the register reads: %s", got)
+	}
+	for _, depth := range []string{"", "in :>> depth = 2;"} {
+		if got := finding(matrix(depth)); !strings.Contains(got, "41 of the 43 requirements") || strings.Contains(got, "[M&S 6]") {
+			t.Errorf("with %q the finding names an entry the register reads: %s", depth, got)
+		}
+	}
+}

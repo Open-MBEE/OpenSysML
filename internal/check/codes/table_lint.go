@@ -126,7 +126,7 @@ var methodCodes = []Entry{
 	{
 		Code: "nasastd7009-matrix-missing-requirement", Tier: TierMethod, Severity: "warning",
 		Summary: "a Requirements Identification Matrix with no entry for a requirement",
-		Meaning: "Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` below the `root` its `RequirementsIdentificationRegister` rows read, " +
+		Meaning: "Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` among the descendants of `root`, `depth` levels down, that its `RequirementsIdentificationRegister` rows read, " +
 			"or anywhere in its document when it has no such rows. Add the missing entries below that root, marking each applicable or not.",
 		Spec: specMS,
 	},

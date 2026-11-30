@@ -2164,7 +2164,7 @@ Specification: NASASTD7009 extension library (NASA-STD-7009B)
 
 **warning** · Method rules · a Requirements Identification Matrix with no entry for a requirement
 
-Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` below the `root` its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows. Add the missing entries below that root, marking each applicable or not.
+Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` among the descendants of `root`, `depth` levels down, that its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows. Add the missing entries below that root, marking each applicable or not.
 
 Specification: NASASTD7009 extension library (NASA-STD-7009B)
 

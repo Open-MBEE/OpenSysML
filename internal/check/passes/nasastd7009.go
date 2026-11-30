@@ -2,7 +2,9 @@ package passes
 
 import (
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
@@ -433,29 +435,117 @@ func (a *nasastd7009Audit) loadRequirements() {
 	})
 }
 
+// nasastd7009RegisterRead is what one RequirementsIdentificationRegister reads: the
+// descendants of root, depth levels down.
+type nasastd7009RegisterRead struct {
+	root  *symbols.Scope
+	depth int64
+}
+
+// registerReads returns what the matrix's RequirementsIdentificationRegister rows read, from
+// the `root` and `depth` each binds as the document planner reads them.
+func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) []nasastd7009RegisterRead {
+	var reads []nasastd7009RegisterRead
+	for _, register := range a.nested(matrix) {
+		if !a.isA(register, nasastd7009IdentificationRegister) {
+			continue
+		}
+		read := nasastd7009RegisterRead{depth: a.registerDefaultDepth()}
+		for _, parameter := range a.features(register) {
+			usage, _ := parameter.Decl.(*ast.Usage)
+			if usage == nil || usage.Value == nil {
+				continue
+			}
+			switch a.model.EffectiveNameOf(parameter) {
+			case "root":
+				if target, _ := a.ctx.Resolver().ResolveTarget(parameter.OwnerScope, usage.Value); target != nil {
+					read.root = target.Scope
+				}
+			case "depth":
+				if depth, ok := integerLiteral(usage.Value); ok {
+					read.depth = depth
+				}
+			}
+		}
+		if read.root != nil && !slices.Contains(reads, read) {
+			reads = append(reads, read)
+		}
+	}
+	return reads
+}
+
+// registerDefaultDepth reads the default of the library register's `depth`, unbounded
+// when the library states none.
+func (a *nasastd7009Audit) registerDefaultDepth() int64 {
+	if scope := a.defs[nasastd7009IdentificationRegister].Scope; scope != nil {
+		if parameter, ok := scope.LookupLocal("depth"); ok {
+			if usage, _ := parameter.Decl.(*ast.Usage); usage != nil {
+				if depth, ok := integerLiteral(usage.Value); ok {
+					return depth
+				}
+			}
+		}
+	}
+	return math.MaxInt64
+}
+
+// integerLiteral reads a non-negative integer literal.
+func integerLiteral(node ast.Node) (int64, bool) {
+	literal, _ := node.(*ast.LiteralInteger)
+	if literal == nil {
+		return 0, false
+	}
+	value, err := strconv.ParseInt(literal.Value, 10, 64)
+	return value, err == nil && value >= 0
+}
+
+// walkRead visits the symbols a register read reaches, each once: the members of its root
+// and theirs, depth levels down and breadth first, as the register's Descendants does.
+func walkRead(read nasastd7009RegisterRead, visit func(*symbols.Symbol)) {
+	seen := map[*symbols.Symbol]bool{}
+	level := []*symbols.Scope{read.root}
+	for depth := int64(0); depth < read.depth && len(level) > 0; depth++ {
+		var next []*symbols.Scope
+		for _, scope := range level {
+			for _, member := range scope.AllMembers() {
+				if seen[member] {
+					continue
+				}
+				seen[member] = true
+				visit(member)
+				if member.Scope != nil {
+					next = append(next, member.Scope)
+				}
+			}
+		}
+		level = next
+	}
+}
+
 // checkMatrix expects a Requirements Identification Matrix to have an entry for every
-// requirement of the Standard (Appendix A, Table 1): below the roots its register rows read,
+// requirement of the Standard (Appendix A, Table 1): among the rows its registers read,
 // or anywhere in the document when its rows come from no RequirementsIdentificationRegister.
 func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols.Scope) {
 	a.loadRequirements()
-	roots := a.registerRoots(matrix)
-	if len(roots) == 0 {
-		roots = []*symbols.Scope{document}
-	}
 	covered := map[*symbols.Symbol]bool{}
-	for _, root := range roots {
-		kit.WalkSymbols(a.ctx, root, func(sym *symbols.Symbol) {
-			if !sym.IsFeature() || !a.hasApplicability(sym) {
-				return
-			}
-			for _, t := range a.model.FeatureTypeSet(sym) {
-				for _, req := range a.requirements {
-					if t == req || a.model.Conforms(t, req) {
-						covered[req] = true
-					}
+	credit := func(sym *symbols.Symbol) {
+		if !sym.IsFeature() || !a.hasApplicability(sym) {
+			return
+		}
+		for _, t := range a.model.FeatureTypeSet(sym) {
+			for _, req := range a.requirements {
+				if t == req || a.model.Conforms(t, req) {
+					covered[req] = true
 				}
 			}
-		})
+		}
+	}
+	reads := a.registerReads(matrix)
+	for _, read := range reads {
+		walkRead(read, credit)
+	}
+	if len(reads) == 0 {
+		kit.WalkSymbols(a.ctx, document, credit)
 	}
 	var missing []string
 	for _, req := range a.requirements {
@@ -474,28 +564,6 @@ func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols
 	a.report(matrix, CodeNASASTD7009MatrixMissingReq, fmt.Sprintf(
 		"This Requirements Identification Matrix has no entry for %d of the %d requirements of NASA-STD-7009B: %s. Table 1 lists every requirement, so add an `@Applicability` usage of each from `NASASTD7009::MSRequirements`.",
 		len(missing), len(a.requirements), strings.Join(missing, ", ")))
-}
-
-// registerRoots returns the scopes of the elements the matrix's
-// RequirementsIdentificationRegister rows bind `root` to.
-func (a *nasastd7009Audit) registerRoots(matrix *symbols.Symbol) []*symbols.Scope {
-	var roots []*symbols.Scope
-	for _, register := range a.nested(matrix) {
-		if !a.isA(register, nasastd7009IdentificationRegister) {
-			continue
-		}
-		for _, parameter := range a.features(register) {
-			usage, _ := parameter.Decl.(*ast.Usage)
-			if usage == nil || usage.Value == nil || a.model.EffectiveNameOf(parameter) != "root" {
-				continue
-			}
-			target, _ := a.ctx.Resolver().ResolveTarget(parameter.OwnerScope, usage.Value)
-			if target != nil && target.Scope != nil && !slices.Contains(roots, target.Scope) {
-				roots = append(roots, target.Scope)
-			}
-		}
-	}
-	return roots
 }
 
 // hasApplicability reports whether sym carries an @Applicability annotation.
