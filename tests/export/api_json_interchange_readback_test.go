@@ -277,7 +277,10 @@ func TestAPIJSONRefusesAFeaturingTypeItsTypeFeaturingsDeny(t *testing.T) {
 	if err == nil {
 		t.Fatalf("the document reads back, want a refusal naming the undeclared featuring type:\n%s", out)
 	}
-	if !strings.Contains(err.Error(), satisfyMissionRequirement) {
-		t.Errorf("the refusal does not name the undeclared featuring type %s: %v", satisfyMissionRequirement, err)
+	if want := "they state SatisfyCases::MissionRequirement, which no materialized relationship element carries"; !strings.Contains(err.Error(), want) {
+		t.Errorf("the refusal does not name the undeclared featuring type by its qualified name (%q): %v", want, err)
+	}
+	if strings.Contains(err.Error(), satisfyMissionRequirement) {
+		t.Errorf("the refusal names the undeclared featuring type by its id, which is the fallback for a nameless element: %v", err)
 	}
 }
