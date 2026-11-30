@@ -115,3 +115,31 @@ func TestRecordedConversionReportsImpliedOmitted(t *testing.T) {
 		t.Errorf("-record-run -convert sysml without the option said %q", notes)
 	}
 }
+
+// Two project scopes convert with implied relationships included whatever the id form, the
+// interchange form of the API JSON among them.
+func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	var files []string
+	for name, project := range map[string]string{"P": "one", "Q": "two"} {
+		file := filepath.Join(dir, name+".sysml")
+		text := "package " + name + " { @IdentityMetadata::ProjectRef { projectId = \"" + project + "\"; branch = \"main\"; } part def A { attribute x = 1; } }\n"
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	for _, form := range [][]string{{"ttl"}, {"ttl", "-id", "uuid"}, {"api-json", "-id", "uuid"}, {"api-json", "-interchange"}, {"api-json", "-interchange", "-id", "uuid"}} {
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, append(append([]string{"-include-implied", "-convert"}, form...), files...)...)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err != nil {
+			t.Errorf("-convert %v: %v\n%s", form, err, notes.String())
+			continue
+		}
+		if !strings.Contains(out.String(), "isImplied") {
+			t.Errorf("-convert %v states no implied relationship", form)
+		}
+	}
+}

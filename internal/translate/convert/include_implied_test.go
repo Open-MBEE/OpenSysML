@@ -2,6 +2,7 @@ package convert
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -276,14 +277,15 @@ const scopedTwo = `package Q {
 }
 `
 
-// bindingEnds is the source and target each implied binding connector of graph states, by subject.
+// bindingEnds is the source and target each binding connector of the model states in graph, by
+// subject; the fixtures author none, so each is one held for an implied binding.
 func bindingEnds(graph *rdf.Graph) map[string][2]string {
 	ends := map[string][2]string{}
 	for _, subject := range graph.Subjects() {
-		if rdf.LocalName(graph.Type(subject)) != "BindingConnector" || !strings.Contains(subject.Value, "_heldbinding") {
+		source, stated := graph.Object(subject, rdf.SysML+"source")
+		if rdf.LocalName(graph.Type(subject)) != "BindingConnector" || !stated {
 			continue
 		}
-		source, _ := graph.Object(subject, rdf.SysML+"source")
 		target, _ := graph.Object(subject, rdf.SysML+"target")
 		ends[subject.Value] = [2]string{source.Value, target.Value}
 	}
@@ -336,6 +338,37 @@ func TestIncludedBindingsKeepTheirEndsAcrossProjectScopes(t *testing.T) {
 		if object.IsIRI() && strings.Contains(object.Value, "_held") && !both.HasProperty(object, rdf.RDFType) {
 			t.Fatalf("<%s> %s refers to <%s>, which the graph does not state", triple.Subject.Value, rdf.LocalName(triple.Predicate.Value), object.Value)
 		}
+	}
+}
+
+// With uuid ids a subject's uuid depends on the scopes of the graph, so the bindings are held
+// against those of the same model under name-derived ids: as many, each with ends the graph
+// states, of the same metaclasses under the same kind of owner.
+func TestIncludedBindingsKeepTheirEndsAcrossProjectScopesWithUUIDs(t *testing.T) {
+	inputs := []Input{{Name: "one.sysml", Data: []byte(scopedOne)}, {Name: "two.sysml", Data: []byte(scopedTwo)}}
+	shapes := func(opts Options) []string {
+		graph, err := ModelGraph(inputs, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for subject, ends := range bindingEnds(graph) {
+			owner, _ := graph.Object(rdf.IRI(subject), rdf.SysML+"owner")
+			shape := rdf.LocalName(graph.Type(owner))
+			for _, end := range ends {
+				if !graph.HasProperty(rdf.IRI(end), rdf.RDFType) {
+					t.Errorf("<%s> runs to <%s>, which the graph does not state", subject, end)
+				}
+				shape += " " + rdf.LocalName(graph.Type(rdf.IRI(end)))
+			}
+			out = append(out, shape)
+		}
+		slices.Sort(out)
+		return out
+	}
+	named := shapes(Options{IncludeImplied: true})
+	if got := shapes(Options{IncludeImplied: true, ID: export.IDUUID}); len(named) == 0 || !slices.Equal(got, named) {
+		t.Errorf("with uuid ids the implied bindings run\n%v\nwith name-derived ids\n%v", got, named)
 	}
 }
 

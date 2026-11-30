@@ -194,6 +194,10 @@ func (w *impliedWriter) computeTerm(sym *symbols.Symbol) rdf.Term {
 	if subject, ok := w.subjects[w.qualifier(sym)+id]; ok {
 		return subject
 	}
+	// A uuid minted under an element carries no qualifier: its namespace already tells the scopes apart.
+	if subject, ok := w.subjects[id]; ok && w.e.ids.form == IDUUID {
+		return subject
+	}
 	if !includedElement(sym) {
 		return w.written(sym)
 	}
