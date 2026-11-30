@@ -941,7 +941,15 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	if fv, err := inst.shotFeatureValue(ctx, name); fv != nil || err != nil {
 		return fv, err
 	}
+	key := featureValueRef{instance: inst.ID, feature: name}
+	ctx.materializing[key]++
 	fv, err := inst.materializeFeatureValue(ctx, name, open)
+	if ctx.materializing[key]--; ctx.materializing[key] == 0 {
+		delete(ctx.materializing, key)
+	}
+	if err == nil {
+		err = inst.refuseBoundOutside(ctx, fv, key)
+	}
 	if err != nil {
 		return nil, &FeatureValueError{Err: err, Instance: inst, Feature: name}
 	}
@@ -1709,6 +1717,111 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	return err == nil, err
 }
 
+// refuseBoundOutside reports a feature bound to a value other than the one a feature it subsets holds,
+// on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
+func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key featureValueRef) error {
+	if fv.Feature == nil || fv.Feature.Symbol == nil || !fv.Feature.Binds() || !fv.Materialized {
+		return nil
+	}
+	if err, checked := ctx.boundOutside[key]; checked {
+		return err
+	}
+	// Marked before the subsetted features are read, as each may read this one back.
+	ctx.boundOutside[key] = nil
+	err := inst.boundOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	if errors.Is(err, errStillMaterializing) {
+		delete(ctx.boundOutside, key)
+		return nil
+	}
+	ctx.boundOutside[key] = err
+	return err
+}
+
+// errStillMaterializing defers refuseBoundOutside to a later read: a feature it compares with has no value yet.
+var errStillMaterializing = errors.New("still materializing")
+
+// boundOutsideSubsetted is refuseBoundOutside of fv for the features of inst that above subsets, and
+// those they subset in turn: each bound to a value, or held to one that another subsetter states.
+func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValue, seen map[string]bool) error {
+	for _, name := range ctx.declaredSubsettedNamesOf(inst, above.Feature.Symbol) {
+		subsetted := inst.FeatureValues[name]
+		if seen[name] || subsetted == nil || subsetted.Feature == nil || subsetted.Feature.Symbol == nil {
+			continue
+		}
+		seen[name] = true
+		if other := ctx.statingValueOf(inst, subsetted, name); other != "" && other != fv.Feature.Name {
+			if ctx.materializing[featureValueRef{instance: inst.ID, feature: name}]+ctx.materializing[featureValueRef{instance: inst.ID, feature: other}] > 0 {
+				return errStillMaterializing
+			}
+			held, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				return fmt.Errorf("subsetted feature %s of %s: %w", name, fv.Feature.Name, err)
+			}
+			if err := ctx.valueOutside(inst, fv, held, other); err != nil {
+				return err
+			}
+		}
+		if err := inst.boundOutsideSubsetted(ctx, fv, subsetted, seen); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// statingValueOf names the feature stating the value the subsetted feature holds: itself where bound, else
+// the bound subsetter leading a single-valued one; empty where its subsetters' values are free to add up.
+func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name string) string {
+	if subsetted.Feature.Binds() {
+		return name
+	}
+	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
+		return ""
+	}
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil && leader.Binds() {
+		return leader.Name
+	}
+	return ""
+}
+
+// valueOutside reports a value of fv that held, whose value other states, does not hold: values that must
+// differ violate held's multiplicity, and two objects that may be one are one the runtime does not build.
+func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other string) error {
+	within := elementsOf(held.HeldValue())
+	for _, value := range elementsOf(fv.HeldValue()) {
+		if slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) }) {
+			continue
+		}
+		name, subsetted := fv.Feature.Name, held.Feature.Name
+		if ctx.mayBeOneObject(value, within) {
+			return fmt.Errorf("feature value %s.%s: %w: %s and %s must be bound to one object, as %s holds both",
+				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
+		}
+		if other == subsetted {
+			return fmt.Errorf("feature value %s.%s: %w: %s is bound to a value that %s, bound to another, does not hold",
+				inst.Type.Name, name, ErrMultiplicityViolation, name, subsetted)
+		}
+		return fmt.Errorf("feature value %s.%s: %w: %s is bound to a value other than the one %s binds to %s, which holds at most one",
+			inst.Type.Name, name, ErrMultiplicityViolation, name, other, subsetted)
+	}
+	return nil
+}
+
+// mayBeOneObject reports whether value and each of the others are objects of types that are not disjoint,
+// which nothing in the model keeps apart.
+func (ctx *Context) mayBeOneObject(value Value, others []Value) bool {
+	id, ok := value.Object()
+	if !ok || ctx.instances[id] == nil || len(others) == 0 {
+		return false
+	}
+	for _, other := range others {
+		otherID, ok := other.Object()
+		if !ok || ctx.instances[otherID] == nil || ctx.disjointTypes(ctx.instances[id].Type, ctx.instances[otherID].Type) {
+			return false
+		}
+	}
+	return true
+}
+
 // holdsOneValue reports a feature of inst held to one value: it, a connection bound to it or a feature it subsets
 // states, inherits or implicitly declares at most one (SysML v2 §7.6.3), or it subsets itself in a ring.
 func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
@@ -1799,7 +1912,7 @@ func (ctx *Context) refuseUnrelatedTypes(inst *Instance, feat *EffectiveFeature,
 			continue
 		}
 		return fmt.Errorf("feature value %s.%s: %w: one value must be an instance of both %s and %s",
-			inst.Type.Name, name, errValueOfUnrelatedTypes, SymbolText(obj.Type), SymbolText(feat.Type))
+			inst.Type.Name, name, errOneValueNotBuilt, SymbolText(obj.Type), SymbolText(feat.Type))
 	}
 	return nil
 }

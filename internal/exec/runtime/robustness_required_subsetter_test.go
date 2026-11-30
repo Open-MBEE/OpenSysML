@@ -212,7 +212,7 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		wantText                string
 	}{
 		{name: "unrelated_types", decls: "part def A :> Node; part def B :> Node;", body: "part w : Node; part a : A :> w; part b : B :> w;",
-			read: "b", want: errValueOfUnrelatedTypes, wantText: "one value must be an instance of both A and B"},
+			read: "b", want: errOneValueNotBuilt, wantText: "one value must be an instance of both A and B"},
 		{name: "declared_disjoint_types", decls: "part def A :> Node; part def D :> Node disjoint from A;",
 			body: "part w : Node; part a : A :> w; part d : D :> w;", read: "d", want: ErrTypeMismatch},
 		{name: "performance_and_object", decls: "part def A :> Node; action def Act;", body: "part w : Node; part a : A :> w; action p : Act [1] :> w;",

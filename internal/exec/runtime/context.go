@@ -392,6 +392,10 @@ type Context struct {
 	leadingSubsetters map[featureValueRef]bool
 	// readingLed holds the feature values reading the single-valued feature whose value they hold.
 	readingLed map[featureValueRef]bool
+	// boundOutside holds, per bound feature value checked, the error of its value lying outside a feature it subsets.
+	boundOutside map[featureValueRef]error
+	// materializing counts the reads materializing each feature value.
+	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
 	// being read ahead of them, so two subsetting each other do not recurse.
 	readingSubsetted map[featureValueRef]bool
@@ -493,6 +497,8 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		collectingSubsets:       make(map[featureValueRef]bool),
 		leadingSubsetters:       make(map[featureValueRef]bool),
 		readingLed:              make(map[featureValueRef]bool),
+		boundOutside:            make(map[featureValueRef]error),
+		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
 		readingHoldersOf:        make(map[featureValueRef]bool),
