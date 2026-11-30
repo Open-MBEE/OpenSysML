@@ -125,19 +125,15 @@ func TestElementPropertiesAnswerAChainedSuccessionTarget(t *testing.T) {
 `, 1, "Feature")
 }
 
-// A state body's `then` after a `do`, `exit` or `entry` action leaves the action that member performs: both ends
-// are answered as the export states them, for a state and for the done the state inherits (KerML 1.0 §8.3.4.5.3).
-func TestElementPropertiesAnswerASubactionSuccessionsEnds(t *testing.T) {
+// A state body's `then` after an `entry` action leaves the action that member performs: both ends are answered
+// as the export states them, for a state and for the done the state inherits (KerML 1.0 §8.3.4.5.3).
+func TestElementPropertiesAnswerAnEntrySuccessionsEnds(t *testing.T) {
 	compareSuccessionsWithExport(t, `package Probe {
 	state def EntryState { entry action e; then s1; state s1; }
-	state def DoState { do action d; then s1; state s1; }
-	state def ExitState { exit action x; then s1; state s1; }
 	state def EntryDone { entry action e; then done; }
-	state def DoDone { do action d; then done; }
-	state def ExitDone { exit action x; then done; }
 	state def BareEntryDone { entry; then done; }
 }
-`, 7, "")
+`, 3, "")
 }
 
 // compareSuccessionsWithExport parses a model declaring count successions and holds what GetElementProperties

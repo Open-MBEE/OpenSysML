@@ -171,8 +171,8 @@ type bodyBuilder struct {
 	sourceMultiplicity *ast.Multiplicity
 	targetMultiplicity *ast.Multiplicity
 
-	// stateBody is set for a state's body, where the end of a `then x;` references `done` by name as it does any
-	// state (SysML.xtext:1764 TargetTransitionUsage, :1796 EntryTransitionMember): no done node is declared there.
+	// stateBody is set in a state's body after a state or an `entry` action, where the end of a `then x;` references
+	// `done` by name (SysML.xtext:1764 TargetTransitionUsage, :1796 EntryTransitionMember): no done node is declared.
 	stateBody bool
 }
 

@@ -202,14 +202,12 @@ func TestStateBodyThenDoneIsATransitionToTheStatesDone(t *testing.T) {
 	}
 }
 
-// After `entry`, `do` or `exit`, a state body's `then done;` is a succession the state owns whose target end, an unnamed
+// After `entry`, a state body's `then done;` is a succession the state owns whose target end, an unnamed
 // ReferenceUsage, references the done the state inherits (KerML 1.0 §8.3.4.5.3); it adds no `done` member to the body.
-func TestStateSubactionThenDoneTargetsTheStatesDone(t *testing.T) {
+func TestStateEntryThenDoneTargetsTheStatesDone(t *testing.T) {
 	bodies := map[string]string{
 		"entry":        "entry; then done;",
 		"entry action": "entry action e; then done;",
-		"do":           "do action d; then done;",
-		"exit":         "exit action x; then done;",
 	}
 	for form, body := range bodies {
 		t.Run(form, func(t *testing.T) {

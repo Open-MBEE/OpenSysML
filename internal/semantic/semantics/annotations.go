@@ -2629,9 +2629,9 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	if target = memberSymbol(sym.OwnerScope, end.Node); target != nil {
 		return target, false
 	}
-	// A state's `do action d;` declares the action it performs, which a `then` after it leaves.
-	if actions := subactionActions(end.Node); len(actions) == 1 {
-		if target = memberSymbol(sym.OwnerScope, memberDecl(actions[0])); target != nil {
+	// A state's `entry action e;` declares the action it performs, which a `then` after it leaves.
+	if entry, ok := end.Node.(*ast.EntryMember); ok && len(entry.Actions) == 1 {
+		if target = memberSymbol(sym.OwnerScope, memberDecl(entry.Actions[0])); target != nil {
 			return target, false
 		}
 	}

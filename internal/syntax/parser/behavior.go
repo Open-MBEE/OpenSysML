@@ -2591,11 +2591,22 @@ func (p *Parser) parseStateBody() []ast.Node {
 		member := p.parseStateMember(allowBody)
 		allowBody = successionBodyAllowed(member, allowBody)
 		body.add(member)
+		body.stateBody = !isDoOrExitMember(member)
 	}
 
 	body.close()
 	p.expect(lexer.RBrace, "expected '}' after state body")
 	return body.finish()
+}
+
+// isDoOrExitMember reports a state's `do` or `exit` action, which StateBodyItem (SysML.xtext:1768-1769) admits no
+// transition after: a `then done;` there is our extension and keeps the reading it had.
+func isDoOrExitMember(member ast.Node) bool {
+	switch member.(type) {
+	case *ast.DoMember, *ast.ExitMember:
+		return true
+	}
+	return false
 }
 
 // successionBodyAllowed is ast.ThenBodyAllowedAfter: whether a `then` after member may carry a body.
