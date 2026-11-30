@@ -458,6 +458,7 @@ func (ctx *Context) yieldTurn(driver clockWaiter, progress *dueProgress) error {
 // runWaiter runs one executor's turn of due work, recording the run when the
 // executor is an object's behavior.
 func (ctx *Context) runWaiter(w clockWaiter, progress *dueProgress) (bool, error) {
+	ctx.reachWaiter(w)
 	behavior := ctx.behaviorOf(w)
 	if ctx.trace != nil {
 		if behavior != nil {
