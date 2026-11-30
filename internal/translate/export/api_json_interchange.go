@@ -250,7 +250,12 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 			continue
 		}
 		owner, name := triple.Subject, triple.Object.Value
-		add(owner, rdf.LocalName(triple.Predicate.Value), rdf.ReferenceIRI(owner, identity.UnresolvedElementID(name)))
+		reference := rdf.ReferenceIRI(owner, identity.UnresolvedElementID(name))
+		add(owner, rdf.LocalName(triple.Predicate.Value), reference)
+		// The relationship's target is the element it names, resolved or not.
+		if !graph.HasProperty(owner, rdf.SysML+pTarget) {
+			add(owner, pTarget, reference)
+		}
 		// The relationship's id need not be a uuid, so the carrier's ids derive under the space it names.
 		space := identity.NamespaceOf(id)
 		text := rdf.ReferenceIRI(owner, identity.DerivedID(space, "unresolved-reference"))
@@ -258,12 +263,25 @@ func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 		triples = append(triples,
 			rdf.Triple{Subject: text, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + "TextualRepresentation")},
 			rdf.Triple{Subject: owning, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.IRI(rdf.SysML + mOwningMembership)})
+		// Each states what a membership and its member do, so the schema asks nothing more of them.
+		for _, minted := range []rdf.Term{text, owning} {
+			add(minted, pElementID, rdf.String(rdf.LocalName(minted.Value)))
+			if graph.HasProperty(owner, rdf.SysML+pIsImpliedIncluded) {
+				add(minted, pIsImpliedIncluded, rdf.Bool(false))
+			}
+		}
 		add(text, "language", rdf.String(unresolvedReferenceLanguage))
 		add(text, "body", rdf.String(name))
 		add(text, "representedElement", owner)
+		add(text, pAnnotatedElement, owner)
 		add(text, pOwningRelationship, owning)
+		add(owning, pIsImplied, rdf.Bool(false))
 		add(owning, pOwningRelatedElement, owner)
+		add(owning, pMembershipOwningNamespace, owner)
 		add(owning, pOwnedRelatedElement, text)
+		add(owning, pMemberElement, text)
+		add(owning, pSource, owner)
+		add(owning, pTarget, text)
 		add(owner, "ownedRelationship", owning)
 	}
 	return rdf.NewGraphOf(triples, graph.Prefixes)

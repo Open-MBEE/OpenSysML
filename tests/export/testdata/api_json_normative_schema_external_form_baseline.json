@@ -1,6 +1,6 @@
 {
   "fixtures": 13,
-  "elements": 986,
+  "elements": 990,
   "invalidElements": 517,
   "missingRequired": {
     "actionDefinition": 25,
@@ -44,7 +44,7 @@
     "isVariable": 211,
     "mayTimeVary": 137,
     "member": 2,
-    "memberElement": 123,
+    "memberElement": 121,
     "memberElementId": 2,
     "membership": 2,
     "occurrenceDefinition": 28,
