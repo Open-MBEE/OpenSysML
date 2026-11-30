@@ -92,6 +92,27 @@ func TestRefinementFromAnOperationKeepingItsDefIsAConnection(t *testing.T) {
 	wantClean(t, "kept operation refinement", r)
 }
 
+// A refinement with several clients is one connection per pair, planned before any package
+// is written: the package holding its ends may be written before the refinement's own.
+func TestRefinementOfSeveralClientsIsWrittenInAnEarlierPackage(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Package" xmi:id="_ends" name="Ends">
+      <packagedElement xmi:type="uml:Class" xmi:id="_cam" name="Camera"/>
+      <packagedElement xmi:type="uml:Class" xmi:id="_radar" name="Radar"/>
+      <packagedElement xmi:type="uml:Class" xmi:id="_req" name="Sensing"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Package" xmi:id="_rels" name="Relations">
+      <packagedElement xmi:type="uml:Abstraction" xmi:id="_refine" client="_cam _radar" supplier="_req"/>
+    </packagedElement>`,
+		`<sysml:Block xmi:id="_s1" base_Class="_cam"/>
+  <sysml:Block xmi:id="_s2" base_Class="_radar"/>
+  <sysml:Requirement xmi:id="_s3" base_Class="_req" id="R1" text="It senses."/>
+  <sysml:Refine xmi:id="_s4" base_Abstraction="_refine"/>`)
+	wantLine(t, r.Notation, "connection 'Camera refines Sensing' connect camera to Sensing;")
+	wantLine(t, r.Notation, "connection 'Radar refines Sensing' connect radar to Sensing;")
+	wantClean(t, "multi-client refinement", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {
