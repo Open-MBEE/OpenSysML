@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -117,6 +118,40 @@ func importDifferentialModels(yield func(key, src string)) {
 	}
 }
 
+// createNew opens a file that does not exist yet for writing: an existing file,
+// or what a symbolic link of that name leads to, is left as it is.
+func createNew(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G304 -- the path the developer running the test names.
+}
+
+func TestDifferentialOutputOverwritesNothing(t *testing.T) {
+	dir := t.TempDir()
+	kept := filepath.Join(dir, "kept")
+	if err := os.WriteFile(kept, []byte("kept"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(kept, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{kept, link} {
+		if f, err := createNew(path); err == nil {
+			_ = f.Close()
+			t.Errorf("%s: opened for writing", filepath.Base(path))
+		}
+	}
+	if data, err := os.ReadFile(kept); err != nil || string(data) != "kept" {
+		t.Errorf("the existing file reads %q, %v", data, err)
+	}
+	f, err := createNew(filepath.Join(dir, "new"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
 // What N exposes through `public import <target>::*`, by name lookup and through
 // the index, is what name lookup finds under the import's target, over every
 // enumerated combination of imports and aliases. The models that still disagree
@@ -127,12 +162,12 @@ func importDifferentialModels(yield func(key, src string)) {
 // index holds nothing a recursive import brings.
 //
 // With OPENSYSML_IMPORT_DIFFERENTIAL_OUT the observations are written to that
-// file; with OPENSYSML_IMPORT_DIFFERENTIAL_BASE, a file another revision wrote,
+// file, which must not exist yet; with OPENSYSML_IMPORT_DIFFERENTIAL_BASE, a file another revision wrote,
 // no name that revision reads as expected may be read otherwise here.
 func TestWildcardImportDifferential(t *testing.T) {
 	var out *bufio.Writer
 	if path := os.Getenv(importDifferentialOut); path != "" {
-		f, err := os.Create(path)
+		f, err := createNew(path)
 		if err != nil {
 			t.Fatal(err)
 		}
