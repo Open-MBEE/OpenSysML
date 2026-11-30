@@ -1155,7 +1155,7 @@ func (p *Parser) enterTransitionEffect() func() {
 	return func() { p.effectDepth, p.effectStmtStart = savedDepth, savedStart }
 }
 
-// parseAssignmentAction parses: assign target := value;
+// parseAssignmentAction parses: assign target := value, ending in ';' or a body.
 func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	start := tok.Span.Offset
 
@@ -1184,11 +1184,18 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	// Parse value expression
 	value := p.ParseExpression()
 
-	p.expectStatementEnd(start, "assignment")
+	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
+	var members []ast.Node
+	hasBody := false
+	if !p.atEffectStatementEnd(start) {
+		members, hasBody = p.parseNodeBody(start, "assignment")
+	}
 
 	node := &ast.AssignmentActionNode{
-		Target: target,
-		Value:  value,
+		Target:  target,
+		Value:   value,
+		Members: members,
+		HasBody: hasBody,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
