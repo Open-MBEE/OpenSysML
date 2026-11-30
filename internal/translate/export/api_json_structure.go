@@ -145,6 +145,7 @@ func (s *apiJSONGraphStructure) indexStandaloneTypeFeaturings() {
 		owners := s.graph.ObjectsView(subject, apiJSONSysMLPredicate("owningFeatureOfType"))
 		for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("featureOfType")) {
 			if object.IsLiteral() {
+				// A name the graph does not resolve is a feature outside it.
 				s.featuringsOutside = true
 				continue
 			}
@@ -153,7 +154,10 @@ func (s *apiJSONGraphStructure) indexStandaloneTypeFeaturings() {
 			}
 			feature, ok := s.element(object)
 			if !ok {
-				return
+				// A feature another document declares is not written, so only an element
+				// outside the graph can be the one featured.
+				s.featuringsOutside = true
+				continue
 			}
 			position, ok := s.position(feature)
 			if !ok {
