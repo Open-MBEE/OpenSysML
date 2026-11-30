@@ -958,9 +958,9 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 	var leftValue, rightValue Value
 	var leftSet, rightSet bool
 	if leftCarries {
-		leftValue, leftSet, rightValue, rightSet, err = ctx.readBindingEnds(owner, left, right, rightCarries, carryingRead)
+		leftValue, leftSet, rightValue, rightSet, err = ctx.readBindingEnds(owner, left, right, rightCarries, false, carryingRead)
 	} else {
-		rightValue, rightSet, leftValue, leftSet, err = ctx.readBindingEnds(owner, right, left, leftCarries, carryingRead)
+		rightValue, rightSet, leftValue, leftSet, err = ctx.readBindingEnds(owner, right, left, leftCarries, true, carryingRead)
 	}
 	if err != nil {
 		attempt.err = err
@@ -1058,7 +1058,7 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 
 // readBindingEnds reads the other end first, through its own bindings, so what it holds is what the
 // carrying end becomes; a spread other end is materialized once the carrying end has nothing of its own.
-func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndpoint, otherCarries bool, carryingRead endRead,
+func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndpoint, otherCarries, otherLeads bool, carryingRead endRead,
 ) (carryingValue Value, carryingSet bool, otherValue Value, otherSet bool, err error) {
 	otherRead := endBound
 	if otherCarries {
@@ -1091,11 +1091,13 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 			return
 		}
 	}
-	// Read from the other connection first, such a subsetter's connectors are the ones both hold.
+	// Read from the other connection first, such a subsetter's connectors are the ones both hold;
+	// where both connections have one, those under the binding's first end.
 	if !otherSet && carryingRead == endMaterialized &&
 		ctx.endpointConnectorLower(carrying, func(int64) bool { return true }) &&
 		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower == 0 }) &&
-		ctx.endpointSubsetted(other) {
+		ctx.endpointSubsetted(other) &&
+		(otherLeads || !ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) || !ctx.endpointSubsetted(carrying)) {
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		if err != nil {
 			return
