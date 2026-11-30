@@ -1341,13 +1341,16 @@ func TestChainedAssignmentTargetKeepsItsBaseParentheses(t *testing.T) {
 }
 
 // A link of a chained target whose qualification selects its feature is never rebuilt as
-// another feature: written from the mapping alone, the target either keeps the feature or
-// the conversion is refused.
+// another feature: with its source text or from the mapping alone, the rebuilt target
+// chains the features the graph names.
 func TestChainedAssignmentTargetNeverWritesAnotherFeature(t *testing.T) {
 	const r = "    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n"
 	const b = "    part def B {\n        part r : R;\n    }\n"
 	models := []struct{ name, defs, target string }{
 		{"redundant qualifier", r + b + "    part def P specializes B {\n        attribute q : ScalarValues::Integer := 0;\n    }\n", "p.B::r.s"},
+		{"redundant qualifier before two links", "    part def V {\n        attribute v : ScalarValues::Integer := 0;\n    }\n" +
+			"    part def R {\n        part s : V;\n    }\n" + b + "    part def P specializes B {\n    }\n", "p.B::r.s.v"},
+		{"redundant qualifier on the last link", r + b + "    part def P specializes B {\n        attribute q : ScalarValues::Integer := 0;\n    }\n", "p.P::q"},
 		{"diamond", r + b + "    part def C {\n        part r : R;\n    }\n    part def P specializes B, C {\n    }\n", "p.C::r.s"},
 		{"shadowed", r + b + "    part def P specializes B {\n        part r : R;\n    }\n", "p.B::r.s"},
 		{"redefined under the same name", r + b + "    part def P specializes B {\n        part r redefines B::r;\n    }\n", "p.B::r.s"},
@@ -1361,20 +1364,18 @@ func TestChainedAssignmentTargetNeverWritesAnotherFeature(t *testing.T) {
 			if err != nil {
 				t.Fatalf("to turtle: %v", err)
 			}
-			back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
-			if err != nil {
-				var unsupported *export.UnsupportedError
-				if !errors.As(err, &unsupported) {
-					t.Fatalf("back to notation: got %v, want the notation or an UnsupportedError", err)
+			for _, graph := range [][]byte{withoutTriples(t, turtle, "sysx:sourceText"), turtle} {
+				back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+				if err != nil {
+					t.Fatalf("back to notation: %v", err)
 				}
-				return
-			}
-			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
-			if err != nil {
-				t.Fatalf("the rebuilt notation to turtle: %v\n%s", err, back)
-			}
-			if want, got := chainingFeatures(turtle), chainingFeatures(again); got != want {
-				t.Fatalf("the rebuilt target chains other features\n--- want ---\n%s\n--- got ---\n%s\n--- notation ---\n%s", want, got, back)
+				again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("the rebuilt notation to turtle: %v\n%s", err, back)
+				}
+				if want, got := chainingFeatures(turtle), chainingFeatures(again); got != want {
+					t.Fatalf("the rebuilt target chains other features\n--- want ---\n%s\n--- got ---\n%s\n--- notation ---\n%s", want, got, back)
+				}
 			}
 		})
 	}
