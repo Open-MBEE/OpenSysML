@@ -5003,6 +5003,11 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 		kind, _ := p.relationshipClauseKind(true)
 		typedBy := p.typedBySpan(clauseTok)
 		for more := true; more; more = p.accept2(lexer.Comma) {
+			if p.atKeyword("from") && p.peekN(1).Kind != lexer.ColonColon {
+				// The ends follow where a target is missing: `from` is left to open them.
+				p.error(p.peek().Span, fmt.Sprintf("expected the target of `%s` before `from`", relationshipClauseSpelling(kind, false)))
+				break
+			}
 			r := p.parseRelationshipClauseTarget(kind)
 			r.TypedBy, typedBy = typedBy, source.Span{}
 			u.Relationships = append(u.Relationships, r)

@@ -128,3 +128,28 @@ func TestFlowPayloadRejection(t *testing.T) {
 		})
 	}
 }
+
+// A payload clause whose target is missing leaves `from` to open the ends, so both stay in the tree.
+func TestFlowPayloadMissingTargetKeepsTheEnds(t *testing.T) {
+	for _, decl := range []string{"of p :", "of p :>>", "of p defined by", "of : Fuel :>", "of p : Fuel,"} {
+		t.Run(decl, func(t *testing.T) {
+			src := "package Repro { item def Fuel; part def P { action a { out o : Fuel; } action b { in i : Fuel; } " +
+				"flow f " + decl + " from a.o to b.i; } }"
+			root, diags := parseFeatureFix(t, "missing_target.sysml", src)
+			if len(diags) != 1 || !strings.Contains(diags[0].Message, "before `from`") {
+				t.Fatalf("diagnostics = %v, want one naming the missing target", diags)
+			}
+			pkg := root.Members[0].(*ast.Membership).Member.(*ast.Package)
+			def := pkg.Members[1].(*ast.Membership).Member.(*ast.Definition)
+			var flow *ast.Usage
+			for _, m := range def.Members {
+				if u, ok := m.(*ast.Membership).Member.(*ast.Usage); ok && u.Kind == ast.UsageFlow {
+					flow = u
+				}
+			}
+			if flow == nil || flow.FlowEnds == nil || flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {
+				t.Fatal("flow ends were not parsed after the payload")
+			}
+		})
+	}
+}
