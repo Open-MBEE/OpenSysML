@@ -14,6 +14,7 @@ func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("optional_connection_bound_to_a_required_one_holds_it", testOptionalConnectionBoundToARequiredOneHoldsIt)
 	t.Run("send_reads_no_connection_off_its_port", testSendReadsNoConnectionOffItsPort)
 	t.Run("bound_optional_connection_keeps_its_subsetter", testBoundOptionalConnectionKeepsItsSubsetter)
+	t.Run("bound_optional_connection_with_an_empty_subsetter_holds_the_required_one", testBoundOptionalConnectionWithAnEmptySubsetter)
 }
 
 const optionalConnectionHead = `
@@ -135,6 +136,32 @@ func testBoundOptionalConnectionKeepsItsSubsetter(t *testing.T) {
 		}
 		if held["wired"] != held["link"] || held["real"] != held["link"] {
 			t.Errorf("read order %v: link = %s, real = %s, wired = %s, want one connector", order, held["link"], held["real"], held["wired"])
+		}
+	}
+}
+
+// testBoundOptionalConnectionWithAnEmptySubsetter: a subsetter that may hold none gives the
+// optional connection nothing, so the binding still identifies it with the required connector.
+func testBoundOptionalConnectionWithAnEmptySubsetter(t *testing.T) {
+	src := optionalConnectionHead + `
+			interface wired [0..1] :> link connect operator.outp to system.inp;
+			interface real connect operator.outp to system.inp;
+			bind link = real;
+		}
+	}`
+	for _, order := range [][]string{{"link", "real"}, {"real", "link"}, {"wired", "link", "real"}} {
+		ctx, inst, err := instantiateInSource(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			if n := ElementCount(fv.HeldValue()); name != "wired" && n != 1 {
+				t.Errorf("read order %v: %s holds %d connectors, want 1", order, name, n)
+			}
 		}
 	}
 }

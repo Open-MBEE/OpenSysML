@@ -1113,10 +1113,16 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	return lower.Known && !lower.Infinite && holds(lower.Value)
 }
 
-// endpointSubsetted reports whether a feature subsets the one a whole-feature end names.
+// endpointSubsetted reports whether a feature that may hold connectors of its own subsets the
+// one a whole-feature end names: one declared elsewhere, or one whose multiplicity requires some.
 func (ctx *Context) endpointSubsetted(endpoint bindingEndpoint) bool {
 	loc := endpoint.locations[0]
-	return len(ctx.subsettingFeaturesOf(loc.instance, loc.name)) > 0 || ctx.reachedByASubsetter(loc.instance, loc.name)
+	for _, feat := range ctx.subsettingFeaturesOf(loc.instance, loc.name) {
+		if lower := feat.Multiplicity.Lower; !lower.Known || lower.Infinite || lower.Value > 0 {
+			return true
+		}
+	}
+	return ctx.reachedByASubsetter(loc.instance, loc.name)
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,
