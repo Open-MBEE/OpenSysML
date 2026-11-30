@@ -170,7 +170,7 @@ measured at their own round and are not the current baseline.
 Under the default `-conformance auto`:
 
 ```
-356 case(s): 346 both reject, 0 only the pilot rejects, 10 only we reject, 0 both accept
+358 case(s): 346 both reject, 0 only the pilot rejects, 12 only we reject, 0 both accept
   of which 2 agree only because we were asked strictly (the default mode accepts them, by design)
 ```
 
@@ -178,10 +178,10 @@ Under the default `-conformance auto`:
 | --- | --- | --- | --- | --- | --- |
 | extensions | 13 | 13 | 0 | 0 | 0 |
 | grammar | 114 | 114 | 0 | 0 | 0 |
-| semantic | 194 | 184 | 0 | 10 | 0 |
+| semantic | 196 | 184 | 0 | 12 | 0 |
 | xpect | 35 | 35 | 0 | 0 | 0 |
 
-Eight of the ten ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
+Eight of the twelve ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
 the pinned pilot does not implement; `s81` is a non-Boolean guard on an action body's
 guarded succession, which the pinned pilot's `validateTransitionFeatureMembershipGuardExpression`
 leaves silent once the standard library types the guard (see the gap table below); and
@@ -192,7 +192,11 @@ Beta 2 §8.3.13.3 `connectionEnd : Usage` and §8.3.16.2 `flowEnd : Usage` — a
 in release `2026-09`, so both cases are both-reject since that pin; and `variation-usage-objective-not-variant` is an objective owned by a
 variation case usage, which SysML v2.1 Beta 2 §8.3.6.4 `validateUsageVariationOwnedFeatureMembership`
 (`isVariation implies ownedFeatureMembership->isEmpty()`) rejects and the pinned `SysMLValidator.checkUsage`
-exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). None is a
+exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27-variation-parameters-and-stakeholder-specialization)). `k80` and `k81` are a feature that subsets or redefines one
+whose featuring type a `featuring g by T;` declaration of its own states: KerML §8.3.3.3.4
+`deriveFeatureFeaturingType` derives `featuringType` from every TypeFeaturing of the feature, so §8.3.3.3.10
+`validateSubsettingFeaturingTypes` rejects both, while the pinned pilot rejects only the `featured by` clause
+written on the feature. None is a
 permissiveness gap on our side; each is adjudicated as a pilot gap in the differential. The corpus grew from 79 cases to 119, to
 120 with `g60` (an `alias` named by a keyword), to 225 with the `semantic/` source (97 cases)
 and the 7 `grammar/` and 1 `extensions/` cases the SysML constraint census added beside it, to

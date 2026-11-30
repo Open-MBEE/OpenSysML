@@ -27,17 +27,17 @@
         "name": "negative-corpus",
         "dir": "tools/referee/reject/testdata/negative",
         "origin": "ours",
-        "files": 356,
-        "digest": "sha256:4a4a17344756c5384562a1afe2626fd7a331e23a2a188b0d43ca5b6c2ff50b71"
+        "files": 358,
+        "digest": "sha256:99fa9cfe84db7ddf83d073ed57e266d3293c7b66d97f8b4bca69891f3e84a5e2"
       }
     ],
-    "recorded": "2026-11-20"
+    "recorded": "2026-11-30"
   },
   "totals": {
-    "cases": 356,
+    "cases": 358,
     "bothReject": 346,
     "pilotOnlyRejects": 0,
-    "oursOnlyRejects": 10,
+    "oursOnlyRejects": 12,
     "bothAccept": 0
   },
   "strictOnlyAgreements": [
@@ -63,10 +63,10 @@
     },
     {
       "source": "semantic",
-      "cases": 194,
+      "cases": 196,
       "bothReject": 184,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 10,
+      "oursOnlyRejects": 12,
       "bothAccept": 0
     },
     {
@@ -2135,6 +2135,30 @@
       "pilotErrors": 1
     },
     {
+      "path": "semantic/k80-subsets-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a subsetted feature must be accessible from the subsetting feature's featuring types, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
+      "path": "semantic/k81-redefines-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a redefined feature must be accessible from the redefining feature's featuring types, a featuring type stated by a `featuring` declaration of its own included (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: v redefines g, but g is not an inherited member of B"
+      ]
+    },
+    {
       "path": "semantic/s01-action-typed-by-part-def.sysml",
       "source": "semantic",
       "rule": "An action must be typed by action definitions (SysML 7.16 Actions; pilot validateActionUsageType).",
@@ -3450,10 +3474,10 @@
       }
     ],
     "totals": {
-      "cases": 356,
+      "cases": 358,
       "bothReject": 346,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 10,
+      "oursOnlyRejects": 12,
       "bothAccept": 0
     },
     "note": "no declared correction lies under tools/referee/reject/testdata/negative, so the errata-applied corpus is byte-identical to the published one and both figures coincide"

@@ -148,8 +148,8 @@ func TestRedefinitionFeaturingTypesDiffer(t *testing.T) {
 	}
 }
 
-// A standalone `featuring` declaration gives its feature the featuring type an
-// inline `featured by` clause would (KerML 1.1 §8.3.3.3.4, §8.2.4.3.4).
+// A standalone `featuring` declaration gives its feature the featuring type an inline `featured by`
+// clause would (KerML 8.3.3.3.4 deriveFeatureFeaturingType), which 8.3.3.3.10 judges a subsetting by.
 func TestFeaturingTypesReadStandaloneFeaturing(t *testing.T) {
 	const src = `package F {
 	classifier T;
