@@ -88,39 +88,55 @@ func TestAPIJSONFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 }
 
 // A `featuring` declaration naming a feature of a document that is not written leaves the
-// written features their derived featuringType.
+// written features their derived featuringType, the owning type of an owned feature included.
 func TestAPIJSONFeaturingTypeBesideAFeaturingOfAnUnwrittenFeature(t *testing.T) {
-	referenced := source.New("q.kerml", []byte(`package Q { feature ext; classifier X { feature n; } }`))
+	referenced := source.New("q.kerml", []byte(`package Q { classifier S; feature ext; classifier X { feature n; } }`))
 	for _, declaration := range []string{"featuring Q::ext by T;", "featuring Q::X::n by T;", "featuring Missing::f by T;"} {
 		written := source.New("p.kerml", []byte(`package P {
 	classifier T;
 	feature local;
 	featuring local by T;
 	feature inline featured by T;
+	feature typed;
+	featuring of typed by Q::S;
+	classifier C { feature owned; }
 	`+declaration+`
 }`))
-		graph, err := ModelElementGraphWith([]ModelDocument{
-			{File: referenced, Root: parser.New(referenced).ParseFile(), Referenced: true},
-			{File: written, Root: parser.New(written).ParseFile()},
-		}, IDQualifiedName)
-		if err != nil {
-			t.Fatal(err)
-		}
-		document, err := WriteAPIJSON(graph)
-		if err != nil {
-			t.Fatal(err)
-		}
-		elements := booleansElements(t, document)
-		for _, id := range []string{"P__local", "P__inline"} {
-			references, _ := elements[id]["featuringType"].([]any)
-			var got []string
-			for _, reference := range references {
-				object, _ := reference.(map[string]any)
-				name, _ := object["@id"].(string)
-				got = append(got, name)
+		for _, tc := range []struct {
+			name       string
+			referenced bool
+			want       map[string][]string
+		}{
+			{"the featured feature is not written", true, map[string][]string{
+				"P__local": {"P__T"}, "P__inline": {"P__T"}, "P__C__owned": {"P__C"},
+			}},
+			{"both documents are written", false, map[string][]string{
+				"P__local": {"P__T"}, "P__inline": {"P__T"}, "P__C__owned": {"P__C"}, "P__typed": {"Q__S"},
+			}},
+		} {
+			graph, err := ModelElementGraphWith([]ModelDocument{
+				{File: referenced, Root: parser.New(referenced).ParseFile(), Referenced: tc.referenced},
+				{File: written, Root: parser.New(written).ParseFile()},
+			}, IDQualifiedName)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if !slices.Equal(got, []string{"P__T"}) {
-				t.Errorf("%s: %s featuringType = %v, want [P__T]", declaration, id, got)
+			document, err := WriteAPIJSON(graph)
+			if err != nil {
+				t.Fatal(err)
+			}
+			elements := booleansElements(t, document)
+			for id, want := range tc.want {
+				references, _ := elements[id]["featuringType"].([]any)
+				var got []string
+				for _, reference := range references {
+					object, _ := reference.(map[string]any)
+					name, _ := object["@id"].(string)
+					got = append(got, name)
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s, %s: %s featuringType = %v, want %v", declaration, tc.name, id, got, want)
+				}
 			}
 		}
 	}
