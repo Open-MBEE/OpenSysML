@@ -189,11 +189,10 @@ copies the content it is given, so the caller's buffer is its own afterwards.
 The record carries the conformance mode its diagnostics answer (`Mode`), and
 `OpenRecorded` refuses a record written under another mode than the
 workspace's, as the key never finds one. The stored diagnostics cannot be
-re-asked under a different mode without the tree, so while a workspace holds a
-recorded document `SetConformanceMode` leaves the mode where it is and returns
-a `symbols.NeedsHydration` naming that document; the REPL's `%strict` reports
-it and the language server shows it to the client. Hydrating the document
-lifts the restriction.
+re-asked under a different mode without the tree, so `SetConformanceMode`
+hydrates every recorded document before it moves the mode: the REPL's `%strict`
+and a language client's setting change are answered from the trees. Setting the
+mode already held hydrates nothing.
 
 The key says nothing about the other documents of the workspace. A record's
 references are restored against the live index when read, so a target that

@@ -286,22 +286,16 @@ func (w *Workspace) ConformanceMode() diag.ConformanceMode {
 // changing its setting, a REPL user asking the strict question — and drops the
 // cached diagnostics, which answered the other question. A document held as
 // its interface record stores the diagnostics of the mode it was recorded
-// under and cannot answer another without its tree: while the workspace holds
-// one, the mode stays and a symbols.NeedsHydration naming it is returned.
-func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) error {
+// under, so each is hydrated first: its tree answers the new mode.
+func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.analysis.Conformance == mode {
-		return nil
+		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(w.docs)) {
-		if w.docs[name].Recorded() {
-			return &symbols.NeedsHydration{Doc: name, Question: "diagnostics under conformance mode " + mode.String()}
-		}
-	}
+	w.hydrateAllLocked()
 	w.analysis.Conformance = mode
 	w.invalidateAllLocked()
-	return nil
 }
 
 // DisabledLints reports the codes of the lints this workspace leaves out of its

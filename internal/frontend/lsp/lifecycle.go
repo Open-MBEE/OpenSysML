@@ -14,7 +14,7 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 	s.setFolders(initializeFolders(params))
 	if params != nil {
 		options := decodeSettings(params.InitializationOptions)
-		s.applyConformanceSettings(ctx, options)
+		s.applyConformanceSettings(options)
 		s.applyLintSettings(ctx, options)
 		s.applyLibraryRootsSetting(options)
 		s.applyFormatSettings(options)
