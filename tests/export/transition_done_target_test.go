@@ -101,3 +101,103 @@ func TestTransitionToDoneTargetsTheStatesDone(t *testing.T) {
 		t.Errorf("the transition does not read back as written:\n%s", back)
 	}
 }
+
+// A state body's `then done;` after a state is a TargetTransitionUsage whose end references `done` by name
+// (SysML 2.0 §8.2.2.18.1): a transition to the done the state inherits, declaring no feature, unless the body declares one.
+func TestStateBodyThenDoneIsATransitionToTheStatesDone(t *testing.T) {
+	const src = `package P {
+	state def M { state s2; then done; }
+	state def Stated { state s2; succession first s2 then done; }
+	state def Local { state done; state s3; then done; }
+}
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	byID := map[string]map[string]any{}
+	for _, element := range elements {
+		byID[element["@id"].(string)] = element
+	}
+	ids := func(value any) []string {
+		var out []string
+		switch v := value.(type) {
+		case map[string]any:
+			out = append(out, fmt.Sprint(v["@id"]))
+		case []any:
+			for _, item := range v {
+				out = append(out, fmt.Sprint(item.(map[string]any)["@id"]))
+			}
+		}
+		return out
+	}
+	owner := func(element map[string]any) map[string]any {
+		ref, _ := element["owner"].(map[string]any)
+		return byID[fmt.Sprint(ref["@id"])]
+	}
+	var statesDone string
+	transitions := map[string]map[string]any{}
+	for _, element := range elements {
+		name, _ := owner(element)["name"].(string)
+		switch element["@type"] {
+		case "SuccessionAsUsage":
+			if name == "Stated" {
+				statesDone = fmt.Sprint(ids(element["targetFeature"]))
+			} else if name == "M" || name == "Local" {
+				t.Errorf("%s owns a bare succession, want its transition to own it", name)
+			}
+		case "TransitionUsage":
+			transitions[name] = element
+		}
+		if element["name"] == "done" && name == "M" {
+			t.Errorf("M declares a %s named done, want none", element["@type"])
+		}
+	}
+	if statesDone == "[]" || statesDone == "" {
+		t.Fatalf("the stated succession targets no library done")
+	}
+	local := ""
+	for _, element := range elements {
+		if element["name"] == "done" && owner(element)["name"] == "Local" {
+			local = fmt.Sprint([]string{fmt.Sprint(element["@id"])})
+		}
+	}
+	for name, want := range map[string]string{"M": statesDone, "Local": local} {
+		transition := transitions[name]
+		if transition == nil {
+			t.Errorf("%s owns no transition for its `then done;`", name)
+			continue
+		}
+		if got := fmt.Sprint(ids(transition["target"])); got != want {
+			t.Errorf("%s transition target = %s, want %s", name, got, want)
+		}
+		successions := ids(transition["succession"])
+		if len(successions) != 1 {
+			t.Errorf("%s transition owns successions %v, want one", name, successions)
+			continue
+		}
+		succession := byID[successions[0]]
+		if got := fmt.Sprint(ids(succession["targetFeature"])); got != want {
+			t.Errorf("%s succession targetFeature = %s, want %s", name, got, want)
+		}
+		if related := ids(succession["relatedFeature"]); len(related) != 2 || fmt.Sprint(related[1:]) != want {
+			t.Errorf("%s succession relatedFeature = %v, want its source and %s", name, related, want)
+		}
+	}
+
+	ttl, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to ttl: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", ttl, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if !strings.Contains(string(back), "state def M { state s2; then done; }") {
+		t.Errorf("the state body does not read back as written:\n%s", back)
+	}
+}

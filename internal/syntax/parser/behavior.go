@@ -2580,6 +2580,7 @@ func (p *Parser) parseStateBody() []ast.Node {
 
 	for !p.at(lexer.RBrace) && !p.atEOF() {
 		body.start()
+		body.transitionTarget = allowBody && body.hasMember
 		// A member-attached `then` sequences the members either side of it; a
 		// `then` naming states (`succession first idle then done;`) is a member of its own,
 		// which parseStateMember reads (see succession.go).

@@ -170,6 +170,10 @@ type bodyBuilder struct {
 	sourceNode         ast.Node
 	sourceMultiplicity *ast.Multiplicity
 	targetMultiplicity *ast.Multiplicity
+
+	// transitionTarget is set where a `then x;` is a state body's TargetTransitionUsage (SysML.xtext:1764),
+	// whose end references `done` by name as it does any state: no done node is declared there.
+	transitionTarget bool
 }
 
 func (p *Parser) newBodyBuilder() *bodyBuilder {
@@ -205,6 +209,10 @@ func (b *bodyBuilder) atSuccession() bool {
 	} else if w, ok := p.actionNodeWordAt(nextAt); ok {
 		kw = w
 	} else {
+		return false
+	}
+	if b.transitionTarget && next.Kind == lexer.Identifier && p.peekN(nextAt+1).Kind == lexer.Semicolon {
+		// `then done;` after a state: the transition's target, the done the state inherits.
 		return false
 	}
 	if b.namesEdgeEnd(kw, nextAt) {
