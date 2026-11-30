@@ -962,7 +962,9 @@ grammar the roots record as `sysx:sourceLanguage`, since KerML text can read
 clean as SysML and mean something else (`binding [1] a = b` names the binding
 `a` there); a root recording no language was read as a buffer with no
 extension, and its text is read as one again, `all` as a prefix rather than a
-name. Roots recording different languages are not read at all, and the graph
+name. A graph whose roots record neither a language nor text (the `-interchange`
+element form) is written as SysML and, where that notation does not parse, as
+KerML: a nameless `feature chains a.b;` reads back as written. Roots recording different languages are not read at all, and the graph
 is written canonically. `sysx:memberIndex` is set aside too:
 the notation lists members in index order whatever the numbers, so a member
 removed from the middle of a body leaves those after it standing as written,

@@ -114,8 +114,9 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	file, root, ok := readNotation(name, text)
 	if !ok {
 		return nil, false, &UnsupportedError{
-			What: "the references the graph links",
-			Note: "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			What:     "the references the graph links",
+			Note:     "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			unparsed: true,
 		}
 	}
 	e, err := newEncoder(file, root, library, IDQualifiedName)

@@ -164,33 +164,50 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 			warn(message)
 		}
 	}
-	// The first rendering writes every reference fully qualified; reading it
-	// chooses each the shortest spelling that reaches its element. Later
-	// renderings are re-read the same way until every spelling still does.
+	text, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
+	var unparsed *UnsupportedError
+	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
+		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
+		if kerml, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
+			return kerml, nil
+		}
+	}
+	return text, err
+}
+
+// spellNotation renders graph in the grammar it records, else in the one named, and reports
+// whether it records none. The first rendering qualifies every reference in full; each is
+// then re-read for the shortest spelling reaching its element until every spelling still does.
+func spellNotation(
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string,
+) (notation []byte, unrecorded bool, err error) {
 	first := newDecoder(graph, metaclasses, statedNames, nil, report)
+	first.unrecordedLanguage = language
 	text, roots, err := first.notation()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	name, ok := first.candidateName(roots)
 	if !ok {
 		name = "<converted>"
 	}
+	unrecorded = name == "<converted>" && language == ""
 	names, _, err := chooseNames(name, first.library, text, first.wanted, nil)
 	if err != nil {
-		return nil, err
+		return nil, unrecorded, err
 	}
 	for {
 		d := newDecoder(graph, metaclasses, statedNames, names, report)
+		d.unrecordedLanguage = language
 		if text, _, err = d.notation(); err != nil {
-			return nil, err
+			return nil, unrecorded, err
 		}
 		revised, changed, err := chooseNames(name, d.library, text, d.wanted, names)
 		if err != nil {
-			return nil, err
+			return nil, unrecorded, err
 		}
 		if !changed {
-			return text, nil
+			return text, unrecorded, nil
 		}
 		names = revised
 	}
@@ -694,6 +711,8 @@ type membership struct {
 
 type decoder struct {
 	graph *rdf.Graph
+	// unrecordedLanguage is the grammar a graph recording none is written in; "" is SysML.
+	unrecordedLanguage string
 	// statedNames are the subjects whose sysml:qualifiedName the graph itself
 	// stated, as against one derived for it; only a stated positional name
 	// (`Owner::@3`) places its member.

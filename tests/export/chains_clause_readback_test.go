@@ -86,8 +86,8 @@ func TestChainsClauseOfAnUndeclaredFeatureIsRefusedFromInterchange(t *testing.T)
 }
 
 // A nameless `feature chains a.b;` is KerML only (as SysML, `chains` is its name): the graph and the
-// default form record the grammar and keep it; -interchange records none and refuses read-back.
-func TestNamelessChainsClauseIsKeptOrRefused(t *testing.T) {
+// default form record the grammar; -interchange records none and is read as the KerML it parses as.
+func TestNamelessChainsClauseReadsBack(t *testing.T) {
 	t.Parallel()
 	const src = `package K {
     classifier A { feature b; }
@@ -119,13 +119,8 @@ func TestNamelessChainsClauseIsKeptOrRefused(t *testing.T) {
 				t.Errorf("the element document holds %d FeatureChaining elements, want the 2 links of the chain", got)
 			}
 			back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
-			switch {
-			case !interchange && (err != nil || !strings.Contains(string(back), want)):
+			if err != nil || !strings.Contains(string(back), want) {
 				t.Errorf("the read-back should state %q, got %v\n%s", want, err, back)
-			case interchange && err == nil:
-				t.Errorf("the read-back should be refused, got\n%s", back)
-			case interchange && !strings.Contains(err.Error(), "cannot convert the references the graph links"):
-				t.Errorf("the refusal should name the references the graph links, got %v", err)
 			}
 		})
 	}

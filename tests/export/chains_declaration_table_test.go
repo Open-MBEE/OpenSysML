@@ -14,8 +14,8 @@ var chainDeclarationRows = []struct {
 	name, declaration string
 	// links are the features -interchange writes as chainingFeature, each under its owner's name.
 	links string
-	// readBack is the declaration the element form reads back as; refused the refusal it gives instead.
-	readBack, refused string
+	// readBack is the declaration the -interchange form reads back as.
+	readBack string
 }{
 	{name: "one link", declaration: "feature c chains b;", links: "K::b", readBack: "feature c chains b;"},
 	{name: "two links", declaration: "feature c chains b.f;", links: "K::b B::f", readBack: "feature c chains b.f;"},
@@ -28,14 +28,14 @@ var chainDeclarationRows = []struct {
 	{name: "later clause, last link qualified", declaration: "feature c chains b chains f.F::a;", links: "K::b B::f F::a", readBack: "feature c chains b.f.a;"},
 	{name: "later clause, middle link qualified", declaration: "feature c chains b chains f.F::a.z;", links: "K::b B::f F::a G::z", readBack: "feature c chains b.f.a.z;"},
 	{name: "three clauses", declaration: "feature c chains b chains f chains a;", links: "K::b B::f F::a", readBack: "feature c chains b.f.a;"},
-	{name: "nameless, one link", declaration: "feature chains b;", links: "K::b", refused: "cannot convert the references the graph links"},
-	{name: "nameless, two links", declaration: "feature chains b.f;", links: "K::b B::f", refused: "cannot convert the references the graph links"},
-	{name: "nameless, last link qualified", declaration: "feature chains b.f.F::a;", links: "K::b B::f F::a", refused: "cannot convert the references the graph links"},
-	{name: "nameless, later clause", declaration: "feature chains b chains f.F::a;", links: "K::b B::f F::a", refused: "cannot convert the references the graph links"},
+	{name: "nameless, one link", declaration: "feature chains b;", links: "K::b", readBack: "feature chains b;"},
+	{name: "nameless, two links", declaration: "feature chains b.f;", links: "K::b B::f", readBack: "feature chains b.f;"},
+	{name: "nameless, last link qualified", declaration: "feature chains b.f.F::a;", links: "K::b B::f F::a", readBack: "feature chains b.f.a;"},
+	{name: "nameless, later clause", declaration: "feature chains b chains f.F::a;", links: "K::b B::f F::a", readBack: "feature chains b.f.a;"},
 }
 
 // Every `chains` declaration writes its links as FeatureChainings under -interchange and reads back as
-// the chain they spell; a nameless one, KerML only, is refused there because the form records no grammar.
+// the chain they spell; a nameless one, KerML only, is read as KerML though the form records no grammar.
 func TestChainsDeclarationsWriteAndReadBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	for _, row := range chainDeclarationRows {
@@ -63,12 +63,7 @@ func TestChainsDeclarationsWriteAndReadBackFromInterchange(t *testing.T) {
 				t.Errorf("-interchange chains %q, want %q", got, row.links)
 			}
 			back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
-			switch {
-			case row.refused != "" && err == nil:
-				t.Errorf("the read-back should be refused, got\n%s", back)
-			case row.refused != "" && !strings.Contains(err.Error(), row.refused):
-				t.Errorf("the refusal should state %q, got %v", row.refused, err)
-			case row.refused == "" && (err != nil || !strings.Contains(string(back), row.readBack)):
+			if err != nil || !strings.Contains(string(back), row.readBack) {
 				t.Errorf("the read-back should state %q, got %v\n%s", row.readBack, err, back)
 			}
 			// The default form records the grammar and the text, so it reads every row back as written.
