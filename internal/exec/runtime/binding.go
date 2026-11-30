@@ -1167,6 +1167,13 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 			return
 		}
 	}
+	// An end making no object of its own holds the one the other end makes.
+	if !otherSet && carryingRead == endMaterialized && ctx.endpointMakesNoObject(carrying) {
+		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
+		if err != nil {
+			return
+		}
+	}
 	if otherSet && carryingRead == endMaterialized {
 		carryingRead = endBound
 	}
@@ -1186,6 +1193,21 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	}
 	lower := fv.Feature.Multiplicity.Lower
 	return lower.Known && !lower.Infinite && holds(lower.Value)
+}
+
+// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object.
+func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
+	if endpoint.expr != nil || endpoint.selects() {
+		return false
+	}
+	for _, loc := range endpoint.locations {
+		fv := loc.instance.FeatureValues[loc.name]
+		if fv == nil || fv.Feature == nil || fv.Materialized || ctx.holdsData(fv.Feature) ||
+			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) {
+			return false
+		}
+	}
+	return len(endpoint.locations) != 0
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,

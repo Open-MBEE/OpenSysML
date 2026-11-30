@@ -716,6 +716,8 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			// A subsetter that is to draw one of the values this feature's `default` states adds none to it.
 			if fv, sub := inst.FeatureValues[name], holder.FeatureValues[feat.Name]; fv != nil && sub != nil &&
 				ctx.drawsDefaultOf(holder, sub, ctx.CompositeTypeOf(feat), fv) {
+				// A value later written to it is held beside the default, so this feature reads it again.
+				ctx.listHeld(sub, fv)
 				return nil
 			}
 			// So does one drawing its values from this feature.
@@ -1243,12 +1245,52 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 }
 
 // drawsDefaultOf reports a required feature of holder, neither written nor bound and making no object of its
-// own, below one holding a `default` of many values: it holds one of the values that default states.
+// own, below one holding a `default` of many values and no feature stating its own: it holds one the default states.
 func (ctx *Context) drawsDefaultOf(holder *Instance, fv *FeatureValue, composite *symbols.Symbol, subsetted *FeatureValue) bool {
 	feat, above := fv.Feature, subsetted.Feature
-	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && !above.Scalar() &&
-		!feat.statesValue() && !fv.Written && !fv.BindingDerived && len(ctx.bindingsOf(holder, feat.Name)) == 0 &&
-		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite)
+	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && above.statesValue() && !above.Scalar() &&
+		!feat.statesValue() && !fv.Written && !fv.BindingDerived && !ctx.boundByOwners(holder, feat.Name) &&
+		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite) && !ctx.subsetsStated(holder, fv)
+}
+
+// delistDrawnDefaults delists from fv, about to be read first, the features whose `default` it draws from:
+// the draw changes none of them, and lists each again for a later write.
+func (ctx *Context) delistDrawnDefaults(inst *Instance, fv *FeatureValue) {
+	if fv.Materialized || fv.Feature == nil {
+		return
+	}
+	for _, dep := range slices.Clone(fv.dependents) {
+		if ctx.drawsDefaultOf(inst, fv, ctx.CompositeTypeOf(fv.Feature), dep) {
+			ctx.delist(fv, dep)
+		}
+	}
+}
+
+// subsetsStated reports a feature of holder subsetting one of it that holds values by its own declaration.
+func (ctx *Context) subsetsStated(holder *Instance, fv *FeatureValue) bool {
+	if fv.Feature.Symbol == nil {
+		return false
+	}
+	return slices.ContainsFunc(ctx.declaredSubsettedNamesOf(holder, fv.Feature.Symbol), func(name string) bool {
+		above := holder.FeatureValues[name]
+		return above != nil && ctx.holdsStated(holder, above, map[string]bool{})
+	})
+}
+
+// boundByOwners reports a feature of inst that a binding of inst, or of an owner naming it through its path, constrains.
+func (ctx *Context) boundByOwners(inst *Instance, name string) bool {
+	for current, path := inst, name; current != nil; {
+		if ctx.declaresBindings(current) && len(ctx.bindingsOf(current, path)) != 0 {
+			return true
+		}
+		owner, ownerFeature := current.Owner()
+		if owner == nil || ownerFeature == "" || !ctx.ownersDeclareBindings(owner) {
+			return false
+		}
+		path = ownerFeature + "." + path
+		current = owner
+	}
+	return false
 }
 
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.

@@ -200,3 +200,99 @@ func TestRuntimeRobustnessSubsetterValueOfAnotherType(t *testing.T) {
 		})
 	}
 }
+
+// A `default` of many values read before a reference below it is written holds the written object
+// beside the default: the collection reads the reference again.
+func TestRuntimeRobustnessCollectionReadBeforeSubsetterWrite(t *testing.T) {
+	const body = "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w;"
+	paths := []string{"w", "y", "z"}
+	var v string
+	held := readsOfBox(t, body, paths, func(ctx *Context, box *Instance) {
+		y, err := box.GetFeatureValue(ctx, "y")
+		if err != nil {
+			t.Fatalf("read y: %v", err)
+		}
+		if err := box.SetFeatureValue(ctx, "v", y.HeldValue()); err != nil {
+			t.Fatalf("write v: %v", err)
+		}
+		written, err := box.GetFeatureValue(ctx, "v")
+		if err != nil {
+			t.Fatalf("read v: %v", err)
+		}
+		v = FormatValue(written.HeldValue())
+	})
+	if want := "[" + held["z"] + ", " + held["y"] + "]"; v != held["y"] || held["w"] != want {
+		t.Errorf("v = %s, w = %s, want %s and %s", v, held["w"], held["y"], want)
+	}
+}
+
+// A required reference draws from the feature it subsets that states its values, or from the binding
+// that identifies it, not from a `default` it also subsets, which holds its value beside its own.
+func TestRuntimeRobustnessCollectionDefaultBesideAnotherSource(t *testing.T) {
+	cases := []struct {
+		name, body string
+		paths      []string
+	}{
+		{"a stated collection", "part y : Node; part z : Node; part f : Node [*] = (y); part w : Node [*] default z; ref part v : Node :> w, f;",
+			[]string{"v", "w", "y", "z"}},
+		{"a binding of the owner", "part y : Node; part bag { part z : Node; part w : Node [*] default z; ref part v : Node :> w; } bind bag.v = y;",
+			[]string{"bag.v", "bag.w", "y", "bag.z"}},
+		{"a binding", "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w; bind v = y;",
+			[]string{"v", "w", "y", "z"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, order := range readOrders(tc.paths) {
+				held := readsOfBox(t, tc.body, order, nil)
+				v, w, y, z := held[tc.paths[0]], held[tc.paths[1]], held[tc.paths[2]], held[tc.paths[3]]
+				if want := "[" + z + ", " + y + "]"; v != y || w != want {
+					t.Errorf("read order %v: v = %s, w = %s, want %s and %s", order, v, w, y, want)
+				}
+			}
+		})
+	}
+}
+
+// A `default null` states no value a required reference below it could draw: the collection holds
+// what the reference gets from below.
+func TestRuntimeRobustnessNullDefaultHoldsSubsetterValue(t *testing.T) {
+	const body = "part w : Node [*] default null; ref part v : Node :> w; part u : Node :> v;"
+	for _, order := range [][]string{{"w", "v", "u"}, {"w", "u", "v"}, {"v", "w", "u"}, {"v", "u", "w"}, {"u", "w", "v"}, {"u", "v", "w"}} {
+		t.Run(strings.Join(order, ","), func(t *testing.T) {
+			held := readsOfBox(t, body, order, nil)
+			if held["v"] != held["u"] || held["w"] != "["+held["u"]+"]" {
+				t.Errorf("v = %s, w = %s, want %s and [%s]", held["v"], held["w"], held["u"], held["u"])
+			}
+		})
+	}
+}
+
+// A reference a binding identifies with a part holds that part's object in every read order, and so
+// does a single-valued feature it subsets; a collection it subsets holds it as a value.
+func TestRuntimeRobustnessBoundReferenceHoldsOtherEnd(t *testing.T) {
+	cases := []struct{ name, body, w string }{
+		{"alone", "part y : Node; ref part v : Node; bind v = y;", ""},
+		{"optional", "part y : Node; ref part v : Node [0..1]; bind v = y;", ""},
+		{"below a collection", "part y : Node; part w : Node [*]; ref part v : Node :> w; bind v = y;", "[%s]"},
+		{"below a part", "part y : Node; part w : Node; ref part v : Node :> w; bind v = y;", "%s"},
+		{"below a reference", "part y : Node; ref part w : Node; ref part v : Node :> w; bind v = y;", "%s"},
+		{"below an optional part", "part y : Node; part w : Node [0..1]; ref part v : Node :> w; bind v = y;", "%s"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			paths := []string{"v", "y"}
+			if tc.w != "" {
+				paths = append(paths, "w")
+			}
+			for _, order := range readOrders(paths) {
+				held := readsOfBox(t, tc.body, order, nil)
+				if held["v"] != held["y"] {
+					t.Errorf("read order %v: v = %s, want the object of y, %s", order, held["v"], held["y"])
+				}
+				if want := strings.Replace(tc.w, "%s", held["y"], 1); held["w"] != want {
+					t.Errorf("read order %v: w = %s, want %s", order, held["w"], want)
+				}
+			}
+		})
+	}
+}

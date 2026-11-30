@@ -1225,6 +1225,7 @@ func valuesName(vars map[string]Value, objects map[int64]bool) bool {
 func (inst *Instance) materializeFeatureValue(ctx *Context, name string, open *openPopulation) (*FeatureValue, error) {
 	fv := inst.FeatureValues[name]
 	err := ctx.storedBeforeStarting(func() error {
+		ctx.delistDrawnDefaults(inst, fv)
 		before := ctx.beforeWrite(fv)
 		err := inst.materializeBoundOrIntrinsic(ctx, fv, name, open)
 		ctx.afterWrite(fv, before)
@@ -2420,6 +2421,10 @@ func (ctx *Context) holdingSubsetters(inst *Instance, name string, seen map[stri
 // feat itself, else a connector usage bound to it; nil where feat need hold none.
 func (ctx *Context) valueHolder(inst *Instance, feat *EffectiveFeature) *EffectiveFeature {
 	if feat.DefaultValue != nil || ctx.requiresOwnObject(feat) {
+		return feat
+	}
+	// A required feature a binding identifies with another holds that one's value.
+	if fewestOf(feat.Multiplicity) > 0 && !ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) && ctx.boundByOwners(inst, feat.Name) {
 		return feat
 	}
 	for _, name := range ctx.boundConnectorsOf(inst, feat.Name) {
