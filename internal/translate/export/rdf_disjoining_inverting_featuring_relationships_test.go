@@ -337,3 +337,49 @@ func TestExternalConnectorDefaultFeaturingTypeIsTheOneItsEndsShare(t *testing.T)
 		})
 	}
 }
+
+// A VariantMembership is an OwningMembership, not a FeatureMembership (SysML 8.3.6.5): a
+// variant has no owning type, so the variation it states as a featuring type is a statement.
+func TestExternalVariantFeaturingTypeIsNotDerivedFromItsVariation(t *testing.T) {
+	const head = `[
+		{"@type":"Package","@id":"k","declaredName":"K","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_a"},{"@id":"m_z"}]},
+		{"@type":"OwningMembership","@id":"m_a","isImpliedIncluded":false,"memberElement":{"@id":"a"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"OwningMembership","@id":"m_z","isImpliedIncluded":false,"memberElement":{"@id":"z"},"membershipOwningNamespace":{"@id":"k"}},
+		{"@type":"PartDefinition","@id":"z","declaredName":"Z","isImpliedIncluded":false},`
+	variant := func(owner, types string) string {
+		return `
+		{"@type":"VariantMembership","@id":"m_v","isImpliedIncluded":false,"ownedVariantUsage":{"@id":"v"},"membershipOwningNamespace":{"@id":"` + owner + `"}},
+		{"@type":"PartUsage","@id":"v","declaredName":"v","isImpliedIncluded":false,"featuringType":[` + types + `]}
+	]`
+	}
+	const definition = `
+		{"@type":"PartDefinition","@id":"a","declaredName":"A","isImpliedIncluded":false,"isVariation":true,
+		 "ownedMembership":[{"@id":"m_v"}]},`
+	const usage = `
+		{"@type":"PartDefinition","@id":"a","declaredName":"A","isImpliedIncluded":false,
+		 "ownedMembership":[{"@id":"m_u"}]},
+		{"@type":"FeatureMembership","@id":"m_u","isImpliedIncluded":false,"memberElement":{"@id":"u"},"membershipOwningNamespace":{"@id":"a"}},
+		{"@type":"PartUsage","@id":"u","declaredName":"u","isImpliedIncluded":false,"isVariation":true,
+		 "ownedMembership":[{"@id":"m_v"}]},`
+	for name, tc := range map[string]struct {
+		doc  string
+		want []rdf.Term
+	}{
+		"a variation definition":                {head + definition + variant("a", `{"@id":"a"}`), []rdf.Term{elmt("a")}},
+		"a variation definition beside another": {head + definition + variant("a", `{"@id":"a"},{"@id":"z"}`), []rdf.Term{elmt("a"), elmt("z")}},
+		"a variation usage":                     {head + usage + variant("u", `{"@id":"u"}`), []rdf.Term{elmt("u")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := objects(deriveToolkitGraph(t, []byte(tc.doc)), elmt("v").Value, "featuringType")
+			if len(got) != len(tc.want) {
+				t.Fatalf("v featuringType = %v, want %v", got, tc.want)
+			}
+			for _, want := range tc.want {
+				if !slices.Contains(got, want) {
+					t.Errorf("v featuringType = %v, want %v", got, tc.want)
+				}
+			}
+		})
+	}
+}
