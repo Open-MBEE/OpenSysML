@@ -639,3 +639,43 @@ func TestEnclosingInheritedMemberPrecedesOuterMember(t *testing.T) {
 		}
 	}
 }
+
+// A call reaches what its name resolves to: the calculation an enclosing type
+// inherits, not a same-named one owned further out.
+func TestEnclosingInheritedMemberPrecedesOuterMemberForInvocation(t *testing.T) {
+	r := resolveDoc(t, "d.sysml", `
+		package Q { calc def f { return : ScalarValues::Integer = 3; } }
+		package P {
+			calc def f { return : ScalarValues::Integer = 1; }
+			part def Base { calc f { return : ScalarValues::Integer = 2; } }
+			part def D :> Base { part dInner { attribute x = f(); } }
+			part def D2 :> Base { part d2 { part d3 { attribute x = f(); } } }
+			package Imp { private import Q::*; part def E :> Base { part eInner { attribute x = f(); } } }
+			part def F :> Base { private import Q::*; part fInner { attribute x = f(); } }
+			part def G { private import Q::*; part gMid { part gInner { attribute x = f(); } } }
+			part def Plain { part pInner { attribute x = f(); } }
+		}
+	`)
+
+	for _, tc := range []struct{ scope, want string }{
+		{"dInner", "P::Base::f"},
+		{"d3", "P::Base::f"},
+		{"eInner", "P::Base::f"},
+		{"fInner", "P::Base::f"},
+		{"gInner", "Q::f"},
+		{"pInner", "P::f"},
+	} {
+		scope := scopeNamed(t, r, "d.sysml", tc.scope)
+		cands := r.InvocationCandidates(scope, qn(false, "f"))
+		if len(cands) != 1 {
+			t.Errorf("%s: f has %d candidates, want 1", tc.scope, len(cands))
+			continue
+		}
+		if got := r.Index().GetFQN(cands[0]); got != tc.want {
+			t.Errorf("%s: f calls %s, want %s", tc.scope, got, tc.want)
+		}
+		if sym, ok := r.LookupName(scope, "f"); !ok || sym != cands[0] {
+			t.Errorf("%s: f calls %s, which is not what the name resolves to", tc.scope, r.Index().GetFQN(cands[0]))
+		}
+	}
+}
