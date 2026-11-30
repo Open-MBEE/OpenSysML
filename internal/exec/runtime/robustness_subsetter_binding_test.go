@@ -389,3 +389,78 @@ func TestRuntimeRobustnessSubsetterBindingBesideAWrite(t *testing.T) {
 		}
 	}
 }
+
+// A feature holding many values holds the object assigned to a feature subsetting it in place of the one
+// that feature held, and keeps the values it holds beside its subsetters'.
+func TestRuntimeRobustnessSubsetterWriteUnderACollection(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, target string
+		names              []string
+		want               map[string][]string
+	}{
+		{name: "subsetter", body: "part w : Node [*]; part v : Node :> w; part u : Node :> w;", target: "v", names: []string{"w", "v", "u"},
+			want: map[string][]string{"w": {"v", "u"}}},
+		{name: "second_subsetter", body: "part w : Node [*]; part v : Node :> w; part u : Node :> w;", target: "u", names: []string{"w", "v", "u"},
+			want: map[string][]string{"w": {"v", "u"}}},
+		{name: "below_a_subsetter", body: "part w : Node [*]; part v : Node [*] :> w; part u : Node :> v;", target: "u", names: []string{"w", "v", "u"},
+			want: map[string][]string{"w": {"u"}, "v": {"u"}}},
+		{name: "bounded", body: "part w : Node [0..2]; part v : Node :> w; part u : Node :> w;", target: "u", names: []string{"w", "v", "u"},
+			want: map[string][]string{"w": {"v", "u"}}},
+		{name: "beside_a_default", body: "part z : Node; part w : Node [*] default z; part v : Node :> w; part u : Node :> w;", target: "v",
+			names: []string{"w", "v", "u"}, want: map[string][]string{"w": {"z", "v", "u"}}},
+		{name: "bare_occurrence", body: "occurrence w : Node; occurrence v : Node [1] :> w; occurrence u : Node [1] :> w;", target: "v",
+			names: []string{"w", "v", "u"}, want: map[string][]string{"w": {"v", "u"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package test { part def Node; part def Box { part o : Node; " + tc.body + " } }"
+			for _, order := range readOrders(tc.names) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				read := func(name string) []Value {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("read order %v: %s: %v", order, name, err)
+					}
+					return elementsOf(fv.HeldValue())
+				}
+				show := func(values []Value) string {
+					var texts []string
+					for _, value := range values {
+						texts = append(texts, FormatValue(value))
+					}
+					return "[" + strings.Join(texts, ", ") + "]"
+				}
+				before := map[string]int{}
+				for _, name := range order {
+					before[name] = len(read(name))
+				}
+				o := read("o")
+				if err := inst.SetFeatureValue(ctx, tc.target, o[0]); err != nil {
+					t.Fatalf("%s := o: %v", tc.target, err)
+				}
+				for _, name := range order {
+					got := read(name)
+					members, collection := tc.want[name]
+					if !collection {
+						continue
+					}
+					var want []Value
+					for _, member := range members {
+						want = append(want, read(member)...)
+					}
+					same := len(got) == before[name] && !slices.ContainsFunc(want, func(v Value) bool {
+						return !slices.ContainsFunc(got, func(g Value) bool { return ctx.equalValues(g, v) })
+					})
+					if !same {
+						t.Errorf("read order %v: %s = %s after %s := o, want %d values with what %v hold", order, name, show(got), tc.target, before[name], members)
+					}
+				}
+				if got := read(tc.target); len(got) != 1 || !ctx.equalValues(got[0], o[0]) {
+					t.Errorf("read order %v: %s = %s, want the object written", order, tc.target, show(got))
+				}
+			}
+		})
+	}
+}

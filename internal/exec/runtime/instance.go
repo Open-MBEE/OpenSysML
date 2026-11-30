@@ -1896,7 +1896,9 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 			return nil
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
-		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
+		// A `default` held beside what the subsetters hold is within the held values, not all of them.
+		beside := fv.Feature.defaultIsFallback() && !fv.Feature.Scalar()
+		if !beside && len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
 			return !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) })
 		}) {
 			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",

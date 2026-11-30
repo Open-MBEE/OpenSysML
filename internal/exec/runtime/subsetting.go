@@ -725,6 +725,10 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			if err != nil {
 				return err
 			}
+			// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
+			if fv := inst.FeatureValues[name]; fv != nil && fv != sub {
+				ctx.listRead(sub, fv)
+			}
 			values, seen = appendUniqueInstances(values, held, seen)
 			return nil
 		}, func(denoted []Value) { values, seen = appendUniqueInstances(values, denoted, seen) })
