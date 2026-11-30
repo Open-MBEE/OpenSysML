@@ -4136,7 +4136,7 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, c.name))
 			}
 		} else if name != "" {
-			name = m.reserveNameFor(d, m.scope, name)
+			name = m.reservePairName(d, name)
 			if i+placed > 0 || (name != m.nameOf(d) && len(m.connsOf(d)) > 0) {
 				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, name))
 			}
@@ -4156,6 +4156,17 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 	} else {
 		m.relationship(d, pl)
 	}
+}
+
+// reservePairName reserves for a pair of d the name, or name with a numeric suffix, that
+// neither is taken in the scope nor would capture a reference already written in it.
+func (m *migration) reservePairName(d *sysmlv1.Element, name string) string {
+	base := name
+	for i := 2; m.nameTakenBut(d, m.scope, name) || m.referredPast(m.scope, name); i++ {
+		name = fmt.Sprintf("%s %d", base, i)
+	}
+	m.takeFor(d, m.scope, name)
+	return name
 }
 
 // freshName returns name, or name with a numeric suffix, not yet taken in owner,

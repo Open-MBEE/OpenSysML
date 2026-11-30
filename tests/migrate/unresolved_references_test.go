@@ -159,6 +159,27 @@ func TestNamedRefinementThatAlsoDerivesTakesTwoNames(t *testing.T) {
 	wantClean(t, "refine and derive", r)
 }
 
+// The name made up for the derivation is not one an earlier reference in the package
+// resolves in an enclosing scope, which the derivation would capture.
+func TestGeneratedDerivationNameDoesNotCaptureAnEarlierReference(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_outer" name="Link 2"/>
+    <packagedElement xmi:type="uml:Package" xmi:id="_p" name="P">
+      <packagedElement xmi:type="uml:Class" xmi:id="_child" name="Child"/>
+      <packagedElement xmi:type="uml:Class" xmi:id="_parent" name="Parent"/>
+      <packagedElement xmi:type="uml:Dependency" xmi:id="_dep" name="Uses" client="_child" supplier="_outer"/>
+      <packagedElement xmi:type="uml:Abstraction" xmi:id="_link" name="Link" client="_child" supplier="_parent"/>
+    </packagedElement>`,
+		`<sysml:Requirement xmi:id="_s1" base_Class="_child" id="R1" text="Child."/>
+  <sysml:Requirement xmi:id="_s2" base_Class="_parent" id="R2" text="Parent."/>
+  <sysml:Requirement xmi:id="_s5" base_Class="_outer" id="R3" text="Outer."/>
+  <sysml:Refine xmi:id="_s3" base_Abstraction="_link"/>
+  <sysml:DeriveReqt xmi:id="_s4" base_Abstraction="_link"/>`)
+	wantLine(t, r.Notation, "dependency Uses from Child to 'Link 2';")
+	wantLine(t, r.Notation, "connection def 'Link 3' :> RequirementDerivation::Derivation {")
+	wantClean(t, "generated derivation name", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {
