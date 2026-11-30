@@ -1,6 +1,6 @@
-// A feature whose value names an optional feature subsetting it is a cycle: the optional
-// subsetter makes no object of its own, so it can only draw from the feature its value is
-// being evaluated for (KerML 1.1 §7.3.4.4). Every read of either reports it.
+// A feature whose value names an optional feature subsetting it holds what the value states
+// without it: the optional subsetter makes no object of its own and draws none from the value
+// naming it (KerML 1.1 §7.3.4.4), so both hold nothing, whichever is read first.
 package test {
     part def Node;
     part def Holder {

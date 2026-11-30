@@ -1515,22 +1515,32 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 		return fv, nil
 	}
 	held, err := inst.holdDerived(ctx, fv, name, func() (Value, error) { return ctx.evalFeatureValueDefault(inst, fv, name) })
-	// A subsetter this value reads draws from it: read first, its draw derives this value, each once.
+	// A subsetter this value reads draws from it: one making objects is read first, its draw deriving this value.
 	// One whose own read is reading this value ahead of it draws next: the cycle is left to that read.
 	var read []featureValueRef
 	for first := (*subsetterFirstError)(nil); errors.As(err, &first) && first.subsetted == fv; {
 		key := featureValueRef{instance: first.holder.ID, feature: first.subsetter}
-		if ctx.readingHoldersOf[key] || slices.Contains(read, key) {
+		subsetter := first.holder.FeatureValues[first.subsetter].Feature
+		makes := ctx.makesOwnObjects(subsetter, ctx.CompositeTypeOf(subsetter))
+		if slices.Contains(read, key) || makes && ctx.readingHoldersOf[key] {
 			break
 		}
 		read = append(read, key)
-		if _, err := first.holder.GetFeatureValue(ctx, first.subsetter); err != nil {
-			return nil, err
+		if makes {
+			if _, err := first.holder.GetFeatureValue(ctx, first.subsetter); err != nil {
+				return nil, err
+			}
+			if fv.Materialized {
+				return fv, nil
+			}
 		}
-		if fv.Materialized {
-			return fv, nil
-		}
+		// One making none draws nothing from this value while it is derived: the value reads what it holds without it.
+		drawing := ctx.drawingSubsetters[key]
+		ctx.drawingSubsetters[key] = true
 		held, err = inst.holdDerived(ctx, fv, name, func() (Value, error) { return ctx.evalFeatureValueDefault(inst, fv, name) })
+		if !drawing {
+			delete(ctx.drawingSubsetters, key)
+		}
 	}
 	if err == nil && fv.body == nil {
 		place := bindingPlace(fv.Feature.Symbol, name)
