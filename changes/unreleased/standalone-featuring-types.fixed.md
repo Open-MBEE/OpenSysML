@@ -12,3 +12,5 @@
   the type is written by its id, and a declaration in an unwritten document adds nothing.
   `GetElementProperties` reports the featuring types a model's `featuring` declarations
   give a standard-library feature.
+  At the prompt, `%eval` of a library element's metaobject (`x meta T`, `x.metadata`) reads the
+  session's declarations about it, such a `featuring` or an `about` annotation included.
