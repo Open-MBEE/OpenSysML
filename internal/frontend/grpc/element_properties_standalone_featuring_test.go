@@ -95,3 +95,42 @@ func TestElementPropertiesFeaturingTypeReadsStandaloneFeaturing(t *testing.T) {
 		t.Errorf("P::plain ownedTypeFeaturing = %v, want none", owned)
 	}
 }
+
+// A standard-library element is read from its own library document's form, which no document
+// of the model is part of: a `featuring` of the model naming a library feature is one of the
+// feature's featuring types in the model (Model.FeaturingTypes) and none in that form.
+func TestElementPropertiesLibraryFeatureIsReadWithoutTheModelsFeaturing(t *testing.T) {
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Language: "kerml",
+		Source: &pb.ParseFileRequest_Content{Content: `package P {
+		classifier T;
+		featuring Base::things by T;
+	}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	r := &elementPropertiesReader{t: t, srv: srv, hash: parsed.ModelHash}
+	if got := elementNames(r.property("Base::things", "featuringType").Values); len(got) != 0 {
+		t.Errorf("Base::things featuringType = %v, want the library document's none", got)
+	}
+	cached, ok := r.srv.cache.Get(r.hash)
+	if !ok {
+		t.Fatal("the parsed model is not cached")
+	}
+	reader := cached.elementReader()
+	sym, ok := reader.lookup("Base::things")
+	if !ok {
+		t.Fatal("Base::things is not an element of the model")
+	}
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	var names []string
+	for _, featuring := range reader.semantics.FeaturingTypes(sym) {
+		names = append(names, reader.semantics.QualifiedNameOf(featuring))
+	}
+	if !slices.Equal(names, []string{"P::T"}) {
+		t.Errorf("Model.FeaturingTypes(Base::things) = %v, want [P::T]", names)
+	}
+}
