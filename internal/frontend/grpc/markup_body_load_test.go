@@ -2,9 +2,14 @@ package grpc
 
 import (
 	"context"
+	"errors"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
@@ -64,5 +69,50 @@ func TestAnAnalysisMissingItsConverterIsNotRecorded(t *testing.T) {
 		if files := recordFiles(t, dir); len(files) != 0 {
 			t.Fatalf("%d records written, want none", len(files))
 		}
+	}
+}
+
+// TestACancelledLoadStopsItsConverter pins that a load cancelled while an
+// AsciiDoc body's converter runs stops the converter and fails as cancelled,
+// answering no diagnostic of it and writing no record.
+func TestACancelledLoadStopsItsConverter(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the converter double is a shell script")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh to run the converter double")
+	}
+	scratch := t.TempDir()
+	started, converter := filepath.Join(scratch, "started"), filepath.Join(scratch, "asciidoctor-json")
+	script := "#!/bin/sh\n: >'" + started + "'\nexec sleep 20\n"
+	if err := os.WriteFile(converter, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+		t.Fatal(err)
+	}
+	t.Setenv(markup.AsciiDocEnv, converter)
+	model := strings.Replace(strings.Replace(markupBodyModel, "markdown", "asciidoc", 1), "%s", "mount", 1)
+	cache, dir := recordCacheIn(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	begun := time.Now()
+	parsed, err := recordingService(t, cache).ParseSources(ctx, &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model)})
+	if took := time.Since(begun); took > 10*time.Second {
+		t.Errorf("the load returned after %s, want its converter stopped with it", took)
+	}
+	if _, statErr := os.Stat(started); statErr != nil {
+		t.Fatalf("the converter never ran: %v", statErr)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("ParseSources = %v, %v, want the load cancelled", parsed, err)
+	}
+	if files := recordFiles(t, dir); len(files) != 0 {
+		t.Errorf("%d records written, want none", len(files))
 	}
 }
