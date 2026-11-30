@@ -1,6 +1,10 @@
 package resolve_test
 
-import "testing"
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
 
 // aliasImportClean resolves src and requires it to produce no diagnostics.
 func aliasImportClean(t *testing.T, name, src string) {
@@ -153,6 +157,22 @@ package P {
 }`)
 	if len(r.Diagnostics) == 0 {
 		t.Fatal("expected the unresolved alias to be reported")
+	}
+}
+
+// A ring of aliases an import leads into is walked once, not once per alias
+// leading into it: the import brings in nothing, in time linear in the ring.
+func TestNamespaceImportLedByAnAliasRing(t *testing.T) {
+	const ring = 64
+	var src strings.Builder
+	src.WriteString("package R { package X { part def EX; } }\npackage P {\n\tprivate import R::X;\n")
+	for i := range ring {
+		fmt.Fprintf(&src, "\tprivate alias A%d for A%d;\n", i, (i+1)%ring)
+	}
+	src.WriteString("\tpublic import A0::*;\n\tpart p : EX;\n}")
+	r, _, _ := resolvedDoc(t, src.String())
+	if len(r.Diagnostics) == 0 {
+		t.Fatal("expected EX to be reported: the ring names no namespace")
 	}
 }
 
