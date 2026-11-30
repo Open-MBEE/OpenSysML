@@ -13,6 +13,7 @@ import (
 func TestAssignmentBodyForms(t *testing.T) {
 	const call = "pick { in i : ScalarValues::Integer; i }"
 	deep := strings.Repeat("assign x := x { in p; action a { ", 40) + "action z;" + strings.Repeat(" } }", 40)
+	deepNamed := strings.Repeat("assign x := x { in p; action n ", 40) + "assign x := x { in p; }" + strings.Repeat(" }", 40)
 	cases := []struct{ name, statement string }{
 		{"bare, no body", "assign x := 1;"},
 		{"bare, empty body", "assign x := x { }"},
@@ -62,7 +63,13 @@ func TestAssignmentBodyForms(t *testing.T) {
 		{"named, if with a body call", "action n assign x := if c ? " + call + " else 0;"},
 		{"if action, assignment bodies in both branches", "if c { assign x := x { in p; doc /* note */ } } else { assign x := " + call + "; }"},
 		{"transition effect", "state st { state s1; state s2; transition first s1 do assign x := x { in p; doc /* note */ } then s2; }"},
+		{"body call with no result", "assign x := pick { in i : ScalarValues::Integer; };"},
+		{"body call with no result, parenthesized", "assign x := (pick { in i : ScalarValues::Integer; });"},
+		{"if, body call with no result before else", "assign x := if x > 0 ? pick { in i : ScalarValues::Integer; } else 0;"},
+		{"if, body call with no result after else", "assign x := if x > 0 ? 0 else pick { in i : ScalarValues::Integer; };"},
+		{"named, body call with no result", "action n assign x := pick { in i : ScalarValues::Integer; };"},
 		{"nested forty deep", deep},
+		{"nested forty deep through named assignments", deepNamed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

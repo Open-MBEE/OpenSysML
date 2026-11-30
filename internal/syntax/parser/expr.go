@@ -647,17 +647,18 @@ func (p *Parser) atBodyExprMember() bool {
 }
 
 // bodyArgument parses the body a name is invoked with. Where the '{' may instead open an action
-// node's body, it is an argument only when it ends in a result expression.
+// node's body, it is an argument when the value goes on after it or it ends in a result expression.
 func (p *Parser) bodyArgument() (ast.Node, bool) {
-	if p.nodeBodyAhead && !p.bodyYieldsResult() {
+	if p.nodeBodyAhead && !p.bodyIsArgument() {
 		return nil, false
 	}
 	return p.parseBodyExpr(p.peek().Span.Offset), true
 }
 
-// bodyYieldsResult reports whether the braced body ahead ends in an expression: what follows its
-// last top-level ';', or the last member closed by a '}', reads as one up to the closing brace.
-func (p *Parser) bodyYieldsResult() bool {
+// bodyIsArgument reports whether the braced body ahead is an invocation's. It is when a token no
+// member starts with follows it, the node's own body being its last part, or when it ends in an
+// expression: what follows its last top-level ';', or the last member closed by a '}', reads as one.
+func (p *Parser) bodyIsArgument() bool {
 	afterSemicolon, afterBrace, end := 1, 0, -1
 	for n, depth := 1, 1; end < 0; n++ {
 		switch p.peekN(n).Kind {
@@ -677,6 +678,11 @@ func (p *Parser) bodyYieldsResult() bool {
 				afterSemicolon = n + 1
 			}
 		}
+	}
+	switch next := p.peekN(end + 1); {
+	case next.Kind == lexer.Semicolon, next.Kind == lexer.RParen, next.Kind == lexer.Comma, next.Kind == lexer.RBracket,
+		next.Kind == lexer.Keyword && next.KeywordID == "else":
+		return true
 	}
 	return p.exprEndsAt(afterSemicolon, end) || afterBrace > afterSemicolon && p.exprEndsAt(afterBrace, end)
 }

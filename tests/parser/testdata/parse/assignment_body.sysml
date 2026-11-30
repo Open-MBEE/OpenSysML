@@ -39,5 +39,8 @@ package AssignmentBodies {
 		assign tank.level := tank.level { in item sample; doc /* The assignment's own body. */ }
 		assign tank.level := tank.level { in item sample; action log { action write; } }
 		assign tank.level := pick { in i : ScalarValues::Integer; pick { in j : ScalarValues::Integer; j } };
+		// The value goes on after a body with no result, so that body is the invocation's.
+		assign tank.level := pick { in i : ScalarValues::Integer; };
+		assign tank.level := if tank.level > 0 ? pick { in i : ScalarValues::Integer; } else 0;
 	}
 }
