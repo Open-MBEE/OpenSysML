@@ -113,6 +113,36 @@ func TestRefinementOfSeveralClientsIsWrittenInAnEarlierPackage(t *testing.T) {
 	wantClean(t, "multi-client refinement", r)
 }
 
+// The pairs of a named refinement are named when their connections are planned, and the
+// report names each pair as it is written, a pair staying a dependency included.
+func TestNamedRefinementOfSeveralClientsReportsThePairNamesWritten(t *testing.T) {
+	r := migrateDocument(t, `
+    <packagedElement xmi:type="uml:Class" xmi:id="_sensor" name="Sensor">
+      <ownedOperation xmi:type="uml:Operation" xmi:id="_op" name="sense"/>
+    </packagedElement>
+    <packagedElement xmi:type="uml:Class" xmi:id="_radar" name="Radar"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_cam" name="Camera"/>
+    <packagedElement xmi:type="uml:Class" xmi:id="_req" name="Sensing"/>
+    <packagedElement xmi:type="uml:Abstraction" xmi:id="_refine" name="Senses" client="_op _radar _cam" supplier="_req"/>`,
+		`<sysml:Block xmi:id="_s1" base_Class="_sensor"/>
+  <sysml:Block xmi:id="_s2" base_Class="_radar"/>
+  <sysml:Block xmi:id="_s5" base_Class="_cam"/>
+  <sysml:Requirement xmi:id="_s3" base_Class="_req" id="R1" text="It senses."/>
+  <sysml:Refine xmi:id="_s4" base_Abstraction="_refine"/>`)
+	wantLine(t, r.Notation, "dependency 'Senses 3' from Sensor::sense to Sensing {")
+	wantLine(t, r.Notation, "connection Senses connect radar to Sensing {")
+	wantLine(t, r.Notation, "connection 'Senses 2' connect camera to Sensing {")
+	for _, note := range []string{"pair 1 is named Senses 3", "pair 3 is named Senses 2"} {
+		wantNote(t, r, "_refine", migrate.Approximated, note)
+	}
+	for _, e := range entriesFor(r, "_refine") {
+		if strings.Contains(e.Note, "pair 2 is named") {
+			t.Errorf("pair 2 keeps the refinement's name, but the report says: %s", e.Note)
+		}
+	}
+	wantClean(t, "named multi-client refinement", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {

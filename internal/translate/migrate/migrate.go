@@ -4130,9 +4130,14 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 	placed := len(pl.targets)
 	for i, p := range pairs {
 		name := m.nameOf(d)
-		if name != "" {
+		if c := m.pairConn(d, p.client, p.supplier); c != nil && name != "" {
+			// The pair's connection took its name when it was planned.
+			if c.name != name {
+				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, c.name))
+			}
+		} else if name != "" {
 			name = m.reserveNameFor(d, m.scope, name)
-			if i+placed > 0 {
+			if i+placed > 0 || (name != m.nameOf(d) && len(m.connsOf(d)) > 0) {
 				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, name))
 			}
 		}
