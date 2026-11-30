@@ -114,8 +114,8 @@ func testSendReadsNoConnectionOffItsPort(t *testing.T) {
 // one the optional connection and its bound counterpart hold, in every read order.
 func testBoundOptionalConnectionKeepsItsSubsetter(t *testing.T) {
 	src := optionalConnectionHead + `
-			interface wired :> link connect operator.outp to system.inp;
-			interface real connect operator.outp to system.inp;
+			interface wired [1] :> link connect operator.outp to system.inp;
+			interface real [1] connect operator.outp to system.inp;
 			bind link = real;
 		}
 	}`
@@ -149,7 +149,7 @@ func testBoundOptionalConnectionKeepsItsSubsetter(t *testing.T) {
 func testBoundOptionalConnectionWithAnEmptySubsetter(t *testing.T) {
 	src := optionalConnectionHead + `
 			interface wired [0..1] :> link connect operator.outp to system.inp;
-			interface real connect operator.outp to system.inp;
+			interface real [1] connect operator.outp to system.inp;
 			bind link = real;
 		}
 	}`
@@ -175,8 +175,8 @@ func testBoundOptionalConnectionWithAnEmptySubsetter(t *testing.T) {
 func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 	src := optionalConnectionHead + `
 			interface mid [0..1] :> link connect operator.outp to system.inp;
-			interface wired :> mid connect operator.outp to system.inp;
-			interface real connect operator.outp to system.inp;
+			interface wired [1] :> mid connect operator.outp to system.inp;
+			interface real [1] connect operator.outp to system.inp;
 			bind link = real;
 		}
 	}`
@@ -272,8 +272,27 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 			tail: "part def Wired :> Box { interface w :> a" + ends + " }",
 		},
 	}
-	for _, chain := range chains {
-		t.Run(chain.name, func(t *testing.T) {
+	// Each chain is read with its connections stating no multiplicity, which hold their own connector and their
+	// subsetters', and with those stating [1], which hold the one connector their required subsetters hold.
+	type form struct {
+		chain int
+		one   bool
+	}
+	var forms []form
+	for i := range chains {
+		forms = append(forms, form{i, false}, form{i, true})
+	}
+	for _, f := range forms {
+		chain, stated := chains[f.chain], "bare"
+		if f.one {
+			stated = "one"
+			chain.in = strings.NewReplacer("interface other", "interface other [1]", "interface far", "interface far [1]").Replace(chain.in)
+			chain.tail = strings.Replace(chain.tail, "interface w :>", "interface w [1] :>", 1)
+			if chain.realMany == "" {
+				chain.realMany = " [1]"
+			}
+		}
+		t.Run(stated+"/"+chain.name, func(t *testing.T) {
 			link, box := chain.link, chain.box
 			if link == "" {
 				link = "[0..*]"
@@ -297,8 +316,11 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 			names := []string{"link", "real"}
 			subsetted := map[string][]string{}
 			for _, sub := range chain.subsetters {
-				fmt.Fprintf(&body, "\t\t\tinterface %s%s\n", sub, ends)
 				name, above, _ := strings.Cut(sub, " :> ")
+				if f.one && !strings.Contains(name, " ") {
+					sub = name + " [1] :> " + above
+				}
+				fmt.Fprintf(&body, "\t\t\tinterface %s%s\n", sub, ends)
 				name = strings.Fields(name)[0]
 				names = append(names, name)
 				subsetted[name] = strings.Split(above, ", ")
@@ -326,10 +348,10 @@ func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
 					}
 					slices.Sort(held[name])
 				}
-				if len(held["real"]) != want || !slices.Equal(held["link"], held["real"]) {
+				if f.one && len(held["real"]) != want || len(held["real"]) == 0 || !slices.Equal(held["link"], held["real"]) {
 					t.Errorf("read order %v: link = %v, real = %v, want the same %d", order, held["link"], held["real"], want)
 				}
-				if chain.bound && (len(held["a"]) != 1 || !slices.Equal(held["a"], held["other"])) {
+				if chain.bound && (f.one && len(held["a"]) != 1 || len(held["a"]) == 0 || !slices.Equal(held["a"], held["other"])) {
 					t.Errorf("read order %v: a = %v, want the connector it is bound to, %v", order, held["a"], held["other"])
 				}
 				sharing := ""

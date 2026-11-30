@@ -1504,6 +1504,9 @@ func (inst *Instance) materializeComposite(ctx *Context, fv *FeatureValue, name 
 		if err := ctx.startClassifierBehaviors(childInst, mark); err != nil {
 			return nil, err
 		}
+		if err := inst.holdSubsettersBeside(ctx, fv, name); err != nil {
+			return nil, err
+		}
 	} else if err := inst.materializeCompositeCollection(ctx, fv, name, composite); err != nil {
 		return nil, err
 	}
@@ -1655,7 +1658,7 @@ func (inst *Instance) holdContributions(ctx *Context, fv *FeatureValue, name str
 // holdSubsetterObjects makes a single-valued fv hold what its leading subsetter holds rather than an
 // object of its own, as a collection holds its subsetters' as members (KerML 1.1 §7.3.4.4); false where that holds none.
 func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name string) (bool, error) {
-	if !fv.Feature.Scalar() {
+	if !fv.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
 		return false, nil
 	}
 	var contributed []Value
@@ -1683,8 +1686,98 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	if len(contributed) == 0 {
 		return false, nil
 	}
+	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, contributed); err != nil {
+		return false, err
+	}
 	_, err := inst.holdContributed(ctx, fv, name, contributed)
 	return err == nil, err
+}
+
+// holdsOneValue reports a feature of inst held to one value: it, a connection bound to it or a feature it subsets
+// states, inherits or implicitly declares at most one (SysML v2 §7.6.3), or it subsets itself in a ring.
+func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
+	seen := map[string]bool{}
+	var above func(name string, top bool) bool
+	above = func(name string, top bool) bool {
+		for _, bound := range ctx.boundConnectorsOf(inst, name) {
+			if seen[bound] {
+				// A ring holds one value throughout, as each feature of it holds the next one's.
+				if !top {
+					return true
+				}
+				continue
+			}
+			seen[bound] = true
+			fv := inst.FeatureValues[bound]
+			if fv == nil || fv.Feature == nil || fv.Feature.Symbol == nil {
+				continue
+			}
+			if fv.Feature.Scalar() && !fv.Feature.MultiplicityDefaulted {
+				return true
+			}
+			for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+				if above(sub, false) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return above(name, true)
+}
+
+// holdSubsettersBeside makes a feature under the default 0..* hold, beside the value it made, what the
+// features subsetting it hold: it is held to no count, so they add to it (KerML 1.0 §7.3.4.4).
+func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name string) error {
+	if !fv.Feature.MultiplicityDefaulted || ctx.holdsOneValue(inst, name) {
+		return nil
+	}
+	held, seen := appendUniqueInstances(nil, []Value{fv.Value}, nil)
+	// A subsetter stating or making a value is read itself: an optional one above it may not hold it yet.
+	for _, holder := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
+		sub, err := inst.GetFeatureValue(ctx, holder.Name)
+		if err != nil {
+			return fmt.Errorf("subsetting feature %s of %s: %w", holder.Name, name, err)
+		}
+		values, err := ctx.HeldElements(sub.HeldValue())
+		if err != nil {
+			return err
+		}
+		held, seen = appendUniqueInstances(held, values, seen)
+	}
+	contributed, err := ctx.subsettingContributions(inst, name)
+	if err != nil {
+		return err
+	}
+	if held, _ = appendUniqueInstances(held, contributed, seen); len(held) > 1 {
+		fv.Values = sequenceOf(held)
+	}
+	return nil
+}
+
+// disjointTypes reports types sharing no instance: declared so, or a performance and an object, or
+// a data value and an occurrence, which the library declares disjoint (Performances.kerml, Occurrences.kerml).
+func (ctx *Context) disjointTypes(a, b *symbols.Symbol) bool {
+	sem := ctx.model.semantics
+	return sem.Disjoint(a, b) || sem.IsBehaviorType(a) != sem.IsBehaviorType(b) || sem.IsDataType(a) != sem.IsDataType(b)
+}
+
+// refuseUnrelatedTypes reports a shared value feat's type neither classifies nor is disjoint from: it is an
+// instance of both types (KerML 1.0 §7.3.2.5), which the runtime does not build. Disjoint types are a type mismatch.
+func (ctx *Context) refuseUnrelatedTypes(inst *Instance, feat *EffectiveFeature, name string, held []Value) error {
+	for _, value := range held {
+		id, ok := value.Object()
+		if !ok || feat.Type == nil {
+			continue
+		}
+		obj := ctx.instances[id]
+		if obj == nil || obj.Type == nil || ctx.canClassify(obj, feat.Type) || ctx.disjointTypes(obj.Type, feat.Type) {
+			continue
+		}
+		return fmt.Errorf("feature value %s.%s: %w: one value must be an instance of both %s and %s",
+			inst.Type.Name, name, errValueOfUnrelatedTypes, SymbolText(obj.Type), SymbolText(feat.Type))
+	}
+	return nil
 }
 
 // reachedBelow reports whether a subsetter declared elsewhere reaches the named feature of inst,
@@ -1767,7 +1860,7 @@ func (ctx *Context) requiresOwnObject(feat *EffectiveFeature) bool {
 	if !lower.Known || lower.Infinite || lower.Value == 0 || ctx.valueBinds(feat) || ctx.holdsOnlyContributions(feat) {
 		return false
 	}
-	return ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) || ctx.CompositeTypeOf(feat) != nil && !ctx.holdsData(feat)
+	return ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) || ctx.CompositeTypeOf(feat) != nil
 }
 
 // ledFeature is the single-valued feature above fv, through optional ones and bindings, whose value
@@ -1821,7 +1914,7 @@ func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[stri
 // singleValuedAmong is the first of the named features of inst holding at most one value, nil where none does.
 func (ctx *Context) singleValuedAmong(inst *Instance, names []string) *FeatureValue {
 	for _, name := range names {
-		if fv := inst.FeatureValues[name]; fv != nil && fv.Feature != nil && fv.Feature.Scalar() {
+		if fv := inst.FeatureValues[name]; fv != nil && fv.Feature != nil && fv.Feature.Scalar() && ctx.holdsOneValue(inst, name) {
 			return fv
 		}
 	}
@@ -1847,6 +1940,9 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 	}
 	held, err := ctx.HeldElements(led.HeldValue())
 	if err != nil || len(held) == 0 {
+		return false, err
+	}
+	if err := ctx.refuseUnrelatedTypes(inst, fv.Feature, name, held); err != nil {
 		return false, err
 	}
 	_, err = inst.holdContributed(ctx, fv, name, held)

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,14 +9,15 @@ import (
 )
 
 // TestRuntimeRobustnessRequiredSubsetter reads features holding one value with required features
-// subsetting them, as parts and as connections, in every read order.
+// subsetting them, as each kind of usage stating one value and stating none, in every read order.
 func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
-	// Rule: a feature holding a single value shares it with the required features subsetting it, at any
-	// depth and through optional ones, so no feature holds a value outside one it subsets.
+	// Rule: a feature holds what the features subsetting it hold, in every read order: one held to a single value (stated,
+	// inherited from what it subsets, or implicit for a part, item or port) shares it with them, any other adds theirs to its own.
 	shapes := []struct {
 		name     string
 		features []string
 		values   int
+		ring     bool
 	}{
 		{name: "required", features: []string{"w", "v :> w"}, values: 1},
 		{name: "required_required", features: []string{"w", "v :> w", "u :> v"}, values: 1},
@@ -26,81 +28,121 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		{name: "diamond", features: []string{"w", "a :> w", "b :> w", "v :> a, b"}, values: 1},
 		{name: "under_many", features: []string{"pool [*]", "w :> pool", "v :> w"}, values: 1},
 		{name: "two_under_many", features: []string{"pool [*]", "w :> pool", "v :> pool"}, values: 2},
-		{name: "ring", features: []string{"w :> v", "v :> w"}, values: 1},
-		{name: "ring_of_three", features: []string{"w :> u", "v :> w", "u :> v"}, values: 1},
+		{name: "ring", features: []string{"w :> v", "v :> w"}, values: 1, ring: true},
+		{name: "ring_of_three", features: []string{"w :> u", "v :> w", "u :> v"}, values: 1, ring: true},
 		{name: "beside_an_unrelated_one", features: []string{"w", "v :> w", "other"}, values: 2},
 	}
-	kinds := []struct{ name, keyword, typed, ends string }{
-		{name: "parts", keyword: "part", typed: " : Node", ends: ";"},
-		{name: "parts_with_bodies", keyword: "part", typed: " : Node", ends: " { attribute n : ScalarValues::Integer = 1; }"},
+	// implicit marks the kinds whose usages stating no multiplicity are [1..1] (SysML v2 §7.6.3); the others are 0..*.
+	kinds := []struct {
+		name, keyword, typed, ends string
+		implicit                   bool
+	}{
+		{name: "parts", keyword: "part", typed: " : Node", ends: ";", implicit: true},
+		{name: "parts_with_bodies", keyword: "part", typed: " : Node", ends: " { attribute n : ScalarValues::Integer = 1; }", implicit: true},
+		{name: "items", keyword: "item", typed: " : Ping", ends: ";", implicit: true},
+		{name: "ports", keyword: "port", typed: " : Wire", ends: ";", implicit: true},
+		{name: "attributes", keyword: "attribute", typed: " : Tag", ends: ";", implicit: true},
 		{name: "connections", keyword: "interface", ends: " connect operator.outp to system.inp;"},
+		{name: "actions", keyword: "action", typed: " : Act", ends: ";"},
+		{name: "states", keyword: "state", typed: " : Mode", ends: ";"},
+		{name: "occurrences", keyword: "occurrence", typed: " : Event", ends: ";"},
 	}
-	for _, kind := range kinds {
-		for _, shape := range shapes {
-			t.Run(kind.name+"/"+shape.name, func(t *testing.T) {
-				var body strings.Builder
-				body.WriteString(`
+	type form struct {
+		kind, shape int
+		one         bool
+	}
+	var forms []form
+	for k := range kinds {
+		for s := range shapes {
+			forms = append(forms, form{k, s, false}, form{k, s, true})
+		}
+	}
+	for _, f := range forms {
+		kind, shape, stated := kinds[f.kind], shapes[f.shape], "bare"
+		if f.one {
+			stated = "one"
+		}
+		t.Run(kind.name+"/"+stated+"/"+shape.name, func(t *testing.T) {
+			var body strings.Builder
+			body.WriteString(`
 	package test {
 		item def Ping;
 		port def Wire { in item request : Ping; }
 		part def Node;
+		action def Act;
+		state def Mode;
+		occurrence def Event;
+		attribute def Tag;
 		part def Box {
 			part system { port inp : Wire; }
 			part operator { port outp : ~Wire; }
 `)
-				var names []string
-				subsetted := map[string][]string{}
-				for _, feature := range shape.features {
-					declared, above, subsets := strings.Cut(feature, " :> ")
-					name, many, _ := strings.Cut(declared, " ")
-					names = append(names, name)
-					fmt.Fprintf(&body, "\t\t\t%s %s%s", kind.keyword, name, kind.typed)
-					if many != "" {
-						body.WriteString(" " + many)
+			var names []string
+			subsetted := map[string][]string{}
+			// own counts the values a shape stating no single value makes: one for each feature stating no multiplicity.
+			want, own := shape.values, 0
+			for i, feature := range shape.features {
+				declared, above, subsets := strings.Cut(feature, " :> ")
+				name, many, _ := strings.Cut(declared, " ")
+				if many == "" {
+					own++
+					if f.one {
+						many = "[1]"
 					}
-					if subsets {
-						body.WriteString(" :> " + above)
-						subsetted[name] = strings.Split(above, ", ")
-					}
-					body.WriteString(kind.ends + "\n")
+				} else if i == 0 && !f.one {
+					want = 0
 				}
-				src := body.String() + "\t\t}\n\t}"
-				for _, order := range readOrders(names) {
-					ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				names = append(names, name)
+				fmt.Fprintf(&body, "\t\t\t%s %s%s", kind.keyword, name, kind.typed)
+				if many != "" {
+					body.WriteString(" " + many)
+				}
+				if subsets {
+					body.WriteString(" :> " + above)
+					subsetted[name] = strings.Split(above, ", ")
+				}
+				body.WriteString(kind.ends + "\n")
+			}
+			if !f.one && !shape.ring && (!kind.implicit || want == 0) {
+				want = own
+			}
+			src := body.String() + "\t\t}\n\t}"
+			for _, order := range readOrders(names) {
+				ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				held := map[string][]string{}
+				var all []string
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
 					if err != nil {
-						t.Fatalf("instantiate: %v", err)
+						t.Fatalf("read order %v: %s: %v", order, name, err)
 					}
-					held := map[string][]string{}
-					var all []string
-					for _, name := range order {
-						fv, err := inst.GetFeatureValue(ctx, name)
-						if err != nil {
-							t.Fatalf("read order %v: %s: %v", order, name, err)
-						}
-						for _, elem := range elementsOf(fv.HeldValue()) {
-							held[name] = append(held[name], FormatValue(elem))
-						}
-						slices.Sort(held[name])
-						all = append(all, held[name]...)
+					for _, elem := range elementsOf(fv.HeldValue()) {
+						held[name] = append(held[name], FormatValue(elem))
 					}
-					slices.Sort(all)
-					if made := len(slices.Compact(all)); made != shape.values {
-						t.Errorf("read order %v: %d values in %v, want %d", order, made, held, shape.values)
+					slices.Sort(held[name])
+					all = append(all, held[name]...)
+				}
+				slices.Sort(all)
+				if made := len(slices.Compact(all)); made != want {
+					t.Errorf("read order %v: %d values in %v, want %d", order, made, held, want)
+				}
+				for name, above := range subsetted {
+					if len(held[name]) == 0 {
+						t.Errorf("read order %v: %s holds nothing", order, name)
 					}
-					for name, above := range subsetted {
-						if len(held[name]) != 1 {
-							t.Errorf("read order %v: %s = %v, want one value", order, name, held[name])
-							continue
-						}
-						for _, pool := range above {
-							if !slices.Contains(held[pool], held[name][0]) {
+					for _, pool := range above {
+						for _, value := range held[name] {
+							if !slices.Contains(held[pool], value) {
 								t.Errorf("read order %v: %s = %v outside %s = %v", order, name, held[name], pool, held[pool])
 							}
 						}
 					}
 				}
-			})
-		}
+			}
+		})
 	}
 	// An optional feature valued by an optional subsetter holds what the required one below that holds.
 	t.Run("optional_valued_by_an_optional_subsetter_over_a_required_one", func(t *testing.T) {
@@ -131,4 +173,48 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			}
 		}
 	})
+	// Features sharing one value type it by each of their types: disjoint types are an error of the model,
+	// unrelated ones a value of both, which the runtime refuses rather than hold three objects.
+	for _, shared := range []struct {
+		name, decls, body, read string
+		want                    error
+		wantText                string
+	}{
+		{name: "unrelated_types", decls: "part def A :> Node; part def B :> Node;", body: "part w : Node; part a : A :> w; part b : B :> w;",
+			read: "b", want: errValueOfUnrelatedTypes, wantText: "one value must be an instance of both A and B"},
+		{name: "declared_disjoint_types", decls: "part def A :> Node; part def D :> Node disjoint from A;",
+			body: "part w : Node; part a : A :> w; part d : D :> w;", read: "d", want: ErrTypeMismatch},
+		{name: "performance_and_object", decls: "part def A :> Node; action def Act;", body: "part w : Node; part a : A :> w; action p : Act [1] :> w;",
+			read: "p", want: ErrTypeMismatch},
+		{name: "lower_bound_above_the_subsetted_upper", decls: "part def A :> Node;", body: "part w : Node [1]; part a : A [2] :> w;",
+			read: "w", want: ErrMultiplicityViolation},
+	} {
+		t.Run(shared.name, func(t *testing.T) {
+			src := "package test { part def Node; " + shared.decls + " part def Box { " + shared.body + " } }"
+			names := strings.Fields(strings.NewReplacer("part ", " ", "action ", " ").Replace(shared.body))
+			var feats []string
+			for i, word := range names {
+				if i == 0 || strings.HasSuffix(names[i-1], ";") {
+					feats = append(feats, word)
+				}
+			}
+			for _, order := range readOrders(feats) {
+				ctx, inst, err := instantiateInSource(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				for range 2 {
+					for _, name := range order {
+						_, err := inst.GetFeatureValue(ctx, name)
+						if name != shared.read {
+							continue
+						}
+						if !errors.Is(err, shared.want) || err != nil && !strings.Contains(err.Error(), shared.wantText) {
+							t.Errorf("read order %v: %s: %v, want %v %s", order, name, err, shared.want, shared.wantText)
+						}
+					}
+				}
+			}
+		})
+	}
 }

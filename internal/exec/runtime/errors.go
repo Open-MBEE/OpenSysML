@@ -51,6 +51,9 @@ var (
 
 	// ErrTypeMismatch is returned when an operation receives a value of unexpected type.
 	ErrTypeMismatch = errors.New("type mismatch")
+	// errValueOfUnrelatedTypes is returned when features sharing one value are typed by unrelated types
+	// that are not disjoint: the value is an instance of each, which the runtime does not build.
+	errValueOfUnrelatedTypes = errors.New("not supported")
 
 	// ErrDivisionByZero is returned when a division or remainder has a zero
 	// divisor. It is the answer to the expression, not a missing declaration.
