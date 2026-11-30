@@ -74,3 +74,64 @@ func TestGetSymbolTellsAQuotedNameFromAPath(t *testing.T) {
 		})
 	}
 }
+
+// Whatever GetSymbol and GetElementProperties report an element as reads that element
+// back, in a package whose own name needs quoting or not; and a quoted name holding
+// `::` and the path of its spelling stay two elements under every spelling.
+func TestReportedNamesOfAQuotedNameReadBack(t *testing.T) {
+	for _, pkg := range []string{"My Pkg", "MyPkg"} {
+		t.Run(pkg, func(t *testing.T) {
+			srv := mustNewService(t, 10)
+			hash := mustVerifyModel(t, srv, `
+				package '`+pkg+`' {
+					part def 'a::b' { attribute whole = 1; }
+					package a { part def b { attribute nested = 1; } }
+				}
+				package Use {
+					part p : '`+pkg+`'::'a::b';
+					part q : '`+pkg+`'::a::b;
+					attribute pw = p.whole;
+					attribute qn = q.nested;
+				}
+			`, "quoted-name-read-back")
+			get := func(id string, resolve bool) *pb.SymbolInfo {
+				resp, err := srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: hash, SymbolId: id, ResolveName: resolve})
+				if err != nil {
+					t.Fatalf("GetSymbol(%s): %v", id, err)
+				}
+				return resp.GetSymbol()
+			}
+			for _, tc := range []struct{ id, name, qualified string }{
+				{"'" + pkg + "'::'a::b'", "a::b", "::'a::b'"},
+				{pkg + "::'a::b'", "a::b", "::'a::b'"},
+				{"'" + pkg + "'::a::b", "b", "::a::b"},
+				{pkg + "::a::b", "b", "::a::b"},
+			} {
+				for _, resolve := range []bool{false, true} {
+					sym := get(tc.id, resolve)
+					if sym == nil || sym.Name != tc.name {
+						t.Errorf("resolve=%v: %s reads %v, want the element named %s", resolve, tc.id, sym, tc.name)
+						continue
+					}
+					if back := get(sym.Id, resolve); back == nil || back.Id != sym.Id || back.Name != tc.name {
+						t.Errorf("resolve=%v: %s is reported as %s, which reads %v", resolve, tc.id, sym.Id, back)
+					}
+				}
+				props, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
+					ModelHash: hash, ElementId: tc.id, Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME,
+				})
+				if err != nil {
+					t.Errorf("GetElementProperties(%s): %v", tc.id, err)
+					continue
+				}
+				qualified := props.GetElement().GetQualifiedName()
+				if !strings.HasSuffix(qualified, tc.qualified) {
+					t.Errorf("%s has the qualified name %s, want one ending in %s", tc.id, qualified, tc.qualified)
+				}
+				if back := get(qualified, true); back == nil || back.Name != tc.name {
+					t.Errorf("%s has the qualified name %s, which reads %v", tc.id, qualified, back)
+				}
+			}
+		})
+	}
+}

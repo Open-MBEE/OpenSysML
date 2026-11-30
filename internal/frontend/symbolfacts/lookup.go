@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -21,7 +22,7 @@ func LookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
 	if syms := spelledBy(idx.LookupQualified(id), segments); len(syms) > 0 {
 		return modelFirst(idx, syms)
 	}
-	if plain, ok := UnquotedName(id); ok && plain != id {
+	if plain := strings.Join(segments, "::"); plain != id {
 		return modelFirst(idx, spelledBy(idx.LookupQualified(plain), segments))
 	}
 	return nil
@@ -189,10 +190,15 @@ func notationSegments(id string) ([]string, bool) {
 }
 
 // NameSegments is the segments of a qualified name in either spelling: the
-// notation's, or the unquoted one the index records.
+// notation's, or the one the index records, where a name is quoted only to stay
+// one segment (naming.DeclaredNames: My Pkg::'a::b').
 func NameSegments(id string) []string {
 	if segments, ok := notationSegments(id); ok {
 		return segments
 	}
-	return strings.Split(id, "::")
+	segments := naming.Segments(id)
+	for i, segment := range segments {
+		segments[i] = naming.Unquote(segment)
+	}
+	return segments
 }
