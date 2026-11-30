@@ -2,6 +2,8 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,6 +18,7 @@ func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("bound_optional_connection_keeps_its_subsetter", testBoundOptionalConnectionKeepsItsSubsetter)
 	t.Run("bound_optional_connection_with_an_empty_subsetter_holds_the_required_one", testBoundOptionalConnectionWithAnEmptySubsetter)
 	t.Run("bound_optional_connection_keeps_an_indirect_subsetter", testBoundOptionalConnectionKeepsAnIndirectSubsetter)
+	t.Run("bound_optional_connection_subsetter_chains", testBoundOptionalConnectionSubsetterChains)
 }
 
 const optionalConnectionHead = `
@@ -205,4 +208,131 @@ func testBoundOptionalConnectionKeepsAnIndirectSubsetter(t *testing.T) {
 			}
 		}
 	}
+}
+
+// testBoundOptionalConnectionSubsetterChains states the rule of the binding: an optional
+// connection bound to a required one holds the required one's connectors, unless a chain of
+// subsetters below it reaches one that must hold a connector (a lower bound of at least 1),
+// that states its value, or that is declared elsewhere, which leaves the binding as it was. Each model is `link` bound
+// to `real` over the subsetters listed, read in every order: the two always hold the same
+// one connector, a chain of optional subsetters holds none, and with `link` read before
+// `real` every direct subsetter's connector is one `link` holds, save a bound subsetter's.
+func testBoundOptionalConnectionSubsetterChains(t *testing.T) {
+	const ends = " connect operator.outp to system.inp;"
+	chains := []struct {
+		name, link string
+		subsetters []string
+		in         string
+		allEmpty   bool
+		bound      bool
+		box, tail  string
+	}{
+		{name: "required", subsetters: []string{"w :> link"}},
+		{name: "required_many", subsetters: []string{"w [1..*] :> link"}},
+		{name: "optional", subsetters: []string{"a [0..1] :> link"}, allEmpty: true},
+		{name: "optional_many", subsetters: []string{"a [0..*] :> link"}, allEmpty: true},
+		{name: "optional_required", subsetters: []string{"a [0..1] :> link", "w :> a"}},
+		{name: "optional_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a"}, allEmpty: true},
+		{name: "required_optional", subsetters: []string{"w :> link", "a [0..1] :> w"}},
+		{name: "required_required", subsetters: []string{"w :> link", "v :> w"}},
+		{name: "optional_optional_required", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a", "w :> b"}},
+		{name: "optional_optional_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> a", "c [0..1] :> b"}, allEmpty: true},
+		{name: "two_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> link"}, allEmpty: true},
+		{name: "two_optional_one_over_required", subsetters: []string{"a [0..1] :> link", "b [0..1] :> link", "w :> b"}},
+		{name: "diamond_required", subsetters: []string{"a [0..1] :> link", "b [0..1] :> link", "w :> a, b"}},
+		{name: "diamond_optional", subsetters: []string{"a [0..1] :> link", "b [0..1] :> link", "c [0..1] :> a, b"}, allEmpty: true},
+		{name: "single_optional_link", link: "[0..1]", subsetters: []string{"a [0..1] :> link", "w :> a"}},
+		{
+			name: "optional_bound", subsetters: []string{"a [0..1] :> link"}, bound: true,
+			in: "interface other" + ends + " bind a = other;",
+		},
+		{name: "declared_elsewhere", in: "part sub { interface far :> link" + ends + " }"},
+		{name: "declared_elsewhere_below_optional", subsetters: []string{"a [0..1] :> link"}, in: "part sub { interface far :> a" + ends + " }"},
+		{
+			name: "redefined_as_required", subsetters: []string{"a [0..1] :> link"}, box: "test::Wired",
+			tail: "part def Wired :> Box { interface :>> a [1]" + ends + " }",
+		},
+		{
+			name: "required_in_a_specialization", subsetters: []string{"a [0..1] :> link"}, box: "test::Wired",
+			tail: "part def Wired :> Box { interface w :> a" + ends + " }",
+		},
+	}
+	for _, chain := range chains {
+		t.Run(chain.name, func(t *testing.T) {
+			link, box := chain.link, chain.box
+			if link == "" {
+				link = "[0..*]"
+			}
+			if box == "" {
+				box = "test::Box"
+			}
+			var body strings.Builder
+			fmt.Fprintf(&body, `
+	package test {
+		item def Ping;
+		port def Wire { in item request : Ping; }
+		part def Box {
+			part system { port inp : Wire; }
+			part operator { port outp : ~Wire; }
+			interface link %s%s
+			interface real%s
+			bind link = real;
+			%s
+`, link, ends, ends, chain.in)
+			names := []string{"link", "real"}
+			direct := map[string]bool{}
+			for _, sub := range chain.subsetters {
+				fmt.Fprintf(&body, "\t\t\tinterface %s%s\n", sub, ends)
+				name := strings.Fields(sub)[0]
+				names = append(names, name)
+				direct[name] = strings.HasSuffix(sub, ":> link")
+			}
+			src := body.String() + "\t\t}\n\t\t" + chain.tail + "\n\t}"
+			for _, order := range readOrders(names) {
+				ctx, inst, err := instantiateInSource(t, src, box)
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				held := map[string][]string{}
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("read order %v: %s: %v", order, name, err)
+					}
+					for _, elem := range elementsOf(fv.HeldValue()) {
+						held[name] = append(held[name], FormatValue(elem))
+					}
+				}
+				if len(held["real"]) != 1 || !slices.Equal(held["link"], held["real"]) {
+					t.Errorf("read order %v: link = %v, real = %v, want the same one connector", order, held["link"], held["real"])
+				}
+				if chain.bound && len(held["a"]) != 1 {
+					t.Errorf("read order %v: a = %v, want the connector it is bound to", order, held["a"])
+				}
+				for name, isDirect := range direct {
+					switch {
+					case chain.allEmpty && len(held[name]) != 0:
+						t.Errorf("read order %v: %s = %v, want none", order, name, held[name])
+					case isDirect && !chain.bound && slices.Index(order, "link") < slices.Index(order, "real") &&
+						!slices.Equal(held[name], held["link"]) && len(held[name]) != 0:
+						t.Errorf("read order %v: %s = %v outside link = %v", order, name, held[name], held["link"])
+					}
+				}
+			}
+		})
+	}
+}
+
+// readOrders returns every order of names.
+func readOrders(names []string) [][]string {
+	if len(names) <= 1 {
+		return [][]string{slices.Clone(names)}
+	}
+	var orders [][]string
+	for i, first := range names {
+		for _, rest := range readOrders(slices.Delete(slices.Clone(names), i, i+1)) {
+			orders = append(orders, append([]string{first}, rest...))
+		}
+	}
+	return orders
 }
