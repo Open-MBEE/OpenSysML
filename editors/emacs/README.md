@@ -221,7 +221,7 @@ renderings the REPL's `%view` prints and the VS Code diagram panel shows:
 | `RET` | Visit the element's declaration |
 | `n` / `p` | Next / previous element |
 | `v` | Pick another view |
-| `t` | Toggle the server's plain-text rendering |
+| `t` | Toggle the server's text rendering, its element tree highlighted as SysML |
 | `i` | Draw it as a picture with `mmdc` |
 | `g` | Render again |
 | `q` | Quit the window |
