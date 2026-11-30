@@ -1071,52 +1071,61 @@ func TestW8CFeatureReferenceClassificationOperand(t *testing.T) {
 	}
 }
 
-// A standalone `featuring` declaration states the same TypeFeaturing as an inline
-// `featured by` clause, so a reference from a type outside it is as inaccessible.
-func TestW8CFeatureReferenceStandaloneFeaturing(t *testing.T) {
-	inaccessible := map[string]string{
-		"inline featured by":     `feature g featured by T;`,
-		"standalone":             `feature g; featuring g by T;`,
-		"identified standalone":  `feature g; featuring tf of g by T;`,
-		"declared after its use": `featuring Q::g by T; package Q { feature g; }`,
-		"member feature of another type": `classifier A { member feature g; }
-	featuring A::g by T;`,
+// A standalone `featuring` declaration gives the feature its featuring type
+// (KerML 8.3.3.3.4 deriveFeatureFeaturingType), which the normative subsetting and
+// redefinition rules (8.3.3.3.10) judge. The accessibility of a reference and of a
+// connector end is the pilot's rule, and the pilot reads only the inline clause.
+func TestW8CStandaloneFeaturing(t *testing.T) {
+	forms := map[string]string{
+		"standalone":                  `feature g; feature h; featuring g by T; featuring h by T;`,
+		"identified standalone":       `feature g; feature h; featuring tf of g by T; featuring th of h by T;`,
+		"declared before its feature": `featuring g by T; featuring h by T; feature g; feature h;`,
 	}
-	for name, decl := range inaccessible {
-		t.Run(name, func(t *testing.T) {
-			ref := "g"
-			if strings.Contains(decl, "Q::g") {
-				ref = "Q::g"
-			} else if strings.Contains(decl, "A::g") {
-				ref = "A::g"
-			}
-			src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B { feature v = " + ref + "; }\n}"
-			diagnostics := w8cLibraryDiagnostics(t, "<t>.kerml", src)
-			var errors []diag.Diagnostic
-			for _, d := range diagnostics {
-				if d.Severity == diag.SeverityError {
-					errors = append(errors, d)
+	positions := []struct {
+		name, use, code string
+	}{
+		{"subsetting", `feature v subsets g;`, "subsetting-featuring-types"},
+		{"redefinition", `feature v redefines g;`, "redefinition-no-inherited"},
+		{"reference", `feature v = g;`, ""},
+		{"connector end", `connector c from g to h;`, ""},
+	}
+	for form, decl := range forms {
+		for _, pos := range positions {
+			t.Run(form+"/"+pos.name, func(t *testing.T) {
+				src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B { " + pos.use + " }\n}"
+				var errs []diag.Diagnostic
+				for _, d := range w8cLibraryDiagnostics(t, "<t>.kerml", src) {
+					if d.Severity == diag.SeverityError {
+						errs = append(errs, d)
+					}
 				}
-			}
-			if len(errors) != 1 || errors[0].Code != "feature-reference-featuring-types" {
-				t.Fatalf("errors = %v, want one feature-reference-featuring-types", errors)
-			}
-			if got := src[errors[0].Span.Offset:errors[0].Span.End()]; got != ref {
-				t.Errorf("reported at %q, want %q", got, ref)
-			}
-		})
+				if pos.code == "" {
+					if len(errs) != 0 {
+						t.Errorf("want no errors, got %v", errs)
+					}
+					return
+				}
+				if len(errs) != 1 || errs[0].Code != pos.code {
+					t.Fatalf("errors = %v, want one %s", errs, pos.code)
+				}
+				if got := src[errs[0].Span.Offset:errs[0].Span.End()]; got != "g" {
+					t.Errorf("reported at %q, want %q", got, "g")
+				}
+			})
+			t.Run(form+"/"+pos.name+" from the featuring type", func(t *testing.T) {
+				src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B specializes T { " + pos.use + " }\n}"
+				if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) != 0 {
+					t.Errorf("want no errors, got %v", errs)
+				}
+			})
+		}
 	}
-	accessible := map[string]string{
-		"from the featuring type":     `feature g; featuring g by T; classifier B specializes T { feature v = g; }`,
-		"identified, featuring type":  `feature g; featuring tf of g by T; classifier B specializes T { feature v = g; }`,
-		"one of two featuring types":  `classifier U; feature g featured by U; featuring g by T; classifier B specializes T, U { feature v = g; }`,
-		"unresolved featuring is not": `feature g; classifier B { feature v = g; }`,
-	}
-	for name, body := range accessible {
-		t.Run(name, func(t *testing.T) {
-			src := "package P {\n\tclassifier T;\n\t" + body + "\n}"
-			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) != 0 {
-				t.Errorf("want no errors, got %v", errs)
+	// The inline clause is what every position reads.
+	for _, pos := range positions {
+		t.Run("inline/"+pos.name, func(t *testing.T) {
+			src := "package P {\n\tclassifier T;\n\tfeature g featured by T; feature h featured by T;\n\tclassifier B { " + pos.use + " }\n}"
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) == 0 {
+				t.Errorf("want the inaccessible feature reported, got none")
 			}
 		})
 	}
