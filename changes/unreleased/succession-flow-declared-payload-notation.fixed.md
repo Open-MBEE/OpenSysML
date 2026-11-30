@@ -1,0 +1,1 @@
+- `sysml -convert sysml` writes back a succession flow that declares its payload (`succession flow f of p : Fuel from a.o to b.i;`) from a graph without source text, as it does a flow; it was refused for stating no `sysx:endForm` (#2795).
