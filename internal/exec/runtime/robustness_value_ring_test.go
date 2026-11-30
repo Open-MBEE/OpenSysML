@@ -11,7 +11,7 @@ import (
 // first and however the object is reached, and features valued in a line still read.
 func TestRuntimeRobustnessValueRing(t *testing.T) {
 	t.Run("ring_of_two_is_cyclic_in_either_read_order", testValueRingOfTwo)
-	t.Run("ring_of_three_is_cyclic_from_every_feature", testValueRingOfThree)
+	t.Run("ring_of_three_is_cyclic_in_every_read_order", testValueRingOfThree)
 	t.Run("ring_read_from_an_instantiated_definition_is_cyclic", testValueRingOnInstantiatedDefinition)
 	t.Run("features_valued_in_a_line_are_not_cyclic", testValueLineReads)
 }
@@ -67,9 +67,11 @@ func testValueRingOfTwo(t *testing.T) {
 }
 
 func testValueRingOfThree(t *testing.T) {
-	readValueRing(t, "three", "a", "b", "c")
-	readValueRing(t, "three", "c", "b", "a")
-	readValueRing(t, "three", "b", "a", "c")
+	for _, order := range [][]string{
+		{"a", "b", "c"}, {"a", "c", "b"}, {"b", "a", "c"}, {"b", "c", "a"}, {"c", "a", "b"}, {"c", "b", "a"},
+	} {
+		readValueRing(t, "three", order...)
+	}
 }
 
 func testValueRingOnInstantiatedDefinition(t *testing.T) {
