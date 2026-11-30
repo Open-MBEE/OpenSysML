@@ -78,6 +78,20 @@ func TestRefinementFromAnOperationStaysADependency(t *testing.T) {
 	wantClean(t, "operation refinement", r)
 }
 
+// An operation whose method a state runs keeps its action def, so a refinement from it is
+// still a connection between a usage of that def and one of the requirement.
+func TestRefinementFromAnOperationKeepingItsDefIsAConnection(t *testing.T) {
+	r := migrateDocument(t, doorOpenedByItsState+`
+    <packagedElement xmi:type="uml:Class" xmi:id="_req" name="Opening"/>
+    <packagedElement xmi:type="uml:Abstraction" xmi:id="_refine" client="_open" supplier="_req"/>`,
+		doorOpenedByItsStateApplications+`
+  <sysml:Requirement xmi:id="_s2" base_Class="_req" id="R1" text="It opens."/>
+  <sysml:Refine xmi:id="_s3" base_Abstraction="_refine"/>`)
+	wantLine(t, r.Notation, "action open : Door::Open;")
+	wantLine(t, r.Notation, "connection 'Open refines Opening' connect open to Opening;")
+	wantClean(t, "kept operation refinement", r)
+}
+
 // A transition out of a region of an orthogonal state into a nested state is declared in
 // the state's own body, so a diagram's route names it there and not in the region.
 func TestRouteOfARelocatedTransitionNamesTheScopeDeclaringIt(t *testing.T) {

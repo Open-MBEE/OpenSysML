@@ -901,8 +901,6 @@ func (m *migration) prepare() {
 	}
 	m.indexSnapshots(configs)
 	m.placeActors(links)
-	m.planAssociations(associations, links)
-	m.planConnections(joined)
 	for _, e := range reachers {
 		m.exposeReached(e)
 	}
@@ -924,6 +922,9 @@ func (m *migration) prepare() {
 			delete(m.contexts, b)
 		}
 	}
+	// After the usages are decided: no connection end is typed by a behavior written as one.
+	m.planAssociations(associations, links)
+	m.planConnections(joined)
 	for _, d := range m.allocations {
 		m.placeAllocation(d)
 	}
@@ -3213,10 +3214,10 @@ func inlinedBehavior(e *sysmlv1.Element) bool {
 	return isBehavior(e) && e.Parent != nil && (e.Parent.Type == "State" || e.Parent.Type == "Transition")
 }
 
-// nestedAction reports whether t is written as an action usage in its owner's body
-// rather than a definition: an operation, or a state's or transition's own behavior.
+// nestedAction reports whether t is written as an action usage in its owner's body rather
+// than a definition: a behavior or operation its block performs, or a state's own behavior.
 func (m *migration) nestedAction(t *sysmlv1.Element) bool {
-	return t.Type == "Operation" || inlinedBehavior(t)
+	return m.asUsage[t] || inlinedBehavior(t)
 }
 
 // inlineWritten reports whether e is an inlined behavior written as a named action of a
