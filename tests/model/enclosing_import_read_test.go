@@ -84,8 +84,8 @@ func TestViewExposingManyAliasedPackagesAnalysesPromptly(t *testing.T) {
 	}
 }
 
-// The imports of a namespace are read once for a name they do not hold; reading
-// them as its members and again as its imports took 2.7 times as long at 300.
+// The imports of a namespace are read once for a name they do not hold, not as
+// its members and again as its imports: the second read cost half as much again.
 func BenchmarkViewExposingAliasedPackages(b *testing.B) {
 	for _, n := range []int{100, 300} {
 		src := exposedAliasModel(n)
