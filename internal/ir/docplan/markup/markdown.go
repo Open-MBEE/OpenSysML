@@ -1,6 +1,7 @@
 package markup
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -31,7 +32,7 @@ var markdown = goldmark.New(goldmark.WithParserOptions(
 ))
 
 // Parse implements Parser.
-func (Markdown) Parse(body string) ([]Block, error) {
+func (Markdown) Parse(_ context.Context, body string) ([]Block, error) {
 	source := []byte(body)
 	root := markdown.Parser().Parse(text.NewReader(source))
 	m := &markdownMapper{body: body, source: source}

@@ -265,7 +265,7 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 151 | 1092 | 3391 | 1042 | 4 | 46 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 71 | 61 | 31 | 87 | 4 | 0 | 27 | 83 |
+| `examples` | 72 | 62 | 31 | 87 | 4 | 0 | 27 | 83 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
 | **Total** | **943** | **544** | **1267** | **3591** | **1119** | **8** | **140** | **2464** |
 

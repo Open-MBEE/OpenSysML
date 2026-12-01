@@ -48,25 +48,34 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	if cached, ok := r.aliasTargets[sym]; ok {
 		return cached.sym, cached.ok
 	}
-	if r.resolvingAlias[sym] || r.aliasMisses[sym] {
+	if _, missed := r.aliasMisses[sym]; missed || r.resolvingAlias[sym] {
 		return nil, false
 	}
 	r.resolvingAlias[sym] = true
 	defer delete(r.resolvingAlias, sym)
 
-	target, ok := r.resolveAliasTarget(sym)
-	// A miss while an import's target is read may only mean that import was
-	// suspended: it answers while the same imports are read, not for good.
-	if ok || len(r.resolvingImports) == 0 {
+	depth := r.Enter()
+	target, named := r.resolveAliasTarget(sym)
+	cut := r.frames[depth-1]
+	settled := r.Leave()
+	ok := target != nil
+	// A miss while an import's target is read, or cut short for a lookup under
+	// way, may only mean that one was suspended: it answers until that one ends.
+	switch {
+	case ok || (settled && len(r.resolvingImports) == 0):
 		journalNew(r, r.aliasTargets, sym, sym.Decl)
 		r.aliasTargets[sym] = resolution{sym: target, ok: ok}
-	} else {
-		r.aliasMisses[sym] = true
+	case settled:
+		r.missAlias(sym, aliasMiss{named: named})
+	default:
+		r.missAlias(sym, aliasMiss{until: cut, named: named})
 	}
 	return target, ok
 }
 
-func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, bool) {
+// resolveAliasTarget walks the aliases from sym to the element they name, nil
+// when there is none; named reports that sym's own target reference resolved.
+func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (target *symbols.Symbol, named bool) {
 	seen := map[*symbols.Symbol]bool{}
 	cur := sym
 	for cur != nil {
@@ -74,13 +83,25 @@ func (r *Resolver) resolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 			return cur, true
 		}
 		if seen[cur] {
-			return nil, false
+			return nil, true
 		}
 		seen[cur] = true
 
 		next, ok := r.AliasTarget(cur)
 		if !ok {
-			return nil, false
+			return nil, cur != sym
+		}
+		// An alias already followed answers for the rest, a miss as long as it waits.
+		if next != nil && next.Kind == symbols.SymbolAlias {
+			if cached, known := r.aliasTargets[next]; known {
+				return cached.sym, true
+			}
+			if miss, missed := r.aliasMisses[next]; missed && (miss.until > 0 || len(r.resolvingImports) > 0) {
+				if miss.until > 0 {
+					r.CutShort(miss.until)
+				}
+				return nil, true
+			}
 		}
 		cur = next
 	}

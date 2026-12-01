@@ -903,13 +903,13 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 // An alias that missed under the imports read so far may resolve under these.
 func (r *Resolver) suspend(imp *ast.Import) {
 	r.resolvingImports[imp] = true
-	clear(r.aliasMisses)
+	r.forgetAliasMisses()
 }
 
 // resume ends the read of imp's target that suspend began.
 func (r *Resolver) resume(imp *ast.Import) {
 	delete(r.resolvingImports, imp)
-	clear(r.aliasMisses)
+	r.forgetAliasMisses()
 }
 
 // aliasPending reports whether sym is an alias standing for itself that is not
@@ -920,6 +920,33 @@ func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
 	}
 	_, known := r.aliasTargets[sym]
 	return !known
+}
+
+// aliasUnread reports whether sym is an alias whose own target reference has
+// no answer yet, so whether it names nothing (AliasNamesNothing) is not known.
+func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias || sym.Recorded() {
+		return false
+	}
+	al, ok := sym.Decl.(*ast.Alias)
+	if !ok || al.For == nil {
+		return false
+	}
+	_, done := r.memo[al.For]
+	return !done
+}
+
+// aliasMissed reports whether sym is an alias standing for itself that named
+// nothing when its target was last read.
+func (r *Resolver) aliasMissed(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	if _, missed := r.aliasMisses[sym]; missed {
+		return true
+	}
+	target, known := r.aliasTargets[sym]
+	return known && !target.ok
 }
 
 // importPrefixAvailable reports whether imp can surface name from scope: a
