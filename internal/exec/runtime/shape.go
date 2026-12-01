@@ -59,6 +59,13 @@ func (f *EffectiveFeature) statesValue() bool {
 	return !f.defaultIsFallback() || !none
 }
 
+// defaultsToOne reports a `default` of a feature of one value, other than `default null`: the feature's value
+// only where nothing subsetting it gives it one.
+func (f *EffectiveFeature) defaultsToOne() bool {
+	_, none := f.DefaultValue.(*ast.NullExpr)
+	return f.DefaultValue != nil && f.defaultIsFallback() && !none && f.Scalar()
+}
+
 // Binds reports whether DefaultValue was written with `=`: a binding the feature
 // holds at all times, neither a `default` fallback nor a `:=` initial value.
 func (f *EffectiveFeature) Binds() bool {

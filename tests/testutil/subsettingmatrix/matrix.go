@@ -18,6 +18,8 @@ type Case struct {
 	// Want maps each feature under test, by its path, to the elements it holds: a path names the object that
 	// node or single-valued feature holds, anything else is the element as written.
 	Want map[string][]string
+	// Apart pairs paths holding no element in common.
+	Apart [][2]string
 	// Write, when set, assigns the object of path From to path To, before any read and after each first read.
 	Write *Write
 }
@@ -91,6 +93,13 @@ func (c Case) Mismatch(held map[string][]string) string {
 		}
 		if !slices.Equal(held[path], want) {
 			diffs = append(diffs, fmt.Sprintf("%s holds %v, want %v", path, held[path], want))
+		}
+	}
+	for _, pair := range c.Apart {
+		for _, element := range held[pair[0]] {
+			if slices.Contains(held[pair[1]], element) {
+				diffs = append(diffs, fmt.Sprintf("%s and %s both hold %s, want them apart", pair[0], pair[1], element))
+			}
 		}
 	}
 	return strings.Join(diffs, "; ")

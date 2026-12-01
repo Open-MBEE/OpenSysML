@@ -929,7 +929,7 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 		sub, ok := inst.FeatureValues[name]
 		// A collection whose value is being derived reads fv: one holding objects without it is not sent back to it.
 		subKey := featureValueRef{instance: inst.ID, feature: name}
-		holds := ctx.populatedBelow(inst, fv.Feature.Name) || ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature))
+		holds := fewestOf(fv.Feature.Multiplicity) > 0 && ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature))
 		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] && holds ||
 			ctx.collectingSubsets[subKey] ||
 			ctx.readingSubsetted[featureValueRef{instance: inst.ID, feature: name}] ||
@@ -1202,12 +1202,13 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 				continue
 			}
 			// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
-			// an object of its own; a data, referential or optional fv, which makes none, is a cycle.
-			if ctx.derivingFeatureValues[subKey] && ctx.makesOwnObjects(fv.Feature, composite) {
+			// an object of its own; a data or referential fv, or an optional one below a collection, is a cycle.
+			shares := fewestOf(fv.Feature.Multiplicity) > 0 || subFV.Feature.Scalar()
+			if ctx.derivingFeatureValues[subKey] && shares && ctx.makesOwnObjects(fv.Feature, composite) {
 				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 			}
 			// One a required feature below populates holds that feature's objects, which the value then reads.
-			if ctx.derivingFeatureValues[subKey] && ctx.populatedBelow(inst, fv.Feature.Name) {
+			if ctx.derivingFeatureValues[subKey] && shares && ctx.populatedBelow(inst, fv.Feature.Name) {
 				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
@@ -1334,6 +1335,25 @@ func (ctx *Context) endHoldsNothing(holder *Instance, end lower.BindingEnd) bool
 	return !fv.Materialized
 }
 
+// defaultYields reports a `default` of one value that a feature of inst below it, stating a value or making an
+// object, populates in its place.
+func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
+	if !feat.defaultsToOne() {
+		return false
+	}
+	yields := false
+	for _, bound := range ctx.boundConnectorsOf(inst, feat.Name) {
+		_, err := ctx.eachSubsetterOf(inst, bound, false, func(_ *Instance, sub *EffectiveFeature) error {
+			yields = yields || sub.DefaultValue != nil || !ctx.holdsData(sub)
+			return nil
+		}, func([]Value) {})
+		if err != nil {
+			return false
+		}
+	}
+	return yields
+}
+
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.
 func (ctx *Context) populatedBelow(inst *Instance, name string) bool {
 	return len(ctx.holdingSubsetters(inst, name, map[string]bool{})) > 0
@@ -1346,9 +1366,11 @@ func (ctx *Context) holdsStated(holder *Instance, fv *FeatureValue, seen map[str
 		return false
 	}
 	seen[fv.Feature.Name] = true
-	// A `default` of many values leaves its subsetters their own, held beside it.
-	stated := fv.Feature.statesValue() && (!fv.Feature.defaultIsFallback() || fv.Feature.Scalar())
-	if (ctx.valueBinds(fv.Feature) && stated) || fv.Written || fv.BindingDerived {
+	if (ctx.valueBinds(fv.Feature) && !fv.Feature.defaultIsFallback()) || fv.Written || fv.BindingDerived {
+		return true
+	}
+	// A `default` of one value is held where no subsetter states a value or makes one in its place.
+	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultsToOne() && !ctx.defaultYields(holder, fv.Feature) {
 		return true
 	}
 	if fv.Feature.Symbol == nil || fv.Feature.DefaultValue != nil || fewestOf(fv.Feature.Multiplicity) == 0 {

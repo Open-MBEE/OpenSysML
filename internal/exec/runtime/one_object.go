@@ -56,7 +56,7 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 		// a collection holds more beside a `default`, and as many as the collection it names.
 		one := ctx.holdsOneValue(inst, of.Name)
 		stated := ctx.statedSibling(inst, of.Feature)
-		if stated != "" && !one && (of.Feature.defaultIsFallback() || !ctx.holdsOneValue(inst, stated)) {
+		if stated != "" && (of.Feature.defaultIsFallback() || !one && !ctx.holdsOneValue(inst, stated)) {
 			stated = ""
 		}
 		if stated != "" {
@@ -92,15 +92,6 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 		if find(sub) == class && made != nil && made.Materialized && !ctx.disjointTypes(made.Feature.Type, fv.Feature.Type) {
 			return sub
 		}
-	}
-	for _, of := range feats {
-		if find(of.Name) != class || !ctx.makesAlone(inst, of.Feature) {
-			continue
-		}
-		if of.Name == name || ctx.disjointTypes(of.Feature.Type, fv.Feature.Type) {
-			return ""
-		}
-		return of.Name
 	}
 	return ""
 }

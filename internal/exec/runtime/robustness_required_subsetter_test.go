@@ -3,8 +3,8 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -206,43 +206,52 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 			}
 		}
 	})
-	// Features sharing one value type it by each of their types: unrelated ones classify the one value
-	// (KerML 1.0 §7.3.2.5), disjoint types are an error of the model.
+	// Subsetters of unrelated or disjoint types hold no one value: each feature holds the object it makes.
 	for _, body := range []string{
 		"part w : Node; part a : A :> w; part b : B :> w;",
 		"part w; part a : A :> w; part b : B :> w;",
 		"part w : Node; part a : A :> w; part b : B :> w; part c : C :> b;",
+		"part w : Node; part a : A :> w; part d : D :> w;",
+		"part w; part a : A :> w; part b : B :> w; part e : E :> w;",
 	} {
 		t.Run("unrelated_types/"+body, func(t *testing.T) {
 			src := `package test { private import ScalarValues::*; part def Node;
 				part def A { attribute p : Integer = 1; } part def B { attribute q : Integer = 2; } part def C { attribute r : Integer = 3; }
+				part def D :> Node disjoint from A; part def E disjoint from B;
 				part def Box { ` + body + ` } }`
-			feats := []string{"w", "a", "b"}
-			members := map[string]int64{"p": 1, "q": 2}
-			if strings.Contains(body, "part c") {
-				feats, members["r"] = append(feats, "c"), 3
+			var feats []string
+			for _, name := range []string{"w", "a", "b", "c", "d", "e"} {
+				if strings.Contains(body, "part "+name+" ") || strings.Contains(body, "part "+name+";") {
+					feats = append(feats, name)
+				}
 			}
+			members := map[string]string{"a": "p", "b": "q", "c": "r"}
 			for _, order := range readOrders(feats) {
 				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 				if err != nil {
 					t.Fatalf("instantiate: %v", err)
 				}
-				var one int64
+				held := map[string]int64{}
 				for _, name := range append(slices.Clone(order), order...) {
 					fv, err := inst.GetFeatureValue(ctx, name)
 					if err != nil {
 						t.Fatalf("read order %v: %s: %v", order, name, err)
 					}
 					id, ok := fv.HeldValue().Object()
-					if !ok || one != 0 && id != one {
-						t.Fatalf("read order %v: %s = %s, want the one object %d", order, name, FormatValue(fv.HeldValue()), one)
+					if before, read := held[name]; !ok || read && before != id {
+						t.Fatalf("read order %v: %s = %s, want its one object", order, name, FormatValue(fv.HeldValue()))
 					}
-					one = id
+					held[name] = id
 				}
-				for member, want := range members {
-					fv, err := ctx.instances[one].GetFeatureValue(ctx, member)
-					if err != nil || FormatValue(fv.HeldValue()) != strconv.FormatInt(want, 10) {
-						t.Errorf("read order %v: %s of the one object = %v, %v; want %d", order, member, fv.HeldValue(), err, want)
+				if distinct := slices.Compact(slices.Sorted(maps.Values(held))); len(distinct) != len(feats) {
+					t.Errorf("read order %v: %v, want an object for each feature", order, held)
+				}
+				for name, member := range members {
+					if held[name] == 0 {
+						continue
+					}
+					if _, err := ctx.instances[held[name]].GetFeatureValue(ctx, member); err != nil {
+						t.Errorf("read order %v: %s of the object of %s: %v", order, member, name, err)
 					}
 				}
 			}
@@ -253,13 +262,6 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 		want                    error
 		wantText                string
 	}{
-		{name: "declared_disjoint_types", decls: "part def A :> Node; part def D :> Node disjoint from A;",
-			body: "part w : Node; part a : A :> w; part d : D :> w;", read: "d", want: ErrTypeMismatch},
-		// A type disjoint from one the shared value was classified by since is refused as one disjoint from its own.
-		{name: "disjoint_from_an_added_classifier", decls: "part def A; part def B; part def C disjoint from B;",
-			body: "part w; part a : A :> w; part b : B :> w; part c : C :> w;", read: "b c", want: ErrTypeMismatch},
-		{name: "performance_and_object", decls: "part def A :> Node; action def Act;", body: "part w : Node; part a : A :> w; action p : Act [1] :> w;",
-			read: "p", want: ErrTypeMismatch},
 		{name: "lower_bound_above_the_subsetted_upper", decls: "part def A :> Node;", body: "part w : Node [1]; part a : A [2] :> w;",
 			read: "w", want: ErrMultiplicityViolation},
 	} {

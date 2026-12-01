@@ -22,8 +22,9 @@ const subsettedDefaultModel = `package P {
     part h : Holder;
 }`
 
-// A `default` is the value of the feature stating it and of the features required below it, read through a
-// usage or an object made at the prompt, in either order; a subsetter stating another value is reported on each read.
+// A `default` is the value of the feature stating it and of the data features required below it, read through a
+// usage or an object made at the prompt, in either order; it yields to a part made below it and to a subsetter
+// stating another value.
 func TestEvalReadsADefaultThroughTheFeaturesSubsettingIt(t *testing.T) {
 	for _, root := range []string{"P::h.", "P::Holder::"} {
 		for _, order := range [][]string{{"w", "v", "u"}, {"u", "v", "w"}} {
@@ -49,8 +50,8 @@ func TestEvalReadsADefaultThroughTheFeaturesSubsettingIt(t *testing.T) {
 				got := evalOK(t, s, root+name)
 				held[name] = got[strings.LastIndex(got, "=")+1:]
 			}
-			if held["pw"] != held["z"] || held["pv"] != held["z"] {
-				t.Errorf("%%eval under %s (order %v): pw =%s, pv =%s, want z =%s", root, order, held["pw"], held["pv"], held["z"])
+			if held["pw"] != held["pv"] || held["pw"] == held["z"] {
+				t.Errorf("%%eval under %s (order %v): pw =%s, pv =%s, z =%s, want pw and pv one object apart from z", root, order, held["pw"], held["pv"], held["z"])
 			}
 		}
 		for _, order := range [][]string{{"rating", "measured"}, {"measured", "rating"}} {
@@ -60,9 +61,8 @@ func TestEvalReadsADefaultThroughTheFeaturesSubsettingIt(t *testing.T) {
 				metaOK(t, s, "%instantiate P::Holder")
 			}
 			for _, name := range order {
-				_, err := s.EvalExpr(root + name)
-				if err == nil || !strings.Contains(err.Error(), "measured states a value that rating, stating another, does not hold") {
-					t.Errorf("%%eval %s%s (order %v): %v, want the multiplicity violation of measured against rating", root, name, order, err)
+				if got := evalOK(t, s, root+name); !strings.Contains(got, "= 7") {
+					t.Errorf("%%eval %s%s (order %v) = %q, want 7", root, name, order, got)
 				}
 			}
 		}

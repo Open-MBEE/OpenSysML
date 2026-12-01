@@ -508,16 +508,18 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 }
 
 // testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that holds an
-// object all the same, made for a body binding a feature or by a required feature below it: one object, in every order.
+// object all the same, made for a body binding a feature or by a required feature below it: one object where the
+// feature holds one value, and the cycle on the feature where it holds many, in every order.
 func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
 		names      []string
+		cycle      bool
 	}{
-		{"body binding a feature, single-valued", "part pool : Node = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}},
-		{"body binding a feature, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}},
-		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}},
-		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s", "r"}},
+		{"body binding a feature, single-valued", "part pool : Node = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, false},
+		{"body binding a feature, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool { attribute :>> n = 1; }", []string{"pool", "s"}, true},
+		{"populated from below, of many", "part pool : Node [*] = s; part s : Node [0..1] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
+		{"many populated from below", "part pool : Node [*] = s; part s : Node [*] subsets pool; part r : Node :> s;", []string{"pool", "s"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package test { part def Node { attribute n : ScalarValues::Integer; } part def Box { " + tc.body + " } }"
@@ -530,12 +532,18 @@ func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 					var held []Value
 					for _, name := range order {
 						fv, err := inst.GetFeatureValue(ctx, name)
+						if tc.cycle {
+							if !errors.Is(err, ErrCyclicFeatureValue) {
+								t.Errorf("read order %v, read %d: %s: %v, want %v", order, read, name, err, ErrCyclicFeatureValue)
+							}
+							continue
+						}
 						if err != nil {
 							t.Fatalf("read order %v, read %d: %s: %v", order, read, name, err)
 						}
 						held = append(held, elementsOf(fv.HeldValue())...)
 					}
-					if len(held) != len(order) || slices.ContainsFunc(held, func(v Value) bool { return !ctx.equalValues(v, held[0]) }) {
+					if !tc.cycle && (len(held) != len(order) || slices.ContainsFunc(held, func(v Value) bool { return !ctx.equalValues(v, held[0]) })) {
 						t.Errorf("read order %v, read %d: held %v, want one object in each", order, read, held)
 					}
 				}

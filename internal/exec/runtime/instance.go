@@ -1342,14 +1342,17 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 		return nil, fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, errValuedFeatureRestated, restated)
 	}
 
-	// A `default` is the feature's value whatever subsets it (KerML 1.1 §7.4.11): a `default null` leaves it to
-	// what its subsetters hold, and one holding many values holds theirs beside its own.
-	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() && !(fv.Feature.statesValue() && fv.Feature.Scalar()) {
+	// A `default` applies only where nothing else populates the feature: the members subsetting it do
+	// (KerML 1.1 §7.4.11), and one holding many values holds theirs beside its own.
+	if ctx.valueBinds(fv.Feature) && ctx.defaultYields(inst, fv.Feature) {
+		return inst.materializeUnvalued(ctx, fv, name, open)
+	}
+	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() && !fv.Feature.defaultsToOne() {
 		contributed, err := ctx.subsettingContributions(inst, name)
 		if err != nil {
 			return nil, err
 		}
-		if len(contributed) > 0 && fv.Feature.statesValue() {
+		if len(contributed) > 0 && fv.Feature.statesValue() && !fv.Feature.Scalar() {
 			return inst.holdDefaultBeside(ctx, fv, name, contributed)
 		}
 		if len(contributed) > 0 {
@@ -1416,6 +1419,15 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 	// optional one demands none: each, a connector included, holds only contributions —
 	// unless the declaration's body binds a feature of the one object it then holds.
 	if ctx.holdsOnlyContributions(fv.Feature) {
+		// A collection whose value is reading this one is a cycle, whatever a feature below gives it.
+		for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+			above := inst.FeatureValues[sub]
+			if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
+				if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
+					return nil, fmt.Errorf("subsetted feature %s of %s: %w", sub, name, err)
+				}
+			}
+		}
 		if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
 			return fv, err
 		}
@@ -2127,7 +2139,7 @@ func (ctx *Context) statedBeside(inst *Instance, name, other string) bool {
 // statingValueOf names the feature stating the value the subsetted feature holds: itself assigned one or with `=`, `:=` or a `default`
 // stating one, else the subsetter stating one that leads a single-valued one; empty where subsetters' values add up.
 func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name string) string {
-	if subsetted.Feature.statesValue() || subsetted.Written {
+	if subsetted.Feature.statesValue() && !ctx.defaultYields(inst, subsetted.Feature) || subsetted.Written {
 		return name
 	}
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
@@ -2154,7 +2166,11 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 			continue
 		}
 		name, subsetted := fv.Feature.Name, held.Feature.Name
+		// Two declared parts stay apart, each feature holding the one it names; two objects written apart are not merged.
 		if ctx.mayBeOneObject(value, within) {
+			if !fv.Written && !held.Written && !ctx.written(inst, other) {
+				continue
+			}
 			return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
 				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
 		}
@@ -2190,9 +2206,16 @@ func (ctx *Context) mayBeOneObject(value Value, others []Value) bool {
 	return true
 }
 
-// holdsOneValue reports a feature of inst held to one value: it, a connection bound to it or a feature it subsets
-// states, inherits or implicitly declares at most one (SysML v2 §7.6.3), or it subsets itself in a ring.
+// holdsOneValue reports a feature of inst sharing the one value of a feature held to one that its subsetters can
+// all hold.
 func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
+	return ctx.heldToOne(inst, name, true)
+}
+
+// heldToOne reports a feature of inst held to one value: it, a connection bound to it or a feature it subsets
+// states, inherits or implicitly declares at most one (SysML v2 §7.6.3), or it subsets itself in a ring. With
+// shared, a feature whose subsetters are kept apart holds none to one.
+func (ctx *Context) heldToOne(inst *Instance, name string, shared bool) bool {
 	// onPath is the features between name and the one being looked at: a ring comes back to one of them.
 	onPath, looked := map[string]bool{}, map[string]bool{}
 	var above func(name string, top bool) bool
@@ -2217,7 +2240,7 @@ func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
 			if looked[feature] || fv == nil || fv.Feature == nil || fv.Feature.Symbol == nil {
 				continue
 			}
-			if fv.Feature.Scalar() && !fv.Feature.MultiplicityDefaulted {
+			if fv.Feature.Scalar() && !fv.Feature.MultiplicityDefaulted && !(shared && ctx.keptApart(inst, feature)) {
 				return true
 			}
 			for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
@@ -2236,7 +2259,7 @@ func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
 // holdSubsettersBeside makes a feature under the default 0..* hold, beside the value it made, what the
 // features subsetting it hold: it is held to no count, so they add to it (KerML 1.0 §7.3.4.4).
 func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name string) error {
-	if !fv.Feature.MultiplicityDefaulted || ctx.holdsOneValue(inst, name) {
+	if !fv.Feature.MultiplicityDefaulted || ctx.heldToOne(inst, name, false) {
 		return nil
 	}
 	var held []Value
@@ -2516,7 +2539,7 @@ func (ctx *Context) ledAbove(inst *Instance, names, self []string, seen map[stri
 // statesReadableValue reports a feature of inst stating its value (not a `default null`) that no read is
 // materializing: one that is reads its value from the feature asking, which then makes it.
 func (ctx *Context) statesReadableValue(inst *Instance, fv *FeatureValue) bool {
-	return fv.Feature.statesValue() &&
+	return fv.Feature.statesValue() && !ctx.defaultYields(inst, fv.Feature) &&
 		ctx.materializing[featureValueRef{instance: inst.ID, feature: fv.Feature.Name}] == 0
 }
 

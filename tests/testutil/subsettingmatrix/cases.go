@@ -16,7 +16,7 @@ var defaults = []struct {
 }
 
 // Cases lists the matrix: each `default` kind of a collection against each kind of feature subsetting it,
-// the rings of subsetters, in one object and across two, then values naming a subsetter and parts held as one.
+// the rings of subsetters, in one object and across two, then the parts held as one and those kept apart.
 func Cases() []Case {
 	var cases []Case
 	for _, d := range defaults {
@@ -68,14 +68,25 @@ func Cases() []Case {
 		Case{Name: "a ring of another object below a defaulted collection", Nodes: []string{"z"},
 			Body: "part z : Node; part bag { part w : Node [*] default z; } part bench { part a : Node :> bag.w, b; part b : Node :> a; }",
 			Want: map[string][]string{"bench.a": {"bench.a"}, "bench.b": {"bench.a"}, "bag.w": {"z", "bench.a"}}},
+		Case{Name: "a required part below a part", Body: "part w : Node; part v : Node :> w;",
+			Want: map[string][]string{"v": {"w"}, "w": {"w"}}},
 		Case{Name: "required subsetters of unrelated types", Body: "part w; part a : A :> w; part b : B :> w;",
-			Want: map[string][]string{"a": {"w"}, "b": {"w"}, "w": {"w"}}},
-		Case{Name: "separately declared parts stated below one part", Nodes: []string{"y"},
+			Want: map[string][]string{"a": {"a"}, "b": {"b"}, "w": {"w"}}, Apart: [][2]string{{"a", "b"}, {"a", "w"}, {"b", "w"}}},
+		Case{Name: "separately declared parts stated below one part", Nodes: []string{"y", "z"},
 			Body: "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; part u : Node :> w = z;",
-			Want: map[string][]string{"u": {"y"}, "v": {"y"}, "w": {"y"}, "z": {"y"}}},
-		Case{Name: "separately declared parts bound below one part", Nodes: []string{"y"},
+			Want: map[string][]string{"u": {"z"}, "v": {"y"}, "w": {"w"}}, Apart: [][2]string{{"w", "y"}, {"w", "z"}, {"y", "z"}}},
+		Case{Name: "separately declared parts bound below one part", Nodes: []string{"y", "z"},
 			Body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;",
-			Want: map[string][]string{"u": {"y"}, "v": {"y"}, "w": {"y"}, "z": {"y"}}},
+			Want: map[string][]string{"u": {"z"}, "v": {"y"}, "w": {"w"}}, Apart: [][2]string{{"w", "y"}, {"w", "z"}, {"y", "z"}}},
+		Case{Name: "a required part below a defaulted part", Nodes: []string{"z"},
+			Body: "part z : Node; part w : Node default z; part v : Node :> w;",
+			Want: map[string][]string{"v": {"w"}, "w": {"w"}}, Apart: [][2]string{{"w", "z"}}},
+		Case{Name: "a stated part below a defaulted part", Nodes: []string{"y", "z"},
+			Body: "part y : Node; part z : Node; part w : Node default z; part v : Node :> w = y;",
+			Want: map[string][]string{"v": {"y"}, "w": {"y"}}, Apart: [][2]string{{"y", "z"}}},
+		Case{Name: "a stated attribute below a defaulted attribute",
+			Body: "attribute rating : Integer default 5; attribute measured : Integer :> rating = 7;",
+			Want: map[string][]string{"measured": {"7"}, "rating": {"7"}}},
 	)
 }
 

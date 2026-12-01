@@ -292,8 +292,11 @@ func TestDefaultNullCollectionHoldsTheMembersSubsettingIt(t *testing.T) {
 	}
 }
 
-// TestDefaultIsFallbackOnlyWhereWrittenDefault: a `=` collection holds what it states; a `default null` leaves the feature to its
-// subsetters; a default stating a value stands, and a subsetter stating another is reported on each read (KerML 1.1 §7.4.11).
+// TestDefaultIsFallbackOnlyWhereWrittenDefault: a collection bound with `=`
+// holds what the binding states whatever subsets it; a scalar `default null`
+// yields to the one member subsetting it, and two members violate its
+// multiplicity rather than being dropped. A constant scalar default yields
+// to its subsetter too, while one nothing subsets is still folded.
 func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 
@@ -325,28 +328,26 @@ func TestDefaultIsFallbackOnlyWhereWrittenDefault(t *testing.T) {
 	}
 
 	rated := instantiateNamed(t, ctx, idx, "test::rated")
-	for _, name := range []string{"rating", "measured"} {
-		_, err := rated.GetFeatureValue(ctx, name)
-		if !errors.Is(err, ErrMultiplicityViolation) || !strings.Contains(err.Error(), "measured states a value that rating, stating another, does not hold") {
-			t.Errorf("GetFeatureValue(%s) error = %v, want the multiplicity violation of measured against rating", name, err)
+	for name, want := range map[string]string{"rating": "7", "measured": "7", "limit": "9"} {
+		fv, err := rated.GetFeatureValue(ctx, name)
+		if err != nil {
+			t.Fatalf("GetFeatureValue(%s): %v", name, err)
 		}
-	}
-	fv, err = rated.GetFeatureValue(ctx, "limit")
-	if err != nil {
-		t.Fatalf("GetFeatureValue(limit): %v", err)
-	}
-	if got := FormatValue(fv.HeldValue()); got != "9" {
-		t.Errorf("limit = %s, want 9", got)
+		if got := FormatValue(fv.HeldValue()); got != want {
+			t.Errorf("%s = %s, want %s", name, got, want)
+		}
 	}
 }
 
-// TestClassifierSubsetterSupersedesAFoldedDefault: a classifier added to an object brings its subsetters with it, folded default or
-// not, new feature or redefinition: the default stands, and the subsetter stating another value is reported on each read.
+// TestClassifierSubsetterSupersedesAFoldedDefault: a classifier added to an object
+// brings its subsetters with it, whether the constant default it supersedes comes
+// along with it or was folded when the object was created, and whether the
+// subsetter is a new feature or redefines one the object already has.
 func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
-	cases := []struct{ usage, classifier, feature, subsetter string }{
-		{"plain", "Rated", "rating", "measured"},
-		{"scored", "Measuring", "score", "measured"},
-		{"gauged", "Reporting", "level", "reading"},
+	cases := []struct{ usage, classifier, feature string }{
+		{"plain", "Rated", "rating"},
+		{"scored", "Measuring", "score"},
+		{"gauged", "Reporting", "level"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.usage, func(t *testing.T) {
@@ -355,12 +356,12 @@ func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 			if err := ctx.classify(inst, idx.LookupQualified("test::" + tc.classifier)[0]); err != nil {
 				t.Fatalf("classify(%s): %v", tc.classifier, err)
 			}
-			want := tc.subsetter + " states a value that " + tc.feature + ", stating another, does not hold"
-			for _, name := range []string{tc.feature, tc.subsetter} {
-				_, err := inst.GetFeatureValue(ctx, name)
-				if !errors.Is(err, ErrMultiplicityViolation) || !strings.Contains(err.Error(), want) {
-					t.Errorf("GetFeatureValue(%s) after classifying as %s: %v, want the multiplicity violation: %s", name, tc.classifier, err, want)
-				}
+			fv, err := inst.GetFeatureValue(ctx, tc.feature)
+			if err != nil {
+				t.Fatalf("GetFeatureValue(%s): %v", tc.feature, err)
+			}
+			if got := FormatValue(fv.HeldValue()); got != "7" {
+				t.Errorf("%s = %s after classifying as %s, want the subsetter's 7", tc.feature, got, tc.classifier)
 			}
 		})
 	}
