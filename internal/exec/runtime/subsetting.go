@@ -1124,6 +1124,10 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) {
 		return false, nil
 	}
+	// A data feature a binding binds to another holds that one's value, set or not, and draws none.
+	if ctx.boundToData(inst, fv.Feature) {
+		return false, nil
+	}
 	subsetted := ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol)
 	key := featureValueRef{instance: inst.ID, feature: name}
 	if ctx.drawingSubsetters[key] || len(subsetted) == 0 && !ctx.subsetsElsewhere(inst, name) {
@@ -1373,7 +1377,7 @@ func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
 			// object its body or a feature below it asks for.
 			unwritten := !ctx.written(holder, sub.Name)
 			makes := unwritten && ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedUnwritten(holder, sub.Name)
-			states := unwritten && (sub.DefaultValue != nil || sub.statesValue()) || ctx.holdsWrite(holder, sub.Name, map[string]bool{})
+			states := unwritten && (sub.DefaultValue != nil || sub.statesValue() || ctx.boundToData(holder, sub)) || ctx.holdsWrite(holder, sub.Name, map[string]bool{})
 			yields = yields || states || !ctx.holdsData(sub) && makes
 			return nil
 		}, func([]Value) {})

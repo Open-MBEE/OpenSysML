@@ -1368,7 +1368,12 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 				return inst.holdContributed(ctx, fv, name, contributed)
 			}
 		}
-		return inst.materializeUnvalued(ctx, fv, name, open)
+		// Data the features below leave open populates nothing: the default applies.
+		held, err := inst.materializeUnvalued(ctx, fv, name, open)
+		if unread := !fv.Materialized && ctx.holdsData(fv.Feature); err != nil || !unread && !ctx.leftOpen(fv) {
+			return held, err
+		}
+		fv.Materialized = false
 	}
 	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() && !fv.Feature.defaultsToOne() {
 		contributed, err := ctx.subsettingContributions(inst, name)
@@ -1816,6 +1821,7 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	}
 	var contributed []Value
 	var led *FeatureValue
+	open := map[string]bool{}
 	leader := ctx.leadingSubsetter(inst, name)
 	for leader != nil {
 		key := featureValueRef{instance: inst.ID, feature: name}
@@ -1838,9 +1844,14 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 		if contributed, err = ctx.HeldElements(led.HeldValue()); err != nil {
 			return false, err
 		}
-		// One stating no value leads nothing: the next subsetter does.
-		next := ctx.leadingSubsetter(inst, name)
-		if len(contributed) != 0 || next == nil || next.Name == leader.Name {
+		// One stating no value, or data the model leaves open, leads nothing: the next subsetter does.
+		if len(contributed) != 0 && !ctx.statesNone(inst, leader) {
+			break
+		}
+		// A data feature bound to one left unset holds nothing to read as none.
+		open[leader.Name] = ctx.boundToData(inst, leader)
+		next := ctx.leadingSubsetterBut(inst, name, maps.Clone(open))
+		if next == nil || next.Name == leader.Name {
 			break
 		}
 		leader, led = next, nil
@@ -1886,7 +1897,10 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	ctx.checkingOutside[key] = true
 	outer := ctx.awaitedOutside
 	ctx.awaitedOutside = map[featureValueRef]bool{}
-	err := inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	err := ctx.namesPartsApart(inst, key.feature, map[string]bool{})
+	if err == nil {
+		err = inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	}
 	switch seen := map[string]bool{key.feature: true}; {
 	case err != nil:
 	case fv.Feature.DefaultValue != nil || fv.Written:
@@ -2448,8 +2462,12 @@ func (ctx *Context) reachedBelow(inst *Instance, name string, seen map[string]bo
 // leadingSubsetter is the subsetter whose value a single-valued feature of inst holds: the first stating
 // a value, else the first required one making its own, each reached through optional ones; nil where none is.
 func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeature {
+	return ctx.leadingSubsetterBut(inst, name, map[string]bool{})
+}
+
+// leadingSubsetterBut is leadingSubsetter over the subsetters not named in none, which it adds to.
+func (ctx *Context) leadingSubsetterBut(inst *Instance, name string, none map[string]bool) *EffectiveFeature {
 	// A subsetter read to state no value (`= ()`) leads nothing: the next one does.
-	none := map[string]bool{}
 	for {
 		leader := ctx.leaderBut(inst, name, none)
 		if leader == nil || !ctx.statesNone(inst, leader) {
@@ -2496,17 +2514,28 @@ func (ctx *Context) writtenBelow(inst *Instance, name string, seen map[string]bo
 	return nil
 }
 
-// statesNone reports a feature of inst whose stated value, read, is empty.
+// leftOpen reports a data feature read to hold only values the model leaves undetermined or unset.
+func (ctx *Context) leftOpen(fv *FeatureValue) bool {
+	held := elementsOf(fv.HeldValue())
+	return len(held) > 0 && ctx.holdsData(fv.Feature) && !slices.ContainsFunc(held, func(value Value) bool {
+		return value.Kind != ValUndetermined && !ctx.HoldsNoValue(value)
+	})
+}
+
+// statesNone reports a feature of inst whose stated value, read, is empty, or is data the model leaves open.
 func (ctx *Context) statesNone(inst *Instance, feat *EffectiveFeature) bool {
 	fv := inst.FeatureValues[feat.Name]
-	return fv != nil && (feat.DefaultValue != nil || fv.Written) && fv.Materialized && len(elementsOf(fv.HeldValue())) == 0
+	if fv == nil || !fv.Materialized || feat.DefaultValue == nil && !fv.Written && !ctx.boundToData(inst, feat) {
+		return false
+	}
+	return len(elementsOf(fv.HeldValue())) == 0 || ctx.leftOpen(fv)
 }
 
 // settledLeader is leadingSubsetter once each subsetter stating a value ahead of it is read, as one stating none leads nothing.
 func (ctx *Context) settledLeader(inst *Instance, name string) *EffectiveFeature {
 	for {
 		leader := ctx.leadingSubsetter(inst, name)
-		if leader == nil || leader.DefaultValue == nil {
+		if leader == nil || leader.DefaultValue == nil && !ctx.boundToData(inst, leader) {
 			return leader
 		}
 		key := featureValueRef{instance: inst.ID, feature: leader.Name}
@@ -2662,7 +2691,8 @@ func (ctx *Context) singleValuedAmong(inst *Instance, names []string) *FeatureVa
 // subsetter leads, so the subsetters of one hold one object; false where fv subsets none such.
 func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
 	subFV := ctx.ledFeature(inst, fv.Feature)
-	if subFV == nil {
+	// A data feature a binding binds to another holds that one's value, set or not, rather than the led one.
+	if subFV == nil || ctx.boundToData(inst, fv.Feature) {
 		return false, nil
 	}
 	key := featureValueRef{instance: inst.ID, feature: name}

@@ -99,3 +99,24 @@ func TestEvalReportsDataSubsettersNamingAttributesOfDifferentValues(t *testing.T
 	direct := fmt.Sprintf(model, "", "attribute v : Integer :> w = 3; attribute u : Integer :> w = 4;")
 	wantReport(t, check(t, binary, direct, "-e", "D::h.w"), 2, apart)
 }
+
+// Two parts subsetting a single-valued one and naming different declared parts are reported, stated or bound.
+func TestEvalReportsPartSubsettersNamingDifferentParts(t *testing.T) {
+	binary := buildCLI(t)
+	const model = `package P {
+    part def Node;
+    part def Box { part p : Node; part q : Node; part w : Node [1]; %s }
+    part h : Box;
+}
+`
+	for _, tc := range [][2]string{
+		{"part v : Node :> w = p; part u : Node :> w = q;", "u states a value other than the one v gives w"},
+		{"part u : Node :> w = q; part v : Node :> w = p;", "v states a value other than the one u gives w"},
+		{"part v : Node :> w; part u : Node :> w; bind v = p; bind u = q;", "u states a value other than the one v gives w"},
+		{"part u : Node :> w; part v : Node :> w; bind v = p; bind u = q;", "v states a value other than the one u gives w"},
+	} {
+		for _, read := range []string{"w", "v", "u"} {
+			wantReport(t, check(t, binary, fmt.Sprintf(model, tc[0]), "-e", "P::h."+read), 2, "multiplicity violation: "+tc[1]+", which holds at most one")
+		}
+	}
+}

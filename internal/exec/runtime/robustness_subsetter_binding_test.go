@@ -16,7 +16,7 @@ import (
 // read order, twice: no stated value lies outside the subsetted feature, and one that would is reported on each read.
 func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 	// Rule: a feature stating a value that must differ from the one a feature it subsets holds is a multiplicity violation on its reads and
-	// those of the features above and below it. Separately declared parts are never made one object.
+	// those of the features above and below it. Separately declared parts are never made one object: naming two is such a value.
 	const (
 		ints   = "attribute w : ScalarValues::Integer; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = "
 		parts  = "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; "
@@ -30,22 +30,22 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		// apart pairs features holding no value in common.
 		apart []string
 	}{
-		// Separately declared parts stay apart: each subsetter holds the one it names, and the feature above makes its own.
-		{name: "apart/two_subsetters", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		// Separately declared parts are two objects: a feature holding one cannot hold what two below it name.
+		{name: "distinct/parts_two_subsetters", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> w = z;"},
-		{name: "apart/subsetters_bound_to_each", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_subsetters_bound_to_each", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;"},
-		{name: "apart/declared_after", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_declared_after", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part w : Node; part v : Node :> w = y; part u : Node :> w = z; part y : Node; part z : Node;"},
-		{name: "apart/own_binding", within: map[string]string{"v": "y", "w": "z"}, apart: []string{"y z"},
+		{name: "distinct/parts_own_binding", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
 			body: "part y : Node; part z : Node; part w : Node = z; part v : Node :> w = y;"},
-		{name: "apart/own_binding_of_an_optional", within: map[string]string{"v": "y", "w": "z"}, apart: []string{"y z"},
+		{name: "distinct/parts_own_binding_of_an_optional", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
 			body: "part y : Node; part z : Node; part w : Node [0..1] = z; part v : Node :> w = y;"},
 		{name: "apart/own_binding_of_a_collection", within: map[string]string{"v": "y", "w": "z"}, apart: []string{"y z"},
 			body: "part y : Node; part z : Node; part w : Node [*] = z; part v : Node :> w = y;"},
-		{name: "apart/under_an_optional_subsetter", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_under_an_optional_subsetter", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part m : Node [0..1] :> w; part u : Node :> m = z;"},
-		{name: "apart/under_a_bound_subsetter", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_under_a_bound_subsetter", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> v = z;"},
 		// Values that must differ leave no value for the feature holding one: an error of the model.
 		{name: "distinct/integers", body: ints + "4;", want: ErrMultiplicityViolation,
@@ -62,7 +62,7 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: `attribute w : ScalarValues::Integer = 4; attribute v : ScalarValues::String :> w = "x";`},
 		{name: "type/string_beside_a_bound_integer", want: ErrTypeMismatch, wantText: `cannot write "x" (string) to a feature typed by Integer`,
 			body: `attribute w : ScalarValues::Integer; attribute u : ScalarValues::Integer :> w = 4; attribute v : ScalarValues::String :> w = "x";`},
-		{name: "apart/disjoint_types", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_disjoint_types", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : A; part z : D; part w : Node; part v : Node :> w = y; part u : Node :> w = z;"},
 		// Satisfiable as stated: nothing is refused and each bound value lies in the subsetted feature.
 		{name: "control/equal_integers", body: ints + "3;", within: map[string]string{"v": "w", "u": "w"}},
@@ -111,10 +111,10 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		{name: "control/default_value_of_the_same_object", body: "part y : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default y;",
 			within: map[string]string{"v": "w", "u": "w"}},
 		{name: "control/equal_default_integer", body: ints[:len(ints)-2] + "default 3;", within: map[string]string{"v": "w", "u": "w"}},
-		// A default or initial value naming another part keeps the subsetters apart the same way.
-		{name: "apart/default_value", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		// A default or initial value naming another part is reported the same way.
+		{name: "distinct/parts_default_value", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> w default z;"},
-		{name: "apart/initial_value", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_initial_value", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> w := z;"},
 		{name: "distinct/default_integer", body: ints[:len(ints)-2] + "default 4;", want: ErrMultiplicityViolation,
 			wantText: "other than the one v gives w"},
@@ -124,16 +124,16 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			within: map[string]string{"v": "w", "u": "w"}},
 		{name: "control/default_value_redefined", decls: "part def Base { part y : Node; part z : Node; part w : Node; part v : Node :> w = y; part u : Node :> w default z; }",
 			body: "part :>> u = y;", specializes: "Base", within: map[string]string{"v": "w", "u": "w"}},
-		{name: "apart/two_default_values", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_two_default_values", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w default z;"},
-		{name: "apart/default_value_before_a_binding", within: map[string]string{"v": "y", "u": "z"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_default_value_before_a_binding", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w = z;"},
-		{name: "apart/initial_value_of_the_subsetted", within: map[string]string{"v": "y", "w": "z"}, apart: []string{"y z"},
+		{name: "distinct/parts_initial_value_of_the_subsetted", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
 			body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;"},
 		// A feature stating no value below holds its subsetted feature's; one under a refused feature is refused with it.
-		{name: "apart/below_the_refused", within: map[string]string{"v": "y", "u": "z", "t": "u"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_below_the_refused", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> w = z; part t : Node :> u;"},
-		{name: "apart/below_an_optional_below_the_refused", within: map[string]string{"v": "y", "u": "z", "t": "u"}, apart: []string{"w y", "w z", "y z"},
+		{name: "distinct/parts_below_an_optional_below_the_refused", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: parts + "part u : Node :> w = z; part m : Node [0..1] :> u; part t : Node :> m;"},
 		{name: "distinct/below_the_refused", body: ints + "4; attribute t : ScalarValues::Integer :> u;", want: ErrMultiplicityViolation,
 			wantText: "other than the one v gives w"},
@@ -692,40 +692,94 @@ func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {
 }
 
 // Two data subsetters of a single-valued feature naming attributes are held to its one value as two stating
-// literals are: values that differ violate its multiplicity, equal ones are shared, an unset one differs from none.
+// literals are, whichever is declared first: values that differ violate its multiplicity, and one left unset gives none.
 func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
-	const apart = "multiplicity violation: u states a value other than the one v gives w, which holds at most one"
-	for _, subsetters := range []string{
-		"attribute v : Integer :> w = a; attribute u : Integer :> w = c;",
-		"attribute v : Integer :> w; attribute u : Integer :> w; bind v = a; bind u = c;",
-		"ref attribute v : Integer :> w; ref attribute u : Integer :> w; bind v = a; bind u = c;",
+	const apart = "which holds at most one"
+	const unset = "no value"
+	for _, form := range [][3]string{
+		{"attribute v : Integer :> w = a;", "attribute u : Integer :> w = c;", ""},
+		{"attribute v : Integer :> w;", "attribute u : Integer :> w;", "bind v = a; bind u = c;"},
+		{"ref attribute v : Integer :> w;", "ref attribute u : Integer :> w;", "bind v = a; bind u = c;"},
 	} {
 		for _, tc := range []struct {
-			a, c string
-			want map[string]string
+			a, c, w string
+			want    map[string]string
 		}{
 			{a: " = 3", c: " = 4"},
+			{a: " = 3", c: " = 4", w: " default 5"},
 			{a: " = 3", c: " = 3", want: map[string]string{"w": "3", "v": "3", "u": "3"}},
-			{a: " = 3", c: "", want: map[string]string{"w": "3", "v": "3"}},
-			{a: "", c: " = 4", want: map[string]string{"u": "4"}},
+			{a: " = 3", c: "", want: map[string]string{"w": "3", "v": "3", "u": unset}},
+			{a: "", c: " = 4", want: map[string]string{"w": "4", "v": unset, "u": "4"}},
+			{a: "", c: "", want: map[string]string{"w": unset, "v": unset, "u": unset}},
+			// A `default` is what the feature holds where no subsetter is determined, and yields to one that is.
+			{a: "", c: "", w: " default 5", want: map[string]string{"w": "5", "v": unset, "u": unset}},
+			{a: " = 7", c: "", w: " default 5", want: map[string]string{"w": "7", "v": "7", "u": unset}},
+			{a: "", c: " = 7", w: " default 5", want: map[string]string{"w": "7", "v": unset, "u": "7"}},
 		} {
-			src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer" + tc.a + "; attribute c : Integer" + tc.c +
-				"; attribute w : Integer; " + subsetters + " } }"
-			for _, order := range readOrders([]string{"w", "v", "u"}) {
-				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
-				if err != nil {
-					t.Fatalf("instantiate: %v", err)
+			for _, subsetters := range []string{form[0] + " " + form[1], form[1] + " " + form[0]} {
+				src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer" + tc.a + "; attribute c : Integer" + tc.c +
+					"; attribute w : Integer" + tc.w + "; " + subsetters + " " + form[2] + " } }"
+				for _, order := range readOrders([]string{"w", "v", "u", "c"}) {
+					ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+					if err != nil {
+						t.Fatalf("instantiate: %v", err)
+					}
+					for _, name := range order {
+						fv, err := inst.GetFeatureValue(ctx, name)
+						if name == "c" {
+							continue
+						}
+						switch {
+						case tc.want == nil && (!errors.Is(err, ErrMultiplicityViolation) || tc.w == "" && !strings.HasSuffix(err.Error(), apart)):
+							t.Errorf("%s, read order %v: %s: %v, want a multiplicity violation ending %q", src, order, name, err, apart)
+						case tc.want != nil && err != nil:
+							t.Errorf("%s, read order %v: %s: %v", src, order, name, err)
+						case tc.want == nil:
+						case tc.want[name] == unset:
+							if held := fv.HeldValue(); held.Kind != ValUndetermined && held.Kind != ValInvalid && !ctx.HoldsNoValue(held) {
+								t.Errorf("%s, read order %v: %s = %s, want no value", src, order, name, FormatValue(held))
+							}
+						case FormatValue(fv.HeldValue()) != tc.want[name]:
+							t.Errorf("%s, read order %v: %s = %s, want %s", src, order, name, FormatValue(fv.HeldValue()), tc.want[name])
+						}
+					}
 				}
-				for _, name := range order {
-					fv, err := inst.GetFeatureValue(ctx, name)
-					switch {
-					case tc.want == nil && (!errors.Is(err, ErrMultiplicityViolation) || !strings.HasSuffix(err.Error(), apart)):
-						t.Errorf("%s, a%s c%s, read order %v: %s: %v, want %q", subsetters, tc.a, tc.c, order, name, err, apart)
-					case tc.want != nil && err != nil:
-						t.Errorf("%s, a%s c%s, read order %v: %s: %v", subsetters, tc.a, tc.c, order, name, err)
-					case tc.want != nil && tc.want[name] != "" && FormatValue(fv.HeldValue()) != tc.want[name]:
-						t.Errorf("%s, a%s c%s, read order %v: %s = %s, want %s", subsetters, tc.a, tc.c, order, name,
-							FormatValue(fv.HeldValue()), tc.want[name])
+			}
+		}
+	}
+}
+
+// Two parts subsetting a single-valued one and naming different declared parts, stated or bound, violate its
+// multiplicity on every read of the three, whichever is declared first; the parts named read as declared.
+func TestRuntimeRobustnessPartSubsettersNamingDeclaredParts(t *testing.T) {
+	for _, form := range [][3]string{
+		{"part v : Node :> w = p;", "part u : Node :> w = q;", ""},
+		{"part v : Node :> w;", "part u : Node :> w;", "bind v = p; bind u = q;"},
+	} {
+		for _, w := range []string{"part w : Node [1];", "part w : Node;", "part w : Node [0..1];"} {
+			for i, subsetters := range []string{form[0] + " " + form[1], form[1] + " " + form[0]} {
+				want := [][2]string{{"u", "v"}, {"v", "u"}}[i]
+				wantText := want[0] + " states a value other than the one " + want[1] + " gives w, which holds at most one"
+				src := "package test { part def Node; part def Box { part p : Node; part q : Node; " + w + " " + subsetters + " " + form[2] + " } }"
+				for _, order := range readOrders([]string{"w", "v", "u", "p"}) {
+					ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+					if err != nil {
+						t.Fatalf("instantiate: %v", err)
+					}
+					for _, name := range append(order, "q") {
+						fv, err := inst.GetFeatureValue(ctx, name)
+						switch {
+						case name == "p" || name == "q":
+							if err != nil || fv.HeldValue().Kind != ValInstance {
+								t.Errorf("%s, read order %v: %s: %v", src, order, name, err)
+							}
+						case !errors.Is(err, ErrMultiplicityViolation) || !strings.HasSuffix(err.Error(), wantText):
+							t.Errorf("%s, read order %v: %s: %v, want a multiplicity violation ending %q", src, order, name, err, wantText)
+						}
+					}
+					p, q := inst.FeatureValues["p"].HeldValue(), inst.FeatureValues["q"].HeldValue()
+					if ctx.equalValues(p, q) {
+						t.Errorf("%s, read order %v: p and q hold one object", src, order)
 					}
 				}
 			}
