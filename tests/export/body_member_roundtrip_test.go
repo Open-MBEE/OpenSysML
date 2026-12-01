@@ -186,3 +186,161 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 		}
 	}
 }
+
+// In a body within an assignment's value, a parameter's value is its own and keeps a bare body
+// call; the body's result is the assignment's value, where the call is written `G({ … })`.
+func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
+	emptyBody := regexp.MustCompile(`(?m)^(expr:\S*_pin0_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
+	bareResult := regexp.MustCompile(`(?m)^(expr:\S*_presult_pin0_om\n    a sysml:ParameterMembership ;\n)`)
+	for _, tc := range []struct {
+		name, value string
+		// stated is the graph a converter reads, made from the one the notation states.
+		stated func(t *testing.T, graph []byte) []byte
+	}{
+		{"parameter value", "F({ in k = G { in i : ScalarValues::Integer; i }; k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"empty body in a parameter value", "F({ in k = G({}); k })", func(t *testing.T, graph []byte) []byte {
+			if !emptyBody.Match(graph) {
+				t.Fatalf("the graph states no argument of the parameter value's invocation:\n%s", graph)
+			}
+			// Without a leading `in` the braces after a name are not read as its body.
+			return emptyBody.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
+		}},
+		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {
+			if !bareResult.Match(graph) {
+				t.Fatalf("the graph states no argument of the result's invocation:\n%s", graph)
+			}
+			// The one operand written without parentheses is private, unlike an argument list's.
+			return bareResult.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
+		}},
+	} {
+		heads := []string{"assign x :=", "action n assign x :="}
+		if strings.HasPrefix(tc.name, "attribute") {
+			// An attribute's own value holds the same body.
+			heads = append(heads, "attribute z =")
+		}
+		for _, head := range heads {
+			t.Run(head+" "+tc.name, func(t *testing.T) {
+				src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+					"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
+					"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
+					"        " + head + " " + tc.value + ";\n    }\n}\n"
+				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("to turtle: %v", err)
+				}
+				stripped := withoutLayout(t, turtle)
+				stated := tc.stated(t, stripped)
+				elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
+				if err != nil {
+					t.Fatalf("to the API element form: %v", err)
+				}
+				for _, route := range []struct {
+					name   string
+					data   []byte
+					format convert.Format
+				}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
+					back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
+					if err != nil {
+						t.Fatalf("%s back to notation: %v", route.name, err)
+					}
+					if string(back) != src {
+						t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, src)
+					}
+					again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+					if err != nil {
+						t.Fatalf("%s: the notation written back does not convert: %v\n%s", route.name, err, back)
+					}
+					if lost, gained := tripleSetDiff(t, stripped, withoutLayout(t, again)); len(lost)+len(gained) > 0 {
+						t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
+					}
+				}
+			})
+		}
+	}
+}
+
+// A bare body argument is written bare however its stored text spaces `{ in`: the parser reads
+// each spelling as the name's body, and parentheses would make the argument public.
+func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
+	for _, body := range []string{"{in i : ScalarValues::Integer; i}", "{  in i : ScalarValues::Integer; i}", "{/* c */ in i : ScalarValues::Integer; i}"} {
+		t.Run(body, func(t *testing.T) {
+			src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+				"    attribute z = F " + body + ";\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			// Only the body keeps its stored text, so the invocation around it is rebuilt.
+			var kept []string
+			for _, line := range strings.Split(string(turtle), "\n") {
+				if strings.Contains(line, "sysx:sourceText") && !strings.Contains(line, `sysx:sourceText "{`) {
+					if strings.HasSuffix(strings.TrimSpace(line), ".") {
+						kept[len(kept)-1] = strings.TrimSuffix(strings.TrimSpace(kept[len(kept)-1]), ";") + " ."
+					}
+					continue
+				}
+				kept = append(kept, line)
+			}
+			back, err := convert.Convert("m.ttl", []byte(strings.Join(kept, "\n")), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if want := "attribute z = F " + body + ";"; !strings.Contains(string(back), want) {
+				t.Fatalf("got\n%s\nwant it to hold %q", back, want)
+			}
+		})
+	}
+}
+
+// A body parameter's empty body states no element: `in k {}` and `in k;` are one graph, so the
+// notation written from it is `in k;` and nothing is lost. After a value the braces are the
+// parameter's body too: `in k = G {}` states the value `G`, not a call.
+func TestEmptyBodyParameterBodyStatesNothing(t *testing.T) {
+	model := func(parameter string) string {
+		return "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+			"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
+			"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
+			"        assign x := F({ " + parameter + " k });\n    }\n}\n"
+	}
+	for _, parameter := range []string{"in k", "in k = G", "in k = x"} {
+		t.Run(parameter, func(t *testing.T) {
+			graph := func(src string) []byte {
+				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("to turtle: %v\n%s", err, src)
+				}
+				return withoutLayout(t, turtle)
+			}
+			plain := model(parameter + ";")
+			stated, want := graph(model(parameter+" {}")), graph(plain)
+			if lost, gained := tripleSetDiff(t, want, stated); len(lost)+len(gained) > 0 {
+				t.Fatalf("the empty body states another graph\n--- lost ---\n%s\n--- gained ---\n%s", lost, gained)
+			}
+			if n := strings.Count(string(stated), "a sysml:InvocationExpression"); n != 1 {
+				t.Fatalf("the graph states %d invocations, want the one of F:\n%s", n, stated)
+			}
+			elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatalf("to the API element form: %v", err)
+			}
+			for _, route := range []struct {
+				name   string
+				data   []byte
+				format convert.Format
+			}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
+				back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
+				if err != nil {
+					t.Fatalf("%s back to notation: %v", route.name, err)
+				}
+				if string(back) != plain {
+					t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, plain)
+				}
+				if lost, gained := tripleSetDiff(t, stated, graph(string(back))); len(lost)+len(gained) > 0 {
+					t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
+				}
+			}
+		})
+	}
+}

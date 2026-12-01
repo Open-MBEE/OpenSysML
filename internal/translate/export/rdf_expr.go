@@ -1106,7 +1106,7 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 	if !subject.IsIRI() || d.isNote(subject) {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(d.graph, subject) {
+	if mappingExpressionBodyMemberSubject(d.graph, subject) || d.bodyMemberRelationship(subject) {
 		d.expressionNodes[subject.Value] = false
 		return false
 	}
@@ -1124,6 +1124,16 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 		d.nodeRelationship(subject)
 	d.expressionNodes[subject.Value] = known
 	return known
+}
+
+// bodyMemberRelationship reports whether subject is a relationship element an expression body's
+// member owns, which is checked against the member's collapsed properties as any member's is.
+func (d *decoder) bodyMemberRelationship(subject rdf.Term) bool {
+	if !impliedRelationshipMetaclasses[d.metaclass(subject)] {
+		return false
+	}
+	owner := firstIRI(d.graph, subject, pOwningRelatedElement)
+	return owner.IsIRI() && mappingExpressionBodyMemberSubject(d.graph, owner)
 }
 
 // declaredMembership reports whether a Membership is owned by a declared
@@ -1920,6 +1930,7 @@ func (d *decoder) expressionBodyText(node rdf.Term, in *element) (string, error)
 // bodyParameterText rebuilds one `in` parameter of an expression body. A
 // parameter a graph states as a bare name literal is that name alone.
 func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error) {
+	defer d.writingDeclaration()()
 	if !param.IsIRI() {
 		return "in " + nameText(param.Value) + ";", nil
 	}
@@ -1986,7 +1997,8 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 // expressionElement stands for an expression node written inside element in:
 // the node's own properties, read where in's references are.
 func (d *decoder) expressionElement(node rdf.Term, in *element) *element {
-	return &element{iri: node.Value, qname: in.qname, scope: in.scope, expressions: map[string]string{}}
+	// What the element form of an expression body's member declares is written by the expression.
+	return &element{iri: node.Value, qname: in.qname, scope: in.scope, inExpression: in.inExpression, expressions: map[string]string{}}
 }
 
 func typeDescription(metaclass string) string {
@@ -2025,6 +2037,7 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 // bodyMemberText writes one declaration of an expression body from its structure,
 // as a member of a namespace is written: its head, then the body it declares.
 func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
+	defer d.writingDeclaration()()
 	// A graph may state an edge from a body member back to the expression that owns it.
 	if d.openBodyMembers[member.Value] {
 		return "", &UnsupportedError{
@@ -2193,6 +2206,21 @@ func (d *decoder) writingAssignedValue(el *element, predicate string) func() {
 	return func() { d.assignedValue = was }
 }
 
+// opensWithParameter reports whether a body's text declares a parameter first (`{ in …`), layout and
+// comments aside: only such a body is read as a name's bare argument.
+func opensWithParameter(body string) bool {
+	tokens := words(body)
+	return len(tokens) > 1 && tokens[0] == "{" && tokens[1] == "in"
+}
+
+// writingDeclaration ends the assignment's value while a declaration in a body within it is
+// written, whose own value is not the assignment's, and returns the call ending that.
+func (d *decoder) writingDeclaration() func() {
+	was := d.assignedValue
+	d.assignedValue = false
+	return func() { d.assignedValue = was }
+}
+
 func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 	terms, normative, err := d.expressionOperandTerms(node)
 	if err != nil {
@@ -2223,9 +2251,10 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" && (hasReceiver || !d.assignedValue) {
-		// `xs->forAll {…}`, `F {…}`: the one operand written without parentheses is private.
-		// An assignment's value writes `F({…})`, its braces after a name being its own body.
+	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" &&
+		(hasReceiver || !d.assignedValue && opensWithParameter(operands[0].text)) {
+		// `xs->forAll {…}`, `F { in … }`: the one operand written without parentheses is private. `F({…})`
+		// is written in an assignment's value and for a body with no leading `in`, not read after a name.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {
