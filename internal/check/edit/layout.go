@@ -79,9 +79,13 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	var drawnBy []*ast.QualifiedName
-	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 {
-		if all := in.namesOf(r, site, target.sym); op.Drawn && target.owner == nil && site.View != nil {
-			// The node a view draws of a usage it exposes by path is the one its statement names so.
+	if named, others := in.sharedAboutRefs(r, sem, site, target); others && site.View != nil &&
+		len(in.namesOf(r, site, target.sym)) == len(symbols.MetadataAboutRefs(site.Node)) && renderer.NodesOf(site.View, target.sym) == 1 {
+		// Every name of the statement is the one node's the view draws of the element: it is edited whole.
+		target.site = site
+	} else if others && len(named) == 0 {
+		if all := in.namesOf(r, site, target.sym); target.owner == nil && site.View != nil {
+			// What a view states of a usage it exposes by path is about the member as it draws it.
 			drawnBy = all
 		} else if len(all) < len(symbols.MetadataAboutRefs(site.Node)) {
 			// A statement about another element too, none of its names the element's as edited, is not its own.

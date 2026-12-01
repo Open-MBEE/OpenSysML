@@ -298,6 +298,21 @@ func (r *Renderer) DrawnIn(view *symbols.Symbol) (*Drawn, error) {
 	return drawn, nil
 }
 
+// NodesOf renders view and counts the nodes it draws of sym; 0 for a view that does not render.
+func (r *Renderer) NodesOf(view, sym *symbols.Symbol) int {
+	rendering, err := r.render(view, newDrawn(), true)
+	if err != nil || rendering == nil || sym == nil {
+		return 0
+	}
+	n, origin := 0, declared(sym.Origin())
+	for _, node := range drawioNodes(rendering.Roots) {
+		if declared(node.Origin) == origin {
+			n++
+		}
+	}
+	return n
+}
+
 // DrawnExposed renders elements in the kind asked for, as RenderExposed does for a
 // pseudo-view, and reports what the rendering draws: what an inline Layout applies to there.
 func (r *Renderer) DrawnExposed(exposed []*symbols.Symbol, kind Kind) (*Drawn, error) {
