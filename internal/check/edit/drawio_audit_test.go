@@ -299,10 +299,13 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 // way a model places the node, what is written, what is refused, and where the node is drawn after.
 func TestLayoutAndStyleEditAudit(t *testing.T) {
 	for level, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
-		t.Run(fmt.Sprintf("%d level(s)", level+1), func(t *testing.T) {
-			var got strings.Builder
-			for _, shape := range auditShapes() {
-				for usages := 1; usages <= 2 && !(shape.own && usages == 2); usages++ {
+		for usages := 1; usages <= 2; usages++ {
+			t.Run(fmt.Sprintf("%d level(s), %d usage(s)", level+1, usages), func(t *testing.T) {
+				var got strings.Builder
+				for _, shape := range auditShapes() {
+					if shape.own && usages == 2 {
+						continue
+					}
 					header := false
 					for _, e := range auditEdits() {
 						if shape.own && strings.Contains(e.name, " usage ") {
@@ -323,27 +326,27 @@ func TestLayoutAndStyleEditAudit(t *testing.T) {
 						}
 					}
 				}
-			}
-			golden := fmt.Sprintf("testdata/layout_audit_%d.golden", level+1)
-			if *updateAudit {
-				if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
+				golden := fmt.Sprintf("testdata/layout_audit_%d_%d.golden", level+1, usages)
+				if *updateAudit {
+					if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				want, err := os.ReadFile(golden)
+				if err != nil {
 					t.Fatal(err)
 				}
-				return
-			}
-			want, err := os.ReadFile(golden)
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantLines := strings.Split(string(want), "\n")
-			for i, line := range strings.Split(got.String(), "\n") {
-				if i >= len(wantLines) || line != wantLines[i] {
-					t.Fatalf("the audit moved at line %d of %s (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, golden, line, wantLines[min(i, len(wantLines)-1)])
+				wantLines := strings.Split(string(want), "\n")
+				for i, line := range strings.Split(got.String(), "\n") {
+					if i >= len(wantLines) || line != wantLines[i] {
+						t.Fatalf("the audit moved at line %d of %s (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, golden, line, wantLines[min(i, len(wantLines)-1)])
+					}
 				}
-			}
-			if got.String() != string(want) {
-				t.Fatalf("the audit lost lines of %s; re-record with -update-layout-audit after adjudicating", golden)
-			}
-		})
+				if got.String() != string(want) {
+					t.Fatalf("the audit lost lines of %s; re-record with -update-layout-audit after adjudicating", golden)
+				}
+			})
+		}
 	}
 }
