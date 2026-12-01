@@ -140,38 +140,64 @@ func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, type
 	return nil
 }
 
-// checkDeclaredOnce refuses two inline operations read from a drawing that move apart, or
-// restyle apart, inherited copies of one member only the annotation in its body reaches.
-func (m Model) checkDeclaredOnce(ops []Operation) error {
+// checkCopies refuses operations read from a drawing that edit apart the nodes drawn of one element
+// that one annotation is about, or only some of those the annotation in the element's body is about.
+func (m Model) checkCopies(ops []Operation) error {
 	var sem *semantics.Model
-	first := map[[2]string]int{}
-	for i, op := range ops {
-		if op.Declared == "" || op.Declared == op.Target || op.View != "" || op.ImportedFrom == "" {
-			continue
-		}
+	written := func(i int, op Operation) [3]string {
 		if sem == nil {
 			_, sem = m.resolver()
 		}
-		if written := m.inStatingView(i, op, sem); written.View != "" || written.Target != op.Declared {
+		op = m.inStatingView(i, op, sem)
+		return [3]string{op.Annotation, op.View, op.Target}
+	}
+	var keys [][3]string
+	edits, copies := map[[3]string][]int{}, map[[3]string][]string{}
+	for i, op := range ops {
+		if len(op.Copies) == 0 || op.Target == "" {
 			continue
 		}
-		key := [2]string{op.Annotation, op.Declared}
-		j, seen := first[key]
-		if !seen {
-			first[key] = i
+		key := written(i, op)
+		if edits[key] = append(edits[key], i); len(edits[key]) > 1 {
 			continue
 		}
-		if other := ops[j]; !sameAnnotationValue(other, op) {
-			both := other.Target + " and " + op.Target + " are"
-			if other.Target == op.Target {
-				both = "two nodes drawn are each " + op.Target + ","
+		keys = append(keys, key)
+		for _, c := range op.Copies {
+			if copied := op; written(i, copied.as(c)) == key {
+				copies[key] = append(copies[key], c.FQN)
 			}
-			return &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-				Message: fmt.Sprintf("%s the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
-					both, op.Declared, layoutTypeName(op.Annotation), layoutTypeName(op.Annotation))}
 		}
+		sort.Strings(copies[key])
+	}
+	for _, key := range keys {
+		names, at := copies[key], edits[key]
+		apart := slices.IndexFunc(at, func(i int) bool { return !sameAnnotationValue(ops[at[0]], ops[i]) })
+		op, what := ops[at[max(apart, 0)]], layoutTypeName(key[0])
+		// Only the annotation in a member's body is about nodes no name tells apart from the one edited.
+		inBody := key[1] == "" && key[2] == op.Declared
+		if len(names) < 2 || apart < 0 && (!inBody || len(at) >= len(names)) {
+			continue
+		}
+		if names[0] == names[len(names)-1] {
+			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
+				Message: fmt.Sprintf("%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key[1]))}
+		}
+		both := strings.Join(slices.Compact(names), " and ")
+		if inBody {
+			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
+				Message: fmt.Sprintf("%s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
+					both, op.Declared, what, what)}
+		}
+		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
+			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key[1]), both)}
 	}
 	return nil
+}
+
+// as is op about another node drawn of its element.
+func (op Operation) as(c view.DrawioCopy) Operation {
+	op.Target, op.Declared = c.FQN, c.Declared
+	return op
 }
 
 // sameAnnotationValue reports whether two operations write the same geometry.

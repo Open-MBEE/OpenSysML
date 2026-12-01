@@ -59,6 +59,9 @@ func (k DrawioEditKind) String() string {
 // annotation to write for an element, located by its qualified name and
 // declaration, with the value the file states. Exactly one of Layout, Route,
 // Style, Canvas, Note and Picture applies to Kind; a nil Route or Style clears.
+// DrawioCopy is one node drawn of an element drawn more than once, named as DrawioEdit names its own.
+type DrawioCopy struct{ FQN, Declared string }
+
 type DrawioEdit struct {
 	Kind DrawioEditKind
 	// Cell is the id of the file cell the edit was read from, Label its label.
@@ -71,6 +74,9 @@ type DrawioEdit struct {
 	// Declared is the element's own qualified name where FQN names it through a container
 	// the file does not draw, the name an annotation in the element's body is about; else "".
 	Declared string
+	// Copies are the nodes the baseline draws of the edited node's element, this one among them,
+	// when it draws more than one: one annotation may be about several of them.
+	Copies []DrawioCopy
 	// View is the view nested in the imported one that drew the cell's element, which reads
 	// the annotations of that view's body; "" for an element the imported view drew itself.
 	View string
@@ -524,6 +530,9 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 	}
 	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin, View: m.nestedView(base, origin)}
 	edit.Declared = m.declaredName(cell, base, edit.FQN)
+	if !isPort {
+		edit.Copies = m.copies(base)
+	}
 	if isPort {
 		owner, size := m.base.Cell(base.Parent), DrawioBox{}
 		if owner != nil {
@@ -966,7 +975,11 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if node.Geometry != nil {
 		layout.Hidden = node.Geometry.Hidden
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout})
+	edit := DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout}
+	if within == nil {
+		edit.Copies = m.copies(base)
+	}
+	m.out.Edits = append(m.out.Edits, edit)
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at
@@ -1010,6 +1023,23 @@ func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 		return owner + "::" + name
 	}
 	return cell.FQN
+}
+
+// copies names every node the baseline draws of base's element, nil when base's is the only one.
+func (m *drawioMatcher) copies(base *DrawioCell) []DrawioCopy {
+	var out []DrawioCopy
+	for i := range m.base.Cells {
+		other := &m.base.Cells[i]
+		if other.FQN == "" || other.FQN != base.FQN || m.nodes[other.ID] == nil {
+			continue
+		}
+		name := m.targetName(other, other)
+		out = append(out, DrawioCopy{FQN: name, Declared: m.declaredName(other, other, name)})
+	}
+	if len(out) < 2 {
+		return nil
+	}
+	return out
 }
 
 // declaredName is the cell's own qualified name where name, its targetName, is heldName's.

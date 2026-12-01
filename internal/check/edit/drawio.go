@@ -52,7 +52,7 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		default:
 			continue
 		}
-		ops = append(ops, op)
+		ops = append(ops, op.DrawnWith(e.Copies))
 	}
 	return ops
 }

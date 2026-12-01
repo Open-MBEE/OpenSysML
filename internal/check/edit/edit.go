@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -188,6 +189,9 @@ type Operation struct {
 	// Declared is the name Target's element is declared by, which an inline annotation the
 	// view of ImportedFrom does not state is written about instead: the one in the element's body.
 	Declared string
+	// Copies are the nodes the drawing an operation was read from draws of Target's element,
+	// when more than one: those one annotation is about are edited alike or not at all.
+	Copies []view.DrawioCopy
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -207,6 +211,12 @@ func (op Operation) InLane(within ...string) Operation {
 // MovedIn names the view or pseudo-view the swimlane an inline Layout operation moved is drawn in.
 func (op Operation) MovedIn(rendering string) Operation {
 	op.Rendering = rendering
+	return op
+}
+
+// DrawnWith names every node drawn of the operation's element, its own among them, in the drawing it was read from.
+func (op Operation) DrawnWith(copies []view.DrawioCopy) Operation {
+	op.Copies = copies
 	return op
 }
 
@@ -680,7 +690,7 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.deferred = new(deferredRefs)
 	m.tokens = new(modelTokenCache)
 	ops = append([]Operation(nil), ops...)
-	if err := m.checkDeclaredOnce(ops); err != nil {
+	if err := m.checkCopies(ops); err != nil {
 		return nil, nil, err
 	}
 	if !needsSequential(ops) {

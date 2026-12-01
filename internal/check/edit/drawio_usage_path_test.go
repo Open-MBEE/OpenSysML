@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // TestDrawioImportMovesTheInheritedNodeAViewAlreadyPlaces moves an inherited member the view already
@@ -151,15 +152,14 @@ func TestDrawioInlineImportRewritesTheLayoutAboutTheMovedUsage(t *testing.T) {
 // TestDrawioInlineImportRefusesToMoveApartTheValvesOneLayoutPlaces moves, inline, two inherited valves
 // only the Layout in the valve's body places to different spots: one Layout cannot state both.
 func TestDrawioInlineImportRefusesToMoveApartTheValvesOneLayoutPlaces(t *testing.T) {
-	for _, apart := range []bool{true, false} {
-		t.Run(fmt.Sprintf("apart=%v", apart), func(t *testing.T) {
+	for _, second := range []float64{80, 0, 40} {
+		apart := second != 40
+		t.Run(fmt.Sprintf("second=%v", second), func(t *testing.T) {
 			m, rendering, options, document, valves := drawioTwoTanks(t, "part valve { metadata Layout { x = 300; y = 200; } }", "")
-			second := 40.0
-			if apart {
-				second = 80
-			}
 			edited := drawioMutate(t, document, valves[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
-			edited = drawioMutate(t, edited, valves[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+			if second != 0 {
+				edited = drawioMutate(t, edited, valves[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+			}
 			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
 			res, err := Apply(m, DrawioOperations(imp, true))
 			var refusal *Error
@@ -203,57 +203,76 @@ func TestDrawioInlineImportRewritesTheLayoutAnotherDocumentStates(t *testing.T) 
 	}
 }
 
-// TestClearLayoutStatedThroughAReExport clears, by the part's declared name, a Layout naming it through
-// a package re-exporting it, which is no owner inheriting the part.
-func TestClearLayoutStatedThroughAReExport(t *testing.T) {
-	m := loadContent(t, "model.sysml", "package P {\n\tprivate import DiagramLayout::*;\n\tpackage A { part pump; }\n"+
-		"\tpackage B { public import A::pump; }\n\tmetadata Layout about B::pump { x = 300; y = 200; }\n}\n")
-	res, err := Apply(m, []Operation{SetLayout("P::A::pump", "", nil)})
+// TestLayoutStatedThroughAReExport rewrites and clears, by the part's declared name, a Layout naming it
+// through a package re-exporting it, which is no owner inheriting the part.
+func TestLayoutStatedThroughAReExport(t *testing.T) {
+	src := "package P {\n\tprivate import DiagramLayout::*;\n\tpackage A { part pump; }\n" +
+		"\tpackage B { public import A::pump; }\n\tmetadata Layout about B::pump { x = 300; y = 200; }\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout("P::A::pump", "", &semantics.Layout{X: 340, Y: 200})})
 	if err != nil {
-		t.Fatalf("apply: %v", err)
+		t.Fatalf("set: %v", err)
+	}
+	if want := strings.Replace(src, "x = 300", "x = 340", 1); string(res.Content) != want {
+		t.Errorf("the Layout naming the pump through the re-export was not the one rewritten:\n%s", res.Content)
+	}
+	res, err = Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout("P::A::pump", "", nil)})
+	if err != nil {
+		t.Fatalf("clear: %v", err)
 	}
 	if strings.Contains(string(res.Content), "metadata Layout") {
 		t.Errorf("the Layout naming the pump through the re-export was left:\n%s", res.Content)
 	}
 }
 
-// TestDrawioInlineImportRefusesToMoveApartTheSeatsOneLayoutPlaces is the refusal for a member two
-// levels under the usages: the two seats drawn carry one name, and moving them apart is refused.
-func TestDrawioInlineImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.T) {
-	for _, apart := range []bool{true, false} {
-		t.Run(fmt.Sprintf("apart=%v", apart), func(t *testing.T) {
-			m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
-				"\tpart def Valve { part seat { metadata Layout { x = 300; y = 200; } } }\n\tpart def Tank { part valve : Valve; }\n"+
-				"\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
-			document, exported := drawioExport(t, rendering, options)
-			var seats []*view.DrawioCell
-			drawioFirst(exported, func(cell *view.DrawioCell) bool {
-				if cell.FQN == "P::Valve::seat" {
-					seats = append(seats, cell)
+// a package re-exporting it, which is no owner inheriting the part.
+// TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces is the refusal for a member two levels under
+// the usages, whose two nodes carry one name: wherever the Layout is stated, they move alike or not at all.
+func TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.T) {
+	for _, c := range []struct {
+		name, seat, layouts string
+		inline              bool
+		want                string
+	}{
+		{"body", "part seat { metadata Layout { x = 300; y = 200; } }", "", true, "metadata Layout { x = 340; y = 200; }"},
+		{"package", "part seat;", "\tmetadata Layout about Plant::tank1::valve::seat { x = 300; y = 200; }\n", true, "about Plant::tank1::valve::seat { x = 340; y = 200; }"},
+		{"view", "part seat { metadata Layout { x = 300; y = 200; } }", "", false, "about P::Tank::valve::seat { x = 340; y = 200; }"},
+	} {
+		for _, second := range []float64{80, 0, 40} {
+			t.Run(fmt.Sprintf("%s/second=%v", c.name, second), func(t *testing.T) {
+				m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
+					"\tpart def Valve { "+c.seat+" }\n\tpart def Tank { part valve : Valve; }\n"+
+					"\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n"+c.layouts+"\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+				document, exported := drawioExport(t, rendering, options)
+				var seats []*view.DrawioCell
+				drawioFirst(exported, func(cell *view.DrawioCell) bool {
+					if cell.FQN == "P::Valve::seat" {
+						seats = append(seats, cell)
+					}
+					return false
+				})
+				if len(seats) != 2 {
+					t.Fatalf("the export draws %d nodes for the seat two tanks' valves inherit, want 2", len(seats))
 				}
-				return false
+				edited := drawioMutate(t, document, seats[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+				if second == 0 && c.name != "body" {
+					t.Skip("one seat moved alone is refused where the Layout in its body places both")
+				}
+				if second != 0 {
+					edited = drawioMutate(t, edited, seats[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+				}
+				_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+				res, err := Apply(m, DrawioOperations(imp, c.inline))
+				var refusal *Error
+				switch {
+				case second != 40 && (!errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "2 nodes drawn are each P::Tank::valve::seat")):
+					t.Errorf("moving one seat from the other: %v, want a refusal naming them", err)
+				case second == 40 && err != nil:
+					t.Errorf("moving the seats together: %v", err)
+				case second == 40 && strings.Count(string(res.Content), c.want) != 1:
+					t.Errorf("want %q once in:\n%s", c.want, res.Content)
+				}
 			})
-			if len(seats) != 2 {
-				t.Fatalf("the export draws %d nodes for the seat two tanks' valves inherit, want 2", len(seats))
-			}
-			second := 40.0
-			if apart {
-				second = 80
-			}
-			edited := drawioMutate(t, document, seats[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
-			edited = drawioMutate(t, edited, seats[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
-			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
-			res, err := Apply(m, DrawioOperations(imp, true))
-			var refusal *Error
-			switch {
-			case apart && (!errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "two nodes drawn are each P::Tank::valve::seat")):
-				t.Errorf("moving the seats apart: %v, want a refusal naming them", err)
-			case !apart && err != nil:
-				t.Errorf("moving the seats together: %v", err)
-			case !apart && !strings.Contains(string(res.Content), "metadata Layout { x = 340; y = 200; }"):
-				t.Errorf("the Layout in the seat's body was not rewritten:\n%s", res.Content)
-			}
-		})
+		}
 	}
 }
 
