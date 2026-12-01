@@ -594,7 +594,7 @@ const expansionRounds = 16
 func (idx *Index) expandRound(deriveOnly bool) bool {
 	changed := idx.dirtyNS
 	idx.dirtyNS = make(map[string]nsChange)
-	purge, derive := idx.importersToRefresh(changed, deriveOnly)
+	purge, derive, now := idx.importersToRefresh(changed, deriveOnly)
 	if len(purge) == 0 && len(derive) == 0 {
 		return false
 	}
@@ -602,7 +602,11 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 	// another cannot copy re-exports that are about to be dropped.
 	for _, pkgFQN := range purge {
 		idx.purgeReexportsUnder(pkgFQN)
-		idx.lastTargets.del(pkgFQN)
+	}
+	// An importer is derived against what its imports name now: derived against none,
+	// an import led by an alias another one brought would name another target each round.
+	for pkgFQN, targets := range now {
+		idx.lastTargets.set(pkgFQN, targets)
 	}
 	for _, pkgFQN := range derive {
 		idx.expandImporter(pkgFQN)
@@ -613,8 +617,9 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 // importersToRefresh splits the importers a change can have reached into the
 // ones whose re-exports no longer follow from their imports, and the ones to
 // derive — the former plus those importing a namespace that gained members. Both
-// are in name order, so the outcome does not depend on map iteration order.
-func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string) {
+// are in name order, so the outcome does not depend on map iteration order. now
+// holds what the imports of a purged or never expanded importer resolve to.
+func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string, now map[string][]resolvedImport) {
 	pkgFQNs := idx.wildcardMeta.keys()
 	sort.Strings(pkgFQNs)
 	if idx.reads == nil {
@@ -623,35 +628,38 @@ func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly boo
 	}
 
 	library := idx.libraryTargetsHeld()
+	now = map[string][]resolvedImport{}
 	for _, pkgFQN := range pkgFQNs {
-		now, held := library[pkgFQN]
+		named, held := library[pkgFQN]
 		if !held {
-			now = idx.resolveImports(pkgFQN)
+			named = idx.resolveImports(pkgFQN)
 		}
 		last, expanded := idx.lastTargets.get(pkgFQN)
 		if !expanded {
 			derive = append(derive, pkgFQN)
+			now[pkgFQN] = named
 			continue
 		}
 		// It is stale when an import names another namespace than it did, or when a
 		// namespace it read members from — then or now — lost some.
-		stale := !sameImports(last, now) ||
-			lostMembers(changed, last) || lostMembers(changed, now)
+		stale := !sameImports(last, named) ||
+			lostMembers(changed, last) || lostMembers(changed, named)
 		if stale {
 			if !deriveOnly {
 				purge = append(purge, pkgFQN)
+				now[pkgFQN] = named
 			}
 			derive = append(derive, pkgFQN)
 			continue
 		}
-		for _, imp := range now {
+		for _, imp := range named {
 			if imp.fqn != "" && changed[imp.fqn].gained {
 				derive = append(derive, pkgFQN)
 				break
 			}
 		}
 	}
-	return purge, derive
+	return purge, derive, now
 }
 
 // statedImport is one wildcard import as declared: the document stating it, its
