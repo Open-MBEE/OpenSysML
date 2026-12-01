@@ -75,3 +75,27 @@ func TestActionReadsALargeCollectionThroughAParameter(t *testing.T) {
 		wantReport(t, got, 2, `reading all 1000000000 values of feature "many": collection element limit exceeded`)
 	}
 }
+
+// Two attributes subsetting a single-valued one and naming attributes of different values are reported as
+// two stating those values are; naming one the model leaves unset, they are not.
+func TestEvalReportsDataSubsettersNamingAttributesOfDifferentValues(t *testing.T) {
+	binary := buildCLI(t)
+	const model = `package D {
+    private import ScalarValues::*;
+    part def Box { attribute a : Integer = 3; attribute c : Integer%s; attribute w : Integer; %s }
+    part h : Box;
+}
+`
+	const apart = "multiplicity violation: u states a value other than the one v gives w, which holds at most one"
+	for _, subsetters := range []string{
+		"attribute v : Integer :> w = a; attribute u : Integer :> w = c;",
+		"attribute v : Integer :> w; attribute u : Integer :> w; bind v = a; bind u = c;",
+		"ref attribute v : Integer :> w; ref attribute u : Integer :> w; bind v = a; bind u = c;",
+	} {
+		wantReport(t, check(t, binary, fmt.Sprintf(model, " = 4", subsetters), "-e", "D::h.w"), 2, apart)
+		wantReport(t, check(t, binary, fmt.Sprintf(model, " = 3", subsetters), "-e", "D::h.w"), 0, "= 3")
+		wantReport(t, check(t, binary, fmt.Sprintf(model, "", subsetters), "-e", "D::h.w"), 0, "= 3")
+	}
+	direct := fmt.Sprintf(model, "", "attribute v : Integer :> w = 3; attribute u : Integer :> w = 4;")
+	wantReport(t, check(t, binary, direct, "-e", "D::h.w"), 2, apart)
+}

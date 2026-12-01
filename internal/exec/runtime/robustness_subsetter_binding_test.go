@@ -691,29 +691,42 @@ func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {
 	}
 }
 
-// Two data subsetters of a single-valued feature naming different attributes each hold the one they
-// name, as two parts naming different parts do, and the feature holds neither: it has no value.
+// Two data subsetters of a single-valued feature naming attributes are held to its one value as two stating
+// literals are: values that differ violate its multiplicity, equal ones are shared, an unset one differs from none.
 func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
+	const apart = "multiplicity violation: u states a value other than the one v gives w, which holds at most one"
 	for _, subsetters := range []string{
 		"attribute v : Integer :> w = a; attribute u : Integer :> w = c;",
 		"attribute v : Integer :> w; attribute u : Integer :> w; bind v = a; bind u = c;",
 		"ref attribute v : Integer :> w; ref attribute u : Integer :> w; bind v = a; bind u = c;",
 	} {
-		src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer = 3; attribute c : Integer = 4; attribute w : Integer; " +
-			subsetters + " } }"
-		for _, order := range readOrders([]string{"w", "v", "u"}) {
-			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
-			if err != nil {
-				t.Fatalf("instantiate: %v", err)
-			}
-			for _, name := range order {
-				fv, err := inst.GetFeatureValue(ctx, name)
+		for _, tc := range []struct {
+			a, c string
+			want map[string]string
+		}{
+			{a: " = 3", c: " = 4"},
+			{a: " = 3", c: " = 3", want: map[string]string{"w": "3", "v": "3", "u": "3"}},
+			{a: " = 3", c: "", want: map[string]string{"w": "3", "v": "3"}},
+			{a: "", c: " = 4", want: map[string]string{"u": "4"}},
+		} {
+			src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer" + tc.a + "; attribute c : Integer" + tc.c +
+				"; attribute w : Integer; " + subsetters + " } }"
+			for _, order := range readOrders([]string{"w", "v", "u"}) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 				if err != nil {
-					t.Fatalf("%s, read order %v: %s: %v", subsetters, order, name, err)
+					t.Fatalf("instantiate: %v", err)
 				}
-				got, want := FormatValue(fv.HeldValue()), map[string]string{"v": "3", "u": "4"}[name]
-				if name == "w" && (got == "3" || got == "4") || name != "w" && got != want {
-					t.Errorf("%s, read order %v: %s = %s, want v = 3, u = 4 and w neither", subsetters, order, name, got)
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					switch {
+					case tc.want == nil && (!errors.Is(err, ErrMultiplicityViolation) || !strings.HasSuffix(err.Error(), apart)):
+						t.Errorf("%s, a%s c%s, read order %v: %s: %v, want %q", subsetters, tc.a, tc.c, order, name, err, apart)
+					case tc.want != nil && err != nil:
+						t.Errorf("%s, a%s c%s, read order %v: %s: %v", subsetters, tc.a, tc.c, order, name, err)
+					case tc.want != nil && tc.want[name] != "" && FormatValue(fv.HeldValue()) != tc.want[name]:
+						t.Errorf("%s, a%s c%s, read order %v: %s = %s, want %s", subsetters, tc.a, tc.c, order, name,
+							FormatValue(fv.HeldValue()), tc.want[name])
+					}
 				}
 			}
 		}

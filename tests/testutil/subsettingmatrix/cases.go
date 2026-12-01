@@ -80,5 +80,11 @@ func Cases() []Case {
 		Case{Name: "a stated attribute below a defaulted attribute",
 			Body: "attribute rating : Integer default 5; attribute measured : Integer :> rating = 7;",
 			Want: map[string][]string{"measured": {"7"}, "rating": {"7"}}},
+		Case{Name: "attributes of one value stated below one attribute",
+			Body: "attribute a : Integer = 3; attribute c : Integer = 3; attribute w : Integer; attribute v : Integer :> w = a; attribute u : Integer :> w = c;",
+			Want: map[string][]string{"u": {"3"}, "v": {"3"}, "w": {"3"}}},
+		Case{Name: "attributes of one value bound below one attribute",
+			Body: "attribute a : Integer = 3; attribute c : Integer = 3; attribute w : Integer; attribute v : Integer :> w; attribute u : Integer :> w; bind v = a; bind u = c;",
+			Want: map[string][]string{"u": {"3"}, "v": {"3"}, "w": {"3"}}},
 	)
 }

@@ -5,7 +5,8 @@ import (
 )
 
 // keptApart reports a feature of inst whose subsetters cannot hold its one value: their types are unrelated,
-// or they name different declared parts. It and they then each hold their own.
+// or they name different declared parts. It and they then each hold their own. Attributes named are data, compared
+// by value, and keep nothing apart.
 func (ctx *Context) keptApart(inst *Instance, name string) bool {
 	fv := inst.FeatureValues[name]
 	if fv == nil || fv.Feature == nil {
@@ -40,8 +41,8 @@ func (ctx *Context) keptApart(inst *Instance, name string) bool {
 	// A named part stating another's object (`part z = y;`) names that one.
 	parts := map[string]bool{}
 	for part := range named {
-		// A name inst declares no feature for is no part; the binding naming it reports that.
-		if fv := inst.FeatureValues[part]; fv == nil || fv.Feature == nil {
+		// A name inst declares no feature for is no part; the binding naming it reports that. Nor is one holding data.
+		if fv := inst.FeatureValues[part]; fv == nil || fv.Feature == nil || ctx.holdsData(fv.Feature) {
 			continue
 		}
 		for seen := map[string]bool{}; !seen[part]; {
@@ -98,4 +99,9 @@ func (ctx *Context) boundSiblings(inst *Instance, name string) []string {
 		}
 	}
 	return out
+}
+
+// boundToData reports a data feature of inst that a binding binds to another: it holds that one's value as one stated.
+func (ctx *Context) boundToData(inst *Instance, feat *EffectiveFeature) bool {
+	return ctx.holdsData(feat) && len(ctx.boundSiblings(inst, feat.Name)) > 0
 }

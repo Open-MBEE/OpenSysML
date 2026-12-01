@@ -2034,7 +2034,7 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 			return nil
 		}
 		seen[subKey] = true
-		if !feat.statesValue() && !ctx.written(holder, feat.Name) {
+		if !feat.statesValue() && !ctx.written(holder, feat.Name) && !ctx.boundToData(holder, feat) {
 			// A feature stating none is passed through to those below it that do, without being read.
 			for _, below := range ctx.subsettingFeaturesOf(holder, feat.Name) {
 				if err := stated(holder, &below); err != nil {
@@ -2144,7 +2144,7 @@ func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen
 // statedBeside reports a subsetter of the named feature of inst, other than the one named, stating a value or assigned one.
 func (ctx *Context) statedBeside(inst *Instance, name, other string) bool {
 	return slices.ContainsFunc(ctx.holdingSubsetters(inst, name, map[string]bool{}), func(feat EffectiveFeature) bool {
-		return feat.Name != other && (feat.statesValue() || ctx.written(inst, feat.Name))
+		return feat.Name != other && (feat.statesValue() || ctx.written(inst, feat.Name) || ctx.boundToData(inst, &feat))
 	})
 }
 
@@ -2157,7 +2157,7 @@ func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
 		return ""
 	}
-	if leader := ctx.leadingSubsetter(inst, name); leader != nil && (leader.DefaultValue != nil || ctx.written(inst, leader.Name)) {
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil && (leader.DefaultValue != nil || ctx.written(inst, leader.Name) || ctx.boundToData(inst, leader)) {
 		return leader.Name
 	}
 	return ""
@@ -2173,6 +2173,12 @@ func (ctx *Context) written(inst *Instance, name string) bool {
 // differ violate held's multiplicity, and two objects made apart that may be one are not merged.
 func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other string, own bool) error {
 	within := elementsOf(held.HeldValue())
+	// A value the model leaves open differs from none.
+	if slices.ContainsFunc(append(elementsOf(fv.HeldValue()), within...), func(value Value) bool {
+		return value.Kind == ValUndetermined || ctx.HoldsNoValue(value)
+	}) {
+		return nil
+	}
 	for _, value := range elementsOf(fv.HeldValue()) {
 		if slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) }) {
 			continue
