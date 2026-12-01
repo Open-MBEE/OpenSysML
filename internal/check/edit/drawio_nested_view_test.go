@@ -222,3 +222,42 @@ func TestDrawioImportPlacesTheNodeOfANestedViewOfAnotherKind(t *testing.T) {
 		t.Errorf("the redrawn pump is not where the import put it: %+v, exported at x=%v\n%s", moved, pump.Geometry.X, got)
 	}
 }
+
+// TestDrawioImportPlacesTheInheritedNodeOfANestedViewOfAnotherKind moves a member a usage
+// inherits, drawn for a table view nested in a diagram: the table's body takes its Layout.
+func TestDrawioImportPlacesTheInheritedNodeOfANestedViewOfAnotherKind(t *testing.T) {
+	const model = `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Tank { part valve; }
+	part def Plant { part tank : Tank; }
+	view v : GeneralView {
+		view n : GridView {
+			expose Plant::**;
+		}
+	}
+}
+`
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	inherited := func(cell *view.DrawioCell) bool { return cell.FQN == "P::Tank::valve" }
+	valve := drawioFirst(exported, inherited)
+	if valve == nil {
+		t.Fatal("the export draws no node for the valve the tank inherits")
+	}
+	edited := drawioMutate(t, document, valve.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, false))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	got := string(res.Content)
+	if nested, _, _ := nestedViewBody(got); !strings.Contains(nested, "Plant::tank::valve {") {
+		t.Fatalf("the nested view's body states no Layout about the inherited valve:\n%s", got)
+	}
+	_, redrawn, _ := drawioModel(t, got, "P::v")
+	_, again := drawioExport(t, redrawn, options)
+	if moved := drawioFirst(again, inherited); moved == nil || moved.Geometry.X != valve.Geometry.X+40 {
+		t.Errorf("the redrawn valve is not where the import put it: %+v, exported at x=%v\n%s", moved, valve.Geometry.X, got)
+	}
+}

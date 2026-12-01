@@ -557,7 +557,7 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	} else {
 		placed = wantNode && drawn.Node(sym) || wantEdge && drawn.Edge(sym)
 	}
-	if placed || target.owner == nil && m.placedNested(renderer, viewSym, sym, wantNode, wantEdge) {
+	if placed || m.placedNested(renderer, viewSym, target.owner, sym, wantNode, wantEdge) {
 		return nil
 	}
 	// A view draws what it exposes and, under those nodes, their members: a
@@ -589,10 +589,17 @@ func (m Model) checkSteered(i int, op Operation, renderer *view.Renderer, target
 
 // placedNested reports whether a view enclosing viewSym draws sym, as a node or an edge, reading
 // viewSym's body: a nested view is drawn in the kind of the view it is nested in.
-func (m Model) placedNested(renderer *view.Renderer, viewSym, sym *symbols.Symbol, wantNode, wantEdge bool) bool {
+func (m Model) placedNested(renderer *view.Renderer, viewSym, owner, sym *symbols.Symbol, wantNode, wantEdge bool) bool {
 	for outer := viewSym.Owner(); outer != nil && semantics.IsView(outer); outer = outer.Owner() {
 		drawn, err := renderer.DrawnIn(outer)
-		if err == nil && (wantNode && drawn.NodeIn(viewSym, sym) || wantEdge && drawn.EdgeIn(viewSym, sym)) {
+		if err != nil {
+			continue
+		}
+		if owner != nil {
+			if drawn.MemberNodeIn(viewSym, owner, sym) {
+				return true
+			}
+		} else if wantNode && drawn.NodeIn(viewSym, sym) || wantEdge && drawn.EdgeIn(viewSym, sym) {
 			return true
 		}
 	}

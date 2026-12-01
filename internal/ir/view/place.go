@@ -21,6 +21,7 @@ type Drawn struct {
 	exposedEdges map[Origin]bool                // origins of the relationships the rendered view exposes, drawn as edges
 	edgeViews    map[Origin]string              // origin of an association line -> qualified name of the nested view that drew it, "" for the rendered view
 	readIn       map[drawnIn]bool               // what each view of the rendering, the rendered one or one nested in it, drew
+	membersIn    map[drawnMemberIn]bool         // the members each of those views drew as an owner's
 	dots         map[drawnIn]bool               // what each of those views drew as an n-ary dot and its segments
 }
 
@@ -54,7 +55,7 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
 		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
-		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}}
+		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}, membersIn: map[drawnMemberIn]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -163,6 +164,22 @@ func (d *Drawn) noteIn(view, elem *symbols.Symbol, asEdge bool) {
 	if d != nil && view != nil && elem != nil && view.Decl != nil && elem.Decl != nil {
 		d.readIn[drawnIn{view.Decl, elem.Decl, asEdge}] = true
 	}
+}
+
+// drawnMemberIn is one member a view drew as owner's, by their declarations.
+type drawnMemberIn struct{ view, owner, member ast.Node }
+
+// noteMemberIn records that view, the rendered one or one nested in it, drew member as owner's.
+func (d *Drawn) noteMemberIn(view, owner, member *symbols.Symbol) {
+	if d != nil && view != nil && owner != nil && member != nil {
+		d.membersIn[drawnMemberIn{view.Decl, owner.Decl, member.Decl}] = true
+	}
+}
+
+// MemberNodeIn reports whether view, the rendered one or one nested in it, drew sym as a node
+// of owner's reading its own body: what a Layout in its body naming sym as owner's positions.
+func (d *Drawn) MemberNodeIn(view, owner, sym *symbols.Symbol) bool {
+	return d != nil && view != nil && owner != nil && sym != nil && d.membersIn[drawnMemberIn{view.Decl, owner.Decl, sym.Decl}]
 }
 
 // noteDot records that view drew elem as an n-ary dot with a segment to each end.

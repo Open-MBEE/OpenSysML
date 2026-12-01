@@ -232,6 +232,7 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 	}
 	if member, ok := r.model.LookupMember(owner, name); ok {
 		out.drawn.noteMember(owner, member)
+		out.drawn.noteMemberIn(view, owner, member)
 	}
 	out.drawn.noteInherited(owner, name)
 	site, ok := r.model.MemberLayoutOf(view, owner, name)
