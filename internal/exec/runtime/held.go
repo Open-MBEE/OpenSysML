@@ -62,7 +62,7 @@ func (ctx *Context) HeldObjects(inst *Instance) ([]heldObjectEntry, error) {
 		indexedAt = append(indexedAt, indexed)
 	}
 	for _, of := range ctx.FeaturesOfObject(inst) {
-		if of.Name == "" || !(holdsObjects(of.Feature) || ctx.namesStructuredValue(of.Feature.Symbol)) {
+		if of.Name == "" || !ctx.holdsObjectValues(of.Feature) {
 			continue
 		}
 		fv, err := inst.GetFeatureValue(ctx, of.Name)

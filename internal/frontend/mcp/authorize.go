@@ -2,10 +2,13 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
+	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -20,6 +23,9 @@ const CodeInsufficientScope = toolkit.CodeInsufficientScope
 
 // methodCallTool is the request the tools' scopes gate.
 const methodCallTool = "tools/call"
+
+// methodListTools is the request that answers every tool with its input schema.
+const methodListTools = "tools/list"
 
 // resourceScopes are the requests that hand out or watch a resource's text,
 // each with the scope its caller needs, as the tools reading a document have.
@@ -79,7 +85,61 @@ func stampRemoteAddr(next http.Handler) http.Handler {
 	})
 }
 
-// authorize is the receiving middleware: handlers see the caller's principal in
+// integralArguments is the receiving middleware that gives every tool its integer
+// arguments in integer form, however the client wrote them.
+func integralArguments(next sdk.MethodHandler) sdk.MethodHandler {
+	var (
+		mu      sync.Mutex
+		schemas map[string]*jsonschema.Schema
+	)
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		if params, ok := req.GetParams().(*sdk.CallToolParamsRaw); ok && params != nil && method == methodCallTool {
+			mu.Lock()
+			if schemas == nil {
+				schemas = inputSchemas(ctx, next, req)
+			}
+			schema := schemas[params.Name]
+			mu.Unlock()
+			arguments, err := toolkit.IntegralArguments(params.Arguments, schema)
+			if err != nil {
+				return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: err.Error()}}}, nil
+			}
+			params.Arguments = arguments
+		}
+		return next(ctx, method, req)
+	}
+}
+
+// inputSchemas is the input schema of every tool the server behind next lists, by tool
+// name; nil when the server does not answer its list.
+func inputSchemas(ctx context.Context, next sdk.MethodHandler, req sdk.Request) map[string]*jsonschema.Schema {
+	session, _ := req.GetSession().(*sdk.ServerSession)
+	schemas := map[string]*jsonschema.Schema{}
+	params := &sdk.ListToolsParams{}
+	for {
+		res, err := next(ctx, methodListTools, &sdk.ListToolsRequest{Session: session, Params: params})
+		list, ok := res.(*sdk.ListToolsResult)
+		if err != nil || !ok {
+			return nil
+		}
+		for _, tool := range list.Tools {
+			raw, err := json.Marshal(tool.InputSchema)
+			if err != nil {
+				return nil
+			}
+			schema := new(jsonschema.Schema)
+			if err := json.Unmarshal(raw, schema); err != nil {
+				return nil
+			}
+			schemas[tool.Name] = schema
+		}
+		if params.Cursor = list.NextCursor; params.Cursor == "" {
+			return schemas
+		}
+	}
+}
+
+// authorize is the receiving middleware every request passes first: handlers see the caller's principal in
 // ctx, a tools/call or resource request without its scope is refused, and every tools/call logged.
 func (s *Server) authorize(next sdk.MethodHandler) sdk.MethodHandler {
 	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {

@@ -96,6 +96,11 @@ type Model struct {
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
+	// boundSubjects memoizes the declaration a case's subject binds, so a query
+	// projecting it over many rows resolves each binding once (see bound_subject.go).
+	boundSubjects map[*symbols.Symbol]boundSubjectResult
+	// computingBoundSubjects guards a binding whose resolution reaches its own case.
+	computingBoundSubjects map[*symbols.Symbol]bool
 	// implicitSubsettings memoizes the owner feature each nested usage implicitly
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
@@ -242,6 +247,16 @@ type Model struct {
 	rootNamespaces map[string]*symbols.Symbol
 }
 
+// A reader of the index alone asks name lookup for a name the index left to it, with
+// a model to judge the filters that decide it.
+func init() {
+	symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		resolver := resolve.New(idx)
+		NewModel(resolver)
+		return resolver.LeftToLookup
+	})
+}
+
 // NewModel creates a semantic model backed by the given name resolver. The
 // resolver must already be associated with the index whose symbols will be
 // queried. The model attaches itself to the resolver so name resolution sees
@@ -289,6 +304,8 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
+		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
+		computingBoundSubjects: make(map[*symbols.Symbol]bool),
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),

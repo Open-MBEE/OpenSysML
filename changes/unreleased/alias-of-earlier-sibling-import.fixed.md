@@ -1,0 +1,1 @@
+- A namespace import through an alias that names what an earlier sibling import brings in imports through the alias: `private import R::X; private alias A for X; public import A::*;` brings in the members of `R::X`. It imported nothing, so `EX` and `P::EX` were reported unresolved, while the same declarations with the membership import last resolved.

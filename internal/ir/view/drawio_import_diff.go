@@ -780,10 +780,8 @@ func (m *drawioMatcher) framesChildren(id string) bool {
 	return false
 }
 
-// frameShift is what the writer added to a node's Layout to draw it on the page:
-// nothing for a root or a child of a placed container; for a child of one the
-// model does not place, the writer hugs the placed children to the container's
-// corner, so the container is pinned first and the page frame becomes the model's.
+// frameShift is what the writer added to a node's Layout to draw it on the page: nothing for a root or in a
+// container the model does not place, which is pinned first; in a placed one, what was added to the container's.
 func (m *drawioMatcher) frameShift(base *DrawioCell) DrawioBox {
 	frame := m.frameOf(base)
 	parent := m.nodes[frame]
@@ -805,8 +803,11 @@ func (m *drawioMatcher) frameShift(base *DrawioCell) DrawioBox {
 		m.pin(frame)
 		return DrawioBox{}
 	}
-	shift := m.w.childShift(parent, m.w.boxes[frame])
-	return DrawioBox{X: shift.X, Y: shift.Y}
+	// A placed container's children are drawn as far from their Layouts as it is from its own.
+	if container := m.base.Cell(frame); container != nil {
+		return m.frameShift(container)
+	}
+	return DrawioBox{}
 }
 
 // frameOf is the id of the cell a baseline cell's Layout is stated in the frame of: its
@@ -843,11 +844,27 @@ func (m *drawioMatcher) pin(id string) {
 			m.pin(child.ID)
 			continue
 		}
-		m.framed[child.ID] = true
-		edited := m.editedOf(child)
-		sized := !node.Geometry.placed() || node.Geometry.HasSize ||
-			!near(fullBox(edited).Width, fullBox(child).Width) || !near(fullBox(edited).Height, fullBox(child).Height)
-		m.framePlace(edited, child, node, sized)
+		m.pinNode(child, node)
+	}
+}
+
+// pinNode places a node drawn in a pinned frame at the box the file shows, and with it what
+// the model places in it: those Layouts are stated in the frame the pin moved.
+func (m *drawioMatcher) pinNode(base *DrawioCell, node *Node) {
+	m.framed[base.ID] = true
+	edited := m.editedOf(base)
+	sized := !node.Geometry.placed() || node.Geometry.HasSize ||
+		!near(fullBox(edited).Width, fullBox(base).Width) || !near(fullBox(edited).Height, fullBox(base).Height)
+	m.framePlace(edited, base, node, sized)
+	if !node.Geometry.placed() {
+		return
+	}
+	for i := range m.base.Cells {
+		child := &m.base.Cells[i]
+		held := m.nodes[child.ID]
+		if m.frameOf(child) == base.ID && child.Vertex && !child.Relative && held != nil && held.Geometry.placed() && !m.framed[child.ID] {
+			m.pinNode(child, held)
+		}
 	}
 }
 

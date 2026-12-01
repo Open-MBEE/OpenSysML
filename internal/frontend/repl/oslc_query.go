@@ -76,6 +76,8 @@ func (s *Session) query(text string) ([]string, string, error) {
 		}
 		bindings[querytranslate.SourceParameter] = values
 	}
+	context.Features = plan.Features
+	context.Builtins = plan.Builtins
 	result, err := queryexec.Execute(plan.Program, context, bindings, queryexec.Options{})
 	written := s.resultView(queryexec.DefaultResultViewName, text, context, result, err)
 	if err != nil {
@@ -188,7 +190,7 @@ func (m *replQueryModel) collectQuerySymbol(sym *symbols.Symbol, out *[]*symbols
 
 func (m *replQueryModel) Identity(sym *symbols.Symbol) string {
 	if identity := corequery.QualifiedIdentity(m.index, sym); identity != "" {
-		return naming.Declared(identity)
+		return naming.DeclaredNames(identity, symbols.NameChain(sym))
 	}
 	m.positionalNames()
 	return m.positional[sym]

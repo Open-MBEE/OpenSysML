@@ -42,8 +42,8 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	if chain := m.ImpliedCrossedChain(sym); chain != nil {
 		candidates = append(candidates, chain)
 	}
-	// checkTransitionUsageSuccessionSourceSpecialization: the ReferenceSubsetting of the source end.
-	if source := m.impliedTransitionSourceEnd(sym); source != nil {
+	// The ReferenceSubsetting of a source end written without one (checkTransitionUsageSuccessionSourceSpecialization, a `then`).
+	if source := m.impliedSuccessionSourceEnd(sym); source != nil {
 		candidates = append(candidates, source)
 	}
 	// What is left of the supertypes is what the declaration states.

@@ -98,6 +98,27 @@ func (l *layer[K, V]) owns(k K) bool {
 	return ok
 }
 
+// touches reports whether this layer holds its own entry under k or hides the one
+// below: the layer below is read under k as it stands exactly when neither.
+func (l *layer[K, V]) touches(k K) bool {
+	_, ok := l.own[k]
+	return ok || l.dead[k]
+}
+
+// restates reports whether this layer holds its own entry under a key the layer
+// below holds too, or hides one.
+func (l *layer[K, V]) restates() bool {
+	if len(l.dead) != 0 {
+		return true
+	}
+	for k := range l.own {
+		if _, below := l.base[k]; below {
+			return true
+		}
+	}
+	return false
+}
+
 // keys returns a snapshot of every key the table holds, so a caller may write to
 // the table while iterating it.
 func (l *layer[K, V]) keys() []K {

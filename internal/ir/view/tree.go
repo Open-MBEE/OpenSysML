@@ -124,7 +124,7 @@ func (r *Renderer) treeDescendants(view, sym *symbols.Symbol, members func(*symb
 		defer leave(path, added)
 		folded := depth >= bound || r.collapsedIn(view, sym)
 		for _, member := range members(sym) {
-			if recursive != nil && member.Owner() != sym {
+			if recursive != nil && !declares(sym, member) {
 				continue
 			}
 			if treeParameter(sym, member) {
@@ -248,7 +248,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 	foldsBefore := out.foldedOccurrences
 	insideFold := walk.insideFold
 	for _, member := range walk.members(r, sym) {
-		if recursive != nil && member.Owner() != sym {
+		if recursive != nil && !declares(sym, member) {
 			continue
 		}
 		if treeParameter(sym, member) {
@@ -267,7 +267,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 		}
 		walk.insideFold = insideFold || canFold
 		child := r.treeNode(walk, member, sym, depth+1, false)
-		child.Inherited = member.Owner() != sym
+		child.Inherited = !declares(sym, member)
 		node.Children = append(node.Children, child)
 	}
 	if cut > 0 {
@@ -511,13 +511,19 @@ func (r *Renderer) effectiveMembers(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// declares reports whether member is declared in sym's own body. Its scope says so where
+// Owner does not: an annotation body resolved against its metadata definition is owned by it.
+func declares(sym, member *symbols.Symbol) bool {
+	return sym != nil && member != nil && sym.Scope != nil && member.OwnerScope == sym.Scope
+}
+
 // standIns maps each inherited feature an own member masks (KerML 7.4.7), by clause or by
 // parameter position, to that member; a redefinition masking nothing stands in for none.
 func (r *Renderer) standIns(sym *symbols.Symbol, own []*symbols.Symbol) map[*symbols.Symbol]*symbols.Symbol {
 	out := map[*symbols.Symbol]*symbols.Symbol{}
 	for _, member := range own {
 		for _, base := range r.model.MaskingRedefinedFeatures(member) {
-			if base.Owner() != sym && out[base] == nil {
+			if !declares(sym, base) && out[base] == nil {
 				out[base] = member
 			}
 		}
@@ -534,7 +540,7 @@ func (r *Renderer) inheritedMembers(sym *symbols.Symbol, own []*symbols.Symbol, 
 	}
 	shown := map[*symbols.Symbol]bool{}
 	for _, member := range r.model.MembersOf(sym) {
-		if member != sym && !seen[member] && member.Owner() != sym && member.IsFeature() && !semantics.IsVariant(member) &&
+		if member != sym && !seen[member] && !declares(sym, member) && member.IsFeature() && !semantics.IsVariant(member) &&
 			r.contentKind(member) && !r.libraryDeclared(member) {
 			shown[member] = true
 		}
