@@ -8,7 +8,6 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // DocumentSymbol returns the hierarchical symbol tree for a document, a bundled
@@ -27,7 +26,7 @@ func (s *Server) DocumentSymbol(ctx context.Context, params *protocol.DocumentSy
 }
 
 // walkDocumentSymbols converts a scope's members (and their child scopes) into
-// a DocumentSymbol tree, with the anonymous child scopes no member owns (isStatementBodyScope).
+// a DocumentSymbol tree, with those of the child scopes no named member owns (isUnnamedScope).
 func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.DocumentSymbol {
 	var out []protocol.DocumentSymbol
 	for _, sym := range scope.Members() {
@@ -46,20 +45,18 @@ func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.Documen
 		out = append(out, ds)
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) || isStatementBodyScope(child) {
+		if isUnnamedScope(child) {
 			out = append(out, walkDocumentSymbols(pos, child)...)
 		}
 	}
 	return out
 }
 
-// isStatementBodyScope reports the scope of an assignment's or send's own body.
-func isStatementBodyScope(scope *symbols.Scope) bool {
-	switch scope.Node().(type) {
-	case *ast.AssignmentActionNode, *ast.SendStatement:
-		return scope.Owner() == nil || !scope.Owner().Named()
-	}
-	return false
+// isUnnamedScope reports a scope no named member owns: an annotation's body, a branch or loop
+// body, an unnamed transition, an unnamed assignment's or send's own body. Its named members
+// are reached through it, since no symbol of the outline stands for it.
+func isUnnamedScope(scope *symbols.Scope) bool {
+	return scope.Owner() == nil || !scope.Owner().Named()
 }
 
 // lspSymbolKind maps a core SymbolKind to the LSP SymbolKind.
@@ -124,7 +121,7 @@ func collectWorkspaceSymbols(scope *symbols.Scope, container, query string, pos 
 		}
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) || isStatementBodyScope(child) {
+		if isUnnamedScope(child) {
 			collectWorkspaceSymbols(child, container, query, pos, docURI, out)
 		}
 	}
