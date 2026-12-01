@@ -32,6 +32,8 @@ type arranger struct {
 	beside     map[string]bool       // the flows whose free nodes sit beside their placed swimlanes, not under
 	grid       int                   // nodes and notes laid on the grid for want of a position
 	extent     drawioBox             // the bounds of everything placed
+	between    map[string]bool       // the steps with no name the nodes their edges reach place
+	edges      []Edge                // the rendering's edges, which place those steps
 }
 
 // newArranger is an arranger with nothing settled yet, sizing boxes by labels
@@ -46,7 +48,12 @@ func (a *arranger) layout(r *Rendering) {
 	var placed, unplaced []*Node
 	// Swimlanes placed alone pin no node, yet each is drawn where its Layout says: the flow
 	// no Layout places is drawn around them.
-	lanesAlone := !placeRendering(r).pinned
+	placement := placeRendering(r)
+	lanesAlone := !placement.pinned
+	a.between, a.edges = map[string]bool{}, r.Edges
+	for _, step := range placement.steps {
+		a.between[step.ID] = placement.derived[step.ID]
+	}
 	around := map[string]drawioBox{}
 	for _, root := range r.Roots {
 		at, framesLanes := a.aroundLanes(root)
@@ -179,7 +186,7 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 			unplaced = append(unplaced, child)
 		}
 	}
-	unplaced = a.settlePositioned(unplaced)
+	unplaced = a.settleBetween(node, a.settlePositioned(unplaced))
 	lanes, unplaced := swimlanesOf(unplaced)
 	sizes := make([]drawioBox, len(unplaced))
 	for i, child := range unplaced {
@@ -209,6 +216,93 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	for i, child := range drawioGrid(sizes, origin, gap) {
 		a.settle(unplaced[i], child)
 	}
+}
+
+// settleBetween settles the steps with no name under parent where the settled nodes their edges
+// reach put them, each waiting for a neighbour to be settled and moved down clear of the nodes
+// settled beside it, and returns the rest, for the grid.
+func (a *arranger) settleBetween(parent *Node, nodes []*Node) []*Node {
+	var waiting, left []*Node
+	for _, node := range nodes {
+		if a.between[node.ID] {
+			waiting = append(waiting, node)
+		} else {
+			left = append(left, node)
+		}
+	}
+	for both := true; len(waiting) > 0; {
+		var later []*Node
+		for _, node := range waiting {
+			if at, ok := a.betweenBox(node, both); ok {
+				a.settle(node, a.clearOf(parent, node, at))
+			} else {
+				later = append(later, node)
+			}
+		}
+		if len(later) == len(waiting) {
+			if !both {
+				return append(left, later...)
+			}
+			both = false
+		}
+		waiting = later
+	}
+	return left
+}
+
+// clearOf is at, moved down until a box of node's size there covers no node settled under parent.
+func (a *arranger) clearOf(parent, node *Node, at drawioBox) drawioBox {
+	size := a.fitted(node)
+	at.Width, at.Height = size.Width, size.Height
+	for moved := true; moved; {
+		moved = false
+		for _, sibling := range parent.Children {
+			if box, settled := a.boxes[sibling.ID]; settled && sibling != node && box.overlaps(at) {
+				at.Y, moved = box.bottom()+drawioNestedPad, true
+			}
+		}
+	}
+	return at
+}
+
+// betweenBox is where a step with no name is drawn: centred midway between the settled nodes
+// its edges come from and those they go to, or with both unset and one side settled, a gap
+// under the lowest node before it or over the topmost after it.
+func (a *arranger) betweenBox(node *Node, both bool) (drawioBox, bool) {
+	size := a.fitted(node)
+	var from, to Point
+	var froms, tos float64
+	top, bottom := math.Inf(1), math.Inf(-1)
+	for _, e := range a.edges {
+		other, ok := edgeOtherEnd(e, node.ID)
+		box, settled := a.boxes[other]
+		if !ok || !settled || other == node.ID {
+			continue
+		}
+		cx, cy := box.X+box.Width/2, box.Y+box.Height/2
+		if e.To == node.ID {
+			from, froms, bottom = Point{X: from.X + cx, Y: from.Y + cy}, froms+1, math.Max(bottom, box.bottom())
+		} else {
+			to, tos, top = Point{X: to.X + cx, Y: to.Y + cy}, tos+1, math.Min(top, box.Y)
+		}
+	}
+	switch {
+	case froms > 0 && tos > 0:
+		cx, cy := (from.X/froms+to.X/tos)/2, (from.Y/froms+to.Y/tos)/2
+		return drawioBox{X: math.Round(cx - size.Width/2), Y: math.Round(cy - size.Height/2)}, true
+	case both:
+		return drawioBox{}, false
+	case froms > 0:
+		return drawioBox{X: math.Round(from.X/froms - size.Width/2), Y: bottom + drawioNestedGap}, true
+	case tos > 0:
+		return drawioBox{X: math.Round(to.X/tos - size.Width/2), Y: top - drawioNestedGap - size.Height}, true
+	}
+	return drawioBox{}, false
+}
+
+// holdsBetween reports whether a step with no name the nodes round it place is drawn in node.
+func (a *arranger) holdsBetween(node *Node) bool {
+	return slices.ContainsFunc(node.Children, func(child *Node) bool { return a.between[child.ID] })
 }
 
 // holdsPlaced reports whether node is a swimlane the model leaves unplaced holding a node it places.
@@ -522,7 +616,22 @@ func (a *arranger) childShift(node *Node, box drawioBox) drawioBox {
 // label's box grown to enclose the children settled under it.
 func (a *arranger) fitted(node *Node) drawioBox {
 	if g := node.Geometry; g != nil && g.HasSize {
-		return drawioBox{Width: g.Width, Height: g.Height}
+		stated := drawioBox{X: g.X, Y: g.Y, Width: g.Width, Height: g.Height}
+		if !a.holdsBetween(node) {
+			return drawioBox{Width: g.Width, Height: g.Height}
+		}
+		// No Layout places a step with no name, so the stated frame grows to hold where it is drawn.
+		probe := a.probe()
+		probe.settleChildren(node, stated)
+		right, bottom := stated.right(), stated.bottom()
+		for _, child := range node.Children {
+			box, settled := probe.boxes[child.ID]
+			if !a.between[child.ID] || !settled || stated.contains(box) {
+				continue
+			}
+			right, bottom = math.Max(right, box.right()+drawioNestedPad), math.Max(bottom, box.bottom()+drawioNestedPad)
+		}
+		return drawioBox{Width: right - g.X, Height: bottom - g.Y}
 	}
 	if at, ok := a.positions[node.ID]; ok && len(node.Children) > 0 {
 		return drawioBox{Width: at.Width, Height: at.Height}
@@ -557,7 +666,7 @@ func (a *arranger) fitted(node *Node) drawioBox {
 // probe is an arranger sizing and placing as a does, with nothing settled,
 // for measuring a container's children before they are settled under it.
 func (a *arranger) probe() *arranger {
-	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, boxes: map[string]drawioBox{}}
+	return &arranger{labels: a.labels, ports: a.ports, positions: a.positions, side: a.side, portRoom: a.portRoom, pixelPins: a.pixelPins, beside: a.beside, between: a.between, edges: a.edges, boxes: map[string]drawioBox{}}
 }
 
 // headroom is the height of a node's header and compartments, under which its

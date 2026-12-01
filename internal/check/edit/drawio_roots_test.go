@@ -186,7 +186,8 @@ func TestDrawioMovedNodeKeepsTheUnnamedStepOfAnUntouchedFlowDrawn(t *testing.T) 
 }
 
 // A node with no name nothing positions is drawn by the placed nodes round it in a view placing
-// others: between the steps before and after it, by the one side it has, or under its siblings.
+// others: between the steps before and after it, by the one side it has, or under its siblings,
+// over no other step and inside the frame of its flow.
 func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 	for name, body := range map[string]string{
 		"between": "action load; then action; then action weld;",
@@ -209,6 +210,10 @@ func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 				if !c.Vertex || c.Relative || re.Cell(c.Parent) == nil || re.Cell(c.Parent).FQN != "W::runA" {
 					continue
 				}
+				if flow := re.Cell(c.Parent).Geometry; c.Geometry.X < flow.X || c.Geometry.Y < flow.Y ||
+					c.Geometry.X+c.Geometry.Width > flow.X+flow.Width || c.Geometry.Y+c.Geometry.Height > flow.Y+flow.Height {
+					t.Errorf("%q at %+v is drawn outside its flow at %+v", c.Label, c.Geometry, flow)
+				}
 				for _, other := range boxes {
 					if c.Geometry.X < other.X+other.Width && other.X < c.Geometry.X+c.Geometry.Width &&
 						c.Geometry.Y < other.Y+other.Height && other.Y < c.Geometry.Y+c.Geometry.Height {
@@ -216,6 +221,14 @@ func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 					}
 				}
 				boxes = append(boxes, c.Geometry)
+			}
+			if name != "between" {
+				return
+			}
+			load, weld := cellNamed("W::runA::load")(re).Geometry, cellNamed("W::runA::weld")(re).Geometry
+			step := drawioFirst(re, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == "" && c.Label == "action" }).Geometry
+			if mid := step.Y + step.Height/2; mid <= load.Y+load.Height/2 || mid >= weld.Y+weld.Height/2 {
+				t.Errorf("the step with no name is drawn at %+v, not between load at %+v and weld at %+v", step, load, weld)
 			}
 		})
 	}
