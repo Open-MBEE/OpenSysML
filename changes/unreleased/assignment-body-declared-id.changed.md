@@ -50,9 +50,11 @@
   One `;` before the closing brace of a body written as an argument states nothing, as the pilot
   reads it (`f({ attribute a = y { in a = 1; }; })`, `f({ ; })`), where it was a syntax error.
   An attribute stating no type and bound with `=` or `:=` to a feature typed by something other
-  than a data type (`attribute a = c;` with `c` a calculation, a part or an action) is reported
-  `An attribute must be typed by attribute definitions.`, as the pilot reports it: the attribute
-  takes its bound value's types. A `default`, an invocation `c()` and an operator are unaffected.
+  than a data type (`attribute a = c;` with `c` a calculation, a part or an action, or a chain to
+  one, `attribute s = holder.scale;`), which 0.13.0 accepted, is now refused with
+  `An attribute must be typed by attribute definitions.`, as the pilot refuses it: the attribute
+  takes its bound value's types. Declare a reference instead (`ref s = holder.scale;`), which
+  reads the same value. A `default`, an invocation `c()` and an operator are unaffected.
   The rule reads through a reference bound in between (`ref r = rig; attribute a = r;`), and a
   directed attribute (`in attribute a = c;`) keeps its warning, as the pilot has both.
   A body written as an argument declares a feature with no kind keyword, as the pilot reads it
