@@ -7,30 +7,32 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// A statement about one case's role and another case's of the same spelling is about two:
-// a drag through the first is refused, however the second's name reads beside the first's.
+// A statement about one case's role and a namesake case's, written by a shorter name that
+// ends the first's, is about two: a drag through the first is refused.
 func TestApplyModelEditThroughOneCaseOfAStatementAboutItsNamesake(t *testing.T) {
 	const src = `package Trips {
-	private import OpenSysMLRenderings::*;
 	use case def Base {
 		subject s;
 		actor driver;
 	}
 	use case def Trip :> Base;
-	package Other {
-		private import OpenSysMLRenderings::*;
-		use case def Trip :> Base;
-		view both : CaseView {
-			expose Trips::Trip; expose Trip;
-			metadata DiagramLayout::Layout about Trips::Trip::driver, Trip::driver { x = 10; y = 5; }
-		}
+}
+package Other {
+	use case def Trip :> Trips::Base;
+}
+package Views {
+	private import OpenSysMLRenderings::*;
+	private import Other::Trip;
+	view both : CaseView {
+		expose Trips::Trip; expose Other::Trip;
+		metadata DiagramLayout::Layout about Trips::Trip::driver, Trip::driver { x = 10; y = 5; }
 	}
 }
 `
 	s, docURI := renderServer(t, "trips.sysml", src)
-	drawn := render(t, s, docURI, "Trips::Other::both")
+	drawn := render(t, s, docURI, "Views::both")
 	out := applyModelEdit(t, s, docURI, drawn.Version,
-		ModelEditOperation{Kind: EditSetLayout, Target: "Trips::Trip::driver", View: "Trips::Other::both", Layout: &ModelEditLayout{X: float(50), Y: float(5)}})
+		ModelEditOperation{Kind: EditSetLayout, Target: "Trips::Trip::driver", View: "Views::both", Layout: &ModelEditLayout{X: float(50), Y: float(5)}})
 	if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
 		t.Fatalf("result = %+v, want the drag refused as shared-annotation", out)
 	}
@@ -51,5 +53,17 @@ func TestApplyModelEditOfADeclaredNoteAboutTwoCasesRoles(t *testing.T) {
 		ModelEditOperation{Kind: EditSetNote, Declaration: &noteRange, Note: &ModelEditNote{Text: "drives", X: 130, Y: 50}})
 	if len(out.Refused) != 0 || out.Edit == nil {
 		t.Fatalf("result = %+v, want the note moved", out)
+	}
+}
+
+// A statement naming one case's role twice is about that case alone: an edit through it
+// is applied, rewriting the statement.
+func TestApplyModelEditThroughACaseOfAStatementRepeatingIt(t *testing.T) {
+	src := caseRoleModel("Trip::driver, Trip::driver 10")
+	s, docURI := renderServer(t, "trips.sysml", src)
+	drawn := render(t, s, docURI, "Trips::trips")
+	out := applyModelEdit(t, s, docURI, drawn.Version, dragTo(caseRoles(drawn, "driver")["Trip"], "Trips::trips", 50))
+	if len(out.Refused) != 0 || out.Edit == nil {
+		t.Fatalf("result = %+v, want the drag applied", out)
 	}
 }

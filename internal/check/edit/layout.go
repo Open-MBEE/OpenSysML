@@ -156,25 +156,33 @@ func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target
 		owner = target.sym.Owner()
 	}
 	// Through the declaring owner a statement about unrelated elements is rewritten whole, as ever.
-	shared := target.owner != nil
+	shared, mine := target.owner != nil, 0
 	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if via := sem.MemberLayoutOwner(other, target.sym); other.Node == site.Node && via != nil && owner != nil && via.Decl != owner.Decl {
+		if other.Node != site.Node || other.TypeFQN != site.TypeFQN {
+			continue
+		}
+		if via := sem.MemberLayoutOwner(other, target.sym); via != nil && owner != nil && via.Decl != owner.Decl {
 			shared = true
+		} else {
+			mine++
 		}
 	}
-	if !shared {
+	if !shared || mine >= len(names) {
 		return nil
 	}
 	own := target.sym.Name
 	if owner != nil {
 		own = notationName(owner) + "::" + source.QualifiedNameOf([]string{target.sym.Name})
 	}
-	// One name is the target's; any other, spelled alike or not, is another target.
-	others := names
-	if at := slices.IndexFunc(names, func(name string) bool {
-		return name == target.about || name == own || strings.HasSuffix(own, "::"+name)
-	}); at >= 0 {
-		others = slices.Delete(slices.Clone(names), at, at+1)
+	// The statement names the target as often as it resolves to it; the rest are other targets.
+	others := slices.Clone(names)
+	for _, same := range []func(string) bool{
+		func(name string) bool { return name == target.about || name == own },
+		func(name string) bool { return strings.HasSuffix(own, "::"+name) },
+	} {
+		for at := slices.IndexFunc(others, same); at >= 0 && mine > 0; at = slices.IndexFunc(others, same) {
+			others, mine = slices.Delete(others, at, at+1), mine-1
+		}
 	}
 	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
 	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,
