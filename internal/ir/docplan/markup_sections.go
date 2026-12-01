@@ -122,7 +122,7 @@ func (c *compiler) parseBody(owner, rep *symbols.Symbol) *parsedBody {
 		parsed.unchecked = prior
 		return parsed
 	}
-	blocks, err := language.Parse(body)
+	blocks, err := language.Parse(c.ctx, body)
 	if err == nil {
 		parsed.blocks = blocks
 		return parsed

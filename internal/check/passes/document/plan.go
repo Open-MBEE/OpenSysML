@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"errors"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
@@ -10,8 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 )
 
-// planSource names this pass in the diagnostics it emits.
-const planSource = "document-plan"
+// PlanSource names this pass in the diagnostics it emits.
+const PlanSource = "document-plan"
 
 // PlanPass validates native document definitions.
 type PlanPass struct{}
@@ -30,6 +31,10 @@ func (PlanPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []di
 	if scope == nil {
 		return nil
 	}
+	running := ctx.Options.Context
+	if running == nil {
+		running = context.Background()
+	}
 	var diagnostics []diag.Diagnostic
 	kit.WalkSymbols(ctx, scope, func(sym *symbols.Symbol) {
 		if !docplan.IsDocumentDefinition(ctx.Index, ctx.Model(), sym) {
@@ -38,7 +43,7 @@ func (PlanPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []di
 		if ctx.DownstreamOfFailure(sym.Decl) {
 			return
 		}
-		warnings, err := docplan.Validate(ctx.Index, ctx.Model(), ctx.Resolver(), sym)
+		warnings, err := docplan.Validate(running, ctx.Index, ctx.Model(), ctx.Resolver(), sym)
 		for _, warning := range warnings {
 			if reportedHere(ctx, name, warning) {
 				diagnostics = append(diagnostics, planDiagnostic(warning))
@@ -70,15 +75,15 @@ func planDiagnostic(err error) diag.Diagnostic {
 		return diag.Diagnostic{
 			Severity: diag.SeverityError,
 			Message:  err.Error(),
-			Code:     planSource,
-			Source:   planSource,
+			Code:     PlanSource,
+			Source:   PlanSource,
 		}
 	}
 	return diag.Diagnostic{
 		Severity: planning.Kind.Severity(),
 		Span:     planning.Origin.Span,
 		Message:  planning.Error(),
-		Code:     planSource + "-" + string(planning.Kind),
-		Source:   planSource,
+		Code:     PlanSource + "-" + string(planning.Kind),
+		Source:   PlanSource,
 	}
 }

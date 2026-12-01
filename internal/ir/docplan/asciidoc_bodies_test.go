@@ -1,6 +1,7 @@
 package docplan
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -161,7 +162,7 @@ func TestValidateLeavesBodiesOfMissingConverterUnchecked(t *testing.T) {
 
 	// Validation goes on past the bodies, one warning for all three, and
 	// still finds the paragraph that has no text.
-	warnings, err := Validate(fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Report"))
+	warnings, err := Validate(context.Background(), fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Report"))
 	if planning := planningError(t, err); planning.Kind != ErrorMissingText || planning.Content != "Observatory::Report::empty" {
 		t.Errorf("error %v, want %s at Observatory::Report::empty", err, ErrorMissingText)
 	}
@@ -198,7 +199,7 @@ func TestValidateReportsOneWarningPerBody(t *testing.T) {
 		}
 	`)
 	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "missing-converter"))
-	warnings, err := Validate(fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Report"))
+	warnings, err := Validate(context.Background(), fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Report"))
 	if err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
@@ -229,7 +230,7 @@ func TestValidateWarnsOfItsOwnBodiesOnly(t *testing.T) {
 	`)
 	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "missing-converter"))
 	for _, name := range []string{"Report", "Appendix"} {
-		warnings, err := Validate(fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, name))
+		warnings, err := Validate(context.Background(), fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, name))
 		if err != nil {
 			t.Fatalf("Validate %s: %v", name, err)
 		}

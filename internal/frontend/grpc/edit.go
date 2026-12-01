@@ -146,7 +146,10 @@ func (s *Service) ApplyEdits(ctx context.Context, req *pb.ApplyEditsRequest) (*p
 		return nil, err
 	}
 
-	result, err := edit.Apply(s.editModel(cached, edited), ops)
+	result, err := edit.Apply(s.editModel(ctx, cached, edited), ops)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		resp, err := s.editRefusal(err, edited.Source)
 		return withoutDocuments(resp, documents), err
@@ -202,7 +205,7 @@ func editedDocument(cached *CachedModel, name string) (*CachedDocument, error) {
 // editModel is the cached model as the edit engine reads it: edited is the
 // document the operations target, and every other is one a rename or delete
 // may rewrite.
-func (s *Service) editModel(cached *CachedModel, edited *CachedDocument) edit.Model {
+func (s *Service) editModel(ctx context.Context, cached *CachedModel, edited *CachedDocument) edit.Model {
 	others := make([]*CachedDocument, 0, len(cached.Documents)-1)
 	for _, doc := range cached.Documents {
 		if doc != edited {
@@ -215,8 +218,9 @@ func (s *Service) editModel(cached *CachedModel, edited *CachedDocument) edit.Mo
 		Index:      cached.Index,
 		ParseDiags: edited.ParseDiags,
 		SemDiags:   edited.Diagnostics,
-		Analysis:   passes.Options{Conformance: cached.Mode},
-		Text:       cachedSourceText(cached),
+		// Validating the edit stops with ctx.
+		Analysis: passes.Options{Conformance: cached.Mode, Context: ctx},
+		Text:     cachedSourceText(cached),
 		// The edited notation is analyzed in an index of its own, over the
 		// libraries and every document of the model the edit did not rewrite.
 		NewIndex: func() *symbols.Index {

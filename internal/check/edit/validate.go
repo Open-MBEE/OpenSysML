@@ -5,6 +5,9 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/document"
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -126,11 +129,69 @@ func (m Model) validate(edited rewrites) error {
 	text := source.TextOf(rewritten, m.Text)
 	for _, rr := range rereads {
 		after := errorsOnly(passes.AnalyzeWithSource(rr.sf.Name(), rr.sf.Kind(), rr.root, rr.editedParse, idx, m.Analysis, text))
+		// An analysis its context stopped holds part of a report, which judges nothing.
+		if err := m.Analysis.Cancelled(); err != nil {
+			return err
+		}
 		if introduced := introduced(rr.before, after); len(introduced) > 0 {
 			return invalidResult(own, rr.sf, introduced, "is not valid")
 		}
 	}
+	return m.validateProseElsewhere(idx, rewritten, text)
+}
+
+// validateProseElsewhere refuses the edit when a prose body of a document it did not
+// rewrite links what it removed or renamed: a link of another document names it too.
+func (m Model) validateProseElsewhere(idx *symbols.Index, rewritten map[string]*source.SourceFile, text source.Lookup) error {
+	if m.Text == nil { // no body of another document can be read
+		return nil
+	}
+	for _, name := range m.workspaceDocuments() {
+		doc, ok := m.inDocument(name)
+		if rewritten[name] != nil || !ok || len(doc.ParseDiags) > 0 {
+			continue
+		}
+		scope := idx.DocumentRoot(name)
+		if scope == nil || !holdsMarkupBody(scope) {
+			continue
+		}
+		root, ok := scope.Node().(*ast.RootNamespace)
+		if !ok {
+			continue
+		}
+		after := planErrors(passes.AnalyzeWithSource(name, doc.Source.Kind(), root, nil, idx, m.Analysis, text))
+		if err := m.Analysis.Cancelled(); err != nil {
+			return err
+		}
+		if introduced := introduced(planErrors(doc.SemDiags), after); len(introduced) > 0 {
+			return invalidResult(m.Source.Name(), doc.Source, introduced, "is not valid")
+		}
+	}
 	return nil
+}
+
+// holdsMarkupBody reports whether a document declares a textual representation in a
+// markup language, the only bodies a document plan reads links from.
+func holdsMarkupBody(scope *symbols.Scope) bool {
+	for _, sym := range kit.Symbols(nil, scope) {
+		if decl, ok := sym.Decl.(*ast.TextualRepresentation); ok {
+			if _, markup := markup.For(source.StringValue(decl.Language)); markup {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// planErrors keeps the errors the document plan reports.
+func planErrors(diags []diag.Diagnostic) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, d := range errorsOnly(diags) {
+		if d.Source == document.PlanSource {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // invalidResult refuses the edit for the errors introduced into sf, named when

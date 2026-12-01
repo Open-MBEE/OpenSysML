@@ -28,13 +28,14 @@ func locateAsciiDoc() (string, error) {
 	return path, nil
 }
 
-// runAsciiDoc feeds the body to the converter and returns its JSON.
-func runAsciiDoc(body string) ([]byte, error) {
+// runAsciiDoc feeds the body to the converter and returns its JSON; the converter
+// stops with parent, whose error is then the answer.
+func runAsciiDoc(parent context.Context, body string) ([]byte, error) {
 	path, err := locateAsciiDoc()
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), asciiDocTimeout)
+	ctx, cancel := context.WithTimeout(parent, asciiDocTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path) // #nosec G204 -- the operator names the converter
 	cmd.Stdin = strings.NewReader(body)
@@ -42,6 +43,9 @@ func runAsciiDoc(body string) ([]byte, error) {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
+		if parentErr := parent.Err(); parentErr != nil {
+			return nil, parentErr
+		}
 		detail := strings.TrimSpace(stderr.String())
 		if detail == "" {
 			detail = err.Error()

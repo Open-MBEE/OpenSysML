@@ -1,0 +1,78 @@
+package docplan
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
+
+// proseNames lists the names the links of every prose body of the fixture write,
+// each as the document spells it where the reference places it.
+func proseNames(t *testing.T, fixture planningFixture) []string {
+	t.Helper()
+	text := fixture.model.SourceText()
+	var names []string
+	var walk func(*symbols.Scope)
+	walk = func(scope *symbols.Scope) {
+		for _, sym := range scope.Declarations() {
+			for _, ref := range ProseReferences(context.Background(), fixture.index, fixture.model, fixture.resolver, sym, text) {
+				name := ""
+				for i, part := range ref.QN.Parts {
+					if i > 0 {
+						name += "::"
+					}
+					name += text(fixtureDoc, part.Span)
+				}
+				names = append(names, name)
+			}
+		}
+		for _, child := range scope.Children() {
+			walk(child)
+		}
+	}
+	walk(fixture.index.DocumentRoot(fixtureDoc))
+	slices.Sort(names)
+	return names
+}
+
+// The names a Markdown body links are placed where the document writes them: a
+// qualified name, each step of a chain, a value, and the document of a section path.
+func TestProseReferencesPlaceMarkdownLinks(t *testing.T) {
+	fixture := loadPlanningFixture(t, `
+		package Optics { part mirror { attribute mass = 12; part coating; } }
+		part def Appendix :> Document {
+			attribute redefines title = "Appendix";
+			rep language "markdown" /*
+			 * # Derivation
+			 *
+			 * Text.
+			 */
+		}
+		part def Report :> Document {
+			attribute redefines title = "Report";
+			rep language "markdown" /*
+			 * See [mirror](sysml:Optics::mirror), [](sysml:Optics::mirror.coating),
+			 * [](sysml:value:Optics::mirror.mass) and [](sysml:Appendix::derivation).
+			 */
+		}
+		part mirror { rep language "markdown" /* [](sysml:Optics::mirror) outside a document */ }
+	`)
+	want := []string{"Appendix", "Optics::mirror", "Optics::mirror", "Optics::mirror", "coating", "mass"}
+	if got := proseNames(t, fixture); !slices.Equal(got, want) {
+		t.Errorf("prose references %q, want %q", got, want)
+	}
+}
+
+// An AsciiDoc macro and cross reference write their target ahead of the label.
+func TestProseReferencesPlaceAsciiDocLinks(t *testing.T) {
+	useRecordedAsciiDoc(t)
+	fixture := loadPlanningFixtureFile(t, "../../doc/docrender/testdata/asciidoc_report.sysml")
+	got := proseNames(t, fixture)
+	for _, want := range []string{"Optics::mirror", "Optics::mount"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("prose references %q lack %s", got, want)
+		}
+	}
+}

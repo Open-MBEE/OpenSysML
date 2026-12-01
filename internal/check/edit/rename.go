@@ -1,10 +1,13 @@
 package edit
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sort"
 
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -77,6 +80,7 @@ type occurrence struct {
 func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, ident ast.Identification) ([]occurrence, []Referrer) {
 	var out []occurrence
 	var elsewhere []Referrer
+	text := m.currentText()
 	for _, doc := range m.workspaceDocuments() {
 		root, rootScope, ok := m.documentRoot(doc)
 		if !ok {
@@ -86,7 +90,7 @@ func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym 
 		seen := map[int]bool{}
 		seenReferrers := map[ast.Node]bool{}
 		var found []occurrence
-		for _, ref := range resolve.References(root, rootScope) {
+		for _, ref := range append(resolve.References(root, rootScope), m.proseReferences(r, sem, rootScope, text)...) {
 			if ref.QN == nil {
 				continue
 			}
@@ -119,6 +123,34 @@ func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym 
 	}
 	sortReferrers(elsewhere)
 	return out, elsewhere
+}
+
+// currentText reads the notation of every document as the edit holds it: the
+// documents it may rewrite from their sources, the others through Text.
+func (m Model) currentText() source.Lookup {
+	sources := map[string]*source.SourceFile{}
+	for _, name := range m.workspaceDocuments() {
+		if doc, ok := m.inDocument(name); ok {
+			sources[name] = doc.Source
+		}
+	}
+	return source.TextOf(sources, m.Text)
+}
+
+// proseReferences gathers the names the links of a document's prose bodies write,
+// which a document plan resolves as it does the references of the notation.
+func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootScope *symbols.Scope, text source.Lookup) []resolve.Reference {
+	ctx := m.Analysis.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var out []resolve.Reference
+	for _, sym := range kit.Symbols(nil, rootScope) {
+		if sym.Kind == symbols.SymbolTextualRepresentation {
+			out = append(out, docplan.ProseReferences(ctx, m.Index, sem, r, sym, text)...)
+		}
+	}
+	return out
 }
 
 // NameWritten is the element whose declared name a segment naming sym spells: sym, or the
