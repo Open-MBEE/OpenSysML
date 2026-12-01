@@ -22,6 +22,9 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 // though inline is set.
 func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics.Layout]bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
+	// An element drawn twice, by the view and by one nested in it, has one inline Layout: the
+	// first the import states takes it, and the body of the view that drew the other states that one.
+	inlineIn := map[string]string{}
 	for _, e := range imp.Edits {
 		viewName := imp.View
 		if e.View != "" {
@@ -29,7 +32,13 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 			viewName = e.View
 		}
 		if inline && !inView[e.Layout] || e.FQN == "" {
-			viewName = ""
+			first, twice := inlineIn[e.FQN]
+			if e.Kind == view.DrawioEditLayout && !twice {
+				inlineIn[e.FQN] = viewName
+			}
+			if e.Kind != view.DrawioEditLayout || e.FQN == "" || !twice || first == viewName {
+				viewName = ""
+			}
 		}
 		// An inline edit of what the view states for itself rewrites the view's own.
 		read := func(op Operation) Operation {
