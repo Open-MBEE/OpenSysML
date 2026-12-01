@@ -22,12 +22,18 @@ type auditShape struct {
 	model func(through string, usages int) (body, other string)
 	// own marks a node its drawn owner declares itself: the path of its usage is its declared name.
 	own bool
+	// beside is another element the shape's annotations are about, drawn after "|" with the node.
+	beside string
 }
 
 const auditBoth = " { x = 300; y = 200; }\n"
 
+func auditStyle(name string) string {
+	return "\tmetadata Style about " + name + " { fill = \"#00FF00\"; }\n"
+}
+
 func auditAbout(name string) string {
-	return "\tmetadata Layout about " + name + auditBoth + "\tmetadata Style about " + name + " { fill = \"#00FF00\"; }\n"
+	return "\tmetadata Layout about " + name + auditBoth + auditStyle(name)
 }
 
 // auditDefs nests the members through names under root, the innermost with the body given.
@@ -84,6 +90,33 @@ func auditShapes() []auditShape {
 				text += fmt.Sprintf("\tmetadata Layout about Plant::tank%d::%s { x = %d; y = 200; }\n\tmetadata Style about Plant::tank%d::%s { fill = \"#00FF00\"; }\n", i+1, through, 100+200*i, i+1, through)
 			}
 			return text + auditView, ""
+		}},
+		{name: "shared with a part", beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
+				auditAbout("Tank::"+through+", pump") + "\tview v : GeneralView { expose Plant::**; expose pump; }\n", ""
+		}},
+		{name: "shared with a usage", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpackage B { public import Tank::*; }\n" +
+				auditAbout(fmt.Sprintf("B::%s, Plant::tank%d::%s", through, usages, through)) + auditView, ""
+		}},
+		{name: "shared with a part, in the view", beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
+				"\tview v : GeneralView { expose Plant::**; expose pump;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through+", pump"), "\n\t", "\n\t\t") + "\t}\n", ""
+		}},
+		{name: "shared with a usage, by declared name", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
+				auditAbout(fmt.Sprintf("Tank::%s, Plant::tank%d::%s", through, usages, through)) + auditView, ""
+		}},
+		{name: "shared with a usage, in the view", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tview v : GeneralView { expose Plant::**;\n\t" +
+				strings.ReplaceAll(auditAbout(fmt.Sprintf("Tank::%s, Plant::tank%d::%s", through, usages, through)), "\n\t", "\n\t\t") + "\t}\n", ""
+		}},
+		{name: "package Style alone", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + auditStyle("Tank::"+through) + auditView, ""
+		}},
+		{name: "Style alone shared with a part", beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
+				auditStyle("Tank::"+through+", pump") + "\tview v : GeneralView { expose Plant::**; expose pump; }\n", ""
 		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
@@ -158,18 +191,20 @@ func auditEdits() []auditEdit {
 }
 
 // auditDrawn reads where the model draws the node's cells and how each is filled.
-func auditDrawn(t *testing.T, m Model, leaf string) (string, []string, []string, *view.Rendering, view.Options) {
+func auditDrawn(t *testing.T, m Model, leaf, beside string) (string, []string, []string, *view.Rendering, view.Options) {
 	t.Helper()
 	_, rendering, options := drawioModelOf(t, m, "P::v")
 	document, exported := drawioExport(t, rendering, options)
-	var ids, at []string
+	var ids, at, with []string
 	for i := range exported.Cells {
-		if cell := &exported.Cells[i]; cell.FQN == leaf && cell.Vertex {
+		if cell := &exported.Cells[i]; beside != "" && cell.FQN == beside && cell.Vertex {
+			with = append(with, "|", fmt.Sprintf("%g%s", cell.Geometry.X, cell.Style["fillColor"]))
+		} else if cell.FQN == leaf && cell.Vertex {
 			ids = append(ids, cell.ID)
 			at = append(at, fmt.Sprintf("%g%s", cell.Geometry.X, cell.Style["fillColor"]))
 		}
 	}
-	return document, ids, at, rendering, options
+	return document, ids, append(at, with...), rendering, options
 }
 
 // auditLines names the lines one text has and the other lacks, trimmed, but for the view's own
@@ -178,7 +213,7 @@ func auditLines(before, after string) string {
 	was := strings.Split(before, "\n")
 	var out []string
 	note := func(sign, line string) {
-		if line = strings.TrimSpace(line); line != "}" && !strings.HasPrefix(line, "view v : GeneralView { expose Plant::**;") {
+		if line = strings.TrimSpace(line); line != "}" && !strings.HasPrefix(line, "view v : GeneralView { expose ") {
 			out = append(out, sign+line)
 		}
 	}
@@ -212,7 +247,7 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 		declared, usage = "P::Plant::"+through, "P::Plant::"+through
 	}
 	m := load(src, other)
-	document, ids, before, rendering, options := auditDrawn(t, m, declared)
+	document, ids, before, rendering, options := auditDrawn(t, m, declared, shape.beside)
 	var ops []Operation
 	if e.ops != nil {
 		ops = e.ops(declared, usage)
@@ -242,7 +277,7 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 	if strings.HasPrefix(e.name, "drawio rename") {
 		leaf += "2"
 	}
-	_, _, after, _, _ = auditDrawn(t, load(string(res.Content), otherAfter), leaf)
+	_, _, after, _, _ = auditDrawn(t, load(string(res.Content), otherAfter), leaf, shape.beside)
 	return before, after, strings.TrimSpace(wrote), nil
 }
 

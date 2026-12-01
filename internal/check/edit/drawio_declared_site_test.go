@@ -256,15 +256,55 @@ func TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport(t *testing.
 }
 
 // TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt clears the Style of a seat as declared where one
-// statement is about it, through a re-export, and about the seat of one tank's valve: that one keeps it.
+// statement is about it and about the seat of one tank's valve: that one keeps it.
 func TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt(t *testing.T) {
-	src := usageChainHead + "\tpart def Tank { part valve { part seat; } }\n" + twoTanks + "\tpackage B { public import Tank::*; }\n" +
-		"\tmetadata Style about B::valve::seat, Plant::tank2::valve::seat { fill = \"#00FF00\"; }\n\tview v : GeneralView { expose Plant::**; }\n}\n"
-	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Tank::valve::seat", "", nil)})
-	if err != nil {
-		t.Fatal(err)
+	const kept = "metadata Style about Plant::tank2::valve::seat { fill = \"#00FF00\"; }"
+	for _, c := range []struct{ name, declared, view string }{
+		{"through a re-export", "B::valve::seat", ""},
+		{"by its declared name", "Tank::valve::seat", ""},
+		{"in the view", "Tank::valve::seat", "P::v"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			shared := "\tmetadata Style about " + c.declared + ", Plant::tank2::valve::seat { fill = \"#00FF00\"; }\n"
+			src := usageChainHead + "\tpart def Tank { part valve { part seat; } }\n" + twoTanks + "\tpackage B { public import Tank::*; }\n"
+			if c.view == "" {
+				src += shared + auditView + "}\n"
+			} else {
+				src += "\tview v : GeneralView { expose Plant::**;\n\t" + shared + "\t}\n}\n"
+			}
+			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Tank::valve::seat", c.view, nil)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(res.Content); !strings.Contains(got, kept) || strings.Contains(got, c.declared+",") {
+				t.Errorf("the seat of tank2's valve did not keep the Style alone:\n%s", got)
+			}
+		})
 	}
-	if got := string(res.Content); !strings.Contains(got, "metadata Style about Plant::tank2::valve::seat { fill = \"#00FF00\"; }") {
-		t.Errorf("the seat of tank2's valve did not keep the Style:\n%s", got)
+}
+
+// TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView recolours and uncolours, inline, an
+// inherited valve whose Style, stated outside every view, is also about another part.
+func TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part pump; }\n" +
+		"\tmetadata Style about Tank::valve, Plant::pump { fill = \"#00FF00\"; }\n" + auditView + "}\n"
+	for name, change := range map[string]func(string) string{
+		"recolour": auditRecolour,
+		"uncolour": func(cell string) string { return drawioFill.ReplaceAllString(cell, "") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, rendering, options := drawioModel(t, src, "P::v")
+			res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(int) bool { return true }, change)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := string(res.Content)
+			if !strings.Contains(got, "metadata Style about Plant::pump { fill = \"#00FF00\"; }") || strings.Contains(got, "Tank::valve,") {
+				t.Errorf("the pump did not keep the Style alone:\n%s", got)
+			}
+			if recoloured := strings.Contains(got, "metadata Style about Tank::valve { fill = \"#FFCC00\"; }"); recoloured != (name == "recolour") {
+				t.Errorf("the valve's own Style is not as the file shows it:\n%s", got)
+			}
+		})
 	}
 }
