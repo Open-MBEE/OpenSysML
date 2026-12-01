@@ -192,7 +192,7 @@ func (m Model) checkCopies(ops []Operation) error {
 	var keys []annotation
 	edits, copies := map[annotation][]int{}, map[annotation][]string{}
 	for i, op := range ops {
-		if len(op.Copies) == 0 || op.Target == "" {
+		if len(op.Copies) == 0 || op.Target == "" || op.Annotation == "" {
 			continue
 		}
 		key := written(i, op)

@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -49,7 +50,8 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		case view.DrawioEditPicture:
 			op = SetPictureAt(e.Origin.Span, e.Picture).DeclaredIn(e.Origin.Doc)
 		case view.DrawioEditRename:
-			op = Rename(e.FQN, e.NewName).DeclaredIn(e.Origin.Doc)
+			// A rename rewrites the one declaration, whichever usage's node the file renamed.
+			op = Rename(cmp.Or(e.Declared, e.FQN), e.NewName).DeclaredIn(e.Origin.Doc)
 		default:
 			continue
 		}
