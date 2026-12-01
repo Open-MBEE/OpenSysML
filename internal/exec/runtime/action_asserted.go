@@ -15,7 +15,11 @@ import (
 func (e *ActionExecutor) AssertedConstraints() []Asserted {
 	if !e.assertedKnown {
 		e.assertedKnown = true
-		e.asserted = e.ctx.assertedBy(e.graph.Nodes, e.action, e.performed)
+		var steps []ast.Node
+		if e.graph != nil {
+			steps = e.graph.Nodes
+		}
+		e.asserted = e.ctx.assertedBy(steps, e.action, e.performed)
 	}
 	return e.asserted
 }
@@ -79,9 +83,13 @@ func assertedViolation(exec asserting) error {
 }
 
 // nodeAsserted lists the constraints the action node perf performs asserts of that
-// performance, less those among the steps of its own flow.
+// performance, less those among the steps of its own flow; a body's flow performs
+// the action whose body it is.
 func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
-	if perf == nil || perf.parent == nil || perf.body || perf.node == nil {
+	if perf == nil || perf.parent == nil || perf.node == nil {
+		return nil
+	}
+	if perf.body && (perf.scope == nil || perf.scope.Node() != perf.node) {
 		return nil
 	}
 	if asserted, known := e.asserted[perf.node]; known {
@@ -91,7 +99,11 @@ func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
 	if perf.graph != nil {
 		steps = perf.graph.Nodes
 	}
-	asserted := e.ctx.assertedBy(steps, memberSymbol(perf.parent.scope, perf.node))
+	behavior := memberSymbol(perf.parent.scope, perf.node)
+	if perf.body {
+		behavior = perf.scope.Owner()
+	}
+	asserted := e.ctx.assertedBy(steps, behavior)
 	if e.asserted == nil {
 		e.asserted = make(map[ast.Node][]Asserted)
 	}
@@ -111,7 +123,7 @@ func (e *performances) nodeViolation(perf *actionFrame) error {
 }
 
 // movedViolation judges the state one token move left: the nested performances still
-// under way, and under a sweep, which a check does not judge, the action's own.
+// under way and the action's own, but for an action a check judges by its properties.
 func (e *ActionExecutor) movedViolation() error {
 	seen := make(map[*actionFrame]bool)
 	for _, t := range e.tokens {
@@ -122,7 +134,8 @@ func (e *ActionExecutor) movedViolation() error {
 			}
 		}
 	}
-	if e.ctx.scheduling().oneMove() {
+	_, own := e.owner.(*ActionExecutor)
+	if own && e.ctx.scheduling().oneMove() {
 		return nil
 	}
 	for _, a := range e.AssertedConstraints() {
@@ -133,10 +146,19 @@ func (e *ActionExecutor) movedViolation() error {
 	return nil
 }
 
-// stateViolation is the violation of the first constraint an active state asserts
-// that is false of what the machine and the states around it hold now.
+// stateViolation is the violation of the first constraint an active state, or a
+// state enclosing one, asserts that is false of what the machine and the states
+// around it hold now.
 func (e *StateExecutor) stateViolation() error {
-	for _, state := range e.activeStates() {
+	var states []*ast.StateNode
+	for _, active := range e.activeStates() {
+		for _, state := range e.getParentChain(active) {
+			if !slices.Contains(states, state) {
+				states = append(states, state)
+			}
+		}
+	}
+	for _, state := range states {
 		asserted, known := e.stateAsserted[state]
 		if !known {
 			if scope := e.graph.StateScopes[state]; scope != nil {
