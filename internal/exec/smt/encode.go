@@ -236,6 +236,9 @@ func (e *Encoding) collectFeatures() error {
 			e.domains[read.Name] = term
 		}
 	}
+	if err := e.collectPerformerDerived(); err != nil {
+		return err
+	}
 	if err := e.checkDerived(); err != nil {
 		return err
 	}
@@ -328,6 +331,35 @@ func (e *Encoding) collectDerived(attr lower.Attribute, fp lower.Footprint, writ
 type derivedFeature struct {
 	name string
 	expr *solve.Expression
+}
+
+// collectPerformerDerived keeps, for each attribute of the performing object the flow
+// reads that a binding values over other features, the expression every state defines it by.
+func (e *Encoding) collectPerformerDerived() error {
+	label := nodeLabel(initialOf(e.Flow.Graph))
+	for settled := false; !settled; {
+		settled = true
+		for _, name := range slices.Sorted(maps.Keys(e.features)) {
+			v := e.features[name]
+			if _, derived := e.derived[name]; derived || v.Symbol == nil {
+				continue
+			}
+			binding, scope := e.held.PerformerBinding(v.Symbol)
+			if binding == nil {
+				continue
+			}
+			expr, err := e.expression(binding, scope, "value of "+v.Symbol.Name, label)
+			if err != nil {
+				return err
+			}
+			if len(expressionReads(expr)) == 0 {
+				continue
+			}
+			e.derived[name] = derivedFeature{name: v.Symbol.Name, expr: expr}
+			settled = false
+		}
+	}
+	return nil
 }
 
 // checkDerived refuses a derived feature whose declared type narrows its sort, and one that
@@ -886,7 +918,7 @@ func (e *Encoding) initialPerformer(env *env) error {
 			continue
 		}
 		value, held, owned := e.held.PerformerValue(base.Symbol)
-		if !owned {
+		if _, derived := e.derived[base.Name]; !owned || derived {
 			continue
 		}
 		if !held {
