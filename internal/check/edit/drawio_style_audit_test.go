@@ -75,8 +75,23 @@ func stylePlaces() []stylePlace {
 			return defs("") + plant + "\tpart pump;\n" + about("Tank::"+every+", pump", other) + about(usage, own) +
 				"\tview v : GeneralView { expose Plant::**; expose pump; }\n", ""
 		}},
+		{name: "shared with a usage", sole: true, model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
+			return defs("") + plant + about("Tank::"+every+", Plant::tank1::"+every, other) + about(usage, own) + auditView, ""
+		}},
+		{name: "one statement", sole: true, model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
+			return defs("") + plant + about("Tank::"+every+", "+usage, own) + auditView, ""
+		}},
+		{name: "one statement through a re-export", sole: true, model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
+			return defs("") + plant + "\tpackage B { public import Tank::*; }\n" + about("B::"+every+", "+usage, own) + auditView, ""
+		}},
+		{name: "one statement in the view", sole: true, model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
+			return defs("") + plant + "\tview v : GeneralView { expose Plant::**;\n\t" + about("Tank::"+every+", "+usage, own) + "\t}\n", ""
+		}},
 		{name: "in the view", model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
 			return defs("") + plant + "\tview v : GeneralView { expose Plant::**;\n\t" + about("Tank::"+every, other) + "\t" + about(usage, own) + "\t}\n", ""
+		}},
+		{name: "in the view over the package's", sole: true, model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
+			return defs("") + plant + about("Tank::"+every, other) + "\tview v : GeneralView { expose Plant::**;\n\t" + about(usage, own) + "\t}\n", ""
 		}},
 		{name: "other document", model: func(defs func(string) string, plant, every, usage, other, own string) (string, string) {
 			return defs("") + plant + auditView,
@@ -126,17 +141,22 @@ func TestStylePropertyEditAudit(t *testing.T) {
 		t.Run(prop.name, func(t *testing.T) {
 			t.Parallel()
 			var got strings.Builder
-			for _, through := range []string{"valve", "valve::seat"} {
+			for _, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
 				for _, place := range stylePlaces() {
 					for _, state := range []string{"same", "different", "none"} {
-						if state == "none" && place.sole {
+						if state == "none" && place.sole || state == "different" && strings.HasPrefix(place.name, "one statement") {
 							continue
 						}
 						other := map[string]string{"same": prop.same, "different": `fill = "#0000FF"`, "none": ""}[state]
 						if state == "different" && prop.name == "fill" {
 							other = `line = "#0000FF"`
 						}
-						for usages := 1; usages <= 2; usages++ {
+						first := 1
+						if place.name == "shared with a usage" || strings.HasPrefix(place.name, "one statement") {
+							// With one usage the two Styles would be about the same node.
+							first = 2
+						}
+						for usages := first; usages <= 2; usages++ {
 							fmt.Fprintf(&got, "\n## %s; %s; other states %s; %d usage(s)\n", through, place.name, state, usages)
 							stylePropertyCells(t, &got, prop, place, through, other, usages)
 						}

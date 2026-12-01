@@ -161,6 +161,51 @@ remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P:
 clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
 
+## valve; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve, Plant::tank2::valve { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve { bold = true; } -metadata Style about Tank::valve, Plant::tank2::valve { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve, Plant::tank2::valve { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about B::valve { bold = true; } -metadata Style about B::valve, Plant::tank2::valve { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve, Plant::tank2::valve { bold = true; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve, Plant::tank2::valve { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve { bold = true; } -metadata Style about Tank::valve, Plant::tank2::valve { bold = true; }
+
 ## valve; in the view; other states same; 1 usage(s)
 drawn                      [fontStyle=1]
 remove inline, one         []; -metadata Style about Tank::valve { bold = true; } -metadata Style about Plant::tank1::valve { bold = true; }
@@ -214,6 +259,42 @@ remove view-body, one      [] []; -metadata Style about Plant::tank2::valve { bo
 remove view-body, all      [] []; -metadata Style about Plant::tank2::valve { bold = true; }
 clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
 clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve { bold = true; }
+
+## valve; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Tank::valve { bold = true; } -metadata Style about Plant::tank1::valve { bold = true; }
+remove inline, all         []; -metadata Style about Tank::valve { bold = true; } -metadata Style about Plant::tank1::valve { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1]; -metadata Style about Plant::tank1::valve { bold = true; }
+
+## valve; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve { bold = true; } -metadata Style about Plant::tank2::valve { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve { bold = true; }
+
+## valve; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { bold = true; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { bold = true; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { bold = true; }
+
+## valve; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { bold = true; }
 
 ## valve; other document; other states same; 1 usage(s)
 drawn                      [fontStyle=1]
@@ -431,6 +512,51 @@ remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style
 clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
 
+## valve::seat; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat, Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about B::valve::seat { bold = true; } -metadata Style about B::valve::seat, Plant::tank2::valve::seat { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { bold = true; }
+
 ## valve::seat; in the view; other states same; 1 usage(s)
 drawn                      [fontStyle=1]
 remove inline, one         []; -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank1::valve::seat { bold = true; }
@@ -485,6 +611,42 @@ remove view-body, all      [] []; -metadata Style about Plant::tank2::valve::sea
 clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
 clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve::seat { bold = true; }
 
+## valve::seat; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank1::valve::seat { bold = true; }
+remove inline, all         []; -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank1::valve::seat { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+
+## valve::seat; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+
+## valve::seat; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { bold = true; }
+
+## valve::seat; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { bold = true; }
+
 ## valve::seat; other document; other states same; 1 usage(s)
 drawn                      [fontStyle=1]
 remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve::seat { bold = true; } -metadata Style about P::Plant::tank1::valve::seat { bold = true; }
@@ -538,3 +700,354 @@ remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style
 remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
 clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { bold = true; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states none; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states none; 2 usage(s)
+drawn                      [] [fontStyle=1]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about B::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about B::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat::ring { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { bold = true; } }}} } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { bold = true; } }}} } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { bold = true; } }}} } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; +metadata Style about pump { bold = true; } -metadata Style about Tank::valve::seat::ring, pump { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; +metadata Style about pump { bold = true; } -metadata Style about Tank::valve::seat::ring, pump { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; +metadata Style about pump { bold = true; } -metadata Style about Tank::valve::seat::ring, pump { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; +metadata Style about B::valve::seat::ring { bold = true; } -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; +metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, all      []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states none; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, all      []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   []; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view; other states none; 2 usage(s)
+drawn                      [] [fontStyle=1]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, all      [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { bold = true; } -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontStyle=1] [fontStyle=1]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { bold = true; }
+
+## valve::seat::ring; other document; other states same; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { bold = true; } -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { bold = true; } -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states same; 2 usage(s)
+drawn                      [fontStyle=1] [fontStyle=1]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { bold = true; } -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fontStyle=1] [fontStyle=1]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states different; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontStyle=1]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states none; 1 usage(s)
+drawn                      [fontStyle=1]
+remove inline, one         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states none; 2 usage(s)
+drawn                      [] [fontStyle=1]
+remove inline, one         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { bold = true; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear

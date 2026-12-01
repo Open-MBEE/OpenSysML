@@ -215,6 +215,66 @@ change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramL
 clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
 
+## valve; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 20; } +metadata Style about Plant::tank1::valve { fontSize = 24; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank1::valve { fontSize = 20; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 18; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } +metadata Style about Tank::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve { fontSize = 18; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve, Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about B::valve { fontSize = 18; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about B::valve, Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } +metadata Style about B::valve { fontSize = 24; } -metadata Style about B::valve, Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about B::valve { fontSize = 18; } -metadata Style about B::valve, Plant::tank2::valve { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 18; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 18; } +metadata Style about Plant::tank2::valve { fontSize = 24; } +metadata DiagramLayout::Style about P::Plant::tank1::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 18; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve { fontSize = 18; } -metadata Style about Tank::valve, Plant::tank2::valve { fontSize = 18; }
+
 ## valve; in the view; other states same; 1 usage(s)
 drawn                      [fontSize=18]
 remove inline, one         []; -metadata Style about Tank::valve { fontSize = 20; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
@@ -286,6 +346,54 @@ change inline, all         [] [fontSize=24]; +metadata Style about Plant::tank2:
 change view-body, one      [] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
 clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
 clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+
+## valve; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Tank::valve { fontSize = 20; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+remove inline, all         []; -metadata Style about Tank::valve { fontSize = 20; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+
+## valve; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve { fontSize = 20; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve { fontSize = 24; } +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Tank::valve { fontSize = 20; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+
+## valve; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve { fontSize = 24; } -metadata Style about Plant::tank1::valve { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { fontSize = 18; }
+
+## valve; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve { fontSize = 24; } -metadata Style about Plant::tank2::valve { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { fontSize = 18; }
 
 ## valve; other document; other states same; 1 usage(s)
 drawn                      [fontSize=18]
@@ -575,6 +683,66 @@ change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramL
 clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
 
+## valve::seat; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat { fontSize = 20; } +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank1::valve::seat { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } +metadata Style about Tank::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve::seat { fontSize = 18; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about B::valve::seat { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about B::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } +metadata Style about B::valve::seat { fontSize = 24; } -metadata Style about B::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about B::valve::seat { fontSize = 18; } -metadata Style about B::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } +metadata Style about Tank::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve::seat { fontSize = 18; } -metadata Style about Tank::valve::seat, Plant::tank2::valve::seat { fontSize = 18; }
+
 ## valve::seat; in the view; other states same; 1 usage(s)
 drawn                      [fontSize=18]
 remove inline, one         []; -metadata Style about Tank::valve::seat { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
@@ -647,6 +815,54 @@ change view-body, one      [] [fontSize=24]; +metadata Style about Plant::tank2:
 clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
 clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
 
+## valve::seat; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Tank::valve::seat { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+remove inline, all         []; -metadata Style about Tank::valve::seat { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+
+## valve::seat; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Tank::valve::seat { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+
+## valve::seat; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { fontSize = 18; }
+
+## valve::seat; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { fontSize = 18; }
+
 ## valve::seat; other document; other states same; 1 usage(s)
 drawn                      [fontSize=18]
 remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve::seat { fontSize = 20; } -metadata Style about P::Plant::tank1::valve::seat { fontSize = 18; }
@@ -718,3 +934,471 @@ change inline, all         [] [fontSize=24]; [l.sysml] +metadata Style about P::
 change view-body, one      [] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fontSize = 24; }
 clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { fontSize = 18; }
 clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states none; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; package; other states none; 2 usage(s)
+drawn                      [] [fontSize=18]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about B::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about B::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about B::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about B::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; through a re-export; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { fontSize = 20; } }}} } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { fontSize = 20; } }}} } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; +part def Tank { part valve { part seat { part ring;}} } -part def Tank { part valve { part seat { part ring { @Style { fontSize = 20; } }}} } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +part def Tank { part valve { part seat { part ring { @Style { fontSize = 24; } }}} } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -part def Tank { part valve { part seat { part ring { @Style { fontSize = 20; } }}} } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; in the body; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; +metadata Style about pump { fontSize = 20; } -metadata Style about Tank::valve::seat::ring, pump { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; +metadata Style about pump { fontSize = 20; } -metadata Style about Tank::valve::seat::ring, pump { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; +metadata Style about pump { fontSize = 20; } -metadata Style about Tank::valve::seat::ring, pump { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about pump { fontSize = 20; } +metadata Style about Tank::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, pump { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a part; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a usage; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 20; } +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank1::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; shared with a usage; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } +metadata Style about Tank::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve::seat::ring { fontSize = 18; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement through a re-export; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about B::valve::seat::ring { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } +metadata Style about B::valve::seat::ring { fontSize = 24; } -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=18] [fontSize=18]; +metadata Style about B::valve::seat::ring { fontSize = 18; } -metadata Style about B::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; one statement in the view; other states same; 2 usage(s)
+drawn                      [fontSize=18] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } +metadata Style about Tank::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=18] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 18; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=18] [fontSize=18]; +metadata Style about Tank::valve::seat::ring { fontSize = 18; } -metadata Style about Tank::valve::seat::ring, Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, all      []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states none; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, all      []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   []; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view; other states none; 2 usage(s)
+drawn                      [] [fontSize=18]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, all      [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, one         [] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view over the package's; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view over the package's; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring is drawn next by a Style stated outside P::v; clear it with an inline import
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; +metadata Style about Tank::valve::seat::ring { fontSize = 24; } +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Tank::valve::seat::ring { fontSize = 20; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontSize=20] [fontSize=20]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view over the package's; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, one         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata Style about Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; in the view over the package's; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, one         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata Style about Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat::ring { fontSize = 18; }
+
+## valve::seat::ring; other document; other states same; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { fontSize = 20; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { fontSize = 20; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states same; 2 usage(s)
+drawn                      [fontSize=20] [fontSize=18]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat::ring and P::Plant::tank2::valve::seat::ring; edit them alike
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Tank::valve::seat::ring { fontSize = 20; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=20] [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24] [fontSize=24]; [l.sysml] +metadata Style about P::Tank::valve::seat::ring { fontSize = 24; } +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Tank::valve::seat::ring { fontSize = 20; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=20] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fontSize=20] [fontSize=20]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states different; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontSize=18]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [fillColor=#0000FF] [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fillColor=#0000FF] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states none; 1 usage(s)
+drawn                      [fontSize=18]
+remove inline, one         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change inline, all         [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+change view-body, one      [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat::ring carries no Style in P::v to clear
+
+## valve::seat::ring; other document; other states none; 2 usage(s)
+drawn                      [] [fontSize=18]
+remove inline, one         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
+change inline, one         [] [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change inline, all         [] [fontSize=24]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; } -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+change view-body, one      [] [fontSize=24]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fontSize = 24; }
+clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat::ring { fontSize = 18; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
