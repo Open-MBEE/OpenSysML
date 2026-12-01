@@ -178,9 +178,10 @@ type Model struct {
 	// of, which a behavior that object performs routes over.
 	objectConns map[*symbols.Symbol][]lower.Connection
 
-	// namespaceConns memoizes the connections each package or namespace declares
-	// at its own level, which a behavior of an object it holds a usage for routes over.
-	namespaceConns map[*symbols.Scope][]lower.Connection
+	// namespaceConns memoizes the connections the packages and namespaces declare at
+	// their own level, which a behavior of an object a usage of one stands for routes over.
+	namespaceConns      []lower.Connection
+	namespaceConnsBuilt bool
 
 	// bindingIR memoizes binding connectors declared by each materialized
 	// object type, including bindings inherited from its supertypes.
@@ -323,7 +324,6 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 		toolExecutions:      make(map[*symbols.Symbol]*toolExecution),
 		toolUnits:           make(map[toolUnitKey]semantics.Unit),
 		objectConns:         make(map[*symbols.Symbol][]lower.Connection),
-		namespaceConns:      make(map[*symbols.Scope][]lower.Connection),
 		bindingIR:           make(map[*symbols.Symbol][]lower.Binding),
 		flowIR:              make(map[*symbols.Symbol][]lower.FeatureFlow),
 		hoistingBindings:    make(map[*symbols.Symbol]bool),

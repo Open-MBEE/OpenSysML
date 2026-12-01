@@ -1,0 +1,115 @@
+package runtime
+
+import (
+	"errors"
+	"testing"
+)
+
+// namespaceEndpointHead declares the receiver and sender definitions the endpoint cases use.
+const namespaceEndpointHead = `
+	package test {
+		private import ScalarValues::*;
+		item def Ping;
+		port def Wire { in item request : Ping; }
+		part def Receiver {
+			port inp : Wire;
+			exhibit state m {
+				attribute heard : Integer = 0;
+				entry; then waiting;
+				state waiting;
+				state counted;
+				transition first waiting accept Ping via inp
+					do assign heard := heard + 1
+					then counted;
+			}
+		}
+		part def Operator {
+			port outp : ~Wire;
+			perform action go {
+				first start;
+				then action p send new Ping() via outp;
+				then done;
+			}
+		}
+`
+
+// A package's connection joins the usages its ends name however they are spelled: qualified,
+// aliased, imported, in another package, or through a reference holding the usage's object.
+func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
+	cases := []struct {
+		name, body, sender string
+		receivers          int
+	}{
+		{"a_qualified_end", `part system : Receiver; part operator : Operator;
+		interface link connect test::operator.outp to test::system.inp; }`, "test::operator", 1},
+		{"an_aliased_end", `part system : Receiver; part operator : Operator;
+		alias sys for system;
+		interface link connect operator.outp to sys.inp; }`, "test::operator", 1},
+		{"an_imported_end", `package Other { part system : test::Receiver; }
+		private import Other::*; part operator : Operator;
+		interface link connect operator.outp to system.inp; }`, "test::operator", 1},
+		{"a_reference_bound_by_value", `part system : Receiver; part operator : Operator;
+		ref part destination : Receiver [1] = system;
+		interface link connect operator.outp to destination.inp; }`, "test::operator", 1},
+		{"a_reference_collection_bound_by_value", `part real : Receiver [2]; part operator : Operator;
+		ref part systems : Receiver [2] = real;
+		interface link connect operator.outp to systems.inp; }`, "test::operator", 2},
+		{"a_sending_reference_bound_by_value", `part system : Receiver; part operator : Operator;
+		ref part source : Operator = operator;
+		interface link connect source.outp to system.inp; }`, "test::operator", 1},
+		{"ends_in_a_nested_package", `package Inner { part system : Receiver; part operator : Operator; }
+		interface link connect Inner::operator.outp to Inner::system.inp; }`, "test::Inner::operator", 1},
+		{"a_connection_in_a_nested_package", `part system : Receiver;
+		package Inner { part operator : Operator;
+			interface link connect operator.outp to system.inp; } }`, "test::Inner::operator", 1},
+		{"ends_in_sibling_packages", `package A { part system : Receiver; } package B { part operator : Operator; }
+		package W { interface link connect B::operator.outp to A::system.inp; } }`, "test::B::operator", 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			file := parseAndBuild(t, namespaceEndpointHead+c.body)
+			idx, _, ctx := buildRuntime(t, "<test>", file)
+			if _, err := instantiateReporting(ctx, oneSymbol(t, idx, c.sender)); err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			receivers := 0
+			for _, inst := range ctx.instances {
+				if _, receives := inst.FeatureValues["m"]; !receives {
+					continue
+				}
+				receivers++
+				if got := heardBy(t, ctx, inst, "m"); got != 1 {
+					t.Errorf("object #%d of %s heard %d, want 1", inst.ID, SymbolText(inst.Type), got)
+				}
+			}
+			if receivers != c.receivers {
+				t.Errorf("receivers = %d, want %d", receivers, c.receivers)
+			}
+		})
+	}
+
+	// A connection joins the usages it names, not same-named usages of another package.
+	t.Run("another_packages_same_named_usages_are_not_joined", func(t *testing.T) {
+		src := namespaceEndpointHead + `
+		package A { part system : Receiver; part operator : Operator;
+			interface link connect operator.outp to system.inp; }
+		package B { part system : Receiver; part operator : Operator; } }`
+		_, _, err := instantiateInSource(t, src, "test::B::operator")
+		if !errors.Is(err, errUnroutableSend) {
+			t.Fatalf("err = %v, want errUnroutableSend", err)
+		}
+	})
+
+	// References subsetting each other are refused as the cycle they are, not walked forever.
+	t.Run("references_subsetting_each_other_are_refused", func(t *testing.T) {
+		src := namespaceEndpointHead + `
+		part operator : Operator;
+		ref part a : Receiver [0..1] :> b;
+		ref part b : Receiver [0..1] :> a;
+		interface link connect operator.outp to a.inp; }`
+		_, _, err := instantiateInSource(t, src, "test::operator")
+		if !errors.Is(err, ErrCyclicFeatureValue) {
+			t.Fatalf("err = %v, want ErrCyclicFeatureValue", err)
+		}
+	})
+}

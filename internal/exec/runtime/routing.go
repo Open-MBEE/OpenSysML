@@ -183,17 +183,12 @@ func (ctx *Context) ownerDeliveries(
 					continue
 				}
 				segments := strings.Split(end, ".")
+				var addrs []messageAddress
+				var err error
 				if owner == nil {
-					// An end a package declares is led by one of its usages, which must hold an object.
-					if empty, err := ctx.ledByUnsuppliedReference(conn.Scope, segments); err != nil {
-						return err
-					} else if empty {
-						continue
-					}
-				}
-				addrs, err := ctx.featureAddresses(conn.Scope, owner, segments)
-				if err == nil && owner == nil && len(addrs) == 0 {
-					addrs, err = ctx.namespaceCollectionAddresses(conn.Scope, segments)
+					addrs, err = ctx.namespaceEndAddresses(conn.Scope, segments)
+				} else {
+					addrs, err = ctx.featureAddresses(conn.Scope, owner, segments)
 				}
 				if err != nil {
 					return err
@@ -231,86 +226,131 @@ func (ctx *Context) ownerDeliveries(
 		}
 	}
 	// An object no other holds that a package's usage stands for is joined by the
-	// connections the package declares, which name it by the usage's name.
-	if scope := namespaceHolding(child); scope != nil {
-		paths := make([]string, len(sendingPaths))
-		for i, path := range sendingPaths {
-			paths[i] = child.Type.Name + "." + path
-		}
+	// connections packages declare, whose ends name that usage however they spell it.
+	if namespaceHeld(child) {
 		// No object owns them, so a variant's connection is realized by the selection made without one.
-		conns := ctx.realizedConnections(ctx.namespaceConnections(scope), nil)
-		if err := scan(nil, conns, paths, targetSyms); err != nil {
-			return nil, mismatch, err
+		for _, conn := range ctx.realizedConnections(ctx.namespaceConnections(), nil) {
+			paths, syms, err := ctx.namespaceSendingPaths(conn, child, sendingPaths, targetSyms)
+			if err != nil {
+				return nil, mismatch, err
+			}
+			if len(paths) == 0 {
+				continue
+			}
+			if err := scan(nil, []lower.Connection{conn}, paths, syms); err != nil {
+				return nil, mismatch, err
+			}
 		}
 	}
 	return out, mismatch, nil
 }
 
-// namespaceHolding returns the scope of the package or namespace whose usage the
-// object top stands for, nil when top is held by another object, or no usage is its type.
-func namespaceHolding(top *Instance) *symbols.Scope {
-	if top == nil || top.owner != nil || top.Type == nil || top.Type.Name == "" {
-		return nil
+// namespaceHeld reports whether the object top stands for a usage a package or
+// namespace declares, rather than being held by another object or of no usage.
+func namespaceHeld(top *Instance) bool {
+	if top == nil || top.owner != nil || top.Type == nil {
+		return false
 	}
 	if _, usage := top.Type.Decl.(*ast.Usage); !usage {
-		return nil
+		return false
 	}
-	if scope := top.Type.OwnerScope; scope != nil && namespaceScope(scope) {
-		return scope
-	}
-	return nil
+	return top.Type.OwnerScope != nil && namespaceScope(top.Type.OwnerScope)
 }
 
-// namespaceConnections returns the lowered connections a package or namespace declares
-// at its own level, in declaration order. They are lowered once per scope.
-func (ctx *Context) namespaceConnections(scope *symbols.Scope) []lower.Connection {
-	if conns, ok := ctx.model.namespaceConns[scope]; ok {
-		return conns
+// namespaceConnections returns the lowered connections every package or namespace declares
+// at its own level, in document then declaration order. They are lowered once per model.
+func (ctx *Context) namespaceConnections() []lower.Connection {
+	if ctx.model.namespaceConnsBuilt {
+		return ctx.model.namespaceConns
 	}
 	var conns []lower.Connection
-	if owner := scope.Owner(); owner != nil {
-		conns = lower.ToNamespaceConnections(owner.Decl, scope)
-	}
-	ctx.model.namespaceConns[scope] = conns
+	ctx.eachNamespaceUsage(func(*symbols.Symbol) {}, func(scope *symbols.Scope) {
+		if owner := scope.Owner(); owner != nil {
+			conns = append(conns, lower.ToNamespaceConnections(owner.Decl, scope)...)
+		}
+	})
+	ctx.model.namespaceConns, ctx.model.namespaceConnsBuilt = conns, true
 	return conns
 }
 
-// namespaceCollectionAddresses resolves a connection end led by a usage a package declares of
-// several objects to one address per object, as an end led by a part's collection resolves.
-func (ctx *Context) namespaceCollectionAddresses(scope *symbols.Scope, segments []string) ([]messageAddress, error) {
+// namespaceEndLead splits an end a package's connection names into the usage leading it,
+// past any package qualifying that usage, and the path walked from the usage's objects.
+func (ctx *Context) namespaceEndLead(scope *symbols.Scope, segments []string) (*symbols.Symbol, []string, bool) {
 	for n := 1; n < len(segments); n++ {
 		sym, ok := ctx.pathSymbol(scope, segments[:n])
-		if !ok || !ctx.namesObjects(sym) {
-			continue
+		if !ok {
+			return nil, nil, false
 		}
-		owners, err := ctx.denotedObjects(sym)
-		if err != nil {
-			return nil, err
+		if sym.Kind == symbols.SymbolAlias && ctx.model.resolver != nil {
+			if target, aliased := ctx.model.resolver.ResolveAliasTarget(sym); aliased {
+				sym = target
+			}
 		}
-		return ctx.addressesFrom(owners, segments[n:])
+		// A usage given a value leads the end as well: it holds the objects of that value.
+		if isOccurrenceUsage(sym) || namespaceObjectUsage(sym) && sym.Kind != symbols.SymbolPortUsage {
+			return ctx.declaredSymbol(sym), segments[n:], true
+		}
 	}
-	return nil, nil
+	return nil, nil, false
 }
 
-// ledByUnsuppliedReference reports whether the usage leading a path is a reference that no
-// value, binding or subsetting supplies: it holds no object, and none is made for its bound.
-func (ctx *Context) ledByUnsuppliedReference(scope *symbols.Scope, segments []string) (bool, error) {
-	for n := 1; n < len(segments); n++ {
-		sym, ok := ctx.pathSymbol(scope, segments[:n])
-		if !ok || !isOccurrenceUsage(sym) {
+// namespaceLeadObjects is the objects the usage leading a package connection's end holds:
+// its occurrences, or what a value, binding or subsetting supplies to a reference.
+func (ctx *Context) namespaceLeadObjects(lead *symbols.Symbol) ([]*Instance, error) {
+	if unsupplied, err := ctx.unsuppliedReference(lead); err != nil || unsupplied {
+		return nil, err
+	}
+	return ctx.denotedSubsetObjects(lead)
+}
+
+// namespaceEndAddresses resolves an end a package's connection names to one address
+// per object its leading usage holds, as an end led by a part's feature resolves.
+func (ctx *Context) namespaceEndAddresses(scope *symbols.Scope, segments []string) ([]messageAddress, error) {
+	lead, rest, ok := ctx.namespaceEndLead(scope, segments)
+	if !ok {
+		return nil, nil
+	}
+	owners, err := ctx.namespaceLeadObjects(lead)
+	if err != nil {
+		return nil, err
+	}
+	return ctx.addressesFrom(owners, rest)
+}
+
+// namespaceSendingPaths is the ends of a package's connection, as written, that name a
+// port of top known by one of paths: led by top's usage, or by a reference holding top.
+func (ctx *Context) namespaceSendingPaths(
+	conn lower.Connection, top *Instance, paths []string, targets []*symbols.Symbol,
+) ([]string, []*symbols.Symbol, error) {
+	var outPaths []string
+	var outTargets []*symbols.Symbol
+	usage := ctx.declaredSymbol(top.Type)
+	for _, end := range conn.Ends {
+		lead, rest, ok := ctx.namespaceEndLead(conn.Scope, strings.Split(end.Path, "."))
+		if !ok || slices.Contains(outPaths, end.Path) {
 			continue
 		}
-		u, isUsage := sym.Decl.(*ast.Usage)
-		if !isUsage || !u.IsReference || ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
-			return false, nil
+		i := slices.Index(paths, strings.Join(rest, "."))
+		if i < 0 {
+			continue
 		}
-		if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
-			return false, err
+		if lead != usage {
+			// Only a reference holds an object another usage stands for.
+			if u, isUsage := lead.Decl.(*ast.Usage); !isUsage || !u.IsReference {
+				continue
+			}
+			held, err := ctx.namespaceLeadObjects(lead)
+			if err != nil {
+				return nil, nil, err
+			}
+			if !slices.Contains(held, top) {
+				continue
+			}
 		}
-		_, subsetted, err := ctx.namespacedSubsetObjects(sym)
-		return err == nil && !subsetted, err
+		outPaths = append(outPaths, end.Path)
+		outTargets = append(outTargets, targets[i])
 	}
-	return false, nil
+	return outPaths, outTargets, nil
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each

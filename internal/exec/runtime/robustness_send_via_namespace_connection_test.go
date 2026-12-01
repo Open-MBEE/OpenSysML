@@ -122,6 +122,41 @@ func TestRuntimeRobustnessSendViaNamespaceConnection(t *testing.T) {
 		}
 	})
 
+	// A reference holds what subsets it and no more: no object is made to fill its lower bound,
+	// so the shortfall is the multiplicity violation the same declarations are inside a part.
+	t.Run("a_reference_collection_short_of_its_bound_gains_no_receiver", func(t *testing.T) {
+		src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
+		ref part systems : Receiver [2];
+		part system : Receiver [1] :> systems;
+		interface link connect operator.outp to systems.inp;
+	}`
+		file := parseAndBuild(t, src)
+		idx, _, ctx := buildRuntime(t, "<test>", file)
+		_, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator"))
+		if !errors.Is(err, ErrMultiplicityViolation) {
+			t.Fatalf("err = %v, want ErrMultiplicityViolation: one part supplies a reference of two", err)
+		}
+		receiver := oneSymbol(t, idx, "test::Receiver")
+		for _, inst := range ctx.instances {
+			if inst.Type == oneSymbol(t, idx, "test::systems") || inst.Type == receiver {
+				t.Errorf("object #%d of %s was made for the reference's lower bound", inst.ID, SymbolText(inst.Type))
+			}
+		}
+	})
+
+	// A reference nothing supplies contributes no object to the reference it subsets.
+	t.Run("a_reference_an_unsupplied_reference_subsets_receives_nothing", func(t *testing.T) {
+		src := strings.Replace(namespaceConnectionHead, "part system {", "part def Receiver {", 1) + `
+		ref part systems : Receiver [0..1];
+		ref part system : Receiver [1] :> systems;
+		interface link connect operator.outp to systems.inp;
+	}`
+		_, _, err := instantiateInSource(t, src, "test::operator")
+		if !errors.Is(err, errUnroutableSend) {
+			t.Fatalf("err = %v, want errUnroutableSend: no object stands for an unsupplied reference", err)
+		}
+	})
+
 	t.Run("without_a_connection_the_send_is_unroutable", func(t *testing.T) {
 		src := namespaceConnectionHead + `
 	}`

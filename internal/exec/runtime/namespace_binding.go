@@ -683,6 +683,12 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	var contributed []*Instance
 	var optional []*symbols.Symbol
 	for _, sub := range subs {
+		// A reference nothing supplies holds no object to contribute, and none is made for it.
+		if unsupplied, err := ctx.unsuppliedReference(sub); err != nil {
+			return fail(fmt.Errorf("subsetting usage %s of %s: %w", SymbolText(sub), SymbolText(sym), err))
+		} else if unsupplied {
+			continue
+		}
 		objs, err := ctx.denotedSubsetObjects(sub)
 		// A valueless optional subsetter holding nothing of its own may still be filled.
 		if err == nil && len(objs) == 0 && ctx.optionalValueless(sub) {
@@ -703,7 +709,8 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	mult := ctx.featureMultiplicity(sym, ctx.findOwnerType(sym))
 	abstract := symbols.IsAbstract(sym)
 	commit, rollback, drain := noJournal()
-	if !abstract {
+	// A reference holds the objects supplied to it alone: none is made to fill its lower bound.
+	if !abstract && !decl.IsReference {
 		count, err := ctx.lowerBoundCount(mult, len(contributed), fmt.Sprintf("usage %s", SymbolText(sym)))
 		if err != nil {
 			return fail(err)
@@ -800,6 +807,23 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 		return nil, true, err
 	}
 	return contributed, true, nil
+}
+
+// unsuppliedReference reports whether a namespace usage is a reference that no value,
+// binding or subsetting supplies: it holds no object, and none is made for its bound.
+func (ctx *Context) unsuppliedReference(sym *symbols.Symbol) (bool, error) {
+	u, isUsage := sym.Decl.(*ast.Usage)
+	if !isUsage || !u.IsReference || !isOccurrenceUsage(sym) {
+		return false, nil
+	}
+	if ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
+		return false, nil
+	}
+	if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
+		return false, err
+	}
+	_, subsetted, err := ctx.namespacedSubsetObjects(sym)
+	return err == nil && !subsetted, err
 }
 
 // namespaceValued reports whether a binding connector or a class of bound usages
