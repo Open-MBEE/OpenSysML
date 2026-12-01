@@ -378,14 +378,23 @@ clearing the valve from `Layout about Plant::tank1::valve, Plant::tank2::valve, 
 position in a view that positions another, here as for any hand-written model, and reports it
 (`not represented: 1 node(s) without a position, left undrawn`).
 
-An edit naming no view has no view to split a statement for, so it edits a statement outside a
-view whole. By the declared name, a set rewrites the statement naming it and a clear removes
-that statement, or, where none names it, every statement about a usage of it by path. By a
-usage path, an edit of a statement that is about anything else as well is refused, and is to be
-made in a view or by the declared name. An edit by a usage path of its own statement is taken
-where some view of the workspace draws the node by that statement, and refused where every view
-draws it by another, which the error names (`no view draws P::Plant::tank2::valve by this
-Layout: the one about Plant::tank1::valve draws it`): it would change the file and no rendering.
+An edit naming no view is made on the statement outside a view that the views of the workspace
+read. By the declared name, a set rewrites the statement naming it and a clear removes that
+statement, or, where none names it, every statement about a usage of it by path; this is the
+declaration's default, and a usage's own statement still wins where one is stated. By a usage
+path, the edit is taken only where some view reads the statement for what it draws, so that it
+shows:
+
+| The views reading the statement | An edit by `Plant::tank2::valve`, no view |
+|---|---|
+| draw one node of the valve (`expose Plant::tank2::valve;`, or both paths) | every name the statement gives the valve is edited together: the node is the element's, and each such view moves. Another element it names (`motor`) keeps its part |
+| draw a node for each usage (`expose Plant::**;`) | the usage is split out of the statement, and only its node moves. A clear is refused where the statement is about the valve as declared too, which would still draw the node |
+| some draw one node, some a node for each usage | refused, naming the statement and the two views: neither a rewrite nor a split is right for both. Edit in a view |
+| none; a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
+
+In a view drawing a node for each usage, clearing one usage's `Layout` beside another placed
+usage leaves that node undrawn by the same renderer rule as above, with the same report; undoing
+the edit restores it.
 
 ### Validation (a constraint-tier pass)
 

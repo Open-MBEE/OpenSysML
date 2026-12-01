@@ -80,6 +80,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	var byPath []*semantics.LayoutSite
+	var drawnBy []*ast.QualifiedName
 	if target.site == nil && target.view == nil && op.ImportedFrom == "" && !op.Drawn && (op.Annotation == semantics.LayoutFQN || op.Annotation == semantics.StyleFQN) {
 		// An edit naming no view has no view to split a statement for: the statement is edited whole.
 		if site == nil && target.owner == nil && bindings == nil {
@@ -88,20 +89,38 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			site = first(byPath)
 		}
 		if site != nil && site.About {
-			if refs := symbols.MetadataAboutRefs(site.Node); target.owner != nil && len(refs) > 1 {
-				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-					Message: fmt.Sprintf("one %s is about %s and %d more; edit %s in a view, or the statement by the declared name of what it is about",
-						layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op))}
-			}
-			if winner := m.drawnByAnother(renderer, sem, site, target); winner != nil {
+			refs := symbols.MetadataAboutRefs(site.Node)
+			lone, each, winner := m.readBy(renderer, sem, site, target)
+			read := lone != nil || each != nil
+			switch all := in.namesOf(r, site, target.sym); {
+			case !read && winner != nil:
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
 						m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))}
+			case target.owner != nil && len(refs) > 1 && !read:
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("one %s is about %s and %d more, and no view draws %s by it; edit %s in a view, or the statement by the declared name of what it is about",
+						layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op), m.label(op))}
+			case target.owner != nil && len(all) > 1 && lone != nil && each != nil:
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("the %s about %s is read by view %s, drawing one node of %s, and by view %s, drawing one for each usage; edit %s in a view",
+						layoutTypeName(op.Annotation), aboutText(site), notationName(lone), target.sym.Name, notationName(each), m.label(op))}
+			case target.owner != nil && len(refs) > 1 && lone != nil && len(all) < len(refs):
+				// A view draws the element as one node by the statement: each name it gives it is edited.
+				drawnBy = all
+			case target.owner != nil && len(refs) > 1 && lone == nil && bindings == nil && slices.ContainsFunc(sem.LayoutSitesOf(target.sym), func(other *semantics.LayoutSite) bool {
+				return other.Node == site.Node && !sem.AboutUsage(other, target.sym)
+			}):
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("the %s about %s is about %s as declared too, and would still draw %s; clear it by the declared name, or %s in a view",
+						layoutTypeName(op.Annotation), aboutText(site), target.sym.Name, m.label(op), m.label(op))}
+			case target.owner != nil && len(refs) > 1 && lone == nil:
+				// Only views drawing a node for each usage read it: the usage named is split out.
+			default:
+				target.site = site
 			}
-			target.site = site
 		}
 	}
-	var drawnBy []*ast.QualifiedName
 	lone := in.loneNodeSite(i, op, renderer, sem, target)
 	if lone != nil {
 		// The one node a view draws of the element as no owner's is drawn by the first annotation
@@ -226,11 +245,12 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 	return site
 }
 
-// drawnByAnother is the annotation of site's type a view reads for target's element where no
-// view reads site, one a usage path names: an edit of site then changes no rendering. Nil otherwise.
-func (m Model) drawnByAnother(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) *semantics.LayoutSite {
+// readBy reports how the views of the workspace read site, one a usage path names target by:
+// the first view reading it for the one node it draws of the element, the first reading it for a
+// node of each usage, and, where none reads it, the annotation of its type one reads instead.
+func (m Model) readBy(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) (lone, each *symbols.Symbol, winner *semantics.LayoutSite) {
 	if target.owner == nil {
-		return nil
+		return nil, nil, nil
 	}
 	var views []*symbols.Symbol
 	m.Index.Registered(func(_ string, syms []*symbols.Symbol) {
@@ -243,7 +263,6 @@ func (m Model) drawnByAnother(renderer *view.Renderer, sem *semantics.Model, sit
 	slices.SortFunc(views, func(a, b *symbols.Symbol) int {
 		return cmp.Or(strings.Compare(a.DocName, b.DocName), cmp.Compare(a.DeclSpan.Offset, b.DeclSpan.Offset))
 	})
-	var winner *semantics.LayoutSite
 	for _, viewSym := range views {
 		// The whole rendering, not what it draws alone: only that reads every Style.
 		rendering, err := renderer.Render(viewSym)
@@ -252,15 +271,23 @@ func (m Model) drawnByAnother(renderer *view.Renderer, sem *semantics.Model, sit
 		}
 		drawn := rendering.Drawn()
 		if drawn.Applied(site.Node) {
-			return nil
+			switch one := renderer.LoneNodeOf(viewSym, target.sym); {
+			case one && lone == nil:
+				lone = viewSym
+			case !one && each == nil:
+				each = viewSym
+			}
 		}
 		for _, other := range sem.LayoutSitesOf(target.sym) {
-			if winner == nil && other.TypeFQN == site.TypeFQN && drawn.Applied(other.Node) {
+			if winner == nil && other.TypeFQN == site.TypeFQN && other.Node != site.Node && drawn.Applied(other.Node) {
 				winner = other
 			}
 		}
 	}
-	return winner
+	if lone != nil || each != nil {
+		winner = nil
+	}
+	return lone, each, winner
 }
 
 // aboutText names an annotation by what it is about, as written.
