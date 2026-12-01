@@ -44,6 +44,11 @@ func Cases() []Case {
 				Want: map[string][]string{"u": {"u"}, "v": {"u"}, "w": own("u")}},
 		)
 	}
+	// An empty optional end gives a bound reference nothing: it draws its collection's default, and the end holds it.
+	cases = append(cases, Case{Name: "a collection default, a subsetter its owner binds to an empty optional",
+		Body:  "part opt : Node [0..1]; part bag { part z : Node; part w : Node [*] default z; ref part v : Node :> w; } bind bag.v = opt;",
+		Nodes: []string{"bag.z"},
+		Want:  map[string][]string{"bag.v": {"bag.z"}, "bag.w": {"bag.z"}, "opt": {"bag.z"}}})
 	return append(cases,
 		Case{Name: "a ring of required parts", Body: "part a : Node :> b; part b : Node :> a;",
 			Want: map[string][]string{"a": {"a"}, "b": {"a"}}},

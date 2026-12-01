@@ -1252,7 +1252,7 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 func (ctx *Context) drawsDefaultOf(holder *Instance, fv *FeatureValue, composite *symbols.Symbol, subsetted *FeatureValue) bool {
 	feat, above := fv.Feature, subsetted.Feature
 	return above != nil && ctx.valueBinds(above) && above.defaultIsFallback() && above.statesValue() && !above.Scalar() &&
-		!feat.statesValue() && !fv.Written && !fv.BindingDerived && !ctx.boundByOwners(holder, feat.Name) &&
+		!feat.statesValue() && !fv.Written && !fv.BindingDerived && !ctx.boundToValue(holder, feat.Name) &&
 		fewestOf(feat.Multiplicity) > 0 && !ctx.makesOwnObjects(feat, composite) && !ctx.subsetsStated(holder, fv) &&
 		!ctx.populatedBelow(holder, feat.Name)
 }
@@ -1295,6 +1295,45 @@ func (ctx *Context) boundByOwners(inst *Instance, name string) bool {
 		current = owner
 	}
 	return false
+}
+
+// boundToValue reports a feature of inst that a binding of inst or of an owner constrains to an end that may hold
+// a value: any end but an optional feature of the binding's holder that nothing gives a value yet.
+func (ctx *Context) boundToValue(inst *Instance, name string) bool {
+	for current, path := inst, name; current != nil; {
+		if ctx.declaresBindings(current) {
+			for _, binding := range ctx.bindingsOf(current, path) {
+				for i, end := range binding.Ends {
+					if end.Path == path && !ctx.endHoldsNothing(current, binding.Ends[1-i]) {
+						return true
+					}
+				}
+			}
+		}
+		owner, ownerFeature := current.Owner()
+		if owner == nil || ownerFeature == "" || !ctx.ownersDeclareBindings(owner) {
+			return false
+		}
+		path = ownerFeature + "." + path
+		current = owner
+	}
+	return false
+}
+
+// endHoldsNothing reports a binding end that is an optional feature of holder, whole, that neither states nor
+// was given a value and that no feature subsetting it populates.
+func (ctx *Context) endHoldsNothing(holder *Instance, end lower.BindingEnd) bool {
+	if !wholeFeatureEnd(end) {
+		return false
+	}
+	fv := holder.FeatureValues[end.Path]
+	if fv == nil || fv.Feature == nil || fewestOf(fv.Feature.Multiplicity) > 0 || fv.Feature.statesValue() {
+		return false
+	}
+	if fv.Written || fv.BindingDerived || ctx.populatedBelow(holder, end.Path) {
+		return false
+	}
+	return !fv.Materialized
 }
 
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.
