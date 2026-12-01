@@ -181,7 +181,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
 	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
@@ -253,8 +253,9 @@ type drawioMatcher struct {
 	// framed are the cells whose Layout pinning a container already wrote;
 	// paired is the file's cell for each baseline cell matched so far.
 	framed map[string]bool
-	// unnamed are the frames holding a node with no name the import left unplaced, each noticed once.
-	unnamed map[string]bool
+	// unnamed are the frames holding a node with no name the import left unplaced, each noticed
+	// once for the ones the view still draws (true) and once for the ones it leaves undrawn.
+	unnamed map[string]map[bool]bool
 	paired  map[string]*DrawioCell
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
@@ -940,13 +941,23 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if name == "" && m.sparesUnnamed() && m.leftAlone(cell, base) {
 		// Only a Layout on its declaration places a node with no name, in every view; the file left
 		// it alone, and it is placed here only because the import places every root.
-		if frame := m.frameOf(base); !m.unnamed[frame] {
-			m.unnamed[frame] = true
-			holder := "the view"
-			if parent := m.base.Cell(frame); parent != nil && parent.FQN != "" {
-				holder = parent.FQN
+		frame, drawn := m.frameOf(base), m.placedByNeighbours(base, node)
+		if m.unnamed[frame] == nil {
+			m.unnamed[frame] = map[bool]bool{}
+		}
+		if !m.unnamed[frame][drawn] {
+			m.unnamed[frame][drawn] = true
+			holder, outcome := "the view", "so it is not placed and the view leaves it undrawn"
+			for parent := m.base.Cell(frame); parent != nil; parent = m.base.Cell(m.frameOf(parent)) {
+				if parent.FQN != "" {
+					holder = parent.FQN
+					break
+				}
 			}
-			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, so no Layout is written and the view draws it by the placed nodes round it", holder))
+			if drawn {
+				outcome = "so no Layout is written and the view draws it by the placed nodes round it"
+			}
+			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, %s", holder, outcome))
 		}
 		return
 	}
@@ -959,6 +970,27 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 		layout.Hidden = node.Geometry.Hidden
 	}
 	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout})
+}
+
+// placedByNeighbours reports whether the view draws the node of base, which the import leaves
+// unplaced, by the nodes round it: a step with no name beside a node the import places (derivedStep).
+func (m *drawioMatcher) placedByNeighbours(base *DrawioCell, node *Node) bool {
+	if !derivedStep(node) {
+		return false
+	}
+	frame := m.frameOf(base)
+	for i := range m.base.Cells {
+		beside := &m.base.Cells[i]
+		other := m.nodes[beside.ID]
+		if beside == base || other == nil || !beside.Vertex || beside.Relative || m.frameOf(beside) != frame {
+			continue
+		}
+		edited := m.editedOf(beside)
+		if other.Geometry.placed() || m.targetName(edited, beside) != "" || !m.leftAlone(edited, beside) {
+			return true
+		}
+	}
+	return false
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at

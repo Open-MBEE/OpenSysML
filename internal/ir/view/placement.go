@@ -66,18 +66,12 @@ func placeRendering(r *Rendering) *placement {
 	return p
 }
 
-// deriveSteps places every unplaced step with no name that placed nodes reach: no view's
-// Layout can name it, so the nodes its edges lead to place it, or with no edge its placed siblings.
+// deriveSteps places every unplaced step with no name beside placed nodes: no view's Layout
+// can name it, so its placed siblings place it, or the nodes its edges lead to.
 func (p *placement) deriveSteps(edges []Edge) {
-	open, anchored, reached := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	open, anchored := map[string]bool{}, map[string]bool{}
 	for _, node := range p.steps {
-		open[node.ID] = true
-	}
-	for _, edge := range edges {
-		reached[edge.From], reached[edge.To] = true, true
-	}
-	for _, node := range p.steps {
-		anchored[node.ID] = !reached[node.ID] && p.siblingPlaced(node)
+		open[node.ID], anchored[node.ID] = true, p.siblingPlaced(node)
 	}
 	for spread := true; spread; {
 		spread = false
@@ -95,6 +89,11 @@ func (p *placement) deriveSteps(edges []Edge) {
 			p.count++
 		}
 	}
+}
+
+// derivedStep reports whether node is a step with no name, which the placed nodes round it place.
+func derivedStep(node *Node) bool {
+	return node != nil && node.step && node.Name == "" && node.Member == "" && len(node.Children) == 0
 }
 
 // siblingPlaced reports whether a node beside node, under the same one, has a place with an extent.
@@ -182,7 +181,7 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 		case cluster:
 		case endKind(node.Kind):
 			p.ends = append(p.ends, node)
-		case node.step && node.Name == "" && node.Member == "":
+		case derivedStep(node):
 			p.steps = append(p.steps, node)
 		}
 		return

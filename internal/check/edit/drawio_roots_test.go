@@ -195,6 +195,7 @@ func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 		"first":   "first start; then action; then action load; then action weld;",
 		"last":    "action load; then action weld; then action;",
 		"alone":   "action load; then action weld; action;",
+		"pair":    "action load; then action weld; action; then action;",
 	} {
 		t.Run(name, func(t *testing.T) {
 			model := "package W {\n\taction runA { " + body + " }\n\taction runB { action pack; then action ship; }\n" +
@@ -229,6 +230,45 @@ func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 			step := drawioFirst(re, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == "" && c.Label == "action" }).Geometry
 			if mid := step.Y + step.Height/2; mid <= load.Y+load.Height/2 || mid >= weld.Y+weld.Height/2 {
 				t.Errorf("the step with no name is drawn at %+v, not between load at %+v and weld at %+v", step, load, weld)
+			}
+		})
+	}
+}
+
+// The import says of each node with no name it left unplaced what the view then does with it:
+// a step its neighbours place stays drawn, and a body of a loop, with the steps in it, does not.
+func TestDrawioImportSaysWhichUnnamedNodesTheViewLeavesUndrawn(t *testing.T) {
+	const drawn, undrawn = "draws it by the placed nodes round it", "leaves it undrawn"
+	for name, c := range map[string]struct {
+		body string
+		gone bool
+	}{
+		"step":          {"action load; then action; then action weld;", false},
+		"loop body":     {"attribute n : ScalarValues::Integer = 0; action load; action wait while n < 3 { action poll; } succession first load then wait;", true},
+		"step and body": {"attribute n : ScalarValues::Integer = 0; action load; then action; then action wait while n < 3 { action poll; }", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			model := "package W {\n\taction def Monitor { " + c.body + " }\n\tpart def Plant { part sensor { perform Monitor::load; } }\n" +
+				"\tview flow : StandardViewDefinitions::ActionFlowView { expose Monitor; render Views::asInterconnectionDiagram; }\n}\n"
+			edited, imp, re := swimlaneRoundTripOf(t, model, "W::flow", cellNamed("W::Monitor"), shifted(t, 40, 30))
+			gone, kept := 0, 0
+			for i := range edited.Cells {
+				was := &edited.Cells[i]
+				switch {
+				case !was.Vertex || was.Relative || was.FQN != "":
+				case re.Cell(was.ID) == nil:
+					gone++
+				case was.Label == "action":
+					kept++
+				}
+			}
+			said := map[string]bool{}
+			for _, notice := range imp.Notices {
+				said[drawn] = said[drawn] || strings.Contains(notice, drawn)
+				said[undrawn] = said[undrawn] || strings.Contains(notice, undrawn)
+			}
+			if (gone > 0) != c.gone || said[undrawn] != (gone > 0) || said[drawn] != (kept > 0) {
+				t.Errorf("%d nodes with no name are gone and %d steps kept after the import, which says %q", gone, kept, imp.Notices)
 			}
 		})
 	}
