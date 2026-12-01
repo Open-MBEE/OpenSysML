@@ -822,9 +822,9 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 	return out
 }
 
-// MembersOf returns the members visible on sym as seen from scope, the ones it inherits
-// included, so that completion offers a declaration the features it may redefine.
-func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
+// MembersOfDeclaring returns the members sym has as a declaration being written in it sees them, as seen
+// from scope: inherited ones included, the ones sym's own features redefine among them.
+func (w *Workspace) MembersOfDeclaring(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
 	if scope == nil || sym == nil {
 		return nil
 	}
@@ -832,7 +832,7 @@ func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symb
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+		out = w.withIndexedMembersLocked(resolver, scope, sym, slices.Clone(sem.MembersOfDeclaring(sym, nil)))
 	})
 	return out
 }
@@ -863,7 +863,12 @@ func symbolShortName(sym *symbols.Symbol) string {
 // Callers hold the read lock.
 func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semantics.Model,
 	scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
-	members := slices.Clone(sem.MembersOf(sym))
+	return w.withIndexedMembersLocked(resolver, scope, sym, slices.Clone(sem.MembersOf(sym)))
+}
+
+// withIndexedMembersLocked adds to members what sym has that its scope does not hold.
+func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *symbols.Scope,
+	sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
 	// A cached library symbol has no scope, and a package's own scope does not
 	// hold what its imports brought in; both are reachable through the index,
 	// as seen from the namespace the completion is requested in so that another

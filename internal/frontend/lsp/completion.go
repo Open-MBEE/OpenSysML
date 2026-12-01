@@ -77,7 +77,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		// A flow's payload specializes a feature the flow has, inherited ones (`payload`) included.
 		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadSpecializationPositionAt(doc.Content, offset) {
-			for _, sym := range s.ws.MembersOf(scope, flow.Owner()) {
+			for _, sym := range s.ws.MembersOfDeclaring(scope, flow.Owner()) {
 				c.addSymbol(s, sym)
 			}
 		}
@@ -489,22 +489,30 @@ func valuePositionAt(content []byte, offset int) bool {
 	return false
 }
 
-// flowAt returns the scope of the flow or message whose declaration offset sits in: scope itself, or
-// its child still being written, which ends before offset with only blanks between.
+// flowAt returns the scope of the flow or message whose declaration offset sits in: scope itself, the
+// flow whose payload scope is, or scope's child that holds offset or ends before it with only blanks between.
 func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
-	isFlow := func(sc *symbols.Scope) bool {
-		u, ok := sc.Node().(*ast.Usage)
-		return ok && u.Kind == ast.UsageFlow
+	flowOf := func(sc *symbols.Scope) *ast.Usage {
+		if u, ok := sc.Node().(*ast.Usage); ok && u.Kind == ast.UsageFlow {
+			return u
+		}
+		return nil
 	}
-	if isFlow(scope) {
+	if flowOf(scope) != nil {
 		return scope
 	}
+	if parent := scope.Parent(); parent != nil {
+		if u := flowOf(parent); u != nil && u.FlowEnds != nil && ast.Node(u.FlowEnds.PayloadDecl) == scope.Node() {
+			return parent
+		}
+	}
 	for _, child := range scope.Children() {
-		if !isFlow(child) {
+		if flowOf(child) == nil {
 			continue
 		}
-		if end := child.Node().Span().End(); end <= offset && offset <= len(content) &&
-			len(bytes.TrimSpace(content[end:offset])) == 0 {
+		sp := child.Node().Span()
+		if sp.Offset <= offset && offset <= len(content) &&
+			(offset < sp.End() || len(bytes.TrimSpace(content[sp.End():offset])) == 0) {
 			return child
 		}
 	}
