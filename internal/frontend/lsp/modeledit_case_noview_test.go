@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -128,4 +129,42 @@ func TestApplyModelEditInNoViewClearsACasesRouteAlone(t *testing.T) {
 // flat joins text on single spaces, so a statement reads the same however the edit laid it out.
 func flat(text string) string {
 	return strings.Join(strings.Fields(text), " ")
+}
+
+// A case's own statement in another document is the one a rendering reads, so an edit in no
+// view through that case rewrites it there rather than stating a second one in the case's body.
+func TestApplyModelEditInNoViewRewritesACasesStatementInAnotherDocument(t *testing.T) {
+	const stated = "package Placed {\n" +
+		"\tmetadata DiagramLayout::Layout about Trips::Trip::driver { x = 10; y = 5; }\n" +
+		"\tmetadata DiagramLayout::Route about Trips::Trip::driver { points = (10, 5, 10, 9); }\n}\n"
+	src := caseRoleModel()
+	statedURI := tempDocURI(t, "placed.sysml")
+	s, docURI := renderServer(t, "trips.sysml", src)
+	openDoc(t, s, statedURI, stated)
+	drawn := render(t, s, docURI, "#case")
+	out := applyModelEdit(t, s, docURI, drawn.Version,
+		dragTo(caseRoles(drawn, "driver")["Trip"], "", 50), steerTo(caseRoleEdges(drawn, "driver")["Trip"], "", 50))
+	if out.Stale || out.Refused != nil {
+		t.Fatalf("result = %+v, want an edit", out)
+	}
+	if pin := documentChangeFor(t, out.Edit, docURI); len(pin.Edits) != 0 {
+		t.Errorf("trips.sysml is edited, want the statements rewritten where they are: %+v", pin.Edits)
+	}
+	applied := applyDocumentChange(t, stated, documentChangeFor(t, out.Edit, statedURI))
+	if strings.Count(applied, "metadata ") != 2 || !strings.Contains(applied, "Layout about Trips::Trip::driver { x = 50; y = 5; }") ||
+		strings.Contains(applied, "points = (10, 5, 10, 9)") {
+		t.Errorf("Trip's statements not rewritten in place:\n%s", applied)
+	}
+	tellChanged(t, s, statedURI, applied, 2)
+	redrawn := render(t, s, docURI, "#case")
+	for owner, n := range caseRoles(redrawn, "driver") {
+		if placed := n.X != nil && *n.X == 50; placed != (owner == "Trip" || owner == "Leaf") {
+			t.Errorf("%s's driver = %+v, want Trip's and Leaf's alone at 50", owner, n)
+		}
+	}
+	before, after := caseRoleEdges(drawn, "driver"), caseRoleEdges(redrawn, "driver")
+	if slices.Equal(before["Trip"].Route, after["Trip"].Route) || !slices.Equal(after["Trip"].Route, after["Leaf"].Route) ||
+		len(after["Base"].Route) != 0 {
+		t.Errorf("routes = %+v, want Trip's and Leaf's alone steered", after)
+	}
 }

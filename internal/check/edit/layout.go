@@ -45,7 +45,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
-	in, err := m.layoutDocument(i, op, target)
+	in, err := m.layoutDocument(i, op, sem, target)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (m Model) addressed(splices []splice, i int, op Operation, in Model) []spli
 
 // layoutDocument is the model of the document written: the view's when one is
 // named, else the element's own. A document without writable source refuses.
-func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, error) {
+func (m Model) layoutDocument(i int, op Operation, sem *semantics.Model, target layoutTarget) (Model, error) {
 	owner, declares := target.sym, "it"
 	switch {
 	case target.view != nil:
@@ -138,6 +138,8 @@ func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, 
 	docName := owner.DocName
 	if target.site != nil {
 		docName = symbols.DocNameOf(target.site.Scope)
+	} else if site := ownersSite(sem, target, op.Annotation); site != nil {
+		docName = symbols.DocNameOf(site.Scope)
 	}
 	in, ok := m.inDocument(docName)
 	if !ok {
@@ -150,6 +152,23 @@ func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, 
 				layoutTypeName(op.Annotation), m.label(op), where, declares)}
 	}
 	return in, nil
+}
+
+// ownersSite is the annotation in no view naming target's member as its inheriting owner's
+// that a rendering reads first, wherever it is stated: the one an edit rewrites.
+func ownersSite(sem *semantics.Model, target layoutTarget, typeFQN string) *semantics.LayoutSite {
+	if target.view != nil || target.owner == nil {
+		return nil
+	}
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil {
+			continue
+		}
+		if via := sem.MemberLayoutOwner(site, target.sym); via != nil && via.Decl == target.owner.Decl {
+			return site
+		}
+	}
+	return nil
 }
 
 // layoutBindings spells the geometry an operation writes, feature by feature,
