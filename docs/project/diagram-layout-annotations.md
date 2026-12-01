@@ -354,6 +354,11 @@ layout edit match that against the nodes the walk draws the member in
 less. Dragging one such node in draw.io writes, for a view-body import, a `Layout` about that
 node's whole chain in the view; an inline import, which may only rewrite the site already
 there, refuses the drag where that one site is about the other usages' nodes as well.
+A usage with no site of its own stays unplaced: one `Layout` about `tank2`'s seat does not place
+`tank1`'s. The same chain decides what a repeated-expansion fold keeps expanded (only the usage a
+site names), what a part an inherited container declares itself is placed by, and which site a
+`setLayout` naming one usage may rewrite or clear: only one naming that usage, never one about
+every usage's.
 
 ### Validation (a constraint-tier pass)
 
