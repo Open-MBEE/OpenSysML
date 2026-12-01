@@ -109,8 +109,12 @@ func (c *w11aUsageChecker) checkBoundValueTyping(sym *symbols.Symbol, u *ast.Usa
 	if u.Kind != ast.UsageAttribute || u.ValueIsDefault {
 		return
 	}
-	ref, ok := u.Value.(*ast.FeatureReference)
-	if !ok || len(usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
+	switch u.Value.(type) {
+	case *ast.FeatureReference, *ast.FeatureChainExpr:
+	default:
+		return
+	}
+	if len(usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
 		return
 	}
 	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
@@ -118,7 +122,7 @@ func (c *w11aUsageChecker) checkBoundValueTyping(sym *symbols.Symbol, u *ast.Usa
 	if !ok || decl.isReferenceUsage() {
 		return
 	}
-	bound, ok := c.resolver.ResolveTarget(kit.ReferenceScope(sym), ref)
+	bound, ok := c.resolver.ResolveTarget(kit.ReferenceScope(sym), u.Value)
 	if !ok || bound == nil || !isUsageKind(bound.Kind) {
 		return
 	}

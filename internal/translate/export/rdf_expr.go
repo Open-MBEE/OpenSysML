@@ -1279,6 +1279,10 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		// A `for` loop's variable is the feature its head declares, not an expression.
 		return nil
 	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
+		return nil
+	}
 	if !d.isExpressionNode(triple.Object) {
 		return nil
 	}

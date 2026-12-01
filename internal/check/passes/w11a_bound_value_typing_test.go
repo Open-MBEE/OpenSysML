@@ -25,7 +25,13 @@ func TestW11ABoundValueTypesAttribute(t *testing.T) {
 		{"invocation", "attribute a = c();", 0},
 		{"operator", "attribute a = c + 1;", 0},
 		{"conditional", "attribute a = if true ? c else y;", 0},
-		{"chain", "attribute a = c.g;", 0},
+		{"chain to a parameter", "attribute a = c.g;", 0},
+		{"chain to a calculation", "attribute a = prt.pc;", 1},
+		{"chain to an attribute", "attribute a = prt.pa;", 0},
+		{"chain to a part", "attribute a = prt.sub;", 1},
+		{"the performance", "attribute a = this;", 1},
+		{"reference usage of the performance", "ref a = this;", 0},
+		{"reference usage of a chain to a part", "ref a = prt.sub;", 0},
 		{"reference usage", "ref a = c;", 0},
 		{"part bound to a part", "part pp = prt;", 0},
 		{"body parameter", "assign x := F({ in k = c; k });", 0},
@@ -34,7 +40,8 @@ func TestW11ABoundValueTypesAttribute(t *testing.T) {
 			src := `package P {
 	calc def F { in g; return : ScalarValues::Integer; }
 	calc def G { in g; return : ScalarValues::Integer; }
-	part def Q;
+	part def R;
+	part def Q { calc pc : G; attribute pa : ScalarValues::Integer; part sub : R; }
 	action def D {
 		attribute x : ScalarValues::Integer;
 		attribute y : ScalarValues::Integer;
