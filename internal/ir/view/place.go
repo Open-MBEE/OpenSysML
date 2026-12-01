@@ -72,7 +72,13 @@ func (d *Drawn) Steers(origin Origin, kind EdgeKind) bool {
 // Inherits reports whether the rendering drew the member named name as the
 // element at owner's own, placed by a Layout about owner's name and its.
 func (d *Drawn) Inherits(owner Origin, name string) bool {
-	return d != nil && d.inherited[owner][name]
+	return d != nil && d.inherited[declared(owner)][name]
+}
+
+// declared is origin without the name span, which a behavior view's node does not carry.
+func declared(origin Origin) Origin {
+	origin.Name = Origin{}.Name
+	return origin
 }
 
 // DrawnLane is one swimlane a rendering draws for a performer: the nodes it is drawn in,
@@ -221,10 +227,11 @@ func (d *Drawn) noteInherited(owner *symbols.Symbol, name string) {
 	if d == nil || owner == nil || owner.Decl == nil {
 		return
 	}
-	names, ok := d.inherited[owner.Origin()]
+	at := declared(owner.Origin())
+	names, ok := d.inherited[at]
 	if !ok {
 		names = map[string]bool{}
-		d.inherited[owner.Origin()] = names
+		d.inherited[at] = names
 	}
 	names[name] = true
 }

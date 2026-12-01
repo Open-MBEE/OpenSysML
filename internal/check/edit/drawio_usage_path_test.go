@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -371,5 +372,57 @@ func TestDrawioInlineImportMovesTheNodeANestedViewPlacesApart(t *testing.T) {
 	}
 	if got := string(res.Content); !strings.Contains(got, "part valve { metadata Layout { x = 340; y = 200; } }") || !strings.Contains(got, nested) {
 		t.Errorf("the Layout in the valve's body was not the one rewritten:\n%s", got)
+	}
+}
+
+// TestDrawioInlineImportMovesANestedMemberOfOneUsageInEachView is the per-usage Layout two levels down in the
+// views that nest a usage's members besides the tree: each usage's is drawn where its own Layout places it,
+// and a move rewrites that one.
+func TestDrawioInlineImportMovesANestedMemberOfOneUsageInEachView(t *testing.T) {
+	for _, c := range []struct{ name, defs, viewDef, leaf string }{
+		{"state", "\tstate def Inner { state y; }\n\tstate def S { state x : Inner; }\n\tstate def M { state a : S; state b : S; }\n", "StateTransitionView", "P::Inner::y"},
+		{"interconnection", "\tpart def Inner { part y; }\n\tpart def S { part x : Inner; }\n\tpart def M { part a : S; part b : S; }\n", "InterconnectionView", "P::Inner::y"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+c.defs+
+				"\tmetadata Layout about M { x = 0; y = 0; }\n\tmetadata Layout about M::a { x = 20; y = 40; }\n\tmetadata Layout about M::b { x = 20; y = 400; }\n"+
+				"\tmetadata Layout about M::a::x { x = 20; y = 40; }\n\tmetadata Layout about M::b::x { x = 20; y = 40; }\n"+
+				"\tmetadata Layout about M::a::x::y { x = 100; y = 100; }\n\tmetadata Layout about M::b::x::y { x = 300; y = 200; }\n"+
+				"\tview v : "+c.viewDef+" { expose M; }\n}\n", "P::v")
+			var placed []float64
+			var walk func(nodes []*view.Node)
+			walk = func(nodes []*view.Node) {
+				for _, node := range nodes {
+					if node.Geometry != nil && node.Name == "y" {
+						placed = append(placed, node.Geometry.X)
+					}
+					walk(node.Children)
+				}
+			}
+			walk(rendering.Roots)
+			if !slices.Equal(placed, []float64{100, 300}) {
+				t.Fatalf("the nested members are placed at x=%v, want each usage's at its own Layout's 100 and 300", placed)
+			}
+			document, exported := drawioExport(t, rendering, options)
+			var moved *view.DrawioCell
+			drawioFirst(exported, func(cell *view.DrawioCell) bool {
+				if cell.FQN == c.leaf {
+					moved = cell
+				}
+				return false
+			})
+			if moved == nil {
+				t.Fatal("the export draws no cell of the nested member")
+			}
+			edited := drawioMutate(t, document, moved.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+			res, err := Apply(m, DrawioOperations(imp, true))
+			if err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+			if got := string(res.Content); !strings.Contains(got, "about M::a::x::y { x = 100; y = 100; }") || !strings.Contains(got, "about M::b::x::y { x = 340; y = 200; }") {
+				t.Errorf("the Layout about b's nested member was not the one rewritten:\n%s", got)
+			}
+		})
 	}
 }

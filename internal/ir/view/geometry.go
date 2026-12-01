@@ -509,3 +509,10 @@ func (out *Rendering) ownersTo(owner *symbols.Symbol) []*symbols.Symbol {
 	}
 	return []*symbols.Symbol{owner}
 }
+
+// within notes that what follows is drawn nested in owners, outermost first, until the returned call.
+func (out *Rendering) within(owners []*symbols.Symbol) func() {
+	before := out.owners
+	out.owners = owners
+	return func() { out.owners = before }
+}
