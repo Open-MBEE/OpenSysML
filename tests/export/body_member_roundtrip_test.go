@@ -260,3 +260,36 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		}
 	}
 }
+
+// A bare body argument is written bare however its stored text spaces `{ in`: the parser reads
+// each spelling as the name's body, and parentheses would make the argument public.
+func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
+	for _, body := range []string{"{in i : ScalarValues::Integer; i}", "{  in i : ScalarValues::Integer; i}", "{/* c */ in i : ScalarValues::Integer; i}"} {
+		t.Run(body, func(t *testing.T) {
+			src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+				"    attribute z = F " + body + ";\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			// Only the body keeps its stored text, so the invocation around it is rebuilt.
+			var kept []string
+			for _, line := range strings.Split(string(turtle), "\n") {
+				if strings.Contains(line, "sysx:sourceText") && !strings.Contains(line, `sysx:sourceText "{`) {
+					if strings.HasSuffix(strings.TrimSpace(line), ".") {
+						kept[len(kept)-1] = strings.TrimSuffix(strings.TrimSpace(kept[len(kept)-1]), ";") + " ."
+					}
+					continue
+				}
+				kept = append(kept, line)
+			}
+			back, err := convert.Convert("m.ttl", []byte(strings.Join(kept, "\n")), convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if want := "attribute z = F " + body + ";"; !strings.Contains(string(back), want) {
+				t.Fatalf("got\n%s\nwant it to hold %q", back, want)
+			}
+		})
+	}
+}

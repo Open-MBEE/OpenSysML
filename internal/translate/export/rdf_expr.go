@@ -2196,6 +2196,13 @@ func (d *decoder) writingAssignedValue(el *element, predicate string) func() {
 	return func() { d.assignedValue = was }
 }
 
+// opensWithParameter reports whether a body's text declares a parameter first (`{ in …`), layout and
+// comments aside: only such a body is read as a name's bare argument.
+func opensWithParameter(body string) bool {
+	tokens := words(body)
+	return len(tokens) > 1 && tokens[0] == "{" && tokens[1] == "in"
+}
+
 // writingDeclaration ends the assignment's value while a declaration in a body within it is
 // written, whose own value is not the assignment's, and returns the call ending that.
 func (d *decoder) writingDeclaration() func() {
@@ -2235,7 +2242,7 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
 	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" &&
-		(hasReceiver || !d.assignedValue && strings.HasPrefix(operands[0].text, "{ in ")) {
+		(hasReceiver || !d.assignedValue && opensWithParameter(operands[0].text)) {
 		// `xs->forAll {…}`, `F { in … }`: the one operand written without parentheses is private. `F({…})`
 		// is written in an assignment's value and for a body with no leading `in`, not read after a name.
 		arguments = " " + operands[0].text
