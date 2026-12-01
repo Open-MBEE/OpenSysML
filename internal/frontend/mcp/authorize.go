@@ -79,7 +79,18 @@ func stampRemoteAddr(next http.Handler) http.Handler {
 	})
 }
 
-// authorize is the receiving middleware: handlers see the caller's principal in
+// integralArguments is the receiving middleware that gives every tool its
+// arguments with whole numbers in integer form, however the client wrote them.
+func integralArguments(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {
+		if params, ok := req.GetParams().(*sdk.CallToolParamsRaw); ok && params != nil && method == methodCallTool {
+			params.Arguments = toolkit.IntegralArguments(params.Arguments)
+		}
+		return next(ctx, method, req)
+	}
+}
+
+// authorize is the receiving middleware every request passes first: handlers see the caller's principal in
 // ctx, a tools/call or resource request without its scope is refused, and every tools/call logged.
 func (s *Server) authorize(next sdk.MethodHandler) sdk.MethodHandler {
 	return func(ctx context.Context, method string, req sdk.Request) (sdk.Result, error) {

@@ -1,0 +1,89 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// callRaw calls a tool with its arguments as the literal JSON text a client sent.
+func callRaw(t *testing.T, cs *sdk.ClientSession, name, args string) (string, bool) {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: json.RawMessage(args)})
+	if err != nil {
+		t.Fatalf("%s %s: %v", name, args, err)
+	}
+	var text strings.Builder
+	for _, c := range res.Content {
+		if tc, ok := c.(*sdk.TextContent); ok {
+			text.WriteString(tc.Text)
+		}
+	}
+	return text.String(), res.IsError
+}
+
+func TestIntegerInputsAcceptIntegralNumbers(t *testing.T) {
+	root := t.TempDir()
+	writeModel(t, root, "fleet.sysml", "package Fleet {\n    part def Vehicle;\n    part def Vehicular;\n    part car : Vehicle;\n}\n")
+	cs := connect(t, Config{Root: root, Groups: []Group{GroupLSP}})
+
+	cases := []struct {
+		tool     string
+		integer  string
+		integral []string
+	}{
+		{"hover", `{"path":"fleet.sysml","position":{"line":4,"column":16}}`, []string{
+			`{"path":"fleet.sysml","position":{"line":4.0,"column":16.0}}`,
+			`{"path":"fleet.sysml","position":{"line":4e0,"column":1.6E1}}`,
+			`{"path":"fleet.sysml","position":{"line":0.4e1,"column":160e-1}}`,
+		}},
+		{"definition", `{"path":"fleet.sysml","position":{"line":4,"column":16}}`, []string{
+			`{"path":"fleet.sysml","position":{"line":4.0,"column":16.0}}`,
+			`{"path":"fleet.sysml","position":{"line":4.00,"column":1.6e+1}}`,
+		}},
+		{"workspace_symbols", `{"query":"Veh","limit":1}`, []string{
+			`{"query":"Veh","limit":1.0}`,
+			`{"query":"Veh","limit":1e0}`,
+			`{"query":"Veh","limit":10e-1}`,
+		}},
+	}
+	for _, c := range cases {
+		want, failed := callRaw(t, cs, c.tool, c.integer)
+		if failed {
+			t.Fatalf("%s %s: %s", c.tool, c.integer, want)
+		}
+		for _, args := range c.integral {
+			if got, failed := callRaw(t, cs, c.tool, args); failed || got != want {
+				t.Errorf("%s %s:\n%s\nwant what %s answers:\n%s", c.tool, args, got, c.integer, want)
+			}
+		}
+	}
+	if all, _ := callRaw(t, cs, "workspace_symbols", `{"query":"Veh"}`); !strings.Contains(all, "Vehicular") {
+		t.Fatalf("workspace_symbols without a limit does not list Vehicular, so the limit is not observed: %s", all)
+	}
+	if one, _ := callRaw(t, cs, "workspace_symbols", `{"query":"Veh","limit":1.0}`); strings.Contains(one, "Vehicular") {
+		t.Errorf("workspace_symbols with limit 1.0 lists more than one match: %s", one)
+	}
+}
+
+func TestIntegerInputsRefuseNonIntegralNumbers(t *testing.T) {
+	root := t.TempDir()
+	writeModel(t, root, "fleet.sysml", "package Fleet {\n    part def Vehicle;\n    part car : Vehicle;\n}\n")
+	cs := connect(t, Config{Root: root, Groups: []Group{GroupLSP}})
+
+	for _, c := range []struct{ tool, args string }{
+		{"hover", `{"path":"fleet.sysml","position":{"line":3.5,"column":16}}`},
+		{"hover", `{"path":"fleet.sysml","position":{"line":3,"column":16.5}}`},
+		{"definition", `{"path":"fleet.sysml","position":{"line":3,"column":165e-1}}`},
+		{"definition", `{"path":"fleet.sysml","position":{"line":3.0000000000000000001,"column":16}}`},
+		{"workspace_symbols", `{"query":"Veh","limit":6.5}`},
+		{"workspace_symbols", `{"query":"Veh","limit":1e-1}`},
+	} {
+		if got, failed := callRaw(t, cs, c.tool, c.args); !failed {
+			t.Errorf("%s %s is accepted:\n%s", c.tool, c.args, got)
+		}
+	}
+}

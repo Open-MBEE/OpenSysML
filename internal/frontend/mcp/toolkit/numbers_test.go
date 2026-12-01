@@ -1,0 +1,39 @@
+package toolkit
+
+import (
+	"encoding/json"
+	"testing"
+)
+
+func TestIntegralArgumentsRewritesWholeNumbersOnly(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`{"line":6.0,"column":24.0}`, `{"column":24,"line":6}`},
+		{`{"limit":1e0}`, `{"limit":1}`},
+		{`{"limit":1E2}`, `{"limit":100}`},
+		{`{"limit":1.5e+1}`, `{"limit":15}`},
+		{`{"limit":120e-1}`, `{"limit":12}`},
+		{`{"limit":0.0}`, `{"limit":0}`},
+		{`{"limit":0e99}`, `{"limit":0}`},
+		{`{"limit":-3.00}`, `{"limit":-3}`},
+		{`{"limit":-0.0}`, `{"limit":-0}`},
+		{`{"a":[1.0,{"b":2.0,"c":"3.0"}],"d":2.5}`, `{"a":[1,{"b":2,"c":"3.0"}],"d":2.5}`},
+		{`{"limit":9223372036854775807.0}`, `{"limit":9223372036854775807}`},
+		{`{"limit":-9223372036854775808.0}`, `{"limit":-9223372036854775808}`},
+		// Left exactly as written: not whole, past an int64, or nothing to rewrite.
+		{`{"limit":6.5}`, `{"limit":6.5}`},
+		{`{"limit":1e-1}`, `{"limit":1e-1}`},
+		{`{"limit":6.0000000000000000001}`, `{"limit":6.0000000000000000001}`},
+		{`{"limit":9223372036854775808.0}`, `{"limit":9223372036854775808.0}`},
+		{`{"limit":1e19}`, `{"limit":1e19}`},
+		{`{"limit":1e999999999999999999999}`, `{"limit":1e999999999999999999999}`},
+		{`{"limit":1e-999999999}`, `{"limit":1e-999999999}`},
+		{`{ "limit" : 6 , "name" : "v1.0e" }`, `{ "limit" : 6 , "name" : "v1.0e" }`},
+		{`{"limit":6.0`, `{"limit":6.0`},
+		{`{"limit":6.0} {"limit":7.0}`, `{"limit":6.0} {"limit":7.0}`},
+		{``, ``},
+	} {
+		if got := string(IntegralArguments(json.RawMessage(c.in))); got != c.want {
+			t.Errorf("IntegralArguments(%s) = %s, want %s", c.in, got, c.want)
+		}
+	}
+}
