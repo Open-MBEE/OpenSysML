@@ -136,9 +136,13 @@ func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
 	}
 
 	// A whole number past the field's own type is refused as out of range, in any spelling.
-	for _, c := range []string{`"runs":9223372036854775808.0`, `"runs":1e30`, `"runs":2,"seed":18446744073709551616.0`, `"runs":2,"seed":2e19`} {
-		got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(`{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin","draws":"min",%s}`, c))
-		if !failed || !strings.Contains(got, "overflows") {
+	for _, c := range []string{
+		`"runs":9223372036854775808`, `"runs":9223372036854775808.0`, `"runs":3e19`, `"runs":-30000000000000000000`, `"runs":1e30`,
+		`"runs":2,"seed":18446744073709551616`, `"runs":2,"seed":18446744073709551616.0`,
+		`"runs":2,"seed":3e19`, `"runs":2,"seed":30000000000000000000`, `"runs":2,"seed":1e30`,
+	} {
+		got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(`{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin",%s}`, c))
+		if !failed || !strings.Contains(got, "out of range") {
 			t.Errorf("run_runs with %s is not refused as out of range:\n%s", c, got)
 		}
 	}

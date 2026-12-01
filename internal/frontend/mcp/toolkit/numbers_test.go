@@ -12,7 +12,7 @@ var integers = &jsonschema.Schema{Type: "object", Properties: map[string]*jsonsc
 	"limit":    {Type: "integer"},
 	"line":     {Type: "integer"},
 	"column":   {Type: "integer"},
-	"seed":     {Types: []string{"null", "integer"}},
+	"seed":     {Types: []string{"null", "integer"}, Minimum: new(float64)},
 	"name":     {Type: "string"},
 	"ratio":    {Type: "number"},
 	"position": {Type: "object", Properties: map[string]*jsonschema.Schema{"line": {Type: "integer"}}},
@@ -49,10 +49,6 @@ func TestIntegralArgumentsRewritesWholeNumbersOnly(t *testing.T) {
 		{`{"seed":18446744073709551615.0}`, `{"seed":18446744073709551615}`},
 		{`{"seed":1.8446744073709551615e19}`, `{"seed":18446744073709551615}`},
 		{`{"seed":1e19}`, `{"seed":10000000000000000000}`},
-		// One past every integer type is spelled out, for the decoder to refuse as out of range.
-		{`{"limit":18446744073709551616.0}`, `{"limit":18446744073709551616}`},
-		{`{"limit":-9223372036854775809.0}`, `{"limit":-9223372036854775809}`},
-		{`{"limit":1e30}`, `{"limit":1000000000000000000000000000000}`},
 		// Whole as the float64 the number parses to, whatever its digits say.
 		{`{"limit":6.0000000000000001}`, `{"limit":6}`},
 		{`{"limit":2.00000000000000001}`, `{"limit":2}`},
@@ -80,8 +76,38 @@ func TestIntegralArgumentsRewritesWholeNumbersOnly(t *testing.T) {
 		{`{"limit":6.0} {"limit":7.0}`, `{"limit":6.0} {"limit":7.0}`},
 		{``, ``},
 	} {
-		if got := string(IntegralArguments(json.RawMessage(c.in), integers)); got != c.want {
+		got, err := IntegralArguments(json.RawMessage(c.in), integers)
+		if err != nil || string(got) != c.want {
 			t.Errorf("IntegralArguments(%s) = %s, want %s", c.in, got, c.want)
+		}
+	}
+}
+
+// An integer past its 64-bit field is refused here, plain or not: the decoder behind lets some wrap.
+func TestIntegralArgumentsRefusesIntegersOutOfRange(t *testing.T) {
+	for _, in := range []string{
+		`{"limit":9223372036854775808}`,
+		`{"limit":9223372036854775808.0}`,
+		`{"limit":-9223372036854775809.0}`,
+		`{"limit":3e19}`,
+		`{"limit":30000000000000000000}`,
+		`{"limit":1e30}`,
+		`{"seed":18446744073709551616}`,
+		`{"seed":18446744073709551616.0}`,
+		`{"seed":3e19}`,
+		`{"seed":30000000000000000000}`,
+		`{"seed":1e30}`,
+		`{"ranges":[[1,3e19]]}`,
+		`{"steps":[{"body":[{"line":3e19}]}]}`,
+	} {
+		if got, err := IntegralArguments(json.RawMessage(in), integers); err == nil {
+			t.Errorf("IntegralArguments(%s) = %s, want an out-of-range error", in, got)
+		}
+	}
+	// What the schema's own bounds refuse is left to them, and a real has no such range.
+	for _, in := range []string{`{"seed":-1.0}`, `{"ratio":3e19,"unknown":3e19}`, `{"limit":-9223372036854775808,"seed":18446744073709551615}`} {
+		if _, err := IntegralArguments(json.RawMessage(in), integers); err != nil {
+			t.Errorf("IntegralArguments(%s): %v", in, err)
 		}
 	}
 }

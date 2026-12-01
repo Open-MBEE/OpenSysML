@@ -100,7 +100,11 @@ func integralArguments(next sdk.MethodHandler) sdk.MethodHandler {
 			}
 			schema := schemas[params.Name]
 			mu.Unlock()
-			params.Arguments = toolkit.IntegralArguments(params.Arguments, schema)
+			arguments, err := toolkit.IntegralArguments(params.Arguments, schema)
+			if err != nil {
+				return &sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: err.Error()}}}, nil
+			}
+			params.Arguments = arguments
 		}
 		return next(ctx, method, req)
 	}
