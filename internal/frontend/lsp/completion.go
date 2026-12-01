@@ -629,7 +629,8 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 		case t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
 			qualified, target = true, false
 		case t.Kind == lexer.Keyword && t.KeywordID == "of":
-			afterOf, inList, target = true, false, false
+			// The name after `of` is the payload's type until more is written.
+			afterOf, inList, target, specializing, redefining = true, false, true, false, false
 		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
 			afterOf, inList, target = false, false, false
 		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":

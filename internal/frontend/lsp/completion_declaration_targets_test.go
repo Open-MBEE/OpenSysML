@@ -114,6 +114,9 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 		{"body subsets", "", "flow f", " from a.o to b.i { item z :> payload; }"},
 		{"supertype redefines", "flow g of c2 :>> payload from a.o to b.i;\n", "flow f :> g", " from a.o to b.i;"},
 		{"references a flow", "flow g of c2 :>> payload from a.o to b.i;\n", "flow f references g", " from a.o to b.i;"},
+		{"references a flow with a body", "flow g from a.o to b.i { ref item extra : Fuel; }\n", "flow f references g", " from a.o to b.i;"},
+		{"reference-subsets a flow with a body", "flow g from a.o to b.i { ref item extra : Fuel; }\n", "flow f ::> g", " from a.o to b.i;"},
+		{"subsets a flow with a body", "flow g from a.o to b.i { ref item extra : Fuel; }\n", "flow f :> g", " from a.o to b.i;"},
 		{"references a typed flow", "flow g : Carry of c2 :>> cargo from a.o to b.i;\n", "flow f ::> g", " from a.o to b.i;"},
 		{"inherited twice", "flow g of c2 :>> payload from a.o to b.i; flow h from a.o to b.i;\n", "flow f :> g, h", " from a.o to b.i;"},
 		{"typed", "", "flow f : Carry", " from a.o to b.i;"},
@@ -134,7 +137,7 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 					decl := sh.flow + pl.text
 					src := open + sh.before + decl + sh.rest + "\n item after; } }\n"
 					items := completionAt(t, src, decl)
-					for _, name := range []string{"payload", "c2", "z", "cargo", "cg", "f", "g", "h", "a", "sib", "after", "source", "target"} {
+					for _, name := range []string{"payload", "c2", "z", "cargo", "cg", "extra", "f", "g", "h", "a", "sib", "after", "source", "target"} {
 						if name == pl.self {
 							continue
 						}
@@ -170,4 +173,41 @@ func resolvesAfter(src, marker, name string) (resolves, checked bool) {
 	codes, unresolved := errorsWith(name)
 	base, _ := errorsWith("after")
 	return !unresolved && slices.Equal(codes, base), len(base) == 0
+}
+
+func TestCompletionAtADeclarationsTargetQuotesAName(t *testing.T) {
+	const open = "package M { item def Fuel; flow def Carry { item 'z;w'; }\n" +
+		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item 'z;w' : Fuel;\n"
+	for _, decl := range []string{"item x :> ", "item x : Fuel :> ", "flow f : Carry of x :>> ", "flow f : Carry of x :> "} {
+		t.Run(decl, func(t *testing.T) {
+			item, offered := completionAt(t, open+decl+";\n } }\n", decl)["z;w"]
+			if text, _ := item.InsertText.Get(); !offered || text != "'z;w'" {
+				t.Errorf("`z;w` offered = %t, inserted as %q, want 'z;w'", offered, text)
+			}
+		})
+	}
+}
+
+func TestCompletionAtABarePayloadOffersWhatResolves(t *testing.T) {
+	const open = "package M { item def Fuel; flow def Carry { item <cg> cargo; }\n" +
+		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n"
+	for _, c := range []struct{ decl, rest string }{
+		{"flow f : Carry of ", " from a.o to b.i;"},
+		{"flow f of ", " from a.o to b.i;"},
+		{"flow f : Carry of ", ";"},
+		{"flow : Carry of ", " from a.o to b.i;"},
+		{"message f : Carry of ", " from a to b;"},
+		{"flow f : Carry of ", " from a.o to b.i { item z; }"},
+	} {
+		t.Run(c.decl+c.rest, func(t *testing.T) {
+			src := open + c.decl + c.rest + "\n item after; } }\n"
+			items := completionAt(t, src, c.decl)
+			for _, name := range []string{"payload", "cargo", "cg", "Fuel", "z", "a", "sib", "after", "nosuch"} {
+				_, offered := items[name]
+				if resolves, checked := resolvesAfter(src, c.decl, name); offered != resolves && (checked || offered) {
+					t.Errorf("%s offered = %t, resolves = %t", name, offered, resolves)
+				}
+			}
+		})
+	}
 }

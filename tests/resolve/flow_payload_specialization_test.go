@@ -67,3 +67,28 @@ func TestReferenceSubsettingNamesTheInheritedPayloadOfATypedFlow(t *testing.T) {
 		})
 	}
 }
+
+func TestBareFlowPayloadNamesAFeatureTheFlowInherits(t *testing.T) {
+	for _, flow := range []string{
+		"flow f : Carry of cg from a.o to b.i;",
+		"flow f : Carry of cargo from a.o to b.i;",
+		"flow f : Carry of cargo [1] from a.o to b.i;",
+		"message m : Carry of cg from a to b;",
+		"flow f : Carry of Fuel from a.o to b.i;",
+	} {
+		t.Run(flow, func(t *testing.T) {
+			diags := resolvedWithModel(t, `package P {
+	item def Fuel;
+	flow def Carry { item <cg> cargo; }
+	part def V {
+		part a { out o : Fuel; }
+		part b { in i : Fuel; }
+		`+flow+`
+	}
+}`)
+			if len(diags) != 0 {
+				t.Errorf("diagnostics: %q", diags)
+			}
+		})
+	}
+}
