@@ -165,6 +165,75 @@ func (m *Model) AnnotationFactsOf(sym *symbols.Symbol) []symbols.AnnotationFacts
 	return annotationFacts(m, m.annotationsOf(sym))
 }
 
+// AnnotationValueSite is one annotation's direct and nested bindings in the
+// order they were written.
+type AnnotationValueSite struct {
+	TypeFQN string
+	// Doc is the document stating the annotation, which for an `about` site
+	// need not be the annotated element's document.
+	Doc    string
+	Span   source.Span
+	Values []symbols.AnnotationValueFacts
+	Nested []symbols.AnnotationValueFacts
+}
+
+// AnnotationValueSitesOf returns sym's annotations in document and source
+// order, including `about` sites and recorded values without a tree.
+func (m *Model) AnnotationValueSitesOf(sym *symbols.Symbol) []AnnotationValueSite {
+	if m == nil || sym == nil {
+		return nil
+	}
+	var out []AnnotationValueSite
+	for _, a := range m.annotationsOf(sym) {
+		if a.typ == nil {
+			continue
+		}
+		typeFQN := m.fqnOf(a.typ)
+		if typeFQN == "" {
+			continue
+		}
+		site := AnnotationValueSite{TypeFQN: typeFQN, Doc: symbols.DocNameOf(a.scope), Span: a.span}
+		for _, feature := range a.featureNames() {
+			_, bound := a.bound[feature]
+			site.Values = append(site.Values, a.valueFacts(feature, bound))
+		}
+		if a.node != nil {
+			site.Nested = nestedAnnotationValues(m, "", metadataBindings(valueScope(a.scope, a.node), metadataBody(a.node)))
+		}
+		out = append(out, site)
+	}
+	if len(out) < 2 {
+		return out
+	}
+	rank := m.documentRanks()
+	sort.SliceStable(out, func(i, j int) bool {
+		if ri, rj := rank[out[i].Doc], rank[out[j].Doc]; ri != rj {
+			return ri < rj
+		}
+		return out[i].Span.Offset < out[j].Span.Offset
+	})
+	return out
+}
+
+// nestedAnnotationValues states the bindings nested under an annotation body's
+// own bindings, keyed by their path (`inner.label`).
+func nestedAnnotationValues(m *Model, prefix string, bindings []MetadataBinding) []symbols.AnnotationValueFacts {
+	var out []symbols.AnnotationValueFacts
+	for _, binding := range bindings {
+		name := prefix + binding.Feature
+		if prefix != "" && binding.Value != nil {
+			values := m.annotationSequence(binding.Scope, binding.Value)
+			fact := symbols.AnnotationValueFacts{Feature: name, Values: values, Bound: true}
+			if len(values) == 1 {
+				fact.Value = values[0]
+			}
+			out = append(out, fact)
+		}
+		out = append(out, nestedAnnotationValues(m, name+".", binding.Nested)...)
+	}
+	return out
+}
+
 // annotationFacts states annotations as names and constants. Type is the
 // reference that restores the metadata type, zero when none reaches it.
 func annotationFacts(m *Model, annots []annotation) []symbols.AnnotationFacts {
@@ -182,7 +251,8 @@ func annotationFacts(m *Model, annots []annotation) []symbols.AnnotationFacts {
 			facts.Type, _ = m.resolver.Index().RefTo(a.typ)
 		}
 		for _, feature := range a.featureNames() {
-			facts.Values = append(facts.Values, a.valueFacts(feature))
+			_, bound := a.bound[feature]
+			facts.Values = append(facts.Values, a.valueFacts(feature, bound))
 		}
 		out = append(out, facts)
 	}
@@ -222,7 +292,8 @@ func (m *Model) AnnotationSitesOf(sym *symbols.Symbol) []AnnotationSite {
 		}
 		site := AnnotationSite{TypeFQN: typFQN, Node: a.node, Span: a.span, Scope: a.scope, About: a.about}
 		for _, feature := range a.featureNames() {
-			site.Values = append(site.Values, a.valueFacts(feature))
+			_, bound := a.bound[feature]
+			site.Values = append(site.Values, a.valueFacts(feature, bound))
 		}
 		out = append(out, site)
 	}
@@ -367,10 +438,10 @@ func (a annotation) value(feature string) (symbols.FilterValue, bool) {
 
 // valueFacts states what the annotation binds feature to, as one constant and
 // as the sequence.
-func (a annotation) valueFacts(feature string) symbols.AnnotationValueFacts {
+func (a annotation) valueFacts(feature string, bound bool) symbols.AnnotationValueFacts {
 	value, _ := a.value(feature)
 	values, _ := a.values(feature)
-	return symbols.AnnotationValueFacts{Feature: feature, Value: value, Values: append([]symbols.FilterValue(nil), values...)}
+	return symbols.AnnotationValueFacts{Feature: feature, Value: value, Values: append([]symbols.FilterValue(nil), values...), Bound: bound}
 }
 
 // featureNames orders the annotation's valued features by name, so that what

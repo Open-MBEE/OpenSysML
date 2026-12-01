@@ -53,15 +53,15 @@
         "name": "testdata",
         "dir": "tests/testdata",
         "origin": "ours",
-        "files": 42,
-        "digest": "sha256:65bf445bc3afa269f61316d16e301a7b5d5f8f143628693b6fa4d71190faa724"
+        "files": 43,
+        "digest": "sha256:f7a4882db582d1a2858786b5caff531116bc233b3aa5f9ddc799ed3db6a7e5b6"
       },
       {
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 70,
-        "digest": "sha256:b68ca89dc9b3312b5f458a514ea7ca2300eda5a3d1549f8184648d6542847370"
+        "files": 72,
+        "digest": "sha256:768fb8a4d9dbb84ac514e8d88f457e47446acf7779e4f0c4925ba6a5dac7eb7a"
       },
       {
         "name": "probes",
@@ -81,11 +81,11 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 19,
-        "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
+        "files": 20,
+        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-11-30"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 38,
-      "elements": 11902,
-      "implied": 6773,
+      "elements": 11912,
+      "implied": 6779,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
@@ -159,11 +159,11 @@
     {
       "name": "testdata",
       "dir": "tests/testdata",
-      "files": 42,
+      "files": 43,
       "rejected": 0,
-      "elements": 2566,
-      "implied": 1432,
-      "pilotElements": 2863,
+      "elements": 2642,
+      "implied": 1476,
+      "pilotElements": 2944,
       "pilotImplied": 0,
       "pilotDuplicates": 169,
       "pilotFailed": 0
@@ -171,13 +171,13 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 70,
+      "files": 72,
       "rejected": 0,
-      "elements": 56678,
-      "implied": 32969,
-      "pilotElements": 59174,
+      "elements": 59333,
+      "implied": 34511,
+      "pilotElements": 61921,
       "pilotImplied": 0,
-      "pilotDuplicates": 102097,
+      "pilotDuplicates": 102567,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:cb24d1521f05ea7ed8aceecd5a3d614a564aae16b4024ebc536d1d348860876f"
+  "pilotRecords": "sha256:9f91d35b730afc8cc39ae9b5dc3ea8635fda39fe64f2a5f29b33abbc213c8c33"
 }

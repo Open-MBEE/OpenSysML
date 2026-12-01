@@ -299,6 +299,9 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		// `action a assign x := y;` is the assignment: its operands are the
 		// usage's own.
 		decl = statement
+	} else if usage, ok := decl.(*ast.Usage); ok && usage.IsTerminate && usage.Terminates != nil {
+		// `action stop terminate process;` states its occurrence where the statement does.
+		decl = usage.Terminates
 	}
 	switch d := decl.(type) {
 	case *ast.IfActionNode:

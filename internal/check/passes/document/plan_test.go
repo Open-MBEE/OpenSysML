@@ -1,9 +1,14 @@
 package document_test
 
 import (
+	"context"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/document"
@@ -150,6 +155,11 @@ part def Report :> Document {
 // notation readable, since a markup body is read from the source text.
 func documentPlanDiagnosticsWithSource(t *testing.T, body string) []diag.Diagnostic {
 	t.Helper()
+	return documentPlanDiagnosticsWithOptions(t, body, passes.Options{})
+}
+
+func documentPlanDiagnosticsWithOptions(t *testing.T, body string, opts passes.Options) []diag.Diagnostic {
+	t.Helper()
 	index := libs.NewModelIndex()
 	name := "documents.sysml"
 	sf := source.New(name, []byte(`
@@ -168,7 +178,7 @@ package Fixture {
 		return sf.Text(span)
 	}}
 	passes.PrepareBatch(index, batch)
-	diagnostics, _ := passes.AnalyzeInBatch(name, source.KindSysML, root, parserDiagnostics(p), index, passes.Options{}, batch)
+	diagnostics, _, _ := passes.AnalyzeInBatch(name, source.KindSysML, root, parserDiagnostics(p), index, opts, batch)
 	return diagnostics
 }
 
@@ -195,5 +205,53 @@ part def Report :> Document {
 	}
 	if missing.Severity != diag.SeverityError || missing.Code != "document-plan-missing-text" {
 		t.Errorf("error = %+v, want document-plan-missing-text", missing)
+	}
+}
+
+// A run whose context is done while a body's converter runs stops the
+// converter and reports nothing of the plan, neither a failure nor a warning.
+func TestDocumentPlanPassStopsItsConverterWithTheRun(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the converter double is a shell script")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh to run the converter double")
+	}
+	dir := t.TempDir()
+	started, converter := filepath.Join(dir, "started"), filepath.Join(dir, "asciidoctor-json")
+	script := "#!/bin/sh\n: >'" + started + "'\nexec sleep 60\n"
+	if err := os.WriteFile(converter, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+		t.Fatal(err)
+	}
+	t.Setenv(markup.AsciiDocEnv, converter)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		for ctx.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				cancel()
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	begun := time.Now()
+	diagnostics := documentPlanDiagnosticsWithOptions(t, `
+part def Report :> Document {
+	attribute redefines title = "Report";
+	part intro : Paragraph {
+		rep language "asciidoc" /* Overview. */
+	}
+}
+`, passes.Options{Context: ctx})
+	if took := time.Since(begun); took > 30*time.Second {
+		t.Errorf("the run returned after %s, want its converter stopped with it", took)
+	}
+	if _, err := os.Stat(started); err != nil {
+		t.Fatalf("the converter never ran: %v", err)
+	}
+	for _, diagnostic := range diagnostics {
+		if diagnostic.Source == "document-plan" {
+			t.Errorf("a stopped run reported %+v", diagnostic)
+		}
 	}
 }

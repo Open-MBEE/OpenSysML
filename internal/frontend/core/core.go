@@ -273,14 +273,12 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		sources := make(map[string]*source.SourceFile, len(documents))
-		for _, document := range documents {
-			sources[document.source.Name()] = document.source
-		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: source.TextOf(sources, libs.Text(c.library))}
+		// The documents' text goes with the batch: a document's prose bodies are
+		// planned from it, and without it every such body is an error.
+		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: sourceText(documents, c.library)}
 		passes.PrepareBatch(index, batch)
 		for i, document := range documents {
-			document.diagnostics, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
+			document.diagnostics, _, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
 				document.root, document.diagnostics, index, passes.Options{Conformance: mode}, batch)
 			document.diagnostics = passes.WithoutLints(document.diagnostics, nil, nil)
 		}
@@ -380,18 +378,24 @@ func rootSymbol(model *cachedModel, document *cachedDocument) *JSymbolInfo {
 	return symbolInfo(symbolfacts.Root(model.symbolContext(), rootScope))
 }
 
+// sourceText reads the notation of documents and of the library they resolve
+// against.
+func sourceText(documents []*cachedDocument, library libs.Source) source.Lookup {
+	sources := make(map[string]*source.SourceFile, len(documents))
+	for _, document := range documents {
+		if document.source != nil {
+			sources[document.source.Name()] = document.source
+		}
+	}
+	return source.TextOf(sources, libs.Text(library))
+}
+
 func (m *cachedModel) symbolContext() *symbolfacts.Context {
 	if m.symbols != nil {
 		return m.symbols
 	}
 	m.symbols = symbolfacts.NewContext(m.index)
-	sources := make(map[string]*source.SourceFile, len(m.documents))
-	for _, document := range m.documents {
-		if document.source != nil {
-			sources[document.source.Name()] = document.source
-		}
-	}
-	m.symbols.Semantics.SetSourceText(source.TextOf(sources, libs.Text(m.library)))
+	m.symbols.Semantics.SetSourceText(sourceText(m.documents, m.library))
 	m.symbols.Positional = symbolfacts.NewPositional(m.index, m.positionalDocuments)
 	if m.library != nil {
 		m.symbols.Positional.WithLibrary(m.library.Read)

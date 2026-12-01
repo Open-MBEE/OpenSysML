@@ -1,6 +1,7 @@
 package markup
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -42,8 +43,8 @@ func (AsciiDoc) Language() string { return "asciidoc" }
 func (AsciiDoc) External() bool { return true }
 
 // Parse implements Parser.
-func (AsciiDoc) Parse(body string) ([]Block, error) {
-	output, err := runAsciiDoc(body)
+func (AsciiDoc) Parse(ctx context.Context, body string) ([]Block, error) {
+	output, err := runAsciiDoc(ctx, body)
 	if err != nil {
 		return nil, err
 	}
