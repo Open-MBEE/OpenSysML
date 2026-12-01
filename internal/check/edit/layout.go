@@ -78,8 +78,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			target.owner, target.owners = nil, nil
 		}
 	}
-	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 {
-		// A statement about other elements, none of its names the element's as edited, is not its own.
+	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 && in.namesAnother(r, site, target.sym) {
+		// A statement about another element too, none of its names the element's as edited, is not its own.
 		site = nil
 	}
 	if bindings == nil && op.Drawn && site != nil && target.owner != nil {
@@ -1176,6 +1176,14 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 		return nil, false
 	}
 	return naming, true
+}
+
+// namesAnother reports whether site's `about` clause names an element other than sym.
+func (m Model) namesAnother(r *resolve.Resolver, site *semantics.LayoutSite, sym *symbols.Symbol) bool {
+	return slices.ContainsFunc(symbols.MetadataAboutRefs(site.Node), func(qn *ast.QualifiedName) bool {
+		named, ok := r.ResolveQualified(site.Scope, qn)
+		return ok && named != nil && named.Decl != sym.Decl
+	})
 }
 
 // aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by
