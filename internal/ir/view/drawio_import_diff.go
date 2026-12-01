@@ -144,7 +144,9 @@ type DrawioImporter struct {
 	w     *drawioWriter
 	base  *DrawioFile
 	nodes map[string]*Node
-	ports map[string]Port
+	// holders is the node each nested node is drawn in, by its id.
+	holders map[string]*Node
+	ports   map[string]Port
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
 }
@@ -164,11 +166,17 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 	if err != nil {
 		return nil, err
 	}
-	importer := &DrawioImporter{norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, ports: map[string]Port{}}
+	importer := &DrawioImporter{norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
 	for _, node := range drawioNodes(norm.Roots) {
 		importer.nodes[node.ID] = node
 		for _, port := range node.Ports {
 			importer.ports[node.ID+":"+port.ID] = port
+		}
+	}
+	// The normalization of a positioned rendering holds the placed nodes alone, off their containers.
+	for _, node := range drawioNodes(r.Roots) {
+		for _, child := range node.Children {
+			importer.holders[child.ID] = node
 		}
 	}
 	return importer, nil
@@ -181,7 +189,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
 	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
@@ -248,6 +256,7 @@ type drawioMatcher struct {
 	base, file *DrawioFile
 	out        *DrawioImport
 	nodes      map[string]*Node
+	holders    map[string]*Node
 	ports      map[string]Port
 	matched    map[string]bool
 	// framed are the cells whose Layout pinning a container already wrote;
@@ -973,11 +982,28 @@ func (m *drawioMatcher) leftAlone(cell, base *DrawioCell) bool {
 // element a nested view exposes keeps its own name: the view is no owner.
 func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 	parent, name := m.base.Cell(m.frameOf(base)), symbols.LastSegment(cell.FQN)
-	if parent == nil || parent.FQN == "" || !parent.Vertex || cell.FQN == "" {
+	if cell.FQN == "" {
 		return cell.FQN
+	}
+	if parent == nil || parent.FQN == "" || !parent.Vertex {
+		return m.heldName(cell, base, name)
 	}
 	if owner, isPort := m.originOf(parent.ID); !isPort && m.drawn.Inherits(owner, name) {
 		return parent.FQN + "::" + name
+	}
+	return cell.FQN
+}
+
+// heldName is targetName for a cell the file draws in no element's frame: a
+// positioned rendering draws a placed member on the canvas and leaves the
+// container that inherits it undrawn, so the container is read off the rendering.
+func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
+	holder := m.holders[base.ID]
+	if m.nodes[base.ID] == nil || holder == nil || holder.Kind == swimlaneKind || m.base.Cell(holder.ID) != nil || !m.drawn.Inherits(holder.Origin, name) {
+		return cell.FQN
+	}
+	if owner := m.w.siteName(holder.Origin); owner != "" {
+		return owner + "::" + name
 	}
 	return cell.FQN
 }
