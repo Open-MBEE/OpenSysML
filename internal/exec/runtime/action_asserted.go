@@ -154,6 +154,19 @@ func (e *ActionExecutor) movedViolation() error {
 // state enclosing one, asserts that is false of what the machine and the states
 // around it hold now.
 func (e *StateExecutor) stateViolation() error {
+	for _, state := range e.activeChains() {
+		for _, a := range e.assertedIn(state) {
+			frames := append([]frame{e.dataFrame()}, e.attrFramesFor(state)...)
+			if _, err := e.ctx.holdsIn(a.Symbol, a.Scope, e.self, frames); violationOf(err) != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// activeChains lists the active states and the states enclosing them, each once.
+func (e *StateExecutor) activeChains() []*ast.StateNode {
 	var states []*ast.StateNode
 	for _, active := range e.activeStates() {
 		for _, state := range e.getParentChain(active) {
@@ -162,25 +175,44 @@ func (e *StateExecutor) stateViolation() error {
 			}
 		}
 	}
-	for _, state := range states {
-		asserted, known := e.stateAsserted[state]
-		if !known {
-			if scope := e.graph.StateScopes[state]; scope != nil {
-				asserted = e.ctx.assertedBy(nil, scope.Owner())
-			}
-			if e.stateAsserted == nil {
-				e.stateAsserted = make(map[*ast.StateNode][]Asserted)
-			}
-			e.stateAsserted[state] = asserted
-		}
-		for _, a := range asserted {
-			frames := append([]frame{e.dataFrame()}, e.attrFramesFor(state)...)
-			if _, err := e.ctx.holdsIn(a.Symbol, a.Scope, e.self, frames); violationOf(err) != nil {
-				return err
-			}
+	return states
+}
+
+// assertedIn lists the constraints state asserts of the time it is active.
+func (e *StateExecutor) assertedIn(state *ast.StateNode) []Asserted {
+	asserted, known := e.stateAsserted[state]
+	if known {
+		return asserted
+	}
+	if scope := e.graph.StateScopes[state]; scope != nil && scope.Owner() != e.stateMachine {
+		asserted = e.ctx.assertedBy(nil, scope.Owner())
+	}
+	if e.stateAsserted == nil {
+		e.stateAsserted = make(map[*ast.StateNode][]Asserted)
+	}
+	e.stateAsserted[state] = asserted
+	return asserted
+}
+
+// entersAsserting reports a state outside the active ones that asserts a constraint
+// and that a transition of the machine may yet enter, itself or a state enclosing it.
+func (e *StateExecutor) entersAsserting() bool {
+	entered := make(map[ast.Node]bool)
+	for _, transitions := range e.graph.Transitions {
+		for _, t := range transitions {
+			entered[t.Target] = true
 		}
 	}
-	return nil
+	active := e.activeChains()
+	for state := range e.graph.StateScopes {
+		if slices.Contains(active, state) || len(e.assertedIn(state)) == 0 {
+			continue
+		}
+		if slices.ContainsFunc(e.getParentChain(state), func(s *ast.StateNode) bool { return entered[s] }) {
+			return true
+		}
+	}
+	return false
 }
 
 // startedViolation judges the state the machine's start left: under a sweep the
@@ -268,54 +300,55 @@ func (inv *Invocation) asserting() []asserting {
 	return execs
 }
 
-// attachedViolation is the violation of the first constraint a behavior of an object,
-// or an active state of its machine, asserts of its own performance, those among started apart.
-func (ctx *Context) attachedViolation(started ...asserting) error {
+// attached lists the behaviors of the objects still under way, those among started apart.
+func (ctx *Context) attached(started ...asserting) []*ObjectBehavior {
+	var attached []*ObjectBehavior
 	for _, behavior := range ctx.objectBehaviors {
-		var attached asserting
 		switch {
 		case behavior.Err != nil:
-			continue
-		case behavior.State != nil:
-			attached = behavior.State
-		case behavior.Action != nil:
-			attached = behavior.Action
-		default:
-			continue
+		case behavior.State != nil && !behavior.State.State().Ended() && !slices.Contains(started, asserting(behavior.State)):
+			attached = append(attached, behavior)
+		case behavior.Action != nil && !behavior.Action.State().Ended() && !slices.Contains(started, asserting(behavior.Action)):
+			attached = append(attached, behavior)
 		}
-		if slices.Contains(started, attached) {
-			continue
-		}
-		if err := assertedViolation(attached); err != nil {
-			return err
-		}
-		if behavior.State != nil {
-			if err := behavior.State.stateViolation(); err != nil {
+	}
+	return attached
+}
+
+// attachedViolation is the violation of the first constraint a behavior of an object under
+// way, or an active state of its machine, asserts of its own performance, those among started apart.
+func (ctx *Context) attachedViolation(started ...asserting) error {
+	for _, behavior := range ctx.attached(started...) {
+		if behavior.State == nil {
+			if err := assertedViolation(behavior.Action); err != nil {
 				return err
 			}
+			continue
+		}
+		if err := behavior.State.settledViolation(); err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-// AttachedAsserted are the constraints the other behaviors of the objects assert of
-// their own performances; within is set where a state inside a machine asserts one.
-func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Asserted, within bool) {
-	for _, behavior := range ctx.objectBehaviors {
-		switch {
-		case behavior.Err != nil:
-		case behavior.State != nil:
-			asserted = append(asserted, behavior.State.AssertedConstraints()...)
-			for _, scope := range behavior.State.graph.StateScopes {
-				if scope != nil && scope.Owner() != behavior.State.stateMachine && len(ctx.assertedBy(nil, scope.Owner())) > 0 {
-					within = true
-				}
-			}
-		case behavior.Action != nil && behavior.Action != started:
+// AttachedAsserted are the constraints the other behaviors of the objects under way assert
+// of their own performances and of their machines' active states, which hold their place while
+// started moves; entered is set where a machine may yet enter a state asserting one.
+func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Asserted, entered bool) {
+	for _, behavior := range ctx.attached(started) {
+		if behavior.State == nil {
 			asserted = append(asserted, behavior.Action.AssertedConstraints()...)
+			continue
 		}
+		machine := behavior.State
+		asserted = append(asserted, machine.AssertedConstraints()...)
+		for _, state := range machine.activeChains() {
+			asserted = append(asserted, machine.assertedIn(state)...)
+		}
+		entered = entered || machine.entersAsserting()
 	}
-	return asserted, within
+	return asserted, entered
 }
 
 // propertyNames lists the names of props, in order.

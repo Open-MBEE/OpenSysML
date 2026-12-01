@@ -56,6 +56,8 @@ type Encoding struct {
 	// derived is, by variable name, each feature valued by an expression over
 	// other features: never framed, defined per state and substituted at every read.
 	derived map[string]derivedFeature
+	// asserted are the constraints whose reads of the performing object are carried.
+	asserted []runtime.Asserted
 	// assigned is, by variable name, the refusal of each feature a body assigns,
 	// should the feature prove valued by an expression over other features.
 	assigned map[string]*UnsupportedError
@@ -97,6 +99,12 @@ type pin struct {
 // defaults it declares. A feature held bound by nothing is free in state 0, in
 // the domain its declared type gives it; releases names bound ones to free too.
 func Encode(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGraph, held runtime.Held, releases []string, k, unroll int) (*Encoding, error) {
+	return EncodeAsserting(ctx, action, graph, held, releases, nil, k, unroll)
+}
+
+// EncodeAsserting is Encode carrying the attributes of the performing object that the
+// asserted constraints read, so a property over them ranges over what the object holds.
+func EncodeAsserting(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGraph, held runtime.Held, releases []string, asserted []runtime.Asserted, k, unroll int) (*Encoding, error) {
 	f, err := Analyze(graph, ctx.Semantics(), k)
 	if err != nil {
 		return nil, err
@@ -139,6 +147,7 @@ func Encode(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGra
 		marks:      make(map[string]*solve.Var),
 		results:    make(map[Node]*solve.Var),
 		held:       held,
+		asserted:   asserted,
 		unbound:    unbound,
 		releases:   releases,
 		released:   released,
@@ -239,6 +248,9 @@ func (e *Encoding) collectFeatures() error {
 			e.domains[read.Name] = term
 		}
 	}
+	for _, a := range e.asserted {
+		e.carryAsserted(a)
+	}
 	if err := e.collectPerformerDerived(); err != nil {
 		return err
 	}
@@ -338,13 +350,16 @@ type derivedFeature struct {
 
 // collectPerformerDerived keeps, for each attribute of the performing object the flow
 // reads that a binding values over other features, the expression every state defines it by.
+// One the flow writes holds the value it started with until written, so it stays a feature
+// of its own unless the flow also writes what its binding reads.
 func (e *Encoding) collectPerformerDerived() error {
 	label := nodeLabel(initialOf(e.Flow.Graph))
+	written := make(map[string]*solve.Expression)
 	for settled := false; !settled; {
 		settled = true
 		for _, name := range slices.Sorted(maps.Keys(e.features)) {
 			v := e.features[name]
-			if _, derived := e.derived[name]; derived || v.Symbol == nil {
+			if _, derived := e.derived[name]; derived || v.Symbol == nil || written[name] != nil {
 				continue
 			}
 			binding, scope := e.held.PerformerBinding(v.Symbol)
@@ -358,14 +373,38 @@ func (e *Encoding) collectPerformerDerived() error {
 			if len(expressionReads(expr)) == 0 {
 				continue
 			}
-			if refusal := e.assigned[name]; refusal != nil {
-				return refusal
+			settled = false
+			if e.assigned[name] != nil {
+				written[name] = expr
+				continue
 			}
 			e.derived[name] = derivedFeature{name: v.Symbol.Name, expr: expr}
-			settled = false
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(written)) {
+		if e.readsAssigned(written[name], make(map[string]bool)) {
+			return e.assigned[name]
 		}
 	}
 	return nil
+}
+
+// readsAssigned reports an expression reading a feature a body assigns, directly or
+// through the features an expression values.
+func (e *Encoding) readsAssigned(expr *solve.Expression, seen map[string]bool) bool {
+	for _, read := range expressionReads(expr) {
+		if seen[read.Name] {
+			continue
+		}
+		seen[read.Name] = true
+		if e.assigned[read.Name] != nil {
+			return true
+		}
+		if d, derived := e.derived[read.Name]; derived && e.readsAssigned(d.expr, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkDerived refuses a derived feature whose declared type narrows its sort, and one that
@@ -2071,12 +2110,20 @@ func (v *env) write(name string, value *solve.Term) {
 // reads holding a value.
 func (v *env) evaluate(expr *solve.Expression) (value, defined *solve.Term) {
 	var reads []*solve.Term
-	replace := func(base *solve.Var) *solve.Term {
+	guarding := make(map[string]bool)
+	var replace func(base *solve.Var) *solve.Term
+	replace = func(base *solve.Var) *solve.Term {
 		if d, derived := v.enc.derived[base.Name]; derived && v.written {
 			value, _ := v.evaluate(d.expr)
 			return value
 		}
 		if has, flagged := v.has[base.Name]; flagged {
+			if reached := expr.Reached[base.Name]; reached != nil && !guarding[base.Name] {
+				// A read a short circuit skips needs no value there.
+				guarding[base.Name] = true
+				has = or(not(solve.Substitute(reached, replace)), has)
+				delete(guarding, base.Name)
+			}
 			reads = append(reads, has)
 		}
 		if held, ok := v.values[base.Name]; ok {

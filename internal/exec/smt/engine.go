@@ -185,7 +185,14 @@ func (r *run) encode() (refusal error, err error) {
 		}
 		r.performer = exec.PerformerAttributes()
 	}
-	encoding, err := Encode(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, r.moves, r.unroll)
+	asserted := exec.AssertedConstraints()
+	attached, entered := ctx.AttachedAsserted(exec)
+	if entered {
+		return &UnsupportedError{Construct: "asserted constraint of a state",
+			Reason: "a machine the performing object exhibits may enter the state asserting it; the encoding does not carry the machine's states"}, nil
+	}
+	asserted = append(slices.Clip(asserted), attached...)
+	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, r.moves, r.unroll)
 	if err != nil {
 		return refusalOf(err)
 	}
@@ -196,13 +203,6 @@ func (r *run) encode() (refusal error, err error) {
 	}
 	r.encoding = encoding
 	r.deadlock = encoding.Deadlock()
-	asserted := exec.AssertedConstraints()
-	attached, within := ctx.AttachedAsserted(exec)
-	if within {
-		return &UnsupportedError{Construct: "asserted constraint of a state",
-			Reason: "a machine the performing object exhibits asserts it while that state is active; the encoding does not carry the machine's states"}, nil
-	}
-	asserted = append(slices.Clip(asserted), attached...)
 	r.asserted = runtime.AssertedNames(asserted)
 	if len(r.q.Holds.Conditions) == 0 && len(asserted) == 0 {
 		r.property = r.deadlock

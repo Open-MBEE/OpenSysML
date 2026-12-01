@@ -169,10 +169,24 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if err != nil {
 		return 0, nil, err
 	}
-	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym)); err != nil {
+	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym), false); err != nil {
 		return 0, nil, err
 	}
 	return kind, expr, nil
+}
+
+// carryAsserted makes features of the attributes of the performing object that an asserted
+// constraint reads; what it cannot translate is refused where the property is built.
+func (e *Encoding) carryAsserted(a runtime.Asserted) {
+	translator, err := solve.NewTranslator(e.ctx, solve.Subject{Kind: PropertyConstraint.String(), Name: a.Symbol.Name, Symbol: a.Symbol, Negated: runtime.NegatedDecl(a.Symbol)})
+	if err != nil {
+		return
+	}
+	expr, err := translator.Conditions(e.ctx.ConditionsOf(a.Symbol, a.Scope))
+	if err != nil {
+		return
+	}
+	_ = e.adopt(translator, expr, a.Symbol.Name, boundParameters(e.ctx, a.Symbol), true)
 }
 
 // Consistency is satisfiable exactly when some initial state meets the
@@ -195,8 +209,9 @@ func boundParameters(ctx *runtime.Context, sym *symbols.Symbol) map[*symbols.Sym
 
 // adopt rewrites a property's reads to the encoding's features and declares the
 // sorts it ranges over: a bound parameter reads its binding, and a read of a
-// feature no state carries is refused.
-func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature) error {
+// feature no state carries is refused, or with carry made a feature when it is an
+// attribute of the performing object, which is all a carrying adoption does.
+func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature, carry bool) error {
 	label := nodeLabel(initialOf(e.Flow.Graph))
 	var refused error
 	refuse := func(v *solve.Var) {
@@ -206,11 +221,20 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 		}
 	}
 	reading := make(map[*symbols.Symbol]bool)
+	reach := reaches{always: make(map[string]bool), tracing: make(map[*solve.Var]bool)}
 	var visit func(v *solve.Var) *solve.Term
 	visit = func(v *solve.Var) *solve.Term {
 		held := e.resolve(v)
+		outer, traced := reach.enter(v, visit)
+		if traced {
+			defer reach.leave(v, outer)
+		}
 		if _, ok := e.features[held.Name]; !ok {
 			f, binds := bound[v.Symbol]
+			if _, _, owned := e.held.PerformerValue(v.Symbol); carry && !binds && owned {
+				e.features[held.Name], e.canonical[v.Symbol] = held, held
+				return nil
+			}
 			if !binds || reading[v.Symbol] {
 				refuse(v)
 				return nil
@@ -233,6 +257,9 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 			}
 			return solve.Substitute(value.Term, visit)
 		}
+		if traced {
+			reach.read(held.Name)
+		}
 		if held == v {
 			return nil
 		}
@@ -242,9 +269,10 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 	for i, d := range expr.Defined {
 		expr.Defined[i] = solve.Substitute(d, visit)
 	}
-	if refused != nil {
+	if refused != nil || carry {
 		return refused
 	}
+	expr.Reached = reach.sometimes
 	declared := make(map[string]bool, len(e.Query.Sorts))
 	for _, s := range e.Query.Sorts {
 		declared[s.Name] = true
@@ -257,6 +285,58 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 	e.Query.Nonlinear = e.Query.Nonlinear || nonlinear([]solve.Assertion{{Term: expr.Term}})
 	e.Query.IntegerDivision = e.Query.IntegerDivision || integerDivision([]solve.Assertion{{Term: expr.Term}})
 	return nil
+}
+
+// reaches collects, per feature a property reads, the condition under which the
+// evaluator reads it: within is that of the bound parameter being read through.
+type reaches struct {
+	always    map[string]bool
+	sometimes map[string]*solve.Term
+	within    *solve.Term
+	tracing   map[*solve.Var]bool
+}
+
+// enter starts the read of v under the condition the evaluator reaches it, answering the
+// one to restore; traced is false for a read met while tracing v's own condition.
+func (r *reaches) enter(v *solve.Var, visit func(*solve.Var) *solve.Term) (outer *solve.Term, traced bool) {
+	if r.tracing[v] {
+		return nil, false
+	}
+	r.tracing[v] = true
+	outer = r.within
+	if v.Reached != nil {
+		reached := solve.Substitute(v.Reached, visit)
+		if outer != nil {
+			reached = and(outer, reached)
+		}
+		r.within = reached
+	}
+	return outer, true
+}
+
+// leave ends the read of v, restoring the condition enter answered as outer.
+func (r *reaches) leave(v *solve.Var, outer *solve.Term) {
+	delete(r.tracing, v)
+	r.within = outer
+}
+
+// read records feature name read under the condition now within, nil for every path.
+func (r *reaches) read(name string) {
+	switch {
+	case r.always[name]:
+	case r.within == nil:
+		r.always[name] = true
+		delete(r.sometimes, name)
+	default:
+		if r.sometimes == nil {
+			r.sometimes = make(map[string]*solve.Term)
+		}
+		if earlier := r.sometimes[name]; earlier != nil {
+			r.sometimes[name] = or(earlier, r.within)
+		} else {
+			r.sometimes[name] = r.within
+		}
+	}
 }
 
 // exact holds when state i is one the interpreter reaches as encoded: no move

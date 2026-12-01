@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -108,11 +109,67 @@ const heldModel = `package Held {
     }
     part crate : Crate;
 
+    part def Kept {
+        attribute n : Integer := 0;
+        attribute k : Integer := 0;
+        exhibit state m {
+            assert constraint small { n < 3 }
+            entry; then a;
+            state a { assert constraint low { n < 3 } }
+            state idle { assert constraint none { n < 0 } }
+        }
+        action nudge {
+            assert constraint small { k < 3 }
+            first start;
+            then action x { assign n := 2; }
+            then action y { assign k := 1; }
+            then done;
+        }
+    }
+    part kept : Kept;
+
+    item def Go;
+    part def Walk {
+        attribute n : Integer := 0;
+        exhibit state m {
+            entry; then a;
+            state a;
+            accept Go then b;
+            state b { assert constraint small { n < 3 } }
+        }
+        action move {
+            first start;
+            then action x { assign n := 9; }
+            then done;
+        }
+    }
+    part walk : Walk;
+
+    part def Watched {
+        attribute n : Integer := 0;
+        perform action watch { assert constraint small { n < 3 } first start; then done; }
+        action move {
+            first start;
+            then action x { assign n := 9; }
+            then done;
+        }
+    }
+    part watched : Watched;
+
     constraint def Both { in a : Integer; in b : Integer; a > 0 and b < 3 }
 
     action def Skipped {
         attribute n : Integer := 0;
         assert constraint c : Both { in a = n; in b = 10 / n; }
+        first start;
+        then action x { assign n := 0; }
+        then done;
+    }
+
+    action def SkipsUnset {
+        attribute n : Integer := 0;
+        out r : Integer;
+        assert constraint c { n > 0 and 10 / r > 1 }
         first start;
         then action x { assign n := 0; }
         then done;
@@ -146,6 +203,19 @@ const heldModel = `package Held {
         }
     }
     part counter : Counter;
+
+    part def Twin {
+        attribute m : Integer := 0;
+        attribute twice : Integer = m * 2;
+        constraint stillZero { twice == 0 }
+        action move {
+            first start;
+            then action a { assign twice := 6; }
+            then action b { assign m := 1; }
+            then done;
+        }
+    }
+    part twin : Twin;
 }
 `
 
@@ -188,8 +258,8 @@ func TestAssertedConstraintOfAnExhibitedMachineIsChecked(t *testing.T) {
 	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, nudge...)...), 0, "no violation, exhaustive")
 }
 
-// The solver checks what an exhibited machine asserts of the object, and refuses
-// rather than proves where a state inside the machine asserts it.
+// The solver checks what an exhibited machine and its active states assert of the object,
+// and refuses rather than proves only where the machine may enter a state asserting.
 func TestSolverChecksAnExhibitedMachinesAssertedConstraint(t *testing.T) {
 	binary := buildCLI(t)
 	needsSolver(t)
@@ -197,11 +267,39 @@ func TestSolverChecksAnExhibitedMachinesAssertedConstraint(t *testing.T) {
 		part := strings.ToLower(strings.Split(action, "::")[0])
 		return []string{"-engine", "smt", "-instantiate", "Held::" + part, "-action", "Held::" + action + " " + part, "-check-timeout", solverTimeout}
 	}
-	wantReport(t, check(t, binary, heldModel, smt("Box::move")...), 1, "at step 2: constraint small: assertion evaluated to false: n < 3", "standing: violated")
+	const violation = "at step 2: constraint small: assertion evaluated to false: n < 3"
+	wantReport(t, check(t, binary, heldModel, smt("Box::move")...), 1, violation, "standing: violated")
 	wantReport(t, check(t, binary, heldModel, smt("Box::nudge")...), 0, "standing: holds (proved")
 	crate := []string{"-instantiate", "Held::crate", "-action", "Held::Crate::move crate"}
 	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, crate...)...), 1, "standing: violated")
-	wantReport(t, check(t, binary, heldModel, smt("Crate::move")...), 2, "asserted constraint of a state", "standing: not covered")
+	wantReport(t, check(t, binary, heldModel, smt("Crate::move")...), 1, violation, "standing: violated")
+	kept := []string{"-instantiate", "Held::kept", "-action", "Held::Kept::nudge kept"}
+	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, kept...)...), 0, "no violation, exhaustive")
+	wantReport(t, check(t, binary, heldModel, smt("Kept::nudge")...), 0, "standing: holds (proved")
+	wantReport(t, check(t, binary, heldModel, smt("Walk::move")...), 2, "asserted constraint of a state", "may enter", "standing: not covered")
+}
+
+// An action an object performed asserts over its own performance: once it has
+// completed, a later action of the object may break what it asserted.
+func TestAssertedConstraintOfACompletedActionIsNotChecked(t *testing.T) {
+	binary := buildCLI(t)
+	move := []string{"-instantiate", "Held::watched", "-action", "Held::Watched::move watched"}
+	wantReport(t, check(t, binary, heldModel, move...), 0)
+	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, move...)...), 0, "no violation, exhaustive")
+	needsSolver(t)
+	solved := check(t, binary, heldModel, append([]string{"-engine", "smt", "-check-timeout", solverTimeout}, move...)...)
+	wantReport(t, solved, 0, "no deadlock or failure (no property named)")
+}
+
+// A value a short circuit never reads need not be held: the solver refutes the
+// assertion the search refutes rather than count it undefined.
+func TestSolverRefutesAnAssertionThatSkipsAnUnsetFeature(t *testing.T) {
+	binary := buildCLI(t)
+	searched := check(t, binary, heldModel, "-engine", "check", "-action", "Held::SkipsUnset")
+	wantReport(t, searched, 1, "assert constraint c is false after 0 moves")
+	needsSolver(t)
+	solved := check(t, binary, heldModel, "-engine", "smt", "-action", "Held::SkipsUnset", "-check-timeout", solverTimeout)
+	wantReport(t, solved, 1, "at step 0: constraint c: assertion evaluated to false", "standing: violated")
 }
 
 // A bound argument a short circuit never reads need not have a value: the solver
@@ -228,14 +326,19 @@ func TestSolverDecidesAnAssertionDividingBehindAGuard(t *testing.T) {
 	wantReport(t, broken, 1, "at step 3: constraint c: assertion evaluated to false", "standing: violated")
 }
 
-// The solver refuses an action that writes a derived attribute of the performing
-// object rather than prove a property the write breaks.
-func TestSolverRefusesAWriteToADerivedAttributeOfThePerformingObject(t *testing.T) {
+// A derived attribute of the performing object holds the value an action writes to
+// it: the solver follows the write, and refuses only where the action also writes
+// what the attribute derives from.
+func TestSolverFollowsAWriteToADerivedAttributeOfThePerformingObject(t *testing.T) {
 	binary := buildCLI(t)
-	args := []string{"-instantiate", "Held::counter", "-action", "Held::Counter::move counter", "-check-property", "Held::Counter::stillZero"}
-	searched := check(t, binary, heldModel, append([]string{"-engine", "check"}, args...)...)
+	move := []string{"-instantiate", "Held::counter", "-action", "Held::Counter::move counter"}
+	named := append(slices.Clone(move), "-check-property", "Held::Counter::stillZero")
+	twin := []string{"-instantiate", "Held::twin", "-action", "Held::Twin::move twin", "-check-property", "Held::Twin::stillZero"}
+	searched := check(t, binary, heldModel, append([]string{"-engine", "check"}, named...)...)
 	wantReport(t, searched, 1, "Held::Counter::stillZero is false after 2 moves")
 	needsSolver(t)
-	solved := check(t, binary, heldModel, append([]string{"-engine", "smt", "-check-timeout", solverTimeout}, args...)...)
-	wantReport(t, solved, 2, "not covered", "assignment to twice")
+	smt := []string{"-engine", "smt", "-check-timeout", solverTimeout}
+	wantReport(t, check(t, binary, heldModel, append(smt, move...)...), 0, "no deadlock or failure (no property named)")
+	wantReport(t, check(t, binary, heldModel, append(smt, named...)...), 1, "at step 2: constraint stillZero: assertion evaluated to false", "standing: violated")
+	wantReport(t, check(t, binary, heldModel, append(smt, twin...)...), 2, "not covered", "assignment to twice")
 }
