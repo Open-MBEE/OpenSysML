@@ -76,19 +76,25 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			}
 		}
 		// A declaration is no candidate for what it itself subsets, redefines or references.
-		specializing, _ := declarationTargetAt(doc.Content, offset)
-		if specializing {
-			c.declaring = declaringAt(doc.Content, offset, append(scope.Members(), scope.Owner()))
+		flow := flowAt(doc.Content, scope, offset)
+		specializing, payload := declarationTargetAt(doc.Content, offset)
+		switch {
+		case !specializing:
+		case flow != nil && payload:
+			// A payload that declares no name is no element to leave out, and its flow is not the one written.
+			c.declaring = declaringAt(doc.Content, offset, flow)
+		default:
+			c.declaring = declaringAt(doc.Content, offset, scope, scope.Parent())
 		}
-		// A flow's payload is typed by or specializes a feature the flow has, inherited ones (`payload`) included.
-		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadTargetAt(doc.Content, offset) {
-			// A type is looked up by name, which the payload's redefinition hides; what it redefines is not.
-			members := s.ws.MembersOf(scope, flow.Owner())
-			if specializing {
-				members = s.ws.MembersOfDeclaring(scope, flow.Owner())
-				c.declaring = declaringAt(doc.Content, offset, append(members, c.declaring))
+		switch {
+		case flow != nil && payload && specializing:
+			// A flow's payload may name any feature the flow has, one of the payload's own name included.
+			for _, sym := range s.ws.MembersOfDeclaring(scope, flow.Owner(), c.declaring) {
+				c.addSymbol(s, sym)
 			}
-			for _, sym := range members {
+		case flow != nil && payload:
+			// A type is looked up by name, which the payload's redefinition hides.
+			for _, sym := range s.ws.MembersOf(scope, flow.Owner()) {
 				c.addSymbol(s, sym)
 			}
 		}
@@ -532,22 +538,21 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 	return nil
 }
 
-// payloadTargetAt reports whether offset sits where a payload after `of` names the feature it is
-// typed by, subsets, redefines or references: before the flow's ends and body.
-func payloadTargetAt(content []byte, offset int) bool {
-	_, payload := declarationTargetAt(content, offset)
-	return payload
-}
-
 // declarationTargetAt reports whether offset sits where the declaration being written names what it
 // subsets, redefines or references, and whether it names that, or its type, for the payload after a flow's `of`.
 func declarationTargetAt(content []byte, offset int) (specializing, payload bool) {
 	offset = nameStart(content, offset)
 	afterOf, inList, target := false, false, false
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
+	qualified := false
 	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
 		switch {
 		case t.IsTrivia():
+		case qualified:
+			// A segment of a qualified name is a name, whatever word it is (`Carry::default`).
+			qualified, target = false, false
+		case t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
+			qualified, target = true, false
 		case t.Kind == lexer.Keyword && t.KeywordID == "of":
 			afterOf, inList, target = true, false, false
 		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
@@ -563,7 +568,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, payload bool
 			inList, target, specializing = true, true, true
 		case t.Kind == lexer.Comma:
 			target = inList
-		case t.Kind == lexer.Identifier, t.Kind == lexer.UnrestrictedName, t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
+		case t.Kind == lexer.Identifier, t.Kind == lexer.UnrestrictedName:
 			target = false
 		default:
 			inList, target = false, false
@@ -572,19 +577,24 @@ func declarationTargetAt(content []byte, offset int) (specializing, payload bool
 	return target && specializing, target && afterOf
 }
 
-// declaringAt returns the candidate whose declaration opens last in the statement offset is in: the
-// element being written there, a flow's payload rather than the flow.
-func declaringAt(content []byte, offset int, candidates []*symbols.Symbol) *symbols.Symbol {
+// declaringAt returns the element being written in the statement offset is in: the member of one of
+// scopes whose declaration opens last there, a flow's payload rather than the flow.
+func declaringAt(content []byte, offset int, scopes ...*symbols.Scope) *symbols.Symbol {
 	offset = nameStart(content, offset)
 	start := statementStart(content, offset)
 	var declaring *symbols.Symbol
-	for _, sym := range candidates {
-		if sym == nil || sym.Decl == nil {
+	for _, sc := range scopes {
+		if sc == nil {
 			continue
 		}
-		if at := sym.Decl.Span().Offset; start <= at && at < offset &&
-			(declaring == nil || at > declaring.Decl.Span().Offset) {
-			declaring = sym
+		for _, sym := range sc.Members() {
+			if sym == nil || sym.Decl == nil {
+				continue
+			}
+			if at := sym.Decl.Span().Offset; start <= at && at < offset &&
+				(declaring == nil || at > declaring.Decl.Span().Offset) {
+				declaring = sym
+			}
 		}
 	}
 	return declaring

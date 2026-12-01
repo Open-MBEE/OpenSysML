@@ -1,8 +1,14 @@
 package lsp
 
 import (
+	"context"
 	"strings"
 	"testing"
+
+	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
 // Where a flow's payload names what it is typed by, subsets, redefines or references, completion offers
@@ -32,6 +38,8 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 		{"payload typing", "flow f2 of p : }", "of p : ", true},
 		{"type of a payload that redefines it", "flow f2 of q redefines payload : ; }", "payload : ", false},
 		{"type of a payload that subsets it", "flow f2 of q subsets payload : ; }", "payload : ", true},
+		{"payload named as the feature it redefines", "flow f2 of payload :>>  from a.o to b.i; }", "of payload :>> ", true},
+		{"type after a qualified target ending in a clause keyword", "flow f2 of q subsets Carry::default : ; }", "default : ", true},
 		{"flow's own redefinition", "flow f2 :>> }", "f2 :>> ", false},
 		{"after the ends", "flow f2 of p :>> payload from }", "from ", false},
 		{"another usage", "item x :>> }", "x :>> ", false},
@@ -75,6 +83,10 @@ func TestCompletionDoesNotOfferADeclarationToItself(t *testing.T) {
 		{"second target", "item x :> base,  ; }", "base, ", "x", "base"},
 		{"partial name", "item x :> ba; }", ":> ba", "x", "base"},
 		{"unterminated", "item x :> }", "x :> ", "x", "base"},
+		{"quoted name", "item 'x y' :>  ; }", "'x y' :> ", "x y", "base"},
+		{"short name", "item <s> x :>  ; }", "x :> ", "s", "base"},
+		{"usage with a multiplicity", "item x [1] :>  ; }", "x [1] :> ", "x", "base"},
+		{"usage nested in a redefining usage", "part y { item x :>> x { item z :>  ; } } }", "z :> ", "z", "x"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			items := completionAt(t, head+" "+tc.body+" }\n", tc.marker)
@@ -105,5 +117,57 @@ func TestCompletionOffersADeclarationOutsideItsOwnTargets(t *testing.T) {
 				t.Error("x is no longer offered")
 			}
 		})
+	}
+}
+
+// The flow a payload is written in is no declaration being written at the payload's target, and a
+// qualified name still reaches the feature of the usage's own name.
+func TestCompletionOffersOtherElementsAtADeclarationsTargets(t *testing.T) {
+	const head = "package M { item def Fuel; part def Parent { item x; }\n"
+	for _, tc := range []struct{ name, body, marker, want string }{
+		{"namesake through a qualified name", "part c : Parent { item x :>> Parent::  ; }", "Parent::", "x"},
+		{"flow of an unnamed payload", "part def P { flow supply of :>>  }", "of :>> ", "supply"},
+		{"flow of an unnamed payload before its ends", "part def P { flow supply of :>>  from a.o to b.i; }", "of :>> ", "supply"},
+		{"message of an unnamed payload", "part def P { message m of :>>  }", "of :>> ", "m"},
+		{"flow of a named payload", "part def P { flow supply of p :>>  }", "of p :>> ", "supply"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, ok := completionAt(t, head+" "+tc.body+" }\n", tc.marker)[tc.want]; !ok {
+				t.Errorf("%s is not offered", tc.want)
+			}
+		})
+	}
+}
+
+// The payload being written is found in its own document: a feature the flow inherits from another
+// one, declared at an offset inside this statement, is still offered and the payload still is not.
+func TestCompletionKeepsAnotherDocumentsFeatureForAPayload(t *testing.T) {
+	const src, marker = "part def P { flow f : L::Carry of p :>  ; }\n", "of p :> "
+	cursor := strings.Index(src, marker) + len(marker)
+	lib := "package L { flow def Carry {"
+	lib += strings.Repeat(" ", cursor-2-len(lib)) + "item cargo; } }\n"
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	ws.Open(uri.File("/tmp/lib.sysml").FsPath(), []byte(lib), 1)
+	name := uri.File("/tmp/main.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+			Position:     offsetToPosition([]byte(src), cursor),
+		},
+	})
+	if err != nil {
+		t.Fatalf("Completion err = %v", err)
+	}
+	labels := map[string]bool{}
+	for _, it := range list.Items {
+		labels[it.Label] = true
+	}
+	if !labels["cargo"] {
+		t.Error("the inherited cargo is not offered")
+	}
+	if labels["p"] {
+		t.Error("the payload is offered to itself")
 	}
 }

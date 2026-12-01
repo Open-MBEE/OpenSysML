@@ -836,9 +836,9 @@ func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symb
 	return out
 }
 
-// MembersOfDeclaring returns the members sym has as a declaration being written in it sees them, as seen
-// from scope: inherited ones included, the ones sym's own features redefine among them.
-func (w *Workspace) MembersOfDeclaring(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
+// MembersOfDeclaring returns the members sym has as declaring, being written in it, sees them from scope:
+// declaring absent, and what it redefines present. A nil declaring stands for every redefinition in sym.
+func (w *Workspace) MembersOfDeclaring(scope *symbols.Scope, sym, declaring *symbols.Symbol) []*symbols.Symbol {
 	if scope == nil || sym == nil {
 		return nil
 	}
@@ -846,7 +846,7 @@ func (w *Workspace) MembersOfDeclaring(scope *symbols.Scope, sym *symbols.Symbol
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		out = w.withIndexedMembersLocked(resolver, scope, sym, slices.Clone(sem.MembersOfDeclaring(sym, nil)))
+		out = w.withIndexedMembersLocked(resolver, scope, sym, slices.Clone(sem.MembersOfDeclaring(sym, declaring)))
 	})
 	return out
 }
