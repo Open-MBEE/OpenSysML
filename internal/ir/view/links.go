@@ -35,8 +35,9 @@ type Links struct {
 // Enabled reports whether links have both a template and source locations.
 func (l Links) Enabled() bool { return l.Template != "" && l.Sites != nil }
 
-// URL fills the template for a located origin.
-func (l Links) URL(o Origin) (string, bool) {
+// URL fills the template for what is drawn at a located origin: {id} is elementID, the id of the
+// element drawn, or the id of the declaration at the origin when the drawing carries none.
+func (l Links) URL(o Origin, elementID string) (string, bool) {
 	if !o.Located() || !l.Enabled() {
 		return "", false
 	}
@@ -46,6 +47,9 @@ func (l Links) URL(o Origin) (string, bool) {
 	site, ok := l.Sites(o)
 	if !ok {
 		return "", false
+	}
+	if elementID != "" {
+		site.ID = elementID
 	}
 	return fillLinkTemplate(l.Template, site), true
 }

@@ -16,7 +16,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -171,10 +170,8 @@ type Renderer struct {
 	included []*symbols.Symbol
 	// performers caches, by performed action, the elements performing it.
 	performers map[symbols.ElementKey][]*symbols.Symbol
-	// named caches, per document, the names the conversion gives its declarations,
-	// used for the durable id of those no qualified name tells apart.
-	namedMu sync.Mutex
-	named   map[string]map[ast.Node]string
+	// ids is the table element ids are read from, nil for a rendering that carries none.
+	ids ElementIDs
 	// laneHolders caches, by performer, the actions whose nodes it performs.
 	laneHolders map[symbols.ElementKey]map[symbols.ElementKey]bool
 }

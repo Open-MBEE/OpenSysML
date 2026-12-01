@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -421,7 +423,25 @@ func (s *Session) viewRenderer() (*view.Renderer, error) {
 	model.SetSourceText(s.sessionSourceText())
 	model.SetSourceFile(s.sessionSourceFile)
 	resolver.SetModel(model)
-	return view.NewRenderer(model, resolver, s.sessionSourceText()), nil
+	renderer := view.NewRenderer(model, resolver, s.sessionSourceText())
+	renderer.SetElementIDs(s.renderedElementIDs(idx))
+	return renderer, nil
+}
+
+// renderedElementIDs opens the table a rendering of the session's documents reads element ids
+// from, through the registered converter; nil when the binary links none.
+func (s *Session) renderedElementIDs(idx *symbols.Index) view.ElementIDs {
+	docs := s.sessionDocs()
+	roots := make([]*ast.RootNamespace, len(docs))
+	documents := make([]view.ElementIDDocument, len(docs))
+	for i, doc := range docs {
+		roots[i] = doc.AST
+		documents[i] = view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST, ParseDiags: doc.ParseDiagnostics}
+	}
+	if opened := s.renderedIDs; opened.index != idx || !slices.Equal(opened.docs, docs) || !slices.Equal(opened.roots, roots) {
+		s.renderedIDs = sessionRenderedIDs{index: idx, docs: docs, roots: roots, ids: view.OpenElementIDs(idx, documents, s.sessionSourceText())}
+	}
+	return s.renderedIDs.ids
 }
 
 // sessionSourceFile locates the file a span of a session document was loaded from:

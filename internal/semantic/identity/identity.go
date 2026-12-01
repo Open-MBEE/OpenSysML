@@ -184,7 +184,14 @@ func (t *Table) Symbols() []*symbols.Symbol { return t.order }
 // Build computes the identity side table of every named symbol under the
 // given roots, in root order.
 func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	return BuildOver(SharedLibraryCatalog(res.Index()), model, res, roots...)
+}
+
+// BuildOver is Build reading the library catalog from catalog, which the tables of one
+// analysis share (SharedLibraryCatalog) rather than each deriving their own.
+func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
 	syms := collectSymbols(roots)
 	// `about` annotations may target elements outside the roots — bundled
@@ -260,7 +267,7 @@ type builder struct {
 	// norm decides which library symbols the norm fixes an id for.
 	norm *qualifier
 	// catalog places an unnamed library member under its catalogued owner; built on first need.
-	catalog *Catalog
+	catalog func() *Catalog
 }
 
 func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
@@ -273,6 +280,7 @@ func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
 		positions:     make(map[*symbols.Scope]*memberPositions),
 		identitySites: make(map[*symbols.Symbol]map[ast.Node]bool),
 		norm:          newQualifier(res.Index(), model),
+		catalog:       SharedLibraryCatalog(res.Index()),
 	}
 }
 
@@ -345,10 +353,7 @@ func (b *builder) anonymousMember(sym *symbols.Symbol) (AnonymousMember, Languag
 	if !ok {
 		return AnonymousMember{}, 0, false
 	}
-	if b.catalog == nil {
-		b.catalog = LibraryCatalogWithOpenSysML(b.idx)
-	}
-	member, ok := AnonymousMemberOf(b.model, b.catalog, sym)
+	member, ok := AnonymousMemberOf(b.model, b.catalog(), sym)
 	return member, lang, ok
 }
 

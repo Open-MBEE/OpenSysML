@@ -45,6 +45,9 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	if ids := cached.renderElementIDs(); ids != nil {
+		renderer.SetElementIDs(ids)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

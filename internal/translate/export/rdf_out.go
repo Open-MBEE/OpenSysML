@@ -439,8 +439,10 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 	shared := &modelEncoders{declaring: map[ast.Node]*encoder{}}
 	encoders := make([]*encoder, len(documents))
 	scopes := map[string]bool{}
+	// One library catalog for the model: each document's identity reads the same index.
+	catalog := identity.SharedLibraryCatalog(res.Index())
 	for i, doc := range documents {
-		e, err := newEncoderOver(doc.File, doc.Root, form, res, model)
+		e, err := newEncoderOver(doc.File, doc.Root, form, res, model, catalog)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", doc.File.Name(), err)
 		}
@@ -646,14 +648,14 @@ func (e *encoder) sourceText() {
 // records each member's qualified name, so references can be told from names.
 func newEncoder(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
 	res, model := analyzeDocument(file, root, library)
-	return newEncoderOver(file, root, form, res, model)
+	return newEncoderOver(file, root, form, res, model, identity.SharedLibraryCatalog(res.Index()))
 }
 
 // newEncoderOver is newEncoder over an analysis already made: one document's,
 // or a whole model's (analyzeModel).
-func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model) (*encoder, error) {
-	table := identity.Build(model, res, res.Index().DocumentRoot(file.Name()))
-	ids, err := documentIdentity(table, model, res, form)
+func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model, catalog func() *identity.Catalog) (*encoder, error) {
+	table := identity.BuildOver(catalog, model, res, res.Index().DocumentRoot(file.Name()))
+	ids, err := documentIdentity(table, catalog, model, res, form)
 	if err != nil {
 		return nil, err
 	}

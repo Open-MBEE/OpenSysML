@@ -74,13 +74,18 @@ const elementIDOwners = `package Owners {
 // to the id the API element form writes, which GetElementProperties reads the element back by: an
 // owner with a name, the unnamed body of a loop or a conditional, a state's entry, do and exit
 // actions, and the usages `require x;`, `assume x;` and `perform x;` declare under the name of x. Members of
-// one name under two unnamed owners have ids of their own, and an element its owner's declaration
-// implies (a succession's end, a satisfied subject) has the id minted under its owner's.
+// one name under two unnamed owners have ids of their own, an element its owner's declaration
+// implies (a satisfied subject) has the id minted under its owner's, and the start a succession
+// leaves is the library action every action inherits.
 func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 	srv := mustNewService(t, 4)
 	t.Cleanup(srv.Close)
 	parsed, _ := parseContent(t, srv, elementIDOwners)
 	ids := map[string]string{}
+	relationships := map[string]bool{}
+	for _, kind := range []view.EdgeKind{view.EdgeTyping, view.EdgeSpecialization, view.EdgeSubsetting, view.EdgeRedefinition, view.EdgeReferenceSubsetting, view.EdgeImport, view.EdgeExpose} {
+		relationships[kind.String()] = kind.DrawsRelationship()
+	}
 	for _, kind := range view.Kinds() {
 		if !kind.Supported() {
 			continue
@@ -104,7 +109,10 @@ func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 			record(node.Origin, node.ElementId)
 		}
 		for _, edge := range rendered.Edges {
-			record(edge.Origin, edge.ElementId)
+			// A relationship's edge is drawn at the declaration stating it, an element of its own.
+			if !relationships[edge.Kind] {
+				record(edge.Origin, edge.ElementId)
+			}
 		}
 	}
 	for _, c := range []struct{ owner, declaration, want string }{
@@ -122,7 +130,7 @@ func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 		{"a required constraint", "require bounded;", "Owners__LevelReq___401"},
 		{"an assumed constraint", "assume tight;", "Owners__LevelReq___402"},
 		{"a performed action", "perform Monitor::named;", "Owners__plant__named"},
-		{"a named succession, its first end", "start then position;", "Owners__Acquire__start_20to_20position_pend0"},
+		{"a succession from start, the library's start action", "start then position;", "9a0d2905-0f9c-5bb4-af74-9780d6db1817"},
 		{"a named satisfy usage, its subject", "plant;", "Owners__kept_subject"},
 		{"an unnamed satisfy usage, its subject", "plant; // unnamed", "Owners___4014_subject"},
 	} {

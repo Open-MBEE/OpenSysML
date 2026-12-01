@@ -2,15 +2,17 @@ package grpc
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // TestRenderedElementIDsAreTheElementFormIDs renders every view of every view fixture, and each
@@ -26,6 +28,12 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 	srv := mustNewService(t, 4)
 	t.Cleanup(srv.Close)
 	var checked int
+	failures, examples := map[string]int{}, map[string]string{}
+	fail := func(what, example string) {
+		if failures[what]++; failures[what] == 1 {
+			examples[what] = example
+		}
+	}
 	for _, path := range paths {
 		content, err := os.ReadFile(path)
 		if err != nil {
@@ -61,45 +69,32 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 			if err != nil {
 				continue
 			}
-			check := func(what string, origin *pb.Span, id string) {
-				t.Helper()
-				if origin == nil || origin.File == "" {
-					return
-				}
-				sf := cached.document(origin.File)
-				root := cached.Index.DocumentRoot(origin.File)
-				if sf == nil || root == nil {
-					return
-				}
-				start := sf.Lines().OffsetAt(source.Pos{Line: int(origin.StartLine), Col: int(origin.StartCol)})
-				end := sf.Lines().OffsetAt(source.Pos{Line: int(origin.EndLine), Col: int(origin.EndCol)})
-				sym := root.DeclaredAt(source.Span{Offset: start, Len: end - start})
-				if sym == nil {
-					return
-				}
-				want, ok := reader.ids.Of(sym)
-				if !ok {
-					return
-				}
+			check := func(what, id string) {
 				checked++
-				if id != want {
-					t.Errorf("%s %s: %s at %d:%d has element id %q, want the element form's %q", name, v, what, origin.StartLine, origin.StartCol, id, want)
+				if id == "" {
+					fail(what+": no element id", name+" "+v)
 					return
 				}
 				resp, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
 					ModelHash: parsed.ModelHash, ElementId: id, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID,
 				})
 				if err != nil || resp.Error != "" || resp.Element.GetId() != id {
-					t.Errorf("%s %s: GetElementProperties(%q) of %s = %q, %v %q; want that element", name, v, id, what, resp.GetElement().GetId(), err, resp.GetError())
+					fail(what+": id does not read back", fmt.Sprintf("%s %s: GetElementProperties(%q) = %q, %v %q", name, v, id, resp.GetElement().GetId(), err, resp.GetError()))
 				}
 			}
 			for _, node := range rendered.Nodes {
-				check("node "+node.Name, node.Origin, node.ElementId)
+				check("node "+node.Kind, node.ElementId)
+				for _, port := range node.Ports {
+					check("port of node "+node.Kind, port.ElementId)
+				}
 			}
 			for _, edge := range rendered.Edges {
-				check("edge "+edge.Kind, edge.Origin, edge.ElementId)
+				check("edge "+edge.Kind, edge.ElementId)
 			}
 		}
+	}
+	for _, what := range slices.Sorted(maps.Keys(failures)) {
+		t.Errorf("%d x %s, e.g. %s", failures[what], what, examples[what])
 	}
 	if checked == 0 {
 		t.Fatal("no rendered element was checked")

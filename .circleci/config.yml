@@ -1039,6 +1039,12 @@ jobs:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
 
+      # The index of the library's element ids is committed: a change to the library
+      # files or to how the conversion mints ids without regenerating it fails here.
+      - run:
+          name: Check the library element id index is current
+          command: make stdlib-element-ids-check
+
       - run:
           name: Check generated Python metaclasses are current
           command: make python-metamodel-check
