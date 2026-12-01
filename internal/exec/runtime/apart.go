@@ -40,6 +40,10 @@ func (ctx *Context) keptApart(inst *Instance, name string) bool {
 	// A named part stating another's object (`part z = y;`) names that one.
 	parts := map[string]bool{}
 	for part := range named {
+		// A name inst declares no feature for is no part; the binding naming it reports that.
+		if fv := inst.FeatureValues[part]; fv == nil || fv.Feature == nil {
+			continue
+		}
 		for seen := map[string]bool{}; !seen[part]; {
 			seen[part] = true
 			feat := inst.FeatureValues[part].Feature

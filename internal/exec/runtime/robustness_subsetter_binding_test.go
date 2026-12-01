@@ -628,3 +628,20 @@ func TestRuntimeRobustnessSubsetterBindingOfAnEmptySubsetter(t *testing.T) {
 		}
 	}
 }
+
+// A binding of a subsetter to a name its owner does not declare is the binding's typed error, never a
+// panic: on the subsetter, and on the feature that holds the subsetter's one value.
+func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {
+	src := "package test { part def Node; part def Box { part w : Node; part v : Node :> w; bind v = missing; } }"
+	for _, order := range readOrders([]string{"w", "v"}) {
+		ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for _, name := range order {
+			if _, err := inst.GetFeatureValue(ctx, name); !errors.Is(err, errBindingEnd) {
+				t.Errorf("read order %v: %s: error = %v, want errBindingEnd", order, name, err)
+			}
+		}
+	}
+}
