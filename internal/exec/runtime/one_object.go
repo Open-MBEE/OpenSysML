@@ -52,10 +52,11 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 	// Bindings alone leave two made objects a conflict; a feature held to one value is what makes them one.
 	var held []string
 	for _, of := range feats {
-		// A `default` naming one is the whole value only of a feature held to one: a collection holds more beside it.
+		// A value naming one is the whole value only of a feature held to one, or naming a feature held to one:
+		// a collection holds more beside a `default`, and as many as the collection it names.
 		one := ctx.holdsOneValue(inst, of.Name)
 		stated := ctx.statedSibling(inst, of.Feature)
-		if stated != "" && !one && of.Feature.defaultIsFallback() {
+		if stated != "" && !one && (of.Feature.defaultIsFallback() || !ctx.holdsOneValue(inst, stated)) {
 			stated = ""
 		}
 		if stated != "" {

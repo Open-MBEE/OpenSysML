@@ -518,3 +518,27 @@ func TestRuntimeRobustnessSubsetterWriteListsItsReadsOnce(t *testing.T) {
 		}
 	}
 }
+
+// Parts stated under a collection valued by another collection stay the objects they are declared as: a
+// collection holds as many as it is given, so nothing makes two of its members one.
+func TestRuntimeRobustnessSubsetterBindingUnderACollectionNamingACollection(t *testing.T) {
+	src := "package test { part def Node; part def Box { part y : Node; part z : Node; part p : Node [*]; " +
+		"part q : Node [*] = p; part v : Node :> q = y; part u : Node :> q = z; } }"
+	for _, order := range readOrders([]string{"y", "z"}) {
+		ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		held := map[string]Value{}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			held[name] = fv.HeldValue()
+		}
+		if ctx.equalValues(held["y"], held["z"]) {
+			t.Errorf("read order %v: y and z hold one object %s, want two", order, FormatValue(held["y"]))
+		}
+	}
+}
