@@ -400,7 +400,8 @@ and drop it without displacing the model it has open; a hash the service did not
 capability and gives the ordinary kept parse. A service without `parse_sources_keep` refuses any
 request that states the field, including `keep: true`, with `UNIMPLEMENTED` rather than silently
 keeping a model the caller asked it not to keep; `TestParseSourcesKeepNeedsTheCapability` locks
-both refusals.
+both refusals. The WebAssembly services (`sysml-wasm`, `sysml-core` and `sysml-engine`) keep every
+model they parse and do not advertise the capability, so they refuse a stated `keep` the same way.
 
 
 Under the `parse_sources_affected` capability a client can also ask which documents an edit
