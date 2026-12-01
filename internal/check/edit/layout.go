@@ -45,7 +45,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
-	if m.statedInRendering(i, op, sem, target) {
+	renderer := view.NewRenderer(sem, r, nil)
+	if m.statedInRendering(i, op, sem, renderer, target) {
 		op.View = op.Rendering
 		if target, err = m.layoutTargets(i, op, sem); err != nil {
 			return nil, err
@@ -56,7 +57,6 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		return nil, err
 	}
 	site := target.site
-	renderer := view.NewRenderer(sem, r, nil)
 	if err := m.checkLane(i, op, renderer, target); err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func takesGeneralsRoute(sem *semantics.Model, target layoutTarget, typeFQN strin
 
 // statedInRendering reports whether the view an inline operation was read from states in its
 // own body the annotation it draws the target by: one written beside the element would change nothing there.
-func (m Model) statedInRendering(i int, op Operation, sem *semantics.Model, target layoutTarget) bool {
+func (m Model) statedInRendering(i int, op Operation, sem *semantics.Model, renderer *view.Renderer, target layoutTarget) bool {
 	if op.View != "" || op.Rendering == "" || strings.HasPrefix(op.Rendering, "#") || op.Target == "" || target.sym == nil {
 		return false
 	}
@@ -125,21 +125,23 @@ func (m Model) statedInRendering(i int, op Operation, sem *semantics.Model, targ
 	if err != nil || viewSym == nil {
 		return false
 	}
+	if target.owner == nil {
+		// The statement an edit in the view would rewrite: none naming the target as another owner's.
+		target.view = viewSym
+		return m.layoutSite(sem, target, op.Annotation, func() bool {
+			drawn, err := renderer.DrawnIn(viewSym)
+			return err == nil && drawn.EdgePerOwner(target.sym)
+		}) != nil
+	}
 	var site *semantics.LayoutSite
 	var ok bool
-	switch {
-	case op.Annotation == semantics.LayoutFQN && target.owner != nil:
+	switch op.Annotation {
+	case semantics.LayoutFQN:
 		site, ok = sem.MemberLayoutOf(viewSym, target.owner, target.sym.Name)
-	case op.Annotation == semantics.LayoutFQN:
-		site, ok = sem.LayoutOf(viewSym, target.sym)
-	case op.Annotation == semantics.RouteFQN && target.owner != nil:
+	case semantics.RouteFQN:
 		site, ok = sem.MemberRouteOf(viewSym, target.owner, target.sym.Name)
-	case op.Annotation == semantics.RouteFQN:
-		site, ok = sem.RouteOf(viewSym, target.sym)
-	case op.Annotation == semantics.StyleFQN && target.owner != nil:
+	case semantics.StyleFQN:
 		site, ok = sem.MemberStyleOf(viewSym, target.owner, target.sym.Name)
-	case op.Annotation == semantics.StyleFQN:
-		site, ok = sem.StyleOf(viewSym, target.sym)
 	}
 	return ok && site.View != nil && site.View.Decl == viewSym.Decl
 }

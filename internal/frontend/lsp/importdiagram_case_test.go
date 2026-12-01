@@ -279,3 +279,50 @@ func TestImportDiagramMovesANoteAboutTwoCasesRoles(t *testing.T) {
 		t.Fatalf("want the note at 777 in:\n%s", applied)
 	}
 }
+
+// An inline import of the declaring case's role leaves a view's statement about an inheriting
+// case's alone: the declaring case's node does not read it, so its edit goes beside the element.
+func TestImportDiagramInlineBesideAViewsStatementAboutAnInheritingCase(t *testing.T) {
+	src := strings.Replace(caseRoleModel("Trip::driver 1"), "\t}\n}\n",
+		"\t\tmetadata DiagramLayout::Route about Trip::driver { points = (1, 5, 1, 9); }\n\t}\n}\n", 1)
+	src = strings.Replace(src, "actor driver;", "actor driver { @DiagramLayout::Route { points = (2, 5, 2, 9); } }", 1)
+	unrouted := `(?s)(<mxCell [^>]*edge="1"[^>]*(?:source|target)="ID"[^>]*>\s*)<mxGeometry.*?(\s*</mxCell>)`
+	tests := []struct {
+		name string
+		edit func(t *testing.T, document, id string) string
+	}{
+		{"a moved node", func(t *testing.T, document, id string) string { return moveCell(t, document, id, 777) }},
+		{"cleared waypoints", func(_ *testing.T, document, id string) string {
+			edge := regexp.MustCompile(strings.Replace(unrouted, "ID", regexp.QuoteMeta(id), 1))
+			return edge.ReplaceAllString(document, `${1}<mxGeometry relative="1" as="geometry"/>${2}`)
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true,
+				Content: tt.edit(t, exported.Artifact, caseRoles(drawn, "driver")["Base"].ID)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || len(out.Refused) != 0 {
+				t.Fatalf("result = %+v, want the edit applied", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			for _, kept := range []string{"Layout about Trip::driver { x = 1; y = 5; }", "Route about Trip::driver { points = (1, 5, 1, 9); }"} {
+				if !strings.Contains(applied, kept) || strings.Contains(applied, "about Base::driver") {
+					t.Fatalf("want the view's body as it was in:\n%s", applied)
+				}
+			}
+			if moved := tt.name == "a moved node"; strings.Contains(applied, "x = 777") != moved || strings.Contains(applied, "(2, 5, 2, 9)") != moved {
+				t.Fatalf("want the edit of %s inline on Base's driver in:\n%s", tt.name, applied)
+			}
+		})
+	}
+}
