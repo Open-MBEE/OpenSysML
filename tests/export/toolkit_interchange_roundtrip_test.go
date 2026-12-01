@@ -53,6 +53,7 @@ func TestToolkitExportsReadBackAsTheirDirectRead(t *testing.T) {
 	for _, fixture := range []string{
 		"library_identity.toolkit.full.json",
 		"qualified_usages.toolkit.compact.json",
+		"p10.toolkit.compact.json",
 	} {
 		want, wantWarnings, err := toolkitNotation(t, toolkitFixture(t, fixture))
 		if err != nil {
