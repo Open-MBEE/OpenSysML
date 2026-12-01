@@ -202,3 +202,17 @@ func TestDrawioInlineImportRewritesTheLayoutAnotherDocumentStates(t *testing.T) 
 		t.Errorf("the Layout about the second tank's valve was not rewritten where it is stated: %+v", res.Others)
 	}
 }
+
+// TestClearLayoutStatedThroughAReExport clears, by the part's declared name, a Layout naming it through
+// a package re-exporting it, which is no owner inheriting the part.
+func TestClearLayoutStatedThroughAReExport(t *testing.T) {
+	m := loadContent(t, "model.sysml", "package P {\n\tprivate import DiagramLayout::*;\n\tpackage A { part pump; }\n"+
+		"\tpackage B { public import A::pump; }\n\tmetadata Layout about B::pump { x = 300; y = 200; }\n}\n")
+	res, err := Apply(m, []Operation{SetLayout("P::A::pump", "", nil)})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if strings.Contains(string(res.Content), "metadata Layout") {
+		t.Errorf("the Layout naming the pump through the re-export was left:\n%s", res.Content)
+	}
+}
