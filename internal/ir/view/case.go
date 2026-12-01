@@ -265,10 +265,14 @@ func (w *caseWalk) edge(from, to *Node, kind EdgeKind, label string, sym *symbol
 // edgeIDs appends an edge and records its source symbol for layout; owner is the case
 // a role's edge is drawn for, nil for an edge of no role.
 func (w *caseWalk) edgeIDs(owner, sym *symbols.Symbol, from, to string, kind EdgeKind, label string) {
+	style := w.r.edgeDress(w.view, sym, from, to, w.out)
+	if w.r.hasMember(owner, sym) {
+		// A role's edge is styled as its node is: by the Style naming it as owner's.
+		style = w.r.memberStyleOf(w.view, owner, sym.Name, w.out)
+	}
 	w.out.Edges = append(w.out.Edges, Edge{
 		From: from, To: to, Kind: kind, Label: label, Origin: symbolOrigin(sym), InheritedBy: w.r.inheritedBy(owner, sym),
-		Route: w.r.memberRouteOf(w.view, owner, sym, w.out),
-		Style: w.r.edgeDress(w.view, sym, from, to, w.out),
+		Route: w.r.memberRouteOf(w.view, owner, sym, w.out), Style: style,
 	})
 	if w.out.drawn != nil {
 		w.out.drawn.note(sym, true)

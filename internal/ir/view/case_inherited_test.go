@@ -96,3 +96,55 @@ func caseRolePlacements(rendering *Rendering, role string) map[string]float64 {
 	}
 	return placed
 }
+
+// A Style naming a role as one case's colors that case's edge to the role as it does its
+// node, and those of the cases specializing it: never the declaring case's or a sibling's.
+func TestCaseInheritedRoleEdgeStylePerCase(t *testing.T) {
+	src := `package Trips {
+    private import DiagramLayout::*;
+    private import OpenSysMLRenderings::*;
+    use case def Base {
+        actor driver;
+    }
+    use case def Trip :> Base;
+    use case def Commute :> Base;
+    use case def Leaf :> Trip;
+    view trips : CaseView {
+        expose Base; expose Trip; expose Commute; expose Leaf;
+        metadata Style about Trip::driver { line = "#FF0000"; }
+    }
+}
+`
+	rendering, _, _ := renderModel(t, []string{"trips.sysml"}, []string{src}, "Trips::trips", "Trips::Base")
+	cases, nodes, edges := map[string]string{}, map[string]string{}, map[string]string{}
+	for _, node := range rendering.Roots {
+		if name, ok := strings.CutPrefix(node.Name, "Trips::"); ok {
+			cases[node.ID] = name
+		}
+	}
+	line := func(style *Style) string {
+		if style == nil {
+			return ""
+		}
+		return style.Line
+	}
+	for _, edge := range rendering.Edges {
+		role, owner := edge.From, cases[edge.To]
+		if owner == "" {
+			role, owner = edge.To, cases[edge.From]
+		}
+		edges[owner] = line(edge.Style)
+		for _, node := range rendering.Roots {
+			if node.ID == role {
+				nodes[owner] = line(node.Style)
+			}
+		}
+	}
+	want := map[string]string{"Base": "", "Trip": "#FF0000", "Commute": "", "Leaf": "#FF0000"}
+	if !reflect.DeepEqual(nodes, want) {
+		t.Errorf("line of driver's node per case = %v, want %v", nodes, want)
+	}
+	if !reflect.DeepEqual(edges, want) {
+		t.Errorf("line of driver's edge per case = %v, want %v", edges, want)
+	}
+}

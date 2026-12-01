@@ -344,7 +344,8 @@ it, so a role resolves the same way, down the specialization chain: with `Trip :
 `Leaf :> Trip`, `about Trip::driver` places the actor of `Trip` and of `Leaf`, the nearest
 general's site first, and never that of `Base` or of a sibling of `Trip`, whichever site is
 stated first. The edge joining the role to its case is drawn per case too, so its `Route`
-resolves by the same rule (`semantics.MemberRouteOf`), and the pass judges it per case. A
+resolves by the same rule (`semantics.MemberRouteOf`), and the pass judges it per case; a
+`Style` naming the role as a case's colors that case's node and edge alike. A
 state or an action diagram draws an inherited transition or succession once, so a `Route`
 names those by their declaration only. A drag, a steered edge and a draw.io import each
 write the site naming the member as the owner whose node or edge was moved.

@@ -256,13 +256,25 @@ func (r *Renderer) memberDress(view, owner *symbols.Symbol, name string, node *N
 	if owner == nil {
 		return
 	}
-	if site, ok := r.model.MemberStyleOf(view, owner, name); ok {
-		r.noteLayoutProblems(site, owner, out)
-		if s := site.Style; s != nil {
-			node.Style = &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
-		}
+	if style := r.memberStyleOf(view, owner, name, out); style != nil {
+		node.Style = style
 	}
 	r.memberNotesOf(view, owner, name, node.ID, out)
+}
+
+// memberStyleOf is the Style of the member owner has under name in view: the one naming
+// it as owner's, else the declaring owner's; nil when none is stated.
+func (r *Renderer) memberStyleOf(view, owner *symbols.Symbol, name string, out *Rendering) *Style {
+	site, ok := r.model.MemberStyleOf(view, owner, name)
+	if !ok {
+		return nil
+	}
+	r.noteLayoutProblems(site, owner, out)
+	s := site.Style
+	if s == nil {
+		return nil
+	}
+	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
 }
 
 // memberNotesOf adds to out the Notes about the member owner has under name in

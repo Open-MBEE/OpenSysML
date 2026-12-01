@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"maps"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -324,5 +325,45 @@ func TestImportDiagramInlineBesideAViewsStatementAboutAnInheritingCase(t *testin
 				t.Fatalf("want the edit of %s inline on Base's driver in:\n%s", tt.name, applied)
 			}
 		})
+	}
+}
+
+// An inline import recoloring the declaring case's edge to a role beside a view's Style of
+// an inheriting case's writes Base's Style beside the role, and the drawing follows it.
+func TestImportDiagramInlineRecolorsARoleEdgeBesideAViewsStyleOfAnInheritingCase(t *testing.T) {
+	src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"), "\t}\n}\n",
+		"\t\tmetadata DiagramLayout::Style about Trip::driver { line = \"#FF0000\"; }\n\t}\n}\n", 1)
+	s, docURI := renderServer(t, "trips.sysml", src)
+	doc := protocol.TextDocumentIdentifier{URI: docURI}
+	drawn := render(t, s, docURI, "Trips::trips")
+	exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	edge := regexp.MustCompile(`(endArrow=none;)(" edge="1" parent="1" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")["Base"].ID) + `")`)
+	if !edge.MatchString(exported.Artifact) {
+		t.Fatalf("no uncolored edge of Base's driver in the export:\n%s", exported.Artifact)
+	}
+	out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true,
+		Content: edge.ReplaceAllString(exported.Artifact, "${1}strokeColor=#00FF00;${2}")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Edit == nil || len(out.Refused) != 0 || len(out.Edits) != 1 {
+		t.Fatalf("result = %+v, want one edit", out)
+	}
+	applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+	if !strings.Contains(applied, `Style about Trip::driver { line = "#FF0000"; }`) || strings.Contains(applied, "Style about Base::driver") {
+		t.Fatalf("want the view's body as it was in:\n%s", applied)
+	}
+	tellChanged(t, s, docURI, applied, 2)
+	lines := map[string]string{}
+	for owner, e := range caseRoleEdges(render(t, s, docURI, drawn.View), "driver") {
+		if e.Style != nil {
+			lines[owner] = e.Style.Line
+		}
+	}
+	if want := map[string]string{"Base": "#00FF00", "Commute": "#00FF00", "Trip": "#FF0000", "Leaf": "#FF0000"}; !reflect.DeepEqual(lines, want) {
+		t.Errorf("line of driver's edge per case = %v, want %v in:\n%s", lines, want, applied)
 	}
 }
