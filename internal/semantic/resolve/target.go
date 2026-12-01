@@ -18,6 +18,30 @@ func (r *Resolver) ResolveTarget(scope *symbols.Scope, target ast.Node) (*symbol
 	return r.resolveTarget(scope, target, nil)
 }
 
+// ResolveChainingTarget is ResolveTarget for a `chains` clause after the first, whose names
+// open in previous, the feature the clause before it chains last (KerML 8.2.3.5.2).
+func (r *Resolver) ResolveChainingTarget(scope *symbols.Scope, previous *symbols.Symbol, target ast.Node) (*symbols.Symbol, bool) {
+	if previous == nil {
+		return nil, false
+	}
+	switch t := target.(type) {
+	case *ast.FeatureReference:
+		return r.ResolveChainingTarget(scope, previous, t.Name)
+	case *ast.QualifiedName:
+		if t == nil {
+			return nil, false
+		}
+		return r.memberChain(scope, r.chainedFrom(scope, previous), t, t)
+	case *ast.FeatureChainExpr:
+		owner, ok := r.ResolveChainingTarget(scope, previous, t.Operand)
+		if !ok || t.Member == nil {
+			return nil, false
+		}
+		return r.chainSegment(scope, r.chainedFrom(scope, owner), t.Member, t, nil)
+	}
+	return nil, false
+}
+
 func (r *Resolver) resolveVia(scope *symbols.Scope, qn *ast.QualifiedName) (*symbols.Symbol, bool) {
 	if qn == nil {
 		return nil, false
@@ -99,11 +123,7 @@ func (r *Resolver) resolveTarget(scope *symbols.Scope, target ast.Node, hide *re
 		if !ok || t.Member == nil {
 			return nil, false
 		}
-		owner = r.chainedFrom(scope, owner)
-		if outward, ok := r.outwardSegment(scope, owner, t.Member, t, hide); ok {
-			return outward, true
-		}
-		return r.memberChain(scope, owner, t.Member, t)
+		return r.chainSegment(scope, r.chainedFrom(scope, owner), t.Member, t, nil)
 	case *ast.CastExpr:
 		// `(as T).f` reads f as a member of T (KerML 8.2.5.8.1), as getOperandSymbol does.
 		if t.TargetType == nil {
@@ -411,6 +431,9 @@ type Reference struct {
 	// Head is set when QN is written in a head relationship of a declaration
 	// with a scope of its own, where the target may resolve ahead of Scope.
 	Head *HeadRelationship
+	// Chained holds the targets of the `chains` clauses written before the one QN is in,
+	// in whose last feature QN's clause opens (KerML 8.2.3.5.2).
+	Chained []ast.Node
 }
 
 // HeadRelationship places a reference in a declaration's head relationship: its
@@ -488,6 +511,9 @@ func (r *Resolver) ResolveReference(ref Reference) (*symbols.Symbol, bool) {
 		r.InCondition(func() { sym, ok = r.ResolveReference(ref) })
 		return sym, ok
 	}
+	if len(ref.Chained) > 0 {
+		return r.resolveChainedReference(ref)
+	}
 	if ref.Via {
 		return r.resolveVia(ref.Scope, ref.QN)
 	}
@@ -534,29 +560,51 @@ func (r *Resolver) resolveChainSegment(ref Reference, hide *refFilter) (*symbols
 	if !ok {
 		return nil, false
 	}
-	owner = r.chainedFrom(ref.Scope, owner)
-	if outward, ok := r.outwardSegment(ref.Scope, owner, ref.QN, ref.Chain, hide); ok {
-		return outward, true
-	}
-	return r.memberChain(ref.Scope, owner, ref.QN, ref.Chain)
+	return r.chainSegment(ref.Scope, r.chainedFrom(ref.Scope, owner), ref.QN, ref.Chain, hide)
 }
 
-// outwardSegment reads a qualified chain segment owner has no member for outward
-// from scope, as resolveFeatureChain does.
-func (r *Resolver) outwardSegment(scope *symbols.Scope, owner *symbols.Symbol, qn *ast.QualifiedName, chain *ast.FeatureChainExpr, hide *refFilter) (*symbols.Symbol, bool) {
-	if len(qn.Parts) < 2 {
+// chainSegment reads the segment qn of chain from owner; a qualified one the owner has no
+// member for reads outward (KerML 7.2.5), as chainFrom does.
+func (r *Resolver) chainSegment(
+	scope *symbols.Scope, owner *symbols.Symbol, qn *ast.QualifiedName, chain ast.Node, hide *refFilter,
+) (*symbols.Symbol, bool) {
+	if len(qn.Parts) > 1 {
+		if _, member := r.chainMember(scope, owner, qn.Parts[0].Text, chain); !member {
+			var outward *symbols.Symbol
+			if r.probe(qn, func() bool {
+				var ok bool
+				outward, ok = r.resolveQualified(scope, qn, hide)
+				return ok
+			}) {
+				return outward, true
+			}
+		}
+	}
+	return r.memberChain(scope, owner, qn, chain)
+}
+
+// resolveChainedReference resolves ref as a name of a `chains` clause after the first, as
+// resolveChainsClause reads it.
+func (r *Resolver) resolveChainedReference(ref Reference) (*symbols.Symbol, bool) {
+	previous, ok := r.ResolveTarget(ref.Scope, ref.Chained[0])
+	for _, clause := range ref.Chained[1:] {
+		if !ok {
+			return nil, false
+		}
+		previous, ok = r.ResolveChainingTarget(ref.Scope, previous, clause)
+	}
+	var chain ast.Node = ref.QN
+	if ok && ref.Chain != nil {
+		chain = ref.Chain
+		previous, ok = r.ResolveChainingTarget(ref.Scope, previous, ref.Chain.Operand)
+	}
+	if !ok {
 		return nil, false
 	}
-	if _, member := r.chainMember(scope, owner, qn.Parts[0].Text, chain); member {
-		return nil, false
+	if ref.Chain == nil {
+		return r.memberChain(ref.Scope, r.chainedFrom(ref.Scope, previous), ref.QN, chain)
 	}
-	var outward *symbols.Symbol
-	resolved := r.probe(qn, func() bool {
-		var ok bool
-		outward, ok = r.resolveQualified(scope, qn, hide)
-		return ok
-	})
-	return outward, resolved
+	return r.chainSegment(ref.Scope, r.chainedFrom(ref.Scope, previous), ref.QN, chain, nil)
 }
 
 // resolveConstructedName resolves ref as a member of the constructed owner it

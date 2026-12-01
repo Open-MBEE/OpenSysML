@@ -41,19 +41,6 @@ func TestAPIJSONStatesIsReferenceOnEveryUsage(t *testing.T) {
 				"M__Car__start__key":  true,
 			},
 		},
-		{
-			// A KerML feature is written as a usage; the isComposite its
-			// declaration states is the one isReference negates.
-			name: "r.kerml",
-			model: `package K {
-    class A {
-        feature f : A;
-        composite feature g : A;
-    }
-}
-`,
-			want: map[string]bool{"K__A__f": true, "K__A__g": false},
-		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			file := source.New(test.name, []byte(test.model))
@@ -91,5 +78,39 @@ func TestAPIJSONStatesIsReferenceOnEveryUsage(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A KerML `feature` is a Feature, not a Usage: it states the isComposite its declaration
+// gives and no Usage::isReference, which Feature does not declare.
+func TestAPIJSONStatesNoIsReferenceOnAKerMLFeature(t *testing.T) {
+	file := source.New("r.kerml", []byte(`package K {
+    class A {
+        feature f : A;
+        composite feature g : A;
+    }
+}
+`))
+	graph, err := ToRDF(file, parser.New(file).ParseFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := WriteAPIJSON(graph)
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for id, composite := range map[string]bool{"K__A__f": false, "K__A__g": true} {
+		element, ok := elements[id]
+		if !ok {
+			t.Errorf("no element %s", id)
+			continue
+		}
+		if element["@type"] != "Feature" || element["isComposite"] != composite {
+			t.Errorf("%s: @type %v, isComposite %v; want Feature, %v", id, element["@type"], element["isComposite"], composite)
+		}
+		if reference, stated := element["isReference"]; stated {
+			t.Errorf("%s states isReference %v, which Feature does not declare", id, reference)
+		}
 	}
 }

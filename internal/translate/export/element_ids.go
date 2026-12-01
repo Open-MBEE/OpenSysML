@@ -889,7 +889,7 @@ func (e *encoder) writtenDependencyAnnotation(node, parent ast.Node, subject rdf
 // writtenClauseRelationships records the relationship written for each distinct target of the
 // head's clauses (materializeRelationships), by the clause or by the target of an implicit one.
 func (e *encoder) writtenClauseRelationships(node, parent ast.Node, subject rdf.Term, parents map[ast.Node]ast.Node, out map[ast.Node]string) {
-	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node)), e.writtenHeadClauses(node, parent, parents), out)
+	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node, e.file.Kind() == source.KindKerML)), e.writtenHeadClauses(node, parent, parents), out)
 }
 
 // clauseRelationshipIDs records, into out, the relationship materialized under subject for

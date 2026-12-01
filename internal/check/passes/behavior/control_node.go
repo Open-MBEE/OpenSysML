@@ -144,10 +144,10 @@ func (c *controlNodeChecker) walkNode(scope *symbols.Scope, owner, decl ast.Node
 		c.walk(body, n, n.Effect)
 		c.walk(body, n, n.Members)
 	case *ast.SendStatement:
-		c.checkAction(scope, n, n.Members)
+		c.checkStatement(scope, owner, n, n.Members)
 		c.walk(child, n, n.Members)
 	case *ast.AssignmentActionNode:
-		c.checkAction(scope, n, n.Members)
+		c.checkStatement(scope, owner, n, n.Members)
 		c.walk(child, n, n.Members)
 	case *ast.WhileLoopActionNode:
 		c.checkBlock(child, n.Body)
@@ -204,6 +204,15 @@ func (c *controlNodeChecker) checkAction(scope *symbols.Scope, decl ast.Node, bo
 		return
 	}
 	c.checkBlock(kit.BodyScope(scope, decl), body)
+}
+
+// checkStatement checks a send or assignment as an action, unless it is the statement an action
+// usage is written as, whose body that usage's own check has covered.
+func (c *controlNodeChecker) checkStatement(scope *symbols.Scope, owner, statement ast.Node, body []ast.Node) {
+	if symbols.ActionNodeStatementOf(owner) == statement {
+		return
+	}
+	c.checkAction(scope, statement, body)
 }
 
 // checkBlock checks the control nodes of a symbol-less action body: a loop or

@@ -29,5 +29,18 @@ package AssignmentBodies {
 		action named assign tank.level := tank.level {
 			in item sample;
 		}
+		// A body that yields a result is the argument its name is invoked with, in a conditional too.
+		assign tank.level := pick { in i : ScalarValues::Integer; i };
+		assign tank.level := if tank.level > 0 ? pick { in i : ScalarValues::Integer; i } else 0;
+		assign tank.level := pick { in i : ScalarValues::Integer; i } {
+			doc /* The assignment's own body. */
+		}
+		// A body that ends in documentation or a member yields no result, so it is the assignment's.
+		assign tank.level := tank.level { in item sample; doc /* The assignment's own body. */ }
+		assign tank.level := tank.level { in item sample; action log { action write; } }
+		assign tank.level := pick { in i : ScalarValues::Integer; pick { in j : ScalarValues::Integer; j } };
+		// The value goes on after a body with no result, so that body is the invocation's.
+		assign tank.level := pick { in i : ScalarValues::Integer; };
+		assign tank.level := if tank.level > 0 ? pick { in i : ScalarValues::Integer; } else 0;
 	}
 }

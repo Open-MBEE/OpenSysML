@@ -1175,15 +1175,20 @@ func (d *decoder) flowEndSegments(end rdf.Term, in *element) ([]rdf.Term, error)
 					}
 				}
 			}
-			if len(endRedefined) != 1 {
+			// A document stating no implied relationship states no redefinition for the name to derive
+			// from: the end then declares none, and the name is the one its implied redefinition gives.
+			derivedAlone := len(endRedefined) == 0 && !d.graph.HasProperty(end, rdf.SysML+pDeclaredName)
+			if len(endRedefined) != 1 && !derivedAlone {
 				return refuse(fmt.Sprintf("its derived name has %d redefined features, and a flow end names exactly one", len(endRedefined)))
 			}
-			redefinedName, err := d.flowEndTargetName(endRedefined[0])
-			if err != nil {
-				return nil, err
-			}
-			if name != redefinedName {
-				return refuse("its derived name does not match the feature it redefines")
+			if !derivedAlone {
+				redefinedName, err := d.flowEndTargetName(endRedefined[0])
+				if err != nil {
+					return nil, err
+				}
+				if name != redefinedName {
+					return refuse("its derived name does not match the feature it redefines")
+				}
 			}
 		}
 	}

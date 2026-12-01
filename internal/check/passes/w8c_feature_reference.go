@@ -255,7 +255,8 @@ func (c *featureReferenceChecker) walkMember(site refSite, scope *symbols.Scope,
 	case *ast.AssignmentActionNode:
 		c.walkAssignmentTarget(site, scope, n.Target)
 		c.walkExpr(site, scope, n.Value)
-		c.walkMembers(site, childScopeOr(scope, n), n.Members)
+		body := childScopeOr(scope, n)
+		c.walkMembers(siteForActionBody(site, scope, body), body, n.Members)
 	case *ast.ActionExecutionNode:
 		c.walkExpr(site, scope, n.Expression)
 	case *ast.IfActionNode:
@@ -438,7 +439,8 @@ func (c *featureReferenceChecker) walkSend(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, n.Target)
 	}
 	c.walkExpr(site, scope, n.Receiver)
-	c.walkMembers(site, childScopeOr(scope, n), n.Members)
+	body := childScopeOr(scope, n)
+	c.walkMembers(siteForActionBody(site, scope, body), body, n.Members)
 }
 
 // checkVia checks only the head of a via path. Chained segments are features
@@ -694,7 +696,7 @@ func siteForBody(site refSite, parent, body *symbols.Scope) refSite {
 	return site
 }
 
-// siteForActionBody is siteForBody for a loop or branch body, an action of its
+// siteForActionBody is siteForBody for a loop, branch, send or assignment body, an action of its
 // own; unnamed, it is the site's anonBody for the connector ends written in it.
 func siteForActionBody(site refSite, parent, body *symbols.Scope) refSite {
 	if body == parent {
