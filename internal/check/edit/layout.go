@@ -86,7 +86,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
 		// goes with any about every usage's, which its other usages' nodes must then lose too.
 		target.sole = len(op.Copies) == 0
-		if !target.sole && !op.clearedBeside && in.fallbackSite(sem, target, site) != nil {
+		if !target.sole && !op.clearedBeside && len(in.fallbackSites(sem, target, site)) > 0 {
 			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))}
 		}
@@ -111,7 +111,37 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	default:
 		splices = in.updateAnnotation(site, bindings, features)
 	}
-	return m.addressed(splices, i, op, in), nil
+	splices = m.addressed(splices, i, op, in)
+	if bindings == nil && target.sole {
+		for _, other := range in.fallbackSites(sem, target, site) {
+			if other.Node == site.Node {
+				continue
+			}
+			more, err := m.clearedFor(i, op, r, sem, other, target)
+			if err != nil {
+				return nil, err
+			}
+			splices = append(splices, more...)
+		}
+	}
+	return splices, nil
+}
+
+// clearedFor removes what site, about every usage of target's member, states of it: the names it
+// gives the member, or the annotation when it names nothing else.
+func (m Model) clearedFor(i int, op Operation, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) ([]splice, error) {
+	docName := symbols.DocNameOf(site.Scope)
+	in, ok := m.inDocument(docName)
+	if !ok {
+		return nil, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+			Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
+				layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+	}
+	target.owner, target.owners, target.sole = nil, nil, false
+	if named, others := in.sharedAboutRefs(r, sem, site, target); others {
+		return m.addressed(in.dropAboutRefs(site, named), i, op, in), nil
+	}
+	return m.addressed([]splice{in.clearAnnotation(site, target.sym)}, i, op, in), nil
 }
 
 // inStatingView turns an inline operation read from a view's drawing into one on that view
@@ -176,9 +206,10 @@ func (m Model) statedForAll(i int, op Operation, sem *semantics.Model, target la
 	return nil
 }
 
-// fallbackSite is an annotation, stated where site is, that still applies to the inherited member
+// fallbackSites are the annotations, stated where site is, that still apply to the inherited member
 // target once site no longer names it: one about more usages than target's, or about it as declared.
-func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) *semantics.LayoutSite {
+func (m Model) fallbackSites(sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) []*semantics.LayoutSite {
+	var out []*semantics.LayoutSite
 	every := target
 	every.alike = true
 	for _, other := range sem.LayoutSitesOf(target.sym) {
@@ -190,10 +221,17 @@ func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *sem
 			continue
 		}
 		if every.through(sem, other) && every.nearness(sem, other) < every.nearness(sem, site) || !every.through(sem, other) && sem.AboutDeclared(other, target.sym) {
-			return other
+			out = append(out, other)
 		}
 	}
-	return nil
+	return out
+}
+
+func first(sites []*semantics.LayoutSite) *semantics.LayoutSite {
+	if len(sites) == 0 {
+		return nil
+	}
+	return sites[0]
 }
 
 // restates reports whether the Style other states a property removed does too, which a node
@@ -286,7 +324,7 @@ func (m Model) checkCopies(ops []Operation) error {
 			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
 				if site := in.layoutSite(sem, target, op.Annotation); site != nil {
 					if target.owner != nil {
-						beside[i] = in.fallbackSite(sem, target, site)
+						beside[i] = first(in.fallbackSites(sem, target, site))
 					}
 					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
 				}
