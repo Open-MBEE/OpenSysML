@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -220,7 +221,9 @@ func (ctx *Context) ownerDeliveries(
 		owner := child.owner
 		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
 		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
-		conns := ctx.realizedConnections(ctx.connectionsOf(owner), owner)
+		conns := ctx.realizedConnections(nil, ctx.connectionsOf(owner), owner, func(conn lower.Connection) bool {
+			return ctx.joinsAnyTarget(conn, sendingPaths, targetSyms)
+		})
 		if err := scan(owner, conns, sendingPaths, targetSyms); err != nil {
 			return nil, mismatch, err
 		}
@@ -228,8 +231,10 @@ func (ctx *Context) ownerDeliveries(
 	// An object no other holds that a package's usage stands for is joined by the
 	// connections packages declare, whose ends name that usage however they spell it.
 	if namespaceHeld(child) {
-		// No object owns them, so a variant's connection is realized by the selection made without one.
-		for _, conn := range ctx.realizedConnections(ctx.namespaceConnections(), nil) {
+		// No object owns them: a variant's is realized by the selection made without one, and
+		// none is read for the connector it holds, so an optional one routes (#2792).
+		unread := func(lower.Connection) bool { return false }
+		for _, conn := range ctx.realizedConnections(nil, ctx.namespaceConnections(), nil, unread) {
 			paths, syms, err := ctx.namespaceSendingPaths(conn, child, sendingPaths, targetSyms)
 			if err != nil {
 				return nil, mismatch, err
@@ -645,19 +650,73 @@ func (ctx *Context) objectConnections(typeSym *symbols.Symbol) []lower.Connectio
 	return conns
 }
 
-// realizedConnections drops the connections a variation offers but the owner
-// routing through them did not select: a `variant interface`'s connection joins
-// its ends only where that variant is the one its variation is bound to
-// (SysML v2 §7.20). Connections belonging to no variation are always realized.
-func (ctx *Context) realizedConnections(conns []lower.Connection, self *Instance) []lower.Connection {
+// realizedConnections drops a variant's connection its owner did not select (SysML v2 §7.20) and, of those
+// joining the send, one holding no connector where it is declared, read through ec in a behavior (KerML §7.4.12).
+func (ctx *Context) realizedConnections(
+	ec *EvalContext, conns []lower.Connection, self *Instance, joins func(lower.Connection) bool,
+) []lower.Connection {
 	out := make([]lower.Connection, 0, len(conns))
 	for _, conn := range conns {
 		if conn.Variation != "" && ctx.selectedVariant(conn, self) != conn.Variant {
 			continue
 		}
+		if joins(conn) && ctx.holdsNoConnector(ec, conn, self) {
+			continue
+		}
 		out = append(out, conn)
 	}
 	return out
+}
+
+// joiningSend answers whether a connection joins the port a send leaves through.
+func (ctx *Context) joiningSend(send lower.Send) func(lower.Connection) bool {
+	return func(conn lower.Connection) bool {
+		return send.Target != "" && ctx.joinsTarget(conn, send.Target, send.TargetSym)
+	}
+}
+
+// holdsNoConnector reports whether the connection usage conn was lowered from holds no connector where
+// it is declared. Only one whose multiplicity admits none is read, so routing materializes none for a required one.
+func (ctx *Context) holdsNoConnector(ec *EvalContext, conn lower.Connection, self *Instance) bool {
+	switch {
+	case conn.Name == "":
+		return false
+	case conn.Variation != "":
+		// A selected variant is the connector its selection realizes, whatever multiplicity it declares.
+		return false
+	case conn.Owner == lower.OwnerBehavior:
+		return ec.performanceHoldsNoConnector(conn)
+	case self == nil:
+		return false
+	}
+	declared, ok := self.FeatureValues[conn.Name]
+	if !ok || declared.Feature == nil || !admitsNone(declared.Feature.Multiplicity) {
+		return false
+	}
+	fv, err := self.GetFeatureValue(ctx, conn.Name)
+	if err != nil || fv == nil {
+		return false
+	}
+	return ElementCount(fv.HeldValue()) == 0
+}
+
+// admitsNone reports whether a multiplicity has a known lower bound of zero.
+func admitsNone(mult semantics.Range) bool {
+	return mult.Lower.Known && !mult.Lower.Infinite && mult.Lower.Value == 0
+}
+
+// performanceHoldsNoConnector reports whether the connection usage the behavior being
+// performed declares holds no connector in this performance.
+func (ec *EvalContext) performanceHoldsNoConnector(conn lower.Connection) bool {
+	if ec == nil {
+		return false
+	}
+	sym, ok := ec.ctx.lookupName(conn.Scope, conn.Name)
+	if !ok || sym == nil || !admitsNone(ec.ctx.featureMultiplicity(sym, ec.ctx.findOwnerType(sym))) {
+		return false
+	}
+	val, held, err := ec.performedConnector(sym)
+	return err == nil && held && ElementCount(val) == 0
 }
 
 // selectedVariant answers what the owner of conn bound its variation to. A

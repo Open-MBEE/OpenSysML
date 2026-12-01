@@ -35,6 +35,7 @@ const (
 // direction an end's flow features carry.
 type Connection struct {
 	Ends      []ConnectionEnd // port path beside the indexed end's selector
+	Name      string          // name of the usage, by which routing asks its owner what connectors it holds (KerML §7.4.12); empty when anonymous
 	Variation string          // variation point the connection is a variant of, empty when it is not
 	Variant   string          // name of the variant declaring it, empty when it is not one
 	Owner     ConnectionOwner // what declares it, whose selection governs a variant's connection
@@ -126,7 +127,7 @@ func lowerConnection(u *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) 
 	if len(ends) < 2 {
 		return Connection{}, false
 	}
-	return Connection{Ends: ends, Owner: owner, Scope: scope}, true
+	return Connection{Ends: ends, Name: u.Ident.Name, Owner: owner, Scope: scope}, true
 }
 
 // lowerVariantConnections extracts the connections the variants of a variation

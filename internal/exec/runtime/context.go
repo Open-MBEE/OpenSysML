@@ -388,12 +388,27 @@ type Context struct {
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
 	collectingSubsets map[featureValueRef]bool
+	// leadingSubsetters holds the single-valued feature values reading their leading subsetter.
+	leadingSubsetters map[featureValueRef]bool
+	// readingLed holds the feature values reading the single-valued feature whose value they hold.
+	readingLed map[featureValueRef]bool
+	// boundOutside holds, per bound feature value checked, the error of its value lying outside a feature it subsets.
+	boundOutside map[featureValueRef]error
+	// checkingOutside marks the feature values whose boundOutside verdict is being reached.
+	checkingOutside map[featureValueRef]bool
+	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
+	awaitedOutside map[featureValueRef]bool
+	// materializing counts the reads materializing each feature value.
+	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
 	// being read ahead of them, so two subsetting each other do not recurse.
 	readingSubsetted map[featureValueRef]bool
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
+	// readingHoldersOf holds the features whose holders are being read ahead of them
+	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
+	readingHoldersOf map[featureValueRef]bool
 
 	// resolvingNamespaceClasses holds the namespace binding classes being resolved, so
 	// a member read while one is under way resolves as usual rather than recursing.
@@ -484,8 +499,15 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
+		leadingSubsetters:       make(map[featureValueRef]bool),
+		readingLed:              make(map[featureValueRef]bool),
+		boundOutside:            make(map[featureValueRef]error),
+		checkingOutside:         make(map[featureValueRef]bool),
+		awaitedOutside:          make(map[featureValueRef]bool),
+		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
+		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
 		resolvingNamespaceClasses: make(map[*namespaceClass]bool),
