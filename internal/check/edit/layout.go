@@ -177,14 +177,15 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 	if viewSym == nil && op.ImportedFrom != "" {
 		viewSym, _ = m.viewNamed(i, op.ImportedFrom, "", "")
 	}
-	if viewSym == nil || !renderer.LoneNodeOf(viewSym, target.sym) {
+	if viewSym == nil {
 		return nil
 	}
 	site, ok := sem.LayoutOf(viewSym, target.sym)
 	if op.Annotation == semantics.StyleFQN {
 		site, ok = sem.StyleOf(viewSym, target.sym)
 	}
-	if !ok || site.General != nil || (site.View == nil) != (target.view == nil) || symbols.DocNameOf(site.Scope) != m.Source.Name() {
+	if !ok || site.General != nil || (site.View == nil) != (target.view == nil) || symbols.DocNameOf(site.Scope) != m.Source.Name() ||
+		!renderer.LoneNodeOf(viewSym, target.sym) {
 		return nil
 	}
 	return site
