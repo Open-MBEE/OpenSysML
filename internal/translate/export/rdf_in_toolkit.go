@@ -1182,7 +1182,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		index := 0
 		for i, sibling := range siblings {
 			if sibling == subject {
-				index = i
+				index = n.bodyPosition(siblings, i)
 				break
 			}
 		}
@@ -1199,7 +1199,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		}
 		for _, earlier := range siblings[:i] {
 			if prior := n.nameOf(earlier); prior != "" && prior == q {
-				q = naming.Positional(base, i)
+				q = naming.Positional(base, n.bodyPosition(siblings, i))
 				break
 			}
 		}
@@ -1207,6 +1207,32 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 	}
 	qname[subject.Value] = q
 	return q
+}
+
+// headMember reports a member its owner's head writes, which takes no place among the body members:
+// a connector's unnamed end, and the payload feature of a flow's `of` clause.
+func (n *normalizer) headMember(member rdf.Term) bool {
+	membership := n.meta(n.memberMembership[member.Value])
+	if membership == mEndFeatureMembership {
+		return !n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
+	}
+	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature &&
+		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
+}
+
+// bodyPosition is the place naming.Table gives siblings[i]: a body member's among the body members,
+// a flow's payload after them all, and an unnamed end's the place it is listed at.
+func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
+	if n.headMember(siblings[i]) && n.meta(siblings[i]) != mPayloadFeature {
+		return i
+	}
+	position := 0
+	for j, sibling := range siblings {
+		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+			position++
+		}
+	}
+	return position
 }
 
 // stateQualifiedNames writes nameOf onto every element it names.
