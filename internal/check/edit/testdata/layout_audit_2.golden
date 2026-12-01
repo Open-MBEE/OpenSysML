@@ -913,6 +913,68 @@ clearLayout usage in view          REFUSED P::Plant::tank2::valve::seat carries 
 setStyle usage in view             drawn 98#00FF00 280#FFCC00 | 446#00FF00; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fill = "#FFCC00"; }
 clearStyle usage in view           REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
 
+## a usage's Style over one stating no fill; 1 usage(s); drawn 98#00FF00
+drawio move inline, one            REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+drawio move inline, all            REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+drawio move view-body, one         drawn 138#00FF00; +metadata DiagramLayout::Layout about P::Plant { x = 50; y = 50; width = 164; height = 361; } +metadata DiagramLayout::Layout about P::Plant::tank1 { x = 66; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 82; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve::seat { x = 138; y = 326; width = 54; height = 37; }
+drawio move view-body, all         drawn 138#00FF00; +metadata DiagramLayout::Layout about P::Plant { x = 50; y = 50; width = 164; height = 361; } +metadata DiagramLayout::Layout about P::Plant::tank1 { x = 66; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 82; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve::seat { x = 138; y = 326; width = 54; height = 37; }
+drawio recolour inline, one        drawn 98#FFCC00; +metadata Style about Plant::tank1::valve::seat { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 98#FFCC00; +metadata Style about Plant::tank1::valve::seat { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 98#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { fill = "#FFCC00"; }
+drawio recolour view-body, all     drawn 98#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { fill = "#FFCC00"; }
+drawio uncolour inline, one        drawn 98; -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 98; -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+drawio uncolour view-body, one     REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+drawio uncolour view-body, all     REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+drawio rename, one                 drawn 98#00FF00; +part def Tank { part valve { part seat2 {}} } +metadata Style about Tank::valve::seat2 { bold = true; } +metadata Style about Plant::tank1::valve::seat2 { fill = "#00FF00"; } -part def Tank { part valve { part seat {}} } -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+setLayout declared inline          drawn 340#00FF00; +part def Tank { part valve { part seat { +@DiagramLayout::Layout { x = 340; y = 200; } +}} } -part def Tank { part valve { part seat {}} }
+clearLayout declared inline        REFUSED P::Tank::valve::seat carries no Layout to clear
+setStyle declared inline           drawn 98#00FF00; +metadata Style about Tank::valve::seat { fill = "#FFCC00"; } -metadata Style about Tank::valve::seat { bold = true; }
+clearStyle declared inline         drawn 98#00FF00; -metadata Style about Tank::valve::seat { bold = true; }
+setLayout declared in view         drawn 340#00FF00; +metadata DiagramLayout::Layout about P::Tank::valve::seat { x = 340; y = 200; }
+clearLayout declared in view       REFUSED P::Tank::valve::seat carries no Layout in P::v to clear
+setStyle declared in view          drawn 98#FFCC00; +metadata DiagramLayout::Style about P::Tank::valve::seat { fill = "#FFCC00"; }
+clearStyle declared in view        REFUSED P::Tank::valve::seat carries no Style in P::v to clear
+setLayout usage inline             REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              drawn 98#FFCC00; +metadata Style about Plant::tank1::valve::seat { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+clearStyle usage inline            drawn 98; -metadata Style about Plant::tank1::valve::seat { fill = "#00FF00"; }
+setLayout usage in view            drawn 340#00FF00; +metadata DiagramLayout::Layout about P::Plant::tank1::valve::seat { x = 340; y = 200; }
+clearLayout usage in view          REFUSED P::Plant::tank1::valve::seat carries no Layout in P::v to clear
+setStyle usage in view             drawn 98#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { fill = "#FFCC00"; }
+clearStyle usage in view           REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## a usage's Style over one stating no fill; 2 usage(s); drawn 98 280#00FF00
+drawio move inline, one            REFUSED P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat are a member their owners inherit, declared elsewhere; state a Layout about each in the body of a view
+drawio move inline, all            REFUSED P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat are a member their owners inherit, declared elsewhere; state a Layout about each in the body of a view
+drawio move view-body, one         drawn 98 320#00FF00; +metadata DiagramLayout::Layout about P::Plant { x = 50; y = 50; width = 346; height = 361; } +metadata DiagramLayout::Layout about P::Plant::tank1 { x = 66; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 82; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve::seat { x = 98; y = 326; width = 54; height = 37; } +metadata DiagramLayout::Layout about P::Plant::tank2 { x = 248; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank2::valve { x = 264; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank2::valve::seat { x = 320; y = 326; width = 54; height = 37; }
+drawio move view-body, all         drawn 138 320#00FF00; +metadata DiagramLayout::Layout about P::Plant { x = 50; y = 50; width = 346; height = 361; } +metadata DiagramLayout::Layout about P::Plant::tank2 { x = 248; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank2::valve { x = 264; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank2::valve::seat { x = 320; y = 326; width = 54; height = 37; } +metadata DiagramLayout::Layout about P::Plant::tank1 { x = 66; y = 142; width = 132; height = 253; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 82; y = 234; width = 100; height = 145; } +metadata DiagramLayout::Layout about P::Plant::tank1::valve::seat { x = 138; y = 326; width = 54; height = 37; }
+drawio recolour inline, one        drawn 98 280#FFCC00; +metadata Style about Plant::tank2::valve::seat { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 98#FFCC00 280#FFCC00; +metadata Style about Tank::valve::seat { bold = true; fill = "#FFCC00"; } +metadata Style about Plant::tank2::valve::seat { fill = "#FFCC00"; } -metadata Style about Tank::valve::seat { bold = true; } -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 98 280#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fill = "#FFCC00"; }
+drawio recolour view-body, all     drawn 98#FFCC00 280#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { fill = "#FFCC00"; bold = true; } +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fill = "#FFCC00"; }
+drawio uncolour inline, one        drawn 98 280; -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 98 280; -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+drawio uncolour view-body, one     REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+drawio uncolour view-body, all     REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+drawio rename, one                 REFUSED no edit operations requested
+setLayout declared inline          drawn 340 340#00FF00; +part def Tank { part valve { part seat { +@DiagramLayout::Layout { x = 340; y = 200; } +}} } -part def Tank { part valve { part seat {}} }
+clearLayout declared inline        REFUSED P::Tank::valve::seat carries no Layout to clear
+setStyle declared inline           drawn 98#FFCC00 280#00FF00; +metadata Style about Tank::valve::seat { fill = "#FFCC00"; } -metadata Style about Tank::valve::seat { bold = true; }
+clearStyle declared inline         drawn 98 280#00FF00; -metadata Style about Tank::valve::seat { bold = true; }
+setLayout declared in view         drawn 340 340#00FF00; +metadata DiagramLayout::Layout about P::Tank::valve::seat { x = 340; y = 200; }
+clearLayout declared in view       REFUSED P::Tank::valve::seat carries no Layout in P::v to clear
+setStyle declared in view          drawn 98#FFCC00 280#FFCC00; +metadata DiagramLayout::Style about P::Tank::valve::seat { fill = "#FFCC00"; }
+clearStyle declared in view        REFUSED P::Tank::valve::seat carries no Style in P::v to clear
+setLayout usage inline             REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              drawn 98 280#FFCC00; +metadata Style about Plant::tank2::valve::seat { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+clearStyle usage inline            drawn 98 280; -metadata Style about Plant::tank2::valve::seat { fill = "#00FF00"; }
+setLayout usage in view            drawn 340#00FF00; +metadata DiagramLayout::Layout about P::Plant::tank2::valve::seat { x = 340; y = 200; }
+clearLayout usage in view          REFUSED P::Plant::tank2::valve::seat carries no Layout in P::v to clear
+setStyle usage in view             drawn 98 280#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { fill = "#FFCC00"; }
+clearStyle usage in view           REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
 ## in the view; 1 usage(s); drawn 300#00FF00
 drawio move inline, one            drawn 340#00FF00; +metadata Layout about Tank::valve::seat { x = 340; y = 200; } -metadata Layout about Tank::valve::seat { x = 300; y = 200; }
 drawio move inline, all            drawn 340#00FF00; +metadata Layout about Tank::valve::seat { x = 340; y = 200; } -metadata Layout about Tank::valve::seat { x = 300; y = 200; }

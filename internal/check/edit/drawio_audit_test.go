@@ -118,6 +118,10 @@ func auditShapes() []auditShape {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
 				auditStyle("Tank::"+through+", pump") + "\tview v : GeneralView { expose Plant::**; expose pump; }\n", ""
 		}},
+		{name: "a usage's Style over one stating no fill", model: func(through string, usages int) (string, string) {
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tmetadata Style about Tank::" + through + " { bold = true; }\n" +
+				auditStyle(fmt.Sprintf("Plant::tank%d::%s", usages, through)) + auditView, ""
+		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose Plant::**;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through), "\n\t", "\n\t\t") + "\t}\n", ""

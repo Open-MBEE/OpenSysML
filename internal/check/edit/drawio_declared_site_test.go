@@ -344,3 +344,19 @@ func TestDrawioInlineImportRemovesAFillNoOtherStyleRestores(t *testing.T) {
 		t.Errorf("the fill of tank2's valve was not removed alone:\n%s", got)
 	}
 }
+
+// TestDrawioInlineImportUncoloursTheUsageDrawnByTheDeclaredName removes the fill of tank1's seat where one
+// Style names the seat as declared beside tank2's: the declared name goes and tank2's seat keeps the Style.
+func TestDrawioInlineImportUncoloursTheUsageDrawnByTheDeclaredName(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve { part seat; } }\n" + twoTanks + "\tpackage B { public import Tank::*; }\n" +
+		auditStyle("B::valve::seat, Plant::tank2::valve::seat") + auditView + "}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	uncolour := func(cell string) string { return drawioFill.ReplaceAllString(cell, "") }
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve::seat", true, func(n int) bool { return n == 0 }, uncolour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); !strings.Contains(got, auditStyle("Plant::tank2::valve::seat")) || strings.Contains(got, "B::valve::seat") {
+		t.Errorf("tank2's seat did not keep the Style alone:\n%s", got)
+	}
+}
