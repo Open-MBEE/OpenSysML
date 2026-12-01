@@ -701,8 +701,15 @@ func (p *Parser) bodyIsArgument() bool {
 	}
 	switch next := p.peekN(end + 1); {
 	case next.Kind == lexer.Semicolon, next.Kind == lexer.RParen, next.Kind == lexer.Comma, next.Kind == lexer.RBracket,
-		next.Kind == lexer.Keyword && next.KeywordID == "else":
+		next.Kind == lexer.Keyword && next.KeywordID == "else",
+		next.Kind == lexer.Dot, next.Kind == lexer.DotQuestion, next.Kind == lexer.LBracket, next.Kind == lexer.Arrow,
+		next.Kind == lexer.Question, next.Kind == lexer.Hash && p.peekN(end+2).Kind == lexer.LParen:
 		return true
+	// `@` after a body opens the next member's annotation, as `#` opens its prefix metadata.
+	case next.Kind != lexer.At:
+		if _, operator := binaryOpForToken(next); operator {
+			return true
+		}
 	}
 	return p.exprEndsAt(afterSemicolon, end) || afterBrace > afterSemicolon && p.exprEndsAt(afterBrace, end)
 }

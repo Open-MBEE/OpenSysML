@@ -73,13 +73,31 @@ func TestAssignmentBodyForms(t *testing.T) {
 		{"if, body call with no result before else", "assign x := if x > 0 ? pick { in i : ScalarValues::Integer; } else 0;"},
 		{"if, body call with no result after else", "assign x := if x > 0 ? 0 else pick { in i : ScalarValues::Integer; };"},
 		{"named, body call with no result", "action n assign x := pick { in i : ScalarValues::Integer; };"},
+		{"body call with no result, then an operator", "assign x := pick { in i : ScalarValues::Integer; } + 1;"},
+		{"body call with no result, then two operators", "assign x := pick { in i : ScalarValues::Integer; } * 2 + x;"},
+		{"body call with no result, then a keyword operator", "assign x := if pick { in i : ScalarValues::Integer; } == 0 or c ? 1 else 0;"},
+		{"body call with no result, then a null coalescing", "assign x := pick { in i : ScalarValues::Integer; } ?? 1;"},
+		{"body call with no result, then an index", "assign x := pick { in i : ScalarValues::Integer; }#(1);"},
+		{"body call with no result, then a classification", "assign x := pick { in i : ScalarValues::Integer; } as ScalarValues::Integer;"},
+		{"body call with no result, on both sides of an operator", "assign x := pick { in i : ScalarValues::Integer; } + pick { in i : ScalarValues::Integer; };"},
+		{"named, body call with no result, then an operator", "action n assign x := pick { in i : ScalarValues::Integer; } + 1;"},
+		{"body call with no result, then an operator, own body", "assign x := pick { in i : ScalarValues::Integer; } + 1 { in p; doc /* note */ }"},
+		{"body call with no result, bound parameter, then an operator", "assign x := pick { in g = 1; } + 1;"},
+		{"body call with no result, then a feature chain", "assign x := pick { in i : ScalarValues::Integer; }.g;"},
+		{"body call with no result, then an equality", "assign c := pick { in i : ScalarValues::Integer; } == 1;"},
+		{"body call with no result, then a collect", "assign x := pick { in i : ScalarValues::Integer; }.{ in k; k };"},
+		{"body call with no result, then an arrow", "assign x := pick { in i : ScalarValues::Integer; }->pick();"},
+		{"if, body call with no result as the condition", "assign x := if holds { in i : ScalarValues::Integer; } ? 1 else 0;"},
+		{"own body, then prefix metadata", "assign x := x { in p; } #M action after;"},
+		{"own body, then a metadata annotation", "assign x := x { in p; } @M;"},
 		{"nested forty deep", deep},
 		{"nested forty deep through named assignments", deepNamed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			src := "package R {\n part def P;\n attribute def Sig;\n" +
+			src := "package R {\n part def P;\n attribute def Sig;\n metadata def M;\n" +
 				" calc def pick { in g; return : ScalarValues::Integer; }\n" +
+				" calc def holds { in g; return : ScalarValues::Boolean; }\n" +
 				" action def A {\n  in part tgt : P;\n  attribute x : ScalarValues::Integer;\n" +
 				"  attribute c : ScalarValues::Boolean;\n  " + tc.statement + "\n }\n}\n"
 			p := parser.New(source.New("t.sysml", []byte(src)))
