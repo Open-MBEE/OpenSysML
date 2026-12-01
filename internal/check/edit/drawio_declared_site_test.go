@@ -308,3 +308,39 @@ func TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView(t *testing.T
 		})
 	}
 }
+
+// TestClearingADeclaredStyleLeavesTheOneAViewStatesAboutAUsage clears a valve's Style as declared where the
+// view states one only about one tank's valve and a pump: no Style is the declaration's to clear.
+func TestClearingADeclaredStyleLeavesTheOneAViewStatesAboutAUsage(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part tank2 : Tank; part pump; }\n" +
+		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Style about Plant::tank2::valve, Plant::pump { fill = \"#00FF00\"; }\n\t}\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Tank::valve", "P::v", nil)})
+	if err == nil {
+		t.Fatalf("a Style about one usage was cleared as the declaration's:\n%s", res.Content)
+	}
+	if !strings.Contains(err.Error(), "carries no Style") {
+		t.Errorf("refused with %v", err)
+	}
+}
+
+// TestDrawioInlineImportRemovesAFillNoOtherStyleRestores removes the fill of one tank's valve where the
+// Style about every tank's states no fill: the node is left uncoloured, so the removal is taken.
+func TestDrawioInlineImportRemovesAFillNoOtherStyleRestores(t *testing.T) {
+	const every = "\tmetadata Style about Tank::valve { bold = true; }\n"
+	src := usageChainHead + "\tpart def Tank { part valve; }\n" + twoTanks + every +
+		"\tmetadata Style about Plant::tank2::valve { fill = \"#00FF00\"; }\n" + auditView + "}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	uncolour := func(cell string) string {
+		if !strings.Contains(cell, "#00FF00") {
+			t.Fatalf("the second valve is not the coloured one: %s", cell)
+		}
+		return drawioFill.ReplaceAllString(cell, "")
+	}
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 1 }, uncolour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); !strings.Contains(got, every) || strings.Contains(got, "#00FF00") {
+		t.Errorf("the fill of tank2's valve was not removed alone:\n%s", got)
+	}
+}
