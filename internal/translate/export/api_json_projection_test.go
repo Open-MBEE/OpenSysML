@@ -695,3 +695,48 @@ func TestAPIJSONProjectionDeclaredMetaclassAbsentInModelIsKnown(t *testing.T) {
 		t.Errorf("projection of an absent metaclass wrote %s, want []", got)
 	}
 }
+
+// A graph read from the compact form written without derived properties states an annotation's
+// ends as source and target only: a projection over it selects what one over the model does.
+func TestAPIJSONProjectionByAnnotationTypeOverCompactInput(t *testing.T) {
+	for _, source := range []string{projectionSource, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`} {
+		graph := graphOfNotation(t, source)
+		compact, err := WriteAPIJSONCompact(graph, CompactAPIJSONOptions{OmitDerived: true})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONCompact: %v", err)
+		}
+		read, err := ReadAPIJSON(compact)
+		if err != nil {
+			t.Fatalf("ReadAPIJSON: %v", err)
+		}
+		for _, name := range []string{"Facet", "Comment", "Documentation"} {
+			projection := APIJSONOptions{Projection: &APIJSONProjection{AnnotationTypes: []string{name}}}
+			ids := func(graph *rdf.Graph) []string {
+				out, err := WriteAPIJSONWithOptions(graph, projection)
+				var unknown *APIJSONProjectionError
+				if errors.As(err, &unknown) {
+					return nil
+				}
+				if err != nil {
+					t.Fatalf("projection by %q: %v", name, err)
+				}
+				var ids []string
+				for _, element := range splitAPIJSONElements(t, out) {
+					ids = append(ids, elementField(t, element, "@id"))
+				}
+				slices.Sort(ids)
+				return ids
+			}
+			if want, got := ids(graph), ids(read); !slices.Equal(want, got) {
+				t.Errorf("projection by %q over the compact input writes %v, over the model %v", name, got, want)
+			}
+		}
+	}
+}

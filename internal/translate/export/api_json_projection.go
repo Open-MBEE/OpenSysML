@@ -2,6 +2,7 @@ package export
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
@@ -91,7 +92,8 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 		if apiJSONProjectionMetaclass(graph, subject) != "Annotation" {
 			continue
 		}
-		annotating := graph.ObjectsView(subject, rdf.SysML+pAnnotatingElement)
+		// The compact form omits the derived annotatingElement: an Annotation's source is the same element.
+		annotating := slices.Concat(graph.ObjectsView(subject, rdf.SysML+pAnnotatingElement), graph.ObjectsView(subject, rdf.SysML+pSource))
 		annotated := graph.ObjectsView(subject, rdf.SysML+pAnnotatedElement)
 		for _, element := range annotating {
 			for _, name := range apiJSONAnnotationTypeNames(graph, element) {
@@ -115,7 +117,7 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 		}
 		// An element that annotates through an Annotation is already selected
 		// with that annotation; here only the members owned in a body remain.
-		if len(graph.ObjectsView(subject, rdf.SysML+pOwnedAnnotatingRelationship)) > 0 {
+		if apiJSONOwnsAnnotation(graph, subject) {
 			continue
 		}
 		for _, name := range apiJSONAnnotationTypeNames(graph, subject) {
@@ -123,9 +125,13 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 			for _, owner := range graph.ObjectsView(subject, rdf.SysML+pOwner) {
 				annotationTypes.add(name, owner)
 			}
-			// The membership is how the owner reaches the member once owner, a derived property, is omitted.
+			// The membership is how the owner reaches the member once owner, a derived property, is
+			// omitted, and what states the owner in a graph read without it.
 			for _, membership := range graph.ObjectsView(subject, rdf.SysML+pOwningRelationship) {
 				annotationTypes.add(name, membership)
+				for _, owner := range graph.ObjectsView(membership, rdf.SysML+pOwningRelatedElement) {
+					annotationTypes.add(name, owner)
+				}
 			}
 			apiJSONAddAnnotationBinding(graph, annotationTypes, name, subject)
 		}
@@ -164,6 +170,20 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 		}
 	}
 	return &apiJSONProjectionIndex{selected: selected}, nil
+}
+
+// apiJSONOwnsAnnotation reports whether subject annotates through an Annotation it owns, by the
+// derived ownedAnnotatingRelationship or, in a graph read without it, the relationship itself.
+func apiJSONOwnsAnnotation(graph *rdf.Graph, subject rdf.Term) bool {
+	if len(graph.ObjectsView(subject, rdf.SysML+pOwnedAnnotatingRelationship)) > 0 {
+		return true
+	}
+	for _, relationship := range graph.ObjectsView(subject, rdf.SysML+pOwnedRelationship) {
+		if apiJSONProjectionMetaclass(graph, relationship) == "Annotation" {
+			return true
+		}
+	}
+	return false
 }
 
 // apiJSONProjectionMetaclass is the @type the writer puts on subject.
