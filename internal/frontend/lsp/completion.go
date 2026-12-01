@@ -75,9 +75,20 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 				}
 			}
 		}
+		// A declaration is no candidate for what it itself subsets, redefines or references.
+		specializing, _ := declarationTargetAt(doc.Content, offset)
+		if specializing {
+			c.declaring = declaringAt(doc.Content, offset, append(scope.Members(), scope.Owner()))
+		}
 		// A flow's payload is typed by or specializes a feature the flow has, inherited ones (`payload`) included.
-		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadSpecializationPositionAt(doc.Content, offset) {
-			for _, sym := range s.ws.MembersOfDeclaring(scope, flow.Owner()) {
+		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadTargetAt(doc.Content, offset) {
+			// A type is looked up by name, which the payload's redefinition hides; what it redefines is not.
+			members := s.ws.MembersOf(scope, flow.Owner())
+			if specializing {
+				members = s.ws.MembersOfDeclaring(scope, flow.Owner())
+				c.declaring = declaringAt(doc.Content, offset, append(members, c.declaring))
+			}
+			for _, sym := range members {
 				c.addSymbol(s, sym)
 			}
 		}
@@ -116,6 +127,8 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 type completionItems struct {
 	seen  map[string]bool
 	items []protocol.CompletionItem
+	// declaring is the element whose own type or specialization target is being completed: never a candidate.
+	declaring *symbols.Symbol
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -130,7 +143,7 @@ func (c *completionItems) add(item protocol.CompletionItem) {
 // both names a short-named declaration is referable by (`part def <v> Vehicle`),
 // the short name a redefining feature takes from the redefined one included.
 func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
-	if sym == nil {
+	if sym == nil || sym == c.declaring {
 		return
 	}
 	item := protocol.CompletionItem{
@@ -519,40 +532,77 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 	return nil
 }
 
-// payloadSpecializationPositionAt reports whether offset sits where a payload after `of` names
-// the feature it is typed by, subsets, redefines or references: before the flow's ends and body.
-func payloadSpecializationPositionAt(content []byte, offset int) bool {
-	if offset > len(content) {
-		offset = len(content)
-	}
-	// The partial name being typed is the client's to filter on.
-	for offset > 0 && source.IsIdentCont(content[offset-1]) {
-		offset--
-	}
-	start := offset
-	for start > 0 && content[start-1] != ';' && content[start-1] != '{' && content[start-1] != '}' {
-		start--
-	}
-	afterOf, inList, atTarget := false, false, false
-	lx := lexer.New(source.New("", content[start:offset]))
+// payloadTargetAt reports whether offset sits where a payload after `of` names the feature it is
+// typed by, subsets, redefines or references: before the flow's ends and body.
+func payloadTargetAt(content []byte, offset int) bool {
+	_, payload := declarationTargetAt(content, offset)
+	return payload
+}
+
+// declarationTargetAt reports whether offset sits where the declaration being written names what it
+// subsets, redefines or references, and whether it names that, or its type, for the payload after a flow's `of`.
+func declarationTargetAt(content []byte, offset int) (specializing, payload bool) {
+	offset = nameStart(content, offset)
+	afterOf, inList, target := false, false, false
+	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
 	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
 		switch {
 		case t.IsTrivia():
 		case t.Kind == lexer.Keyword && t.KeywordID == "of":
-			afterOf, inList, atTarget = true, false, false
+			afterOf, inList, target = true, false, false
 		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
-			afterOf = false
-		case t.Kind == lexer.Colon, t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
+			afterOf, inList, target = false, false, false
+		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":
+			// A value follows: the names in it are not what the declaration specializes.
+			return false, false
+		case t.Kind == lexer.Colon:
+			inList, target, specializing = true, true, false
+		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
 			t.Kind == lexer.Keyword && (t.KeywordID == "subsets" || t.KeywordID == "redefines" ||
 				t.KeywordID == "references" || t.KeywordID == "crosses"):
-			inList, atTarget = true, true
+			inList, target, specializing = true, true, true
 		case t.Kind == lexer.Comma:
-			atTarget = inList
+			target = inList
 		case t.Kind == lexer.Identifier, t.Kind == lexer.UnrestrictedName, t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
-			atTarget = false
+			target = false
 		default:
-			inList, atTarget = false, false
+			inList, target = false, false
 		}
 	}
-	return afterOf && atTarget
+	return target && specializing, target && afterOf
+}
+
+// declaringAt returns the candidate whose declaration opens last in the statement offset is in: the
+// element being written there, a flow's payload rather than the flow.
+func declaringAt(content []byte, offset int, candidates []*symbols.Symbol) *symbols.Symbol {
+	offset = nameStart(content, offset)
+	start := statementStart(content, offset)
+	var declaring *symbols.Symbol
+	for _, sym := range candidates {
+		if sym == nil || sym.Decl == nil {
+			continue
+		}
+		if at := sym.Decl.Span().Offset; start <= at && at < offset &&
+			(declaring == nil || at > declaring.Decl.Span().Offset) {
+			declaring = sym
+		}
+	}
+	return declaring
+}
+
+// nameStart returns where the partial name ending at offset begins: it is the client's to filter on.
+func nameStart(content []byte, offset int) int {
+	offset = min(offset, len(content))
+	for offset > 0 && source.IsIdentCont(content[offset-1]) {
+		offset--
+	}
+	return offset
+}
+
+// statementStart returns where the statement offset is in begins: after the last `;`, `{` or `}`.
+func statementStart(content []byte, offset int) int {
+	for offset > 0 && content[offset-1] != ';' && content[offset-1] != '{' && content[offset-1] != '}' {
+		offset--
+	}
+	return offset
 }

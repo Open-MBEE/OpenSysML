@@ -822,6 +822,20 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 	return out
 }
 
+// MembersOf returns the members visible on sym as seen from scope, inherited ones included.
+func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
+	if scope == nil || sym == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+	})
+	return out
+}
+
 // MembersOfDeclaring returns the members sym has as a declaration being written in it sees them, as seen
 // from scope: inherited ones included, the ones sym's own features redefine among them.
 func (w *Workspace) MembersOfDeclaring(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
