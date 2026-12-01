@@ -434,7 +434,8 @@ so that `dist/` holds:
 - `wasm/sysml-wasm.wasm`, `wasm/sysml-prod.wasm.gz` and `wasm/wasm_exec.js`, the
   combined WebAssembly module, the gzip-compressed browser build of the `sysml` REPL
   (`-tags sysml_re`, what the site's REPL page runs) and the matching Go runtime,
-  each with a `.sha256` sidecar;
+  with `wasm/sysml-wasm.wasm.br` and `wasm/sysml-prod.wasm.br`, the Brotli forms of
+  the two modules, each with a `.sha256` sidecar;
 - the Python client's distribution, `opensysml-<x.y.z>-py3-none-any.whl` and
   `opensysml-<x.y.z>.tar.gz`, built by `build-python-package` from those
   `sysml-grpc` binaries' digests and the same files `release-pypi.yml` uploads to PyPI (see

@@ -267,7 +267,7 @@ func cellTokens(toks *protocol.SemanticTokens, cell *notebookCell) *protocol.Sem
 // so one rule covers every answer shape; a bare range is in implicit, the
 // notebook whose cell was asked.
 func (s *Server) cellResult(method string, result any, implicit *notebookDocument) (any, error) {
-	raw, err := protocol.Marshal(result)
+	raw, err := lspMarshal(result)
 	if err != nil {
 		return nil, err
 	}
