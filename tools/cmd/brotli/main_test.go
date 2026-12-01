@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/andybalholm/brotli"
@@ -48,6 +49,19 @@ func TestRunWritesTheNamedOutput(t *testing.T) {
 	}
 	if _, err := os.Stat(out); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRunPrintsUsageForHelp(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-h"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("run -h = %d, want 0", code)
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("help wrote to stdout: %q", stdout.String())
+	}
+	if !strings.Contains(stderr.String(), "Usage of brotli:") {
+		t.Fatalf("help did not print usage: %q", stderr.String())
 	}
 }
 
