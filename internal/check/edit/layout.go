@@ -196,8 +196,11 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 func (m Model) clearedNext(i int, op Operation, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) ([]splice, error) {
 	var splices []splice
 	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if other == site || other.Node == site.Node || other.TypeFQN != site.TypeFQN || other.General != nil ||
-			site.TypeFQN == semantics.StyleFQN && !restates(other.Style, site.Style) {
+		if other == site || other.Node == site.Node || other.TypeFQN != site.TypeFQN || other.General != nil {
+			continue
+		}
+		// A property removed in a drawing leaves the Styles stating others; a Style cleared by name leaves none.
+		if op.Drawn && site.Style != nil && site.TypeFQN == semantics.StyleFQN && !restates(other.Style, site.Style) {
 			continue
 		}
 		if other.View != nil && (site.View == nil || other.View.Decl != site.View.Decl) {

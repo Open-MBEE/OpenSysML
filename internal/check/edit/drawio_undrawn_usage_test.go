@@ -123,3 +123,22 @@ func TestDrawioInlineImportRemovesEveryStyleOutliningTheNode(t *testing.T) {
 		}
 	}
 }
+
+// TestClearingTheStyleOfTheOneNodeAViewDrawsLeavesNoneDrawingIt pins that a Style cleared by name
+// goes with every other the view states of the node, an empty one drawing it first included.
+func TestClearingTheStyleOfTheOneNodeAViewDrawsLeavesNoneDrawingIt(t *testing.T) {
+	for _, first := range []string{"{ }", "{ bold = true; }"} {
+		src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank2::valve;\n" +
+			"\t\tmetadata Style about Plant::tank1::valve " + first + "\n" +
+			"\t\tmetadata Style about Plant::tank2::valve { fill = \"#00FF00\"; }\n\t}\n}\n"
+		plain := valvesDrawn(t, strings.ReplaceAll(src, "fill = \"#00FF00\";", ""), "P::v")
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Plant::tank2::valve", "P::v", nil)})
+		if err != nil {
+			t.Fatalf("%s: %v", first, err)
+		}
+		got := string(res.Content)
+		if drawn := valvesDrawn(t, got, "P::v"); strings.Contains(got, "metadata Style") || len(drawn) != 1 || strings.Contains(drawn[0], "#") || first == "{ }" && drawn[0] != plain[0] {
+			t.Errorf("%s: the valve is drawn %v after:\n%s", first, drawn, got)
+		}
+	}
+}
