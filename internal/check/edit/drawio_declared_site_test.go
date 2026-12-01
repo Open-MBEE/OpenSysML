@@ -456,3 +456,26 @@ func TestDrawioImportRewritesTheLayoutAViewStatesForAnExposedUsage(t *testing.T)
 		}
 	}
 }
+
+// TestDrawioImportSplitsTheLayoutAViewStatesForAnExposedUsageAndAnother drags a valve a view exposes by
+// its usage path and places with a motor in one statement: the valve's name alone leaves it, moved.
+func TestDrawioImportSplitsTheLayoutAViewStatesForAnExposedUsageAndAnother(t *testing.T) {
+	for _, about := range []string{"Plant::tank::valve, Plant::motor", "Plant::motor, Plant::tank::valve"} {
+		src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part motor; }\n" +
+			"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::motor;\n" +
+			"\t\tmetadata Layout about " + about + " { x = 300; y = 200; }\n\t}\n}\n"
+		for _, inline := range []bool{true, false} {
+			m, rendering, options := drawioModel(t, src, "P::v")
+			res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", inline, func(int) bool { return true },
+				func(c string) string { return drawioShift(c, "x", 40) })
+			if err != nil {
+				t.Fatalf("%s, inline %v: %v", about, inline, err)
+			}
+			got := string(res.Content)
+			if strings.Count(got, "metadata") != 2 || !strings.Contains(got, "about Plant::motor { x = 300;") ||
+				!strings.Contains(got, "about Plant::tank::valve { x = 340;") {
+				t.Errorf("%s, inline %v: the valve's name alone was not moved:\n%s", about, inline, got)
+			}
+		}
+	}
+}

@@ -1037,6 +1037,68 @@ clearLayout usage in view          drawn 50#00FF00; -metadata Layout about Plant
 setStyle usage in view             drawn 300#FFCC00; +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve { fill = "#00FF00"; }
 clearStyle usage in view           drawn 300; -metadata Style about Plant::tank2::valve { fill = "#00FF00"; }
 
+## exposed by its usage path, shared with a part, in the view; 1 usage(s); drawn 300#00FF00 | 300#00FF00
+drawio move inline, one            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank1::valve { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+drawio move inline, all            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank1::valve { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+drawio move view-body, one         drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank1::valve { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+drawio move view-body, all         drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank1::valve { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+drawio recolour inline, one        drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank1::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank1::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank1::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio recolour view-body, all     drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank1::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio uncolour inline, one        drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio uncolour view-body, one     drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio uncolour view-body, all     drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+drawio rename, one                 drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve2 {} } +metadata Layout about Plant::tank1::valve2, pump { x = 300; y = 200; } +metadata Style about Plant::tank1::valve2, pump { fill = "#00FF00"; } -part def Tank { part valve {} } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+setLayout declared inline          drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve { +@DiagramLayout::Layout { x = 340; y = 200; } +} } -part def Tank { part valve {} }
+clearLayout declared inline        REFUSED P::Tank::valve carries no Layout to clear
+setStyle declared inline           drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve { +@DiagramLayout::Style { fill = "#FFCC00"; } +} } -part def Tank { part valve {} }
+clearStyle declared inline         REFUSED P::Tank::valve carries no Style to clear
+setLayout declared in view         drawn 300#00FF00 | 300#00FF00; +metadata DiagramLayout::Layout about P::Tank::valve { x = 340; y = 200; }
+clearLayout declared in view       REFUSED P::Tank::valve carries no Layout in P::v to clear
+setStyle declared in view          drawn 300#00FF00 | 300#00FF00; +metadata DiagramLayout::Style about P::Tank::valve { fill = "#FFCC00"; }
+clearStyle declared in view        REFUSED P::Tank::valve carries no Style in P::v to clear
+setLayout usage inline             REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage inline            REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+setLayout usage in view            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank1::valve { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+clearLayout usage in view          drawn | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } -metadata Layout about Plant::tank1::valve, pump { x = 300; y = 200; }
+setStyle usage in view             drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank1::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+clearStyle usage in view           drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank1::valve, pump { fill = "#00FF00"; }
+
+## exposed by its usage path, shared with a part, in the view; 2 usage(s); drawn 300#00FF00 | 300#00FF00
+drawio move inline, one            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank2::valve { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+drawio move inline, all            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank2::valve { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+drawio move view-body, one         drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank2::valve { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+drawio move view-body, all         drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank2::valve { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+drawio recolour inline, one        drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio recolour view-body, all     drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio uncolour inline, one        drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio uncolour view-body, one     drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio uncolour view-body, all     drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+drawio rename, one                 drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve2 {} } +metadata Layout about Plant::tank2::valve2, pump { x = 300; y = 200; } +metadata Style about Plant::tank2::valve2, pump { fill = "#00FF00"; } -part def Tank { part valve {} } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+setLayout declared inline          drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve { +@DiagramLayout::Layout { x = 340; y = 200; } +} } -part def Tank { part valve {} }
+clearLayout declared inline        REFUSED P::Tank::valve carries no Layout to clear
+setStyle declared inline           drawn 300#00FF00 | 300#00FF00; +part def Tank { part valve { +@DiagramLayout::Style { fill = "#FFCC00"; } +} } -part def Tank { part valve {} }
+clearStyle declared inline         REFUSED P::Tank::valve carries no Style to clear
+setLayout declared in view         drawn 300#00FF00 | 300#00FF00; +metadata DiagramLayout::Layout about P::Tank::valve { x = 340; y = 200; }
+clearLayout declared in view       REFUSED P::Tank::valve carries no Layout in P::v to clear
+setStyle declared in view          drawn 300#00FF00 | 300#00FF00; +metadata DiagramLayout::Style about P::Tank::valve { fill = "#FFCC00"; }
+clearStyle declared in view        REFUSED P::Tank::valve carries no Style in P::v to clear
+setLayout usage inline             REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage inline            REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+setLayout usage in view            drawn 340#00FF00 | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } +metadata Layout about Plant::tank2::valve { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+clearLayout usage in view          drawn | 300#00FF00; +metadata Layout about pump { x = 300; y = 200; } -metadata Layout about Plant::tank2::valve, pump { x = 300; y = 200; }
+setStyle usage in view             drawn 300#FFCC00 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } +metadata Style about Plant::tank2::valve { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+clearStyle usage in view           drawn 300 | 300#00FF00; +metadata Style about pump { fill = "#00FF00"; } -metadata Style about Plant::tank2::valve, pump { fill = "#00FF00"; }
+
 ## in the view; 1 usage(s); drawn 300#00FF00
 drawio move inline, one            drawn 340#00FF00; +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 340; y = 200; }
 drawio move inline, all            drawn 340#00FF00; +metadata DiagramLayout::Layout about P::Plant::tank1::valve { x = 340; y = 200; }

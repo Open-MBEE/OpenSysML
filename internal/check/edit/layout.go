@@ -78,9 +78,15 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			target.owner, target.owners = nil, nil
 		}
 	}
-	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 && in.namesAnother(r, site, target.sym) {
-		// A statement about another element too, none of its names the element's as edited, is not its own.
-		site = nil
+	var drawnBy []*ast.QualifiedName
+	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 {
+		if all := in.namesOf(r, site, target.sym); op.Drawn && target.owner == nil && site.View != nil {
+			// The node a view draws of a usage it exposes by path is the one its statement names so.
+			drawnBy = all
+		} else if len(all) < len(symbols.MetadataAboutRefs(site.Node)) {
+			// A statement about another element too, none of its names the element's as edited, is not its own.
+			site = nil
+		}
 	}
 	if bindings == nil && op.Drawn && site != nil && target.owner != nil {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
@@ -101,6 +107,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	}
 	var splices []splice
 	shared, _ := in.sharedAboutRefs(r, sem, site, target)
+	if drawnBy != nil && len(drawnBy) < len(symbols.MetadataAboutRefs(site.Node)) {
+		shared = drawnBy
+	}
 	switch {
 	case shared != nil:
 		splices = in.dropAboutRefs(site, shared)
@@ -1178,12 +1187,15 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 	return naming, true
 }
 
-// namesAnother reports whether site's `about` clause names an element other than sym.
-func (m Model) namesAnother(r *resolve.Resolver, site *semantics.LayoutSite, sym *symbols.Symbol) bool {
-	return slices.ContainsFunc(symbols.MetadataAboutRefs(site.Node), func(qn *ast.QualifiedName) bool {
-		named, ok := r.ResolveQualified(site.Scope, qn)
-		return ok && named != nil && named.Decl != sym.Decl
-	})
+// namesOf are the names of site's `about` clause that resolve to sym.
+func (m Model) namesOf(r *resolve.Resolver, site *semantics.LayoutSite, sym *symbols.Symbol) []*ast.QualifiedName {
+	var out []*ast.QualifiedName
+	for _, qn := range symbols.MetadataAboutRefs(site.Node) {
+		if named, ok := r.ResolveQualified(site.Scope, qn); ok && named != nil && named.Decl == sym.Decl {
+			out = append(out, qn)
+		}
+	}
+	return out
 }
 
 // aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by

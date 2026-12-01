@@ -127,6 +127,11 @@ func auditShapes() []auditShape {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose " + usage + ";\n\t" + strings.ReplaceAll(auditAbout(usage), "\n\t", "\n\t\t") + "\t}\n", ""
 		}},
+		{name: "exposed by its usage path, shared with a part, in the view", beside: "P::pump", model: func(through string, usages int) (string, string) {
+			usage := fmt.Sprintf("Plant::tank%d::%s", usages, through)
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
+				"\tview v : GeneralView { expose " + usage + "; expose pump;\n\t" + strings.ReplaceAll(auditAbout(usage+", pump"), "\n\t", "\n\t\t") + "\t}\n", ""
+		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose Plant::**;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through), "\n\t", "\n\t\t") + "\t}\n", ""
