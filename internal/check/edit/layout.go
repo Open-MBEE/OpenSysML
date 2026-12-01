@@ -65,10 +65,10 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			drawn, err := renderer.DrawnIn(target.view)
 			return err == nil && drawn.EdgePerOwner(target.sym)
 		})
-	}
-	if site != nil {
-		if err := in.checkSoleTarget(i, op, sem, target, site); err != nil {
-			return nil, err
+		if site != nil {
+			if err := in.checkSoleTarget(i, op, sem, target, site); err != nil {
+				return nil, err
+			}
 		}
 	}
 	var splices []splice
@@ -134,11 +134,12 @@ func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target
 	if owner != nil {
 		own = notationName(owner) + "::" + source.QualifiedNameOf([]string{target.sym.Name})
 	}
-	others := slices.DeleteFunc(names, func(name string) bool {
+	// One name is the target's; any other, spelled alike or not, is another target.
+	others := names
+	if at := slices.IndexFunc(names, func(name string) bool {
 		return name == target.about || name == own || strings.HasSuffix(own, "::"+name)
-	})
-	if len(others) == 0 {
-		return nil
+	}); at >= 0 {
+		others = slices.Delete(slices.Clone(names), at, at+1)
 	}
 	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
 	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,
