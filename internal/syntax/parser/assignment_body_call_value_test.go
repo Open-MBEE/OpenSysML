@@ -51,3 +51,40 @@ func TestAssignmentValueGoesOnAfterBodyCall(t *testing.T) {
 		})
 	}
 }
+
+// Braces that do not open with a parameter are the assignment's own body, whatever the value
+// names: the statement ends at their '}', and each member in them is read as a member.
+func TestAssignmentBodyAfterNamedValue(t *testing.T) {
+	for _, tc := range []struct {
+		statement string
+		members   int
+	}{
+		{"assign x := F { doc A /* a */ doc B /* b */ }", 2},
+		{"assign x := F { action { in q; } }", 1},
+		{"assign x := x { in p; doc A /* one */ doc B /* two */ }", 3},
+		{"assign x := x { in p; doc /* one */ doc /* two */ }", 3},
+		{"assign x := x { in p; comment A /* one */ comment B /* two */ }", 3},
+		{"assign x := x { in p; action { in q; } }", 2},
+	} {
+		t.Run(tc.statement, func(t *testing.T) {
+			p := newParser("package K {\n calc def F { in a; return r; }\n action def D {\n  attribute x;\n  " + tc.statement + "\n }\n}")
+			file := p.ParseFile()
+			if len(p.Diagnostics) != 0 {
+				t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
+			}
+			var found bool
+			ast.Inspect(file, func(n ast.Node) bool {
+				if assign, ok := n.(*ast.AssignmentActionNode); ok && !found {
+					found = true
+					if !assign.HasBody || len(assign.Members) != tc.members {
+						t.Errorf("got body %v with %d members, want %d", assign.HasBody, len(assign.Members), tc.members)
+					}
+				}
+				return true
+			})
+			if !found {
+				t.Fatal("no assignment was parsed")
+			}
+		})
+	}
+}

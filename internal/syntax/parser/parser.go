@@ -587,17 +587,19 @@ func (p *Parser) takeTrivia() []ast.Trivia {
 
 // takePendingComment returns and clears the most recent regular-comment span.
 func (p *Parser) takePendingComment() (source.Span, bool) {
-	if !p.hasPendingComment {
-		return source.Span{}, false
-	}
-	sp := p.pendingComment
+	sp, before := p.pendingComment, false
 	// The body is the first comment after the notation's last token: a second
 	// one before the next token (`doc /* d */ /* c */`) is a Comment of its own.
 	next := p.peek().Span.Offset
 	for i := len(p.comments) - 1; i >= 0 && p.comments[i].next.Span.Offset >= next; i-- {
 		if p.comments[i].next.Span.Offset == next {
-			sp = p.comments[i].span
+			sp, before = p.comments[i].span, true
 		}
+	}
+	// A lookahead lexes the comments of several annotations at once, so the one
+	// before the next token is a body though an earlier body was already taken.
+	if !p.hasPendingComment && (!before || slices.Contains(p.commentBodies, sp.Offset)) {
+		return source.Span{}, false
 	}
 	p.hasPendingComment = false
 	p.commentBodies = append(p.commentBodies, sp.Offset)

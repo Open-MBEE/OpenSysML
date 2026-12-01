@@ -721,7 +721,12 @@ func (p *Parser) exprEndsAt(start, end int) bool {
 		return false
 	}
 	// `doc /* … */` is the body's documentation; read as an expression, `doc` would be a name.
-	if first := p.peekN(start); first.Kind == lexer.Keyword && (first.KeywordID == "doc" || first.KeywordID == "comment") {
+	first := p.peekN(start)
+	if first.Kind == lexer.Keyword && (first.KeywordID == "doc" || first.KeywordID == "comment") {
+		return false
+	}
+	// `action { … }` is a member stating no name; read as an expression, `action` would be invoked.
+	if p.isKindKeyword(first) && p.peekN(start+1).Kind == lexer.LBrace {
 		return false
 	}
 	cp := p.checkpoint()
