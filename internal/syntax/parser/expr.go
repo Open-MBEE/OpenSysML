@@ -835,6 +835,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				Value:         paramValue,
 				IsReference:   isRef,
 				Members:       paramMembers,
+				HasBody:       paramHasBody,
 				Relationships: paramRels,
 				Span:          seg.Span,
 			})
