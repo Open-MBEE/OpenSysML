@@ -174,10 +174,19 @@ func (m *Model) maskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	return append(append(append(out, explicit...), parameters...), roles...)
 }
 
-// declaredEndRedefinitions returns the ends a model's declared end masks by its position;
-// a `connect` or `from`/`to` end masks none, a library end those its clauses name.
+// declaredEndRedefinitions returns the ends a model's declared end masks by its position; a `connect` or
+// `from`/`to` end masks none, a library end those its clauses name, an interface's or allocation's none.
 func (m *Model) declaredEndRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
-	if u, ok := sym.Decl.(*ast.Usage); !ok || !u.IsEnd || m.resolver.Index().Library(sym) {
+	declared := sym.Recorded() && sym.Kind != symbols.SymbolConnectorEnd && sym.Facts.Modifiers.Has(symbols.ModEnd)
+	if u, ok := sym.Decl.(*ast.Usage); ok && !sym.Recorded() {
+		declared = u.IsEnd
+	}
+	if !declared || m.resolver.Index().Library(sym) || sym.OwnerScope == nil {
+		return nil
+	}
+	// The pilot keeps `source` and `target` on an interface and an allocation declaring their ends.
+	if owner := sym.OwnerScope.Owner(); m.conformsByName(owner, "Interfaces::Interface") ||
+		m.conformsByName(owner, "Allocations::Allocation") {
 		return nil
 	}
 	return m.implicitEndRedefinitions(sym)

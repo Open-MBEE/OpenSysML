@@ -44,7 +44,8 @@ func TestUsageKindAgainstAnUntypedFeaturesImpliedType(t *testing.T) {
 }
 
 // An end a connector declares redefines by position the end its general declares, so the
-// library's `source` and `target` are no longer members of it, as the pilot resolves them.
+// library's `source` and `target` are no longer members of it, as the pilot resolves them;
+// an interface and an allocation keep both.
 func TestDeclaredEndHidesTheLibraryEndItRedefinesByPosition(t *testing.T) {
 	src := `package H { item def Fuel; part def W;
 	abstract flow def Haul { end src; end dst; item reserve; }
@@ -67,7 +68,39 @@ func TestDeclaredEndHidesTheLibraryEndItRedefinesByPosition(t *testing.T) {
 		connection c3 { end x ::> w1; end y ::> w2; ref z :> source; }
 	}
 }`
-	if got, want := errorLines(t, src, "unresolved"), []int{4, 5, 6, 7, 8, 10, 15, 17, 19}; !slices.Equal(got, want) {
+	if got, want := errorLines(t, src, "unresolved"), []int{4, 5, 8, 10, 15, 17, 19}; !slices.Equal(got, want) {
+		t.Errorf("unresolved at lines %v, want %v", got, want)
+	}
+}
+
+// `source` and `target` read off a connection whose definition declares its ends resolve to
+// nothing, and off such an interface or allocation to the library's ends, as the pilot has them.
+func TestDeclaredEndKeepsTheLibraryEndsOfAnInterfaceAndAnAllocation(t *testing.T) {
+	src := `package Probe {
+	part def P2;
+	port def Pt;
+	part def P1 { port pt : Pt; }
+	connection def Cn1 { end e1 : P2; end e2 : P2; }
+	interface def If1 { end p1 : Pt; end p2 : Pt; }
+	allocation def Al1 { end a1 : P2; end a2 : P2; }
+	part p1 : P1;
+	part p2 : P2;
+	part p3 : P2;
+	connection cn1 : Cn1 connect p2 to p3;
+	interface if1 : If1 connect p1.pt to p1.pt;
+	allocation al1 : Al1 allocate p2 to p3;
+	connection cn0 connect p2 to p3;
+	ref a1 = cn1.source;
+	ref a2 = cn1.target;
+	ref a3 = if1.source;
+	ref a4 = if1.target;
+	ref a5 = al1.source;
+	ref a6 = al1.target;
+	ref b1 = cn0.source;
+	ref b2 = cn0.target;
+	ref c1 = cn1.e1;
+}`
+	if got, want := errorLines(t, src, "unresolved"), []int{15, 16}; !slices.Equal(got, want) {
 		t.Errorf("unresolved at lines %v, want %v", got, want)
 	}
 }
