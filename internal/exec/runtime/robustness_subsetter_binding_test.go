@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -767,19 +768,22 @@ func TestRuntimeRobustnessDefaultFollowsWhatIsWrittenBelow(t *testing.T) {
 		{"emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w;", []string{""}, map[string]string{"w": "z", "s": ""}},
 		{"an emptied collection", "part w : Node [0..1] default z; part s : Node [*] :> w;", []string{""}, map[string]string{"w": "z", "s": ""}},
 		{"written, then emptied", parts, []string{"o", ""}, map[string]string{"w": "z", "s": ""}},
-		{"a stated value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "p", "s": ""}},
-		{"a stated value written, then emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{"o", ""}, map[string]string{"w": "p", "s": ""}},
-		{"a stated value emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "p", "s": ""}},
+		{"a stated value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"a stated value written, then emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{"o", ""}, map[string]string{"w": "z", "s": ""}},
+		{"a stated value emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "z", "s": ""}},
 		{"written, then emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w;", []string{"o", ""}, map[string]string{"w": "z", "s": ""}},
-		{"a bound value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w = p;", []string{""}, map[string]string{"w": "p", "s": ""}},
-		{"a stated value emptied through a feature between", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m default p;", []string{""}, map[string]string{"w": "p", "m": "p", "s": ""}},
+		{"a bound value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w = p;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"a stated value emptied through a feature between", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m default p;", []string{""}, map[string]string{"w": "z", "m": "", "s": ""}},
 		{"a stated null emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default null;", []string{""}, map[string]string{"w": "z", "s": ""}},
 		{"written, then written again", parts, []string{"o", "p"}, map[string]string{"w": "p", "s": "p"}},
 		{"through a feature between", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", []string{"o"}, map[string]string{"w": "o", "m": "o", "s": "o"}},
+		{"a stated data value emptied", "attribute w : Integer [0..1] default 1; attribute s : Integer [0..1] :> w default d;", []string{""}, map[string]string{"w": "one", "s": ""}},
+		{"emptied below a feature stating none", "part w : Node [*]; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "", "s": ""}},
+		{"written, then emptied below a feature stating none", "part w : Node [*]; part s : Node [0..1] :> w default p;", []string{"o", ""}, map[string]string{"w": "", "s": ""}},
 		{"a data value", "attribute w : Integer [0..1] default 1; attribute s : Integer [0..1] :> w;", []string{"d"}, map[string]string{"w": "d", "s": "d"}},
 		{"a data value below a collection", "attribute w : Integer [*] default 1; attribute s : Integer [0..1] :> w;", []string{"d"}, map[string]string{"w": "d", "s": "d"}},
 	} {
-		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; attribute d : Integer = 2; " + tc.body + " } }"
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; attribute d : Integer = 2; attribute one : Integer = 1; " + tc.body + " } }"
 		names := slices.Sorted(maps.Keys(tc.want))
 		for _, before := range [][]string{{}, {"w"}, names} {
 			for _, order := range readOrders(names) {
@@ -833,15 +837,28 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 		writes     [][2]string
 		want       map[string]string
 	}{
-		{"assigned first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "p", "s": "o"}},
+		{"assigned first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "!", "s": "o"}},
 		{"a collection assigned first", "part w : Node [*] default z;" + below, [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "p", "s": "o"}},
-		{"bound", "part w : Node [0..1] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "z", "s": "o"}},
+		{"bound", "part w : Node [0..1] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "!", "s": "o"}},
 		{"a collection bound", "part w : Node [*] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "z", "s": "o"}},
-		{"emptied first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", ""}, {"s", "o"}}, map[string]string{"w": "", "s": "o"}},
-		{"assigned below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}}, map[string]string{"w": "p", "m": "p", "s": "o"}},
-		{"two assigned apart", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "z", "s": "o", "u": "p"}},
+		{"emptied first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", ""}, {"s", "o"}}, map[string]string{"w": "!", "s": "o"}},
+		{"assigned below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}}, map[string]string{"w": "p", "m": "!", "s": "o"}},
+		{"emptied below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"s", "o"}, {"m", ""}}, map[string]string{"w": "z", "m": "!", "s": "o"}},
+		{"two assigned one object", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "o"}}, map[string]string{"w": "o", "s": "o", "u": "o"}},
+		{"two assigned apart, one emptied", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}, {"u", ""}}, map[string]string{"w": "o", "s": "o", "u": ""}},
+		{"assigned one object", "part w : Node [0..1] default z;" + below, [][2]string{{"w", "o"}, {"s", "o"}}, map[string]string{"w": "o", "s": "o"}},
+		{"assigned, then both emptied", "part w : Node [0..1] default z;" + below, [][2]string{{"w", ""}, {"s", "o"}, {"s", ""}}, map[string]string{"w": "", "s": ""}},
+		{"a data value bound", "attribute w : Integer [0..1] = 1; attribute s : Integer [0..1] :> w;", [][2]string{{"s", "d"}}, map[string]string{"w": "!", "s": "d"}},
+		{"two required assigned apart", "part w : Node default z; part u : Node :> w; part s : Node :> w;", [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "!", "s": "o", "u": "p"}},
+		{"two assigned apart below a feature stating none", "part w : Node [0..1]; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "!", "s": "o", "u": "p"}},
+		{"a collection, two assigned apart", "part w : Node [*] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "p o", "s": "o", "u": "p"}},
+		{"a collection, two assigned one object", "part w : Node [*] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "o"}}, map[string]string{"w": "o", "s": "o", "u": "o"}},
+		{"assigned one object below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "o"}, {"s", "o"}}, map[string]string{"w": "o", "m": "o", "s": "o"}},
+		{"a bound value assigned", "part w : Node [0..1] default z; part s : Node [0..1] :> w = p;", [][2]string{{"s", "o"}}, map[string]string{"w": "o", "s": "o"}},
+		{"a referential feature assigned", "part w : Node [0..1] default z; ref part s : Node [0..1] :> w;", [][2]string{{"s", "o"}}, map[string]string{"w": "o", "s": "o"}},
+		{"two assigned apart", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "!", "s": "o", "u": "p"}},
 	} {
-		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; " + tc.body + " } }"
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; attribute d : Integer = 2; " + tc.body + " } }"
 		names := slices.Sorted(maps.Keys(tc.want))
 		for _, before := range [][]string{{}, {"w"}, names} {
 			for _, order := range readOrders(names) {
@@ -849,10 +866,18 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 				if err != nil {
 					t.Fatalf("%s: instantiate: %v", tc.name, err)
 				}
+				where := func() string {
+					return fmt.Sprintf("%s, read %v, written %v, read %v", tc.name, before, tc.writes, order)
+				}
+				// A feature of one value reports holding another than a feature below it was written.
+				var between bool
 				read := func(name string) []Value {
 					fv, err := inst.GetFeatureValue(ctx, name)
+					if errors.Is(err, ErrMultiplicityViolation) && (tc.want[name] == "!" || between) {
+						return nil
+					}
 					if err != nil {
-						t.Fatalf("%s, read %v, written %v, read %v: %s: %v", tc.name, before, tc.writes, order, name, err)
+						t.Fatalf("%s: %s: %v", where(), name, err)
 					}
 					return elementsOf(fv.HeldValue())
 				}
@@ -865,16 +890,29 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 						value = read(write[1])[0]
 					}
 					if err := inst.SetFeatureValue(ctx, write[0], value); err != nil {
-						t.Fatalf("%s: %s := %q: %v", tc.name, write[0], write[1], err)
+						t.Fatalf("%s: %s := %q: %v", where(), write[0], write[1], err)
+					}
+					// A feature read before the writes is read between them too.
+					if len(before) > 0 {
+						between = true
+						read("w")
+						between = false
 					}
 				}
 				for _, name := range order {
-					got, want := read(name), []Value{}
-					if tc.want[name] != "" {
-						want = read(tc.want[name])
+					got := read(name)
+					if tc.want[name] == "!" {
+						if got != nil {
+							t.Errorf("%s: %s = %v, want a multiplicity violation", where(), name, got)
+						}
+						continue
 					}
-					if len(got) != len(want) || len(got) == 1 && !ctx.equalValues(got[0], want[0]) {
-						t.Errorf("%s, read %v, written %v, read %v: %s = %v, want what %q holds", tc.name, before, tc.writes, order, name, got, tc.want[name])
+					var want []Value
+					for _, held := range strings.Fields(tc.want[name]) {
+						want = append(want, read(held)...)
+					}
+					if !slices.EqualFunc(got, want, ctx.equalValues) {
+						t.Errorf("%s: %s = %v, want what %q holds", where(), name, got, tc.want[name])
 					}
 				}
 			}
