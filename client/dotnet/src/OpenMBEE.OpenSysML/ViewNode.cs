@@ -24,6 +24,8 @@ public sealed record ViewNode
     /// <param name="inherited">Whether the owner it is drawn or listed under has it through typing, subclassification or subsetting rather than declares it.</param>
     /// <param name="arrow">For an item box drawn on a connection line, the end the item goes toward: <c>right</c> for the line's second, <c>left</c> for its first; empty for every other node.</param>
     /// <param name="parallel">Whether the state's substates run in parallel.</param>
+    /// <param name="elementId">The id the model's written forms give the element; empty when no element declares the node.</param>
+    /// <param name="shape">The notation outline of the node's metaclass (<c>rectangle</c>, <c>stadium</c>, <c>actor</c>); empty when the service names none.</param>
     /// <exception cref="ArgumentNullException">An argument other than the origin, geometry or style is null.</exception>
     /// <exception cref="ArgumentException">A port is null.</exception>
     internal ViewNode(
@@ -43,7 +45,9 @@ public sealed record ViewNode
         string compartment,
         bool inherited,
         string arrow,
-        bool parallel)
+        bool parallel,
+        string elementId,
+        string shape)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(kind);
@@ -54,6 +58,8 @@ public sealed record ViewNode
         ArgumentNullException.ThrowIfNull(parent);
         ArgumentNullException.ThrowIfNull(compartment);
         ArgumentNullException.ThrowIfNull(arrow);
+        ArgumentNullException.ThrowIfNull(elementId);
+        ArgumentNullException.ThrowIfNull(shape);
         Id = id;
         Kind = kind;
         Name = name;
@@ -71,6 +77,8 @@ public sealed record ViewNode
         Inherited = inherited;
         Arrow = arrow;
         Parallel = parallel;
+        ElementId = elementId;
+        Shape = shape;
     }
 
     /// <summary>The node's id within the rendering, which an edge and a child's <see cref="Parent"/> name.</summary>
@@ -133,4 +141,16 @@ public sealed record ViewNode
 
     /// <summary>Whether the state's substates run in parallel, which the notation writes as <c>«parallel»</c> under the name.</summary>
     public bool Parallel { get; }
+
+    /// <summary>
+    /// The id the model's written forms give the element, which stays the same across renderings where <see cref="Id"/>
+    /// does not; empty when no element declares the node.
+    /// </summary>
+    public string ElementId { get; }
+
+    /// <summary>
+    /// The notation outline of the node's metaclass, as the service spells it (<c>rectangle</c>, <c>rounded</c>,
+    /// <c>stadium</c>, <c>actor</c>, <c>note</c>, <c>diamond</c>); empty when the service names none.
+    /// </summary>
+    public string Shape { get; }
 }

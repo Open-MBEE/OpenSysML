@@ -69,6 +69,8 @@ internal static class CompleteQueryDocsWire
                 Geometry = new Wire.RenderGeometry { X = 300, Y = 40, Width = 120, Height = 60.5, HasSize = true, Collapsed = true },
                 Style = new Wire.RenderStyle { Fill = "#FFE8BD", Line = "#333333", Text = "#000000", Font = "Arial", FontSize = 11, Bold = true, Italic = true },
                 Parallel = true,
+                ElementId = "Plant__Loop",
+                Shape = "rectangle",
             },
             new Wire.RenderNode
             {
@@ -82,7 +84,7 @@ internal static class CompleteQueryDocsWire
                 Parent = "n1",
                 Ports =
                 {
-                    new Wire.RenderPort { Id = "n2.0", Name = "outlet", Type = "FluidPort", Direction = "out" },
+                    new Wire.RenderPort { Id = "n2.0", Name = "outlet", Type = "FluidPort", Direction = "out", ElementId = "Plant__Pump__outlet" },
                     new Wire.RenderPort { Id = "n2.1", Name = "vent", Inherited = true },
                 },
                 Origin = new Wire.Span { File = "lib.sysml" },
@@ -105,6 +107,7 @@ internal static class CompleteQueryDocsWire
                 Origin = Origin(20),
                 Route = { new Wire.RenderPoint { X = 400, Y = 70 }, new Wire.RenderPoint { X = 0.5, Y = 120.25 } },
                 Style = new Wire.RenderStyle { Line = "#0000FF" },
+                ElementId = "Plant__Loop__supply",
             },
             new Wire.RenderEdge { From = "n1", To = "n3", Kind = "composition" },
         },
