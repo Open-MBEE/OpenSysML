@@ -103,6 +103,10 @@ func (c *compiler) valuePath(scope *symbols.Scope, value ast.Node, target *symbo
 			inner = next
 		}
 		if root := c.chainRoot(scope, chain); root != nil {
+			// One member is read by its name as it stands; only a path of several quotes them.
+			if parts := chain.Member; len(segments) == 1 && parts != nil {
+				return root, parts.Parts[0].Text
+			}
 			return root, strings.Join(segments, ".")
 		}
 	}
