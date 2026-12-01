@@ -65,7 +65,7 @@ root examples: models 72, skipped 0, matched 59191, unmatched 30
   OccurrenceUsage::individualDefinition: equal 3395, different 0, symbol-missing 0, symbol-extra 90
   OccurrenceUsage::occurrenceDefinition: equal 2083, different 1312, symbol-missing 0, symbol-extra 90
   OwningMembership::ownedMemberName: equal 18469, different 6009, symbol-missing 0, symbol-extra 0
-  PartUsage::partDefinition: equal 737, different 182, symbol-missing 0, symbol-extra 50
+  PartUsage::partDefinition: equal 738, different 182, symbol-missing 0, symbol-extra 50
   PortUsage::portDefinition: equal 124, different 8, symbol-missing 0, symbol-extra 0
   Relationship::owningRelatedElement: equal 35100, different 2, symbol-missing 0, symbol-extra 0
   Relationship::relatedElement: equal 34523, different 361, symbol-missing 6, symbol-extra 212
