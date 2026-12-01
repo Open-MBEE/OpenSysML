@@ -21,7 +21,8 @@ func TestRuntimeRobustnessSendOptionalConnection(t *testing.T) {
 	t.Run("bound_optional_connection_subsetter_chains", testBoundOptionalConnectionSubsetterChains)
 	t.Run("unbound_optional_behavior_connection_is_unroutable", testUnboundOptionalBehaviorConnectionIsUnroutable)
 	t.Run("optional_behavior_connection_with_a_subsetter_routes", testOptionalBehaviorConnectionWithASubsetterRoutes)
-	t.Run("selected_optional_variant_connection_is_unroutable", testSelectedOptionalVariantConnectionIsUnroutable)
+	t.Run("selected_optional_variant_connection_routes", testSelectedOptionalVariantConnectionRoutes)
+	t.Run("unselected_optional_variant_connection_is_unroutable", testUnselectedOptionalVariantConnectionIsUnroutable)
 	t.Run("selected_required_variant_connection_routes", testSelectedRequiredVariantConnectionRoutes)
 }
 
@@ -443,9 +444,9 @@ func testOptionalBehaviorConnectionWithASubsetterRoutes(t *testing.T) {
 	}
 }
 
-// variantConnectionSource is a part selecting the one variant connection joining the port it sends through,
-// declared with the given multiplicity.
-func variantConnectionSource(multiplicity string) string {
+// variantConnectionSource is a part with a variant connection joining the port it sends through and one that
+// does not, each declared with the given multiplicity; the part selects the named one.
+func variantConnectionSource(multiplicity, selected string) string {
 	return `
 	package test {
 		item def Ping;
@@ -460,30 +461,47 @@ func variantConnectionSource(multiplicity string) string {
 			}
 			variation interface link {
 				variant interface direct ` + multiplicity + ` connect outp to inp;
+				variant interface other ` + multiplicity + ` connect inp to inp;
 			}
 		}
 		part def Box {
 			part router : Router {
-				ref :>> link = link::direct;
+				ref :>> link = link::` + selected + `;
 			}
 		}
 	}`
 }
 
-// testSelectedOptionalVariantConnectionIsUnroutable: selecting a variant binds none of its connectors.
-func testSelectedOptionalVariantConnectionIsUnroutable(t *testing.T) {
-	_, _, err := instantiateInSource(t, variantConnectionSource("[0..*]"), "test::Box")
+// testSelectedOptionalVariantConnectionRoutes: a selected variant is the connector its selection realizes, which
+// a read of the variation holds, so the send routes over it as the read shows it.
+func testSelectedOptionalVariantConnectionRoutes(t *testing.T) {
+	ctx, box, err := instantiateInSource(t, variantConnectionSource("[0..*]", "direct"), "test::Box")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	router, err := box.GetFeatureValue(ctx, "router")
+	if err != nil {
+		t.Fatalf("router: %v", err)
+	}
+	id, _ := router.HeldValue().Object()
+	inst, _ := ctx.Instance(id)
+	link, err := inst.GetFeatureValue(ctx, "link")
+	if err != nil || link.Value.Kind != ValVariant {
+		t.Fatalf("link = %v, %v, want the selected variant's connector", link, err)
+	}
+}
+
+// testUnselectedOptionalVariantConnectionIsUnroutable: a variant its owner did not select joins nothing.
+func testUnselectedOptionalVariantConnectionIsUnroutable(t *testing.T) {
+	_, _, err := instantiateInSource(t, variantConnectionSource("[0..*]", "other"), "test::Box")
 	if !errors.Is(err, errUnroutableSend) {
 		t.Fatalf("err = %v, want errUnroutableSend", err)
-	}
-	if !strings.Contains(err.Error(), `"outp"`) {
-		t.Errorf("err = %v, want it to name the port", err)
 	}
 }
 
 // testSelectedRequiredVariantConnectionRoutes: the same variant required to hold a connector routes.
 func testSelectedRequiredVariantConnectionRoutes(t *testing.T) {
-	if _, _, err := instantiateInSource(t, variantConnectionSource("[1]"), "test::Box"); err != nil {
+	if _, _, err := instantiateInSource(t, variantConnectionSource("[1]", "direct"), "test::Box"); err != nil {
 		t.Fatalf("instantiate: %v", err)
 	}
 }

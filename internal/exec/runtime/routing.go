@@ -507,7 +507,8 @@ func (ctx *Context) holdsNoConnector(ec *EvalContext, conn lower.Connection, sel
 	case conn.Name == "":
 		return false
 	case conn.Variation != "":
-		return ctx.variantHoldsNoConnector(conn)
+		// A selected variant is the connector its selection realizes, whatever multiplicity it declares.
+		return false
 	case conn.Owner == lower.OwnerBehavior:
 		return ec.performanceHoldsNoConnector(conn)
 	case self == nil:
@@ -527,17 +528,6 @@ func (ctx *Context) holdsNoConnector(ec *EvalContext, conn lower.Connection, sel
 // admitsNone reports whether a multiplicity has a known lower bound of zero.
 func admitsNone(mult semantics.Range) bool {
 	return mult.Lower.Known && !mult.Lower.Infinite && mult.Lower.Value == 0
-}
-
-// variantHoldsNoConnector reports whether the selected variant conn was lowered from
-// admits no connector: selecting it picks the usage, which nothing then binds.
-func (ctx *Context) variantHoldsNoConnector(conn lower.Connection) bool {
-	variation, ok := ctx.lookupName(conn.Scope, conn.Variation)
-	if !ok || variation == nil {
-		return false
-	}
-	variant, ok := ctx.model.semantics.VariantOf(variation, conn.Variant)
-	return ok && variant != nil && admitsNone(ctx.featureMultiplicity(variant, ctx.findOwnerType(variant)))
 }
 
 // performanceHoldsNoConnector reports whether the connection usage the behavior being
