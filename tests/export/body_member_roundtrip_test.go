@@ -222,6 +222,14 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		{"parameter in a member's body", "F({ attribute a { in i; } a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"valued parameter in a member's body after its value", "F({ attribute a = x { in i = 1; } a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"documentation in a member's body after its value", "F({ attribute a = x { doc /* d */ } a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind", "F({ a; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind and a body", "F({ a { attribute q = 1; } 1 })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind and a value", "F({ a = 1; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind subsetting", "F({ a subsets x { } a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind, typed", "F({ a : ScalarValues::Integer = 1; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind and a multiplicity", "F({ a[1]; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind ending the body", "F({ G { in a = 1; } })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"sibling read in a member's body", "F({ attribute a { attribute q = 1; attribute r = q; } 1 })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute value", "F({ attribute a = G({ in i : ScalarValues::Integer; i }); })", privateMemberBody},
 		{"attribute in result", "F({ in k; attribute a = G({ in i : ScalarValues::Integer; i }); a })", privateMemberBody},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {
@@ -307,9 +315,8 @@ func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 	}
 }
 
-// A body parameter's empty body states no element: `in k {}` and `in k;` are one graph, so the
-// notation written from it is `in k;` and nothing is lost. After a value the braces are the
-// parameter's body too: `in k = G {}` states the value `G`, not a call.
+// A body parameter's empty body states no element, so `in k {}` and `in k;` are one graph, written
+// `in k;`. After a value the braces are the parameter's body too: `in k = G {}` is no call.
 func TestEmptyBodyParameterBodyStatesNothing(t *testing.T) {
 	model := func(parameter string) string {
 		return "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +

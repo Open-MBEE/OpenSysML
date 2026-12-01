@@ -639,7 +639,7 @@ func (p *Parser) parseInvocationTail(start int, recv ast.Node, typ *ast.Qualifie
 // one (`private attribute lbcf = …;`), neither of which starts an expression.
 func (p *Parser) atBodyExprMember() bool {
 	if !p.at(lexer.Keyword) {
-		return false
+		return p.atKindlessBodyExprMember()
 	}
 	switch p.peek().KeywordID {
 	case "public", "private", "protected":
@@ -653,6 +653,44 @@ func (p *Parser) atBodyExprMember() bool {
 	switch p.peekN(1).Kind {
 	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
 		return true
+	}
+	return false
+}
+
+// atKindlessBodyExprMember reports a feature declared with no kind keyword (`{ a { … } a }`,
+// `{ a = 1; a }`): a plain name followed by what no result expression continues with.
+func (p *Parser) atKindlessBodyExprMember() bool {
+	if !p.at(lexer.Identifier) && !p.at(lexer.UnrestrictedName) {
+		return false
+	}
+	next := 1
+	if p.peekN(next).Kind == lexer.LBracket {
+		// A multiplicity may come first (`a [1] { … }`); `x [mm]` with no declaration part is a result.
+		for next++; p.peekN(next).Kind != lexer.RBracket; next++ {
+			if k := p.peekN(next).Kind; k == lexer.EOF || k == lexer.LBrace || k == lexer.RBrace || k == lexer.Semicolon {
+				return false
+			}
+		}
+		next++
+	}
+	switch p.peekN(next).Kind {
+	case lexer.LBrace, lexer.Semicolon, lexer.Eq, lexer.ColonEq, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+		return true
+	case lexer.Keyword:
+		switch p.peekN(next).KeywordID {
+		case "subsets", "redefines", "references", "specializes", "default":
+			return true
+		}
+	case lexer.Colon:
+		// `a : T;` alone is the shorthand parameter; with a value or a body it is a feature.
+		for next++; ; next++ {
+			switch p.peekN(next).Kind {
+			case lexer.LBrace, lexer.Eq:
+				return true
+			case lexer.Semicolon, lexer.RBrace, lexer.EOF:
+				return false
+			}
+		}
 	}
 	return false
 }
@@ -672,7 +710,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 	// Check for shorthand param syntax: {name : Type; expr} without "in" keyword
 	// Common in collection operators like ->exists{p : Point; condition}
 	hasShorthandParam := false
-	if p.atName() && p.peekN(1).Kind == lexer.Colon {
+	if p.atName() && p.peekN(1).Kind == lexer.Colon && !p.atKindlessBodyExprMember() {
 		hasShorthandParam = true
 	}
 

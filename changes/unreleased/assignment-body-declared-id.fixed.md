@@ -51,6 +51,12 @@
   than a data type (`attribute a = c;` with `c` a calculation, a part or an action) is reported
   `An attribute must be typed by attribute definitions.`, as the pilot reports it: the attribute
   takes its bound value's types. A `default`, an invocation `c()` and an operator are unaffected.
+  The rule reads through a reference bound in between (`ref r = rig; attribute a = r;`), and a
+  directed attribute (`in attribute a = c;`) keeps its warning, as the pilot has both.
+  A body written as an argument declares a feature with no kind keyword, as the pilot reads it
+  (`f({ a { attribute q = 1; } 1 })`, `f({ a; a })`, `f({ a = 1; a })`, `f({ a :> y; a })`), where
+  it was a syntax error, and a member's own body there reads its sibling members
+  (`f({ attribute a { attribute q = 1; attribute r = q; } 1 })`).
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.
