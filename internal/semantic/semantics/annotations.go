@@ -2126,7 +2126,7 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
 		}
-		if m.impliedChainingFeatures(sym) != nil {
+		if written, _ := m.declaredChain(sym); written > 0 || m.impliedChainingFeatures(sym) != nil {
 			// A held chain owns the implied relationships of a feature beside its chainings.
 			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}

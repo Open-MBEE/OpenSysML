@@ -249,6 +249,8 @@ type boolProperty struct {
 type UnsupportedError struct {
 	What string
 	Note string
+	// unparsed marks the refusal of notation that does not parse in the grammar it was read in.
+	unparsed bool
 }
 
 func (e *UnsupportedError) Error() string {
@@ -979,6 +981,7 @@ func (e *encoder) importedMembership(name *ast.QualifiedName) rdf.Term {
 // owning membership where the norm fixes one.
 type libraryRef struct {
 	node                ast.Node
+	kerml               bool
 	fqn                 string
 	subject, membership rdf.Term
 }
@@ -1023,7 +1026,7 @@ func (e *encoder) nameLibraryRef(ref libraryRef, named map[string]bool) bool {
 		return done
 	}
 	named[ref.subject.Value] = false
-	metaclass := declaredMetaclass(ref.node)
+	metaclass := declaredMetaclass(ref.node, ref.kerml)
 	switch n := ref.node.(type) {
 	case *ast.Package:
 		// `standard library package` (KerML 1.0 § 8.3.4.13.3 LibraryPackage).
@@ -1090,7 +1093,8 @@ const owningMembershipClaim = "'s owning membership"
 
 // claimLibrary reserves the IRIs of a library element the document links to,
 // and of its owning membership, so no element declared here lands on them.
-func (e *encoder) claimLibrary(node ast.Node, fqn string) {
+func (e *encoder) claimLibrary(sym *symbols.Symbol, fqn string) {
+	node := sym.Decl
 	subject := e.ids.subjectForNode(node, fqn)
 	claims := []struct{ iri, standsFor string }{{subject.Value, fqn}}
 	if e.ids.normativeMembership(node) {
@@ -1101,7 +1105,7 @@ func (e *encoder) claimLibrary(node ast.Node, fqn string) {
 	if e.libraryRefs == nil {
 		e.libraryRefs = map[string]libraryRef{}
 	}
-	ref := libraryRef{node: node, fqn: fqn, subject: subject}
+	ref := libraryRef{node: node, kerml: kermlSymbol(sym), fqn: fqn, subject: subject}
 	if e.ids.normativeMembership(node) {
 		ref.membership = e.ids.owningMembershipOf(node, subject)
 	}
@@ -1609,7 +1613,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 
 	case *ast.Usage:
 		inBody := !local && e.metadataBodies[owner]
-		metaclass, ok := usageMetaclassOf(n, inBody)
+		metaclass, ok := usageMetaclassOf(n, inBody, e.file.Kind() == source.KindKerML)
 		if e.performed[n] {
 			metaclass = mPerform
 		}
@@ -3337,10 +3341,16 @@ func (e *encoder) wroteKindKeyword(n *ast.Usage) bool {
 // materializeRelationships emits, as ownedRelationship is ordered.
 func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Relationship) {
 	chains := chainTargets(rels)
+	var declared []rdf.Term
+	var clauses []int
 	for _, kind := range relationshipOrder {
 		for _, rel := range rels {
 			if rel == nil || rel.Target == nil || rel.Kind != kind {
 				continue
+			}
+			if kind == ast.RelChains {
+				declared = append(declared, e.chainLinks(rel.Target)...)
+				clauses = append(clauses, len(declared))
 			}
 			// A name is a reference; a feature chain is the chain Feature the
 			// materialized relationship owns, other expressions written text.
@@ -3357,6 +3367,18 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 				continue
 			}
 			e.headRelationship(subject, kind, rdf.TypedLiteral(e.text(rel.Target), rdf.OpenSysML+dtExpression), rel)
+		}
+		if kind == ast.RelChains {
+			// A `chains a.b` clause makes the feature itself the chain (KerML 8.3.3.3.6), so
+			// it owns the FeatureChainings the element form states the clause by.
+			chainings := e.declaredChainings(subject, declared)
+			for i, end := range clauses {
+				start := 0
+				if i > 0 {
+					start = clauses[i-1]
+				}
+				e.headOf(subject).chainings = append(e.headOf(subject).chainings, chainings[start:end])
+			}
 		}
 	}
 }
@@ -3442,6 +3464,16 @@ func chainTargets(rels []*ast.Relationship) map[*ast.Relationship]int {
 // headChain mints the chain Feature a head relationship's chain target stands
 // for (`:>> a.b`), which the materialized relationship owns.
 func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
+	slot := fmt.Sprintf("chain%d", k)
+	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+	e.typed(chain, mFeature)
+	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
+	e.featureChainings(chain, e.chainLinks(target))
+	return chain
+}
+
+// chainLinks are the features a chain target (`a.b`) names, in order.
+func (e *encoder) chainLinks(target ast.Node) []rdf.Term {
 	var links []rdf.Term
 	switch target := target.(type) {
 	case *ast.QualifiedName:
@@ -3451,12 +3483,7 @@ func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
 			links = append(links, e.reference(segment))
 		}
 	}
-	slot := fmt.Sprintf("chain%d", k)
-	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
-	e.typed(chain, mFeature)
-	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
-	e.featureChainings(chain, links)
-	return chain
+	return links
 }
 
 // relationshipEnd writes one end of a keyword-first relationship, as a link
@@ -3730,7 +3757,7 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 		if fqn, declared = e.ids.libraryElement(sym); !declared {
 			return nil, "", false
 		}
-		e.claimLibrary(sym.Decl, fqn)
+		e.claimLibrary(sym, fqn)
 		return sym.Decl, fqn, true
 	}
 	if name, _ := naming.DeclaredNameAndMembers(sym.Decl); !name.Named && !sym.EffectiveName() {

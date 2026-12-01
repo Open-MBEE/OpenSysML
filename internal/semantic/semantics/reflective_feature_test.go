@@ -1176,10 +1176,15 @@ func reflectiveRecordedFacts(model *Model, idx *symbols.Index, sym *symbols.Symb
 		rf := symbols.RelationshipFacts{Kind: rel.Kind, Conjugated: rel.Conjugated}
 		rf.Echo = IncludeUseCaseEcho(rels, i)
 		rf.Chain = ast.IsFeatureChain(rel.Target)
-		if target := model.RelationshipTarget(sym, rel); target != nil {
+		target, path := model.RecordedRelationshipTarget(sym, rel)
+		if target != nil {
 			rf.Target = refOf(target)
 		}
-		for _, feature := range model.ChainTargetPath(sym, rel.Kind, rel.Target) {
+		for _, feature := range path {
+			if feature == nil {
+				rf.Path = append(rf.Path, symbols.ElementRef{})
+				continue
+			}
 			rf.Path = append(rf.Path, refOf(feature))
 		}
 		facts.Relationships = append(facts.Relationships, rf)

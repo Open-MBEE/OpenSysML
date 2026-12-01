@@ -152,6 +152,20 @@ func (w *interfaceWriter) refs(of *symbols.Symbol, syms []*symbols.Symbol, what 
 	return out
 }
 
+// positions is ref over several targets keeping every position: zero for a nil one.
+func (w *interfaceWriter) positions(of *symbols.Symbol, syms []*symbols.Symbol, what string) []symbols.ElementRef {
+	if len(syms) == 0 {
+		return nil
+	}
+	out := make([]symbols.ElementRef, len(syms))
+	for i, sym := range syms {
+		if sym != nil {
+			out[i] = w.ref(of, sym, what)
+		}
+	}
+	return out
+}
+
 // facts states what sym's declaration yields, as its record carries it.
 func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 	m := w.model
@@ -277,10 +291,13 @@ func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 		rf := symbols.RelationshipFacts{Kind: rel.Kind, Conjugated: rel.Conjugated}
 		rf.Echo = semantics.IncludeUseCaseEcho(rels, i)
 		rf.Chain = ast.IsFeatureChain(rel.Target)
-		if target := m.RelationshipTarget(sym, rel); target != nil {
+		target, path := m.RecordedRelationshipTarget(sym, rel)
+		if target != nil {
 			rf.Target = w.ref(sym, target, rel.Kind.String()+" target")
 		}
-		if path := m.ChainTargetPath(sym, rel.Kind, rel.Target); len(path) > 0 {
+		if rel.Kind == ast.RelChains {
+			rf.Path = w.positions(sym, path, "chains clause")
+		} else if len(path) > 0 {
 			rf.Path = w.refs(sym, path, rel.Kind.String()+" chain")
 		}
 		facts.Relationships = append(facts.Relationships, rf)

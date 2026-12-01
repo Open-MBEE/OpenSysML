@@ -119,13 +119,47 @@ func apiJSONElementsWithOptions(graph *rdf.Graph, options APIJSONOptions) ([]api
 	return elements, nil
 }
 
+// libraryStubsOfOneType states each library stub of several rdf:types as the most specific of
+// them, the metaclass the notation reader takes it for; one with no such type is left as it is.
+func libraryStubsOfOneType(graph *rdf.Graph) *rdf.Graph {
+	specific := map[rdf.Term]string{}
+	for _, subject := range graph.SubjectsView() {
+		types := graph.ObjectsView(subject, rdf.RDFType)
+		if len(types) < 2 || !LibraryReference(graph, subject) {
+			continue
+		}
+		classes := make([]string, len(types))
+		for i, class := range types {
+			classes[i] = class.Value
+		}
+		if class, ok := ontology.MostSpecific(classes); ok {
+			specific[subject] = class
+		}
+	}
+	if len(specific) == 0 {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		class, stub := specific[triple.Subject]
+		if stub && triple.Predicate.Value == rdf.RDFType && triple.Object.Value != class {
+			continue
+		}
+		triples = append(triples, triple)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
 // apiJSONEachElement hands visit the element object of every subject in order;
 // the object is visit's to keep, and nothing here holds it afterwards.
 func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(apiJSONObject) error) error {
 	if options.Interchange {
 		options.InheritedMembers = true
 	}
-	wrapped, err := withRootNamespace(graph)
+	if options.Interchange {
+		graph = withUnresolvedReferenceCarriers(graph)
+	}
+	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
 		return err
 	}
@@ -163,10 +197,10 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		}
 	}
 	for _, subject := range subjects {
-		// The element form holds the model's own elements only; a library element
-		// stays a bare reference, as an ownerless element there is a root (the OMG API JSON shape).
+		// The element form holds the model's own elements only. A library element stays a bare
+		// reference unless nothing else names it: no bundled id, and no table receiving its name.
 		library := LibraryReference(settled, subject)
-		if library && !options.IncludeLibraryStubs {
+		if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
 			continue
 		}
 		if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
@@ -190,6 +224,9 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 				}
 				return !settled.HasProperty(subject, rdf.SysML+member.key)
 			})
+		}
+		if library && options.Interchange && !options.IncludeLibraryStubs {
+			element = interchangeLibraryStub(settled.Type(subject), element)
 		}
 		if referenced != nil {
 			apiJSONNoteReferencedIDs(referenced, element)
@@ -1189,7 +1226,12 @@ func apiJSONSysMLValue(
 	if key == "chainingFeature" {
 		ordered := apiJSONOrderedFeatureChain(graph, nameIndex, subject)
 		if len(ordered) > 0 {
-			return apiJSONValues(subject, key, ordered, objectProperty)
+			value, err := apiJSONValues(subject, key, ordered, objectProperty)
+			if _, list := value.([]any); err == nil && !list && propertyKnown && property.Many {
+				// A one-link chain is still the list Feature::chainingFeature is.
+				value = []any{value}
+			}
+			return value, err
 		}
 	}
 	objects := graph.ObjectsView(subject, predicate)

@@ -908,7 +908,7 @@ elmt:ed80d442-d498-5236-96ae-71a8a52531d2
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:elementId "fa859d04-71c3-510a-bdb7-d35d7bc10bee" ;
     sysml:qualifiedName "Occurrences::Occurrence::portionOfLife" ;
     sysml:declaredName "portionOfLife" ;
