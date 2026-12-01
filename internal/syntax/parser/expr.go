@@ -678,15 +678,20 @@ func (p *Parser) atKindlessBodyExprMember() bool {
 		return true
 	case lexer.Keyword:
 		switch p.peekN(next).KeywordID {
-		case "subsets", "redefines", "references", "specializes", "default":
+		case "subsets", "redefines", "references", "specializes", "default", "ordered", "nonunique":
 			return true
 		}
 	case lexer.Colon:
-		// `a : T;` alone is the shorthand parameter; with a value or a body it is a feature.
+		// `a : T;` alone is the shorthand parameter; with any further declaration part it is a feature.
 		for next++; ; next++ {
-			switch p.peekN(next).Kind {
-			case lexer.LBrace, lexer.Eq:
+			switch t := p.peekN(next); t.Kind {
+			case lexer.LBrace, lexer.Eq, lexer.ColonEq, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.Comma:
 				return true
+			case lexer.Keyword:
+				switch t.KeywordID {
+				case "subsets", "redefines", "references", "default", "ordered", "nonunique":
+					return true
+				}
 			case lexer.Semicolon, lexer.RBrace, lexer.EOF:
 				return false
 			}
