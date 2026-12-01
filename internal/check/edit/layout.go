@@ -327,6 +327,8 @@ func (m Model) layoutDocument(i int, op Operation, sem *semantics.Model, target 
 	} else if through := m.inlineSiteThrough(sem, target, op.Annotation); target.view == nil && through != nil {
 		// An inherited member has no inline annotation but the one stated through its owner, wherever that is.
 		docName = symbols.DocNameOf(through.Scope)
+	} else if stated := m.declaredSiteElsewhere(sem, target, op); stated != nil {
+		docName = symbols.DocNameOf(stated.Scope)
 	}
 	in, ok := m.inDocument(docName)
 	if !ok {
@@ -339,6 +341,27 @@ func (m Model) layoutDocument(i int, op Operation, sem *semantics.Model, target 
 				layoutTypeName(op.Annotation), m.label(op), where, declares)}
 	}
 	return in, nil
+}
+
+// declaredSiteElsewhere is the annotation another document states, outside every view, about the
+// member an operation read from a drawing fell back to as declared, when its own document states none.
+func (m Model) declaredSiteElsewhere(sem *semantics.Model, target layoutTarget, op Operation) *semantics.LayoutSite {
+	if target.view != nil || target.owner != nil || op.Declared == "" || op.Target != op.Declared {
+		return nil
+	}
+	var elsewhere *semantics.LayoutSite
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN != op.Annotation || site.General != nil || site.View != nil || !sem.AboutDeclared(site, target.sym) {
+			continue
+		}
+		if symbols.DocNameOf(site.Scope) == target.sym.DocName {
+			return nil
+		}
+		if elsewhere == nil {
+			elsewhere = site
+		}
+	}
+	return elsewhere
 }
 
 // layoutBindings spells the geometry an operation writes, feature by feature,
