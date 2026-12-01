@@ -129,6 +129,22 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		}
 	})
 
+	// An object a read made for a reference nothing supplies is still no receiver.
+	t.Run("a_read_unsupplied_reference_receives_nothing", func(t *testing.T) {
+		file := parseAndBuild(t, namespaceEndpointHead+`
+		part operator : Operator;
+		ref part systems : Receiver [1];
+		interface link connect operator.outp to systems.inp; }`)
+		idx, _, ctx := buildRuntime(t, "<test>", file)
+		if _, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::systems")); err != nil {
+			t.Fatalf("read systems: %v", err)
+		}
+		_, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator"))
+		if !errors.Is(err, errUnroutableSend) {
+			t.Fatalf("err = %v, want errUnroutableSend", err)
+		}
+	})
+
 	// References subsetting each other are refused as the cycle they are, not walked forever.
 	t.Run("references_subsetting_each_other_are_refused", func(t *testing.T) {
 		src := namespaceEndpointHead + `

@@ -819,9 +819,7 @@ func (ctx *Context) unsuppliedReference(sym *symbols.Symbol) (bool, error) {
 	if ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
 		return false, nil
 	}
-	if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
-		return false, err
-	}
+	// An object an earlier read made for the reference is no supply: only what subsets it is.
 	_, subsetted, err := ctx.namespacedSubsetObjects(sym)
 	return err == nil && !subsetted, err
 }
