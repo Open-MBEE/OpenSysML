@@ -230,6 +230,7 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		{"member with no kind and a multiplicity", "F({ a[1]; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"member with no kind, typed with a default", "F({ a : ScalarValues::Integer default 1; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"member with no kind, typed and subsetting", "F({ a : ScalarValues::Integer subsets x; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"member with no kind after the shorthand parameter", "F({ a : ScalarValues::Integer; b : ScalarValues::Integer; a + b })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"member with no kind, ordered", "F({ a[1..*] ordered; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"member with no kind, nonunique", "F({ a[1..*] nonunique; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"member with no kind ending the body", "F({ G { in a = 1; } })", func(_ *testing.T, graph []byte) []byte { return graph }},
