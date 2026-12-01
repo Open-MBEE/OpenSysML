@@ -28,3 +28,23 @@ func TestActionReadsValuesWrittenApartBelowAsTheRuntimeDoes(t *testing.T) {
 	got := check(t, binary, fmt.Sprintf(model, "v"), "-action", "Nested::read")
 	wantReport(t, got, 0, "Action completed", "r = [Instance(ID: 3)]", "ro = [Instance(ID: 3)]")
 }
+
+// TestActionNamesValuesWrittenApartBesideALargeCollection checks that -action names two values written apart
+// on an object whose large collection was read, without listing that collection.
+func TestActionNamesValuesWrittenApartBesideALargeCollection(t *testing.T) {
+	binary := buildCLI(t)
+	const model = `package Big {
+    part def Node;
+    part def Box { part o : Node; part p : Node; part many : Node [1000000000]; part w : Node [0..1]; part s : Node [0..1] :> w; }
+    part h : Box;
+    action read {
+        attribute n = SequenceFunctions::size(h.many);
+        assign h.w := h.p;
+        assign h.s := h.o;
+        attribute r = h.w;
+    }
+}
+`
+	got := check(t, binary, model, "-action", "Big::read")
+	wantReport(t, got, 2, "feature value h.w: multiplicity violation: w holds p, s holds o")
+}

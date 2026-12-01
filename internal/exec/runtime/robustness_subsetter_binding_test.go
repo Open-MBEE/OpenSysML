@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -1024,5 +1025,37 @@ func TestRuntimeRobustnessCollectionAboveValuesWrittenApartFollowsTheRepair(t *t
 		if got := held("w"); !slices.EqualFunc(got, held(tc.want), ctx.equalValues) {
 			t.Errorf("%s: w = %v after the repair, want what %s holds", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Naming the values written apart leaves a large collection of the same object unlisted.
+func TestRuntimeRobustnessValuesWrittenApartLeaveALargeCollectionUnlisted(t *testing.T) {
+	src := `package test { part def Node; part def Box { part o : Node; part p : Node; part many : Node [1000000000];
+		part w : Node [0..1]; part s : Node [0..1] :> w; } }`
+	ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	if _, err := inst.GetFeatureValue(ctx, "many"); err != nil {
+		t.Fatalf("many: %v", err)
+	}
+	for _, write := range [][2]string{{"w", "p"}, {"s", "o"}} {
+		source, err := inst.GetFeatureValue(ctx, write[1])
+		if err != nil {
+			t.Fatalf("%s: %v", write[1], err)
+		}
+		if err := inst.SetFeatureValue(ctx, write[0], source.HeldValue()); err != nil {
+			t.Fatalf("%s := %s: %v", write[0], write[1], err)
+		}
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err = inst.GetFeatureValue(ctx, "w")
+	runtime.ReadMemStats(&after)
+	if want := "feature value Box.w: multiplicity violation: w holds p, s holds o"; err == nil || err.Error() != want {
+		t.Fatalf("w: %v, want %q", err, want)
+	}
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
+		t.Errorf("reading w allocated %d bytes", grown)
 	}
 }

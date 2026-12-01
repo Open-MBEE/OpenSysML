@@ -2271,7 +2271,12 @@ func (ctx *Context) heldNames(inst *Instance, fv *FeatureValue) string {
 				}) {
 				continue
 			}
-			if made := elementsOf(part.HeldValue()); len(made) == 1 && value.Kind == ValInstance && ctx.equalValues(made[0], value) {
+			// A collection of other than one is not listed: its members may be reserved, not made.
+			held := part.HeldValue()
+			if held.Kind == ValSequence && held.Sequence() != nil && held.Sequence().Size() != 1 {
+				continue
+			}
+			if made := elementsOf(held); len(made) == 1 && value.Kind == ValInstance && ctx.equalValues(made[0], value) {
 				words[i] = name
 				break
 			}
