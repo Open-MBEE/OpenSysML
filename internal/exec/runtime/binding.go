@@ -1170,8 +1170,16 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 			return
 		}
 	}
-	// An end making no object of its own holds the one the other end makes.
+	// An end making no object of its own holds the one the other end makes, unless its subsetters give it one.
 	if !otherSet && carryingRead == endMaterialized && ctx.endpointMakesNoObject(carrying) {
+		var given bool
+		if given, err = ctx.endpointGivenBelow(carrying); err != nil {
+			return
+		}
+		if given {
+			carryingValue, carryingSet, err = ctx.bindingEndpointValue(carrying, owner, carryingRead)
+			return
+		}
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		if err != nil {
 			return
@@ -1198,8 +1206,7 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	return lower.Known && !lower.Infinite && holds(lower.Value)
 }
 
-// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object
-// or is given one by a feature subsetting it.
+// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object.
 func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
 	if endpoint.expr != nil || endpoint.selects() {
 		return false
@@ -1207,11 +1214,31 @@ func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
 	for _, loc := range endpoint.locations {
 		fv := loc.instance.FeatureValues[loc.name]
 		if fv == nil || fv.Feature == nil || fv.Materialized || ctx.holdsData(fv.Feature) ||
-			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) || ctx.populatedBelow(loc.instance, loc.name) {
+			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) {
 			return false
 		}
 	}
 	return len(endpoint.locations) != 0
+}
+
+// endpointGivenBelow reports an end one of whose features a feature subsetting it gives a value: one making
+// an object, or one stating a value that is not empty.
+func (ctx *Context) endpointGivenBelow(endpoint bindingEndpoint) (bool, error) {
+	for _, loc := range endpoint.locations {
+		for _, sub := range ctx.holdingSubsetters(loc.instance, loc.name, map[string]bool{}) {
+			if sub.DefaultValue == nil {
+				return true, nil
+			}
+			fv, err := loc.instance.GetFeatureValue(ctx, sub.Name)
+			if err != nil {
+				return false, err
+			}
+			if !isEmptyValue(fv.HeldValue()) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,

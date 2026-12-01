@@ -589,3 +589,28 @@ func TestRuntimeRobustnessSubsetterBindingOfARequiredHoldsItsSubsetters(t *testi
 		}
 	}
 }
+
+// A part bound to one whose subsetter states an empty value holds the object the other end makes: the
+// subsetter gives the binding nothing, whichever is read first.
+func TestRuntimeRobustnessSubsetterBindingOfAnEmptySubsetter(t *testing.T) {
+	for _, mult := range []string{"[*]", "[0..1]"} {
+		src := "package test { part def Node; part def Box { part y : Node; part opt : Node " + mult + "; part s : Node " + mult + " :> opt = (); bind opt = y; } }"
+		for _, order := range readOrders([]string{"opt", "s", "y"}) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			held := map[string][]Value{}
+			for _, name := range order {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s, read order %v: %s: %v", mult, order, name, err)
+				}
+				held[name] = elementsOf(fv.HeldValue())
+			}
+			if len(held["s"]) != 0 || len(held["y"]) != 1 || len(held["opt"]) != 1 || !ctx.equalValues(held["opt"][0], held["y"][0]) {
+				t.Errorf("%s, read order %v: holds %v, want opt to hold y and s nothing", mult, order, held)
+			}
+		}
+	}
+}
