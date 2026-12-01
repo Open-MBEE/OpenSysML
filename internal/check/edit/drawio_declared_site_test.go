@@ -381,3 +381,21 @@ func TestDrawioInlineImportRefusesAnOutlineRemovalAnotherStyleRestores(t *testin
 		t.Errorf("refused with %v", err)
 	}
 }
+
+// TestDrawioInlineImportRemovesAnOutlineWithTheStyleThatRestoresIt removes the outline colour of the only
+// valve drawn where the Style about every tank's states one too: both Styles go, so the node is left plain.
+func TestDrawioInlineImportRemovesAnOutlineWithTheStyleThatRestoresIt(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part pump; }\n" +
+		"\tmetadata Style about Tank::valve, Plant::pump { line = \"#0000FF\"; }\n" +
+		"\tmetadata Style about Plant::tank1::valve { line = \"#FF0000\"; }\n" + auditView + "}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	reset := func(cell string) string { return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "") }
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 0 }, reset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); strings.Contains(got, "valve {") || strings.Contains(got, "valve,") ||
+		!strings.Contains(got, "metadata Style about Plant::pump { line = \"#0000FF\"; }") {
+		t.Errorf("the valve keeps a Style, or the pump lost its own:\n%s", got)
+	}
+}
