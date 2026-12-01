@@ -141,6 +141,9 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureDirectedFeatures(element, "input")
 		}
 	}
+	if class == "Relationship" && name == "isImplied" {
+		return e.structureAttribute(element, name)
+	}
 	if structure.Specializes(class, "Membership") {
 		return e.structureMembershipProperty(element, class, name)
 	}

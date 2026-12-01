@@ -281,3 +281,42 @@ func TestAPIJSONRefusesAFeaturingTypeItsTypeFeaturingsDeny(t *testing.T) {
 		t.Errorf("the refusal names the undeclared featuring type by its id, which is the fallback for a nameless element: %v", err)
 	}
 }
+
+// A graph with qualified ids, whose connector ends are the mapping's own nodes, reads back from the
+// interchange form: the derived ownedElement naming an end is an ownership edge, not an expression.
+func TestAPIJSONInterchangeReadsBackAGraphWithQualifiedIDs(t *testing.T) {
+	t.Parallel()
+	const src = `package P {
+    action def Example {
+        in x;
+        out result;
+        action compute {
+            in value;
+            out output;
+        }
+        binding compute.value = x;
+        binding result = compute.output;
+    }
+}
+`
+	graph := turtleOf(t, "m.sysml", src)
+	want, err := export.ToSysMLWarn(graph, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := export.ReadAPIJSON(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := export.ToSysMLWarn(written, nil)
+	if err != nil {
+		t.Fatalf("the interchange form does not read back: %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("the interchange form reads back as other notation than the graph:\n--- graph ---\n%s\n--- interchange ---\n%s", want, got)
+	}
+}

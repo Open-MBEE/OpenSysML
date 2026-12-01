@@ -68,9 +68,18 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 		additions = append(additions, t)
 	}
 	sysml := rdf.SysMLTerm
+	// In a graph written with implied relationships included, every element states the flag (KerML 8.3.2.1).
+	included := func(subject rdf.Term) {}
+	if includesImplied(graph) {
+		included = func(subject rdf.Term) {
+			add(subject, sysml(pIsImpliedIncluded), rdf.Bool(true))
+			add(subject, rdf.OpenSysMLTerm(xStatedDefaults), rdf.Bool(true))
+		}
+	}
 	for _, w := range wrappers {
 		add(w.namespace, rdf.IRI(rdf.RDFType), sysml(mNamespace))
 		add(w.namespace, sysml(pElementID), rdf.String(rdf.LocalName(w.namespace.Value)))
+		included(w.namespace)
 		for i, root := range w.roots {
 			membership := w.memberships[i]
 			add(w.namespace, sysml(pOwnedRelationship), membership)
@@ -81,6 +90,7 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 			membership := w.memberships[i]
 			add(membership, rdf.IRI(rdf.RDFType), sysml(mOwningMembership))
 			add(membership, sysml(pElementID), rdf.String(rdf.LocalName(membership.Value)))
+			included(membership)
 			add(membership, sysml(pOwner), w.namespace)
 			add(membership, sysml(pMemberElement), root)
 			add(membership, sysml(pOwnedMemberElement), root)

@@ -123,6 +123,7 @@ var (
 	includeLibraryStubs         bool
 	inheritedMembers            bool
 	interchangeForm             bool
+	includeImplied              bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	stdlibModel                 bool
@@ -683,6 +684,10 @@ func runCLI() int {
 	}
 	if (flagGiven("library-references") || includeLibraryStubs || inheritedMembers || interchangeForm) && convertFormat == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -library-references, -include-library-stubs, -inherited-members and -interchange require -convert api-json")
+		return 2
+	}
+	if includeImplied && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -include-implied requires -convert")
 		return 2
 	}
 	if keepLineBreaks && convertFormat == "" {
