@@ -95,8 +95,8 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		{name: "control/default_value_redefined_with_a_value", decls: "part def Base { part y : Node; part z : Node; part w : Node default z; }",
 			specializes: "Base", body: "part v : Node :>> w = y;", within: map[string]string{"v": "y"}},
 		{name: "control/default_value_of_a_collection", body: "part z : Node; part w : Node [*] default z; part v : Node :> w;",
-			within: map[string]string{"z": "w", "v": "w"}},
-		{name: "control/default_value_of_a_collection_beside_a_bound", within: map[string]string{"z": "w", "v": "w"},
+			within: map[string]string{"v": "w"}, apart: []string{"w z"}},
+		{name: "control/default_value_of_a_collection_beside_a_bound", within: map[string]string{"v": "w"}, apart: []string{"w z"},
 			body: "part y : Node; part z : Node; part w : Node [*] default z; part v : Node :> w = y;"},
 		{name: "control/default_integer_of_a_collection_beside_a_bound", within: map[string]string{"v": "w"},
 			body: "attribute w : ScalarValues::Integer [*] default 5; attribute v : ScalarValues::Integer :> w = 7;"},
@@ -438,7 +438,7 @@ func TestRuntimeRobustnessSubsetterWriteUnderACollection(t *testing.T) {
 		{name: "bounded", body: "part w : Node [0..2]; part v : Node :> w; part u : Node :> w;", target: "u", names: []string{"w", "v", "u"},
 			want: map[string][]string{"w": {"v", "u"}}},
 		{name: "beside_a_default", body: "part z : Node; part w : Node [*] default z; part v : Node :> w; part u : Node :> w;", target: "v",
-			names: []string{"w", "v", "u"}, want: map[string][]string{"w": {"z", "v", "u"}}},
+			names: []string{"w", "v", "u"}, want: map[string][]string{"w": {"v", "u"}}},
 		{name: "bare_occurrence", body: "occurrence w : Node; occurrence v : Node [1] :> w; occurrence u : Node [1] :> w;", target: "v",
 			names: []string{"w", "v", "u"}, want: map[string][]string{"w": {"v", "u"}}},
 	} {
@@ -629,9 +629,8 @@ func TestRuntimeRobustnessSubsetterBindingOfAnEmptySubsetter(t *testing.T) {
 	}
 }
 
-// A `default` holds where the only feature below it is an optional one that states nothing and makes no
-// object; where that one makes an object, by its body or for a required feature below it, the defaulted
-// feature holds that object and the default's stays apart, whichever is read first.
+// A `default` holds above an optional subsetter that makes no object; where that one makes an object, the
+// defaulted feature holds it and the default's stays apart, whichever is read first.
 func TestRuntimeRobustnessDefaultAboveAnOptionalSubsetter(t *testing.T) {
 	for _, tc := range []struct {
 		name, w, s string
@@ -713,6 +712,41 @@ func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
 				got, want := FormatValue(fv.HeldValue()), map[string]string{"v": "3", "u": "4"}[name]
 				if name == "w" && (got == "3" || got == "4") || name != "w" && got != want {
 					t.Errorf("%s, read order %v: %s = %s, want v = 3, u = 4 and w neither", subsetters, order, name, got)
+				}
+			}
+		}
+	}
+}
+
+// A value written to an optional subsetter of a feature with a `default` is held by that feature in
+// place of the default, whichever was read before the write and whichever is read after.
+func TestRuntimeRobustnessWriteToAnOptionalSubsetterBelowADefault(t *testing.T) {
+	for _, tc := range [][2]string{{"[0..1]", "[0..1]"}, {"", "[0..1]"}, {"[0..1]", "[*]"}, {"[*]", "[0..1]"}} {
+		src := "package test { part def Node; part def Box { part o : Node; part z : Node; part w : Node " + tc[0] + " default z; part s : Node " + tc[1] + " :> w; } }"
+		for _, before := range [][]string{{}, {"w"}, {"s"}, {"s", "w"}} {
+			for _, order := range readOrders([]string{"w", "s"}) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				read := func(name string) Value {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("w %s, s %s, read %v, s := o, read %v: %s: %v", tc[0], tc[1], before, order, name, err)
+					}
+					return fv.HeldValue()
+				}
+				for _, name := range before {
+					read(name)
+				}
+				o := read("o")
+				if err := inst.SetFeatureValue(ctx, "s", o); err != nil {
+					t.Fatalf("s := o: %v", err)
+				}
+				for _, name := range order {
+					if got := elementsOf(read(name)); len(got) != 1 || !ctx.equalValues(got[0], o) {
+						t.Errorf("w %s, s %s, read %v, s := o, read %v: %s = %s, want o", tc[0], tc[1], before, order, name, FormatValue(read(name)))
+					}
 				}
 			}
 		}

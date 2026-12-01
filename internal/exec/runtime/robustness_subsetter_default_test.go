@@ -115,7 +115,7 @@ func TestRuntimeRobustnessRequiredSubsetterDrawsCollectionDefault(t *testing.T) 
 }
 
 // A reference written after drawing one of the values a `default` of many states holds the written object,
-// and the subsetted feature that object beside the default, whichever was read first.
+// and the subsetted feature that object in place of the default, whichever was read first.
 func TestRuntimeRobustnessWriteAfterDrawingCollectionDefault(t *testing.T) {
 	const body = "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w;"
 	for _, order := range [][]string{{"v", "w", "y", "z"}, {"w", "v", "y", "z"}} {
@@ -129,21 +129,21 @@ func TestRuntimeRobustnessWriteAfterDrawingCollectionDefault(t *testing.T) {
 					t.Fatalf("write v: %v", err)
 				}
 			})
-			if want := "[" + held["z"] + ", " + held["y"] + "]"; held["v"] != held["y"] || held["w"] != want {
+			if want := "[" + held["y"] + "]"; held["v"] != held["y"] || held["w"] != want || held["z"] == held["y"] {
 				t.Errorf("v = %s, w = %s, want %s and %s", held["v"], held["w"], held["y"], want)
 			}
 		})
 	}
 }
 
-// A `default` of many values holds beside it every value a subsetter contributes: a repeated data
-// value again where the feature is nonunique, once where it is not.
+// A `default` of many values yields to the values a subsetter contributes: a repeated data value
+// is held again where the feature is nonunique.
 func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
 	const integer = "ScalarValues::Integer"
 	cases := []struct{ name, body, w, v string }{
-		{"nonunique repeats", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " [2] nonunique :> w = (2, 2);", "[1, 2, 2]", "[2, 2]"},
-		{"nonunique repeats the default", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " :> w = 1;", "[1, 1]", "[1]"},
-		{"unique holds the default once", "attribute w : " + integer + " [*] default 1; attribute v : " + integer + " :> w = 1;", "[1]", "[1]"},
+		{"nonunique repeats", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " [2] nonunique :> w = (2, 2);", "[2, 2]", "[2, 2]"},
+		{"nonunique in place of the default", "attribute w : " + integer + " [*] nonunique default 1; attribute v : " + integer + " :> w = 1;", "[1]", "[1]"},
+		{"unique in place of the default", "attribute w : " + integer + " [*] default 1; attribute v : " + integer + " :> w = 1;", "[1]", "[1]"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,8 +157,8 @@ func TestRuntimeRobustnessCollectionDefaultKeepsRepeatedValues(t *testing.T) {
 	}
 }
 
-// A write to a feature that a `default` of many values read reports no cycle on the feature holding
-// that default beside a subsetter's value: a `default` is stated once, and never reads the subsetter.
+// A write to a feature that a `default` of many values names reports no cycle on the feature whose
+// subsetter states a value: that value stands in place of the default.
 func TestRuntimeRobustnessCollectionDefaultSourceWrite(t *testing.T) {
 	const body = "attribute s : ScalarValues::Integer = 1; attribute w : ScalarValues::Integer [*] default s; " +
 		"attribute v : ScalarValues::Integer :> w = 7;"
@@ -169,8 +169,8 @@ func TestRuntimeRobustnessCollectionDefaultSourceWrite(t *testing.T) {
 					t.Fatalf("write s: %v", err)
 				}
 			})
-			if held["w"] != "[1, 7]" || held["v"] != "[7]" {
-				t.Errorf("w = %s, v = %s, want [1, 7] and [7]", held["w"], held["v"])
+			if held["w"] != "[7]" || held["v"] != "[7]" {
+				t.Errorf("w = %s, v = %s, want [7] and [7]", held["w"], held["v"])
 			}
 		})
 	}
@@ -202,7 +202,7 @@ func TestRuntimeRobustnessSubsetterValueOfAnotherType(t *testing.T) {
 }
 
 // A `default` of many values read before a reference below it is written holds the written object
-// beside the default: the collection reads the reference again.
+// in place of the default: the collection reads the reference again.
 func TestRuntimeRobustnessCollectionReadBeforeSubsetterWrite(t *testing.T) {
 	const body = "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w;"
 	paths := []string{"w", "y", "z"}
@@ -221,13 +221,13 @@ func TestRuntimeRobustnessCollectionReadBeforeSubsetterWrite(t *testing.T) {
 		}
 		v = FormatValue(written.HeldValue())
 	})
-	if want := "[" + held["z"] + ", " + held["y"] + "]"; v != held["y"] || held["w"] != want {
+	if want := "[" + held["y"] + "]"; v != held["y"] || held["w"] != want || held["z"] == held["y"] {
 		t.Errorf("v = %s, w = %s, want %s and %s", v, held["w"], held["y"], want)
 	}
 }
 
 // A required reference draws from the feature it subsets that states its values, or from the binding
-// that identifies it, not from a `default` it also subsets, which holds its value beside its own.
+// that identifies it, not from a `default` it also subsets, which yields to the value it holds.
 func TestRuntimeRobustnessCollectionDefaultBesideAnotherSource(t *testing.T) {
 	cases := []struct {
 		name, body string
@@ -245,7 +245,7 @@ func TestRuntimeRobustnessCollectionDefaultBesideAnotherSource(t *testing.T) {
 			for _, order := range readOrders(tc.paths) {
 				held := readsOfBox(t, tc.body, order, nil)
 				v, w, y, z := held[tc.paths[0]], held[tc.paths[1]], held[tc.paths[2]], held[tc.paths[3]]
-				if want := "[" + z + ", " + y + "]"; v != y || w != want {
+				if want := "[" + y + "]"; v != y || w != want || z == y {
 					t.Errorf("read order %v: v = %s, w = %s, want %s and %s", order, v, w, y, want)
 				}
 			}

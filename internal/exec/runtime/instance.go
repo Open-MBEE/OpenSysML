@@ -350,19 +350,27 @@ func (ctx *Context) defaultYieldsToSubsetters(inst *Instance, feat *EffectiveFea
 // features of classifier typ subset, so the next read takes their contributions.
 func (ctx *Context) unfoldSubsettedDefaults(inst *Instance, typ *symbols.Symbol, features []EffectiveFeature) {
 	for i := range features {
-		if features[i].Symbol == nil {
+		if features[i].Symbol != nil {
+			ctx.unfoldDefaults(inst, ctx.declaredSubsettedNames(features[i].Symbol, typ), map[string]bool{})
+		}
+	}
+}
+
+// unfoldDefaults reopens the folded fallback defaults among the named features of inst and those they subset.
+func (ctx *Context) unfoldDefaults(inst *Instance, names []string, seen map[string]bool) {
+	for _, name := range names {
+		fv, ok := inst.FeatureValues[name]
+		if seen[name] || !ok || fv.Feature == nil || fv.Feature.Symbol == nil {
 			continue
 		}
-		for _, name := range ctx.declaredSubsettedNames(features[i].Symbol, typ) {
-			fv, ok := inst.FeatureValues[name]
-			if !ok || !fv.Materialized || fv.Written || !ctx.valueBinds(fv.Feature) || !fv.Feature.defaultIsFallback() {
-				continue
-			}
+		seen[name] = true
+		if fv.Materialized && !fv.Written && ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() {
 			ctx.noteProbeWrite(fv)
 			fv.Value, fv.Values, fv.Materialized, fv.intrinsic = Value{}, Value{}, false, false
 			ctx.forgetBoundOutside()
 			ctx.invalidateDependents(fv)
 		}
+		ctx.unfoldDefaults(inst, ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), seen)
 	}
 }
 
@@ -1101,6 +1109,10 @@ func (inst *Instance) storeFeatureValue(ctx *Context, fv *FeatureValue, name str
 		}
 		fv.Materialized, fv.Written = true, true
 		fv.BindingDerived, fv.Assumed, fv.intrinsic = false, false, false
+		// A `default` of a feature this one subsets yields to the value written here.
+		if fv.Feature.Symbol != nil {
+			ctx.unfoldDefaults(inst, ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol), map[string]bool{})
+		}
 		ctx.forgetBoundOutside()
 		ctx.unshareTraces()
 		ctx.afterWrite(fv, before)
@@ -1343,7 +1355,7 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	}
 
 	// A `default` applies only where nothing else populates the feature: the members subsetting it do
-	// (KerML 1.1 §7.4.11), and one holding many values holds theirs beside its own.
+	// (KerML 1.1 §7.4.11), whether the feature holds one value or many.
 	if ctx.valueBinds(fv.Feature) && ctx.defaultYields(inst, fv.Feature) {
 		// Where only an optional feature below makes an object, the feature holds that one.
 		if !ctx.populatedBelow(inst, name) {
@@ -1362,9 +1374,6 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 		if err != nil {
 			return nil, err
 		}
-		if len(contributed) > 0 && fv.Feature.statesValue() && !fv.Feature.Scalar() {
-			return inst.holdDefaultBeside(ctx, fv, name, contributed)
-		}
 		if len(contributed) > 0 {
 			return inst.holdContributed(ctx, fv, name, contributed)
 		}
@@ -1378,22 +1387,6 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 		return inst.materializeDerived(ctx, fv, name)
 	}
 	return inst.materializeUnvalued(ctx, fv, name, open)
-}
-
-// holdDefaultBeside holds the values a `default` states for a feature of many, then those its subsetters contribute.
-func (inst *Instance) holdDefaultBeside(ctx *Context, fv *FeatureValue, name string, contributed []Value) (*FeatureValue, error) {
-	stated, err := ctx.evalFeatureValueDefault(inst, fv, name)
-	if err != nil {
-		return nil, err
-	}
-	held := elementsOf(stated)
-	for _, value := range contributed {
-		// An object is held once; a data value again only where the feature is nonunique.
-		if !fv.Feature.Unique && value.Kind != ValInstance || !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) }) {
-			held = append(held, value)
-		}
-	}
-	return inst.holdContributed(ctx, fv, name, held)
 }
 
 // holdsOnlyContributions reports whether a feature no value populates makes no object or value of
@@ -1924,7 +1917,7 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 // valueDisagrees reports a feature whose value read a feature subsetting it before that one drew from it and,
 // read with what that one drew, is another: no value of the subsetter agrees with it.
 func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	// A `default` is stated once and lists no read: those it has are the subsetters held beside it.
+	// A `default` is stated once and lists no read: those it has are the subsetters it yields to.
 	if !fv.Feature.statesValue() || !ctx.derivable(fv) || len(fv.reads) == 0 {
 		return nil
 	}
@@ -2222,9 +2215,8 @@ func (ctx *Context) holdsOneValue(inst *Instance, name string) bool {
 	return ctx.heldToOne(inst, name, true)
 }
 
-// heldToOne reports a feature of inst held to one value: it, a connection bound to it or a feature it subsets
-// states, inherits or implicitly declares at most one (SysML v2 §7.6.3), or it subsets itself in a ring. With
-// shared, a feature whose subsetters are kept apart holds none to one.
+// heldToOne reports a feature of inst that it, a connection bound to it or a feature it subsets holds to one
+// value (SysML v2 §7.6.3), or that subsets itself in a ring. With shared, one kept apart from its subsetters is not.
 func (ctx *Context) heldToOne(inst *Instance, name string, shared bool) bool {
 	// onPath is the features between name and the one being looked at: a ring comes back to one of them.
 	onPath, looked := map[string]bool{}, map[string]bool{}

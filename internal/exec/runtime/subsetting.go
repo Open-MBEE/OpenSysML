@@ -716,7 +716,7 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			// A subsetter that is to draw one of the values this feature's `default` states adds none to it.
 			if fv, sub := inst.FeatureValues[name], holder.FeatureValues[feat.Name]; fv != nil && sub != nil &&
 				ctx.drawsDefaultOf(holder, sub, ctx.CompositeTypeOf(feat), fv) {
-				// A value later written to it is held beside the default, so this feature reads it again.
+				// A value later written to it takes the default's place, so this feature reads it again.
 				ctx.listHeld(sub, fv)
 				return nil
 			}
@@ -1192,7 +1192,7 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 		if !ok || !draws && !ctx.holdsStated(slot.holder, subFV, map[string]bool{}) {
 			continue
 		}
-		// A value later written to fv is held beside the default, so the subsetted feature reads fv again.
+		// A value later written to fv takes the default's place, so the subsetted feature reads fv again.
 		if draws {
 			ctx.listHeld(fv, subFV)
 		}
@@ -1344,8 +1344,8 @@ func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
 	yields := false
 	for _, bound := range ctx.boundConnectorsOf(inst, feat.Name) {
 		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, sub *EffectiveFeature) error {
-			// An optional subsetter populates it only with an object its body or a feature below it asks for.
-			makes := ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedBelow(holder, sub.Name)
+			// An optional subsetter populates it only with an object written to it, or one its body or a feature below it asks for.
+			makes := ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedBelow(holder, sub.Name) || ctx.written(holder, sub.Name)
 			yields = yields || sub.DefaultValue != nil || !ctx.holdsData(sub) && makes
 			return nil
 		}, func([]Value) {})
