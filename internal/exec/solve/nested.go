@@ -237,7 +237,7 @@ func pathName(path []*symbols.Symbol) string {
 		if i > 0 {
 			name += "."
 		}
-		name += source.QualifiedNameText(step.Name)
+		name += source.NameText(step.Name)
 	}
 	return name
 }
@@ -394,7 +394,7 @@ func (t *translator) selectionLabel() string {
 		if i > 0 {
 			label += " and "
 		}
-		label += pathName(s.holder) + " == " + source.QualifiedNameText(s.variant.Name)
+		label += pathName(s.holder) + " == " + source.NameText(s.variant.Name)
 	}
 	return label
 }

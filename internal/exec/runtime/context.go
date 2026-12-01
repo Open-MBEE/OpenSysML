@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -34,6 +35,8 @@ type Context struct {
 	// interrupt, when set, stops every run at its next step once raised: a
 	// shared flag, so a driver stops runs under way without holding them.
 	interrupt *atomic.Bool
+	// traceStop is scoped to one trace search branch; the driver flag stays independent.
+	traceStop context.Context
 	// flowShares caches, by graph, whether two moves of its flow may touch what another does.
 	flowShares map[*lower.ActionGraph]bool
 	created    []int64
@@ -811,7 +814,14 @@ func (ctx *Context) claimID(id int64) {
 type runState struct {
 	steps    int64
 	elements int64
-	notes    []RunNote
+	// stepLimit and elementLimit override the context budgets for this run;
+	// zero uses the context's configured budgets.
+	stepLimit    int64
+	elementLimit int64
+	// fixedLimit marks an evidence probe's fixed caps: its refusals name no
+	// variable that can lift them.
+	fixedLimit bool
+	notes      []RunNote
 	// marks is what the run's values stand on (order_marks.go).
 	marks orderMarks
 	// performers are the objects the run's executors have performed on, kept
@@ -837,6 +847,46 @@ func (r *runState) notePerformer(w clockWaiter) {
 // newRunState is the state a run starts with, under the schedule policy set now.
 func (ctx *Context) newRunState() *runState {
 	return &runState{scheduler: ctx.newScheduler()}
+}
+
+// stepBudget is the step limit the current run answers under.
+func (ctx *Context) stepBudget() int64 {
+	if ctx.run != nil && ctx.run.stepLimit > 0 {
+		return ctx.run.stepLimit
+	}
+	return ctx.maxSteps
+}
+
+// elementBudget is the element limit the current run answers under.
+func (ctx *Context) elementBudget() int64 {
+	if ctx.run != nil && ctx.run.elementLimit > 0 {
+		return ctx.run.elementLimit
+	}
+	return ctx.maxElements
+}
+
+// budgetHint is the advice a budget refusal gives: an ordinary run names the
+// variable that raises its limit, while a probe's cap is fixed by the runtime.
+func (ctx *Context) budgetHint(what string, limit int64, env string) string {
+	if ctx.run != nil && ctx.run.fixedLimit {
+		return fmt.Sprintf("%d %s; evidence preview budget is fixed", limit, what)
+	}
+	return fmt.Sprintf("%d %s; raise %s to allow more", limit, what, env)
+}
+
+// newEvidenceRunState starts an evidence probe on a fresh bounded budget, so a
+// caller that spent its own budget cannot suppress evidence or run without a limit.
+func (ctx *Context) newEvidenceRunState() *runState {
+	state := ctx.newRunState()
+	state.stepLimit = min(ctx.maxSteps, DefaultMaxSteps)
+	state.elementLimit = min(ctx.maxElements, DefaultMaxElements)
+	state.fixedLimit = true
+	// A preview nested in a run continues that run's stream; a top-level one
+	// starts under the current settings, as an ordinary lazy read does.
+	if ctx.runDepth > 0 && ctx.run != nil {
+		state.scheduler = ctx.run.scheduler
+	}
+	return state
 }
 
 // enterRun brackets one call of the run with this state: a top-level call installs
@@ -1017,7 +1067,10 @@ func (ctx *Context) endExecutorRun(run *executorRun) func() {
 func (ctx *Context) beginProbe() func() {
 	run := ctx.run
 	steps, elements, trace, writes := run.steps, run.elements, ctx.trace, ctx.stepWrites
-	ids, nextID := ctx.ids, ctx.ids.next
+	// A nested probe inside an evidence preview keeps its steps charged to the
+	// preview's counter, so a dotted read cannot spend the same allowance twice.
+	keepCharges := run.fixedLimit && ctx.probes > 0
+	ids, nextID, tookHigh := ctx.ids, ctx.ids.next, ctx.took.high
 	endBoundary := func() { /* no boundary to close */ }
 	if ctx.probes == 0 {
 		endBoundary = ctx.beginRunBoundary()
@@ -1033,12 +1086,17 @@ func (ctx *Context) beginProbe() func() {
 		rollback()
 		endBoundary()
 		restoreSchedule()
-		if ctx.ids == ids {
+		// A read that took no identity has nothing to release: scanning every
+		// held identity for one would make a population of probes quadratic.
+		if ctx.ids == ids && (ctx.ids.next != nextID || ctx.took.high != tookHigh) {
 			ids.release(ctx, nextID)
 		}
 		ctx.probes--
 		ctx.leaveRun()
-		run.steps, run.elements, ctx.trace, ctx.stepWrites = steps, elements, trace, writes
+		ctx.trace, ctx.stepWrites = trace, writes
+		if !keepCharges {
+			run.steps, run.elements = steps, elements
+		}
 	}
 }
 
@@ -1069,7 +1127,7 @@ func (ctx *Context) beginJournal() (commit, rollback func()) {
 	commit = func() {
 		ctx.journals--
 		if ctx.journals == 0 {
-			ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:mark.writes], ctx.journalUndos[:mark.undos]
+			ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, mark.writes), dropFrom(ctx.journalUndos, mark.undos)
 		}
 	}
 	rollback = func() {
@@ -1132,20 +1190,21 @@ func (ctx *Context) endActivation(activation int64) {
 	}
 }
 
-// incrementStep increments the step counter and returns ErrStepLimitExceeded if limit reached.
-// The error names the effective budget and the variable that raises it.
-// The counter saturates at the int64 maximum rather than overflow.
+// incrementStep increments the step counter and returns ErrStepLimitExceeded at the
+// effective budget, saturating rather than overflowing. The error names that budget.
 func (ctx *Context) incrementStep() error {
 	if ctx.interrupted() {
 		return ErrInterrupted
 	}
-	if ctx.run.steps >= ctx.maxSteps {
+	if ctx.run.steps >= ctx.stepBudget() {
 		if ctx.run.steps < math.MaxInt64 {
 			ctx.run.steps++
 		}
 		return ctx.stepLimitExceeded()
 	}
-	ctx.run.steps++
+	if ctx.run.steps < math.MaxInt64 {
+		ctx.run.steps++
+	}
 	return nil
 }
 
@@ -1154,9 +1213,10 @@ func (ctx *Context) incrementStep() error {
 // with ErrInterrupted. The flag is shared, and the driver lowers it again.
 func (ctx *Context) SetInterrupt(flag *atomic.Bool) { ctx.interrupt = flag }
 
-// interrupted reports whether the interrupt flag is raised.
+// interrupted reports whether the driver stopped execution or the trace search ended.
 func (ctx *Context) interrupted() bool {
-	return ctx.interrupt != nil && ctx.interrupt.Load()
+	return (ctx.interrupt != nil && ctx.interrupt.Load()) ||
+		(ctx.traceStop != nil && ctx.traceStop.Err() != nil)
 }
 
 // stepLimitExceeded reports the step budget spent, naming the variable that raises
@@ -1164,7 +1224,7 @@ func (ctx *Context) interrupted() bool {
 //
 //go:noinline
 func (ctx *Context) stepLimitExceeded() error {
-	return fmt.Errorf("%w (%d steps; raise %s to allow more)", ErrStepLimitExceeded, ctx.maxSteps, MaxStepsEnvVar)
+	return fmt.Errorf("%w (%s)", ErrStepLimitExceeded, ctx.budgetHint("steps", ctx.stepBudget(), MaxStepsEnvVar))
 }
 
 // elementScope brackets one evaluation and returns the function releasing what
@@ -1190,8 +1250,9 @@ func (ctx *Context) beginStep() (int64, func()) {
 func (ctx *Context) chargeElements(n int64) error {
 	ctx.run.elements += n
 	// A count that overflowed is past any budget, so it reads as one.
-	if ctx.run.elements > ctx.maxElements || ctx.run.elements < 0 {
-		return fmt.Errorf("%w (%d elements; raise %s to allow more)", ErrElementLimitExceeded, ctx.maxElements, MaxElementsEnvVar)
+	limit := ctx.elementBudget()
+	if ctx.run.elements > limit || ctx.run.elements < 0 {
+		return fmt.Errorf("%w (%s)", ErrElementLimitExceeded, ctx.budgetHint("elements", limit, MaxElementsEnvVar))
 	}
 	return nil
 }

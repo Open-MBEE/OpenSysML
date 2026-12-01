@@ -211,7 +211,14 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 		if err := e.expression(subject, e.sysx(xTarget), xTarget, owner, n.Target); err != nil {
 			return true, err
 		}
-		return true, e.nodeParameterValue(subject, xValueParameter, e.sysx(xAssignedValue), owner, n.Value)
+		if err := e.nodeParameterValue(subject, xValueParameter, e.sysx(xAssignedValue), owner, n.Value); err != nil {
+			return true, err
+		}
+		// The body AssignmentNode ends in declares the assignment's own members, after its parameters.
+		if n.HasBody {
+			e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(true))
+		}
+		return true, e.encode(n.Members, fqn, subject)
 
 	case *ast.SendStatement:
 		head(rdf.SysMLTerm(mSend))
