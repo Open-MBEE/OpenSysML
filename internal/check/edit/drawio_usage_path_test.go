@@ -216,3 +216,43 @@ func TestClearLayoutStatedThroughAReExport(t *testing.T) {
 		t.Errorf("the Layout naming the pump through the re-export was left:\n%s", res.Content)
 	}
 }
+
+// TestDrawioInlineImportRefusesToMoveApartTheSeatsOneLayoutPlaces is the refusal for a member two
+// levels under the usages: the two seats drawn carry one name, and moving them apart is refused.
+func TestDrawioInlineImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.T) {
+	for _, apart := range []bool{true, false} {
+		t.Run(fmt.Sprintf("apart=%v", apart), func(t *testing.T) {
+			m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
+				"\tpart def Valve { part seat { metadata Layout { x = 300; y = 200; } } }\n\tpart def Tank { part valve : Valve; }\n"+
+				"\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+			document, exported := drawioExport(t, rendering, options)
+			var seats []*view.DrawioCell
+			drawioFirst(exported, func(cell *view.DrawioCell) bool {
+				if cell.FQN == "P::Valve::seat" {
+					seats = append(seats, cell)
+				}
+				return false
+			})
+			if len(seats) != 2 {
+				t.Fatalf("the export draws %d nodes for the seat two tanks' valves inherit, want 2", len(seats))
+			}
+			second := 40.0
+			if apart {
+				second = 80
+			}
+			edited := drawioMutate(t, document, seats[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+			edited = drawioMutate(t, edited, seats[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+			res, err := Apply(m, DrawioOperations(imp, true))
+			var refusal *Error
+			switch {
+			case apart && (!errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "two nodes drawn are each P::Tank::valve::seat")):
+				t.Errorf("moving the seats apart: %v, want a refusal naming them", err)
+			case !apart && err != nil:
+				t.Errorf("moving the seats together: %v", err)
+			case !apart && !strings.Contains(string(res.Content), "metadata Layout { x = 340; y = 200; }"):
+				t.Errorf("the Layout in the seat's body was not rewritten:\n%s", res.Content)
+			}
+		})
+	}
+}

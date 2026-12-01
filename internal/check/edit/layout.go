@@ -161,10 +161,14 @@ func (m Model) checkDeclaredOnce(ops []Operation) error {
 			first[key] = i
 			continue
 		}
-		if other := ops[j]; other.Target != op.Target && !sameAnnotationValue(other, op) {
+		if other := ops[j]; !sameAnnotationValue(other, op) {
+			both := other.Target + " and " + op.Target + " are"
+			if other.Target == op.Target {
+				both = "two nodes drawn are each " + op.Target + ","
+			}
 			return &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-				Message: fmt.Sprintf("%s and %s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
-					other.Target, op.Target, op.Declared, layoutTypeName(op.Annotation), layoutTypeName(op.Annotation))}
+				Message: fmt.Sprintf("%s the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
+					both, op.Declared, layoutTypeName(op.Annotation), layoutTypeName(op.Annotation))}
 		}
 	}
 	return nil
