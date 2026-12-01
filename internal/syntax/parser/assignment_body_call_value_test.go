@@ -131,3 +131,62 @@ func TestFeatureValueKeepsBodyCall(t *testing.T) {
 		t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
 	}
 }
+
+// A feature declared in a body within an assignment's value has a value of its own, so a name
+// there is invoked with a bare body as it is outside an assignment.
+func TestDeclarationInAssignmentValueKeepsBareBodyCall(t *testing.T) {
+	const call = "G { in i : ScalarValues::Integer; i }"
+	for _, statement := range []string{
+		"assign x := F({ attribute a = G { in i : ScalarValues::Integer; }; });",
+		"assign x := F({ in k; attribute a = " + call + "; k });",
+		"assign x := F({ in k; attribute a : ScalarValues::Integer = " + call + "; a });",
+		"assign x := F({ in k = " + call + "; k });",
+		"assign x := if x > 0 ? { in k; attribute a = " + call + "; a } else 0;",
+		"assign x := (1, 2)->ControlFunctions::collect { in k; attribute a = " + call + "; a };",
+		"action n assign x := F({ in k; attribute a = " + call + "; k });",
+		"assign x := F({ attribute a = G { in a = 1; }; });",
+		"assign x := F({ attribute a = G { in a = 1; } + 1; });",
+		"assign x := F({ attribute a : ScalarValues::Integer = G { in a = 1; }; 1 });",
+		"assign x := F({ attribute a = if x > 0 ? G { in a = 1; } else 0; });",
+		"assign x := if x > 0 ? { attribute a = G { in a = 1; }; 1 } else 0;",
+		"assign x := (F({ attribute a = G { in a = 1; }; }));",
+		"assign x := 1 { attribute a = " + call + "; }",
+		"assign x := x { in p; attribute a = " + call + "; }",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			p := newParser("package K {\n calc def F { in g; return r; }\n calc def G { in h; return r; }\n action def D {\n  attribute x;\n  " + statement + "\n }\n}")
+			file := p.ParseFile()
+			for _, d := range p.Diagnostics {
+				t.Errorf("diagnostic: %s", d.Message)
+			}
+			var bare int
+			ast.Inspect(file, func(n ast.Node) bool {
+				if inv, ok := n.(*ast.InvocationExpr); ok && inv.BareArgument && inv.Type != nil && inv.Type.Text() == "G" {
+					bare++
+				}
+				return true
+			})
+			if bare != 1 {
+				t.Errorf("got %d names invoked with a bare body, want G alone", bare)
+			}
+		})
+	}
+	// The assignment's own value still ends at braces, in a body's result as elsewhere:
+	// the pilot reads `G { … }` there as a member named G, not a call.
+	for _, value := range []string{
+		"F({ in k; " + call + " })",
+		"F({ G { in a = 1; } })",
+		"F({ in k; G { in a = 1; } })",
+		"F({ G { in a = 1; }.i + 1 })",
+		"if x > 0 ? F({ G { in a = 1; } }) else 0",
+		"if x > 0 ? { G { in a = 1; } } else 0",
+	} {
+		for _, head := range []string{"assign", "action n assign"} {
+			p := newParser("package K {\n action def D {\n  attribute x;\n  " + head + " x := " + value + ";\n }\n}")
+			p.ParseFile()
+			if len(p.Diagnostics) == 0 {
+				t.Errorf("%s x := %s: got no diagnostic for a bare body call in a body's result", head, value)
+			}
+		}
+	}
+}

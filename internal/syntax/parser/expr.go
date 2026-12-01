@@ -771,7 +771,11 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				paramRels = append(paramRels, p.parseRelationshipsInto(declFeature, &seen)...)
 			}
 			if _, ok := p.accept(lexer.Eq); ok {
+				// The parameter's value is its own, not the assignment's the body may stand in.
+				within := p.assignmentValue
+				p.assignmentValue = false
 				paramValue = p.ParseExpression()
+				p.assignmentValue = within
 			}
 			// Parse optional body members: in ref a { doc ... }
 			if p.at(lexer.LBrace) {
