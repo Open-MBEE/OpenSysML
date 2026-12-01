@@ -81,6 +81,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	// Remove the generated embed files a previous run wrote, including the
+	// legacy single-file form, so a direct `go generate` over an upgraded tree
+	// does not leave duplicate embeddedSnapshot declarations.
+	for _, name := range []string{"snapshot_embedded.go", embedNativeName, embedWasmName} {
+		if err := os.Remove(filepath.Join(*dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(stderr, logPrefix, err)
+			return 1
+		}
+	}
+
 	data, err := libs.BuildSnapshot(libs.BundledSource())
 	if err != nil {
 		fmt.Fprintln(stderr, logPrefix, err)

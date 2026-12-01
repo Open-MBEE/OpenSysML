@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -80,6 +81,24 @@ func TestRunWritesTheSnapshotAndItsEmbedding(t *testing.T) {
 	}
 	if !strings.HasPrefix(stdout.String(), "wrote "+filepath.Join(dir, snapshotName)+" (") {
 		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+// TestRunRemovesTheLegacyEmbed: a tree upgraded from the single-embed generator
+// still holds snapshot_embedded.go, which would declare embeddedSnapshot a
+// second time; a direct go generate must remove it.
+func TestRunRemovesTheLegacyEmbed(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "snapshot_embedded.go")
+	if err := os.WriteFile(legacy, []byte("legacy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-dir", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("run = %d, want 0\n%s", code, stderr.String())
+	}
+	if _, err := os.Stat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy %s remains: %v", legacy, err)
 	}
 }
 
