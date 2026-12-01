@@ -399,3 +399,20 @@ func TestDrawioInlineImportRemovesAnOutlineWithTheStyleThatRestoresIt(t *testing
 		t.Errorf("the valve keeps a Style, or the pump lost its own:\n%s", got)
 	}
 }
+
+// TestDrawioInlineImportRemovesAnOutlineWithTheStyleNamingTheMemberTwice removes the outline colour of the
+// only valve drawn where the Style about every tank's names the valve twice: that Style is removed once.
+func TestDrawioInlineImportRemovesAnOutlineWithTheStyleNamingTheMemberTwice(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; }\n\tpackage B { public import Tank::*; }\n" +
+		"\tmetadata Style about Tank::valve, B::valve { line = \"#0000FF\"; }\n" +
+		"\tmetadata Style about Plant::tank1::valve { line = \"#FF0000\"; }\n" + auditView + "}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	reset := func(cell string) string { return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "") }
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(int) bool { return true }, reset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(res.Content), "metadata Style") {
+		t.Errorf("a Style still outlines the valve:\n%s", res.Content)
+	}
+}
