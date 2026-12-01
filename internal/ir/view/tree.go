@@ -297,6 +297,7 @@ func (walk treeWalk) queried(sym, owner *symbols.Symbol, depth int, qualified bo
 		return treeQueryKey{}, nil
 	}
 	key := walk.query.key(sym, owner, walk.path, qualified)
+	key.chain = walk.query.chain(walk.out)
 	return key, walk.query.node(key, depth)
 }
 
