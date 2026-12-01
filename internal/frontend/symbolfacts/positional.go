@@ -162,7 +162,7 @@ func (sc *Context) Identity(sym *symbols.Symbol) string {
 // `@N` quoted (naming.Declared), else its positional one.
 func (sc *Context) OwnIdentity(sym *symbols.Symbol) string {
 	if identity := sc.Index.QualifiedIdentity(sym); identity != "" {
-		return naming.Declared(identity)
+		return naming.DeclaredNames(identity, symbols.NameChain(sym))
 	}
 	// A parameter named by the one its position redefines is qualified under
 	// that name (KerML 8.2.4), which the index binds nothing for.

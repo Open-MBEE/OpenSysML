@@ -454,6 +454,8 @@ func (r *Resolver) Invalidate(ch symbols.Changes) []string {
 	if !r.Tracking() || ch.Empty() {
 		return nil
 	}
+	// A miss held for the lookups under way answers for none after an edit.
+	r.forgetAliasMisses()
 	if g, ok := r.model.(Regatherer); ok && len(ch.Docs) > 0 {
 		for _, name := range g.Regather(ch.Docs) {
 			if ch.Names == nil {
@@ -499,6 +501,7 @@ func (r *Resolver) InvalidateAll() {
 	if !r.Tracking() {
 		return
 	}
+	r.forgetAliasMisses()
 	for doc := range r.owners {
 		r.dropFrame(doc)
 	}
