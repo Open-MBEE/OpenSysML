@@ -136,7 +136,7 @@ func snapshotIndexOf(src Source) (*symbols.Index, error) {
 }
 
 // snapshotIndexFrom decodes data as the snapshot of src's files; nil data is
-// a build that embedded none, and a gzip stream is the form a binary embeds.
+// a build that embedded none, and a gzip stream is the form a WebAssembly binary embeds.
 func snapshotIndexFrom(data []byte, src Source) (*symbols.Index, error) {
 	if data == nil {
 		return nil, ErrNoSnapshot
