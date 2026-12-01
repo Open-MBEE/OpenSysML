@@ -4,7 +4,8 @@
   "performers": [
     {
       "object": "OptionalVariantRouting::alpha",
-      "error": "send reaches no receiving port: port \"outPort\" is joined to no port that can receive it"
+      "finalState": "arrived",
+      "stateVisits": ["start", "sending", "arrived"]
     },
     {
       "object": "OptionalVariantRouting::beta",

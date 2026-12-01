@@ -1,7 +1,6 @@
-// Selecting a variant picks the connection usage it declares, and nothing binds that
-// usage: one whose multiplicity admits none holds no connector, so the object selecting
-// it sends over a port joined to nothing, while the object selecting the variant that
-// must hold one is routed over it (SysML v2 §7.20, KerML §7.4.12).
+// Selecting a variant realizes the connection usage it declares, so each object routes over
+// the variant it selected whatever multiplicity that declares, and over no variant it did
+// not select (SysML v2 §7.20).
 package OptionalVariantRouting {
 	item def Ping;
 
