@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -527,6 +528,58 @@ func TestAPIJSONProjectionCarriesBodyAnnotationMemberships(t *testing.T) {
 		}
 		if !reached {
 			t.Errorf("projection by %q: P__Vehicle does not own %s", name, owning[0])
+		}
+	}
+}
+
+// The compact form with derived properties omitted is the one a reader has only ownership to
+// follow in: the membership is among the elements written, and the owner's ownedRelationship names it.
+func TestAPIJSONCompactProjectionCarriesBodyAnnotationMemberships(t *testing.T) {
+	graph := graphOfNotation(t, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`)
+	for name, annotation := range map[string]string{"Documentation": "P__Vehicle___400", "Facet": "P__Vehicle___401"} {
+		out, err := WriteAPIJSONCompact(graph, CompactAPIJSONOptions{OmitDerived: true, Projection: &APIJSONProjection{AnnotationTypes: []string{name}}})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONCompact: %v", err)
+		}
+		var document struct {
+			IDs      []string `json:"ids"`
+			Elements []struct {
+				OwningRelationship *int  `json:"owningRelationship"`
+				OwnedRelationship  []int `json:"ownedRelationship"`
+			} `json:"elements"`
+		}
+		if err := json.Unmarshal(out, &document); err != nil {
+			t.Fatalf("compact projection by %q is not a document: %v\n%s", name, err, out)
+		}
+		// The ids of the elements written come first, in the order of the elements.
+		written := map[string]int{}
+		for i := range document.Elements {
+			written[document.IDs[i]] = i
+		}
+		at, ok := written[annotation]
+		if !ok {
+			t.Fatalf("compact projection by %q did not write %s: %v", name, annotation, document.IDs)
+		}
+		owning := document.Elements[at].OwningRelationship
+		if owning == nil {
+			t.Fatalf("compact projection by %q: %s states no owningRelationship", name, annotation)
+		}
+		if *owning >= len(document.Elements) {
+			t.Errorf("compact projection by %q did not write %s, the membership owning %s", name, document.IDs[*owning], annotation)
+		}
+		owner, ok := written["P__Vehicle"]
+		if !ok {
+			t.Fatalf("compact projection by %q did not write P__Vehicle: %v", name, document.IDs)
+		}
+		if !slices.Contains(document.Elements[owner].OwnedRelationship, *owning) {
+			t.Errorf("compact projection by %q: P__Vehicle does not own %s", name, document.IDs[*owning])
 		}
 	}
 }
