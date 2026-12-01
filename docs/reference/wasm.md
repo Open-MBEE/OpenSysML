@@ -142,8 +142,10 @@ It also serves `RenderView`, returning drawing data for a declared view or a tar
 pseudo-view, as the protojson of the `RenderViewResponse`
 [`sysml-grpc` answers the RPC with](wire-contract.md#renderview): the same `nodes`, `edges`,
 `rows`, `notes`, `canvas`, `notices` and `shown`, each node's placement under `geometry` and
-its colours under `style`, and each node, edge and row's declaration under `origin`. A typed
-client decodes either transport's answer alike. A request names the cached model and a
+its colours under `style`, and each node, edge and row's declaration under `origin`. The one
+field the engine leaves out is `elementId` on a node, port or edge: the service reads it from
+the converter's element ids, and neither `sysml-engine` nor `sysml-wasm` links the converter.
+A typed client decodes either transport's answer alike. A request names the cached model and a
 declared view's qualified name or the target of a pseudo-view:
 
 ```json

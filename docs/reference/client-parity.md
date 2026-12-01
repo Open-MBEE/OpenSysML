@@ -199,6 +199,12 @@ or the service's own `UNIMPLEMENTED` shows it, exceptions of their own;
 any other status is a `ServiceException`, or a `TransportException` for a deadline or a network
 failure, both `CallException`s carrying its `StatusCode`, rather than an exception type per status.
 
+Element ids on a rendering: every client reads `elementId` on a `RenderView` node, port and
+edge from a service, and gets none from the in-process WebAssembly engine (Node's
+`connectWasm`), which links no converter to read ids from; see the
+[wire contract](wire-contract.md#renderview). A client built on both treats the field as
+optional rather than expecting the engine to match the service there.
+
 ## Open gaps
 
 | Gap | Where | Estimate |

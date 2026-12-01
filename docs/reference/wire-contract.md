@@ -2613,10 +2613,24 @@ with `file not found:`.
 `RenderView` returns the machine-readable fields of a named view or targeted pseudo-view. The
 response preserves node and edge order, parent links, ports, source spans, table and matrix rows, notes and
 notices; optional canvas, geometry and style messages are absent when the model states none.
-Each node, port and edge may also carry `elementId`, the element's durable effective id: the
-same value a written form's `{id}` link anchor uses. It is absent when the artifact stands for
-no identified declaration. `elementId` is separate from `id`, which is the node or port's
-identity within this rendering only and is reused by the next one.
+Each node, port and edge also carries `elementId`: the `@id` the API element form writes for the
+element it stands for, so [`GetElementProperties`](#getelementproperties) reads every one back
+under `LOOKUP_KIND_ELEMENT_ID`, and the same value a written form's `{id}` link anchor uses. A
+relationship edge (a typing, specialization, subsetting, reference subsetting, redefinition,
+import or expose) carries the id of its relationship element, a standard-library element's
+included. `elementId` is separate from `id`, which is the node or port's identity within this
+rendering only and is reused by the next one. It is absent only where the element form holds no
+element: a model the conversion refuses, or a document it leaves out. The WebAssembly engine
+answers `RenderView` with no `elementId` at all: it links no converter, so it has no table to
+read ids from and no `GetElementProperties` to read one back, and it never reports an id of its
+own making instead.
+
+The ids of standard-library elements that only a library document's own form writes (its
+relationships, implied features, memberships, literals and multiplicities) are resolved through
+an index generated from the bundled library and built into the service. A service built over a
+library other than the one the index was generated from reads no such id from it: the lookup
+answers `element not found` for them and a library relationship edge carries no `elementId`,
+never an id of another library's element.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
 `minimal` `ports` value includes only ports used by rendered connections; `full` includes every
 declared port. The service advertises this method as
