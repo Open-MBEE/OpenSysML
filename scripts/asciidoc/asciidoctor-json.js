@@ -8,6 +8,9 @@ const OPEN = '\u0001';
 const CLOSE = '\u0002';
 const SEP = '\u0003';
 
+// A macro inside another's target leaves its markers cut short there.
+const UNBALANCED = 'an inline macro inside the target of another is not supported';
+
 const NAMED_ENTITIES = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: '\u00a0' };
 
 function decodeEntities(text) {
@@ -58,12 +61,14 @@ function segments(content) {
 // (null for one without), and the index just past its closing marker.
 function markedAt(content, i) {
   let j = i + 1;
-  while (content[j] !== SEP && content[j] !== CLOSE) j++;
+  while (j < content.length && content[j] !== SEP && content[j] !== CLOSE) j++;
+  if (j === content.length) throw new Error(UNBALANCED);
   const node = unmark(content.slice(i + 1, j));
   if (content[j] !== SEP) return { node, inner: null, end: j + 1 };
   let depth = 1;
   let k = j + 1;
   while (depth > 0) {
+    if (k === content.length) throw new Error(UNBALANCED);
     if (content[k] === OPEN) depth++;
     else if (content[k] === CLOSE) depth--;
     k++;

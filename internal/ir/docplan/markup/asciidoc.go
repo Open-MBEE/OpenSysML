@@ -443,13 +443,210 @@ func (m *asciiDocMapper) cellText(cell asciiDocCell, span Span) (string, error) 
 	return strings.TrimSpace(b.String()), nil
 }
 
-// runs maps a block's inline runs, placing each at its first occurrence in
-// the block's source after the one before, else over the whole block.
+// asciiDocEntities are the references the converter's special-character substitution writes;
+// it leaves one the body already writes alone, so a target's reference stands for either.
+var asciiDocEntities = [...]struct{ entity, char string }{{"&lt;", "<"}, {"&gt;", ">"}, {"&amp;", "&"}}
+
+// placeLinks finds where the block writes each model link the converter read, in order and
+// at a link's own opening, so no text that spells a target is taken for it; false where it is not found.
+func (m *asciiDocMapper) placeLinks(runs []asciiDocRun, span Span) (places []Span, placed []bool) {
+	places, placed = make([]Span, len(runs)), make([]bool, len(runs))
+	cursor := span.Start
+	for i, run := range runs {
+		if !modelLink(run.Kind) || strings.TrimSpace(run.Target) == "" {
+			continue
+		}
+		target := strings.TrimSpace(run.Target)
+		var written []Span
+		for start := cursor; start < span.Stop; start++ {
+			if spelled, ok := m.linkAt(run.Kind, m.body[:span.Stop], start, target); ok && !m.commented(start) {
+				written = append(written, Span{Start: start, Stop: start + len(spelled)})
+			}
+		}
+		// A link the body writes as literal text reaches the text around this one, and is not it;
+		// text that only reads as a link is written as none, so it leaves the links their places.
+		before, later, links := 0, 0, 0
+		for j := i - 1; j >= 0 && !placed[j]; j-- {
+			before += literalLinks(run.Kind, runs[j], target)
+		}
+		for _, next := range runs[i:] {
+			if next.Kind == run.Kind && strings.TrimSpace(next.Target) == target {
+				links++
+			}
+			later += literalLinks(run.Kind, next, target)
+		}
+		skip := max(0, min(before, len(written)-links-later))
+		if skip < len(written) {
+			places[i], placed[i] = written[skip], true
+			cursor = places[i].Stop + macroRest(run.Kind, m.body[:span.Stop], places[i].Start, places[i].Stop)
+		}
+	}
+	return places, placed
+}
+
+func modelLink(kind string) bool { return kind == "ref" || kind == "value" || kind == "xref" }
+
+// linkAt reads target where a link of kind writes it at start of body.
+func (m *asciiDocMapper) linkAt(kind, body string, start int, target string) (string, bool) {
+	if !linkOpensAt(kind, body[:start]) {
+		return "", false
+	}
+	spelled, ok := spelledAt(body[start:], target)
+	return spelled, ok && linkTargetEnds(kind, body[:start], body[start+len(spelled):])
+}
+
+// commented reports whether at is on a line the converter drops as a comment.
+func (m *asciiDocMapper) commented(at int) bool {
+	line := m.body[strings.LastIndexByte(m.body[:at], '\n')+1 : at]
+	return strings.HasPrefix(line, "//") && !strings.HasPrefix(line, "///")
+}
+
+// literalLinks counts the links of kind to target a text run reads as text.
+func literalLinks(kind string, run asciiDocRun, target string) int {
+	if modelLink(run.Kind) {
+		return 0
+	}
+	count, read := 0, decodeEntities(target)
+	// A passthrough's text holds the target as written, other text as the converter reads it.
+	spellings := []string{read}
+	if target != read {
+		spellings = append(spellings, target)
+	}
+	for at := range run.Text {
+		for _, spelled := range spellings {
+			if strings.HasPrefix(run.Text[at:], spelled) && linkOpensAt(kind, run.Text[:at]) && linkTargetEnds(kind, run.Text[:at], run.Text[at+len(spelled):]) {
+				count++
+				break
+			}
+		}
+	}
+	return count
+}
+
+// linkTargetEnds reports whether rest, which follows a target written after before, ends the target: a
+// macro's closing quote, comma or bracket, or a cross reference's label or close, after an empty fragment.
+func linkTargetEnds(kind, before, rest string) bool {
+	rest = strings.TrimLeft(rest, " \t")
+	if kind == "ref" || kind == "value" {
+		return rest != "" && strings.ContainsRune(`"',]`, rune(rest[0]))
+	}
+	rest = strings.TrimPrefix(rest, "#")
+	if strings.HasSuffix(strings.TrimSuffix(before, "#"), "<<") {
+		return strings.HasPrefix(rest, ",") || strings.HasPrefix(rest, ">>")
+	}
+	return strings.HasPrefix(rest, "[")
+}
+
+// decodeEntities is target with the converter's references read as their characters.
+func decodeEntities(target string) string {
+	for _, e := range asciiDocEntities {
+		target = strings.ReplaceAll(target, e.entity, e.char)
+	}
+	return target
+}
+
+// linkOpensAt reports whether a target of a link of kind may start after before: at a cross reference's
+// opening, or in a macro's attribute list as its first attribute or its `target`, a quote included.
+func linkOpensAt(kind, before string) bool {
+	if kind == "xref" {
+		before = strings.TrimSuffix(before, "#")
+		return (strings.HasSuffix(before, "<<") || strings.HasSuffix(before, "xref:")) && !inLinkTarget(before)
+	}
+	if kind != "ref" && kind != "value" {
+		return false
+	}
+	// The macro's own name opens the list: a web link's path ending in `ref[` is no model link.
+	macro := RefScheme + kind + "["
+	before = strings.TrimRight(before, "\"' \t")
+	if strings.HasSuffix(before, macro) {
+		return true
+	}
+	// A named target follows the macro's opening or a comma of its list.
+	name, assigned := strings.CutSuffix(before, "=")
+	name, named := strings.CutSuffix(strings.TrimRight(name, " \t"), "target")
+	name = strings.TrimRight(name, " \t")
+	opening := strings.LastIndex(name, macro)
+	return assigned && named && opening >= 0 && !strings.Contains(name[opening:], "]") &&
+		(strings.HasSuffix(name, ",") || strings.HasSuffix(name, macro))
+}
+
+// inLinkTarget reports whether before ends inside the target of a web link or a link macro, which
+// a blank or a bracket ends: a cross reference's opening there is its text.
+func inLinkTarget(before string) bool {
+	word := before[strings.LastIndexAny(before, " \t\n[]")+1:]
+	return strings.Contains(word, "://") || strings.HasPrefix(word, "link:") || strings.HasPrefix(word, "mailto:")
+}
+
+// spelledAt reads target at the start of from, a reference matching itself or its character.
+func spelledAt(from, target string) (string, bool) {
+	at := 0
+	for target != "" {
+		step := ""
+		for _, e := range asciiDocEntities {
+			if !strings.HasPrefix(target, e.entity) {
+				continue
+			}
+			if strings.HasPrefix(from[at:], e.entity) {
+				step = e.entity
+			} else if strings.HasPrefix(from[at:], e.char) {
+				step = e.char
+			}
+			target = target[len(e.entity):]
+			if step == "" {
+				return "", false
+			}
+			break
+		}
+		if step == "" {
+			if at >= len(from) || from[at] != target[0] {
+				return "", false
+			}
+			step, target = target[:1], target[1:]
+		}
+		at += len(step)
+	}
+	return from[:at], true
+}
+
+// indexSpelled is where from first spells word and over how many bytes, a reference
+// of the converter matching itself or its character; -1 when it does not.
+func indexSpelled(from, word string) (index, length int) {
+	if !strings.Contains(word, "&") {
+		return strings.Index(from, word), len(word)
+	}
+	for start := range from {
+		if spelled, ok := spelledAt(from[start:], word); ok {
+			return start, len(spelled)
+		}
+	}
+	return -1, 0
+}
+
+// runs maps a block's inline runs: a model link at its own opening, the runs between two
+// links at their first occurrence between them after the one before, else over the whole block.
 func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run, error) {
 	out := make([]Run, 0, len(runs))
+	places, placed := m.placeLinks(runs, span)
 	cursor := span.Start
-	for _, run := range runs {
-		at := m.locate(run, span, &cursor)
+	for i, run := range runs {
+		var at, written Span
+		switch {
+		case placed[i]:
+			at, written = places[i], places[i]
+			run.Target = m.body[at.Start:at.Stop]
+			cursor = at.Stop + macroRest(run.Kind, m.body[:span.Stop], at.Start, at.Stop)
+		case modelLink(run.Kind):
+			at, run.Target = span, decodeEntities(strings.TrimSpace(run.Target))
+		default:
+			limit := span.Stop
+			for next := i + 1; next < len(runs); next++ {
+				if placed[next] {
+					limit = places[next].Start
+					break
+				}
+			}
+			at = m.locate(run, span, limit, &cursor)
+		}
 		switch run.Kind {
 		case "text":
 			s, ok := asciiDocStyle(run.Style)
@@ -471,12 +668,12 @@ func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run
 			if strings.TrimSpace(run.Target) == "" {
 				return nil, m.refuse(asciiDocRunConstruct(run)+" without a target", at)
 			}
-			out = append(out, Run{Kind: RunRef, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at})
+			out = append(out, Run{Kind: RunRef, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at, Written: written})
 		case "value":
 			if strings.TrimSpace(run.Target) == "" {
 				return nil, m.refuse(asciiDocRunConstruct(run)+" without a target", at)
 			}
-			out = append(out, Run{Kind: RunValue, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at})
+			out = append(out, Run{Kind: RunValue, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at, Written: written})
 		case "unsupported":
 			return nil, m.refuse(run.Construct, at)
 		default:
@@ -496,43 +693,62 @@ func appendText(runs []Run, run Run) []Run {
 	return append(runs, run)
 }
 
-// locate finds where a run was written: a macro's target (math's text) at its
-// first occurrence after the cursor within the block, text word by word, else
-// the block itself.
-func (m *asciiDocMapper) locate(run asciiDocRun, span Span, cursor *int) Span {
+// locate finds where a run other than a model link was written: math's text or a link's target
+// at its first occurrence after the cursor and before limit, text word by word, else the block.
+func (m *asciiDocMapper) locate(run asciiDocRun, span Span, limit int, cursor *int) Span {
 	if run.Kind == "text" {
-		return m.locateText(run.Text, span, cursor)
+		return m.locateText(run.Text, span, limit, cursor)
 	}
 	needle := run.Target
 	if run.Kind == "math" {
 		needle = run.Text
 	}
 	needle = strings.TrimSpace(needle)
-	if needle == "" || *cursor >= span.Stop {
+	if needle == "" || *cursor >= limit {
 		return span
 	}
-	index := strings.Index(m.body[*cursor:span.Stop], needle)
+	index := strings.Index(m.body[*cursor:limit], needle)
 	if index < 0 {
 		return span
 	}
 	start := *cursor + index
-	*cursor = start + len(needle)
-	return Span{Start: start, Stop: *cursor}
+	stop := start + len(needle)
+	*cursor = min(limit, stop+macroRest(run.Kind, m.body[:span.Stop], start, stop))
+	return Span{Start: start, Stop: stop}
 }
 
-// locateText places a text run over its words found in order after the cursor,
-// skipping words a substitution rewrote; whitespace alone is found as written.
-func (m *asciiDocMapper) locateText(text string, span Span, cursor *int) Span {
+// macroRest is how much of a macro or cross reference of kind follows its target written
+// at start: the label and closing bracket, which no later run of the block is found in.
+func macroRest(kind, body string, start, stop int) int {
+	rest := body[stop:]
+	closing := ""
+	switch {
+	case kind == "ref" || kind == "value":
+		closing = "]"
+	case kind == "xref" && strings.HasSuffix(strings.TrimSuffix(body[:start], "#"), "<<"):
+		closing = ">>"
+	case kind == "xref" && strings.HasPrefix(rest, "#["), (kind == "xref" || kind == "link") && strings.HasPrefix(rest, "["):
+		closing = "]"
+	}
+	if at := strings.Index(rest, closing); closing != "" && at >= 0 {
+		return at + len(closing)
+	}
+	return 0
+}
+
+// locateText places a text run over its words found in order after the cursor and before
+// limit, skipping words a substitution rewrote; whitespace alone is found as written.
+func (m *asciiDocMapper) locateText(text string, span Span, limit int, cursor *int) Span {
 	words := strings.Fields(text)
 	if len(words) == 0 {
 		words = []string{text}
 	}
 	start, stop := -1, -1
 	for _, word := range words {
-		if *cursor >= span.Stop {
+		if *cursor >= limit {
 			break
 		}
-		index := strings.Index(m.body[*cursor:span.Stop], word)
+		index, length := indexSpelled(m.body[*cursor:limit], word)
 		if index < 0 {
 			continue
 		}
@@ -540,7 +756,7 @@ func (m *asciiDocMapper) locateText(text string, span Span, cursor *int) Span {
 		if start < 0 {
 			start = at
 		}
-		*cursor = at + len(word)
+		*cursor = at + length
 		stop = *cursor
 	}
 	if start < 0 {
