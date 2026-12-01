@@ -519,25 +519,37 @@ func TestSetByDeclaredNameSplitsTheStatementAViewShares(t *testing.T) {
 // TestAStatementNamingOneNodeTwiceIsEditedWhole sets and clears a valve the view draws once and places by
 // both its declared name and its usage path in one statement: by either name, the whole statement is edited.
 func TestAStatementNamingOneNodeTwiceIsEditedWhole(t *testing.T) {
-	for _, about := range []string{"Tank::valve, Plant::tank::valve", "Plant::tank::valve, Tank::valve"} {
-		for _, target := range []string{"P::Tank::valve", "P::Plant::tank::valve"} {
-			src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part pump; }\n" +
-				"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::pump;\n" +
-				"\t\tmetadata Layout about " + about + " { x = 300; y = 200; }\n\t}\n}\n"
-			m := loadContent(t, "model.sysml", src)
-			res, err := Apply(m, []Operation{SetLayout(target, "P::v", &semantics.Layout{X: 340, Y: 200})})
-			if err != nil {
-				t.Fatalf("%s set by %s: %v", about, target, err)
-			}
-			if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, "about "+about+" { x = 340;") {
-				t.Errorf("%s set by %s: the statement was not rewritten whole:\n%s", about, target, got)
-			}
-			res, err = Apply(m, []Operation{SetLayout(target, "P::v", nil)})
-			if err != nil {
-				t.Fatalf("%s cleared by %s: %v", about, target, err)
-			}
-			if got := string(res.Content); strings.Contains(got, "metadata") {
-				t.Errorf("%s cleared by %s: the statement was not removed whole:\n%s", about, target, got)
+	for _, c := range []struct {
+		kind, block, edited string
+		set, clear          func(target string) Operation
+	}{
+		{"Layout", "x = 300; y = 200;", "x = 340;",
+			func(target string) Operation { return SetLayout(target, "P::v", &semantics.Layout{X: 340, Y: 200}) },
+			func(target string) Operation { return SetLayout(target, "P::v", nil) }},
+		{"Style", "fill = \"#00FF00\";", "fill = \"#FFCC00\";",
+			func(target string) Operation { return SetStyle(target, "P::v", &semantics.Style{Fill: "#FFCC00"}) },
+			func(target string) Operation { return SetStyle(target, "P::v", nil) }},
+	} {
+		for _, about := range []string{"Tank::valve, Plant::tank::valve", "Plant::tank::valve, Tank::valve"} {
+			for _, target := range []string{"P::Tank::valve", "P::Plant::tank::valve"} {
+				src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part pump; }\n" +
+					"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::pump;\n" +
+					"\t\tmetadata " + c.kind + " about " + about + " { " + c.block + " }\n\t}\n}\n"
+				m := loadContent(t, "model.sysml", src)
+				res, err := Apply(m, []Operation{c.set(target)})
+				if err != nil {
+					t.Fatalf("%s %s set by %s: %v", c.kind, about, target, err)
+				}
+				if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, "about "+about+" { "+c.edited) {
+					t.Errorf("%s %s set by %s: the statement was not rewritten whole:\n%s", c.kind, about, target, got)
+				}
+				res, err = Apply(m, []Operation{c.clear(target)})
+				if err != nil {
+					t.Fatalf("%s %s cleared by %s: %v", c.kind, about, target, err)
+				}
+				if got := string(res.Content); strings.Contains(got, "metadata") {
+					t.Errorf("%s %s cleared by %s: the statement was not removed whole:\n%s", c.kind, about, target, got)
+				}
 			}
 		}
 	}
