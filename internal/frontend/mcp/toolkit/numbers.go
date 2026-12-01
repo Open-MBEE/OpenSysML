@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
+	"math/big"
 	"strconv"
 	"strings"
 )
@@ -55,16 +56,24 @@ func integralNumbers(v any) (any, bool) {
 	return v, changed
 }
 
-// integerLiteral is the integer spelling of a JSON number written with a fraction or
-// exponent, when the float64 it parses to is a whole number an int64 holds.
+// integerLiteral is the integer spelling of a JSON number written with a fraction or exponent,
+// when it is a whole number that an int64 or a uint64 holds.
 func integerLiteral(lit string) (string, bool) {
 	if !strings.ContainsAny(lit, ".eE") {
 		return "", false
 	}
 	// A number past a float64 is an error here, so it stays as written.
 	f, err := strconv.ParseFloat(lit, 64)
-	if err != nil || f != math.Trunc(f) || f < -1<<63 || f >= 1<<63 {
+	if err != nil || f != math.Trunc(f) || math.Abs(f) > 1<<64 {
 		return "", false
 	}
-	return strconv.FormatInt(int64(f), 10), true
+	if math.Abs(f) < 1<<53 {
+		return strconv.FormatInt(int64(f), 10), true
+	}
+	// From here a float64 skips integers, so the digits decide and nothing is rounded.
+	r, ok := new(big.Rat).SetString(lit)
+	if !ok || !r.IsInt() || !(r.Num().IsInt64() || r.Num().IsUint64()) {
+		return "", false
+	}
+	return r.Num().String(), true
 }

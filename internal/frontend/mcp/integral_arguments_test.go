@@ -110,9 +110,24 @@ func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
 			t.Errorf("run_runs with runs %s:\n%s\nwant what runs 2 answers:\n%s", runs, got, want)
 		}
 	}
-	for _, runs := range []string{"2.5", "2e9223372036854775807"} {
+	for _, runs := range []string{"2.5", "2e9223372036854775807", "9223372036854775808.0"} {
 		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, runs)); !failed {
 			t.Errorf("run_runs with runs %s is accepted:\n%s", runs, got)
 		}
+	}
+
+	// A seed is a uint64, and one past 2^53 is the integer written, not a float64 near it.
+	const seeded = `{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin","runs":2,"seed":%s}`
+	for _, seed := range []string{"9007199254740993", "9223372036854775807", "18446744073709551615"} {
+		want, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, seed))
+		if failed {
+			t.Fatalf("run_runs with seed %s: %s", seed, want)
+		}
+		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, seed+".0")); failed || got != want {
+			t.Errorf("run_runs with seed %s.0:\n%s\nwant what seed %s answers:\n%s", seed, got, seed, want)
+		}
+	}
+	if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, "18446744073709551616.0")); !failed {
+		t.Errorf("run_runs with a seed past a uint64 is accepted:\n%s", got)
 	}
 }
