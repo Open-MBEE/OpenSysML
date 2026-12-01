@@ -21,6 +21,18 @@
         "e": {
             "type": "Integer",
             "value": 4
+        },
+        "x": {
+            "type": "Integer",
+            "value": 3
+        },
+        "y": {
+            "type": "Integer",
+            "value": 6
+        },
+        "other": {
+            "type": "Integer",
+            "value": 5
         }
     }
 }
