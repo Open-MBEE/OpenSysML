@@ -162,3 +162,42 @@ func TestImportDiagramSteersACasesRolePerCase(t *testing.T) {
 		})
 	}
 }
+
+// An inline import writes a moved or re-routed role as the panel does in no view: on the
+// declaration for the declaring case, in the body of the case it is drawn for otherwise.
+func TestImportDiagramInlineOfACasesInheritedRole(t *testing.T) {
+	edits := map[string]func(t *testing.T, document, id string, x float64) string{
+		"Layout%s { x = 777;":       moveCell,
+		"Route%s { points = (777, ": rerouteEdgeOf,
+	}
+	for written, edited := range edits {
+		for _, owner := range []string{"Base", "Trip", "Leaf"} {
+			t.Run(written+" of "+owner, func(t *testing.T) {
+				src := caseRoleModel()
+				s, docURI := renderServer(t, "trips.sysml", src)
+				doc := protocol.TextDocumentIdentifier{URI: docURI}
+				node := caseRoles(render(t, s, docURI, "Trips::trips"), "driver")[owner]
+				exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited(t, exported.Artifact, node.ID, 777)})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out.Edit == nil || out.Refused != nil || len(out.Edits) != 1 {
+					t.Fatalf("result = %+v, want one edit", out)
+				}
+				applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+				want := "actor driver {\n\t\t\t@DiagramLayout::" + strings.Replace(written, "%s", "", 1)
+				if owner != "Base" {
+					want = "use case def " + owner + " :> " + map[string]string{"Trip": "Base", "Leaf": "Trip"}[owner] +
+						" {\n\t\tmetadata DiagramLayout::" + strings.Replace(written, "%s", " about driver", 1)
+				}
+				if !strings.Contains(applied, want) {
+					t.Errorf("want %q in:\n%s", want, applied)
+				}
+			})
+		}
+	}
+}

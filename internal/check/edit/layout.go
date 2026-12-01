@@ -60,7 +60,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 		site = in.layoutSite(sem, target, op.Annotation, func() bool {
 			if target.view == nil {
-				return false
+				return view.EdgePerOwner(target.sym)
 			}
 			drawn, err := renderer.DrawnIn(target.view)
 			return err == nil && drawn.EdgePerOwner(target.sym)
@@ -68,6 +68,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	}
 	var splices []splice
 	switch {
+	case bindings == nil && site == nil && takesGeneralsRoute(sem, target, op.Annotation):
+		// The general's Route is the other owners' too, so the owner's own states no waypoint.
+		splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
 	case bindings == nil:
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
@@ -83,10 +86,21 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	return m.addressed(splices, i, op, in), nil
 }
 
+// takesGeneralsRoute reports whether target's owner, stating no Route of its own for the
+// member, follows one a general states: what an emptied Route of its own stands in for.
+func takesGeneralsRoute(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
+	if typeFQN != semantics.RouteFQN || target.owner == nil {
+		return false
+	}
+	site, ok := sem.MemberRouteOf(target.view, target.owner, target.sym.Name)
+	return ok && site.Route != nil && len(site.Route.Points) > 0
+}
+
 // layoutTarget is what a layout operation annotates: the element, the view whose
 // body states the annotation (nil inline), and, for a member reached through an
 // owner inheriting it (`Machines::VehicleStates::start`), that owner and the
-// name as the operation wrote it, which the `about` clause repeats.
+// name the `about` clause states: as the operation wrote it in a view's body,
+// the member's own in the owner's body, where an annotation in no view goes.
 type layoutTarget struct {
 	sym, view, owner *symbols.Symbol
 	about            string
@@ -115,8 +129,11 @@ func (m Model) addressed(splices []splice, i int, op Operation, in Model) []spli
 // named, else the element's own. A document without writable source refuses.
 func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, error) {
 	owner, declares := target.sym, "it"
-	if target.view != nil {
+	switch {
+	case target.view != nil:
 		owner, declares = target.view, op.View
+	case target.owner != nil:
+		owner, declares = target.owner, notationName(target.owner)
 	}
 	docName := owner.DocName
 	if target.site != nil {
@@ -357,13 +374,10 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 		return target, nil
 	}
 	if op.View == "" {
-		if target.owner != nil && op.Annotation == semantics.RouteFQN {
-			return layoutTarget{}, target.unknown // no view draws that owner an edge of its own
-		}
 		if target.owner != nil {
-			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
-				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
-					op.Target, notationName(target.owner), layoutTypeName(op.Annotation))}
+			// Stated in the body of the owner inheriting the member, by the member's own name.
+			target.about = source.QualifiedNameOf([]string{target.sym.Name})
+			return target, nil
 		}
 		if !inlineAnnotationAdmitted(target.sym) {
 			return layoutTarget{}, &Error{Failure: FailureNotNamed, OperationIndex: i,
@@ -542,11 +556,11 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 		Message: fmt.Sprintf("the rendering of %s does not draw %s as %s", op.View, m.label(op), role)}
 }
 
-// steeredPerOwner reports whether target's view draws an edge for its member as its owner's,
-// which alone a Route may name through an owner inheriting the member.
+// steeredPerOwner reports whether target's view, or in no view some rendering, draws an edge for
+// its member as its owner's, which alone a Route may name through an owner inheriting the member.
 func (m Model) steeredPerOwner(renderer *view.Renderer, target layoutTarget) bool {
 	if target.view == nil {
-		return false
+		return view.EdgePerOwner(target.sym)
 	}
 	drawn, err := renderer.DrawnIn(target.view)
 	return err == nil && drawn.EdgePerOwner(target.sym) && drawn.MemberEdge(target.owner, target.sym)
@@ -709,11 +723,15 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 }
 
 // insertAnnotation is the insertion of a new annotation of type typeFQN: inline
-// in the body of the element, or stated about it in the body of the view.
+// in the body of the element, or stated about it in the body of the view or, for
+// a member reached through an owner inheriting it in no view, of that owner.
 func (m Model) insertAnnotation(typeFQN string, bindings []MetadataValue, target layoutTarget) splice {
 	owner := target.sym
 	text := "@" + typeFQN
-	if target.view != nil {
+	switch {
+	case target.view == nil && target.owner != nil:
+		owner, text = target.owner, "metadata "+typeFQN+" about "+target.about
+	case target.view != nil:
 		owner = target.view
 		about := target.about
 		if about == "" {
@@ -730,6 +748,9 @@ func writeBindings(bindings []MetadataValue) string {
 	parts := make([]string, len(bindings))
 	for j, b := range bindings {
 		parts[j] = b.Feature + " = " + b.Value + ";"
+	}
+	if len(parts) == 0 {
+		return "{ }"
 	}
 	return "{ " + strings.Join(parts, " ") + " }"
 }

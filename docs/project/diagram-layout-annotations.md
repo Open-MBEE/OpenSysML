@@ -349,6 +349,25 @@ state or an action diagram draws an inherited transition or succession once, so 
 names those by their declaration only. A drag, a steered edge and a draw.io import each
 write the site naming the member as the owner whose node or edge was moved.
 
+A site only the declaring owner states is every inheriting owner's fallback, so the copies
+it places share one point — four cases under one `about Base::driver` draw their four
+`driver` nodes stacked, as they always have — and a drag there takes the node drawn last
+and writes that case's own site. Clearing an inherited member's `Layout` or `Route` removes
+its owner's own site, which uncovers its general's, and never a general's, which the other
+owners share: where a general supplies the waypoints, clearing the owner's edge writes it a
+`Route` of its own stating none (`about Trip::driver { }`). A `Route` with no waypoint
+means automatic routing for this case and its specializations: `Leaf :> Trip` follows it
+only as it would any `Route` of `Trip`, a `Route` of its own steers it again, and `Base`
+and a sibling keep theirs.
+
+An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
+same rule with no view body to write in. Made through the declaring owner it is the inline
+annotation on the declaration (`actor driver { @Layout { … } }`), every inheriting owner's
+fallback; made through an owner inheriting the member it is stated in that owner's own
+body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
+about driver { … } }`), and holds for that owner and those specializing it in every view
+that states nothing nearer. An edit through one owner never rewrites another's statement.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:

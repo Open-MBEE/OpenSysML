@@ -1052,12 +1052,21 @@ func TestSetLayoutAboutAnInheritedStart(t *testing.T) {
 	if got != motorModel {
 		t.Fatalf("clearing the start's Layout did not restore the model:\n%s", got)
 	}
+	// In no view the Layout is stated in the body of Motor, which inherits the start.
+	got = applyLayout(t, motorModel, SetLayout("Plant::Motor::start", "", at(1, 2)))
+	requireReplaced(t, motorModel, "        transition t first off then on;\n",
+		"        transition t first off then on;\n        metadata DiagramLayout::Layout about start { x = 1; y = 2; }\n", got)
+	inOwner := got
+	got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", at(3, 4)))
+	requireReplaced(t, inOwner, "{ x = 1; y = 2; }", "{ x = 3; y = 4; }", got)
+	if got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", nil)); got != motorModel {
+		t.Fatalf("clearing the start's Layout in no view did not restore the model:\n%s", got)
+	}
 	for _, tc := range []struct {
 		op      Operation
 		failure Failure
 		message string
 	}{
-		{SetLayout("Plant::Motor::start", "", at(1, 2)), FailureReferencedElsewhere, "a member Plant::Motor inherits"},
 		{SetLayout("Plant::Motor::finish", "PlantViews::motorView", at(1, 2)), FailureUnknownTarget, "no element named"},
 		{SetRoute("Plant::Motor::start", "PlantViews::motorView", &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}), FailureUnknownTarget, "no element named"},
 	} {

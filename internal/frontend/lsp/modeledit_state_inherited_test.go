@@ -70,6 +70,53 @@ func TestApplyModelEditSetLayoutOfAnInheritedStatePerMachine(t *testing.T) {
 	}
 }
 
+// In no view a drag of an inherited state or step is stated in the inheriting behavior's own
+// body, so the declaring behavior's node stays, and the declaring behavior's drag stays inline.
+func TestApplyModelEditInNoViewOfAnInheritedStatePerMachine(t *testing.T) {
+	kinds := map[string]string{
+		"state":  "state def Base {\n\t\tstate idle;\n\t\tstate busy;\n\t\ttransition idle then busy;\n\t}\n\tstate def Sub :> Base;\n",
+		"action": "action def Base {\n\t\taction idle;\n\t\taction busy;\n\t\tfirst idle then busy;\n\t}\n\taction def Sub :> Base;\n",
+	}
+	tests := []struct {
+		drag, written string
+		want          map[string]bool
+	}{
+		{"Base", " idle {\n\t\t\t@DiagramLayout::Layout { x = 50; y = 5; }", map[string]bool{"Base": true, "Sub": true}},
+		{"Sub", " def Sub :> Base {\n\t\tmetadata DiagramLayout::Layout about idle { x = 50; y = 5; }", map[string]bool{"Base": false, "Sub": true}},
+	}
+	for kind, body := range kinds {
+		for _, tt := range tests {
+			t.Run(kind+" through "+tt.drag, func(t *testing.T) {
+				src := "package Machines {\n\t" + body + "}\n"
+				s, docURI := renderServer(t, "machines.sysml", src)
+				pseudo := func(machine string) string { return "#" + kind + ":Machines::" + machine }
+				drawn := render(t, s, docURI, pseudo(tt.drag))
+				var node RenderNode
+				for _, n := range drawn.Nodes {
+					if n.Name == "idle" {
+						node = n
+					}
+				}
+				out := applyModelEdit(t, s, docURI, drawn.Version, dragTo(node, "", 50))
+				applied, _ := redraw(t, s, docURI, src, out, 2, pseudo(tt.drag))
+				if !strings.Contains(applied, kind+tt.written) {
+					t.Errorf("want %q in:\n%s", kind+tt.written, applied)
+				}
+				if diags := publishedDiagnostics(t, "machines.sysml", applied); len(diags) != 0 {
+					t.Errorf("diagnostics after the edit = %v, want none", diags)
+				}
+				for machine, moved := range tt.want {
+					for _, n := range render(t, s, docURI, pseudo(machine)).Nodes {
+						if n.Name == "idle" && (n.X != nil && *n.X == 50) != moved {
+							t.Errorf("idle of %s follows the drag = %v, want %v", machine, !moved, moved)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
 // machineStates are the nodes named state of a state rendering, by the machine holding each.
 func machineStates(r *RenderResult, state string) map[string]RenderNode {
 	machines, states := map[string]string{}, map[string]RenderNode{}

@@ -251,14 +251,14 @@ func (r *Renderer) draws(kind Kind, sym *symbols.Symbol) (node, edge bool) {
 		if caseFamily(sym) {
 			return !isReferencedIncludedCase(sym), isIncludedCase(sym) || hasCaseOwner(sym)
 		}
-		role := semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
+		role := caseRole(sym)
 		return role, role
 	case KindMixed:
-		caseRole := semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
+		role := caseRole(sym)
 		return featureLike(sym) || stateLike(sym) || actionLike(sym) ||
-				(caseFamily(sym) && !isReferencedIncludedCase(sym)) || caseRole || r.contentKind(sym),
+				(caseFamily(sym) && !isReferencedIncludedCase(sym)) || role || r.contentKind(sym),
 			r.drawsConnector(sym) || isTransition(sym) || sym.Kind == symbols.SymbolSuccessionUsage || isFlowUsage(sym) ||
-				isIncludedCase(sym) || (caseFamily(sym) && hasCaseOwner(sym)) || caseRole || r.mixedReferenceEdge(sym)
+				isIncludedCase(sym) || (caseFamily(sym) && hasCaseOwner(sym)) || role || r.mixedReferenceEdge(sym)
 	}
 	return false, false
 }
@@ -333,6 +333,18 @@ func (r *Renderer) DrawsAnywhere(sym *symbols.Symbol) (node, edge bool) {
 		node, edge = node || n, edge || e
 	}
 	return node, edge
+}
+
+// EdgePerOwner reports whether a rendering draws sym's edge once for each owner having it,
+// as a case rendering draws a case's role: what a Route in no view steers owner by owner.
+func EdgePerOwner(sym *symbols.Symbol) bool {
+	return caseRole(sym) && caseFamily(sym.Owner())
+}
+
+// caseRole reports whether sym is a role a case rendering draws beside its case: an
+// actor, the subject or the objective.
+func caseRole(sym *symbols.Symbol) bool {
+	return semantics.IsActorUsage(sym) || semantics.IsSubjectUsage(sym) || semantics.IsObjectiveUsage(sym)
 }
 
 // stateLike reports whether a state rendering draws sym as a node: a state

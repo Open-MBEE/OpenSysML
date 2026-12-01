@@ -39,7 +39,8 @@ export interface Rendering {
 /**
  * placementOperations turns where a gesture left nodes and edges into the layout
  * and route operations of one edit: a Layout in the view's body for a rendering
- * of a declared view, inline on the element for a pseudo-view. An element no
+ * of a declared view, inline on the element for a pseudo-view — for an inherited
+ * member drawn for the owner inheriting it, in that owner's body. An element no
  * qualified name reaches is targeted by its declaration, in the document its
  * origin names, and placed inline, since a view body cannot name it. The server
  * writes each annotation into the document that declares what holds it, this
@@ -55,7 +56,7 @@ export function placementOperations(
   const operations: ModelEditOperation[] = [];
   for (const placement of nodes) {
     const node = rendering.nodes.find((candidate) => candidate.id === placement.id);
-    if (node?.fqn && node.placedAs && view) {
+    if (node?.fqn && node.placedAs) {
       operations.push({ kind: "setLayout", target: node.placedAs.target, ...declaredIn(node.placedAs), view, layout: placement.layout });
     } else if (node?.fqn) {
       operations.push({ kind: "setLayout", target: node.fqn, ...declaredIn(node), view, ...laneHolder(rendering, node), layout: placement.layout });
@@ -67,7 +68,7 @@ export function placementOperations(
   }
   for (const placement of edges) {
     const edge = rendering.edges?.[placement.index];
-    if (edge?.fqn && edge.placedAs && view) {
+    if (edge?.fqn && edge.placedAs) {
       operations.push({ kind: "setRoute", target: edge.placedAs.target, ...declaredIn(edge.placedAs), view, route: placement.route });
     } else if (edge?.fqn) {
       operations.push({ kind: "setRoute", target: edge.fqn, ...declaredIn(edge), view, route: placement.route });

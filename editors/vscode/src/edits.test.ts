@@ -344,9 +344,9 @@ test("placementOperations names an inherited role as the member of the case it i
     { kind: "setLayout", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: "Trips::trips", layout: { x: 1, y: 2 } },
     { kind: "setLayout", target: "Trips::Trip::'test driver'", declaredIn: tripOrigin.uri, digest: "trip", view: "Trips::trips", layout: { x: 3, y: 4 } },
   ]);
-  // No view body can name it as the case's: the pseudo-view's drag places the declaration inline.
+  // A pseudo-view's drag names it the same way: the server states the Layout in the case's own body.
   assert.deepEqual(placementOperations({ nodes: [inherited], pseudoView: "#case", version: 1 }, [drags[1]], []), [
-    { kind: "setLayout", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: undefined, rendering: "#case", layout: { x: 3, y: 4 } },
+    { kind: "setLayout", target: "Trips::Trip::'test driver'", declaredIn: tripOrigin.uri, digest: "trip", view: undefined, layout: { x: 3, y: 4 } },
   ]);
 });
 
@@ -574,8 +574,8 @@ test("placementOperations names the edge of an inherited role as the member of t
     { kind: "setRoute", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: "Trips::trips", route },
     { kind: "setRoute", target: "Trips::Trip::driver", declaredIn: tripOrigin.uri, digest: "trip", view: "Trips::trips", route },
   ]);
-  // No view body can name it as the case's: the pseudo-view's steer routes the declaration inline.
+  // A pseudo-view's steer names it the same way: the server states the Route in the case's own body.
   assert.deepEqual(placementOperations({ nodes: [], edges: [inherited], pseudoView: "#case", version: 1 }, [], [steers[0]]), [
-    { kind: "setRoute", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: undefined, route },
+    { kind: "setRoute", target: "Trips::Trip::driver", declaredIn: tripOrigin.uri, digest: "trip", view: undefined, route },
   ]);
 });

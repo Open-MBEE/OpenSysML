@@ -104,3 +104,82 @@ func TestApplyModelEditSetRouteOfACasesRolePerCase(t *testing.T) {
 		})
 	}
 }
+
+// Removing the last waypoint of a role's edge a case inherits leaves the other cases' edges
+// as they are: its own Route goes, uncovering its general's, and where a general supplies the
+// waypoints the case gets a Route of its own stating none.
+func TestApplyModelEditClearRouteOfACasesInheritedRole(t *testing.T) {
+	statement := func(owner, body string) string {
+		return "\t\tmetadata DiagramLayout::Route about " + owner + "::driver " + body + "\n"
+	}
+	const points = "{ points = (1, 5, 1, 9); }"
+	tests := []struct {
+		name   string
+		stated []string
+		clear  string
+		left   string
+		routed map[string]bool
+	}{
+		{"the declaring case supplies it", []string{"Base"}, "Trip",
+			statement("Base", points) + statement("Trips::Trip", "{ }"),
+			map[string]bool{"Base": true, "Commute": true, "Trip": false, "Leaf": false}},
+		{"its general supplies it", []string{"Base", "Trip"}, "Leaf",
+			statement("Base", points) + statement("Trip", points) + statement("Trips::Leaf", "{ }"),
+			map[string]bool{"Base": true, "Commute": true, "Trip": true, "Leaf": false}},
+		{"its own over the declaring case's", []string{"Base", "Trip"}, "Trip",
+			statement("Base", points),
+			map[string]bool{"Base": true, "Commute": true, "Trip": true, "Leaf": true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stated strings.Builder
+			for _, owner := range tt.stated {
+				stated.WriteString(statement(owner, points))
+			}
+			src := strings.Replace(caseRoleModel(), "\t}\n}\n", stated.String()+"\t}\n}\n", 1)
+			s, docURI := renderServer(t, "trips.sysml", src)
+			drawn := render(t, s, docURI, "Trips::trips")
+			op := steerTo(caseRoleEdges(drawn, "driver")[tt.clear], drawn.View, 50)
+			op.Route = nil
+			out := applyModelEdit(t, s, docURI, drawn.Version, op)
+			want := strings.Replace(caseRoleModel(), "\t}\n}\n", tt.left+"\t}\n}\n", 1)
+			applied, _ := redraw(t, s, docURI, src, out, 2, "Trips::trips")
+			if applied != want {
+				t.Errorf("after clearing %s::driver:\n%s\nwant:\n%s", tt.clear, applied, want)
+			}
+			if diags := publishedDiagnostics(t, "trips.sysml", applied); len(diags) != 0 {
+				t.Errorf("diagnostics after the clear = %v, want none", diags)
+			}
+			redrawn := render(t, s, docURI, "Trips::trips")
+			for owner, routed := range tt.routed {
+				if got := len(caseRoleEdges(redrawn, "driver")[owner].Route) > 0; got != routed {
+					t.Errorf("%s's edge routed = %v, want %v", owner, got, routed)
+				}
+			}
+		})
+	}
+}
+
+// A Route stated in no view steers the declaring case's edge beside one naming the role as
+// an inheriting case's, which keeps its own.
+func TestApplyModelEditSetRouteInNoViewBesideAnInheritingCasesRoute(t *testing.T) {
+	const inherited = "\tmetadata DiagramLayout::Route about Trip::driver { points = (10, 5, 10, 9); }\n"
+	src := strings.Replace(caseRoleModel(), "\tview trips", inherited+"\tview trips", 1)
+	s, docURI := renderServer(t, "trips.sysml", src)
+	drawn := render(t, s, docURI, "#case")
+	edges := caseRoleEdges(drawn, "driver")
+	if len(edges["Trip"].Route) == 0 || len(edges["Base"].Route) != 0 {
+		t.Fatalf("routes drawn = %+v, want Trip's alone steered", edges)
+	}
+	out := applyModelEdit(t, s, docURI, drawn.Version, steerTo(edges["Base"], "", 50))
+	applied, _ := redraw(t, s, docURI, src, out, 2, "Trips::trips")
+	if !strings.Contains(applied, inherited) || !strings.Contains(applied, "@DiagramLayout::Route { points = (50, 5, 50, 9); }") {
+		t.Errorf("want Trip's Route kept and one written on Base's driver, in:\n%s", applied)
+	}
+	redrawn := caseRoleEdges(render(t, s, docURI, "#case"), "driver")
+	for owner, x := range map[string]float64{"Base": 50, "Commute": 50, "Trip": 10, "Leaf": 10} {
+		if e := redrawn[owner]; len(e.Route) == 0 || e.Route[0].X != x {
+			t.Errorf("route of %s's driver = %v, want through x = %v", owner, e.Route, x)
+		}
+	}
+}
