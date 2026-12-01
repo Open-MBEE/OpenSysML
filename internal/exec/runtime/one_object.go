@@ -50,7 +50,7 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 	}
 	union := func(a, b string) { same[find(a)] = find(b) }
 	// Bindings alone leave two made objects a conflict; a feature held to one value is what makes them one.
-	var held []string
+	var held, makers []string
 	for _, of := range feats {
 		// A value naming one is the whole value only of a feature held to one, or naming a feature held to one:
 		// a collection holds more beside a `default`, and as many as the collection it names.
@@ -69,6 +69,9 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 			if fewestOf(sub.Multiplicity) > 0 || sub.statesValue() {
 				union(of.Name, sub.Name)
 				held = append(held, sub.Name)
+				if one && !sub.statesValue() {
+					makers = append(makers, sub.Name)
+				}
 			}
 		}
 	}
@@ -83,8 +86,8 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 	if !slices.ContainsFunc(held, func(sub string) bool { return find(sub) == class }) {
 		return ""
 	}
-	// A subsetter of the class read before name has made the one object already.
-	for _, sub := range held {
+	// A subsetter making the object of a feature held to one, read before name, has made the one object already.
+	for _, sub := range makers {
 		made := inst.FeatureValues[sub]
 		if find(sub) == class && made != nil && made.Materialized && !ctx.disjointTypes(made.Feature.Type, fv.Feature.Type) {
 			return sub
