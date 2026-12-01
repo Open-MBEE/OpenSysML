@@ -110,7 +110,7 @@ func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
 			t.Errorf("run_runs with runs %s:\n%s\nwant what runs 2 answers:\n%s", runs, got, want)
 		}
 	}
-	for _, runs := range []string{"2.5", "2e9223372036854775807", "9223372036854775808.0"} {
+	for _, runs := range []string{"2.5", "2e9223372036854775807"} {
 		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, runs)); !failed {
 			t.Errorf("run_runs with runs %s is accepted:\n%s", runs, got)
 		}
@@ -118,16 +118,43 @@ func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
 
 	// A seed is a uint64, and one past 2^53 is the integer written, not a float64 near it.
 	const seeded = `{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin","runs":2,"seed":%s}`
-	for _, seed := range []string{"9007199254740993", "9223372036854775807", "18446744073709551615"} {
-		want, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, seed))
+	for plain, spellings := range map[string][]string{
+		"9007199254740993":     {"9007199254740993.0", "9007199254740993e0", "9.007199254740993e15"},
+		"9223372036854775807":  {"9223372036854775807.0", "9223372036854775807e0", "9.223372036854775807e18"},
+		"9223372036854775808":  {"9223372036854775808.0", "9.223372036854775808e18"},
+		"18446744073709551615": {"18446744073709551615.0", "1.8446744073709551615e19"},
+	} {
+		want, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, plain))
 		if failed {
-			t.Fatalf("run_runs with seed %s: %s", seed, want)
+			t.Fatalf("run_runs with seed %s: %s", plain, want)
 		}
-		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, seed+".0")); failed || got != want {
-			t.Errorf("run_runs with seed %s.0:\n%s\nwant what seed %s answers:\n%s", seed, got, seed, want)
+		for _, seed := range spellings {
+			if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, seed)); failed || got != want {
+				t.Errorf("run_runs with seed %s:\n%s\nwant what seed %s answers:\n%s", seed, got, plain, want)
+			}
 		}
 	}
-	if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(seeded, "18446744073709551616.0")); !failed {
-		t.Errorf("run_runs with a seed past a uint64 is accepted:\n%s", got)
+
+	// A whole number past the field's own type is refused as out of range, in any spelling.
+	for _, c := range []string{`"runs":9223372036854775808.0`, `"runs":1e30`, `"runs":2,"seed":18446744073709551616.0`, `"runs":2,"seed":2e19`} {
+		got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(`{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin","draws":"min",%s}`, c))
+		if !failed || !strings.Contains(got, "overflows") {
+			t.Errorf("run_runs with %s is not refused as out of range:\n%s", c, got)
+		}
+	}
+}
+
+// A real keeps the spelling it came in: -0.0 is still a negative zero when the calculation reads it.
+func TestIntegerInputsLeaveRealsAsWritten(t *testing.T) {
+	root := t.TempDir()
+	writeModel(t, root, "calc.sysml", "package Demo {\n    calc def Same {\n        in x : ScalarValues::Real;\n        return : ScalarValues::Real = x;\n    }\n}\n")
+	cs := connect(t, Config{Root: root, Groups: []Group{GroupRuntime}})
+
+	const args = `{"paths":["calc.sysml"],"symbolId":"Demo::Same","arguments":[{"realValue":%s}]}`
+	for _, c := range []struct{ real, want string }{{"-0.0", "-0"}, {"0.0", "0"}, {"5.0", "5"}} {
+		got, failed := callRaw(t, cs, "evaluate_calc", fmt.Sprintf(args, c.real))
+		if failed || !strings.Contains(got, "("+c.want+")") {
+			t.Errorf("evaluate_calc with realValue %s:\n%s\nwant (%s)", c.real, got, c.want)
+		}
 	}
 }
