@@ -1182,9 +1182,10 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	p.advance() // consume ':='
 
 	// A '{' after the value opens the assignment's body, so a name before it is not invoked with it.
-	restore := p.setNodeBodyAhead(true)
+	within := p.assignmentValue
+	p.assignmentValue = true
 	value := p.ParseExpression()
-	restore()
+	p.assignmentValue = within
 
 	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
 	var members []ast.Node

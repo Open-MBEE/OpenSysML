@@ -29,10 +29,10 @@ type Parser struct {
 	// connector, binding or flow parse: an OpenSysML extension selecting one
 	// element of a collection-valued feature (see parseEndIndex).
 	indexedEnds bool
-	// nodeBodyAhead is set while an action node's value parses at its top level, where a '{' after a
-	// name may open the node's body (`assign y := x { in item s; }`) rather than a body the name is invoked with.
-	nodeBodyAhead bool
-	triv          []ast.Trivia // trivia pending attachment to the next node
+	// assignmentValue is set while an assignment's value parses: a '{' after a name there opens the
+	// assignment's body (`assign y := x { in item s; }`), so no name in the value is invoked with a body.
+	assignmentValue bool
+	triv            []ast.Trivia // trivia pending attachment to the next node
 	// trivLog logs every trivia appended to triv while a checkpoint is open,
 	// so restore can replay what the abandoned attempt consumed.
 	trivLog []ast.Trivia
@@ -160,14 +160,6 @@ func (p *Parser) pushBodyContext(c bodyContext) func() {
 	depth := len(p.bodyCtx)
 	p.bodyCtx = append(p.bodyCtx, c)
 	return func() { p.bodyCtx = p.bodyCtx[:depth] }
-}
-
-// setNodeBodyAhead sets nodeBodyAhead and returns the call restoring it; a bracketed
-// operand or a body clears it, since a '{' in there is not the node's.
-func (p *Parser) setNodeBodyAhead(v bool) func() {
-	was := p.nodeBodyAhead
-	p.nodeBodyAhead = v
-	return func() { p.nodeBodyAhead = was }
 }
 
 // bodyContext returns the notation of the innermost body being parsed; the
@@ -587,19 +579,17 @@ func (p *Parser) takeTrivia() []ast.Trivia {
 
 // takePendingComment returns and clears the most recent regular-comment span.
 func (p *Parser) takePendingComment() (source.Span, bool) {
-	sp, before := p.pendingComment, false
+	if !p.hasPendingComment {
+		return source.Span{}, false
+	}
+	sp := p.pendingComment
 	// The body is the first comment after the notation's last token: a second
 	// one before the next token (`doc /* d */ /* c */`) is a Comment of its own.
 	next := p.peek().Span.Offset
 	for i := len(p.comments) - 1; i >= 0 && p.comments[i].next.Span.Offset >= next; i-- {
 		if p.comments[i].next.Span.Offset == next {
-			sp, before = p.comments[i].span, true
+			sp = p.comments[i].span
 		}
-	}
-	// A lookahead lexes the comments of several annotations at once, so the one
-	// before the next token is a body though an earlier body was already taken.
-	if !p.hasPendingComment && (!before || slices.Contains(p.commentBodies, sp.Offset)) {
-		return source.Span{}, false
 	}
 	p.hasPendingComment = false
 	p.commentBodies = append(p.commentBodies, sp.Offset)

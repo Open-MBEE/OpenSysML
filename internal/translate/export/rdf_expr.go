@@ -1312,6 +1312,7 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if transition := d.triggerTransition(el); transition != nil {
 		written = transition
 	}
+	defer d.writingAssignedValue(el, triple.Predicate.Value)()
 	text, err := d.expressionOperand(triple.Object, written, positionBinding(strings.TrimPrefix(triple.Predicate.Value, rdf.SysML)))
 	if err != nil {
 		return err
@@ -2084,7 +2085,9 @@ func (d *decoder) localElement(node rdf.Term, in *element) (*element, error) {
 			if !d.isExpressionNode(object) {
 				continue
 			}
+			restore := d.writingAssignedValue(el, predicate)
 			text, err := d.expressionOperand(object, in, positionBinding(strings.TrimPrefix(predicate, rdf.SysML)))
+			restore()
 			if err != nil {
 				return nil, err
 			}
@@ -2171,6 +2174,15 @@ func indexText(index operand) string {
 	return index.text
 }
 
+// writingAssignedValue marks the expression under predicate as an assignment's value while it
+// is written, and returns the call ending that.
+func (d *decoder) writingAssignedValue(el *element, predicate string) func() {
+	was := d.assignedValue
+	d.assignedValue = was || predicate == rdf.OpenSysML+xAssignedValue ||
+		predicate == rdf.SysML+pValue && d.metaclass(rdf.IRI(el.iri)) == mAssignment
+	return func() { d.assignedValue = was }
+}
+
 func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 	terms, normative, err := d.expressionOperandTerms(node)
 	if err != nil {
@@ -2201,9 +2213,10 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" {
+	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" && (hasReceiver || !d.assignedValue) {
 		// `xs->forAll {…}`, `xs->reduce '+'`, `F {…}`: the one operand written
-		// without parentheses is private, unlike an argument list's.
+		// without parentheses is private, unlike an argument list's. An assignment's value
+		// writes `F({…})`: braces after a name there are the assignment's own body.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {

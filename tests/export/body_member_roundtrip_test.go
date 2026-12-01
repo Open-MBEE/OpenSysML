@@ -1,6 +1,7 @@
 package export_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -68,20 +69,19 @@ func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
 	sourceTextFreeRoundTrip(t, src)
 }
 
-// An assignment's value invoked with a body, and an assignment's own body, are told apart again in
-// the notation written from the graph alone: it converts, and to the same graph.
+// An assignment's value invoked with a body in its argument list, and an assignment's own body, are
+// told apart again in the notation written from the graph alone: it converts, and to the same graph.
 func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
-	const call = "F { in i : ScalarValues::Integer; i }"
+	const call = "F({ in i : ScalarValues::Integer; i })"
 	for _, statement := range []string{
 		"assign x := (" + call + ");",
 		"assign x := " + call + ";",
 		"assign x := if c ? " + call + " else 0;",
 		"assign x := if c ? (" + call + ") else 0;",
 		"assign x := if c ? 0 else " + call + ";",
-		"assign x := F { in i : ScalarValues::Integer; };",
-		"assign x := (F { in i : ScalarValues::Integer; });",
-		"assign x := if x > 0 ? F { in i : ScalarValues::Integer; } else 0;",
-		"assign x := if x > 0 ? (F { in i : ScalarValues::Integer; }) else 0;",
+		"assign x := F({ in i : ScalarValues::Integer; });",
+		"assign x := if x > 0 ? F({ in i : ScalarValues::Integer; }) else 0;",
+		"assign x := if c ? { in i : ScalarValues::Integer; i } else 0;",
 		"assign x := if c ? " + call + " else " + call + " {\n            in p;\n            doc /* note */\n        }",
 		"assign x := " + call + " { in p; doc /* note */ }",
 		"assign x := x { in p; doc /* note */ }",
@@ -115,5 +115,73 @@ func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
 				t.Errorf("the graph of the notation written back differs:\n%s\nwant\n%s\nfrom\n%s", got, stripped, back)
 			}
 		})
+	}
+}
+
+// A graph may state a name invoked with a bare body as an assignment's value (`F { … }`, which an
+// earlier reader took). The assignment is written `F({ … })`, the form that reads back, and an
+// attribute's value keeps the bare one.
+func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
+	bareArgument := regexp.MustCompile(`(?m)^(expr:\S*_pvalue\S*_pin0_om\n    a sysml:ParameterMembership ;\n)`)
+	for _, value := range []string{
+		"F({ in i : ScalarValues::Integer; i })",
+		"F({ in i : ScalarValues::Integer; })",
+		"1 + F({ in i : ScalarValues::Integer; i })",
+		"if c ? F({ in i : ScalarValues::Integer; i }) else 0",
+		"F({ in i : ScalarValues::Integer; F({ in j : ScalarValues::Integer; j }) })",
+		"F({ in i : ScalarValues::Integer; }) + 1",
+		"F({ in i : ScalarValues::Integer; }) * 2",
+		"F({ in i : ScalarValues::Integer; }) ?? 0",
+		"(F({ in i : ScalarValues::Integer; })) + 1",
+		"if c ? (F({ in i : ScalarValues::Integer; })) else 0",
+		"if c ? 0 else F({ in i : ScalarValues::Integer; })",
+	} {
+		for _, head := range []string{"assign", "action n assign"} {
+			t.Run(head+" "+value, func(t *testing.T) {
+				src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+					"    action def A {\n        attribute x : ScalarValues::Integer;\n        attribute c : ScalarValues::Boolean;\n" +
+					"        attribute y : ScalarValues::Integer = F { in i : ScalarValues::Integer; i };\n" +
+					"        " + head + " x := " + value + ";\n    }\n}\n"
+				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("to turtle: %v", err)
+				}
+				stripped := withoutLayout(t, turtle)
+				if !bareArgument.Match(stripped) {
+					t.Fatalf("the graph states no argument of the value's invocation:\n%s", stripped)
+				}
+				// The one operand written without parentheses is private, unlike an argument list's.
+				bare := bareArgument.ReplaceAll(stripped, []byte("$1    sysml:visibility \"private\" ;\n"))
+				elements, err := convert.Convert("m.ttl", bare, convert.FormatTurtle, convert.FormatAPIJSON)
+				if err != nil {
+					t.Fatalf("to the API element form: %v", err)
+				}
+				for _, route := range []struct {
+					name   string
+					data   []byte
+					format convert.Format
+				}{{"m.ttl", bare, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
+					back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
+					if err != nil {
+						t.Fatalf("%s back to notation: %v", route.name, err)
+					}
+					// Parentheses around the invocation alone state nothing, and are not written.
+					written := strings.NewReplacer("(F(", "F(", "}))", "})").Replace(value)
+					if !strings.Contains(string(back), "x := "+written) {
+						t.Errorf("%s: got\n%s\nwant the assignment's value written %s", route.name, back, written)
+					}
+					if !strings.Contains(string(back), "y : ScalarValues::Integer = F { in i") {
+						t.Errorf("%s: got\n%s\nwant the attribute's value written with its bare body", route.name, back)
+					}
+					again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+					if err != nil {
+						t.Fatalf("%s: the notation written back does not convert: %v\n%s", route.name, err, back)
+					}
+					if lost, gained := tripleSetDiff(t, stripped, withoutLayout(t, again)); len(lost)+len(gained) > 0 {
+						t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
+					}
+				}
+			})
+		}
 	}
 }

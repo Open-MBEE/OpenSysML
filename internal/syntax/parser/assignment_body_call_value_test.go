@@ -9,7 +9,9 @@ import (
 // Braces after an assignment's value are the assignment's own body, so the statement ends at
 // their '}': an operator after them is refused, as the pilot implementation refuses it.
 func TestAssignmentValueEndsAtItsBody(t *testing.T) {
-	for _, rest := range []string{" + 1", " * 2", " == 1", " ?? 0", ".i", "->g()"} {
+	// A ';' or `else` after the body is as stray as an operator: the pilot answers
+	// `no viable alternative at input ';'` to `assign x := F { in a = 1; };`.
+	for _, rest := range []string{" + 1", " * 2", " == 1", " ?? 0", ".i", "->g()", "", " else 0"} {
 		t.Run(rest, func(t *testing.T) {
 			p := newParser(`package K {
     calc def F { in a : ScalarValues::Integer; return : ScalarValues::Integer = a; }
@@ -73,5 +75,59 @@ func TestAssignmentBodyAfterNamedValue(t *testing.T) {
 				t.Fatal("no assignment was parsed")
 			}
 		})
+	}
+}
+
+// No name in an assignment's value is invoked with a bare body, in a conditional, in parentheses or
+// in an argument either; the pilot answers `missing 'else' at '{'` and `missing ')' at '{'`.
+func TestAssignmentValueNamesNoBodyCall(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		clean bool
+	}{
+		{"F { in a = 1; i };", false},
+		{"if x > 0 ? F { in a = 1; } else 0;", false},
+		{"if x > 0 ? F { in a = 1; a } else 0;", false},
+		{"if x > 0 ? 0 else F { in a = 1; };", false},
+		{"(F { in a = 1; });", false},
+		{"if x > 0 ? (F { in a = 1; a }) else 0;", false},
+		{"F(F { in a = 1; a });", false},
+		{"F({ in a = 1; F { in b = 1; b } });", false},
+		{"F({ in a = 1; a });", true},
+		{"F({ in a = 1; });", true},
+		{"if x > 0 ? F({ in a = 1; a }) else 0;", true},
+		{"if x > 0 ? { in a : ScalarValues::Integer; a } else 0;", true},
+		{"x->F { in a = 1; a };", true},
+		{"F(1);", true},
+		{"F(a = 1);", true},
+	} {
+		for _, head := range []string{"assign", "action n assign"} {
+			t.Run(head+" "+tc.value, func(t *testing.T) {
+				p := newParser("package K {\n calc def F { in a : ScalarValues::Integer; return : ScalarValues::Integer = a; }\n" +
+					" action def D {\n  attribute x : ScalarValues::Integer;\n  " + head + " x := " + tc.value + "\n }\n}")
+				p.ParseFile()
+				if clean := len(p.Diagnostics) == 0; clean != tc.clean {
+					t.Errorf("got diagnostics %v, want clean %v", p.Diagnostics, tc.clean)
+				}
+			})
+		}
+	}
+}
+
+// An attribute's value is not an assignment's: a name there is still invoked with a bare body,
+// after an assignment as before it.
+func TestFeatureValueKeepsBodyCall(t *testing.T) {
+	p := newParser(`package K {
+    calc def F { in a : ScalarValues::Integer; return : ScalarValues::Integer = a; }
+    action def D {
+        attribute x : ScalarValues::Integer;
+        assign x := x { in p; attribute k = F { in a = 1; a }; }
+        attribute y : ScalarValues::Integer = F { in a = 1; a };
+        attribute z : ScalarValues::Integer = if x > 0 ? F { in a = 1; } else 0;
+    }
+}`)
+	p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
 	}
 }
