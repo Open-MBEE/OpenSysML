@@ -48,3 +48,30 @@ func TestActionNamesValuesWrittenApartBesideALargeCollection(t *testing.T) {
 	got := check(t, binary, model, "-action", "Big::read")
 	wantReport(t, got, 2, "feature value h.w: multiplicity violation: w holds p, s holds o")
 }
+
+// An action reading a large required collection through a parameter does not list its members.
+func TestActionReadsALargeCollectionThroughAParameter(t *testing.T) {
+	binary := buildCLI(t)
+	const model = `package Lm {
+    private import ScalarValues::*; private import SequenceFunctions::*;
+    part def Node;
+    part def Box { part o : Node; part p : Node; part many : Node [1000000000]; part w : Node [0..1]; part s : Node [0..1] :> w; }
+    part h : Box;
+    action def Wr { in b : Box; out n : Integer [*]; out k : Node [*]; out r : Node [*];
+        first start;
+        then assign %s; then assign b.w := b.p; then assign b.s := b.o; then assign r := b.w;
+        then done;
+    }
+    action wr : Wr { in b = h; }
+}
+`
+	for _, read := range []string{"n := size(b.many)", "n := b.many->size()", "n := if isEmpty(b.many) ? 0 else 1"} {
+		got := check(t, binary, fmt.Sprintf(model, read), "-action", "Lm::wr")
+		wantReport(t, got, 2, "feature value h.w: multiplicity violation: w holds p, s holds o")
+	}
+	// Every member is a value of k, which the element budget refuses as it does read from h.
+	for _, read := range []string{"k := b.many", "k := h.many"} {
+		got := check(t, binary, fmt.Sprintf(model, read), "-action", "Lm::wr")
+		wantReport(t, got, 2, `reading all 1000000000 values of feature "many": collection element limit exceeded`)
+	}
+}
