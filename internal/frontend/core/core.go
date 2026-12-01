@@ -137,6 +137,10 @@ func (c *Core) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 }
 
 func (c *Core) parseSources(req *JParseSourcesRequest) ([]byte, error) {
+	if req.Keep != nil {
+		// Answering would keep a model the caller may have asked not to keep.
+		return nil, jsonrpc.Errorf(jsonrpc.CodeUnimplemented, "capability %q is unavailable", "parse_sources_keep")
+	}
 	if len(req.Documents) == 0 {
 		return nil, jsonrpc.Errorf(jsonrpc.CodeInvalidArgument, "documents must name at least one document")
 	}

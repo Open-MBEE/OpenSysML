@@ -137,7 +137,7 @@ func lowerImport(model *CachedModel, own map[string]bool, in *pb.DataImport) ([]
 // importAssignments applies one file's assignments and re-parses the model under its
 // hash; values that make the model invalid are refused with the diagnostics they raised.
 func (s *Service) importAssignments(ctx context.Context, current *CachedModel, ops []dataimport.Assignment, resp *pb.ImportDataResponse) (*CachedModel, string, error) {
-	inputs, err := s.importEdits(current, ops)
+	inputs, err := s.importEdits(ctx, current, ops)
 	if err != nil {
 		return nil, "", err
 	}
@@ -177,7 +177,7 @@ func importRefused(resp *pb.ImportDataResponse, err error) *pb.ImportDataRespons
 
 // importEdits applies one file's assignments, document by document, and
 // returns the model's sources with the edited documents' content replaced.
-func (s *Service) importEdits(cached *CachedModel, ops []dataimport.Assignment) ([]sourceInput, error) {
+func (s *Service) importEdits(ctx context.Context, cached *CachedModel, ops []dataimport.Assignment) ([]sourceInput, error) {
 	inputs := make([]sourceInput, 0, len(cached.Documents))
 	byName := make(map[string]int, len(cached.Documents))
 	for i, doc := range cached.Documents {
@@ -202,8 +202,11 @@ func (s *Service) importEdits(cached *CachedModel, ops []dataimport.Assignment) 
 		for j, i := range group {
 			list[j] = ops[i].Op
 		}
-		model := s.editModel(cached, doc)
+		model := s.editModel(ctx, cached, doc)
 		result, err := edit.Apply(model, list)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
+		}
 		if err != nil {
 			return nil, s.importFailure(model, ops, group, err)
 		}
