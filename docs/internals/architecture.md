@@ -285,12 +285,15 @@ source → lexer → parser → AST → symbol index → resolve → passes
 - **Snapshot:** `internal/workspace/libs/stdlib.snapshot` is that frozen index — syntax
   trees, scopes, symbols, wildcard-import expansion, facts — serialized at build time
   (`make stdlib-snapshot`, which is `go generate ./internal/workspace/libs` and a prerequisite of
-  every Makefile build and test target) and embedded by `snapshot_embedded.go`, a generated,
-  gitignored file written beside it whose `init` hands the bytes to `stdlibSnapshot`. A
-  process decodes it instead of parsing, when its recorded digest of the library files and its
-  format version match the files in hand and its CRC-32C over the stream holds; otherwise (an
-  edited file, a library-path override, a stale or damaged blob) it parses the files as before.
-  Both files are generated artifacts, gitignored rather than committed: a tree without them — a
+  every Makefile build and test target). The generator compresses it to `stdlib.snapshot.gz` and
+  writes two generated, gitignored embed files whose `init` hands the snapshot to
+  `stdlibSnapshot`: `snapshot_embedded_native.go` embeds the plain form so startup stays fast,
+  and `snapshot_embedded_wasm.go` embeds the compressed form so a WebAssembly module carries
+  1.2 MB instead of the 5.5 MB stream. A process decodes it instead of parsing, when the
+  recorded digest of the library files, the format version and the CRC-32C over the stream all
+  hold; otherwise (an edited file, a library-path override, a stale or damaged blob) it parses
+  the files as before. The four files are generated artifacts, gitignored rather than committed:
+  a tree without them — a
   `go install` from the module proxy — still compiles, and its binaries load the files, noted at
   debug level only; a snapshot that fails to decode is a build defect and is warned about.
   `TestEmbeddedSnapshotIsCurrent` fails when the snapshot a test build embeds lags the files.

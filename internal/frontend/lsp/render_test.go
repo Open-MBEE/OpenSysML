@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -170,10 +172,10 @@ func initializedServer(t *testing.T, experimental map[string]any) *Server {
 // handler chain, and returns the raw result the client would receive.
 func call(t *testing.T, s *Server, method string, params any) (json.RawMessage, error) {
 	t.Helper()
-	d := newDispatcher(t, s.renderHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+	d := newDispatcher(t, s.debugHandler(s.renderHandler(s.relatedHandler(s.importDiagramHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
 		t.Errorf("%s was not handled: it fell through to the next handler", req.Method())
 		return nil, jsonrpc2.ErrMethodNotFound
-	})))
+	}))))))
 	return d.call(context.Background(), method, params)
 }
 
