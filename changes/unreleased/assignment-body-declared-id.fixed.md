@@ -18,35 +18,39 @@
   (`assign y := x { in item s; }`) is the assignment's parameter rather than a syntax error, a control
   node is accepted as it is in any action's body, and a `send` in the body of an action written as
   an assignment is a node of its own that keeps the id it declares.
-  Braces after a name in an assignment's value are the assignment's own body, as the pilot
-  implementation 2026-09.1 reads them, so no name there is invoked with a bare body:
-  `assign y := f { in i; i };`, the same before `else`, in parentheses or before an operator
-  (`assign y := f { in i; } + 1;`) are syntax errors where they were invocations. Write the body in
-  an argument list (`assign y := f({ in i; i });`); a body after `->` and an attribute's value
-  (`attribute z = f { in i; i };`) are unchanged. Converting from RDF or the API element form writes
-  an assignment's value that way, so a graph stating the bare form still converts; read back, the
-  argument's membership is no longer `private`, as in the pilot's own export of `f({ … })`.
-  A bare call as the result of a body in such a value (`assign y := f({ g { in i; } });`) is refused
-  too, the pilot reading it as a member named `g`; write `g({ … })`. A member declared in that body
-  keeps its own value's rule (`assign y := f({ attribute a = g { in i; i }; });`).
+  Braces after a name are the body of the declaration the name is a value in, as the pilot
+  implementation 2026-09.1 reads them, so no name is invoked with a bare body:
+  `assign y := f { in i; i };` and `attribute z = f { in i; i };`, the same before `else`, in
+  parentheses or before an operator (`assign y := f { in i; } + 1;`), are syntax errors where they
+  were invocations. Write the body in an argument list (`f({ in i; i })`); a body after `->` is
+  unchanged. This holds in a body's result (`f({ g { in i; } })`, which the pilot reads as a member
+  named `g`) and for a member declared in a body (`f({ attribute a = g { in i; i }; })`) alike.
+  An attribute's value followed by its own body now parses where that body opens with a parameter
+  (`attribute z = y { in a = 1; }`), and a definition named there (`attribute z = g { in a = 1; }`)
+  is reported `Must be a valid feature`. Converting from RDF or the API element form writes
+  `f({ … })` for a call with no receiver, so a graph stating the bare form still converts; read
+  back, the argument's membership is no longer `private`, as in the pilot's own export.
   A member an expression's body declares (`f({ attribute a = 1; })`) is written back from RDF inside
   that body only: without stored text it was repeated as a member of the declaration holding the
   expression, or the conversion was refused.
-  The relationship elements of such a member are checked as a plain member's are. A body stated as a
-  name's bare argument that does not begin with `in` (`g {}`) is written `g({})` from RDF: the braces
-  were written after the name, where they are not read as its body, so the call was lost.
-  In notation, a `;` after a body parameter's own body (`{ in k = g {}; k }`) is refused, as the pilot
-  refuses it, with a message naming `g({ … })`: the braces are the parameter's body, not a call's,
-  and the text was read as one call fewer than it appears to state. This tightens what was accepted
-  before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
+  The relationship elements of such a member are checked as a plain member's are.
+  In a body written as an argument, a `;` after a body parameter's own body
+  (`{ in k = g {}; k }`, `{ in k = g { in a; }; k }`) is refused, as the pilot refuses it, with a
+  message naming `g({ … })`: the braces are the parameter's body, not a call's. This tightens what
+  was accepted before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
   `attribute z = f({ in k = g {}; k });` parsed and are now refused; drop the `;`, or write
-  `g({})` for a call. A parameter's empty body no longer needs the `;` (`{ in k {} k }`).
-  Braces after a name in a body parameter's value are the parameter's body whatever they hold, as
-  the pilot reads them: `{ in k = y { in a; } k }` was refused and parses, and `{ in k = g { in a; }; k }`,
-  read as a call before, is refused like the empty form; write `g({ in a; })`, which RDF now writes too.
+  `g({})` for a call. A parameter's body no longer needs the `;` (`{ in k {} k }`,
+  `{ in k = y { in a; } k }`), and what it declares is written back from RDF, which was refused.
   A definition named as a value in a body written as an argument (`f({ in k = g; k })`,
-  `f({ in k = g {} k })`, `f({ in k; g })`) is reported `Must be a valid feature`, as the pilot
-  reports it and as it already was outside an argument; a feature there is unaffected.
+  `f({ in k = g {} k })`, `f({ in k; g })`, `f({ attribute a = g; a })`) is reported
+  `Must be a valid feature`, as the pilot reports it and as it already was outside an argument;
+  a feature there is unaffected.
+  One `;` before the closing brace of a body written as an argument states nothing, as the pilot
+  reads it (`f({ attribute a = y { in a = 1; }; })`, `f({ ; })`), where it was a syntax error.
+  An attribute stating no type and bound with `=` or `:=` to a feature typed by something other
+  than a data type (`attribute a = c;` with `c` a calculation, a part or an action) is reported
+  `An attribute must be typed by attribute definitions.`, as the pilot reports it: the attribute
+  takes its bound value's types. A `default`, an invocation `c()` and an operator are unaffected.
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.

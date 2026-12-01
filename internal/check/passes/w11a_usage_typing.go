@@ -73,6 +73,7 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	c.checkReference(sym, u)
+	c.checkBoundValueTyping(sym, u)
 	if !w11aInheritedTypingKinds[u.Kind] {
 		return
 	}
@@ -88,6 +89,49 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 			continue
 		}
 		if usageTypeAllowed(c.model, c.resolver, decl, typ.sym) {
+			continue
+		}
+		c.diags = append(c.diags, diag.Diagnostic{
+			Severity: diag.SeverityError,
+			Span:     u.Span(),
+			Message:  msg,
+			Code:     code,
+			Source:   "type",
+		})
+		return
+	}
+}
+
+// checkBoundValueTyping reports an attribute with no type of its own bound to a feature that is
+// typed by something other than a data type (`attribute a = c;`, `c` a calculation): a feature
+// takes its bound value's types, as the pilot's implicit typing has it.
+func (c *w11aUsageChecker) checkBoundValueTyping(sym *symbols.Symbol, u *ast.Usage) {
+	if u.Kind != ast.UsageAttribute || u.ValueIsDefault {
+		return
+	}
+	ref, ok := u.Value.(*ast.FeatureReference)
+	if !ok || len(usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
+		return
+	}
+	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
+	msg, code, ok := pilotTypingMessage(decl)
+	if !ok || decl.isReferenceUsage() {
+		return
+	}
+	bound, ok := c.resolver.ResolveTarget(kit.ReferenceScope(sym), ref)
+	if !ok || bound == nil || !isUsageKind(bound.Kind) {
+		return
+	}
+	var types []*symbols.Symbol
+	for _, typ := range usageTypesOf(c.resolver, bound, true, make(map[*symbols.Symbol]bool)) {
+		types = append(types, typ.sym)
+	}
+	if len(types) == 0 {
+		// A feature stating no type has its kind's base (`action act;` is an Actions::Action).
+		types = usageKindBases(c.model, c.resolver, bound)
+	}
+	for _, typ := range types {
+		if typ.Kind == symbols.SymbolUnknown || !isDefKind(typ.Kind) || usageTypeAllowed(c.model, c.resolver, decl, typ) {
 			continue
 		}
 		c.diags = append(c.diags, diag.Diagnostic{

@@ -555,10 +555,28 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		site.invocationArgumentValue = false
 		for i := range e.Params {
 			c.walkExpr(site, body, e.Params[i].Value)
-			c.walkMembers(site, body, e.Params[i].Members)
+			c.walkBodyDeclarations(site, body, e.Params[i].Members)
 		}
-		c.walkMembers(site, body, e.Members)
+		c.walkBodyDeclarations(site, body, e.Members)
 		c.walkExpr(site, body, e.Result)
+	}
+}
+
+// walkBodyDeclarations is walkMembers for an expression body, whose declarations are no symbols
+// visited on their own: the value and the body of each are visited here.
+func (c *featureReferenceChecker) walkBodyDeclarations(site refSite, scope *symbols.Scope, members []ast.Node) {
+	for _, m := range members {
+		if mem, ok := m.(*ast.Membership); ok {
+			m = mem.Member
+		}
+		usage, ok := m.(*ast.Usage)
+		if !ok {
+			c.walkMember(site, scope, m)
+			continue
+		}
+		inner := childScopeOr(scope, usage)
+		c.walkExpr(site, inner, usage.Value)
+		c.walkBodyDeclarations(site, inner, usage.Members)
 	}
 }
 

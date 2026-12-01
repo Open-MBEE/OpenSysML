@@ -119,7 +119,7 @@ func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
 }
 
 // A graph stating a name invoked with a bare body as an assignment's value is written
-// `F({ … })`, the form that reads back; an attribute's value keeps the bare one.
+// `F({ … })`, the form that reads back, as an attribute's value is.
 func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 	bareArgument := regexp.MustCompile(`(?m)^(expr:\S*_pvalue\S*_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	for _, value := range []string{
@@ -141,7 +141,7 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 			t.Run(head+" "+value, func(t *testing.T) {
 				src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 					"    action def A {\n        attribute x : ScalarValues::Integer;\n        attribute c : ScalarValues::Boolean;\n" +
-					"        attribute y : ScalarValues::Integer = F { in i : ScalarValues::Integer; i };\n" +
+					"        attribute y : ScalarValues::Integer = F({ in i : ScalarValues::Integer; i });\n" +
 					"        " + head + " x := " + value + ";\n    }\n}\n"
 				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 				if err != nil {
@@ -171,8 +171,8 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 					if !strings.Contains(string(back), "x := "+written) {
 						t.Errorf("%s: got\n%s\nwant the assignment's value written %s", route.name, back, written)
 					}
-					if !strings.Contains(string(back), "y : ScalarValues::Integer = F { in i") {
-						t.Errorf("%s: got\n%s\nwant the attribute's value written with its bare body", route.name, back)
+					if !strings.Contains(string(back), "y : ScalarValues::Integer = F({ in i") {
+						t.Errorf("%s: got\n%s\nwant the attribute's value written in parentheses", route.name, back)
 					}
 					again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
 					if err != nil {
@@ -187,8 +187,8 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 	}
 }
 
-// In a body within an assignment's value, a parameter's value and the body's result write a body
-// call `G({ … })`, and a declaration's own value keeps a bare one.
+// A graph stating a call with one private body argument and no receiver, as older notation did
+// (`G { in i; i }`), is written `G({ … })` wherever the call stands in a body within a value.
 func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 	emptyBody := regexp.MustCompile(`(?m)^(expr:\S*_pin0_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	bareResult := regexp.MustCompile(`(?m)^(expr:\S*_presult_pin0_om\n    a sysml:ParameterMembership ;\n)`)
@@ -198,6 +198,13 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 			t.Fatalf("the graph states no argument of the parameter value's invocation:\n%s", graph)
 		}
 		return emptyBody.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
+	}
+	memberValue := regexp.MustCompile(`(?m)^(expr:\S*_pm\d+_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
+	privateMemberBody := func(t *testing.T, graph []byte) []byte {
+		if !memberValue.Match(graph) {
+			t.Fatalf("the graph states no argument of the member value's invocation:\n%s", graph)
+		}
+		return memberValue.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
 	}
 	for _, tc := range []struct {
 		name, value string
@@ -211,8 +218,8 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		{"parameter in a parameter's body after a value", "F({ in k = x { in a; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"valued parameter in a parameter's body", "F({ in k = x { in a = 1; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute in a parameter's body", "F({ in k = x { attribute a; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
-		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
-		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"attribute value", "F({ attribute a = G({ in i : ScalarValues::Integer; i }); })", privateMemberBody},
+		{"attribute in result", "F({ in k; attribute a = G({ in i : ScalarValues::Integer; i }); a })", privateMemberBody},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {
 			if !bareResult.Match(graph) {
 				t.Fatalf("the graph states no argument of the result's invocation:\n%s", graph)
@@ -221,12 +228,8 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 			return bareResult.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
 		}},
 	} {
-		heads := []string{"assign x :=", "action n assign x :="}
-		if strings.HasPrefix(tc.name, "attribute") {
-			// An attribute's own value holds the same body.
-			heads = append(heads, "attribute z =")
-		}
-		for _, head := range heads {
+		// An attribute's own value holds the same body.
+		for _, head := range []string{"assign x :=", "action n assign x :=", "attribute z ="} {
 			t.Run(head+" "+tc.name, func(t *testing.T) {
 				src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 					"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
@@ -267,13 +270,13 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 	}
 }
 
-// A bare body argument is written bare however its stored text spaces `{ in`: the parser reads
-// each spelling as the name's body, and parentheses would make the argument public.
+// A bare body argument after a receiver is written bare however its stored text spaces `{ in`:
+// parentheses would make the argument public.
 func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 	for _, body := range []string{"{in i : ScalarValues::Integer; i}", "{  in i : ScalarValues::Integer; i}", "{/* c */ in i : ScalarValues::Integer; i}"} {
 		t.Run(body, func(t *testing.T) {
 			src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
-				"    attribute z = F " + body + ";\n}\n"
+				"    attribute z = (1, 2)->F " + body + ";\n}\n"
 			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("to turtle: %v", err)
@@ -293,7 +296,7 @@ func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 			if err != nil {
 				t.Fatalf("back to notation: %v", err)
 			}
-			if want := "attribute z = F " + body + ";"; !strings.Contains(string(back), want) {
+			if want := "attribute z = (1, 2)->F " + body + ";"; !strings.Contains(string(back), want) {
 				t.Fatalf("got\n%s\nwant it to hold %q", back, want)
 			}
 		})

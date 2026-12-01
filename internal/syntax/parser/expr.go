@@ -474,13 +474,8 @@ func (p *Parser) parseBase() ast.Node {
 		if p.at(lexer.LParen) {
 			return setBase(p.parseInvocationTail(start, nil, qn))
 		}
-		// A body expression invocation, `forAll { in i; expr }`: a '{' followed by `in`, except in
-		// an assignment's or a body parameter's value, where no name is invoked with a body.
-		if !p.assignmentValue && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
-			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{p.parseBodyExpr(p.peek().Span.Offset)}, BareArgument: true}
-			inv.NodeSpan = p.spanFrom(start)
-			return setBase(inv)
-		}
+		// A '{' after a name is the body of the declaration the name is a value in, never a body the
+		// name is invoked with: that is written `f({ … })`, or after a receiver, `xs->forAll { … }`.
 		fr := &ast.FeatureReference{Name: qn}
 		fr.NodeSpan = p.spanFrom(start)
 		return setBase(fr)
@@ -771,11 +766,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				paramRels = append(paramRels, p.parseRelationshipsInto(declFeature, &seen)...)
 			}
 			if _, ok := p.accept(lexer.Eq); ok {
-				// A '{' after a name in the parameter's value opens the parameter's own body.
-				within := p.assignmentValue
-				p.assignmentValue = true
 				paramValue = p.ParseExpression()
-				p.assignmentValue = within
 			}
 			// Parse optional body members: in ref a { doc ... }
 			paramHasBody = p.at(lexer.LBrace)
@@ -807,10 +798,14 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 		switch {
 		case !paramHasBody:
 			p.expectSemicolon("body parameter")
-		case p.at(lexer.Semicolon):
+		case p.at(lexer.Semicolon) && p.peekN(1).Kind != lexer.RBrace:
 			p.error(p.peek().Span, "unexpected ';' after a body parameter's body; to invoke a name with a body, write it as an argument, `f({ … })`")
 			p.advance()
 		}
+	}
+	// One ';' before the body's '}' states nothing, as the pilot reads it (`{ attribute a { … }; }`).
+	if p.at(lexer.Semicolon) && p.peekN(1).Kind == lexer.RBrace {
+		p.advance()
 	}
 	if !p.at(lexer.RBrace) {
 		b.Members = append(b.Members, p.memberStart()...)
