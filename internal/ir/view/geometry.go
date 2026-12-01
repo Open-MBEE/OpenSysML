@@ -234,7 +234,7 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 		out.drawn.noteMember(owner, member)
 		out.drawn.noteMemberIn(view, owner, member)
 	}
-	out.drawn.noteInherited(owner, name)
+	out.drawn.noteInherited(owner, nameText(name)) // as a drawn cell spells it
 	site, ok := r.model.MemberLayoutOf(view, owner, name)
 	if !ok {
 		return nil
@@ -408,7 +408,7 @@ func (r *Renderer) inherits(owner, member *symbols.Symbol) bool {
 	if owner == nil || member == nil || member.Owner() == nil || member.Owner().Decl == owner.Decl {
 		return false
 	}
-	found, ok := r.model.LookupMember(owner, localName(member))
+	found, ok := r.model.LookupMember(owner, member.Name)
 	return ok && found.Decl == member.Decl
 }
 
@@ -417,7 +417,7 @@ func (r *Renderer) inherits(owner, member *symbols.Symbol) bool {
 // once per inheritor, each placed by its own — else member's own.
 func (r *Renderer) inheritedGeometryOf(view, owner, member *symbols.Symbol, out *Rendering) *Geometry {
 	if r.inherits(owner, member) {
-		return r.memberGeometryOf(view, owner, localName(member), out)
+		return r.memberGeometryOf(view, owner, member.Name, out)
 	}
 	return r.geometryOf(view, member, out)
 }
@@ -428,7 +428,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 	if !r.inherits(owner, member) {
 		return r.styleOf(view, member, out)
 	}
-	site, ok := r.model.MemberStyleOf(view, owner, localName(member))
+	site, ok := r.model.MemberStyleOf(view, owner, member.Name)
 	if !ok {
 		return nil
 	}

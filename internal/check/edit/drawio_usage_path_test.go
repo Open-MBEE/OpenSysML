@@ -256,3 +256,31 @@ func TestDrawioInlineImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.
 		})
 	}
 }
+
+// TestDrawioInlineImportMovesTheValveALayoutNamesByQuotedNames places one of two inherited valves by a
+// Layout naming it through quoted names: that tank's valve alone is drawn there, and moving it rewrites it.
+func TestDrawioInlineImportMovesTheValveALayoutNamesByQuotedNames(t *testing.T) {
+	m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
+		"\tpart def Tank { part 'my valve'; }\n\tpart def Plant { part 'big tank' : Tank; part tank2 : Tank; }\n"+
+		"\tmetadata Layout about Plant::'big tank'::'my valve' { x = 300; y = 200; }\n\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	var placed []*view.DrawioCell
+	drawioFirst(exported, func(cell *view.DrawioCell) bool {
+		if cell.FQN == "P::Tank::'my valve'" && cell.Geometry.X == 300 && cell.Geometry.Y == 200 {
+			placed = append(placed, cell)
+		}
+		return false
+	})
+	if len(placed) != 1 {
+		t.Fatalf("the Layout about the big tank's valve places %d valves, want that one alone", len(placed))
+	}
+	edited := drawioMutate(t, document, placed[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if !strings.Contains(string(res.Content), "about Plant::'big tank'::'my valve' { x = 340; y = 200; }") {
+		t.Errorf("the Layout about the big tank's valve was not rewritten:\n%s", res.Content)
+	}
+}

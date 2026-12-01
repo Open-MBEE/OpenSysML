@@ -330,7 +330,7 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(port) {
 			continue
 		}
-		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, localName(port), w.out))
+		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
 }
 
@@ -354,7 +354,7 @@ func (w *featureWalk) pinParameters(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(parameter) {
 			continue
 		}
-		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, localName(parameter), w.out))
+		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, parameter.Name, w.out))
 	}
 }
 

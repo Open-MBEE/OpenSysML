@@ -251,7 +251,7 @@ func (f *expansionFold) layoutTargets(targets map[*symbols.Symbol]bool, sym *sym
 		targets[sym] = true
 	}
 	for _, member := range q.members(sym) {
-		if _, ok := r.model.MemberLayoutOf(q.view, sym, localName(member)); ok {
+		if _, ok := r.model.MemberLayoutOf(q.view, sym, member.Name); ok {
 			targets[member] = true
 		}
 	}
