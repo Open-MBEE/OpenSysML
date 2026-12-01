@@ -1,11 +1,14 @@
 package grpc
 
 import (
+	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 )
 
 // asciiDocFollowed renames target in model, which must be accepted, then renames the
@@ -101,11 +104,49 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *te
 		// A link a comment line, a character reference or an escape keeps from being one, before the link.
 		"this\n// sysml:ref[mass]\nand sysml:ref[mass]", "this\n// <<mass>>\nand <<mass>>", "&#115;ysml:ref[mass] and sysml:ref[mass]",
 		`\sysml:ref[mass] and sysml:ref[mass]`, "+sysml:ref[mass]+ and sysml:ref[mass]", "sysml:ref[mass] and &#115;ysml:ref[mass]",
+		"sysml:ref&#91;mass] and sysml:ref[mass]", "sysml:ref[mass] and sysml:ref&#91;mass]",
+		// A web link or a link macro whose target ends as a model link opens is none.
+		"https://x.org/ref[target=mass] and sysml:ref[target=mass]", "https://x.org/ref[mass] and sysml:ref[mass]",
+		"https://x.org/value[mass] and sysml:value[mass]", "link:ref[mass] and sysml:ref[mass]", "link:https://x.org/ref[mass] and sysml:ref[mass]", "mailto:ref[mass] and sysml:ref[mass]",
+		"https://x.org/xref:mass[it] and xref:mass[it]", "link:xref:mass[it] and xref:mass[it]", "mailto:xref:mass[it] and xref:mass[it]",
+		// A passthrough's copy of the link is text, left as written.
+		`pass:[sysml:ref[mass\]] and sysml:ref[mass]`, `pass:q[sysml:ref[mass\]] and sysml:ref[mass]`, "++sysml:ref[mass]++ and sysml:ref[mass]",
+		"$$sysml:ref[mass]$$ and sysml:ref[mass]", "+++sysml:ref[mass]+++ and sysml:ref[mass]", "pass:[<<mass>>] and <<mass>>",
+		`sysml:ref[mass] and pass:[sysml:ref[mass\]]`,
 	}
 	for _, form := range forms {
 		model := strings.Replace(asciiDocRenameModel(form), "part overview;", "part overview; attribute mass = 5;", 1)
 		for _, name := range []string{"weight", "m", "x", "target", "label"} {
 			asciiDocFollowed(t, srv, form, model, "Demo::mass", name, "Demo::"+name, 1)
+		}
+	}
+}
+
+// An unconverted AsciiDoc body refuses the rename of a name a macro's attribute list
+// writes as its target, wherever the list writes it, and not one its label alone holds.
+func TestApplyEditsRenameRefusesAnUnconvertedAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *testing.T) {
+	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	for link, linked := range map[string]bool{
+		"sysml:ref[target=telescope.mount]":               true,
+		`sysml:ref[target="telescope.mount"]`:             true,
+		"sysml:ref[label=x,target=telescope.mount]":       true,
+		`sysml:ref["a,b",target=telescope.mount]`:         true,
+		"sysml:ref[label=x, target = telescope.mount ]":   true,
+		"sysml:value[label=x,target=telescope.mount]":     true,
+		"sysml:ref[label=the mount,target=telescope]":     false,
+		"sysml:ref[telescope,text=the mount]":             false,
+		"sysml:value[label=mount,target=telescope.'a,b']": false,
+	} {
+		model := strings.Replace(proseModel("\t\t * See "+link+" now.\n"), "markdown", "asciidoc", 1)
+		parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model)})
+		if err != nil {
+			t.Fatalf("ParseSources: %v", err)
+		}
+		resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::Telescope::mount", "base"))
+		if refused := resp.Failure == pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED; refused != linked {
+			t.Errorf("%s: rename = (%s) %q, want refused %v", link, resp.Failure, resp.Error, linked)
 		}
 	}
 }

@@ -276,13 +276,17 @@ func LinksWrite(body, name string) bool {
 				continue
 			}
 			// A Markdown destination may write `<`, `>`, `(` and `)` escaped.
-			destination := writtenDestination(rest, closersOf(opener, before, macro))
-			if opener == markup.RefScheme && !macro {
-				destination = strings.TrimPrefix(destination, markup.ValuePrefix)
+			destinations := []string{writtenDestination(rest, closersOf(opener, before, macro))}
+			if macro {
+				destinations = macroTargets(destinations[0])
+			} else if opener == markup.RefScheme {
+				destinations[0] = strings.TrimPrefix(destinations[0], markup.ValuePrefix)
 			}
-			read, _ := markup.ReadDestination(destination)
-			if strings.Contains(destination, quoted) || strings.Contains(read, quoted) || writesBare(destination, name) {
-				return true
+			for _, destination := range destinations {
+				read, _ := markup.ReadDestination(destination)
+				if strings.Contains(destination, quoted) || strings.Contains(read, quoted) || writesBare(destination, name) {
+					return true
+				}
 			}
 		}
 	}
@@ -297,6 +301,41 @@ func cutMacro(rest string) (string, bool) {
 		}
 	}
 	return rest, false
+}
+
+const attributeNameBytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+
+// macroTargets is the attributes of a macro's list that may be its target: the first
+// one when it is written without a name, and every one named `target`.
+func macroTargets(list string) []string {
+	var targets []string
+	quote, start := byte(0), 0
+	for i := 0; i <= len(list); i++ {
+		switch {
+		case i < len(list) && quote != 0:
+			if list[i] == quote {
+				quote = 0
+			}
+			continue
+		case i < len(list) && (list[i] == '\'' || list[i] == '"'):
+			quote = list[i]
+			continue
+		case i < len(list) && list[i] != ',':
+			continue
+		}
+		attribute, first := list[start:i], start == 0
+		start = i + 1
+		name, value, named := strings.Cut(attribute, "=")
+		name = strings.TrimSpace(name)
+		switch {
+		case named && name == "target":
+			targets = append(targets, value)
+		case named && name != "" && strings.Trim(name, attributeNameBytes) == "":
+		case first:
+			targets = append(targets, attribute)
+		}
+	}
+	return targets
 }
 
 // startsDestination reports whether a Markdown destination may start after before:
@@ -314,7 +353,7 @@ func closersOf(opener, before string, macro bool) string {
 	case opener == "xref:":
 		return " \t["
 	case macro:
-		return ",]"
+		return "]"
 	case strings.HasSuffix(before, "<"):
 		return ">"
 	}

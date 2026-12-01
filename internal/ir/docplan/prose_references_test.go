@@ -123,6 +123,15 @@ func TestLinksWriteReadsOnlyLinkDestinations(t *testing.T) {
 		{"[m]( < sysml:value: mass > \"t\")", "mass", true},
 		{"[m](<sysml:telescope.base> \"mount\")", "mount", false},
 		{"[m](sysml:telescope.base \"the mount\")", "mount", false},
+		{"sysml:ref[target=telescope.mount]", "mount", true},
+		{"sysml:ref[label=x,target=telescope.mount]", "mount", true},
+		{"sysml:ref[\"a,b\",target=telescope.mount]", "mount", true},
+		{"sysml:value[label=x, target = \"telescope.mass\"]", "mass", true},
+		{"sysml:ref[label=x,telescope.mount]", "mount", false},
+		{"sysml:ref[label=the mount,target=telescope.base]", "mount", false},
+		{"sysml:ref[telescope.base,text=the mount]", "mount", false},
+		{"sysml:ref[telescope.'a,b'.mount]", "mount", true},
+		{"sysml:ref[telescope.'a]b']", "a]b", true},
 	} {
 		if got := LinksWrite(tc.body, tc.name); got != tc.want {
 			t.Errorf("LinksWrite(%q, %q) = %v, want %v", tc.body, tc.name, got, tc.want)

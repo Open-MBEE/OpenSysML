@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup/markuptest"
 )
@@ -589,7 +590,11 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 		"sysml:ref[target=%s]", `sysml:ref[target="%s"]`, "sysml:ref[label=x,target=%s]", "sysml:ref[ target = %s ]", "sysml:ref[\t%s\t]",
 		"sysml:value[target=%s]", "sysml:value[\t%s\t]", "xref:%s#[the mount]", "<<%s#>>", "<<%s#,the mount>>", "xref:#%s[the mount]", "<<#%s>>", "<<#%s,the mount>>",
 		// Text that reads as the link and is none, before it: a comment line, a character reference, an escape.
-		"this\n// sysml:ref[%[1]s]\nand sysml:ref[%[1]s]", "this\n// <<%[1]s>>\nand <<%[1]s>>", "&#115;ysml:ref[%[1]s] and sysml:ref[%[1]s]", `\sysml:ref[%[1]s] and sysml:ref[%[1]s]`,
+		"this\n// sysml:ref[%[1]s]\nand sysml:ref[%[1]s]", "this\n// <<%[1]s>>\nand <<%[1]s>>", "&#115;ysml:ref[%[1]s] and sysml:ref[%[1]s]", "sysml:ref&#91;%[1]s] and sysml:ref[%[1]s]",
+		"https://x.org/ref[target=%[1]s] and sysml:ref[target=%[1]s]", "https://x.org/value[%[1]s] and sysml:value[%[1]s]", "link:ref[%[1]s] and sysml:ref[%[1]s]",
+		"https://x.org/xref:%[1]s[it] and xref:%[1]s[it]", "link:xref:%[1]s[it] and xref:%[1]s[it]", "mailto:xref:%[1]s[it] and xref:%[1]s[it]",
+		`pass:[sysml:ref[%[1]s\]] and sysml:ref[%[1]s]`, "++sysml:ref[%[1]s]++ and sysml:ref[%[1]s]", "$$sysml:ref[%[1]s]$$ and sysml:ref[%[1]s]",
+		`\sysml:ref[%[1]s] and sysml:ref[%[1]s]`,
 	}
 	prose := []string{
 		"(C)", "(R)", "(TM)", "a -- b", "wait...", "a -> b", "a => b", "a <- b", "a <= b", `"quoted"`, "'single'", "it's",
@@ -606,12 +611,18 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 			var body strings.Builder
 			var at []int
 			var cases [][2]string
-			for _, name := range names {
+			var musts []bool
+			for n, name := range names {
+				// A blank ends a web link's target, and the reference in it is then one of its own.
+				if strings.Contains(name, " ") && strings.Contains(form, "xref:%[1]s[it] and") {
+					continue
+				}
 				target := "pkg::" + name
 				link := fmt.Sprintf(form, target)
 				for _, sides := range [][2]string{{words + " ", " now"}, {"See ", " " + words}, {words + " ", " " + words}} {
 					at = append(at, body.Len()+len(sides[0])+strings.LastIndex(link, target))
 					cases = append(cases, [2]string{sides[0] + link + sides[1], target})
+					musts = append(musts, n < written)
 					body.WriteString(sides[0] + link + sides[1] + "\n\n")
 				}
 			}
@@ -622,7 +633,7 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 				continue
 			}
 			for i, block := range blocks {
-				must := i/3 < written
+				must := musts[i]
 				var links []Run
 				for _, run := range block.Runs {
 					if run.Kind == RunRef || run.Kind == RunValue {
@@ -646,4 +657,21 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 		}
 	}
 	t.Logf("%d links placed, %d tables not read", placed, unread)
+}
+
+// TestAsciiDocInstalledConverterRefusesAMacroInsideATarget runs a cross reference a web
+// link's target cuts short: the converter answers that it reads no such body, at once.
+func TestAsciiDocInstalledConverterRefusesAMacroInsideATarget(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, err := runAsciiDoc(ctx, "See https://x.org/xref:a b[it] and xref:c[it] now.\n")
+	if err == nil || !strings.Contains(err.Error(), "an inline macro inside the target of another is not supported") {
+		t.Fatalf("runAsciiDoc = %v, want the converter's refusal of the nested macro", err)
+	}
 }

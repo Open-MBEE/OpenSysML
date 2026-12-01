@@ -507,9 +507,17 @@ func literalLinks(kind string, run asciiDocRun, target string) int {
 		return 0
 	}
 	count, read := 0, decodeEntities(target)
+	// A passthrough's text holds the target as written, other text as the converter reads it.
+	spellings := []string{read}
+	if target != read {
+		spellings = append(spellings, target)
+	}
 	for at := range run.Text {
-		if strings.HasPrefix(run.Text[at:], read) && linkOpensAt(kind, run.Text[:at]) && linkTargetEnds(kind, run.Text[:at], run.Text[at+len(read):]) {
-			count++
+		for _, spelled := range spellings {
+			if strings.HasPrefix(run.Text[at:], spelled) && linkOpensAt(kind, run.Text[:at]) && linkTargetEnds(kind, run.Text[:at], run.Text[at+len(spelled):]) {
+				count++
+				break
+			}
 		}
 	}
 	return count
@@ -542,22 +550,31 @@ func decodeEntities(target string) string {
 func linkOpensAt(kind, before string) bool {
 	if kind == "xref" {
 		before = strings.TrimSuffix(before, "#")
-		return strings.HasSuffix(before, "<<") || strings.HasSuffix(before, "xref:")
+		return (strings.HasSuffix(before, "<<") || strings.HasSuffix(before, "xref:")) && !inLinkTarget(before)
 	}
 	if kind != "ref" && kind != "value" {
 		return false
 	}
+	// The macro's own name opens the list: a web link's path ending in `ref[` is no model link.
+	macro := RefScheme + kind + "["
 	before = strings.TrimRight(before, "\"' \t")
-	if strings.HasSuffix(before, kind+"[") {
+	if strings.HasSuffix(before, macro) {
 		return true
 	}
 	// A named target follows the macro's opening or a comma of its list.
 	name, assigned := strings.CutSuffix(before, "=")
 	name, named := strings.CutSuffix(strings.TrimRight(name, " \t"), "target")
 	name = strings.TrimRight(name, " \t")
-	opening := strings.LastIndex(name, kind+"[")
+	opening := strings.LastIndex(name, macro)
 	return assigned && named && opening >= 0 && !strings.Contains(name[opening:], "]") &&
-		(strings.HasSuffix(name, ",") || strings.HasSuffix(name, kind+"["))
+		(strings.HasSuffix(name, ",") || strings.HasSuffix(name, macro))
+}
+
+// inLinkTarget reports whether before ends inside the target of a web link or a link
+// macro, which runs to the next blank: a cross reference's opening there is its text.
+func inLinkTarget(before string) bool {
+	word := before[strings.LastIndexAny(before, " \t\n")+1:]
+	return strings.Contains(word, "://") || strings.HasPrefix(word, "link:") || strings.HasPrefix(word, "mailto:")
 }
 
 // spelledAt reads target at the start of from, a reference matching itself or its character.
