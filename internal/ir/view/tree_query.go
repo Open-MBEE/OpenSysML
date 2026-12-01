@@ -23,35 +23,50 @@ type treeQuery struct {
 	// ancestors excludes the type tokens used only as recursion barriers.
 	ancestors expansion
 	rewritten map[*symbols.Symbol]bool
-	// usages are the usages a Layout of the view names an element through, above the one it is drawn in.
-	usages map[ast.Node]bool
+	// steps are the namespaces a Layout of the view names an element through, above the one it is
+	// drawn in; stepsOf is, for a node, which of them it is or is typed by.
+	steps   []*symbols.Symbol
+	stepsOf map[*symbols.Symbol]string
 }
 
-// chain names the usages among the nodes out is drawing in that a Layout of the view names an
-// element through: what is drawn under one of them is not laid out as under another.
+// chain names, for the nodes out is drawing in, the namespaces a Layout of the view names an
+// element through that each is or is typed by: under others, the element is not laid out the same.
 func (q *treeQuery) chain(out *Rendering) string {
-	if q.usages == nil {
-		q.usages = map[ast.Node]bool{}
+	if q.stepsOf == nil {
+		q.stepsOf = map[*symbols.Symbol]string{}
+		seen := map[ast.Node]bool{}
 		for sym := range q.component {
 			for _, site := range q.r.model.LayoutSitesOf(sym) {
 				if site.TypeFQN != semantics.LayoutFQN || !site.InView(q.view) || len(site.Through) < 2 {
 					continue
 				}
 				for _, step := range site.Through[:len(site.Through)-1] {
-					if step.IsFeature() && step.Decl != nil {
-						q.usages[step.Decl] = true
+					if step.Decl != nil && !seen[step.Decl] {
+						seen[step.Decl] = true
+						q.steps = append(q.steps, step)
 					}
 				}
 			}
 		}
 	}
-	if len(q.usages) == 0 {
+	if len(q.steps) == 0 {
 		return ""
 	}
 	var chain strings.Builder
 	for _, owner := range out.owners {
-		if q.usages[owner.Decl] {
-			fmt.Fprintf(&chain, "%p/", owner.Decl)
+		named, ok := q.stepsOf[owner]
+		if !ok {
+			var b strings.Builder
+			for i, step := range q.steps {
+				if step.Decl == owner.Decl || !step.IsFeature() && q.r.model.Conforms(owner, step) {
+					fmt.Fprintf(&b, "%d,", i)
+				}
+			}
+			named = b.String()
+			q.stepsOf[owner] = named
+		}
+		if named != "" {
+			chain.WriteString(named + "/")
 		}
 	}
 	return chain.String()
