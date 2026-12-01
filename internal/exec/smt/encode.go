@@ -362,6 +362,10 @@ func (e *Encoding) collectPerformerDerived() error {
 			if _, derived := e.derived[name]; derived || v.Symbol == nil || written[name] != nil {
 				continue
 			}
+			if e.assigned[name] != nil && e.held.PerformerReadOnly(v.Symbol) {
+				return &UnsupportedError{Node: e.assigned[name].Node, Construct: e.assigned[name].Construct,
+					Reason: "the performing object holds the feature constant or derived, so the run refuses the write; the encoding does not carry the refusal"}
+			}
 			binding, scope := e.held.PerformerBinding(v.Symbol)
 			if binding == nil {
 				continue
@@ -972,6 +976,10 @@ func (e *Encoding) initialPerformer(env *env) error {
 		value, held, owned := e.held.PerformerValue(base.Symbol)
 		if _, derived := e.derived[base.Name]; !owned || derived {
 			continue
+		}
+		if e.held.PerformerConnected(base.Symbol) {
+			return &UnsupportedError{Node: label, Construct: "feature " + base.Name,
+				Reason: "a binding connector of the performing object ends at it; the encoding does not carry the equality the connector holds"}
 		}
 		if !held {
 			return &UnsupportedError{Node: label, Construct: "feature " + base.Name,

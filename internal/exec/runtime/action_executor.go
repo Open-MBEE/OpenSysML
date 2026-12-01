@@ -3818,6 +3818,10 @@ type performerValue struct {
 	// binding is the expression a `=` binding values the attribute by, in scope.
 	binding *lower.ExprEntry
 	scope   *symbols.Scope
+	// connected marks an attribute a binding connector of the object ends at.
+	connected bool
+	// readOnly marks one declared constant or derived, which a write to is refused.
+	readOnly bool
 }
 
 // Held copies what the action's own performance holds now.
@@ -3841,11 +3845,18 @@ func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
 	for name, fv := range e.self.FeatureValues {
 		if of := fv.Feature; of != nil && of.Symbol != nil && of.Symbol.Kind.IsAttributeLike() {
 			value, ok := values[name]
-			pv := performerValue{value: value, held: ok}
+			pv := performerValue{value: value, held: ok, connected: len(e.ctx.bindingsOf(e.self, name)) > 0,
+				readOnly: e.ctx.model.semantics.FeatureReadOnly(of.Symbol).Kind != semantics.Writable}
 			if of.DefaultValueID != 0 && of.Binds() {
 				pv.binding, pv.scope = e.ctx.ExprEntry(of.DefaultValueID), of.DefaultScope()
 			}
 			held[of.Symbol] = pv
+			// A behavior of a general type names the feature this one redefines.
+			for _, redefined := range e.ctx.model.semantics.AllRedefinedFeatures(of.Symbol) {
+				if _, own := held[redefined]; !own {
+					held[redefined] = pv
+				}
+			}
 		}
 	}
 	return held
@@ -3863,6 +3874,18 @@ func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool
 func (h Held) PerformerBinding(sym *symbols.Symbol) (*lower.ExprEntry, *symbols.Scope) {
 	v := h.performer[sym]
 	return v.binding, v.scope
+}
+
+// PerformerConnected reports a binding connector of the performing object ending at
+// its attribute sym (`bind a = b`), which holds the attribute equal to the other end.
+func (h Held) PerformerConnected(sym *symbols.Symbol) bool {
+	return h.performer[sym].connected
+}
+
+// PerformerReadOnly reports the performing object's attribute sym as constant or
+// derived there, so that the run refuses a write to it.
+func (h Held) PerformerReadOnly(sym *symbols.Symbol) bool {
+	return h.performer[sym].readOnly
 }
 
 // Features are the attributes and parameters the performance holds, the graph's

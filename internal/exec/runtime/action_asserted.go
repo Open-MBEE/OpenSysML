@@ -65,7 +65,7 @@ func (e *StateExecutor) behaviorName() string { return e.ctx.QualifiedName(e.sta
 // cannot be evaluated at a state is not violated there.
 func violationOf(err error) error {
 	var violation *ViolationError
-	if errors.As(err, &violation) {
+	if errors.As(err, &violation) || errors.Is(err, errBindingConflict) {
 		return err
 	}
 	return nil

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -383,7 +384,40 @@ func (c *checker) watch() {
 			conditions := c.ctx.conditionsOf(a.Symbol, c.ctx.chainMembers(a.Symbol, a.Scope))
 			c.watchable = c.watchable && c.watchConditions(conditions)
 		}
+		c.watchable = c.watchable && c.watchBound(exec.self)
 	}
+}
+
+// watchBound adds the other end of each binding connector of the performing object
+// ending at a watched feature, which a write to changes what the constraint reads; it
+// reports whether every such end is a feature of the object itself.
+func (c *checker) watchBound(self *Instance) bool {
+	if self == nil {
+		return true
+	}
+	for i := 0; i < len(c.watched); i++ {
+		at := c.watched[i]
+		if at.Sym == nil {
+			continue
+		}
+		for _, binding := range c.ctx.bindingsOf(self, at.Sym.Name) {
+			for _, end := range binding.Ends {
+				path := end.HolderPath()
+				if path == "" || strings.Contains(path, ".") {
+					return false
+				}
+				sym, found := c.ctx.model.semantics.LookupMember(self.Type, path)
+				if !found || sym == nil {
+					return false
+				}
+				other := lower.Place{Sym: sym, Name: sym.Name}
+				if !slices.ContainsFunc(c.watched, other.Conflicts) {
+					c.watched = append(c.watched, other)
+				}
+			}
+		}
+	}
+	return true
 }
 
 // watchConditions adds what the conditions read to the watched places, and reports
