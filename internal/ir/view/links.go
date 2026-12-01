@@ -76,11 +76,20 @@ func ParseLinkTemplate(template string) error {
 	return nil
 }
 
-// Sites resolves origins to files and memoizes each located result.
+// Sites resolves origins to files and memoizes each located result. It links the annotation
+// bodies of the workspace documents, so it is called before sites are read concurrently.
 func (r *Renderer) Sites(locate Locator) Sites {
 	type result struct {
 		site Site
 		ok   bool
+	}
+	// Analysing a document makes a metadata definition the owner of each annotation body typed by
+	// it, and a qualified name follows the owner; linking them here names a site the same whether
+	// or not its document was analysed first.
+	if r.resolver != nil {
+		for _, name := range r.resolver.Index().WorkspaceDocuments() {
+			r.resolver.LinkMetadataBodies(name)
+		}
 	}
 	cache := map[Origin]result{}
 	var mu sync.Mutex
