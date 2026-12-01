@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
@@ -49,6 +50,10 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		}
 		return nil, e
 	}
+	delimited, err := m.delimitedDestinations(i, op, occurrences)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]splice, 0, len(occurrences)+1)
 	declaration := splice{span: ident.NameSpan, text: op.NewName, opIndex: i, target: op.Target}
 	if sym.DocName != m.Source.Name() {
@@ -56,7 +61,21 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 	}
 	out = append(out, declaration)
 	for _, occ := range occurrences {
+		if occ.link != nil && delimited[destinationOf(occ)] {
+			continue
+		}
 		sp := splice{span: occ.Span(), text: op.NewName, opIndex: i, target: op.Target}
+		if occ.doc != m.Source.Name() {
+			sp.doc = occ.doc
+		}
+		out = append(out, sp)
+	}
+	for _, occ := range occurrences {
+		if occ.link == nil || !delimited[destinationOf(occ)] {
+			continue
+		}
+		delimited[destinationOf(occ)] = false
+		sp := m.delimitedSplice(i, op, occ, occurrences)
 		if occ.doc != m.Source.Name() {
 			sp.doc = occ.doc
 		}
@@ -65,10 +84,72 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 	return out, nil
 }
 
-// occurrence is a reference a rename rewrites and the document it is written in.
+// occurrence is a reference a rename rewrites and the document it is written in;
+// link is set for a name a prose body's link writes.
 type occurrence struct {
 	RenameOccurrence
-	doc string
+	doc  string
+	link *docplan.ProseReference
+}
+
+// bareBreakers are the characters a Markdown destination holds only between angle brackets.
+const bareBreakers = " \t()<>"
+
+// proseDestination names a prose link's destination by its document and where it starts.
+type proseDestination struct {
+	doc    string
+	offset int
+}
+
+func destinationOf(occ occurrence) proseDestination {
+	return proseDestination{doc: occ.doc, offset: occ.link.Destination.Offset}
+}
+
+// delimitedDestinations names the Markdown destinations the new name cannot be written
+// in as it is: each is rewritten whole, between angle brackets.
+func (m Model) delimitedDestinations(i int, op Operation, occurrences []occurrence) (map[proseDestination]bool, error) {
+	out := map[proseDestination]bool{}
+	for _, occ := range occurrences {
+		if occ.link == nil {
+			continue
+		}
+		breakers := "<>"
+		if occ.link.Bare {
+			breakers = bareBreakers
+		}
+		if !strings.ContainsAny(op.NewName, breakers+"\r\n") {
+			continue
+		}
+		if strings.ContainsAny(op.NewName, "\r\n") {
+			return nil, &Error{Failure: FailureInvalidName, OperationIndex: i,
+				Message: fmt.Sprintf("new name %q spans lines, which the link to %s in a prose body of %s cannot write", op.NewName, op.Target, occ.doc)}
+		}
+		out[destinationOf(occ)] = true
+	}
+	return out, nil
+}
+
+// delimitedSplice rewrites the whole destination occ is written in, between angle
+// brackets, with every occurrence in it renamed.
+func (m Model) delimitedSplice(i int, op Operation, occ occurrence, occurrences []occurrence) splice {
+	span := occ.link.Destination
+	written := m.currentText()(occ.doc, span)
+	name := strings.NewReplacer("<", `\<`, ">", `\>`).Replace(op.NewName)
+	var parts []source.Span
+	for _, other := range occurrences {
+		if other.link != nil && other.doc == occ.doc && other.link.Destination == span {
+			parts = append(parts, other.Span())
+		}
+	}
+	sort.Slice(parts, func(a, b int) bool { return parts[a].Offset > parts[b].Offset })
+	for _, part := range parts {
+		at := part.Offset - span.Offset
+		written = written[:at] + name + written[at+part.Len:]
+	}
+	if occ.link.Bare {
+		written = "<" + written + ">"
+	}
+	return splice{span: span, text: written, opIndex: i, target: op.Target}
 }
 
 // renameOccurrences returns every reference spelling sym's declared name in the
@@ -90,7 +171,13 @@ func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym 
 		seen := map[int]bool{}
 		seenReferrers := map[ast.Node]bool{}
 		var found []occurrence
-		for _, ref := range append(resolve.References(root, rootScope), m.proseReferences(r, sem, rootScope, text)...) {
+		refs := resolve.References(root, rootScope)
+		links := map[*ast.QualifiedName]*docplan.ProseReference{}
+		for _, link := range m.proseReferences(r, sem, rootScope, text) {
+			links[link.QN] = &link
+			refs = append(refs, link.Reference)
+		}
+		for _, ref := range refs {
 			if ref.QN == nil {
 				continue
 			}
@@ -108,7 +195,7 @@ func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym 
 				}
 				seen[segment.Span.Offset] = true
 				if rewritable {
-					found = append(found, occurrence{RenameOccurrence: RenameOccurrence{Ref: ref, Part: part}, doc: doc})
+					found = append(found, occurrence{RenameOccurrence: RenameOccurrence{Ref: ref, Part: part}, doc: doc, link: links[ref.QN]})
 					continue
 				}
 				referrer, ok := m.referrer(doc, ref, segment.Span.Offset)
@@ -139,12 +226,12 @@ func (m Model) currentText() source.Lookup {
 
 // proseReferences gathers the names the links of a document's prose bodies write,
 // which a document plan resolves as it does the references of the notation.
-func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootScope *symbols.Scope, text source.Lookup) []resolve.Reference {
+func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootScope *symbols.Scope, text source.Lookup) []docplan.ProseReference {
 	ctx := m.Analysis.Context
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	var out []resolve.Reference
+	var out []docplan.ProseReference
 	for _, sym := range kit.Symbols(nil, rootScope) {
 		if sym.Kind == symbols.SymbolTextualRepresentation {
 			out = append(out, docplan.ProseReferences(ctx, m.Index, sem, r, sym, text)...)

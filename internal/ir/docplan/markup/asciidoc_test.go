@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -443,5 +444,29 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 	}
 	if _, err := (AsciiDoc{}).Parse(context.Background(), "= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
 		t.Errorf("a document header parsed: %v", err)
+	}
+}
+
+// A macro's label repeating the next macro's target is not where that target
+// is written: each reference run spans its own target.
+func TestAsciiDocTargetIsNotFoundInAnEarlierLabel(t *testing.T) {
+	body := "sysml:ref[Optics::mirror, Optics::mount] sysml:ref[Optics::mount]\n"
+	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+		`{"kind":"ref","target":"Optics::mirror","text":"Optics::mount"},` +
+		`{"kind":"text","style":"plain","text":" "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""}]}]}`
+	blocks, err := decodeAsciiDoc(body, []byte(answer))
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+	}
+	var starts []int
+	for _, run := range blocks[0].Runs {
+		if run.Kind == RunRef {
+			starts = append(starts, run.Span.Start)
+		}
+	}
+	want := []int{strings.Index(body, "Optics::mirror"), strings.LastIndex(body, "Optics::mount")}
+	if !slices.Equal(starts, want) {
+		t.Errorf("the targets are placed at %v, want %v", starts, want)
 	}
 }

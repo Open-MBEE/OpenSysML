@@ -516,8 +516,26 @@ func (m *asciiDocMapper) locate(run asciiDocRun, span Span, cursor *int) Span {
 		return span
 	}
 	start := *cursor + index
-	*cursor = start + len(needle)
-	return Span{Start: start, Stop: *cursor}
+	stop := start + len(needle)
+	*cursor = stop + macroRest(m.body[:span.Stop], start, stop)
+	return Span{Start: start, Stop: stop}
+}
+
+// macroRest is how much of a macro or cross reference follows its target written at
+// start: the label and closing bracket, which no later run of the block is found in.
+func macroRest(body string, start, stop int) int {
+	rest := body[stop:]
+	closing := ""
+	switch {
+	case strings.HasSuffix(body[:start], "<<"):
+		closing = ">>"
+	case strings.HasSuffix(body[:start], "[") || strings.HasPrefix(rest, "["):
+		closing = "]"
+	}
+	if at := strings.Index(rest, closing); closing != "" && at >= 0 {
+		return at + len(closing)
+	}
+	return 0
 }
 
 // locateText places a text run over its words found in order after the cursor,
