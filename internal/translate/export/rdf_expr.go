@@ -1977,8 +1977,8 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 // expressionElement stands for an expression node written inside element in:
 // the node's own properties, read where in's references are.
 func (d *decoder) expressionElement(node rdf.Term, in *element) *element {
-	// What an implied element's expression declares is no more written than the element.
-	return &element{iri: node.Value, qname: in.qname, scope: in.scope, implied: in.implied, expressions: map[string]string{}}
+	// What the element form of an expression body's member declares is written by the expression.
+	return &element{iri: node.Value, qname: in.qname, scope: in.scope, inExpression: in.inExpression, expressions: map[string]string{}}
 }
 
 func typeDescription(metaclass string) string {

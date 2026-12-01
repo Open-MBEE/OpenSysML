@@ -76,6 +76,9 @@ type element struct {
 	// against the collapsed property it restates, but never written, since the
 	// notation states the collapsed form.
 	implied bool
+	// inExpression marks a member an expression body declares: the expression
+	// writes it, so it is no member of the declaration holding the expression.
+	inExpression bool
 	// expressions holds the notation of each expression-valued property, keyed
 	// by predicate, resolved from the expression graph the property points at.
 	expressions map[string]string
@@ -960,8 +963,8 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 		if err != nil {
 			return nil, err
 		}
-		// A member an expression body declares is written inside that expression, not as its owner's member.
-		el.implied = implied || mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
+		el.implied = implied
+		el.inExpression = mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
 	}
 	return roots, nil
 }
@@ -4306,7 +4309,7 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	var out []*element
 	for _, child := range el.children {
 		headEnd := child.metaclass == mFlowEnd && d.headEnd(child, el)
-		if child != cross && child != payload && !headEnd && !child.implied && d.metadataSigil(child) != "#" {
+		if child != cross && child != payload && !headEnd && !child.implied && !child.inExpression && d.metadataSigil(child) != "#" {
 			out = append(out, child)
 		}
 	}
@@ -5002,7 +5005,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.
-	if !el.implied {
+	if !el.implied && !el.inExpression {
 		d.wanted.references[key] = wantedReference{
 			qualified: spelled,
 			written:   written,
