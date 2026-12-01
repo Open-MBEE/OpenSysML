@@ -255,6 +255,9 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 	}{
 		{name: "declared_disjoint_types", decls: "part def A :> Node; part def D :> Node disjoint from A;",
 			body: "part w : Node; part a : A :> w; part d : D :> w;", read: "d", want: ErrTypeMismatch},
+		// A type disjoint from one the shared value was classified by since is refused as one disjoint from its own.
+		{name: "disjoint_from_an_added_classifier", decls: "part def A; part def B; part def C disjoint from B;",
+			body: "part w; part a : A :> w; part b : B :> w; part c : C :> w;", read: "b c", want: ErrTypeMismatch},
 		{name: "performance_and_object", decls: "part def A :> Node; action def Act;", body: "part w : Node; part a : A :> w; action p : Act [1] :> w;",
 			read: "p", want: ErrTypeMismatch},
 		{name: "lower_bound_above_the_subsetted_upper", decls: "part def A :> Node;", body: "part w : Node [1]; part a : A [2] :> w;",
@@ -274,15 +277,18 @@ func TestRuntimeRobustnessRequiredSubsetter(t *testing.T) {
 				if err != nil {
 					t.Fatalf("instantiate: %v", err)
 				}
+				// One of the features named by read is refused: which one, of several, is the one read last.
+				refused := strings.Fields(shared.read)
 				for range 2 {
+					var last error
 					for _, name := range order {
 						_, err := inst.GetFeatureValue(ctx, name)
-						if name != shared.read {
-							continue
+						if slices.Contains(refused, name) && err != nil {
+							last = err
 						}
-						if !errors.Is(err, shared.want) || err != nil && !strings.Contains(err.Error(), shared.wantText) {
-							t.Errorf("read order %v: %s: %v, want %v %s", order, name, err, shared.want, shared.wantText)
-						}
+					}
+					if !errors.Is(last, shared.want) || last != nil && !strings.Contains(last.Error(), shared.wantText) {
+						t.Errorf("read order %v: %s: %v, want %v %s", order, shared.read, last, shared.want, shared.wantText)
 					}
 				}
 			}

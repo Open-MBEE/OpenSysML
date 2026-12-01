@@ -2301,7 +2301,7 @@ func (ctx *Context) classifyShared(feat *EffectiveFeature, held []Value) error {
 			continue
 		}
 		obj := ctx.instances[id]
-		if obj == nil || obj.Type == nil || ctx.canClassify(obj, feat.Type) || ctx.disjointTypes(obj.Type, feat.Type) {
+		if obj == nil || obj.Type == nil || ctx.canClassify(obj, feat.Type) || slices.ContainsFunc(obj.types(), func(typ *symbols.Symbol) bool { return ctx.disjointTypes(typ, feat.Type) }) {
 			continue
 		}
 		if err := ctx.classify(obj, feat.Type); err != nil {
