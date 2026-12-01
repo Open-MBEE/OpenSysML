@@ -180,20 +180,20 @@ func TestDrawioInlineImportOfABodyLayoutInEachView(t *testing.T) {
 	}
 }
 
-// TestDrawioInlineImportWritesAFramedInheritedMemberOnItsDeclaration moves, inline, a member drawn in
-// the frame of the one usage inheriting it, which no Layout places: the Layout goes in its own body.
-func TestDrawioInlineImportWritesAFramedInheritedMemberOnItsDeclaration(t *testing.T) {
+// TestDrawioInlineImportRefusesAFramedInheritedMemberNoLayoutPlaces moves, inline, a member drawn in the
+// frame of a usage inheriting it, which no Layout places: its body is every usage's, so both are named.
+func TestDrawioInlineImportRefusesAFramedInheritedMemberNoLayoutPlaces(t *testing.T) {
 	for _, c := range [][2]string{{"state", "StateTransitionView"}, {"part", "InterconnectionView"}} {
-		t.Run(c[1], func(t *testing.T) {
-			w := c[0]
-			_, got, err := drawioDrag(t, "\t"+w+" def S { "+w+" x; }\n\t"+w+" def M { "+w+" a : S; }\n\tview v : "+c[1]+" { expose M; }\n", "P::S::x", 0, true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(got, w+" x {\n\t\t@DiagramLayout::Layout {") {
-				t.Errorf("the member's body was not given the Layout:\n%s", got)
-			}
-		})
+		for _, usages := range []struct{ decl, want string }{{"a : S;", "P::M::a::x is a member"}, {"a : S; " + c[0] + " b : S;", "P::M::a::x and P::M::b::x are a member"}} {
+			t.Run(c[1], func(t *testing.T) {
+				w := c[0]
+				_, got, err := drawioDrag(t, "\t"+w+" def S { "+w+" x; }\n\t"+w+" def M { "+w+" "+usages.decl+" }\n\tview v : "+c[1]+" { expose M; }\n", "P::S::x", 0, true)
+				var refusal *Error
+				if !errors.As(err, &refusal) || refusal.Failure != FailureReferencedElsewhere || !strings.Contains(refusal.Message, usages.want) {
+					t.Fatalf("got %v, want a refusal saying %q:\n%s", err, usages.want, got)
+				}
+			})
+		}
 	}
 }
 

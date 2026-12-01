@@ -120,7 +120,18 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 	if m.inlineSiteThrough(sem, target, op.Annotation) != nil {
 		return op
 	}
+	// The member's own body is every usage's: it is written only where a Layout there already places them.
+	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedInBody(sem, declared.sym) {
+		return op
+	}
 	return op.declared()
+}
+
+// placedInBody reports whether sym's own body states a Layout.
+func placedInBody(sem *semantics.Model, sym *symbols.Symbol) bool {
+	return slices.ContainsFunc(sem.LayoutSitesOf(sym), func(site *semantics.LayoutSite) bool {
+		return site.TypeFQN == semantics.LayoutFQN && !site.About
+	})
 }
 
 // inlineSiteThrough reports whether an annotation outside every view is stated about the
@@ -231,6 +242,16 @@ func (op Operation) as(c view.DrawioCopy) Operation {
 		op.View = c.View
 	}
 	return op
+}
+
+// copyNames names, each once and in order, the nodes drawn of op's element.
+func copyNames(op Operation) []string {
+	var names []string
+	for _, c := range op.Copies {
+		names = append(names, c.FQN)
+	}
+	sort.Strings(names)
+	return slices.Compact(names)
 }
 
 // sameAnnotationValue reports whether two operations write the same geometry.
@@ -518,6 +539,11 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 	}
 	if op.View == "" {
 		if target.owner != nil && m.inlineSiteThrough(sem, target, op.Annotation) == nil {
+			if names := copyNames(op); len(names) > 1 {
+				return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+					Message: fmt.Sprintf("%s are a member their owners inherit, declared elsewhere; state a %s about each in the body of a view",
+						strings.Join(names, " and "), layoutTypeName(op.Annotation))}
+			}
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
 					op.Target, notationName(target.owner), layoutTypeName(op.Annotation))}
