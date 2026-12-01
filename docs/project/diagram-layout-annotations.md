@@ -364,10 +364,12 @@ the general's waypoints again is a separate act, deleting the empty `Route` in t
 edit of the panel does it.
 
 A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
-each. An edit through one inheriting owner — a drag, a steered edge, a removed last waypoint,
-in a view or in none — would change the others with it, so it is refused as
-`shared-annotation`, naming the statement and the other targets; give the owner a statement
-of its own to edit it.
+each. An edit through one inheriting owner, or of a case's role through the case declaring
+it — a drag, a steered edge, a removed last waypoint, in a view or in none — would change
+the others with it, so it is refused as `shared-annotation`, naming the statement and the
+other targets; give the owner a statement of its own to edit it. The targets are counted by
+what the names resolve to: one target named twice is one. A Note or Picture edited by its
+own declaration is rewritten whole.
 
 An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
 same rule with no view body to write in. Made through the declaring owner it is the inline
