@@ -78,7 +78,10 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		// A declaration is no candidate for what it itself subsets, redefines or references.
 		flow := flowAt(doc.Content, scope, offset)
-		specializing, redefining, payload := declarationTargetAt(doc.Content, offset)
+		specializing, redefining, payload, usage := declarationTargetAt(doc.Content, offset)
+		c.usageTarget = specializing && usage
+		// beside holds the features declared next to a redefining usage, which it may not name.
+		var beside *symbols.Scope
 		switch {
 		case !specializing:
 		case flow != nil && payload:
@@ -91,17 +94,49 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		case flow != nil && payload && specializing:
 			// A redefinition names what the flow inherits; a subsetting, a feature the flow still has.
 			for _, sym := range s.ws.MembersOfSpecializable(scope, flow.Owner(), c.declaring, redefining) {
-				c.addSymbol(s, sym)
+				if inheritedBy(flow.Owner(), sym) {
+					c.addSymbol(s, sym)
+				}
+			}
+			// What surrounds the flow is the payload's to name too, with what its owner inherits.
+			if around := flow.Parent(); around != nil && around.Owner() != nil {
+				for _, sym := range s.ws.MembersOfSpecializable(scope, around.Owner(), c.declaring, false) {
+					if inheritedBy(around.Owner(), sym) {
+						c.addSymbol(s, sym)
+					}
+				}
 			}
 		case flow != nil && payload:
 			// A type is looked up by name, which the payload's redefinition hides.
 			for _, sym := range s.ws.MembersOf(scope, flow.Owner()) {
-				c.addSymbol(s, sym)
+				if inheritedBy(flow.Owner(), sym) {
+					c.addSymbol(s, sym)
+				}
+			}
+		case c.usageTarget:
+			// A usage redefines what its owner inherits or a feature around the owner, never one beside
+			// it; it subsets or references those and the ones beside it alike.
+			owner := scope.Owner()
+			if c.declaring != nil && c.declaring.Owner() != nil {
+				owner = c.declaring.Owner()
+			}
+			if owner == nil {
+				break
+			}
+			for _, sym := range s.ws.MembersOfSpecializable(scope, owner, c.declaring, redefining) {
+				// The usage's own name hides an inherited one from all but its redefinition.
+				hidden := !redefining && c.declaring != nil && symbols.MemberName(sym) == symbols.MemberName(c.declaring)
+				if inheritedBy(owner, sym) && !hidden {
+					c.addSymbol(s, sym)
+				}
+			}
+			if redefining {
+				beside = owner.Scope
 			}
 		}
 		for ; scope != nil; scope = scope.Parent() {
-			if scope == flow && payload && redefining {
-				continue // a feature of the flow is none its payload may redefine
+			if scope == beside || scope == flow && payload && redefining {
+				continue // a feature of the flow, or one beside the usage, is none to redefine
 			}
 			for _, sym := range scope.Members() {
 				c.addSymbol(s, sym)
@@ -132,6 +167,11 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	return c.list(), nil
 }
 
+// inheritedBy reports whether owner has member by name: its own, or one no supertype keeps private.
+func inheritedBy(owner, member *symbols.Symbol) bool {
+	return member.Visibility != ast.VisibilityPrivate || member.Owner() == owner
+}
+
 // completionItems accumulates items, keeping the first offered for the text it
 // inserts so a nearer declaration wins over an inherited or library name, while a
 // name spelling a keyword (`'part'`) and the keyword are each offered.
@@ -140,6 +180,9 @@ type completionItems struct {
 	items []protocol.CompletionItem
 	// declaring is the element whose own type or specialization target is being completed: never a candidate.
 	declaring *symbols.Symbol
+	// usageTarget is set where a usage names what it subsets, redefines or references: a feature,
+	// so no definition is offered and a package only as the start of a qualified name.
+	usageTarget bool
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -169,7 +212,7 @@ func (c *completionItems) addNamed(item protocol.CompletionItem, label string) {
 // both names a short-named declaration is referable by (`part def <v> Vehicle`),
 // the short name a redefining feature takes from the redefined one included.
 func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
-	if sym == nil || sym == c.declaring {
+	if sym == nil || sym == c.declaring || c.usageTarget && sym.Kind.IsDefinition() {
 		return
 	}
 	item := protocol.CompletionItem{
@@ -179,11 +222,22 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 	if doc := s.symbolDocumentation(sym); doc != nil {
 		item.Documentation = doc
 	}
-	name := symbols.MemberName(sym)
-	c.addNamed(item, name)
-	if short := s.ws.ShortNameOf(sym); short != "" && short != name {
-		c.addNamed(item, short)
+	named := c.addNamed
+	if c.usageTarget && (sym.Kind == symbols.SymbolPackage || sym.Kind == symbols.SymbolNamespace) {
+		named = c.addQualifier
 	}
+	name := symbols.MemberName(sym)
+	named(item, name)
+	if short := s.ws.ShortNameOf(sym); short != "" && short != name {
+		named(item, short)
+	}
+}
+
+// addQualifier offers item under the name label as the first segment of a qualified name: `M::`.
+func (c *completionItems) addQualifier(item protocol.CompletionItem, label string) {
+	item.Label = label
+	item.InsertText.Set(source.NameText(label) + "::")
+	c.add(item)
 }
 
 // addNamedSymbol offers sym under a visible spelling of its own — an alias name
@@ -614,15 +668,23 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 }
 
 // declarationTargetAt reports whether offset sits where the declaration being written names what it
-// specializes, whether by a redefinition, and whether it names that, or its type, for a flow's payload.
-func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload bool) {
+// specializes, whether by a redefinition, whether it names that, or its type, for a flow's payload,
+// and whether the declaration is a usage rather than a definition or a KerML type.
+func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage bool) {
 	offset = identStart(content, min(offset, len(content)))
-	afterOf, inList, target := false, false, false
+	afterOf, inList, target, bounds, usage := false, false, false, false, true
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
 	qualified := false
 	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
 		switch {
 		case t.IsTrivia():
+		case t.Kind == lexer.Keyword && declaresType[t.KeywordID] && !qualified:
+			usage = false
+		case bounds:
+			bounds = t.Kind != lexer.RBracket
+		case afterOf && target && !inList && t.Kind == lexer.LBracket:
+			// `of [1] T`: the multiplicity may precede the payload's type.
+			bounds = true
 		case qualified:
 			// A segment of a qualified name is a name, whatever word it is (`Carry::default`).
 			qualified, target = false, false
@@ -635,7 +697,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			afterOf, inList, target = false, false, false
 		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":
 			// A value follows: the names in it are not what the declaration specializes.
-			return false, false, false
+			return false, false, false, usage
 		case t.Kind == lexer.Colon:
 			inList, target, specializing, redefining = true, true, false, false
 		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
@@ -651,7 +713,15 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			inList, target = false, false
 		}
 	}
-	return target && specializing, target && redefining, target && afterOf
+	target = target && !bounds
+	return target && specializing, target && redefining, target && afterOf, usage
+}
+
+// declaresType holds the keywords of a declaration that specializes types rather than features.
+var declaresType = map[string]bool{
+	"def": true, "type": true, "classifier": true, "class": true, "struct": true, "datatype": true,
+	"assoc": true, "behavior": true, "function": true, "predicate": true, "interaction": true,
+	"metaclass": true, "specialization": true, "subclassifier": true, "subtype": true,
 }
 
 // declaringAt returns the element being written in the statement offset is in: the member of one of

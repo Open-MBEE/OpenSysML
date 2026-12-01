@@ -64,7 +64,7 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 			if _, ok := items["payload"]; ok != tc.want {
 				t.Errorf("payload offered = %t, want %t", ok, tc.want)
 			}
-			if _, ok := items["Fuel"]; !ok {
+			if _, ok := items["M"]; !ok {
 				t.Error("the names in scope are no longer offered")
 			}
 		})

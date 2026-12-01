@@ -846,8 +846,16 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		// What declaring specializes gives it its types, which its kind must take.
+		typed := func(member *symbols.Symbol) bool {
+			return declaring == nil || passes.UsageTakesTypesOf(sem, resolver, declaring, member)
+		}
 		if !redefining {
-			out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring))
+			for _, member := range w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring)) {
+				if typed(member) {
+					out = append(out, member)
+				}
+			}
 			return
 		}
 		generals := sem.DirectSupertypes(sym)
@@ -857,7 +865,7 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 		}
 		for _, general := range generals {
 			for _, member := range w.memberSymbolsLocked(resolver, sem, scope, general) {
-				if sem.RedefinableIn(sym, declaring, member) {
+				if sem.RedefinableIn(sym, declaring, member) && typed(member) {
 					out = append(out, member)
 				}
 			}

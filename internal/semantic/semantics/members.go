@@ -37,10 +37,18 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
-// RedefinableIn reports whether declaring, no end feature and being written in sym (nil when it
-// declares no name), may redefine general: no end, and none another feature of sym then names in vain.
+// RedefinableIn reports whether declaring, no end feature and being written in sym (nil when it declares
+// no name), may redefine general: no end, of its direction, none another feature of sym then names in vain.
 func (m *Model) RedefinableIn(sym, declaring, general *symbols.Symbol) bool {
 	if sym == nil || general == nil || declaresEnd(general) {
+		return false
+	}
+	// An `in` or `out` is restated by what redefines it, `inout` by some direction (KerML 8.3.3.3.8).
+	direction := ast.DirNone
+	if declaring != nil {
+		direction = declaredDirection(declaring)
+	}
+	if of := m.directionThrough(sym, general); of != ast.DirNone && of != direction && (of != ast.DirInOut || direction == ast.DirNone) {
 		return false
 	}
 	// A redefinition under another name hides general's from what subsets or references it by name.
