@@ -295,7 +295,10 @@ port or edge whose text you retyped with only its name changed renames the eleme
 reference to it. Cells that name no element, elements the rendering no longer has and cells you
 deleted are reported, not created or deleted, as are a label edited beyond its name, a name that
 is not valid or already taken, an emptied note and a picture given embedded data or a file outside
-the view's directory. The same import is
+the view's directory. The `opensysml.diagram.importInto` setting says where the metadata goes:
+`view`, the default, writes it in the view's body, so it holds in that view alone; `elements`
+writes it beside the elements, so it holds in every view — inline on a declaration, and in the
+body of the definition inheriting a member for one drawn there. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
 planned edits and a diff first.
 

@@ -19,7 +19,7 @@ import {
   validName,
 } from "./edits";
 import { ExportHost, exportRendering, serverElements, serverForms, serverReadsDepth, serverStyles } from "./export";
-import { importReport } from "./importdiagram";
+import { importIntoOf, importParams, importReport } from "./importdiagram";
 import {
   APPLY_MODEL_EDIT_CAPABILITY,
   CROSS_DOCUMENT_CAPABILITY,
@@ -37,7 +37,6 @@ import {
   RENDER_CAPABILITY,
   RENDER_CHANGED_METHOD,
   IMPORT_DIAGRAM_METHOD,
-  ImportDiagramParams,
   ImportDiagramResult,
   RENDER_METHOD,
   RENDER_PALETTE_CAPABILITY,
@@ -572,7 +571,8 @@ export class DiagramPanels implements vscode.Disposable {
     if (!file) {
       return;
     }
-    const params: ImportDiagramParams = { textDocument: { uri: resolved.uri.toString() }, path: file.fsPath };
+    const into = importIntoOf(vscode.workspace.getConfiguration("opensysml.diagram", resolved.uri).get<unknown>("importInto"));
+    const params = importParams(resolved.uri.toString(), file.fsPath, into);
     let result: ImportDiagramResult;
     try {
       result = await client.sendRequest<ImportDiagramResult>(IMPORT_DIAGRAM_METHOD, params);
