@@ -5,12 +5,13 @@ for, how to build and run them, what works in them, and what a WebAssembly host 
 with the message each limitation answers with, so a refusal is never mistaken for a defect.
 
 Stable releases ship `sysml-wasm.wasm` and `sysml-prod.wasm.gz` (the gzip-compressed
-browser build of the `sysml` REPL) with their matching `wasm_exec.js`, list all three
-in the signed `SHA256SUMS.txt`, and cover them with SLSA provenance.
-Nightly snapshots list the same assets in their cosign-signed checksum
-manifest; like every nightly asset, they have no SLSA provenance. The npm
-package `@openmbee/opensysml-wasm` carries all three assets. Other WebAssembly builds
-remain available from source for hosts that run modules rather than executables.
+browser build of the `sysml` REPL) with their matching `wasm_exec.js`, their Brotli forms
+`sysml-wasm.wasm.br` and `sysml-prod.wasm.br`, and list all of them in the signed
+`SHA256SUMS.txt`; the release's SLSA provenance covers the assets it publishes. Nightly
+snapshots list the same assets in their cosign-signed checksum manifest; like every nightly
+asset, they have no SLSA provenance. The npm package `@openmbee/opensysml-wasm` carries all
+five assets. Other WebAssembly builds remain available from source for hosts that run modules
+rather than executables.
 
 ## Building
 
@@ -385,9 +386,10 @@ make build-wasm-js LSP_WASM_TAGS=   # the full WebAssembly language server
 ```
 
 Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: the lean core is
-36,024,195 raw bytes, 7,639,240 bytes gzipped with gzip `-9`, and 5,598,699 bytes with Brotli
-`-q 11`; the full module built without the tag is 55,693,393 raw and 11,936,867 gzipped. The
-wasm gate embeds the library snapshot it generates for the run.
+36,024,203 raw bytes, 7,570,303 bytes gzipped with gzip `-9`, and 5,598,699 bytes with Brotli
+`-q 11`; the full module built without the tag is 55,290,671 raw, 11,313,629 gzipped and
+8,231,569 Brotli. The wasm gate embeds the library snapshot it generates for the run and
+measures 36,024,195 raw / 7,639,241 gzipped for the lean core.
 
 ## What works
 
