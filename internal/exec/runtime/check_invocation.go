@@ -128,6 +128,18 @@ func (inv *Invocation) Performers() []*Instance {
 	return selves
 }
 
+// StatePerformers lists the distinct objects the started state machines perform on,
+// in start order.
+func (inv *Invocation) StatePerformers() []*Instance {
+	var selves []*Instance
+	for _, exec := range inv.States {
+		if exec.self != nil && !slices.Contains(selves, exec.self) {
+			selves = append(selves, exec.self)
+		}
+	}
+	return selves
+}
+
 // performer is an object a started behavior performs on, spelled as the surface named it.
 type performer struct {
 	name string

@@ -45,6 +45,9 @@ type Property struct {
 	// Conditions are the requirements and constraints asked about, in the order
 	// named; none for deadlock freedom. Several hold together, as one property.
 	Conditions []*symbols.Symbol
+	// Asserted are the Conditions the action asserts of its own performance, each
+	// with the scope it resolves in; one that cannot be evaluated is not violated.
+	Asserted map[*symbols.Symbol]*symbols.Scope
 	// Name is the property as a verdict names it.
 	Name string
 	// Violated[i] holds when state i violates the property: a required
@@ -75,31 +78,56 @@ func (e *Encoding) Deadlock() *Property {
 // violates it, one where any cannot be evaluated leaves it undefined; one reading
 // a feature the action does not carry is refused. An empty set is refused as no condition.
 func (e *Encoding) Conditions(ctx *runtime.Context, syms []*symbols.Symbol, scope *symbols.Scope) (*Property, error) {
-	if len(syms) == 0 {
+	return e.ConditionsAsserting(ctx, nil, syms, scope)
+}
+
+// ConditionsAsserting is Conditions with the constraints the action asserts of its
+// own performance: a state where one is false violates the property, one where it
+// cannot be evaluated does not.
+func (e *Encoding) ConditionsAsserting(ctx *runtime.Context, asserted []runtime.Asserted, syms []*symbols.Symbol, scope *symbols.Scope) (*Property, error) {
+	if len(syms) == 0 && len(asserted) == 0 {
 		return nil, fmt.Errorf("%w: no constraint or requirement named", runtime.ErrNotAConstraint)
 	}
-	p := &Property{Violated: make([]*solve.Term, e.Moves+1), Undefined: make([]*solve.Term, e.Moves+1)}
+	p := &Property{Violated: make([]*solve.Term, e.Moves+1), Undefined: make([]*solve.Term, e.Moves+1),
+		Asserted: make(map[*symbols.Symbol]*symbols.Scope, len(asserted))}
 	for i := range p.Violated {
 		p.Violated[i], p.Undefined[i] = solve.BoolTerm(false), solve.BoolTerm(false)
 	}
 	var names []string
-	for i, sym := range syms {
+	add := func(sym *symbols.Symbol, scope *symbols.Scope, asserted bool) error {
 		kind, expr, err := e.condition(ctx, sym, scope)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		switch {
-		case i == 0:
+		case len(p.Conditions) == 0:
 			p.Kind = kind
 		case p.Kind != kind:
 			p.Kind = PropertyConditions
 		}
 		p.Conditions = append(p.Conditions, sym)
-		names = append(names, kind.String()+" "+sym.Name)
+		names = append(names, kind.String()+" "+runtime.SymbolText(sym))
 		for s := 0; s <= e.Moves; s++ {
 			value, defined := e.environment(e.States[s]).evaluate(expr)
 			p.Violated[s] = or(p.Violated[s], and(defined, not(value)))
-			p.Undefined[s] = or(p.Undefined[s], not(defined))
+			if !asserted {
+				p.Undefined[s] = or(p.Undefined[s], not(defined))
+			}
+		}
+		return nil
+	}
+	for _, a := range asserted {
+		if slices.Contains(syms, a.Symbol) {
+			continue
+		}
+		p.Asserted[a.Symbol] = a.Scope
+		if err := add(a.Symbol, a.Scope, true); err != nil {
+			return nil, err
+		}
+	}
+	for _, sym := range syms {
+		if err := add(sym, scope, false); err != nil {
+			return nil, err
 		}
 	}
 	p.Name = strings.Join(names, " and ")

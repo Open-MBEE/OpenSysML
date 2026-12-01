@@ -39,6 +39,9 @@ type ActionExecutor struct {
 	// declared is the usage whose body action states, when it states another's: its
 	// members value the parameters they redefine. Nil for an action performing its own body.
 	declared *symbols.Symbol
+	// asserted are the constraints the action asserts of its performance, once listed.
+	asserted      []Asserted
+	assertedKnown bool
 	// tool is the ToolExecution annotating performed, whose tool performs the action in
 	// place of its body; nil for an action performed by its body.
 	tool *toolExecution
@@ -871,6 +874,10 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 	var progress dueProgress
 	wait := bodyWait{held: e}
 	for e.state == StateRunning || e.state == StateWaiting {
+		if err := e.assertedViolation(); err != nil {
+			e.endPausedBodies()
+			return err
+		}
 		// Tokens parked on the clock alone: advancing it is what moves them; a run
 		// performing this action for a body pauses that body instead.
 		if e.state == StateWaiting && e.waitsOnClock(nil) && !e.canProceed(nil) {
@@ -925,7 +932,7 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 		e.endPausedBodies()
 		return err
 	}
-	return nil
+	return e.assertedViolation()
 }
 
 // pauseAfterMove pauses the body performing this action after one token move where
@@ -3776,20 +3783,53 @@ func (e *ActionExecutor) Data() map[string]Value {
 }
 
 // Held is a copy of what a performance holds at one moment: the features it
-// holds, and their values looked up under the names the performance keys them by.
+// holds, and their values looked up under the names the performance keys them by;
+// and the attributes of the object it performs on, with the values that object holds.
 type Held struct {
-	features []lower.Attribute
-	data     map[string]Value
-	aliases  map[string]string
+	features  []lower.Attribute
+	data      map[string]Value
+	aliases   map[string]string
+	performer map[*symbols.Symbol]performerValue
+}
+
+// performerValue is what the performing object holds for one of its attributes.
+type performerValue struct {
+	value Value
+	held  bool
 }
 
 // Held copies what the action's own performance holds now.
 func (e *ActionExecutor) Held() Held {
 	return Held{
-		features: slices.Clone(e.features),
-		data:     maps.Clone(e.root.data),
-		aliases:  maps.Clone(e.root.aliases),
+		features:  slices.Clone(e.features),
+		data:      maps.Clone(e.root.data),
+		aliases:   maps.Clone(e.root.aliases),
+		performer: e.performerHeld(),
 	}
+}
+
+// performerHeld reads each attribute of the performing object as an outcome reports
+// it, a default derived when not yet read; nil without a performing object.
+func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
+	if e.self == nil {
+		return nil
+	}
+	values := e.ctx.attributesHeld(e.self)
+	held := make(map[*symbols.Symbol]performerValue)
+	for name, fv := range e.self.FeatureValues {
+		if of := fv.Feature; of != nil && of.Symbol != nil && of.Symbol.Kind.IsAttributeLike() {
+			value, ok := values[name]
+			held[of.Symbol] = performerValue{value: value, held: ok}
+		}
+	}
+	return held
+}
+
+// PerformerValue is the value the performing object holds for its attribute sym:
+// owned reports whether sym is one of its attributes, held whether it holds a value.
+func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool) {
+	v, owned := h.performer[sym]
+	return v.value, v.held, owned
 }
 
 // Features are the attributes and parameters the performance holds, the graph's

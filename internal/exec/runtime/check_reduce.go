@@ -217,7 +217,7 @@ func (c *checker) relation(a, b clockWaiter) lower.Relation {
 // whose future may let it go on, since a schedule outside the set could
 // otherwise reach its dependent moves.
 func (c *checker) persistent(all, sleep []searchMove) []searchMove {
-	if !c.opts.Reduce || len(c.props) > 0 {
+	if !c.opts.Reduce || len(c.props) > 0 || len(c.asserted) > 0 {
 		return slices.Clone(all)
 	}
 	awake := func(m searchMove) bool {

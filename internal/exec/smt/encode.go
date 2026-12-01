@@ -851,6 +851,9 @@ func (e *Encoding) initial() error {
 			env.values[base.Name] = solve.BoolTerm(false)
 		}
 	}
+	if err := e.initialPerformer(env); err != nil {
+		return err
+	}
 	failed, err := e.initialInputs(env)
 	if err != nil {
 		return err
@@ -871,6 +874,32 @@ func (e *Encoding) initial() error {
 		}
 	}
 	e.assert(eq(solve.VarTerm(s.Failed), or(failed...)), initialState)
+	return nil
+}
+
+// initialPerformer starts each attribute of the performing object the flow reads or
+// writes at the value the object holds, as the interpreter resolves the name: one
+// the object holds no value for is refused.
+func (e *Encoding) initialPerformer(env *env) error {
+	label := e.Flow.label(initialOf(e.Flow.Graph))
+	for _, base := range e.Features {
+		if base.Symbol == nil {
+			continue
+		}
+		value, held, owned := e.held.PerformerValue(base.Symbol)
+		if !owned {
+			continue
+		}
+		if !held {
+			return &UnsupportedError{Node: label, Construct: "feature " + base.Name,
+				Reason: "the performing object holds no value for it; a performing object's feature is encoded from the value it holds"}
+		}
+		term, err := e.translator.Literal(base, value)
+		if err != nil {
+			return refusal(label, "value the performing object holds for "+base.Name, err)
+		}
+		env.write(base.Name, term)
+	}
 	return nil
 }
 
