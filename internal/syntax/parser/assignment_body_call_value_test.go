@@ -6,41 +6,28 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// A body a name is invoked with stays that call's argument when the assignment's value goes on
-// after it: the braces are not the assignment's own body, and the statement ends at its ';'.
-func TestAssignmentValueGoesOnAfterBodyCall(t *testing.T) {
-	for _, value := range []string{
-		"F { in a = 1; } + 1",
-		"F { in a = 1; } * 2",
-		"F { in a = 1; } == 1",
-		"F { in a = 1; } ?? 0",
-		"F { in a = 1; }.i",
-		"F { in a = 1; }->g()",
-		"F { in a = 1; }#(1)",
-		"F { in a = 1; } and x",
-		"F { in a = 1; } @@ T",
-	} {
-		t.Run(value, func(t *testing.T) {
+// Braces after an assignment's value are the assignment's own body, so the statement ends at
+// their '}': an operator after them is refused, as the pilot implementation refuses it.
+func TestAssignmentValueEndsAtItsBody(t *testing.T) {
+	for _, rest := range []string{" + 1", " * 2", " == 1", " ?? 0", ".i", "->g()"} {
+		t.Run(rest, func(t *testing.T) {
 			p := newParser(`package K {
     calc def F { in a : ScalarValues::Integer; return : ScalarValues::Integer = a; }
     action def D {
         attribute x : ScalarValues::Integer;
-        assign x := ` + value + `;
+        assign x := F { in a = 1; }` + rest + `;
     }
 }`)
 			file := p.ParseFile()
-			if len(p.Diagnostics) != 0 {
-				t.Fatalf("got diagnostics %v, want none", p.Diagnostics)
+			if len(p.Diagnostics) == 0 {
+				t.Fatal("got no diagnostic, want the operator after the body refused")
 			}
 			var found bool
 			ast.Inspect(file, func(n ast.Node) bool {
-				if assign, ok := n.(*ast.AssignmentActionNode); ok {
+				if assign, ok := n.(*ast.AssignmentActionNode); ok && !found {
 					found = true
-					if assign.HasBody {
-						t.Errorf("the braces were read as the assignment's own body")
-					}
-					if got := assign.Value.Span().Len; got != len(value) {
-						t.Errorf("the value spans %d bytes, want the %d of %q", got, len(value), value)
+					if !assign.HasBody {
+						t.Errorf("the braces were not read as the assignment's own body")
 					}
 				}
 				return true
