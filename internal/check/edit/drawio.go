@@ -7,12 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
-// DrawioOperations turns the edits an import of a draw.io file found into the
-// operations writing them: each annotation stated in the body of the imported
-// view, or of the view nested in it that drew the element — inline on the element
-// with inline set — and, whatever the scope, inline
-// on an element no qualified name reaches, as a view's body cannot name it. A
-// moved note or picture rewrites the annotation that drew it.
+// DrawioOperations turns a draw.io import's edits into operations: each annotation in the body of the view that drew
+// its element (the imported one or one nested in it), or inline with inline set or where no qualified name reaches.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
 	for _, e := range imp.Edits {
