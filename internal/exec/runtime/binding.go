@@ -1198,7 +1198,8 @@ func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(
 	return lower.Known && !lower.Infinite && holds(lower.Value)
 }
 
-// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object.
+// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object
+// or is given one by a feature subsetting it.
 func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
 	if endpoint.expr != nil || endpoint.selects() {
 		return false
@@ -1206,7 +1207,7 @@ func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
 	for _, loc := range endpoint.locations {
 		fv := loc.instance.FeatureValues[loc.name]
 		if fv == nil || fv.Feature == nil || fv.Materialized || ctx.holdsData(fv.Feature) ||
-			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) {
+			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) || ctx.populatedBelow(loc.instance, loc.name) {
 			return false
 		}
 	}

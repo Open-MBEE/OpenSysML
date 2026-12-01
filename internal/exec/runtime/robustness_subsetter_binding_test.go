@@ -542,3 +542,50 @@ func TestRuntimeRobustnessSubsetterBindingUnderACollectionNamingACollection(t *t
 		}
 	}
 }
+
+const optionalBoundSrc = "package test { part def Node; part def Box { part y : Node; part opt : Node [0..1]; part s : Node :> opt; bind opt = y; } }"
+
+// An optional part bound to another holds the object its subsetter makes, and so does the other end: the
+// binding makes no second object for it, whichever is read first.
+func TestRuntimeRobustnessSubsetterBindingOfAnOptionalHoldsItsSubsetters(t *testing.T) {
+	for _, order := range readOrders([]string{"opt", "s", "y"}) {
+		ctx, inst, err := instantiateWithLibraries(t, optionalBoundSrc, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		var first Value
+		for i, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			if i == 0 {
+				first = fv.HeldValue()
+			} else if !ctx.equalValues(first, fv.HeldValue()) {
+				t.Errorf("read order %v: %s holds %s, want %s", order, name, FormatValue(fv.HeldValue()), FormatValue(first))
+			}
+		}
+	}
+}
+
+// A required part bound to another holds its subsetter's object the same way.
+func TestRuntimeRobustnessSubsetterBindingOfARequiredHoldsItsSubsetters(t *testing.T) {
+	src := strings.Replace(optionalBoundSrc, " [0..1]", "", 1)
+	for _, order := range readOrders([]string{"opt", "s", "y"}) {
+		ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		held := map[string]bool{}
+		for _, name := range order {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("read order %v: %s: %v", order, name, err)
+			}
+			held[FormatValue(fv.HeldValue())] = true
+		}
+		if len(held) != 1 {
+			t.Errorf("read order %v: holds %v, want one object", order, held)
+		}
+	}
+}

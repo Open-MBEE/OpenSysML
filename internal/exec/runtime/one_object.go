@@ -83,6 +83,13 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 	if !slices.ContainsFunc(held, func(sub string) bool { return find(sub) == class }) {
 		return ""
 	}
+	// A subsetter of the class read before name has made the one object already.
+	for _, sub := range held {
+		made := inst.FeatureValues[sub]
+		if find(sub) == class && made != nil && made.Materialized && !ctx.disjointTypes(made.Feature.Type, fv.Feature.Type) {
+			return sub
+		}
+	}
 	for _, of := range feats {
 		if find(of.Name) != class || !ctx.makesAlone(inst, of.Feature) {
 			continue
