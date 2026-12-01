@@ -254,9 +254,9 @@ build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-was
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
-	$(BROTLI) -o $(CURDIR)/$(WASM_DIR)/release/sysml-wasm.wasm.br $(CURDIR)/$(WASM_DIR)/release/sysml-wasm.wasm
+	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-wasm.wasm.br) $(abspath $(WASM_DIR)/release/sysml-wasm.wasm)
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
-	$(BROTLI) -o $(CURDIR)/$(WASM_DIR)/release/sysml-prod.wasm.br $(CURDIR)/$(WASM_DIR)/release/sysml-prod.wasm
+	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-prod.wasm.br) $(abspath $(WASM_DIR)/release/sysml-prod.wasm)
 	gzip -9nf $(WASM_DIR)/release/sysml-prod.wasm
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/release/wasm_exec.js
 	@echo "✓ Built $(WASM_DIR)/release/sysml-wasm.wasm, sysml-prod.wasm.gz and wasm_exec.js ($(VERSION))"
@@ -280,7 +280,7 @@ build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable und
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
-	$(BROTLI) -o $(CURDIR)/$(WASM_DIR)/wasip1/sysml-lsp.wasm.br $(CURDIR)/$(WASM_DIR)/wasip1/sysml-lsp.wasm
+	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm))
 	@echo "✓ Built $(WASM_DIR)/wasip1 ($(VERSION))"
 
 build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js that runs them
@@ -290,7 +290,7 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
 		GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
-	$(BROTLI) -o $(CURDIR)/$(WASM_DIR)/js/sysml-lsp.wasm.br $(CURDIR)/$(WASM_DIR)/js/sysml-lsp.wasm
+	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/js/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/js/sysml-lsp.wasm))
 	@cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" $(WASM_DIR)/js/wasm_exec.js
 	@echo "✓ Built $(WASM_DIR)/js ($(VERSION))"
 
