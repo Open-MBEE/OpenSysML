@@ -256,7 +256,8 @@ func TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport(t *testing.
 }
 
 // TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt clears the Style of a seat as declared where one
-// statement is about it and about the seat of one tank's valve: that one keeps it.
+// statement is about it and about the seat of one tank's valve: in a view that one keeps it, and
+// with no view to split it for the statement goes whole.
 func TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt(t *testing.T) {
 	const kept = "metadata Style about Plant::tank2::valve::seat { fill = \"#00FF00\"; }"
 	for _, c := range []struct{ name, declared, view string }{
@@ -276,8 +277,8 @@ func TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := string(res.Content); !strings.Contains(got, kept) || strings.Contains(got, c.declared+",") {
-				t.Errorf("the seat of tank2's valve did not keep the Style alone:\n%s", got)
+			if got := string(res.Content); strings.Contains(got, kept) != (c.view != "") || strings.Contains(got, c.declared+",") {
+				t.Errorf("the statement was not split in a view alone:\n%s", got)
 			}
 		})
 	}

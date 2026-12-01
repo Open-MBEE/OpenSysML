@@ -236,6 +236,12 @@ func auditShapes() []auditShape {
 		{name: "both usages drawn as one node, the edited one named first, in the view", undrawn: true, beside: "P::pump", model: func(through string, usages int) (string, string) {
 			return auditMerged(through, usages, fmt.Sprintf("Plant::tank%d::%s, Plant::tank1::%s, pump", usages, through, through))
 		}},
+		{name: "both usages drawn as one node, each its own statement, in the view", undrawn: true, beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditMerged(through, usages, "Plant::tank1::"+through, fmt.Sprintf("Plant::tank%d::%s", usages, through), "pump")
+		}},
+		{name: "both usages drawn as one node, each its own statement, the edited one first, in the view", undrawn: true, beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditMerged(through, usages, fmt.Sprintf("Plant::tank%d::%s", usages, through), "Plant::tank1::"+through, "pump")
+		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose Plant::**;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through), "\n\t", "\n\t\t") + "\t}\n", ""
@@ -252,11 +258,15 @@ func auditUndrawn(through string, usages int, inPackage, inView string) (string,
 }
 
 // auditMerged is a model whose P::v exposes both usages of the node by path, drawing them as one
-// node beside a pump, and states one annotation about the names in about.
-func auditMerged(through string, usages int, about string) (string, string) {
+// node beside a pump, and states a Layout and a Style about each of the about clauses given.
+func auditMerged(through string, usages int, abouts ...string) (string, string) {
+	stated := ""
+	for _, about := range abouts {
+		stated += "\t" + strings.ReplaceAll(auditAbout(about), "\n\t", "\n\t\t")
+	}
 	return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
-		fmt.Sprintf("\tview v : GeneralView { expose Plant::tank1::%s; expose Plant::tank%d::%s; expose pump;\n\t", through, usages, through) +
-		strings.ReplaceAll(auditAbout(about), "\n\t", "\n\t\t") + "\t}\n" +
+		fmt.Sprintf("\tview v : GeneralView { expose Plant::tank1::%s; expose Plant::tank%d::%s; expose pump;\n", through, usages, through) +
+		stated + "\t}\n" +
 		"\tview w : GeneralView { expose Plant::tank1::" + through + "; }\n", ""
 }
 

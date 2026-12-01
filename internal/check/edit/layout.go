@@ -78,6 +78,23 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			target.owner, target.owners = nil, nil
 		}
 	}
+	var byPath []*semantics.LayoutSite
+	if target.site == nil && target.view == nil && op.ImportedFrom == "" && !op.Drawn && (op.Annotation == semantics.LayoutFQN || op.Annotation == semantics.StyleFQN) {
+		// An edit naming no view has no view to split a statement for: the statement is edited whole.
+		if site == nil && target.owner == nil && bindings == nil {
+			// Cleared as declared, the element loses what is stated of its usages by path.
+			byPath = in.statedByUsagePath(r, sem, target.sym, op.Annotation)
+			site = first(byPath)
+		}
+		if site != nil && site.About {
+			if refs := symbols.MetadataAboutRefs(site.Node); target.owner != nil && len(refs) > 1 {
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("one %s is about %s and %d more; edit %s in a view, or the statement by the declared name of what it is about",
+						layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op))}
+			}
+			target.site = site
+		}
+	}
 	var drawnBy []*ast.QualifiedName
 	lone := in.loneNodeSite(i, op, renderer, sem, target)
 	if lone != nil {
@@ -142,6 +159,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	default:
 		splices = in.updateAnnotation(site, bindings, features)
 	}
+	for _, other := range byPath {
+		if other != site {
+			splices = append(splices, in.clearAnnotation(other, target.sym))
+		}
+	}
 	splices = m.addressed(splices, i, op, in)
 	if bindings == nil && target.sole {
 		cleared := []ast.Node{site.Node}
@@ -156,6 +178,13 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			}
 			splices = append(splices, more...)
 		}
+	}
+	if bindings != nil && lone != nil {
+		more, err := m.setBeside(i, op, r, sem, lone, target, bindings)
+		if err != nil {
+			return nil, err
+		}
+		splices = append(splices, more...)
 	}
 	if bindings == nil && lone != nil {
 		more, err := m.clearedNext(i, op, r, sem, lone, target)
@@ -189,6 +218,55 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 		return nil
 	}
 	return site
+}
+
+// statedByUsagePath are the annotations of type typeFQN the document states outside a view about
+// sym by the path of a usage inheriting it, one for each statement.
+func (m Model) statedByUsagePath(r *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, typeFQN string) []*semantics.LayoutSite {
+	var out []*semantics.LayoutSite
+	for _, site := range sem.LayoutSitesOf(sym) {
+		if site.TypeFQN != typeFQN || !site.About || site.View != nil || site.General != nil {
+			continue
+		}
+		if sem.AboutUsage(site, sym) && symbols.DocNameOf(site.Scope) == m.Source.Name() && len(m.namesOf(r, site, sym)) > 0 &&
+			!slices.ContainsFunc(out, func(seen *semantics.LayoutSite) bool { return seen.Node == site.Node }) {
+			out = append(out, site)
+		}
+	}
+	return out
+}
+
+// setBeside gives the other annotations stated where site is about the one node of target what
+// site now states: each feature site bound or binds, leaving the ones only the other states.
+func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget, bindings []MetadataValue) ([]splice, error) {
+	var features []string
+	for _, b := range site.Bindings {
+		features = append(features, b.Feature)
+	}
+	for _, b := range bindings {
+		features = append(features, b.Feature)
+	}
+	var splices []splice
+	for _, other := range sem.LayoutSitesOf(target.sym) {
+		if other == site || other.Node == site.Node || other.TypeFQN != site.TypeFQN || other.General != nil ||
+			(other.View == nil) != (site.View == nil) || other.View != nil && other.View.Decl != site.View.Decl {
+			continue
+		}
+		docName := symbols.DocNameOf(other.Scope)
+		in, ok := m.inDocument(docName)
+		if !ok {
+			return nil, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+				Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
+					layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+		}
+		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
+			// One about another element too keeps that element's; the node is left to the others.
+			splices = append(splices, m.addressed(in.dropAboutRefs(other, all), i, op, in)...)
+		} else {
+			splices = append(splices, m.addressed(in.updateAnnotation(other, bindings, features), i, op, in)...)
+		}
+	}
+	return splices, nil
 }
 
 // clearedNext clears the element of target from each annotation that would draw its one node

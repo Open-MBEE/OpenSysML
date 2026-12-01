@@ -142,3 +142,94 @@ func TestClearingTheStyleOfTheOneNodeAViewDrawsLeavesNoneDrawingIt(t *testing.T)
 		}
 	}
 }
+
+// TestSettingTheOneNodeAViewDrawsRewritesEveryStatementAboutIt pins that a node two statements
+// name by two paths is set in both, by either name and in either order, keeping what one alone states.
+func TestSettingTheOneNodeAViewDrawsRewritesEveryStatementAboutIt(t *testing.T) {
+	for _, order := range [][2]string{{"tank1", "tank2"}, {"tank2", "tank1"}} {
+		src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
+			"\t\tmetadata Layout about Plant::" + order[0] + "::valve { x = 300; y = 200; }\n" +
+			"\t\tmetadata Layout about Plant::" + order[1] + "::valve { x = 500; y = 200; }\n" +
+			"\t\tmetadata Style about Plant::" + order[0] + "::valve { fill = \"#00FF00\"; }\n" +
+			"\t\tmetadata Style about Plant::" + order[1] + "::valve { fill = \"#0000FF\"; bold = true; }\n\t}\n}\n"
+		for _, target := range []string{"P::Plant::tank1::valve", "P::Plant::tank2::valve", "P::Tank::valve"} {
+			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{
+				SetLayout(target, "P::v", &semantics.Layout{X: 340, Y: 200}),
+				SetStyle(target, "P::v", &semantics.Style{Fill: "#FFCC00"}),
+			})
+			if err != nil {
+				t.Fatalf("%v, by %s: %v", order, target, err)
+			}
+			got := string(res.Content)
+			if drawn := valvesDrawn(t, got, "P::v"); len(drawn) != 1 || drawn[0] != "340#FFCC00" ||
+				strings.Count(got, "x = 340; y = 200;") != 2 || strings.Count(got, "fill = \"#FFCC00\";") != 2 || strings.Count(got, "bold = true;") != 1 {
+				t.Errorf("%v, by %s: the valve is drawn %v after:\n%s", order, target, drawn, got)
+			}
+		}
+	}
+}
+
+// TestAnEditNamingNoViewEditsTheStatementWhole pins that a statement outside a view is never split
+// by an edit naming no view: by the declared name it is rewritten or removed whole, a clear taking
+// the usages' statements and a set leaving them for the declaration's own, and by a usage path
+// naming part of it the edit is refused.
+func TestAnEditNamingNoViewEditsTheStatementWhole(t *testing.T) {
+	views := "\tview v : GeneralView { expose Plant::tank2::valve; }\n\tview w : GeneralView { expose Plant::tank1::valve; }\n}\n"
+	const placed = " { x = 300; y = 200; }\n"
+	for _, c := range []struct {
+		about, target string
+		set, clear    string
+	}{
+		{"Tank::valve, Plant::tank2::valve", "P::Tank::valve", "metadata Layout about Tank::valve, Plant::tank2::valve { x = 340; y = 200; }", ""},
+		{"Tank::valve, Plant::tank2::valve", "P::Plant::tank2::valve", "REFUSED", "REFUSED"},
+		{"Plant::tank1::valve, Plant::tank2::valve", "P::Tank::valve", "@DiagramLayout::Layout { x = 340; y = 200; }", ""},
+		{"Plant::tank1::valve, Plant::tank2::valve", "P::Plant::tank1::valve", "REFUSED", "REFUSED"},
+		{"Plant::tank1::valve, Plant::tank2::valve", "P::Plant::tank2::valve", "REFUSED", "REFUSED"},
+		{"Plant::tank1::valve" + placed + "\tmetadata Layout about Plant::tank2::valve", "P::Tank::valve", "@DiagramLayout::Layout { x = 340; y = 200; }", ""},
+		{"Tank::valve, motor", "P::Tank::valve", "metadata Layout about Tank::valve, motor { x = 340; y = 200; }", ""},
+		{"Plant::tank2::valve, motor", "P::Plant::tank2::valve", "REFUSED", "REFUSED"},
+	} {
+		src := usageChainHead + undrawnTanks + "\tpart motor;\n\tmetadata Layout about " + c.about + placed + views
+		for _, set := range []bool{true, false} {
+			var layout *semantics.Layout
+			want := c.clear
+			if set {
+				layout, want = &semantics.Layout{X: 340, Y: 200}, c.set
+			}
+			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout(c.target, "", layout)})
+			if err != nil {
+				if want != "REFUSED" || !strings.Contains(err.Error(), "edit "+c.target+" in a view") {
+					t.Errorf("about %s, %s set %v: %v", c.about, c.target, set, err)
+				}
+				continue
+			}
+			got := string(res.Content)
+			was := fmt.Sprint(valvesDrawn(t, src, "P::v"), valvesDrawn(t, src, "P::w"))
+			now := fmt.Sprint(valvesDrawn(t, got, "P::v"), valvesDrawn(t, got, "P::w"))
+			if want == "REFUSED" || !strings.Contains(got, want) || strings.Contains(got, "x = 300") != (set && strings.HasPrefix(want, "@")) || was == now {
+				t.Errorf("about %s, %s set %v: the valves are drawn %s, were %s, after:\n%s", c.about, c.target, set, now, was, got)
+			}
+		}
+	}
+}
+
+// TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn pins that a merged node cleared from a
+// statement placing another element keeps that element placed, and so is itself left undrawn:
+// the renderer draws no node without a position in a view that places one.
+func TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn(t *testing.T) {
+	head := usageChainHead + undrawnTanks + "\tpart motor;\n\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve; expose motor;\n"
+	src := head + "\t\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve, motor { x = 300; y = 200; }\n\t}\n}\n"
+	for _, target := range []string{"P::Plant::tank1::valve", "P::Plant::tank2::valve", "P::Tank::valve"} {
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout(target, "P::v", nil)})
+		if err != nil {
+			t.Fatalf("by %s: %v", target, err)
+		}
+		got := string(res.Content)
+		if drawn := valvesDrawn(t, got, "P::v"); !strings.Contains(got, "metadata Layout about motor { x = 300; y = 200; }") || strings.Contains(got, "::valve {") || len(drawn) != 0 {
+			t.Errorf("by %s: the valve is drawn %v after:\n%s", target, drawn, got)
+		}
+	}
+	if drawn := valvesDrawn(t, head+"\t}\n}\n", "P::v"); len(drawn) != 1 {
+		t.Errorf("with no Layout stated the valve is drawn %v, want it placed automatically", drawn)
+	}
+}

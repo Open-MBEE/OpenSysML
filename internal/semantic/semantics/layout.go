@@ -511,6 +511,18 @@ func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
 	return !m.inheritsAlong(append(path, sym))
 }
 
+// AboutUsage reports whether site names sym through a usage inheriting the one named after it:
+// it is then about sym in that usage, not in every usage a definition types.
+func (m *Model) AboutUsage(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := append(slices.Clone(site.Through), sym)
+	for i := 1; i < len(path); i++ {
+		if path[i-1].IsFeature() && m.inheritsAlong(path[i-1:i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
 // inheritsAlong reports whether a namespace of path inherits the one named after it.
 func (m *Model) inheritsAlong(path []*symbols.Symbol) bool {
 	for i := 1; i < len(path); i++ {

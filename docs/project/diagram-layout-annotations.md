@@ -368,6 +368,22 @@ member in the usages `A` types, and applies there before a site about the member
 An inline edit of the member as declared rewrites the site about it as declared in whichever
 document states it, rather than adding a second one in the member's body.
 
+A view that exposes usages of one member by path (`expose Plant::tank1::valve; expose
+Plant::tank2::valve;`) draws them as one node, and every site about the member, by either path
+or its declared name, is about that node. An edit naming the view by any of those names rewrites
+or clears each of them: two statements are both set, keeping what the edit does not state (the
+other's `bold`), and a statement naming another element as well keeps that element's part. So
+clearing the valve from `Layout about Plant::tank1::valve, Plant::tank2::valve, motor` leaves
+`Layout about motor`, and the valve is then left undrawn: the renderer draws no node without a
+position in a view that positions another, here as for any hand-written model, and reports it
+(`not represented: 1 node(s) without a position, left undrawn`).
+
+An edit naming no view has no view to split a statement for, so it edits a statement outside a
+view whole. By the declared name, a set rewrites the statement naming it and a clear removes
+that statement, or, where none names it, every statement about a usage of it by path. By a
+usage path, an edit of a statement that is about anything else as well is refused, and is to be
+made in a view or by the declared name.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:
