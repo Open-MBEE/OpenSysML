@@ -360,3 +360,24 @@ func TestDrawioInlineImportUncoloursTheUsageDrawnByTheDeclaredName(t *testing.T)
 		t.Errorf("tank2's seat did not keep the Style alone:\n%s", got)
 	}
 }
+
+// TestDrawioInlineImportRefusesAnOutlineRemovalAnotherStyleRestores removes the outline colour of one tank's
+// valve where the Style about every tank's states one too: the node would be outlined by that one after.
+func TestDrawioInlineImportRefusesAnOutlineRemovalAnotherStyleRestores(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n" + twoTanks + "\tmetadata Style about Tank::valve { line = \"#0000FF\"; }\n" +
+		"\tmetadata Style about Plant::tank2::valve { line = \"#FF0000\"; }\n" + auditView + "}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	reset := func(cell string) string {
+		if !strings.Contains(cell, "strokeColor=#FF0000;") {
+			t.Fatalf("the second valve is not the one outlined red: %s", cell)
+		}
+		return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "")
+	}
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 1 }, reset)
+	if err == nil {
+		t.Fatalf("the outline was removed for the Style about every tank's valve to restore:\n%s", res.Content)
+	}
+	if !strings.Contains(err.Error(), "edit them alike") {
+		t.Errorf("refused with %v", err)
+	}
+}
