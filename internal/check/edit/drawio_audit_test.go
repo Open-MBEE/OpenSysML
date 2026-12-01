@@ -12,7 +12,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
-var updateAudit = flag.Bool("update-layout-audit", false, "rewrite testdata/layout_audit.golden")
+var updateAudit = flag.Bool("update-layout-audit", false, "rewrite testdata/layout_audit_*.golden")
 
 // auditShape is one way a model places and colours a node of the audit, drawn in P::v.
 type auditShape struct {
@@ -172,19 +172,25 @@ func auditDrawn(t *testing.T, m Model, leaf string) (string, []string, []string,
 	return document, ids, at, rendering, options
 }
 
-// auditLines names the lines one text has and the other lacks, trimmed.
+// auditLines names the lines one text has and the other lacks, trimmed, but for the view's own
+// opening and closing ones, which only a member added to its body moves.
 func auditLines(before, after string) string {
 	was := strings.Split(before, "\n")
 	var out []string
+	note := func(sign, line string) {
+		if line = strings.TrimSpace(line); line != "}" && !strings.HasPrefix(line, "view v : GeneralView { expose Plant::**;") {
+			out = append(out, sign+line)
+		}
+	}
 	for _, line := range strings.Split(after, "\n") {
 		if i := slices.Index(was, line); i >= 0 {
 			was = slices.Delete(was, i, i+1)
 		} else {
-			out = append(out, "+"+strings.TrimSpace(line))
+			note("+", line)
 		}
 	}
 	for _, line := range was {
-		out = append(out, "-"+strings.TrimSpace(line))
+		note("-", line)
 	}
 	return strings.Join(out, " ")
 }
@@ -243,53 +249,52 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 // TestLayoutAndStyleEditAudit pins, for every edit of a node's Layout, Style and name crossed with every
 // way a model places the node, what is written, what is refused, and where the node is drawn after.
 func TestLayoutAndStyleEditAudit(t *testing.T) {
-	var got strings.Builder
-	for _, shape := range auditShapes() {
-		for level, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
-			for usages := 1; usages <= 2; usages++ {
-				if shape.own && usages == 2 {
-					continue
-				}
-				header := false
-				for _, e := range auditEdits() {
-					if shape.own && strings.Contains(e.name, " usage ") {
-						continue
-					}
-					before, after, wrote, err := auditRun(t, shape, e, through, usages)
-					if !header {
-						fmt.Fprintf(&got, "\n## %s; %d level(s); %d usage(s); drawn %s\n", shape.name, level+1, usages, strings.Join(before, " "))
-						header = true
-					}
-					switch {
-					case err != nil:
-						fmt.Fprintf(&got, "%-34s REFUSED %s\n", e.name, strings.ReplaceAll(err.Error(), "\n", " "))
-					case wrote == "":
-						fmt.Fprintf(&got, "%-34s no cell to change\n", e.name)
-					default:
-						fmt.Fprintf(&got, "%-34s drawn %s; %s\n", e.name, strings.Join(after, " "), wrote)
+	for level, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
+		t.Run(fmt.Sprintf("%d level(s)", level+1), func(t *testing.T) {
+			var got strings.Builder
+			for _, shape := range auditShapes() {
+				for usages := 1; usages <= 2 && !(shape.own && usages == 2); usages++ {
+					header := false
+					for _, e := range auditEdits() {
+						if shape.own && strings.Contains(e.name, " usage ") {
+							continue
+						}
+						before, after, wrote, err := auditRun(t, shape, e, through, usages)
+						if !header {
+							fmt.Fprintf(&got, "\n## %s; %d usage(s); drawn %s\n", shape.name, usages, strings.Join(before, " "))
+							header = true
+						}
+						switch {
+						case err != nil:
+							fmt.Fprintf(&got, "%-34s REFUSED %s\n", e.name, strings.ReplaceAll(err.Error(), "\n", " "))
+						case wrote == "":
+							fmt.Fprintf(&got, "%-34s no cell to change\n", e.name)
+						default:
+							fmt.Fprintf(&got, "%-34s drawn %s; %s\n", e.name, strings.Join(after, " "), wrote)
+						}
 					}
 				}
 			}
-		}
-	}
-	const golden = "testdata/layout_audit.golden"
-	if *updateAudit {
-		if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	want, err := os.ReadFile(golden)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.String() != string(want) {
-		wantLines := strings.Split(string(want), "\n")
-		for i, line := range strings.Split(got.String(), "\n") {
-			if i >= len(wantLines) || line != wantLines[i] {
-				t.Fatalf("the audit moved at line %d (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, line, wantLines[min(i, len(wantLines)-1)])
+			golden := fmt.Sprintf("testdata/layout_audit_%d.golden", level+1)
+			if *updateAudit {
+				if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
 			}
-		}
-		t.Fatal("the audit lost lines; re-record with -update-layout-audit after adjudicating")
+			want, err := os.ReadFile(golden)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantLines := strings.Split(string(want), "\n")
+			for i, line := range strings.Split(got.String(), "\n") {
+				if i >= len(wantLines) || line != wantLines[i] {
+					t.Fatalf("the audit moved at line %d of %s (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, golden, line, wantLines[min(i, len(wantLines)-1)])
+				}
+			}
+			if got.String() != string(want) {
+				t.Fatalf("the audit lost lines of %s; re-record with -update-layout-audit after adjudicating", golden)
+			}
+		})
 	}
 }
