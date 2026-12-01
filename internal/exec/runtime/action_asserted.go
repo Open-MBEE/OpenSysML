@@ -351,6 +351,33 @@ func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Assert
 	return asserted, entered
 }
 
+// assertsUnnamed reports whether a state of a started machine, or another behavior of an
+// object under way, asserts a constraint: one judged at every state, yet no property of inv.
+func (ctx *Context) assertsUnnamed(inv *Invocation) bool {
+	asserts := func(machine *StateExecutor) bool {
+		for state := range machine.graph.StateScopes {
+			if len(machine.assertedIn(state)) > 0 {
+				return true
+			}
+		}
+		return false
+	}
+	if slices.ContainsFunc(inv.States, asserts) {
+		return true
+	}
+	for _, behavior := range ctx.attached(inv.asserting()...) {
+		switch {
+		case behavior.State == nil:
+			if len(behavior.Action.AssertedConstraints()) > 0 {
+				return true
+			}
+		case len(behavior.State.AssertedConstraints()) > 0 || asserts(behavior.State):
+			return true
+		}
+	}
+	return false
+}
+
 // propertyNames lists the names of props, in order.
 func propertyNames(props []CheckProperty) []string {
 	names := make([]string, len(props))

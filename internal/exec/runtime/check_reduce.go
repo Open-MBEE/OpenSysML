@@ -210,14 +210,14 @@ func (c *checker) relation(a, b clockWaiter) lower.Relation {
 }
 
 // persistent selects the moves to explore from a state, less the moves asleep;
-// every move when unreduced or under a property, which reads what no footprint
-// names. The set is grown from the first awake move: a
+// every move when unreduced or under a property or an asserted constraint, which
+// reads what no footprint names. The set is grown from the first awake move: a
 // unit whose future may not commute with a member's move joins with every move
 // it has; one with none (parked, or waiting at a join) brings in the units
 // whose future may let it go on, since a schedule outside the set could
 // otherwise reach its dependent moves.
 func (c *checker) persistent(all, sleep []searchMove) []searchMove {
-	if !c.opts.Reduce || len(c.props) > 0 || len(c.asserted) > 0 {
+	if !c.opts.Reduce || len(c.props) > 0 || len(c.asserted) > 0 || c.ctx.assertsUnnamed(c.inv) {
 		return slices.Clone(all)
 	}
 	awake := func(m searchMove) bool {

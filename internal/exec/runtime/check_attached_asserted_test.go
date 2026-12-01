@@ -7,17 +7,28 @@ import (
 
 const attachedAssertedModel = `package test {
     private import ScalarValues::*;
-    part def Cell { attribute v : Integer := 0; }
-    part def Pair {
-        part q : Cell;
-        part r : Cell;
+    part def Forked {
+        attribute q : Integer := 0;
+        attribute r : Integer := 0;
         exhibit state m {
-            assert constraint inOrder { not (q.v == 1 and r.v == 1) }
+            assert constraint inOrder { not (q == 0 and r == 2) }
             entry; then s;
             state s;
         }
-        action setQ { first start; then action x { assign q.v := 1; } then action x2 { assign q.v := 2; } then done; }
-        action setR { first start; then action y { assign r.v := 1; } then action y2 { assign r.v := 2; } then done; }
+        action go {
+            first start;
+            then fork f;
+            then a1;
+            then b1;
+            action a1 { assign q := 1; }
+            then action a2 { assign q := 2; }
+            then j;
+            action b1 { assign r := 1; }
+            then action b2 { assign r := 2; }
+            then j;
+            join j;
+            then done;
+        }
     }
     part def Watched {
         attribute n : Integer := 0;
@@ -49,23 +60,6 @@ func performedTogether(t *testing.T, m *exploreModel, part string, actions ...st
 	}
 }
 
-// The reduced search keeps the interleaving of two actions' writes that breaks a
-// constraint the machine their object exhibits asserts.
-func TestReducedSearchKeepsTheOrderBreakingAnAttachedAssertion(t *testing.T) {
-	m := parseExploreModel(t, attachedAssertedModel)
-	for _, order := range [][]string{{"setQ", "setR"}, {"setR", "setQ"}} {
-		for name, opts := range map[string]CheckOptions{"reduced": reduced(), "unreduced": unreduced()} {
-			report := checkStart(t, m, performedTogether(t, m, "Pair", order...), opts)
-			if report.Verdict != CheckViolation {
-				t.Fatalf("%s search starting %v: verdict %v, want a violation", name, order, report.Verdict)
-			}
-			if got := report.Violations[0].String(); !strings.Contains(got, "constraint inOrder") {
-				t.Errorf("%s search starting %v: violation %q, want the asserted constraint", name, order, got)
-			}
-		}
-	}
-}
-
 // An action an object performed asserts over its own performance only: once it has
 // completed, a later action of the object may break what it asserted.
 func TestCompletedActionNoLongerAsserts(t *testing.T) {
@@ -73,5 +67,20 @@ func TestCompletedActionNoLongerAsserts(t *testing.T) {
 	report := checkStart(t, m, performedTogether(t, m, "Watched", "move"), reduced())
 	if report.Verdict == CheckViolation {
 		t.Fatalf("violations %v, want none: the asserting performance ended before the write", report.Violations)
+	}
+}
+
+// The reduced search keeps the order of a fork's branches that breaks a constraint the
+// machine the performing object exhibits asserts over what the branches write.
+func TestReducedSearchKeepsTheBranchOrderBreakingAnAttachedAssertion(t *testing.T) {
+	m := parseExploreModel(t, attachedAssertedModel)
+	for name, opts := range map[string]CheckOptions{"reduced": reduced(), "unreduced": unreduced()} {
+		report := checkStart(t, m, performedTogether(t, m, "Forked", "go"), opts)
+		if report.Verdict != CheckViolation {
+			t.Fatalf("%s search: verdict %v, want a violation", name, report.Verdict)
+		}
+		if got := report.Violations[0].String(); !strings.Contains(got, "constraint inOrder") {
+			t.Errorf("%s search: violation %q, want the asserted constraint", name, got)
+		}
 	}
 }
