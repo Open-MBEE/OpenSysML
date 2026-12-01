@@ -1030,15 +1030,16 @@ func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 }
 
 // usagePath names node as an annotation about it does: by its own name, or, where the node it is
-// drawn in inherits it, through that node, itself so named, since each inheritor draws its own.
+// drawn in inherits it or is itself inherited, through that node, itself so named.
 func (m *drawioMatcher) usagePath(node *Node) string {
 	own := m.w.siteName(node.Origin)
 	holder := m.holders[node.ID]
 	if own == "" || holder == nil || holder.Kind == swimlaneKind {
 		return own
 	}
-	name := symbols.LastSegment(own)
-	if owner := m.usagePath(holder); owner != "" && m.drawn.Inherits(holder.Origin, name) {
+	name, declaring := symbols.LastSegment(own), m.w.siteName(holder.Origin)
+	// A member the node declares is its usage's too where the node is itself drawn as one.
+	if owner := m.usagePath(holder); owner != "" && (m.drawn.Inherits(holder.Origin, name) || owner != declaring && own == declaring+"::"+name) {
 		return owner + "::" + name
 	}
 	return own
