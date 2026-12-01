@@ -136,7 +136,7 @@ func placedAsDeclared(sem *semantics.Model, sym *symbols.Symbol) bool {
 			return false
 		}
 		via := sem.MemberLayoutOwner(site, sym)
-		return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
+		return (via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)) && sem.AboutDeclared(site, sym)
 	})
 }
 
@@ -942,7 +942,7 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			continue
 		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil {
 			// One stated about the member through an owner inheriting it places that owner's alone.
-			if via := sem.MemberLayoutOwner(site, sym); via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) {
+			if via := sem.MemberLayoutOwner(site, sym); via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) || !sem.AboutDeclared(site, sym) {
 				continue
 			}
 		}

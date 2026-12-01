@@ -493,6 +493,18 @@ func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
 	return sameElement(declaring, namespace) || !m.Conforms(namespace, declaring) || !namespace.IsFeature() && m.Conforms(usage, namespace)
 }
 
+// AboutDeclared reports whether site is about sym as declared, wherever it is drawn: it names sym
+// through no namespace that inherits the one named after it.
+func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := append(slices.Clone(site.Through), sym)
+	for i := 1; i < len(path); i++ {
+		if declaring := path[i].Owner(); !sameElement(declaring, path[i-1]) && m.Conforms(path[i-1], declaring) {
+			return false
+		}
+	}
+	return true
+}
+
 // NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
 // the next: it is then about the member drawn under this chain alone, not every chain's.
 func (m *Model) NamesUsage(site *LayoutSite, owners []*symbols.Symbol) bool {
