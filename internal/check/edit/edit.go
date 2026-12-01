@@ -185,6 +185,9 @@ type Operation struct {
 	// ImportedFrom names the view an inline Layout, Route or Style was read from the drawing of:
 	// one that view's body already states about Target is rewritten instead, as it is what the view draws.
 	ImportedFrom string
+	// Declared is the name Target's element is declared by, which an inline annotation the
+	// view of ImportedFrom does not state is written about instead: the one in the element's body.
+	Declared string
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -210,6 +213,12 @@ func (op Operation) MovedIn(rendering string) Operation {
 // ReadFrom names the view an inline annotation operation was read from the drawing of.
 func (op Operation) ReadFrom(view string) Operation {
 	op.ImportedFrom = view
+	return op
+}
+
+// DeclaredAs names the element an inline annotation operation read from a drawing falls back to.
+func (op Operation) DeclaredAs(name string) Operation {
+	op.Declared = name
 	return op
 }
 

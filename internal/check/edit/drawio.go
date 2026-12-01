@@ -26,9 +26,9 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 				return op
 			}
 			if e.View != "" {
-				return op.ReadFrom(e.View)
+				return op.ReadFrom(e.View).DeclaredAs(e.Declared)
 			}
-			return op.ReadFrom(imp.View)
+			return op.ReadFrom(imp.View).DeclaredAs(e.Declared)
 		}
 		var op Operation
 		switch e.Kind {

@@ -68,6 +68,9 @@ type DrawioEdit struct {
 	// Note or Picture — was declared.
 	FQN    string
 	Origin Origin
+	// Declared is the element's own qualified name where FQN names it through a container
+	// the file does not draw, the name an annotation in the element's body is about; else "".
+	Declared string
 	// View is the view nested in the imported one that drew the cell's element, which reads
 	// the annotations of that view's body; "" for an element the imported view drew itself.
 	View string
@@ -520,6 +523,7 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 		return // a section of a node's box (a loop body), standing for no declaration
 	}
 	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin, View: m.nestedView(base, origin)}
+	edit.Declared = m.declaredName(cell, base, edit.FQN)
 	if isPort {
 		owner, size := m.base.Cell(base.Parent), DrawioBox{}
 		if owner != nil {
@@ -933,9 +937,10 @@ func (m *drawioMatcher) editedOf(base *DrawioCell) *DrawioCell {
 func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized bool) {
 	origin, _ := m.originOf(base.ID)
 	name := m.targetName(cell, base)
+	declared := m.declaredName(cell, base, name)
 	var within []string
 	if performer, performerName, ok := m.placedLane(base.ID); ok {
-		origin, name, within = performer, performerName, m.laneHolders(performer)
+		origin, name, declared, within = performer, performerName, "", m.laneHolders(performer)
 	}
 	if base.FQN == "" && cell.FQN == "" && !origin.Located() {
 		return // a section of a node's box, standing for no declaration
@@ -961,7 +966,7 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if node.Geometry != nil {
 		layout.Hidden = node.Geometry.Hidden
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout})
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout})
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at
@@ -1003,6 +1008,17 @@ func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 	}
 	if owner := m.w.siteName(holder.Origin); owner != "" {
 		return owner + "::" + name
+	}
+	return cell.FQN
+}
+
+// declaredName is the cell's own qualified name where name, its targetName, is heldName's.
+func (m *drawioMatcher) declaredName(cell, base *DrawioCell, name string) string {
+	if name == cell.FQN {
+		return ""
+	}
+	if parent := m.base.Cell(m.frameOf(base)); parent != nil && parent.FQN != "" && parent.Vertex {
+		return ""
 	}
 	return cell.FQN
 }

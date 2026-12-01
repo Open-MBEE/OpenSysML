@@ -98,12 +98,9 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		return op
 	}
 	target, err := m.layoutElement(i, op, sem)
-	if err != nil {
-		return op
-	}
-	viewSym, err := m.viewNamed(i, op.ImportedFrom, "", "")
-	if err != nil {
-		return op
+	viewSym, viewErr := m.viewNamed(i, op.ImportedFrom, "", "")
+	if err != nil || viewErr != nil {
+		return op.declared()
 	}
 	for _, site := range sem.LayoutSitesOf(target.sym) {
 		if site.TypeFQN != op.Annotation || site.General != nil || site.View == nil || site.View.Decl != viewSym.Decl {
@@ -119,7 +116,7 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		op.View = op.ImportedFrom
 		return op
 	}
-	return op
+	return op.declared()
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose
@@ -1085,4 +1082,12 @@ func inView(viewName string) string {
 		return ""
 	}
 	return " in " + viewName
+}
+
+// declared is op about the element as declared, which an inline annotation no view states is written about.
+func (op Operation) declared() Operation {
+	if op.Declared != "" {
+		op.Target = op.Declared
+	}
+	return op
 }
