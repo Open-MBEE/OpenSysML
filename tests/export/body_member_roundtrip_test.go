@@ -190,6 +190,7 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 // In a body within an assignment's value, a parameter's value is its own and keeps a bare body
 // call; the body's result is the assignment's value, where the call is written `G({ … })`.
 func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
+	emptyBody := regexp.MustCompile(`(?m)^(expr:\S*_pin0_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	bareResult := regexp.MustCompile(`(?m)^(expr:\S*_presult_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	for _, tc := range []struct {
 		name, value string
@@ -197,6 +198,13 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		stated func(t *testing.T, graph []byte) []byte
 	}{
 		{"parameter value", "F({ in k = G { in i : ScalarValues::Integer; i }; k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"empty body in a parameter value", "F({ in k = G({}); k })", func(t *testing.T, graph []byte) []byte {
+			if !emptyBody.Match(graph) {
+				t.Fatalf("the graph states no argument of the parameter value's invocation:\n%s", graph)
+			}
+			// Without a leading `in` the braces after a name are not read as its body.
+			return emptyBody.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
+		}},
 		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {

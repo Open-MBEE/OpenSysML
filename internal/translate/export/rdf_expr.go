@@ -2234,9 +2234,10 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" && (hasReceiver || !d.assignedValue) {
-		// `xs->forAll {…}`, `F {…}`: the one operand written without parentheses is private.
-		// An assignment's value writes `F({…})`, its braces after a name being its own body.
+	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" &&
+		(hasReceiver || !d.assignedValue && strings.HasPrefix(operands[0].text, "{ in ")) {
+		// `xs->forAll {…}`, `F { in … }`: the one operand written without parentheses is private. `F({…})`
+		// is written in an assignment's value and for a body with no leading `in`, not read after a name.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {
