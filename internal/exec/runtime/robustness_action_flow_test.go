@@ -1029,3 +1029,50 @@ func testActionNestedNodeStartsAtItsUnprecededStep(t *testing.T) {
 	}
 	assertIntOutput(t, outputs, "total", 20)
 }
+
+// A pin answers to its short name as to its name: at a flow's end, as the payload a flow names,
+// and as the feature an unnamed payload redefines, whether the node declares the pin or inherits it.
+func TestRuntimeRobustnessFlowNamingAPinByItsShortName(t *testing.T) {
+	const model = `package test {
+		flow def Carry { item <pl> plasma; }
+		action def Generate { out <pl> plasma : Integer; }
+		action driveTrain {
+			first start;
+			action generate %s
+			action amplify { in <pl> plasma : Integer; }
+			done;
+			succession first start then generate;
+			succession first generate then amplify;
+			succession first amplify then done;
+			flow generateToAmplify : Carry %s;
+		}
+	}`
+	nodes := map[string]string{
+		"declared":  "{ out <pl> plasma : Integer; assign plasma := 1; }",
+		"inherited": ": Generate { assign plasma := 1; }",
+		"unnamed":   "{ out plasma : Integer; assign plasma := 1; }",
+	}
+	flows := []string{
+		"from generate.pl to amplify.pl",
+		"from generate.plasma to amplify.pl",
+		"of pl from generate to amplify",
+		"of :>> pl from generate to amplify",
+		"of :>> Carry::pl from generate to amplify",
+		"of :>> plasma from generate to amplify",
+	}
+	for node, body := range nodes {
+		for _, flow := range flows {
+			// A node whose pin declares no short name has none to be named by.
+			named := node != "unnamed" || flow != flows[0] && flow != flows[2]
+			t.Run(node+"/"+flow, func(t *testing.T) {
+				_, err := executeActionSource(t, "driveTrain", fmt.Sprintf(model, body, flow))
+				switch {
+				case named && err != nil:
+					t.Errorf("error = %v, want the value moved", err)
+				case !named && (err == nil || !strings.Contains(err.Error(), "produced no value at pl")):
+					t.Errorf("error = %v, want no value at pl", err)
+				}
+			})
+		}
+	}
+}

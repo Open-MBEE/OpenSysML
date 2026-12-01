@@ -850,8 +850,17 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 			out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring))
 			return
 		}
-		for _, general := range sem.DirectSupertypes(sym) {
-			out = append(out, w.memberSymbolsLocked(resolver, sem, scope, general)...)
+		generals := sem.DirectSupertypes(sym)
+		// The feature sym references passes its features on as a supertype does (KerML 8.3.3.3.9).
+		if ref := sem.ReferencedFeature(sym); ref != nil {
+			generals = append(slices.Clip(generals), ref)
+		}
+		for _, general := range generals {
+			for _, member := range w.memberSymbolsLocked(resolver, sem, scope, general) {
+				if sem.RedefinableIn(sym, declaring, member) {
+					out = append(out, member)
+				}
+			}
 		}
 	})
 	return out

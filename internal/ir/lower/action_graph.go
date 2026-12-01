@@ -1517,8 +1517,8 @@ func (l *actionEdgeLowerer) objectFlowEdge(n *ast.ObjectFlowEdge) error {
 		}
 	}
 	l.graph.DataFlows[sourceNode] = append(l.graph.DataFlows[sourceNode], ObjectFlow{
-		SourcePin: sourcePin,
-		TargetPin: targetPin,
+		SourcePin: pinNamed(l.graph, l.scope, sourceNode, sourcePin, nil),
+		TargetPin: pinNamed(l.graph, l.scope, targetNode, targetPin, nil),
 		Target:    targetNode,
 		Kind:      FlowStreaming,
 		Decl:      n,
@@ -1552,7 +1552,7 @@ func (l *actionEdgeLowerer) usage(n *ast.Usage) error {
 		if nodes == nil {
 			nodes = nodesNamed(l.graph.Nodes)
 		}
-		source, flow, err := lowerFlow(nodes, n)
+		source, flow, err := lowerFlow(l.graph, l.scope, nodes, n)
 		if err != nil {
 			return err
 		}
@@ -1638,7 +1638,7 @@ func lowerInheritedPinConnections(graph *ActionGraph, bodies []*symbols.Scope) e
 				if to, _ := flowEnd(nodes, u.FlowEnds.To); to == nil {
 					continue
 				}
-				source, flow, err := lowerFlow(nodes, u)
+				source, flow, err := lowerFlow(graph, body, nodes, u)
 				if err != nil {
 					return err
 				}
@@ -2997,7 +2997,7 @@ func nodeName(node ast.Node) (string, bool) {
 // Both ends must name action nodes of this graph, since a data flow moves a
 // value from one node's output to another's input; an end naming anything else
 // is reported rather than dropped.
-func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
+func lowerFlow(graph *ActionGraph, scope *symbols.Scope, nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) {
 	name, _ := ast.EffectiveName(flow)
 	// An indexed end selects one element of a feature of the flow's owner; a
 	// flow between the pins of action nodes moves whole pin values.
@@ -3032,20 +3032,9 @@ func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) 
 
 	// `flow of engineTorque from a to b` names the feature that flows rather
 	// than a pin of each end, so it names the pin at both ends.
-	payload := ast.SimpleName(flow.FlowEnds.Payload)
-	if payload == "" {
-		// A payload declared without a name goes by the one it takes from the feature it redefines
-		// (`flow of :>> torque from a to b`), and names the pins as a declared name does.
-		payload, _ = ast.EffectiveName(flow.FlowEnds.PayloadDecl)
-	}
-	if payload != "" {
-		if sourcePin == "" {
-			sourcePin = payload
-		}
-		if targetPin == "" {
-			targetPin = payload
-		}
-	}
+	payload := payloadNames(graph, scope, flow)
+	sourcePin = pinNamed(graph, scope, sourceNode, sourcePin, payload)
+	targetPin = pinNamed(graph, scope, targetNode, targetPin, payload)
 
 	// A flow carries the value of a feature, so an end naming a node alone with
 	// no payload to name its pin identifies nothing to move.
@@ -3068,6 +3057,73 @@ func lowerFlow(nodes nodeLookup, flow *ast.Usage) (ast.Node, ObjectFlow, error) 
 		Kind:      kind,
 		Decl:      flow,
 	}, nil
+}
+
+// payloadNames are the names a flow's payload names a pin by, the primary one first: the one it
+// declares, else those of the feature it redefines (`flow of :>> torque from a to b`).
+func payloadNames(graph *ActionGraph, scope *symbols.Scope, flow *ast.Usage) []string {
+	if name := ast.SimpleName(flow.FlowEnds.Payload); name != "" {
+		return []string{name}
+	}
+	decl := flow.FlowEnds.PayloadDecl
+	name, _ := ast.EffectiveName(decl)
+	if name == "" {
+		return nil
+	}
+	rel := ast.NamingFeature(decl)
+	if rel == nil || decl.Ident.Declared() || graph == nil || graph.resolver == nil || scope == nil {
+		return []string{name}
+	}
+	// The redefined feature may be written by its short name; a pin goes by the primary one.
+	if own := scope.ChildFor(flow); own != nil {
+		scope = own
+	}
+	if target, ok := graph.resolver.RedefinitionTarget(scope, decl, rel.Target); ok {
+		if primary, named := graph.Semantics().EffectiveNamed(target); named && primary != name {
+			return []string{primary, name}
+		}
+	}
+	return []string{name}
+}
+
+// pinNamed is the name the pin of node goes by: the one written at the end, else the payload's,
+// read as the primary name of the feature of node answering to it, which a short name does too.
+func pinNamed(graph *ActionGraph, scope *symbols.Scope, node ast.Node, written string, payload []string) string {
+	names := payload
+	if written != "" {
+		names = []string{written}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	for _, name := range names {
+		if primary, ok := featureAnsweringTo(graph, scope, node, name); ok {
+			return primary
+		}
+	}
+	return names[0]
+}
+
+// featureAnsweringTo is the primary name of the feature of node, inherited ones included where
+// the graph has a resolver, that name or short name names.
+func featureAnsweringTo(graph *ActionGraph, scope *symbols.Scope, node ast.Node, name string) (string, bool) {
+	for _, member := range bodyMembers(node) {
+		if nodeAnswersTo(member, name) {
+			return nodeName(member)
+		}
+	}
+	if graph == nil || graph.resolver == nil || scope == nil {
+		return "", false
+	}
+	body := scope.ChildFor(node)
+	if body == nil || body.Owner() == nil {
+		return "", false
+	}
+	sem := graph.Semantics()
+	if member, ok := sem.LookupMember(body.Owner(), name); ok {
+		return sem.EffectiveNamed(member)
+	}
+	return "", false
 }
 
 // succeedFlow adds the succession a `succession flow` also states: the target

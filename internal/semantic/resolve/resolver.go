@@ -603,20 +603,25 @@ func (r *Resolver) inheritedMember(sym *symbols.Symbol, name string) (*symbols.S
 // reference-subsets, ignoring the members sym declares itself and those hide
 // covers: the first source contributing one the reference may see answers.
 func (r *Resolver) lookupContributedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	if found := r.contributedMembers(sym, name, hide); len(found) > 0 {
+		return found[0], true
+	}
+	return nil, false
+}
+
+// contributedMembers returns, in source order, every member lookupContributedMember may answer with.
+func (r *Resolver) contributedMembers(sym *symbols.Symbol, name string, hide *refFilter) []*symbols.Symbol {
 	if r.model == nil || sym == nil {
-		return nil, false
+		return nil
 	}
 	all, ok := r.model.(contributedMembersLookuper)
 	if hide == nil || !ok {
-		found, ok := r.model.LookupContributedMember(sym, name)
-		return found, ok && !hide.hides(found)
-	}
-	for _, found := range all.LookupContributedMembers(sym, name) {
-		if !hide.hides(found) {
-			return found, true
+		if found, ok := r.model.LookupContributedMember(sym, name); ok && !hide.hides(found) {
+			return []*symbols.Symbol{found}
 		}
+		return nil
 	}
-	return nil, false
+	return hide.without(all.LookupContributedMembers(sym, name))
 }
 
 // SetModel attaches a semantic model for inheritance-aware member resolution.

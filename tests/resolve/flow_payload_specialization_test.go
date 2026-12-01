@@ -37,3 +37,33 @@ func TestUnnamedFlowPayloadNamesItsRedefinedFeatureOnce(t *testing.T) {
 		t.Errorf("diagnostics naming `cargo` = %q, want one", unresolved)
 	}
 }
+
+// A reference subsetting in a flow typed by a flow definition names the `payload` the flow inherits:
+// the feature `Flows::Message` redefines it by, not the one the first supertype searched declares.
+func TestReferenceSubsettingNamesTheInheritedPayloadOfATypedFlow(t *testing.T) {
+	for _, flow := range []string{
+		"flow f : Carry of x ::> payload from a.o to b.i;",
+		"flow f : Carry of ::> payload from a.o to b.i;",
+		"flow f : Carry of x references payload from a.o to b.i;",
+		"flow f : Carry from a.o to b.i { ref k ::> payload; }",
+		"message m : Carry from a to b { ref k ::> payload; }",
+		"flow f of x ::> payload from a.o to b.i;",
+	} {
+		t.Run(flow, func(t *testing.T) {
+			diags := resolvedWithModel(t, `package P {
+	item def Fuel;
+	flow def Carry;
+	part def V {
+		part a { out o : Fuel; }
+		part b { in i : Fuel; }
+		`+flow+`
+	}
+}`)
+			for _, diag := range diags {
+				if strings.Contains(diag, "payload") {
+					t.Errorf("diagnostic: %s", diag)
+				}
+			}
+		})
+	}
+}

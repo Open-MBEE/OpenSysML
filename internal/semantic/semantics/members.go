@@ -37,6 +37,31 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
+// RedefinableIn reports whether declaring, no end feature and being written in sym (nil when it
+// declares no name), may redefine general: no end, and none another feature of sym then names in vain.
+func (m *Model) RedefinableIn(sym, declaring, general *symbols.Symbol) bool {
+	if sym == nil || general == nil || declaresEnd(general) {
+		return false
+	}
+	// A redefinition under another name hides general's from what subsets or references it by name.
+	if declaring == nil || sym.Scope == nil || symbols.LastSegment(declaring.Name) == symbols.LastSegment(general.Name) {
+		return true
+	}
+	redefinable := true
+	sym.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+		if member == declaring {
+			return true
+		}
+		for _, rel := range RelationshipsOf(member) {
+			if rel.Kind != ast.RelRedefines && m.GeneralizationTargetOf(member, rel) == general {
+				redefinable = false
+			}
+		}
+		return redefinable
+	})
+	return redefinable
+}
+
 // MembersOfSubsettable returns what declaring, being written in sym, may subset: sym's members,
 // declaring absent and what it redefines masked as by any other feature of sym.
 func (m *Model) MembersOfSubsettable(sym, declaring *symbols.Symbol) []*symbols.Symbol {

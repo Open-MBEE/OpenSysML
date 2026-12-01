@@ -2,9 +2,11 @@ package lsp
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -111,6 +113,8 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 		{"body redefines", "", "flow f", " from a.o to b.i { item z :>> payload; }"},
 		{"body subsets", "", "flow f", " from a.o to b.i { item z :> payload; }"},
 		{"supertype redefines", "flow g of c2 :>> payload from a.o to b.i;\n", "flow f :> g", " from a.o to b.i;"},
+		{"references a flow", "flow g of c2 :>> payload from a.o to b.i;\n", "flow f references g", " from a.o to b.i;"},
+		{"references a typed flow", "flow g : Carry of c2 :>> cargo from a.o to b.i;\n", "flow f ::> g", " from a.o to b.i;"},
 		{"inherited twice", "flow g of c2 :>> payload from a.o to b.i; flow h from a.o to b.i;\n", "flow f :> g, h", " from a.o to b.i;"},
 		{"typed", "", "flow f : Carry", " from a.o to b.i;"},
 		{"unnamed flow", "", "flow", " from a.o to b.i;"},
@@ -130,13 +134,13 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 					decl := sh.flow + pl.text
 					src := open + sh.before + decl + sh.rest + "\n item after; } }\n"
 					items := completionAt(t, src, decl)
-					for _, name := range []string{"payload", "c2", "z", "cargo", "f", "g", "h", "a", "sib", "after"} {
-						// A reference subsetting does not find `payload` through a flow definition typing the flow.
-						if name == pl.self || name == "payload" && sh.name == "typed" && (op == "::>" || op == "references") {
+					for _, name := range []string{"payload", "c2", "z", "cargo", "f", "g", "h", "a", "sib", "after", "source", "target"} {
+						if name == pl.self {
 							continue
 						}
 						_, offered := items[name]
-						if resolves := resolvesAfter(src, decl, name); offered != resolves {
+						// A model with an error either way is not checked past it, so nothing vouches for the name.
+						if resolves, checked := resolvesAfter(src, decl, name); offered != resolves && (checked || offered) {
 							t.Errorf("%s offered = %t, resolves = %t", name, offered, resolves)
 						}
 					}
@@ -146,15 +150,24 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 	}
 }
 
-// resolvesAfter reports whether name, written in src after marker, names an element there.
-func resolvesAfter(src, marker, name string) bool {
+// resolvesAfter reports whether name, written in src after marker, names an element there and brings
+// no error the sibling `after` written there does not, and whether `after` leaves the model free of errors.
+func resolvesAfter(src, marker, name string) (resolves, checked bool) {
 	at := strings.Index(src, marker) + len(marker)
-	ws := model.NewWorkspace()
-	ws.Open("/tmp/resolves.sysml", []byte(src[:at]+name+src[at:]), 1)
-	for _, d := range ws.Diagnostics("/tmp/resolves.sysml") {
-		if d.Code == "unresolved" && d.Span.Offset <= at+len(name) && at <= d.Span.End() {
-			return false
+	errorsWith := func(name string) (codes []string, unresolved bool) {
+		ws := model.NewWorkspace()
+		ws.Open("/tmp/resolves.sysml", []byte(src[:at]+name+src[at:]), 1)
+		for _, d := range ws.Diagnostics("/tmp/resolves.sysml") {
+			if d.Severity != diag.SeverityError {
+				continue
+			}
+			codes = append(codes, d.Code)
+			unresolved = unresolved || d.Code == "unresolved" && d.Span.Offset <= at+len(name) && at <= d.Span.End()
 		}
+		slices.Sort(codes)
+		return codes, unresolved
 	}
-	return true
+	codes, unresolved := errorsWith(name)
+	base, _ := errorsWith("after")
+	return !unresolved && slices.Equal(codes, base), len(base) == 0
 }
