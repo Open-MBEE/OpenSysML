@@ -219,10 +219,8 @@ func (w *apiJSONElementWriter) interchangeDerived(
 // states for an element the writer could not resolve.
 const unresolvedReferenceLanguage = "x-sysmlv2-unresolved-reference"
 
-// withUnresolvedReferenceCarriers is graph with every memberElement, and every chainingFeature of a
-// FeatureChaining, stated as a name alone written as the schema allows: a reference to the id that
-// name mints, and the name as the body of a TextualRepresentation the relationship owns. The reader
-// takes the name back from that body.
+// withUnresolvedReferenceCarriers writes every memberElement or chainingFeature stated as a name alone
+// as a reference to the id that name mints, the name in a TextualRepresentation its relationship owns.
 func withUnresolvedReferenceCarriers(graph *rdf.Graph) *rdf.Graph {
 	named := func(triple rdf.Triple) bool {
 		if triple.Object.IsIRI() || !triple.Subject.IsIRI() {

@@ -1088,9 +1088,8 @@ func messageParameterEnd(ownerType, membershipType, memberType string) bool {
 	return flowMetaclasses[ownerType] && membershipType == mParameterMembership && memberType == mEventOccurrenceUsage
 }
 
-// assignmentParameter reports whether an element is a parameter of an assignment: a ReferenceUsage
-// an AssignmentActionUsage owns through a ParameterMembership (SysML.xtext TargetParameterMember,
-// NodeParameterMember), a part of the statement and never a member written in a body.
+// assignmentParameter reports whether an element is a ReferenceUsage an assignment owns through a
+// ParameterMembership (SysML.xtext TargetParameterMember): a part of the statement, never a body member.
 func assignmentParameter(ownerType, membershipType, memberType string) bool {
 	return ownerType == mAssignment && membershipType == mParameterMembership && memberType == mReferenceUsage
 }

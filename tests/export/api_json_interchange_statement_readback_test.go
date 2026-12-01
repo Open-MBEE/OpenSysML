@@ -9,9 +9,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// A flow or an assignment reads back from the element form under either id form: the -interchange
-// form states no mapping predicate for its ends or operands, and records no spelling, so a flow
-// reads back from it with the `from` its default form may leave out.
+// A flow or an assignment reads back from the element form under either id form. The -interchange
+// form records no spelling, so a flow reads back from it with the `from` its source may leave out.
 func TestFlowAndAssignmentReadBackFromInterchange(t *testing.T) {
 	t.Parallel()
 	const model = `package P {

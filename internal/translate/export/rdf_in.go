@@ -176,8 +176,7 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 }
 
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
-// whether it records none. The first rendering qualifies every reference in full; each is
-// then re-read for the shortest spelling reaching its element until every spelling still does.
+// whether it records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
 	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string,
 ) (notation []byte, unrecorded bool, err error) {
