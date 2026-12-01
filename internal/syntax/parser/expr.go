@@ -725,7 +725,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 		var paramType *ast.QualifiedName
 		var paramMult *ast.Multiplicity
 		var paramValue ast.Node
-		var isRef bool
+		var isRef, paramHasBody bool
 
 		// Check for 'ref' modifier after 'in'
 		if p.atKeyword("ref") {
@@ -778,7 +778,8 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				p.assignmentValue = within
 			}
 			// Parse optional body members: in ref a { doc ... }
-			if p.at(lexer.LBrace) {
+			paramHasBody = p.at(lexer.LBrace)
+			if paramHasBody {
 				p.advance() // {
 				leave := p.pushBodyContext(bodyOther)
 				for !p.at(lexer.RBrace) && !p.atEOF() {
@@ -802,9 +803,13 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				Span:          seg.Span,
 			})
 		}
-		// No semicolon expected if param has body
-		if len(b.Params) == 0 || len(b.Params[len(b.Params)-1].Members) == 0 {
+		// A parameter's body ends it, an empty one too: a ';' after it is a stray token, as the pilot has it.
+		switch {
+		case !paramHasBody:
 			p.expectSemicolon("body parameter")
+		case p.at(lexer.Semicolon):
+			p.error(p.peek().Span, "unexpected ';' after a body parameter's body; to invoke a name with a body, write it as an argument, `f({ … })`")
+			p.advance()
 		}
 	}
 	if !p.at(lexer.RBrace) {
