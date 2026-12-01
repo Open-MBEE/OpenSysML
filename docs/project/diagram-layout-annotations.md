@@ -393,8 +393,16 @@ shows:
 | none; a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
 
 In a view drawing a node for each usage, clearing one usage's `Layout` beside another placed
-usage leaves that node undrawn by the same renderer rule as above, with the same report; undoing
-the edit restores it.
+usage leaves that node without a position, as above. What then shows depends on the form, and
+no form drops the node silently:
+
+| Form | The node without a position |
+|---|---|
+| the editor's panel | drawn, laid out by the panel beside the placed ones; no notice |
+| Mermaid | left undrawn, with `%% not represented: … node(s) without a position, left undrawn` |
+| draw.io export | left undrawn, with the leading comment `<!-- notice: … node(s) without a position, left undrawn -->` |
+
+Undoing the edit restores the statement and the node's place.
 
 ### Validation (a constraint-tier pass)
 

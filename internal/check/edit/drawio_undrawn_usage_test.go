@@ -311,10 +311,12 @@ func TestClearingOneUsagesLayoutBesideAnotherLeavesItsNodeUndrawn(t *testing.T) 
 		t.Fatal(err)
 	}
 	got := string(res.Content)
-	_, rendering, _ := drawioModel(t, got, "P::v")
+	_, rendering, options := drawioModel(t, got, "P::v")
+	document, _ := drawioExport(t, rendering, options)
+	const notice = "without a position, left undrawn"
 	if was, now := valvesDrawn(t, src, "P::v"), valvesDrawn(t, got, "P::v"); len(was) != 2 || fmt.Sprint(now) != "[100]" ||
-		strings.Contains(got, "tank2::valve {") || !strings.Contains(rendering.Mermaid(), "without a position, left undrawn") {
-		t.Errorf("the valves are drawn %v, were %v, after:\n%s\n%s", now, was, got, rendering.Mermaid())
+		strings.Contains(got, "tank2::valve {") || !strings.Contains(rendering.Mermaid(), notice) || !strings.Contains(document, "<!-- notice: ") || !strings.Contains(document, notice) {
+		t.Errorf("the valves are drawn %v, were %v, after:\n%s\n%s\n%s", now, was, got, rendering.Mermaid(), document)
 	}
 }
 
