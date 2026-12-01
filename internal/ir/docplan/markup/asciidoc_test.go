@@ -585,7 +585,12 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 		}
 		t.Skipf("AsciiDoc converter not installed: %v", err)
 	}
-	forms := []string{"sysml:ref[%s]", "sysml:ref[%s,the mount]", `sysml:ref["%s"]`, "sysml:ref[ %s]", "sysml:value[%s]", "<<%s>>", "<<%s,the mount>>", "xref:%s[the mount]"}
+	forms := []string{"sysml:ref[%s]", "sysml:ref[%s,the mount]", `sysml:ref["%s"]`, "sysml:ref[ %s]", "sysml:value[%s]", "<<%s>>", "<<%s,the mount>>", "xref:%s[the mount]",
+		"sysml:ref[target=%s]", `sysml:ref[target="%s"]`, "sysml:ref[label=x,target=%s]", "sysml:ref[ target = %s ]", "sysml:ref[\t%s\t]",
+		"sysml:value[target=%s]", "sysml:value[\t%s\t]", "xref:%s#[the mount]", "<<%s#>>", "<<%s#,the mount>>", "xref:#%s[the mount]", "<<#%s>>", "<<#%s,the mount>>",
+		// Text that reads as the link and is none, before it: a comment line, a character reference, an escape.
+		"this\n// sysml:ref[%[1]s]\nand sysml:ref[%[1]s]", "this\n// <<%[1]s>>\nand <<%[1]s>>", "&#115;ysml:ref[%[1]s] and sysml:ref[%[1]s]", `\sysml:ref[%[1]s] and sysml:ref[%[1]s]`,
+	}
 	prose := []string{
 		"(C)", "(R)", "(TM)", "a -- b", "wait...", "a -> b", "a => b", "a <- b", "a <= b", `"quoted"`, "'single'", "it's",
 		"{nbsp}", "{empty}", "{sp}mount", "&copy;", "&#169;", "a &gt; b & c < d", "pkg::mount", "mount", "m", "©", "pkg::'a&gt;b'",
@@ -605,7 +610,7 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 				target := "pkg::" + name
 				link := fmt.Sprintf(form, target)
 				for _, sides := range [][2]string{{words + " ", " now"}, {"See ", " " + words}, {words + " ", " " + words}} {
-					at = append(at, body.Len()+len(sides[0])+strings.Index(link, target))
+					at = append(at, body.Len()+len(sides[0])+strings.LastIndex(link, target))
 					cases = append(cases, [2]string{sides[0] + link + sides[1], target})
 					body.WriteString(sides[0] + link + sides[1] + "\n\n")
 				}

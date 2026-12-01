@@ -451,49 +451,79 @@ var asciiDocEntities = [...]struct{ entity, char string }{{"&lt;", "<"}, {"&gt;"
 // at a link's own opening, so no text that spells a target is taken for it; false where it is not found.
 func (m *asciiDocMapper) placeLinks(runs []asciiDocRun, span Span) (places []Span, placed []bool) {
 	places, placed = make([]Span, len(runs)), make([]bool, len(runs))
-	cursor, text := span.Start, ""
+	cursor := span.Start
 	for i, run := range runs {
-		if run.Kind != "ref" && run.Kind != "value" && run.Kind != "xref" {
-			text += run.Text
+		if !modelLink(run.Kind) || strings.TrimSpace(run.Target) == "" {
 			continue
 		}
 		target := strings.TrimSpace(run.Target)
-		// A link the body writes as literal text reaches the text before this one, and is not it.
-		literal, read := 0, decodeEntities(target)
-		for at := range text {
-			if strings.HasPrefix(text[at:], read) && linkOpensAt(run.Kind, text[:at]) && linkTargetEnds(run.Kind, text[:at], text[at+len(read):]) {
-				literal++
+		var written []Span
+		for start := cursor; start < span.Stop; start++ {
+			if spelled, ok := m.linkAt(run.Kind, m.body[:span.Stop], start, target); ok && !m.commented(start) {
+				written = append(written, Span{Start: start, Stop: start + len(spelled)})
 			}
 		}
-		text = ""
-		for start := cursor; target != "" && start < span.Stop; start++ {
-			if !linkOpensAt(run.Kind, m.body[:start]) {
-				continue
+		// A link the body writes as literal text reaches the text around this one, and is not it;
+		// text that only reads as a link is written as none, so it leaves the links their places.
+		before, later, links := 0, 0, 0
+		for j := i - 1; j >= 0 && !placed[j]; j-- {
+			before += literalLinks(run.Kind, runs[j], target)
+		}
+		for _, next := range runs[i:] {
+			if next.Kind == run.Kind && strings.TrimSpace(next.Target) == target {
+				links++
 			}
-			spelled, ok := spelledAt(m.body[start:span.Stop], target)
-			if !ok || !linkTargetEnds(run.Kind, m.body[:start], m.body[start+len(spelled):span.Stop]) {
-				continue
-			}
-			if literal > 0 {
-				literal--
-				continue
-			}
-			places[i], placed[i] = Span{Start: start, Stop: start + len(spelled)}, true
-			cursor = places[i].Stop + macroRest(run.Kind, m.body[:span.Stop], start, places[i].Stop)
-			break
+			later += literalLinks(run.Kind, next, target)
+		}
+		skip := max(0, min(before, len(written)-links-later))
+		if skip < len(written) {
+			places[i], placed[i] = written[skip], true
+			cursor = places[i].Stop + macroRest(run.Kind, m.body[:span.Stop], places[i].Start, places[i].Stop)
 		}
 	}
 	return places, placed
 }
 
-// linkTargetEnds reports whether rest, which follows a target written after before, ends the
-// target: a macro's closing quote, comma or bracket, or a cross reference's label or close.
+func modelLink(kind string) bool { return kind == "ref" || kind == "value" || kind == "xref" }
+
+// linkAt reads target where a link of kind writes it at start of body.
+func (m *asciiDocMapper) linkAt(kind, body string, start int, target string) (string, bool) {
+	if !linkOpensAt(kind, body[:start]) {
+		return "", false
+	}
+	spelled, ok := spelledAt(body[start:], target)
+	return spelled, ok && linkTargetEnds(kind, body[:start], body[start+len(spelled):])
+}
+
+// commented reports whether at is on a line the converter drops as a comment.
+func (m *asciiDocMapper) commented(at int) bool {
+	line := m.body[strings.LastIndexByte(m.body[:at], '\n')+1 : at]
+	return strings.HasPrefix(line, "//") && !strings.HasPrefix(line, "///")
+}
+
+// literalLinks counts the links of kind to target a text run reads as text.
+func literalLinks(kind string, run asciiDocRun, target string) int {
+	if modelLink(run.Kind) {
+		return 0
+	}
+	count, read := 0, decodeEntities(target)
+	for at := range run.Text {
+		if strings.HasPrefix(run.Text[at:], read) && linkOpensAt(kind, run.Text[:at]) && linkTargetEnds(kind, run.Text[:at], run.Text[at+len(read):]) {
+			count++
+		}
+	}
+	return count
+}
+
+// linkTargetEnds reports whether rest, which follows a target written after before, ends the target: a
+// macro's closing quote, comma or bracket, or a cross reference's label or close, after an empty fragment.
 func linkTargetEnds(kind, before, rest string) bool {
-	rest = strings.TrimLeft(rest, " ")
-	switch {
-	case kind == "ref" || kind == "value":
+	rest = strings.TrimLeft(rest, " \t")
+	if kind == "ref" || kind == "value" {
 		return rest != "" && strings.ContainsRune(`"',]`, rune(rest[0]))
-	case strings.HasSuffix(before, "<<"):
+	}
+	rest = strings.TrimPrefix(rest, "#")
+	if strings.HasSuffix(strings.TrimSuffix(before, "#"), "<<") {
 		return strings.HasPrefix(rest, ",") || strings.HasPrefix(rest, ">>")
 	}
 	return strings.HasPrefix(rest, "[")
@@ -507,16 +537,27 @@ func decodeEntities(target string) string {
 	return target
 }
 
-// linkOpensAt reports whether before ends in the opening of a link of kind, a
-// macro's attribute quote included.
+// linkOpensAt reports whether a target of a link of kind may start after before: at a cross reference's
+// opening, or in a macro's attribute list as its first attribute or its `target`, a quote included.
 func linkOpensAt(kind, before string) bool {
-	switch kind {
-	case "xref":
+	if kind == "xref" {
+		before = strings.TrimSuffix(before, "#")
 		return strings.HasSuffix(before, "<<") || strings.HasSuffix(before, "xref:")
-	case "ref", "value":
-		return strings.HasSuffix(strings.TrimRight(before, `"' `), kind+"[")
 	}
-	return false
+	if kind != "ref" && kind != "value" {
+		return false
+	}
+	before = strings.TrimRight(before, "\"' \t")
+	if strings.HasSuffix(before, kind+"[") {
+		return true
+	}
+	// A named target follows the macro's opening or a comma of its list.
+	name, assigned := strings.CutSuffix(before, "=")
+	name, named := strings.CutSuffix(strings.TrimRight(name, " \t"), "target")
+	name = strings.TrimRight(name, " \t")
+	opening := strings.LastIndex(name, kind+"[")
+	return assigned && named && opening >= 0 && !strings.Contains(name[opening:], "]") &&
+		(strings.HasSuffix(name, ",") || strings.HasSuffix(name, kind+"["))
 }
 
 // spelledAt reads target at the start of from, a reference matching itself or its character.
@@ -577,7 +618,7 @@ func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run
 			at, written = places[i], places[i]
 			run.Target = m.body[at.Start:at.Stop]
 			cursor = at.Stop + macroRest(run.Kind, m.body[:span.Stop], at.Start, at.Stop)
-		case run.Kind == "ref" || run.Kind == "value" || run.Kind == "xref":
+		case modelLink(run.Kind):
 			at, run.Target = span, decodeEntities(strings.TrimSpace(run.Target))
 		default:
 			limit := span.Stop
@@ -667,9 +708,9 @@ func macroRest(kind, body string, start, stop int) int {
 	switch {
 	case kind == "ref" || kind == "value":
 		closing = "]"
-	case kind == "xref" && strings.HasSuffix(body[:start], "<<"):
+	case kind == "xref" && strings.HasSuffix(strings.TrimSuffix(body[:start], "#"), "<<"):
 		closing = ">>"
-	case (kind == "xref" || kind == "link") && strings.HasPrefix(rest, "["):
+	case kind == "xref" && strings.HasPrefix(rest, "#["), (kind == "xref" || kind == "link") && strings.HasPrefix(rest, "["):
 		closing = "]"
 	}
 	if at := strings.Index(rest, closing); closing != "" && at >= 0 {

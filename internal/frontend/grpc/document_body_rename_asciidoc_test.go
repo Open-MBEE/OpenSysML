@@ -87,3 +87,25 @@ func TestApplyEditsReadsAnAsciiDocLinkAfterProseSpellingItWithAReference(t *test
 		}
 	}
 }
+
+// TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening renames a feature linked by a named
+// attribute, after another one, between tabs, beside a `#`, or after text that reads as the link and is none.
+func TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	requireAsciiDocConverter(t, srv)
+	forms := []string{
+		"sysml:ref[target=mass]", `sysml:ref[target="mass"]`, "sysml:ref[label=x,target=mass]", "sysml:ref[label=mass,target=mass]",
+		"sysml:ref[ target = mass ]", "sysml:ref[\tmass\t]", "sysml:value[target=mass]", `sysml:value[target="mass"]`, "sysml:value[\tmass\t]",
+		"xref:mass#[it]", "<<mass#>>", "<<mass#,it>>", "xref:#mass[it]", "<<#mass>>", "<<#mass,it>>",
+		// A link a comment line, a character reference or an escape keeps from being one, before the link.
+		"this\n// sysml:ref[mass]\nand sysml:ref[mass]", "this\n// <<mass>>\nand <<mass>>", "&#115;ysml:ref[mass] and sysml:ref[mass]",
+		`\sysml:ref[mass] and sysml:ref[mass]`, "+sysml:ref[mass]+ and sysml:ref[mass]", "sysml:ref[mass] and &#115;ysml:ref[mass]",
+	}
+	for _, form := range forms {
+		model := strings.Replace(asciiDocRenameModel(form), "part overview;", "part overview; attribute mass = 5;", 1)
+		for _, name := range []string{"weight", "m", "x", "target", "label"} {
+			asciiDocFollowed(t, srv, form, model, "Demo::mass", name, "Demo::"+name, 1)
+		}
+	}
+}
