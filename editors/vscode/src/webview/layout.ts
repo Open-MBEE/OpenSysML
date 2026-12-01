@@ -291,6 +291,13 @@ export function layoutCanvas(
   };
   placeGrid(roots, { x: MARGIN, y: MARGIN }, geometry);
   placePorts(result.edges ?? [], placed, auto);
+  // A member placed outside its owner's box keeps its membership edge, so its label repeats nothing of it.
+  for (const edge of result.edges ?? []) {
+    if (memberships.has(edge.to) && ownMembership(edge, placed) && !nested(placed, edge)) {
+      const member = placed.get(edge.to)!;
+      member.lines = labelLines(member.node, result.shown, names);
+    }
+  }
   const edges = (result.edges ?? []).map((edge, index) =>
     routeEdge(edge, index, placed, overrides.routes, auto, routing, overrides.hiddenKinds, overrides.unplaced === true),
   );
@@ -802,13 +809,33 @@ const REFERENTIAL_KINDS: ReadonlySet<string> = new Set(["attribute", "enum", "po
 /** KIND_MODIFIERS precede a kind keyword (`NotationKeyword` in internal/syntax/ast). */
 const KIND_MODIFIERS: ReadonlySet<string> = new Set(["abstract", "variation", "variant"]);
 
+// notationWords splits a kind at its spaces. A user-defined keyword is one word whatever its
+// name holds, `#'Safety Level'` (`cutNotationWord` in internal/syntax/ast).
+function notationWords(kind: string): string[] {
+  const words: string[] = [];
+  let start = 0;
+  let quoted = false;
+  for (let i = 0; i < kind.length; i++) {
+    const c = kind[i];
+    if (quoted && c === "\\") {
+      i++;
+    } else if (c === "'" && (quoted || kind[start] === "#")) {
+      quoted = !quoted;
+    } else if (c === " " && !quoted) {
+      words.push(kind.slice(start, i));
+      start = i + 1;
+    }
+  }
+  return [...words, kind.slice(start)];
+}
+
 /**
  * kindKeyword is the kind a node's keyword line names. A nested referential usage, which no hollow
  * diamond is drawn to say, is `ref` before its kind keyword and after its modifiers: «ref part»,
  * «abstract ref part».
  */
 function kindKeyword(kind: string, membership?: FeatureMembership): string {
-  const words = kind.split(" ");
+  const words = notationWords(kind);
   let modifiers = 0;
   while (modifiers < words.length - 1 && (KIND_MODIFIERS.has(words[modifiers]) || words[modifiers].startsWith("#"))) {
     modifiers++;

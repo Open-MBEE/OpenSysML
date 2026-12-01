@@ -4319,6 +4319,7 @@ test("a nested usage's label carries what its undrawn membership edge said", () 
     node("a", "a", { parent: "car", kind: "end part" }),
     node("sedan", "sedan", { parent: "car", kind: "variant" }),
     node("limit", "limit", { parent: "car", kind: "constraint" }),
+    node("pilot", "pilot", { parent: "car", kind: "#'Safety Level' part" }),
     node("far", "far"),
   ];
   const result: RenderResult = {
@@ -4332,6 +4333,7 @@ test("a nested usage's label carries what its undrawn membership edge said", () 
       membership("car", "plug", "reference"),
       membership("car", "a", "reference"),
       membership("car", "sedan", "reference"),
+      membership("car", "pilot", "reference"),
       // A relationship stated about a member, and a membership of no direct member, say nothing of the usage.
       statedAbout("car", "limit", "reference", "[2]"),
       membership("car", "far", "reference", "[3]"),
@@ -4347,9 +4349,11 @@ test("a nested usage's label carries what its undrawn membership edge said", () 
   assert.deepEqual(lines("plug"), ["«port»", "plug"]);
   assert.deepEqual(lines("a"), ["«end part»", "a"]);
   assert.deepEqual(lines("sedan"), ["«variant»", "sedan"]);
+  // A user-defined keyword is one modifier, whatever its name holds.
+  assert.deepEqual(lines("pilot"), ["«#'Safety Level' ref part»", "pilot"]);
   assert.deepEqual(lines("limit"), ["«constraint»", "limit"]);
   assert.deepEqual(lines("far"), ["«part»", "far"]);
-  assert.deepEqual([...featureMemberships(result).keys()], ["wheels", "driver", "spare", "mass", "plug", "a", "sedan"]);
+  assert.deepEqual([...featureMemberships(result).keys()], ["wheels", "driver", "spare", "mass", "plug", "a", "sedan", "pilot"]);
 });
 
 test("layoutCanvas draws no edge for the own membership of a member drawn inside its owner", async () => {
@@ -4390,7 +4394,7 @@ test("layoutCanvas draws the membership edge to a member the model places outsid
         node("near", "near", { parent: "owner" }),
         node("far", "far", { parent: "owner", x: 400, y: 24 }),
       ],
-      [membership("owner", "near", "composition"), membership("owner", "far", "composition")],
+      [membership("owner", "near", "reference", "[2]"), membership("owner", "far", "reference", "[3]")],
       { kind: "mixed" },
     ),
   );
@@ -4398,6 +4402,9 @@ test("layoutCanvas draws the membership edge to a member the model places outsid
   assert.equal(near.hidden, true, "the member inside Owner is drawn by the nesting alone");
   assert.equal(far.hidden, false, "the member outside Owner's box keeps its edge");
   assert.deepEqual(listedEdges(layout), [far.edge]);
+  // The edge drawn to far says it is referential and how many, so far's label does not say it again.
+  assert.deepEqual(layout.nodes.get("near")!.lines, ["«ref part»", "near[2]"]);
+  assert.deepEqual(layout.nodes.get("far")!.lines, ["«part»", "far"]);
 });
 
 test("layoutCanvas keeps the edge of a relationship stated about a nested member", async () => {

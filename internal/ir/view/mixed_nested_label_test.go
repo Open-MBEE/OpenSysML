@@ -10,6 +10,7 @@ const nestedLabelModel = `package Probe {
 	part def Wheel;
 	part def Person;
 	attribute def Mass;
+	metadata def 'Safety Level';
 	part def Car {
 		part wheels[4] : Wheel;
 		ref part driver[0..1] : Person;
@@ -17,6 +18,7 @@ const nestedLabelModel = `package Probe {
 		attribute mass : Mass;
 		port plug;
 		abstract ref part spare;
+		#'Safety Level' ref part pilot;
 	}
 	view nested {
 		expose Probe;
@@ -39,9 +41,13 @@ func TestMixedNestedUsageLabelCarriesItsMembership(t *testing.T) {
 				t.Errorf("%s label carries no %q:\n%s", form, want, drawing)
 			}
 		}
+		// A user-defined keyword is one modifier, whatever its name holds.
+		if !strings.Contains(drawing, "Level' ref part»") && !strings.Contains(drawing, "Level&#39; ref part»") {
+			t.Errorf("%s writes no `ref` after the keyword #'Safety Level':\n%s", form, drawing)
+		}
 		// Only the referential parts are `ref`: an attribute's and a port's kind already settles it.
-		if n := strings.Count(drawing, "ref "); n != 2 {
-			t.Errorf("%s writes %d `ref` keyword(s), want two, on driver and spare:\n%s", form, n, drawing)
+		if n := strings.Count(drawing, "ref "); n != 3 {
+			t.Errorf("%s writes %d `ref` keyword(s), want three, on driver, spare and pilot:\n%s", form, n, drawing)
 		}
 	}
 }
