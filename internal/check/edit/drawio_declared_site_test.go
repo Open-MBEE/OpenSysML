@@ -479,3 +479,39 @@ func TestDrawioImportSplitsTheLayoutAViewStatesForAnExposedUsageAndAnother(t *te
 		}
 	}
 }
+
+// TestSetByDeclaredNameSplitsTheStatementAViewShares sets and clears, by declared name in the view,
+// a valve the view annotates with a pump in one statement: the valve's name alone leaves it.
+func TestSetByDeclaredNameSplitsTheStatementAViewShares(t *testing.T) {
+	for _, c := range []struct {
+		name, about, block, moved string
+		set, clear                Operation
+	}{
+		{"Layout", "Plant::tank::valve, Plant::pump", "x = 300; y = 200;", "about Plant::tank::valve { x = 340;",
+			SetLayout("P::Tank::valve", "P::v", &semantics.Layout{X: 340, Y: 200}), SetLayout("P::Tank::valve", "P::v", nil)},
+		{"Layout", "Plant::pump, Plant::tank::valve", "x = 300; y = 200;", "about Plant::tank::valve { x = 340;",
+			SetLayout("P::Tank::valve", "P::v", &semantics.Layout{X: 340, Y: 200}), SetLayout("P::Tank::valve", "P::v", nil)},
+		{"Style", "Plant::tank::valve, Plant::pump", "fill = \"#00FF00\";", "about Plant::tank::valve { fill = \"#FFCC00\";",
+			SetStyle("P::Tank::valve", "P::v", &semantics.Style{Fill: "#FFCC00"}), SetStyle("P::Tank::valve", "P::v", nil)},
+	} {
+		src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part pump; }\n" +
+			"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::pump;\n" +
+			"\t\tmetadata " + c.name + " about " + c.about + " { " + c.block + " }\n\t}\n}\n"
+		m, _, _ := drawioModel(t, src, "P::v")
+		pump := "about Plant::pump { " + c.block
+		res, err := Apply(m, []Operation{c.set})
+		if err != nil {
+			t.Fatalf("%s about %s, set: %v", c.name, c.about, err)
+		}
+		if got := string(res.Content); strings.Count(got, "metadata") != 2 || !strings.Contains(got, pump) || !strings.Contains(got, c.moved) {
+			t.Errorf("%s about %s: the valve's name alone was not set:\n%s", c.name, c.about, got)
+		}
+		res, err = Apply(m, []Operation{c.clear})
+		if err != nil {
+			t.Fatalf("%s about %s, clear: %v", c.name, c.about, err)
+		}
+		if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, pump) {
+			t.Errorf("%s about %s: the valve's name alone was not cleared:\n%s", c.name, c.about, got)
+		}
+	}
+}
