@@ -1093,9 +1093,6 @@ func (m *drawioMatcher) declaredName(cell, base *DrawioCell, name string) string
 	if name == cell.FQN {
 		return ""
 	}
-	if parent := m.base.Cell(m.frameOf(base)); parent != nil && parent.FQN != "" && parent.Vertex {
-		return ""
-	}
 	return cell.FQN
 }
 

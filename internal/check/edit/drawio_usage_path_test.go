@@ -230,9 +230,11 @@ func TestLayoutStatedThroughAReExport(t *testing.T) {
 func TestDrawioImportOfAMemberInheritedThroughSeveralUsages(t *testing.T) {
 	type move struct{ first, second float64 }
 	single, apart, together := move{0, 40}, move{40, 80}, move{40, 40}
-	for _, deep := range []struct{ name, defs, leaf, through string }{
-		{"two", "\tpart def Valve { part seat%s }\n", "P::Valve::seat", "valve::seat"},
-		{"three", "\tpart def Seat { part ring%s }\n\tpart def Valve { part seat : Seat; }\n", "P::Seat::ring", "valve::seat::ring"},
+	for _, deep := range []struct{ name, viewDef, defs, leaf, through string }{
+		{"two", "GeneralView", "\tpart def Valve { part seat%s }\n", "P::Valve::seat", "valve::seat"},
+		{"three", "GeneralView", "\tpart def Seat { part ring%s }\n\tpart def Valve { part seat : Seat; }\n", "P::Seat::ring", "valve::seat::ring"},
+		{"browser/two", "BrowserView", "\tpart def Valve { part seat%s }\n", "P::Valve::seat", "valve::seat"},
+		{"browser/three", "BrowserView", "\tpart def Seat { part ring%s }\n\tpart def Valve { part seat : Seat; }\n", "P::Seat::ring", "valve::seat::ring"},
 	} {
 		tank1, tank2 := "P::Plant::tank1::"+deep.through, "P::Plant::tank2::"+deep.through
 		at := " { x = 300; y = 200; }"
@@ -274,7 +276,7 @@ func TestDrawioImportOfAMemberInheritedThroughSeveralUsages(t *testing.T) {
 				}
 				m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
 					fmt.Sprintf(deep.defs, c.body)+"\tpart def Tank { part valve : Valve; }\n\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n"+
-					pkg+"\tview v : GeneralView { expose Plant::**;"+inView+" }\n}\n", "P::v")
+					pkg+"\tview v : "+deep.viewDef+" { expose Plant::**;"+inView+" }\n}\n", "P::v")
 				document, exported := drawioExport(t, rendering, options)
 				var cells []*view.DrawioCell
 				drawioFirst(exported, func(cell *view.DrawioCell) bool {

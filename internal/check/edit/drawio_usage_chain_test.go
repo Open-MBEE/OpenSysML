@@ -122,3 +122,132 @@ func TestLayoutNamingANestedMemberThroughAReExport(t *testing.T) {
 		t.Errorf("the seats are drawn at x=%v, want both where the Layout places them", at)
 	}
 }
+
+// TestDrawioInlineImportOfABodyLayoutInEachView moves, inline, the nodes of a member nested in two
+// usages that the Layout in its body places, in the views nesting a usage's members: moved alike the
+// body's is rewritten, and one moved alone or the two apart are refused naming both usages.
+func TestDrawioInlineImportOfABodyLayoutInEachView(t *testing.T) {
+	const at = " { metadata Layout { x = 300; y = 200; } }"
+	for _, kind := range []struct{ name, word, viewDef string }{{"state", "state", "StateTransitionView"}, {"interconnection", "part", "InterconnectionView"}} {
+		for _, deep := range []struct{ name, defs, placed, through, leaf string }{
+			{"two", kind.word + " def Inner { " + kind.word + " y" + at + " }", "", "x::y", "P::Inner::y"},
+			{"three", kind.word + " def Leaf { " + kind.word + " z" + at + " }\n\t" + kind.word + " def Inner { " + kind.word + " y : Leaf; }",
+				"\tmetadata Layout about M::a::x::y { x = 20; y = 40; }\n\tmetadata Layout about M::b::x::y { x = 20; y = 40; }\n", "x::y::z", "P::Leaf::z"},
+		} {
+			for _, moved := range []struct {
+				name          string
+				first, second float64
+			}{{"together", 40, 40}, {"single", 0, 40}, {"apart", 40, 80}} {
+				t.Run(kind.name+"/"+deep.name+"/"+moved.name, func(t *testing.T) {
+					w := kind.word
+					m, rendering, options := drawioModel(t, usageChainHead+"\t"+deep.defs+"\n\t"+w+" def S { "+w+" x : Inner; }\n\t"+w+" def M { "+w+" a : S; "+w+" b : S; }\n"+
+						"\tmetadata Layout about M { x = 0; y = 0; }\n\tmetadata Layout about M::a { x = 20; y = 40; }\n\tmetadata Layout about M::b { x = 20; y = 400; }\n"+
+						"\tmetadata Layout about M::a::x { x = 20; y = 40; }\n\tmetadata Layout about M::b::x { x = 20; y = 40; }\n"+deep.placed+
+						"\tview v : "+kind.viewDef+" { expose M; }\n}\n", "P::v")
+					document, exported := drawioExport(t, rendering, options)
+					var cells []*view.DrawioCell
+					for i := range exported.Cells {
+						if cell := &exported.Cells[i]; cell.FQN == deep.leaf {
+							cells = append(cells, cell)
+						}
+					}
+					if len(cells) != 2 {
+						t.Fatalf("the export draws %d cells of %s, want one per usage", len(cells), deep.leaf)
+					}
+					edited := document
+					for i, by := range []float64{moved.first, moved.second} {
+						if by != 0 {
+							edited = drawioMutate(t, edited, cells[i].ID, func(cell string) string { return drawioShift(cell, "x", by) })
+						}
+					}
+					_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+					res, err := Apply(m, DrawioOperations(imp, true))
+					if moved.name == "together" {
+						if err != nil {
+							t.Fatal(err)
+						}
+						if !strings.Contains(string(res.Content), "metadata Layout { x = 340; y = 200; }") {
+							t.Errorf("the Layout in the member's body was not the one rewritten:\n%s", res.Content)
+						}
+						return
+					}
+					var refusal *Error
+					if both := "P::M::a::" + deep.through + " and P::M::b::" + deep.through; !errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, both) {
+						t.Fatalf("got %v, want a refusal naming %s", err, both)
+					}
+				})
+			}
+		}
+	}
+}
+
+// TestDrawioInlineImportWritesAFramedInheritedMemberOnItsDeclaration moves, inline, a member drawn in
+// the frame of the one usage inheriting it, which no Layout places: the Layout goes in its own body.
+func TestDrawioInlineImportWritesAFramedInheritedMemberOnItsDeclaration(t *testing.T) {
+	for _, c := range [][2]string{{"state", "StateTransitionView"}, {"part", "InterconnectionView"}} {
+		t.Run(c[1], func(t *testing.T) {
+			w := c[0]
+			_, got, err := drawioDrag(t, "\t"+w+" def S { "+w+" x; }\n\t"+w+" def M { "+w+" a : S; }\n\tview v : "+c[1]+" { expose M; }\n", "P::S::x", 0, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(got, w+" x {\n\t\t@DiagramLayout::Layout {") {
+				t.Errorf("the member's body was not given the Layout:\n%s", got)
+			}
+		})
+	}
+}
+
+// TestDrawioInlineImportMovesOneActionUsage moves, inline, one of two usages of an action definition
+// in an action flow view, each placed by a Layout about it: that usage's is the one rewritten, and
+// where the action drawing them is unplaced it is pinned with the other left where it was drawn.
+func TestDrawioInlineImportMovesOneActionUsage(t *testing.T) {
+	defs := "\taction def A { action b; }\n\taction def Top { action p1 : A; action p2 : A; }\n"
+	layouts := "\tmetadata Layout about Top::p1 { x = 100; y = 100; }\n\tmetadata Layout about Top::p2 { x = 300; y = 200; }\n"
+	flow := "\tview v : ActionFlowView { expose Top; }\n"
+	at, got, err := drawioDrag(t, defs+"\tmetadata Layout about Top { x = 0; y = 0; }\n"+layouts+flow, "P::Top::p2", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "about Top::p1 { x = 100; y = 100; }") || !strings.Contains(got, "about Top::p2 { x = 340; y = 200; }") {
+		t.Errorf("p2 drawn at x=%v: its Layout was not the only one rewritten:\n%s", at, got)
+	}
+	drawn := func(body string) map[string]float64 {
+		_, rendering, options := drawioModel(t, body, "P::v")
+		_, exported := drawioExport(t, rendering, options)
+		out := map[string]float64{}
+		for _, cell := range exported.Cells {
+			out[cell.FQN] = cell.Geometry.X
+		}
+		return out
+	}
+	before := drawn(usageChainHead + defs + layouts + flow + "}\n")
+	if _, got, err = drawioDrag(t, defs+layouts+flow, "P::Top::p2", 0, true); err != nil {
+		t.Fatal(err)
+	}
+	after := drawn(got)
+	if after["P::Top"] != before["P::Top"] || after["P::Top::p1"] != before["P::Top::p1"] || after["P::Top::p2"] != before["P::Top::p2"]+40 {
+		t.Errorf("drawn at %v before and %v after, want only p2 moved:\n%s", before, after, got)
+	}
+}
+
+// TestLayoutAboutOneUsagesMemberLeavesTheOthersUnplaced states one Layout about the seat of one
+// tank's valve: the other tank's seat has no position, which a positioned drawing leaves undrawn.
+func TestLayoutAboutOneUsagesMemberLeavesTheOthersUnplaced(t *testing.T) {
+	_, rendering, _ := drawioModel(t, usageChainHead+"\tpart def Valve { part seat; }\n\tpart def Tank { part valve : Valve; }\n"+twoTanks+
+		"\tmetadata Layout about Plant::tank2::valve::seat { x = 300; y = 200; }\n\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+	var placed []bool
+	var walk func(nodes []*view.Node)
+	walk = func(nodes []*view.Node) {
+		for _, node := range nodes {
+			if node.Name == "seat" {
+				placed = append(placed, node.Geometry != nil)
+			}
+			walk(node.Children)
+		}
+	}
+	walk(rendering.Roots)
+	if !slices.Equal(placed, []bool{false, true}) {
+		t.Errorf("the seats are placed as %v, want tank2's alone", placed)
+	}
+}
