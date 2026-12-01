@@ -1,4 +1,12 @@
-- An assignment may end in a body (`assign x := 1 { … }`, `action a assign x := 1 { … }`), as the
+- **A name followed by a bare body is no longer an invocation.** `assign x := f { in i; i };` and
+  `attribute z = f { in i; i };`, which 0.13.0 accepted, are now syntax errors, as they are in the
+  pilot implementation 2026-09.1: braces after a name are the body of the declaration the name is a
+  value in. Write the body in an argument list, `assign x := f({ in i; i });` and
+  `attribute z = f({ in i; i });`, which is accepted before and after. The same holds before `else`,
+  in parentheses or before an operator (`assign y := f { in i; } + 1;`), in a body's result
+  (`f({ g { in i; } })`, which the pilot reads as a member named `g`) and for a member declared in
+  a body (`f({ attribute a = g { in i; i }; })`); a body after `->` is unchanged.
+  An assignment may end in a body (`assign x := 1 { … }`, `action a assign x := 1 { … }`), as the
   grammar gives it; the parser asked for `;`. A transition's effect takes the same body
   (`do assign x := 1 { … } then Ready;`, SysML v2 §8.2.2.18.3 `TransitionAssignmentActionUsage`),
   after which the transition goes on to its `then`. The pilot implementation 2026-09.1 accepts
@@ -18,13 +26,6 @@
   (`assign y := x { in item s; }`) is the assignment's parameter rather than a syntax error, a control
   node is accepted as it is in any action's body, and a `send` in the body of an action written as
   an assignment is a node of its own that keeps the id it declares.
-  Braces after a name are the body of the declaration the name is a value in, as the pilot
-  implementation 2026-09.1 reads them, so no name is invoked with a bare body:
-  `assign y := f { in i; i };` and `attribute z = f { in i; i };`, the same before `else`, in
-  parentheses or before an operator (`assign y := f { in i; } + 1;`), are syntax errors where they
-  were invocations. Write the body in an argument list (`f({ in i; i })`); a body after `->` is
-  unchanged. This holds in a body's result (`f({ g { in i; } })`, which the pilot reads as a member
-  named `g`) and for a member declared in a body (`f({ attribute a = g { in i; i }; })`) alike.
   An attribute's value followed by its own body now parses where that body opens with a parameter
   (`attribute z = y { in a = 1; }`), and a definition named there (`attribute z = g { in a = 1; }`)
   is reported `Must be a valid feature`. Converting from RDF or the API element form writes
