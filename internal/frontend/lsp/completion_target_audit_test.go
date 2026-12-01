@@ -36,6 +36,11 @@ func TestCompletionAtAUsagesTargetOffersWhatStrictValidationAccepts(t *testing.T
 		{"item y ", "M::P::", ";"},
 		{"item y ", "M::", ";"},
 		{"item y ", "Base::", ";"},
+		{"out item y ", "M::", ";"},
+		{"out item y ", "M::P::", ";"},
+		{"in item y ", "M::P::", ";"},
+		{"flow f of x ", "M::", ends},
+		{"flow f of x ", "M::P::", ends},
 		{"item y ", "Parts::Part::", ";"},
 		{"part n : Hull { item y ", "", "; }"},
 		{"part n : Hull { out item y ", "", "; }"},
@@ -80,6 +85,33 @@ func TestCompletionAtAUsagesTargetOffersWhatStrictValidationAccepts(t *testing.T
 				}
 			})
 		}
+	}
+}
+
+// A definition after a qualifier is the next segment of the name, so the features it holds stay
+// within reach of the list, whatever direction the usage or payload has.
+func TestCompletionAtAUsagesQualifiedTargetOffersADefinitionToQualifyWith(t *testing.T) {
+	const open = "package M { item def Fuel;\n part def Hull { item inh; out item inhOut; }\n" +
+		" part def P :> Hull { part a { out o : Fuel; } part b { in i : Fuel; }\n "
+	const ends = " from a.o to b.i;"
+	for _, pos := range []struct{ decl, rest string }{
+		{"item y :>> M::", ";"}, {"item y :> M::", ";"}, {"out item y :>> M::", ";"},
+		{"flow f of x :>> M::", ends}, {"flow f of x :> M::", ends},
+	} {
+		t.Run(pos.decl, func(t *testing.T) {
+			src := open + pos.decl + pos.rest + " } }\n"
+			labels := completionAt(t, src, pos.decl)
+			for _, name := range []string{"P", "Hull"} {
+				item, ok := labels[name]
+				if text, _ := item.InsertText.Get(); !ok || text != name+"::" {
+					t.Errorf("%s is offered = %v, inserting %q; want %s::", name, ok, text, name)
+				}
+			}
+			if _, ok := completionAt(t, strings.Replace(src, "M::", "M::Hull::", 1), strings.Replace(pos.decl, "M::", "M::Hull::", 1))["inh"]; !ok &&
+				!strings.Contains(pos.decl, "out ") {
+				t.Errorf("inh is not offered after M::Hull::")
+			}
+		})
 	}
 }
 

@@ -35,6 +35,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			if start := memberPathStart(doc.Content, offset); !valuePositionAt(doc.Content, offset) {
 				if specializing, redefining, payload, usage := declarationTargetAt(doc.Content, start); specializing && usage {
 					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload)
+					c.qualified = true
 					members = accessibleFrom(scope, members)
 				}
 			}
@@ -99,18 +100,10 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		switch {
 		case flow != nil && payload && specializing:
 			// A redefinition names what the flow inherits; a subsetting, a feature the flow still has.
-			for _, sym := range s.ws.MembersOfSpecializable(scope, flow.Owner(), c.declaring, redefining) {
-				if inheritedBy(flow.Owner(), sym) {
-					c.addSymbol(s, sym)
-				}
-			}
+			c.addSpecializable(s, scope, flow.Owner(), redefining, false)
 			// What surrounds the flow is the payload's to name too, with what its owner inherits.
 			if around := flow.Parent(); around != nil && around.Owner() != nil {
-				for _, sym := range s.ws.MembersOfSpecializable(scope, around.Owner(), c.declaring, false) {
-					if inheritedBy(around.Owner(), sym) {
-						c.addSymbol(s, sym)
-					}
-				}
+				c.addSpecializable(s, scope, around.Owner(), false, false)
 			}
 		case flow != nil && payload:
 			// A type is looked up by name, which the payload's redefinition hides.
@@ -136,13 +129,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			if owner == nil {
 				break
 			}
-			for _, sym := range s.ws.MembersOfSpecializable(scope, owner, c.declaring, redefining) {
-				// The usage's own name hides an inherited one from all but its redefinition.
-				hidden := !redefining && c.declaring != nil && symbols.MemberName(sym) == symbols.MemberName(c.declaring)
-				if inheritedBy(owner, sym) && !hidden {
-					c.addSymbol(s, sym)
-				}
-			}
+			c.addSpecializable(s, scope, owner, redefining, true)
 			if redefining {
 				beside = owner.Scope
 			}
@@ -187,6 +174,25 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	return c.list(), nil
 }
 
+// addSpecializable offers what owner inherits that the usage may subset or, redefining, redefine; a name
+// it inherits and may not finds that member still, so nothing further out is offered under it.
+func (c *completionItems) addSpecializable(s *Server, scope *symbols.Scope, owner *symbols.Symbol, redefining, named bool) {
+	taken := map[*symbols.Symbol]bool{}
+	for _, sym := range s.ws.MembersOfSpecializable(scope, owner, c.declaring, redefining) {
+		taken[sym] = true
+		// The usage's own name hides an inherited one from all but its redefinition.
+		own := named && !redefining && c.declaring != nil && symbols.MemberName(sym) == symbols.MemberName(c.declaring)
+		if inheritedBy(owner, sym) && !own {
+			c.addSymbol(s, sym)
+		}
+	}
+	for _, sym := range s.ws.MembersOf(scope, owner) {
+		if inheritedBy(owner, sym) && !taken[sym] && sym != c.declaring {
+			c.hidden[symbols.MemberName(sym)] = true
+		}
+	}
+}
+
 // declaredAround reports whether member is declared in a namespace that encloses owner.
 func declaredAround(owner, member *symbols.Symbol) bool {
 	for owner != nil {
@@ -213,6 +219,8 @@ type completionItems struct {
 	// usageTarget is set where a usage names what it subsets, redefines or references: a feature,
 	// so no definition is offered and a package only as the start of a qualified name.
 	usageTarget bool
+	// qualified is set where the usage's target is completed after a qualifier.
+	qualified bool
 	// accepted, where set, keeps of the symbols held for it the ones the position takes.
 	accepted func([]*symbols.Symbol) []*symbols.Symbol
 	held     []*symbols.Symbol
@@ -254,6 +262,11 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 	shadowed := c.usageTarget && c.declaring != nil && sym.IsFeature() &&
 		symbols.MemberName(sym) == symbols.MemberName(c.declaring) && declaredAround(c.declaring.Owner(), sym)
 	qualifies := sym.Kind == symbols.SymbolPackage || sym.Kind == symbols.SymbolNamespace
+	if c.qualified {
+		// After a qualifier the name is the segment written, and a definition the next qualifier.
+		shadowed = false
+		qualifies = qualifies || sym.Kind.IsDefinition()
+	}
 	if c.usageTarget && !sym.IsFeature() && !qualifies && sym.Kind != symbols.SymbolAlias {
 		// A usage specializes a feature; a type of the name hides whatever is declared further out.
 		c.hidden[symbols.MemberName(sym)] = true
@@ -308,6 +321,9 @@ func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *sym
 		c.declaring = declaringAt(content, offset, scope, scope.Parent())
 	}
 	declaring := c.declaring
+	if declaring != nil && !payload && declaring.Owner() != nil {
+		owner = declaring.Owner()
+	}
 	c.accepted = func(syms []*symbols.Symbol) []*symbols.Symbol {
 		return s.ws.SpecializableBy(scope, owner, declaring, redefining, syms)
 	}

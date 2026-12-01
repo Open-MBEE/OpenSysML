@@ -866,11 +866,16 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 		for _, named := range features {
 			// An alias is judged as the element it names.
 			feature := named
-			if target, ok := resolver.ResolveAliasTarget(named); ok {
+			if target, ok := resolver.ResolveAliasTarget(named); ok && target != named {
 				feature = target
 				if !target.IsFeature() && target.Kind != symbols.SymbolPackage && target.Kind != symbols.SymbolNamespace {
 					continue
 				}
+			}
+			// A feature the usage cannot access, or a constant one a varying usage names, is refused (KerML 8.3.3.3.9, 8.3.3.3.10).
+			if feature.IsFeature() && declaring != nil && feature != declaring &&
+				(!sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
+				continue
 			}
 			if feature.IsFeature() && (!targets.Takes(feature, redefining) || redefining &&
 				(!sem.RestatesDirection(owner, declaring, feature) || passes.EndRedefinedByNone(sem, owner, declaring, feature) ||

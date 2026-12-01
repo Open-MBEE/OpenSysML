@@ -84,6 +84,14 @@ func TestCompletionAtAUsagesTargetQualifiesWhatItsOwnNameHides(t *testing.T) {
 					containsLabel(labels, "x"), containsLabel(labels, "Probe::x"), containsLabel(labels, "base"))
 			}
 			at := strings.Index(src, decl) + len(decl)
+			// After the qualifier the name is the segment left to write.
+			qualified := src[:at] + "Probe::" + src[at:]
+			s.ws.Open("/tmp/probe.sysml", []byte(qualified), 2)
+			labels = completionLabelsIn(t, s, "/tmp/probe.sysml", qualified, decl+"Probe::", len(decl+"Probe::"))
+			if !containsLabel(labels, "x") || containsLabel(labels, "Probe::x") || !containsLabel(labels, "base") {
+				t.Fatalf("after Probe:: offers hold x = %v, Probe::x = %v, base = %v; want x and base",
+					containsLabel(labels, "x"), containsLabel(labels, "Probe::x"), containsLabel(labels, "base"))
+			}
 			ws := model.NewWorkspace(model.WithConformanceMode(diag.ConformanceStrict))
 			ws.Open("/tmp/probe.sysml", []byte(src[:at]+"Probe::x"+src[at:]), 1)
 			for _, d := range ws.Diagnostics("/tmp/probe.sysml") {

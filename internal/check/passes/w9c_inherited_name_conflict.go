@@ -140,6 +140,8 @@ type UsageTargets struct {
 	held map[string]bool
 	// named are the members the usage's owner inherits under the usage's own names.
 	named []*symbols.Symbol
+	// unwritten are the types the usage names in place of a feature.
+	unwritten []*symbols.Symbol
 }
 
 // NewUsageTargets judges targets for usage, which may be nil where none is declared.
@@ -158,8 +160,17 @@ func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resol
 		members:  map[*symbols.Symbol]w9cContributor{},
 		own:      map[*symbols.Symbol]w9cContributor{},
 	}
+	// A type the usage names where a feature goes is the qualifier of a target still being written.
+	for _, rel := range semantics.RelationshipsOf(usage) {
+		if rel == nil || rel.Kind == ast.RelTyping {
+			continue
+		}
+		if general := model.GeneralizationTargetOf(usage, rel); general != nil && !general.IsFeature() {
+			t.unwritten = append(t.unwritten, general)
+		}
+	}
 	t.held = map[string]bool{}
-	for _, conflict := range t.names.inheritedTwice(usage, t.names.contributors(t.names.libraryBases(usage))) {
+	for _, conflict := range t.names.inheritedTwice(usage, t.names.contributors(t.names.libraryBasesBut(usage, t.unwritten))) {
 		t.held[conflict.name] = true
 	}
 	t.named = resolver.InheritedNamesakes(usage)
@@ -200,7 +211,7 @@ func (t *UsageTargets) Takes(feature *symbols.Symbol, redefining bool) bool {
 			return false
 		}
 	}
-	reach := t.names.libraryBases(t.usage, feature)
+	reach := t.names.libraryBasesBut(t.usage, t.unwritten, feature)
 	for _, conflict := range t.names.inheritedTwice(t.usage, t.names.contributors(reach)) {
 		if !t.held[conflict.name] {
 			return false
@@ -494,8 +505,16 @@ type w9cReach struct {
 // libraryBases are the nearest library definitions sym conforms to through the document's own
 // types and intervening features, and through the features in also as though it specialized them.
 func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.Symbol) w9cReach {
+	return c.libraryBasesBut(sym, nil, also...)
+}
+
+// libraryBasesBut is libraryBases with the supertypes in but taken as not written.
+func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols.Symbol, also ...*symbols.Symbol) w9cReach {
 	var out w9cReach
 	seen := map[*symbols.Symbol]bool{sym: true}
+	for _, sup := range but {
+		seen[sup] = true
+	}
 	var walk func(*symbols.Symbol)
 	walk = func(cur *symbols.Symbol) {
 		if cur != sym {
@@ -539,6 +558,22 @@ func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.
 		}
 	}
 	walk(sym)
+	// With a written supertype left out, the definition the usage's kind implies stands in its place.
+	for _, implied := range c.model.ImplicitGenerals(sym) {
+		if len(but) == 0 {
+			break
+		}
+		stands := []*symbols.Symbol{implied}
+		if implied.IsFeature() {
+			stands = c.model.FeatureTypes(implied)
+		}
+		for _, def := range stands {
+			if isDefKind(def.Kind) && c.idx.Library(def) && !seen[def] {
+				seen[def] = true
+				out.bases = append(out.bases, def)
+			}
+		}
+	}
 	for _, general := range also {
 		if general != nil && !seen[general] {
 			seen[general] = true
@@ -706,4 +741,9 @@ func (c *w9cConflictChecker) typedByFeatureOnly(sym *symbols.Symbol) bool {
 		}
 	}
 	return typedByFeature
+}
+
+// Unwritten are the types the usage names where the feature it specializes goes.
+func (t *UsageTargets) Unwritten() []*symbols.Symbol {
+	return t.unwritten
 }
