@@ -1013,7 +1013,7 @@ func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 		}
 		return parent.FQN + "::" + name
 	}
-	return cell.FQN
+	return m.declaredUnder(cell, base)
 }
 
 // heldName is targetName for a cell in no element's frame: a positioned rendering draws a
@@ -1021,12 +1021,36 @@ func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 	holder := m.holders[base.ID]
 	if m.nodes[base.ID] == nil || holder == nil || holder.Kind == swimlaneKind || m.base.Cell(holder.ID) != nil || !m.drawn.Inherits(holder.Origin, name) {
-		return cell.FQN
+		return m.declaredUnder(cell, base)
 	}
 	if owner := m.usagePath(holder); owner != "" {
 		return owner + "::" + name
 	}
 	return cell.FQN
+}
+
+// declaredUnder names a cell of a member the node it is drawn in declares: through that node's
+// usage where the node is itself drawn as an inherited member, else by the cell's own name.
+func (m *drawioMatcher) declaredUnder(cell, base *DrawioCell) string {
+	if node := m.nodes[base.ID]; node != nil {
+		if path, ok := m.throughHolder(node); ok {
+			return path
+		}
+	}
+	return cell.FQN
+}
+
+// throughHolder is node's name through the usage path of the node declaring it, when that differs.
+func (m *drawioMatcher) throughHolder(node *Node) (string, bool) {
+	own, holder := m.w.siteName(node.Origin), m.holders[node.ID]
+	if own == "" || holder == nil || holder.Kind == swimlaneKind {
+		return "", false
+	}
+	declaring, owner := m.w.siteName(holder.Origin), m.usagePath(holder)
+	if declaring == "" || owner == declaring || own != declaring+"::"+symbols.LastSegment(own) {
+		return "", false
+	}
+	return owner + "::" + symbols.LastSegment(own), true
 }
 
 // usagePath names node as an annotation about it does: by its own name, or, where the node it is
@@ -1037,10 +1061,12 @@ func (m *drawioMatcher) usagePath(node *Node) string {
 	if own == "" || holder == nil || holder.Kind == swimlaneKind {
 		return own
 	}
-	name, declaring := symbols.LastSegment(own), m.w.siteName(holder.Origin)
-	// A member the node declares is its usage's too where the node is itself drawn as one.
-	if owner := m.usagePath(holder); owner != "" && (m.drawn.Inherits(holder.Origin, name) || owner != declaring && own == declaring+"::"+name) {
+	name := symbols.LastSegment(own)
+	if owner := m.usagePath(holder); owner != "" && m.drawn.Inherits(holder.Origin, name) {
 		return owner + "::" + name
+	}
+	if path, ok := m.throughHolder(node); ok {
+		return path
 	}
 	return own
 }

@@ -406,9 +406,35 @@ func (m *Model) memberSitesThrough(owners []*symbols.Symbol, name, typeFQN strin
 	if len(owners) == 0 {
 		return nil
 	}
+	return m.sitesNamedThrough(m.memberSitesOf(owners[len(owners)-1], name, typeFQN), owners)
+}
+
+// LayoutThrough is LayoutOf for elem drawn under owners, outermost first: a Layout naming it
+// through another usage of one of them is not about it.
+func (m *Model) LayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, LayoutFQN))
+}
+
+// StyleThrough resolves a Style as LayoutThrough resolves a Layout.
+func (m *Model) StyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, StyleFQN))
+}
+
+func (m *Model) sitesThrough(owners []*symbols.Symbol, elem *symbols.Symbol, typeFQN string) []*LayoutSite {
+	var sites []*LayoutSite
+	for _, site := range m.LayoutSitesOf(elem) {
+		if site.TypeFQN == typeFQN {
+			sites = append(sites, site)
+		}
+	}
+	return m.sitesNamedThrough(sites, owners)
+}
+
+// sitesNamedThrough is the sites NamedThrough owners, those naming more of the chain first.
+func (m *Model) sitesNamedThrough(sites []*LayoutSite, owners []*symbols.Symbol) []*LayoutSite {
 	var out []*LayoutSite
 	named := map[*LayoutSite]int{}
-	for _, site := range m.memberSitesOf(owners[len(owners)-1], name, typeFQN) {
+	for _, site := range sites {
 		if n, ok := m.NamedThrough(site, owners); ok {
 			named[site] = n
 			out = append(out, site)

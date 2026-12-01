@@ -213,6 +213,22 @@ func (r *Renderer) geometryOf(view, elem *symbols.Symbol, out *Rendering) *Geome
 	out.drawn.note(elem, false)
 	out.drawn.noteIn(view, elem, false)
 	site, ok := r.model.LayoutOf(view, elem)
+	return r.siteGeometry(site, ok, elem, out)
+}
+
+// geometryUnder is geometryOf for a member owner declares, drawn in owner's node: a Layout naming
+// it through another usage of the nodes owner is drawn in is not about it.
+func (r *Renderer) geometryUnder(view, owner, elem *symbols.Symbol, out *Rendering) *Geometry {
+	if owner == nil {
+		return r.geometryOf(view, elem, out)
+	}
+	out.drawn.note(elem, false)
+	out.drawn.noteIn(view, elem, false)
+	site, ok := r.model.LayoutThrough(view, out.ownersTo(owner), elem)
+	return r.siteGeometry(site, ok, elem, out)
+}
+
+func (r *Renderer) siteGeometry(site *semantics.LayoutSite, ok bool, elem *symbols.Symbol, out *Rendering) *Geometry {
 	if !ok {
 		return nil
 	}
@@ -419,16 +435,19 @@ func (r *Renderer) inheritedGeometryOf(view, owner, member *symbols.Symbol, out 
 	if r.inherits(owner, member) {
 		return r.memberGeometryOf(view, owner, member.Name, out)
 	}
-	return r.geometryOf(view, member, out)
+	return r.geometryUnder(view, owner, member, out)
 }
 
 // inheritedStyleOf is the Style of member drawn under owner's node, resolved as
 // inheritedGeometryOf resolves its Layout.
 func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Rendering) *Style {
-	if !r.inherits(owner, member) {
+	if owner == nil {
 		return r.styleOf(view, member, out)
 	}
-	site, ok := r.model.MemberStyleThrough(view, out.ownersTo(owner), member.Name)
+	site, ok := r.model.StyleThrough(view, out.ownersTo(owner), member)
+	if r.inherits(owner, member) {
+		site, ok = r.model.MemberStyleThrough(view, out.ownersTo(owner), member.Name)
+	}
 	if !ok {
 		return nil
 	}
