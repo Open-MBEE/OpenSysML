@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -813,10 +814,12 @@ func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *sem
 	return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
 }
 
-// dropAboutRefs removes the names dropped from site's `about` clause, with the
-// comma separating each from the names kept.
+// dropAboutRefs removes the names dropped from site's `about` clause, each with the comma
+// separating it from the names kept; a comment between the names is left where it is.
 func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.QualifiedName) []splice {
 	refs := symbols.MetadataAboutRefs(site.Node)
+	content := m.Source.Bytes()
+	blank := func(at int) bool { return at >= 0 && at < len(content) && (content[at] == ' ' || content[at] == '\t') }
 	var out []splice
 	keptBefore := false
 	for j, qn := range refs {
@@ -824,17 +827,35 @@ func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.Qualifie
 			keptBefore = true
 			continue
 		}
-		var span source.Span
+		start, end := qn.Span().Offset, m.tokenSpan(qn.Span()).End()
 		if keptBefore {
-			prev := m.tokenSpan(refs[j-1].Span()).End()
-			span = source.Span{Offset: prev, Len: m.tokenSpan(qn.Span()).End() - prev}
-		} else {
-			start := qn.Span().Offset
-			span = source.Span{Offset: start, Len: refs[j+1].Span().Offset - start}
+			if comma, ok := m.commaBetween(m.tokenSpan(refs[j-1].Span()).End(), start); ok {
+				out = append(out, splice{span: comma})
+			}
+			for blank(start - 1) {
+				start--
+			}
+		} else if comma, ok := m.commaBetween(end, refs[j+1].Span().Offset); ok {
+			after := comma.End()
+			for blank(after) {
+				after++
+			}
+			out = append(out, splice{span: source.Span{Offset: comma.Offset, Len: after - comma.Offset}})
 		}
-		out = append(out, splice{span: span})
+		out = append(out, splice{span: source.Span{Offset: start, Len: end - start}})
 	}
 	return out
+}
+
+// commaBetween is the span of the last comma token of [from, to).
+func (m Model) commaBetween(from, to int) (source.Span, bool) {
+	tokens := m.tokenData().tokens
+	for k := sort.Search(len(tokens), func(k int) bool { return tokens[k].Span.Offset >= to }) - 1; k >= 0 && tokens[k].Span.Offset >= from; k-- {
+		if tokens[k].Kind == lexer.Comma {
+			return tokens[k].Span, true
+		}
+	}
+	return source.Span{}, false
 }
 
 // splitAnnotation restates site, unnamed, about the element alone under each of its names, with

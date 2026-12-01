@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // TestDrawioImportMovesOnlyTheMovedElementOfASharedLayout moves the pump of a Layout stated
@@ -145,5 +146,37 @@ func TestSetLayoutSplitsASharedLayoutForOneOccurrence(t *testing.T) {
 		}
 		requireReplaced(t, bodyless, "        metadata both : Layout about Q::m, A"+end+"\n",
 			"        metadata both : Layout about A"+end+"\n        metadata Layout about Q::m { x = 30; y = 40; }\n", string(res.Content))
+	}
+}
+
+// TestSetLayoutKeepsTheCommentsOfASplitAboutClause splits one element out of a shared Layout
+// whose `about` clause carries comments: the name and its comma go, every comment stays.
+func TestSetLayoutKeepsTheCommentsOfASplitAboutClause(t *testing.T) {
+	for _, c := range []struct{ about, want string }{
+		{"Plant::pump, /* the tank's */ Plant::tank", "about /* the tank's */ Plant::tank {"},
+		{"Plant::tank /* the tank's */, Plant::pump", "about Plant::tank /* the tank's */ {"},
+		{"Plant::tank, // the tank's\n\t\t\tPlant::pump", "about Plant::tank // the tank's\n"},
+		{"Plant::valve, Plant::pump /* the pump's */, /* the tank's */ Plant::tank", "about Plant::valve /* the pump's */, /* the tank's */ Plant::tank {"},
+	} {
+		t.Run(c.about, func(t *testing.T) {
+			m := loadContent(t, "model.sysml", `package P {
+	private import StandardViewDefinitions::*;
+	private import DiagramLayout::*;
+	part def Plant { part tank; part pump; part valve; }
+	view v : GeneralView {
+		expose Plant::**;
+		metadata Layout about `+c.about+` { x = 400; y = 300; }
+	}
+}
+`)
+			res, err := Apply(m, []Operation{SetLayout("P::Plant::pump", "P::v", &semantics.Layout{X: 440, Y: 300})})
+			if err != nil {
+				t.Fatalf("apply: %v", err)
+			}
+			got := string(res.Content)
+			if !strings.Contains(got, c.want) || !strings.Contains(got, "about Plant::pump { x = 440; y = 300; }") {
+				t.Errorf("want the shared Layout left as %q beside the pump's own:\n%s", c.want, got)
+			}
+		})
 	}
 }
