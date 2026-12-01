@@ -376,7 +376,9 @@ fallback; made through an owner inheriting the member it is stated in that owner
 body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
 about driver { … } }`), and holds for that owner and those specializing it in every view
 that states nothing nearer. An edit through one owner never rewrites another's statement,
-and rewrites its own where it is stated, in another document too.
+and rewrites its own where it is stated, in another document too. An inline draw.io
+import of an element the imported view's body states an annotation about rewrites that
+statement: the view draws the element by it, so one beside the element would change nothing there.
 
 ### Validation (a constraint-tier pass)
 

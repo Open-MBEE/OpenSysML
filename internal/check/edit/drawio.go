@@ -9,7 +9,8 @@ import (
 
 // DrawioOperations turns the edits an import of a draw.io file found into the
 // operations writing them: each annotation stated in the body of the imported
-// view — inline on the element with inline set — and, whatever the scope, inline
+// view — inline on the element with inline set, but for one the view's body already
+// states, which is rewritten there — and, whatever the scope, inline
 // on an element no qualified name reaches, as a view's body cannot name it. A
 // moved note or picture rewrites the annotation that drew it.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
@@ -19,17 +20,21 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		if inline || e.FQN == "" {
 			viewName = ""
 		}
+		// An inline operation names the view it was read from, whose own statement it rewrites.
+		readIn := func(op Operation) Operation {
+			if viewName == "" {
+				return op.MovedIn(imp.View)
+			}
+			return op
+		}
 		var op Operation
 		switch e.Kind {
 		case view.DrawioEditLayout:
-			op = drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)
-			if viewName == "" {
-				op = op.MovedIn(imp.View)
-			}
+			op = readIn(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...))
 		case view.DrawioEditRoute:
-			op = drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))
+			op = readIn(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route)))
 		case view.DrawioEditStyle:
-			op = drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))
+			op = readIn(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style)))
 		case view.DrawioEditCanvas:
 			op = SetCanvas(imp.View, e.Canvas)
 		case view.DrawioEditNote:

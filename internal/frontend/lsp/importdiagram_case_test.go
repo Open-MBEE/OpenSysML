@@ -201,3 +201,53 @@ func TestImportDiagramInlineOfACasesInheritedRole(t *testing.T) {
 		}
 	}
 }
+
+// An inline import of an element the exported view states itself rewrites the view's
+// statement, the one the view draws by: a move moves the node and cleared waypoints clear.
+func TestImportDiagramInlineOverTheViewsOwnStatement(t *testing.T) {
+	src := strings.Replace(caseRoleModel("Base::driver 1"), "\t}\n}\n",
+		"\t\tmetadata DiagramLayout::Route about Base::driver { points = (1, 5, 1, 9); }\n\t}\n}\n", 1)
+	unrouted := regexp.MustCompile(`(?s)(<mxCell [^>]*edge="1"[^>]*(?:source|target)="ID"[^>]*>\s*)<mxGeometry.*?(\s*</mxCell>)`)
+	tests := []struct {
+		name    string
+		edit    func(t *testing.T, document, id string) string
+		written string
+	}{
+		{"a moved node", func(t *testing.T, document, id string) string { return moveCell(t, document, id, 777) },
+			"metadata DiagramLayout::Layout about Base::driver { x = 777; y = 5; }"},
+		{"cleared waypoints", func(_ *testing.T, document, id string) string {
+			edge := regexp.MustCompile(strings.Replace(unrouted.String(), "ID", regexp.QuoteMeta(id), 1))
+			return edge.ReplaceAllString(document, `${1}<mxGeometry relative="1" as="geometry"/>${2}`)
+		}, "metadata DiagramLayout::Layout about Base::driver { x = 1; y = 5; }\n\t}"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			node := caseRoles(drawn, "driver")["Base"]
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: tt.edit(t, exported.Artifact, node.ID)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || len(out.Refused) != 0 || len(out.Edits) != 1 {
+				t.Fatalf("result = %+v, want one edit", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			if !strings.Contains(applied, tt.written) || strings.Contains(applied, "@DiagramLayout") {
+				t.Fatalf("want %q and nothing inline in:\n%s", tt.written, applied)
+			}
+			tellChanged(t, s, docURI, applied, 2)
+			again := render(t, s, docURI, drawn.View)
+			moved := *caseRoles(again, "driver")["Base"].X != *node.X
+			routed := len(caseRoleEdges(again, "driver")["Base"].Route) > 0
+			if moved != (tt.name == "a moved node") || routed != (tt.name == "a moved node") {
+				t.Errorf("moved = %v, routed = %v after %s", moved, routed, tt.name)
+			}
+		})
+	}
+}

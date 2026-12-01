@@ -220,7 +220,7 @@
           ],
           "enumDescriptions": [
             "Write the annotations in the body of the view the page was exported from, so they apply in that view alone.",
-            "Write the annotations beside the elements, so they apply in every view: inline on a declaration, and in the body of the definition inheriting a member for one drawn there."
+            "Write the annotations beside the elements, so they apply in every view: inline on a declaration, and in the body of the definition inheriting a member for one drawn there. An element the view's body already annotates is rewritten there."
           ],
           "markdownDescription": "Where **SysML: Import layout from draw.io…** writes the `DiagramLayout` metadata it imports."
         },

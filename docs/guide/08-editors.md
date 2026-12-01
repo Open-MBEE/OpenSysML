@@ -298,7 +298,9 @@ is not valid or already taken, an emptied note and a picture given embedded data
 the view's directory. The `opensysml.diagram.importInto` setting says where the metadata goes:
 `view`, the default, writes it in the view's body, so it holds in that view alone; `elements`
 writes it beside the elements, so it holds in every view — inline on a declaration, and in the
-body of the definition inheriting a member for one drawn there. The same import is
+body of the definition inheriting a member for one drawn there. An element the view's body
+already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
+statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
 planned edits and a diff first.
 
