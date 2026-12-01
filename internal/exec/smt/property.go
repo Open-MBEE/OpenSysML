@@ -81,9 +81,8 @@ func (e *Encoding) Conditions(ctx *runtime.Context, syms []*symbols.Symbol, scop
 	return e.ConditionsAsserting(ctx, nil, syms, scope)
 }
 
-// ConditionsAsserting is Conditions with the constraints the action asserts of its
-// own performance: a state where one is false violates the property, one where it
-// cannot be evaluated does not.
+// ConditionsAsserting is Conditions with the constraints the action asserts of itself:
+// a state where one is false violates the property, one where it is undefined does not.
 func (e *Encoding) ConditionsAsserting(ctx *runtime.Context, asserted []runtime.Asserted, syms []*symbols.Symbol, scope *symbols.Scope) (*Property, error) {
 	if len(syms) == 0 && len(asserted) == 0 {
 		return nil, fmt.Errorf("%w: no constraint or requirement named", runtime.ErrNotAConstraint)

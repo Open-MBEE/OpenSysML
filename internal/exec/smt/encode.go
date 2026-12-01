@@ -878,8 +878,7 @@ func (e *Encoding) initial() error {
 }
 
 // initialPerformer starts each attribute of the performing object the flow reads or
-// writes at the value the object holds, as the interpreter resolves the name: one
-// the object holds no value for is refused.
+// writes at the value the object holds, refusing one it holds no value for.
 func (e *Encoding) initialPerformer(env *env) error {
 	label := e.Flow.label(initialOf(e.Flow.Graph))
 	for _, base := range e.Features {

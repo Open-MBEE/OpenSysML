@@ -79,10 +79,8 @@ func DeclaringScope(sym *symbols.Symbol, root *symbols.Scope) *symbols.Scope {
 	return root
 }
 
-// checkProperty holds when the condition holds in every action the invocation
-// started, read against the values that performance and its performing object hold
-// now, and of every object a started state machine performs on; of no object when
-// the invocation started nothing.
+// checkProperty holds when the condition holds in every started action, read against
+// what its performance holds now, and of every object a started state machine performs on.
 func checkProperty(name string, sym *symbols.Symbol, check ConditionCheck, scope *symbols.Scope) runtime.CheckProperty {
 	return runtime.CheckProperty{Name: name, Holds: func(ctx *runtime.Context, inv *runtime.Invocation) (bool, error) {
 		for _, exec := range inv.Actions {

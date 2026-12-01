@@ -3782,9 +3782,8 @@ func (e *ActionExecutor) Data() map[string]Value {
 	return e.root.data
 }
 
-// Held is a copy of what a performance holds at one moment: the features it
-// holds, and their values looked up under the names the performance keys them by;
-// and the attributes of the object it performs on, with the values that object holds.
+// Held is a copy of what a performance holds at one moment: its features and their
+// values by the names it keys them by, and the attributes of the object it performs on.
 type Held struct {
 	features  []lower.Attribute
 	data      map[string]Value

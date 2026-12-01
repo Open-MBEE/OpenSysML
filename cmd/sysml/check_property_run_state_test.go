@@ -72,9 +72,8 @@ const proofModel = `package Proof {
 }
 `
 
-// TestCheckPropertyReadsTheRunsOwnAttributes checks that the search evaluates a
-// property over the action's own attribute against the value the run holds at each
-// state, the completed one included, not against the attribute's declared default.
+// The search evaluates a property over the action's own attribute against the value
+// the run holds at each state, the completed one included, not its declared default.
 func TestCheckPropertyReadsTheRunsOwnAttributes(t *testing.T) {
 	binary := buildCLI(t)
 
@@ -94,9 +93,8 @@ func TestCheckPropertyReadsTheRunsOwnAttributes(t *testing.T) {
 	}
 }
 
-// TestEnginesAgreeOnAPropertyOfThePerformingObject checks that the solver starts the
-// performing object's attribute at the value the object holds, so it finds the
-// violation the search finds rather than one at the starting state.
+// The solver starts the performing object's attribute at the value the object holds,
+// so it finds the violation the search finds rather than one at the starting state.
 func TestEnginesAgreeOnAPropertyOfThePerformingObject(t *testing.T) {
 	needsSolver(t)
 	binary := buildCLI(t)
@@ -119,8 +117,8 @@ func TestEnginesAgreeOnAPropertyOfThePerformingObject(t *testing.T) {
 	}
 }
 
-// TestProofWithoutAPropertySaysWhatItProved checks that a solver proof asked with no
-// property named reports what it covers, not an unqualified holds.
+// A solver proof asked with no property named reports what it covers, not an
+// unqualified holds.
 func TestProofWithoutAPropertySaysWhatItProved(t *testing.T) {
 	needsSolver(t)
 	binary := buildCLI(t)
@@ -135,8 +133,7 @@ func TestProofWithoutAPropertySaysWhatItProved(t *testing.T) {
 	wantReport(t, named, 0, "Action Proof::Safe: holds", "standing: holds (proved")
 }
 
-// TestAssertedConstraintOfAnActionHoldsThroughoutItsPerformance checks that every
-// engine evaluates the constraint an action asserts of itself at each state its
+// Every engine evaluates the constraint an action asserts of itself at each state its
 // performance reaches, against the values it holds there, with no property named.
 func TestAssertedConstraintOfAnActionHoldsThroughoutItsPerformance(t *testing.T) {
 	binary := buildCLI(t)

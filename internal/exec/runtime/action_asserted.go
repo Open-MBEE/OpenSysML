@@ -10,9 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
-// AssertedConstraints are the constraints the action asserts of its own performance,
-// inherited ones first: each must hold at every state the performance reaches. One a
-// succession orders is a step of the flow instead, evaluated when a token reaches it.
+// AssertedConstraints are the constraints the action asserts of its own performance, each
+// holding at every state it reaches; one a succession orders is a step of the flow instead.
 func (e *ActionExecutor) AssertedConstraints() []Asserted {
 	if e.assertedKnown {
 		return e.asserted
