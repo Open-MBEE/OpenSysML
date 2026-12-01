@@ -109,24 +109,33 @@ func takesGeneralsRoute(sem *semantics.Model, target layoutTarget, typeFQN strin
 	return ok && site.Route != nil && len(site.Route.Points) > 0
 }
 
-// checkSoleTarget refuses an edit through an inheriting owner of a statement that names other
-// targets too: rewriting or removing it would move those, and no edit splits a statement.
+// checkSoleTarget refuses an edit of a member through one owner of a statement that names it
+// as other owners' too: rewriting or removing it would move those, and no edit splits one.
 func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) error {
-	if target.owner == nil || !site.About {
+	names := aboutNames(site.Node)
+	if !site.About || len(names) < 2 {
 		return nil
 	}
-	named := aboutNames(site.Node)
+	owner := target.owner
+	if owner == nil {
+		owner = target.sym.Owner()
+	}
+	// Through the declaring owner a statement about unrelated elements is rewritten whole, as ever.
+	shared := target.owner != nil
 	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if via := sem.MemberLayoutOwner(other, target.sym); other.Node == site.Node && via != nil && via.Decl == target.owner.Decl {
-			named = named[:max(len(named)-1, 0)]
+		if via := sem.MemberLayoutOwner(other, target.sym); other.Node == site.Node && via != nil && owner != nil && via.Decl != owner.Decl {
+			shared = true
 		}
 	}
-	if len(named) == 0 {
+	if !shared {
 		return nil
 	}
-	// The count above decides; the names listed leave out the one that reads as the target.
-	others := slices.DeleteFunc(aboutNames(site.Node), func(name string) bool {
-		return name == target.about || strings.HasSuffix(notationName(target.owner)+"::"+target.about, "::"+name)
+	own := target.sym.Name
+	if owner != nil {
+		own = notationName(owner) + "::" + source.QualifiedNameOf([]string{target.sym.Name})
+	}
+	others := slices.DeleteFunc(names, func(name string) bool {
+		return name == target.about || name == own || strings.HasSuffix(own, "::"+name)
 	})
 	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
 	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,

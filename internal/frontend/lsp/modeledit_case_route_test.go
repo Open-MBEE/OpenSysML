@@ -194,9 +194,10 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
 		"Layout": "metadata DiagramLayout::Layout about %s { x = 10; y = 5; }",
 		"Route":  "metadata DiagramLayout::Route about %s { points = (10, 5, 10, 9); }",
 	}
-	for _, about := range []string{"Trip::driver, Commute::driver", "Commute::driver, Trip::driver"} {
+	for _, about := range []string{"Trip::driver, Commute::driver", "Commute::driver, Trip::driver", "Base::driver, Commute::driver", "Commute::driver, Base::driver"} {
 		for _, viewName := range []string{"Trips::trips", "#case"} {
-			for _, through := range []string{"Trip", "Commute"} {
+			first, second, _ := strings.Cut(about, ", ")
+			for _, through := range []string{strings.TrimSuffix(first, "::driver"), strings.TrimSuffix(second, "::driver")} {
 				edits := map[string]func(r *RenderResult, view string) (string, ModelEditOperation){
 					"drag": func(r *RenderResult, view string) (string, ModelEditOperation) {
 						return "Layout", dragTo(caseRoles(r, "driver")[through], view, 50)
@@ -229,7 +230,10 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
 						if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
 							t.Fatalf("result = %+v, want the edit refused as shared-annotation", out)
 						}
-						other := map[string]string{"Trip": "Commute::driver", "Commute": "Trip::driver"}[through]
+						other := second
+						if through+"::driver" == second {
+							other = first
+						}
 						message := out.Refused[0].Message
 						if !strings.Contains(message, "the "+kind+" at ") || !strings.Contains(message, "is about "+other+" as well as ") {
 							t.Errorf("refusal = %q, want it to name the %s and %s", message, kind, other)
