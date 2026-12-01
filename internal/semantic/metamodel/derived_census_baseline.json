@@ -53,15 +53,15 @@
         "name": "testdata",
         "dir": "tests/testdata",
         "origin": "ours",
-        "files": 43,
-        "digest": "sha256:f7a4882db582d1a2858786b5caff531116bc233b3aa5f9ddc799ed3db6a7e5b6"
+        "files": 44,
+        "digest": "sha256:26bf1fa114f529b2a691fb67cfa56f5dad17db32742421676b461c6f72f2ced4"
       },
       {
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 71,
-        "digest": "sha256:4535da58a1b35a17976ca532854241bf5df34ffd6aa7bbd5f39ee5c7f5a9586e"
+        "files": 72,
+        "digest": "sha256:93e5be13f53220ca299d686330bb998e173cfb6e2dc335c2c8b3fa7ecc901bf9"
       },
       {
         "name": "probes",
@@ -85,7 +85,7 @@
         "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-12-01"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -159,11 +159,11 @@
     {
       "name": "testdata",
       "dir": "tests/testdata",
-      "files": 43,
+      "files": 44,
       "rejected": 0,
-      "elements": 2642,
-      "implied": 1476,
-      "pilotElements": 2944,
+      "elements": 2677,
+      "implied": 1495,
+      "pilotElements": 2981,
       "pilotImplied": 0,
       "pilotDuplicates": 169,
       "pilotFailed": 0
@@ -171,13 +171,13 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 71,
+      "files": 72,
       "rejected": 0,
-      "elements": 57877,
-      "implied": 33698,
-      "pilotElements": 60379,
+      "elements": 59343,
+      "implied": 34517,
+      "pilotElements": 61931,
       "pilotImplied": 0,
-      "pilotDuplicates": 102567,
+      "pilotDuplicates": 102637,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:9bc5cdee459bd8d401ee69806fa9d10d8819419896c5bf429511a5b49629f68b"
+  "pilotRecords": "sha256:29a68523ebc47f070fa245a01f0d61b0fa00aec8367725c87c74ef067615032a"
 }

@@ -7,7 +7,7 @@ toolchain go1.27.4
 require (
 	github.com/Open-MBEE/OpenSysML v0.0.0
 	github.com/andybalholm/brotli v1.3.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 )

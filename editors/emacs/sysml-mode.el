@@ -32,6 +32,19 @@
 (require 'url-parse)
 (require 'url-util)
 
+(declare-function tramp-tramp-file-p "tramp")
+(declare-function tramp-dissect-file-name "tramp")
+(declare-function tramp-get-method-parameter "tramp")
+(declare-function tramp-file-name-user "tramp")
+(declare-function tramp-file-name-port-or-default "tramp")
+(declare-function tramp-get-connection-process "tramp")
+(declare-function tramp-get-remote-uid "tramp")
+(defvar tramp-unknown-id-string)
+(declare-function tramp-file-name-domain "tramp")
+(declare-function tramp-file-name-host "tramp")
+(declare-function tramp-file-name-port "tramp")
+(declare-function tramp-file-name-hop "tramp")
+
 (defgroup sysml nil
   "SysML v2 and KerML editing."
   :group 'languages
@@ -400,9 +413,17 @@ Point is at the line's first non-blank character."
 
 ;;;; The language server
 
-(defconst sysml--server-executable
-  (if (eq system-type 'windows-nt) "sysml-lsp.exe" "sysml-lsp")
-  "File name of the language server.")
+(defconst sysml--server-executable "sysml-lsp"
+  "Name of the language server; see `sysml--executable-name'.")
+
+(defconst sysml--executable-suffix (if (eq system-type 'windows-nt) ".exe" "")
+  "What the file name of an executable ends in on this machine.")
+
+(defun sysml--executable-name (name where)
+  "Return the file name of the executable NAME on the host of the file WHERE.
+On this machine it ends in `sysml--executable-suffix'.  A host reached
+over TRAMP is one with a POSIX shell, where it has no such ending."
+  (if (file-remote-p where) name (concat name sysml--executable-suffix)))
 
 (defcustom sysml-lsp-server-path nil
   "Absolute path to the `sysml-lsp' executable.
@@ -592,7 +613,8 @@ run what that checkout supplies."
   "Return the executable NAME in the `bin/' of project ROOT, or nil.
 ROOT may be nil."
   (when-let* ((root)
-              (candidate (expand-file-name (concat "bin/" name) root))
+              (candidate (expand-file-name
+                          (concat "bin/" (sysml--executable-name name root)) root))
               ((file-executable-p candidate)))
     candidate))
 
@@ -633,18 +655,51 @@ to get one, is given."
         (if (equal name sysml--server-executable) ", set `sysml-lsp-server-path'" ""))
      advice)))
 
+(defun sysml--on-host (name remote)
+  "Return the file name NAME as Emacs reaches it.
+With REMOTE non-nil, a NAME without a remote prefix is one on the host
+of `default-directory', as `executable-find' returns it there."
+  (if (and remote (not (file-remote-p name)))
+      (concat (file-remote-p default-directory) name)
+    name))
+
+(defun sysml--executable-find (name remote)
+  "Return the executable NAME found on the variable `exec-path', or nil.
+With REMOTE non-nil the path is that of the host of `default-directory',
+and the name returned is the one that host knows it by, with none of
+the endings of `exec-suffixes', which are this machine's.  The directory
+that path ends with there in place of `exec-directory', the current
+one, is not searched: it may be a checkout, whose executables run only
+when allowed."
+  (if-let* (((and remote))
+            (host (file-remote-p default-directory)))
+      ;; With no directory to search, `locate-file' searches the current one.
+      (when-let* ((path (butlast (exec-path)))
+                  (found (locate-file name
+                                      (mapcar (lambda (dir) (concat host dir)) path)
+                                      nil #'file-executable-p)))
+        (file-local-name found))
+    (executable-find name)))
+
 (defun sysml--find-server (root &optional remote)
   "Return the language server executable, or nil when none is found.
 ROOT is the project root to look for a build in, or nil; a build there
 is used only when `sysml-project-builds' allows it.  With REMOTE
-non-nil, variable `exec-path' is that of the host of `default-directory'."
+non-nil, variable `exec-path' and `sysml-lsp-server-path' are those of
+the host of `default-directory', and a server found on that path is
+named as that host names it."
   (cond
    (sysml-lsp-server-path
-    (and (file-executable-p sysml-lsp-server-path) sysml-lsp-server-path))
+    (let ((server (sysml--on-host sysml-lsp-server-path remote)))
+      (and (file-executable-p server)
+           ;; A shell on another host is given the name quoted, so `~' expanded.
+           (if (file-remote-p server)
+               (file-local-name (expand-file-name server))
+             sysml-lsp-server-path))))
    ((sysml--project-build sysml--server-executable root))
    (t (sysml--instead-of-project-build
        sysml--server-executable root
-       (executable-find sysml--server-executable remote)))))
+       (sysml--executable-find sysml--server-executable remote)))))
 
 (defun sysml--missing-server (root)
   "Return the text saying no language server was found for project ROOT."
@@ -717,9 +772,8 @@ a match: the buffer is read-only, so a replacement must pass it by."
 ;; A Run or Evaluate code lens's command is the client's to carry out, by
 ;; running `sysml'.  This is the part of that every client shares.
 
-(defconst sysml--tool
-  (if (eq system-type 'windows-nt) "sysml.exe" "sysml")
-  "File name of the command-line tool a Run or Evaluate lens runs.")
+(defconst sysml--tool "sysml"
+  "Name of the command-line tool a Run or Evaluate lens runs.")
 
 (defconst sysml--run-flags
   '(("action" . "-action")
@@ -729,29 +783,140 @@ a match: the buffer is read-only, so a replacement must pass it by."
     ("requirement" . "-requirement"))
   "The `sysml' flag that runs each kind of element a lens names.")
 
-(defun sysml-find-tool (server root)
+(defun sysml-find-tool (server root &optional remote)
   "Return the `sysml' executable to run Run and Evaluate lenses with, or nil.
 It is looked for beside the language server executable SERVER, then in
 the `bin/' of the project root ROOT when `sysml-project-builds' allows
 it, then on the variable `exec-path', as the VS Code extension looks.
-SERVER and ROOT may be nil."
+SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
+`exec-path' are those of the host of `default-directory', as for
+`sysml--find-server', and so is a tool found on that path."
   (or (when-let* ((server)
-                  (sibling (expand-file-name sysml--tool (file-name-directory server))))
+                  (dir (file-name-directory (sysml--on-host server remote)))
+                  (sibling (expand-file-name (sysml--executable-name sysml--tool dir)
+                                             dir)))
         (and (file-executable-p sibling) sibling))
       (sysml--project-build sysml--tool root)
-      (sysml--instead-of-project-build sysml--tool root (executable-find sysml--tool))))
+      (sysml--instead-of-project-build sysml--tool root
+                                       (sysml--executable-find sysml--tool remote))))
+
+(defun sysml--login-args (vec)
+  "Return the arguments the method of the TRAMP file name VEC logs in with.
+Those that only ask for a terminal or name the shell to start there are
+left out: they do not choose the machine, as in `ssh' and `sshx'."
+  (seq-remove (lambda (arg)
+                (or (equal arg '("-e" "none"))
+                    (seq-every-p (lambda (word) (equal word "-t")) arg)
+                    (seq-some (lambda (word)
+                                (and (stringp word) (string-search "%l" word)))
+                              arg)))
+              (tramp-get-method-parameter vec 'tramp-login-args)))
+
+(defun sysml--login-user (vec)
+  "Return the account the connection of the TRAMP file name VEC logged in, or nil.
+It is asked of a connection already made only, and nil when unknown."
+  (when-let* (((process-live-p (tramp-get-connection-process vec)))
+              (user (ignore-errors (tramp-get-remote-uid vec 'string)))
+              ((not (equal user tramp-unknown-id-string))))
+    user))
+
+(defun sysml--login-port (vec program)
+  "Return the port the TRAMP file name VEC is reached at with PROGRAM, or nil.
+One that names none is reached at the port of its method, or at 22 when
+PROGRAM is `ssh'."
+  (when-let* ((port (or (tramp-file-name-port-or-default vec)
+                        (and (equal (file-name-base program) "ssh") 22))))
+    (format "%s" port)))
+
+(defun sysml--ssh-login (vec program)
+  "Return the user, host and port `ssh' would reach the TRAMP file name VEC with.
+PROGRAM is what the method of VEC logs in with.  `ssh -G' on this machine
+reads its configuration and answers without connecting.  It is nil for
+another program, for a VEC reached through a hop, where `ssh' runs on
+another machine, and where `ssh' does not answer."
+  (when (and (equal (file-name-base program) "ssh")
+             (not (tramp-file-name-hop vec)))
+    (let* ((default-directory temporary-file-directory)
+           (spec `(("%h" . ,(tramp-file-name-host vec))
+                   ("%u" . ,(tramp-file-name-user vec))
+                   ("%p" . ,(tramp-file-name-port vec))))
+           ;; As TRAMP does, an argument whose value the name lacks is left out.
+           (args (seq-mapcat
+                  (lambda (arg)
+                    (let ((words (mapcar (lambda (word)
+                                           (cond ((not (stringp word)) nil)
+                                                 ((assoc word spec)
+                                                  (cdr (assoc word spec)))
+                                                 ((string-search "%" word) nil)
+                                                 (t word)))
+                                         arg)))
+                      (and (seq-every-p #'stringp words) words)))
+                  (sysml--login-args vec))))
+      (with-temp-buffer
+        (when (eq 0 (ignore-errors
+                      (apply #'call-process program nil '(t nil) nil "-G" args)))
+          (let ((answer (mapcar (lambda (key)
+                                  (goto-char (point-min))
+                                  (and (re-search-forward
+                                        (format "^%s \\(.+\\)$" key) nil t)
+                                       (match-string 1)))
+                                '("user" "hostname" "port"))))
+            (and (seq-every-p #'stringp answer) answer)))))))
+
+(defun sysml--login (file &optional logged-in)
+  "Return what identifies the account the remote FILE is reached with, or nil.
+It is the program its TRAMP method logs in with and the arguments of
+`sysml--login-args', the domain, the hops to it, and the user, host and
+port of `sysml--ssh-login'.  Where that is nil they are those FILE
+names, with the port of `sysml--login-port' and, with LOGGED-IN non-nil,
+the user of `sysml--login-user' for a FILE that names none.  It is nil
+for a file no TRAMP method reaches, or one that logs in with no program."
+  ;; A method TRAMP does not know is an error to it.
+  (when-let* (((fboundp 'tramp-tramp-file-p))
+              ((tramp-tramp-file-p file))
+              (vec (ignore-errors (tramp-dissect-file-name file)))
+              (program (ignore-errors
+                         (tramp-get-method-parameter vec 'tramp-login-program))))
+    `(,program
+      ,(sysml--login-args vec)
+      ,(tramp-file-name-domain vec)
+      ,(tramp-file-name-hop vec)
+      ,@(or (sysml--ssh-login vec program)
+            (list (or (tramp-file-name-user vec)
+                      (and logged-in (sysml--login-user vec)))
+                  (tramp-file-name-host vec)
+                  (sysml--login-port vec program))))))
+
+(defun sysml--same-host-p (file other)
+  "Return non-nil when the files FILE and OTHER are on the same host.
+Two remote files are when they are named alike there, or reached with
+the same account by methods that log in with the same program given
+the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do.
+Where `ssh' does not say whom a file that names no user is of, it is of
+the same account as another that names none, or as one naming the
+account its own connection logged in."
+  (or (equal (file-remote-p file) (file-remote-p other))
+      (when-let* ((login (sysml--login file)))
+        (or (equal login (sysml--login other))
+            (equal (sysml--login file t) (sysml--login other t))))))
 
 (defun sysml-run-paths (file folders)
   "Return the model paths to load when running an element declared in FILE.
 When one of the workspace FOLDERS holds FILE these are all the folders,
 which the server indexes together, so a name another root declares
-resolves as it does in the editor; FILE alone when no folder holds it."
-  (if (seq-some (lambda (folder)
-                  (or (string= folder file)
-                      (string-prefix-p (file-name-as-directory folder) file)))
-                folders)
-      (copy-sequence folders)
-    (list file)))
+resolves as it does in the editor; FILE alone when no folder holds it.
+A folder on another host than FILE is left out: `sysml' runs on FILE's.
+One of that host is named as FILE is, whatever method it was reached by."
+  (let* ((host (file-remote-p file))
+         (folders (mapcar (lambda (folder) (concat host (file-local-name folder)))
+                          (seq-filter (lambda (folder) (sysml--same-host-p folder file))
+                                      folders))))
+    (if (seq-some (lambda (folder)
+                    (or (string= folder file)
+                        (string-prefix-p (file-name-as-directory folder) file)))
+                  folders)
+        folders
+      (list file))))
 
 (defun sysml--unsaved-model-buffers ()
   "Return the model buffers holding edits not yet saved to their file."
@@ -768,7 +933,9 @@ KIND and ELEMENT are the kind and qualified name a Run or Evaluate lens
 names, and PATHS the model paths to load; see `sysml-run-paths'.  Model
 buffers are saved first, since `sysml' reads the files on disk; nothing
 runs while one stays unsaved.  The output is shown in a compilation
-buffer.  When TOOL is nil, the error names the build the project root
+buffer.  PATHS on another host are run there, with TOOL an executable
+of that host; the command names each as that host does.  When TOOL is
+nil, the error names the build the project root
 ROOT may not run, if that is why."
   (let ((flag (cdr (assoc kind sysml--run-flags))))
     (unless (and flag (stringp element) (not (string-empty-p element)) paths)
@@ -785,7 +952,9 @@ ROOT may not run, if that is why."
                               (let ((path (car (last paths))))
                                 (if (file-directory-p path) path (file-name-directory path))))))
       (compilation-start (mapconcat #'shell-quote-argument
-                                    (append (list tool flag element) paths) " ")
+                                    (append (list (file-local-name tool) flag element)
+                                            (mapcar #'file-local-name paths))
+                                    " ")
                          nil
                          (lambda (_mode) (format "*SysML Run: %s*" element))))))
 
