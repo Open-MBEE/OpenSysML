@@ -223,11 +223,14 @@ pub(crate) fn request_of(
         include_check_diagnostics: options.include_check_diagnostics,
         include_library_stubs: options.include_library_stubs,
         inherited_members: options.inherited_members,
-        projection: options.projection.as_ref().map(|p| wire::ConvertProjection {
-            qualified_names: p.qualified_names.clone(),
-            metaclasses: p.metaclasses.clone(),
-            annotation_types: p.annotation_types.clone(),
-        }),
+        projection: options
+            .projection
+            .as_ref()
+            .map(|p| wire::ConvertProjection {
+                qualified_names: p.qualified_names.clone(),
+                metaclasses: p.metaclasses.clone(),
+                annotation_types: p.annotation_types.clone(),
+            }),
         source: Some(match source {
             ConvertSource::File(path) => Source::FilePath(path.to_string_lossy().into_owned()),
             ConvertSource::Content(content) => Source::Content(content.clone()),
