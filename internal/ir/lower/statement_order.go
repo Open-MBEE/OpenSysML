@@ -17,7 +17,13 @@ type StatementOrder struct {
 	dependent, shared [][]bool
 	before            [][]bool
 	skipped           []bool
+	// sequenced holds for an order every statement of which precedes the next.
+	sequenced bool
 }
+
+// Sequenced reports an order stated by the statement itself rather than derived from what
+// its statements touch: an assignment's body, then its write.
+func (o *StatementOrder) Sequenced() bool { return o != nil && o.sequenced }
 
 // BodyStatementOrder is the order of stmts, statements of node's body in graph
 // or of a block within it.
@@ -34,7 +40,9 @@ func sequencedOrder(scope *symbols.Scope, stmts []Statement) *StatementOrder {
 			before[i][j] = true
 		}
 	}
-	return bodyStatementOrder(&ActionGraph{Scope: scope}, nil, stmts, before)
+	order := bodyStatementOrder(&ActionGraph{Scope: scope}, nil, stmts, before)
+	order.sequenced = true
+	return order
 }
 
 // CalcBodyStatementOrder is the order of a calculation body's statements,
