@@ -37,8 +37,10 @@
   were written after the name, where they are not read as its body, so the call was lost.
   In notation, a `;` after a body parameter's own body (`{ in k = g {}; k }`) is refused, as the pilot
   refuses it, with a message naming `g({ … })`: the braces are the parameter's body, not a call's,
-  and the text was read as one call fewer than it appears to state. A parameter's empty body no
-  longer needs the `;` (`{ in k {} k }`).
+  and the text was read as one call fewer than it appears to state. This tightens what was accepted
+  before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
+  `attribute z = f({ in k = g {}; k });` parsed and are now refused; drop the `;`, or write
+  `g({})` for a call. A parameter's empty body no longer needs the `;` (`{ in k {} k }`).
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.

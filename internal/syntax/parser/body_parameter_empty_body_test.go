@@ -19,6 +19,7 @@ func TestBodyParameterBodyTakesNoSemicolon(t *testing.T) {
 		{"conditional body", "assign x := if b ? { in k = G {}; k } else 0;", stray},
 		{"attribute value", "attribute z = F({ in k = G {}; k });", stray},
 		{"no value", "assign x := F({ in k {}; k });", stray},
+		{"attribute value, no value", "attribute z = F({ in k {}; k });", stray},
 		{"stated body", "assign x := F({ in k { doc /* d */ }; k });", stray},
 		{"attribute in body", "assign x := F({ attribute a = G {}; });", "expected"},
 		{"assignment body parameter", "assign x := 1 { in p = G {}; }", "expected"},
