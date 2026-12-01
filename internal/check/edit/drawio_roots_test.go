@@ -196,6 +196,7 @@ func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 		"last":    "action load; then action weld; then action;",
 		"alone":   "action load; then action weld; action;",
 		"pair":    "action load; then action weld; action; then action;",
+		"nested":  "action load; action group { first load; then action; }",
 	} {
 		t.Run(name, func(t *testing.T) {
 			model := "package W {\n\taction runA { " + body + " }\n\taction runB { action pack; then action ship; }\n" +

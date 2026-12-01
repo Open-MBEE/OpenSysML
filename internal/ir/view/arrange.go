@@ -300,9 +300,10 @@ func (a *arranger) betweenBox(node *Node, both bool) (drawioBox, bool) {
 	return drawioBox{}, false
 }
 
-// holdsBetween reports whether a step with no name the nodes round it place is drawn in node.
+// holdsBetween reports whether a step with no name the nodes round it place is drawn in node,
+// or in a node drawn in it.
 func (a *arranger) holdsBetween(node *Node) bool {
-	return slices.ContainsFunc(node.Children, func(child *Node) bool { return a.between[child.ID] })
+	return slices.ContainsFunc(node.Children, func(child *Node) bool { return a.between[child.ID] || a.holdsBetween(child) })
 }
 
 // holdsPlaced reports whether node is a swimlane the model leaves unplaced holding a node it places.
@@ -620,13 +621,14 @@ func (a *arranger) fitted(node *Node) drawioBox {
 		if !a.holdsBetween(node) {
 			return drawioBox{Width: g.Width, Height: g.Height}
 		}
-		// No Layout places a step with no name, so the stated frame grows to hold where it is drawn.
+		// No Layout places a step with no name, so the stated frame grows to hold where it is
+		// drawn, and the frame round one that grew grows with it.
 		probe := a.probe()
 		probe.settleChildren(node, stated)
 		right, bottom := stated.right(), stated.bottom()
 		for _, child := range node.Children {
 			box, settled := probe.boxes[child.ID]
-			if !a.between[child.ID] || !settled || stated.contains(box) {
+			if !a.between[child.ID] && !a.holdsBetween(child) || !settled || stated.contains(box) {
 				continue
 			}
 			right, bottom = math.Max(right, box.right()+drawioNestedPad), math.Max(bottom, box.bottom()+drawioNestedPad)
