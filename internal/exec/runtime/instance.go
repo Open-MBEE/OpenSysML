@@ -1257,6 +1257,9 @@ func (inst *Instance) materializeBoundOrIntrinsic(ctx *Context, fv *FeatureValue
 	if val, found, err := ctx.resolveBindingValue(inst, name); err != nil {
 		return err
 	} else if found {
+		if val, err = inst.fixedForOpen(ctx, fv, name, val); err != nil {
+			return err
+		}
 		return ctx.assignBindingValue(inst, fv, name, val)
 	} else if !fv.Materialized {
 		_, err := inst.materializeIntrinsicValue(ctx, name, open)
@@ -1390,9 +1393,57 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	// The feature holds what the default states, once that conforms to the
 	// feature's multiplicity and type.
 	if ctx.valueBinds(fv.Feature) && !(fv.Feature.YieldsToBinding && ctx.bindingDeclaredFor(inst, name)) {
-		return inst.materializeDerived(ctx, fv, name)
+		held, err := inst.materializeDerived(ctx, fv, name)
+		if above := ctx.fixedAbove(inst, fv.Feature); err == nil && above != "" && ctx.leftOpen(fv) {
+			err = inst.holdFixedAbove(ctx, fv, above)
+		}
+		return held, err
 	}
 	return inst.materializeUnvalued(ctx, fv, name, open)
+}
+
+// fixedForOpen is the one value a feature above fv or above a feature bound whole to it fixes, in place of a
+// bound value the model leaves open; val where none does.
+func (inst *Instance) fixedForOpen(ctx *Context, fv *FeatureValue, name string, val Value) (Value, error) {
+	open := elementsOf(val)
+	if len(open) == 0 || !ctx.holdsData(fv.Feature) || slices.ContainsFunc(open, func(value Value) bool {
+		return value.Kind != ValUndetermined && !ctx.HoldsNoValue(value)
+	}) {
+		return val, nil
+	}
+	for _, below := range append([]string{name}, ctx.boundSiblings(inst, name)...) {
+		bound := inst.FeatureValues[below]
+		if bound == nil || bound.Feature == nil {
+			continue
+		}
+		above := ctx.fixedAbove(inst, bound.Feature)
+		if above == "" {
+			continue
+		}
+		fixed, err := inst.GetFeatureValue(ctx, above)
+		if err != nil {
+			return val, fmt.Errorf("subsetted feature %s of %s: %w", above, below, err)
+		}
+		ctx.listRead(fixed, fv)
+		if elements := elementsOf(fixed.HeldValue()); len(elements) == 1 && !ctx.leftOpen(fixed) {
+			return elements[0], nil
+		}
+	}
+	return val, nil
+}
+
+// holdFixedAbove gives fv, whose stated value the model leaves open, the one value the named feature it
+// subsets states, where that one is determined.
+func (inst *Instance) holdFixedAbove(ctx *Context, fv *FeatureValue, above string) error {
+	fixed, err := inst.GetFeatureValue(ctx, above)
+	if err != nil {
+		return fmt.Errorf("subsetted feature %s of %s: %w", above, fv.Feature.Name, err)
+	}
+	ctx.listRead(fixed, fv)
+	if elements := elementsOf(fixed.HeldValue()); len(elements) == 1 && !ctx.leftOpen(fixed) {
+		fv.Value = elements[0]
+	}
+	return nil
 }
 
 // holdsOnlyContributions reports whether a feature no value populates makes no object or value of
@@ -1882,8 +1933,12 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 // refuseBoundOutside reports a feature stating a value (bound, default or initial) other than the one a feature
 // it subsets holds, on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
 func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	if fv.Feature == nil || fv.Feature.Symbol == nil || !fv.Materialized {
+	if fv.Feature == nil || fv.Feature.Symbol == nil {
 		return nil
+	}
+	if !fv.Materialized {
+		// A reference holding no object still holds at most one of the parts the features below it name.
+		return ctx.namesPartsApart(inst, key.feature, map[string]bool{})
 	}
 	if err, checked := ctx.boundOutside[key]; checked {
 		// A verdict being reached answers nothing yet: the read asking waits for it.
@@ -2561,7 +2616,8 @@ func (ctx *Context) statingBelow(inst *Instance, name string, seen map[string]bo
 		if seen[feat.Name] {
 			continue
 		}
-		if feat.DefaultValue != nil {
+		// One bound whole to a part declared alone holds that part, as one stating it does.
+		if feat.DefaultValue != nil || ctx.boundToPartAlone(inst, feat.Name) {
 			return &feat
 		}
 		if stating := ctx.statingBelow(inst, feat.Name, seen); stating != nil {
@@ -2692,7 +2748,7 @@ func (ctx *Context) singleValuedAmong(inst *Instance, names []string) *FeatureVa
 func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
 	subFV := ctx.ledFeature(inst, fv.Feature)
 	// A data feature a binding binds to another holds that one's value, set or not, rather than the led one.
-	if subFV == nil || ctx.boundToData(inst, fv.Feature) {
+	if subFV == nil || ctx.boundToData(inst, fv.Feature) && ctx.fixedAbove(inst, fv.Feature) == "" {
 		return false, nil
 	}
 	key := featureValueRef{instance: inst.ID, feature: name}

@@ -709,7 +709,7 @@ func (ctx *Context) subsettersOf(typ *symbols.Symbol, name string) []EffectiveFe
 // feature materializes it, so a cycle between subsetting features is reported as
 // ErrCyclicFeatureValue rather than recursing until the step budget runs out.
 func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Value, error) {
-	var values []Value
+	var values, open []Value
 	var seen map[int64]bool
 	// A connector usage bound to another is one feature with it, so the subsetters of each add to both.
 	for _, bound := range ctx.boundConnectorsOf(inst, name) {
@@ -741,8 +741,16 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 				return err
 			}
 			// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
-			if fv := inst.FeatureValues[name]; fv != nil && fv != sub {
+			fv := inst.FeatureValues[name]
+			if fv != nil && fv != sub {
 				ctx.listHeld(sub, fv)
+			}
+			// Data features bound to ones left unset give a feature of one value the one open value, in any read order.
+			if fv != nil && fv.Feature != nil && fv.Feature.Scalar() && ctx.boundToData(holder, feat) && ctx.leftOpen(sub) {
+				if open == nil {
+					open = held
+				}
+				return nil
 			}
 			values, seen = appendUniqueInstances(values, held, seen)
 			return nil
@@ -750,6 +758,9 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 		if err != nil {
 			return nil, err
 		}
+	}
+	if len(values) == 0 {
+		values, seen = appendUniqueInstances(values, open, seen)
 	}
 	values, err := ctx.endContributions(inst, name, values, seen)
 	if err != nil {
@@ -1124,8 +1135,9 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) {
 		return false, nil
 	}
-	// A data feature a binding binds to another holds that one's value, set or not, and draws none.
-	if ctx.boundToData(inst, fv.Feature) {
+	// A data feature a binding binds to another holds that one's value, set or not, and draws none but the
+	// one value a feature it subsets fixes.
+	if ctx.boundToData(inst, fv.Feature) && ctx.fixedAbove(inst, fv.Feature) == "" {
 		return false, nil
 	}
 	subsetted := ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol)

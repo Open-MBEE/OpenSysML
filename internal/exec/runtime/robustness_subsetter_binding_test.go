@@ -756,7 +756,7 @@ func TestRuntimeRobustnessPartSubsettersNamingDeclaredParts(t *testing.T) {
 		{"part v : Node :> w = p;", "part u : Node :> w = q;", ""},
 		{"part v : Node :> w;", "part u : Node :> w;", "bind v = p; bind u = q;"},
 	} {
-		for _, w := range []string{"part w : Node [1];", "part w : Node;", "part w : Node [0..1];"} {
+		for _, w := range []string{"part w : Node [1];", "part w : Node;", "part w : Node [0..1];", "ref part w : Node;", "ref part w : Node [1];"} {
 			for i, subsetters := range []string{form[0] + " " + form[1], form[1] + " " + form[0]} {
 				want := [][2]string{{"u", "v"}, {"v", "u"}}[i]
 				wantText := want[0] + " states a value other than the one " + want[1] + " gives w, which holds at most one"
@@ -780,6 +780,45 @@ func TestRuntimeRobustnessPartSubsettersNamingDeclaredParts(t *testing.T) {
 					p, q := inst.FeatureValues["p"].HeldValue(), inst.FeatureValues["q"].HeldValue()
 					if ctx.equalValues(p, q) {
 						t.Errorf("%s, read order %v: p and q hold one object", src, order)
+					}
+				}
+			}
+		}
+	}
+}
+
+// Part subsetters naming one object by two names (bound whole or stated), or one an optional part holding none,
+// are below a single-valued feature without a violation, in both forms, declaration orders and every read order.
+func TestRuntimeRobustnessPartSubsettersNamingOneObject(t *testing.T) {
+	for _, tc := range []struct{ parts, v, vWant string }{
+		{"part p : Node; part q : Node; bind p = q;", "part v : Node :> w", "q"},
+		{"part q : Node; part p : Node = q;", "part v : Node :> w", "q"},
+		{"part p : Node [0..1]; part q : Node;", "part v : Node [0..1] :> w", ""},
+	} {
+		for _, form := range [][3]string{
+			{tc.v + " = p;", "part u : Node :> w = q;", ""},
+			{tc.v + ";", "part u : Node :> w;", "bind v = p; bind u = q;"},
+		} {
+			for _, w := range []string{"part w : Node [1];", "part w : Node;", "ref part w : Node;"} {
+				for _, subsetters := range []string{form[0] + " " + form[1], form[1] + " " + form[0]} {
+					src := "package test { part def Node; part def Box { " + tc.parts + " " + w + " " + subsetters + " " + form[2] + " } }"
+					for _, order := range readOrders([]string{"w", "v", "u"}) {
+						ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+						if err != nil {
+							t.Fatalf("instantiate: %v", err)
+						}
+						for _, name := range append(order, "q") {
+							if _, err := inst.GetFeatureValue(ctx, name); err != nil {
+								t.Fatalf("%s, read order %v: %s: %v", src, order, name, err)
+							}
+						}
+						q := inst.FeatureValues["q"].HeldValue()
+						for name, want := range map[string]string{"w": "q", "u": "q", "v": tc.vWant} {
+							got := elementsOf(inst.FeatureValues[name].HeldValue())
+							if want == "" && len(got) != 0 || want != "" && (len(got) != 1 || !ctx.equalValues(got[0], q)) {
+								t.Errorf("%s, read order %v: %s = %s, want %q", src, order, name, FormatValue(inst.FeatureValues[name].HeldValue()), want)
+							}
+						}
 					}
 				}
 			}

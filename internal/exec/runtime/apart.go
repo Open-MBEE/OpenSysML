@@ -2,6 +2,8 @@ package runtime
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
@@ -77,20 +79,9 @@ func (ctx *Context) partsNamedBelow(inst *Instance, top *EffectiveFeature) (firs
 	named = ctx.namedBelow(inst, top.Name, named, map[string]bool{top.Name: true})
 	part := ""
 	for _, naming := range named {
-		// A name inst declares no feature for is no part; the binding naming it reports that. Nor is one holding data.
-		if fv := inst.FeatureValues[naming[1]]; fv == nil || fv.Feature == nil || ctx.holdsData(fv.Feature) {
-			continue
-		}
-		// A named part stating another's object (`part z = y;`) names that one.
-		names := naming[1]
-		for seen := map[string]bool{}; !seen[names]; {
-			seen[names] = true
-			feat := inst.FeatureValues[names].Feature
-			if stated := ctx.statedSibling(inst, feat); stated != "" && !feat.defaultIsFallback() && inst.FeatureValues[stated] != nil {
-				names = stated
-			}
-		}
+		names := ctx.partNamed(inst, naming[1])
 		switch {
+		case names == "":
 		case first == "":
 			first, part = naming[0], names
 		case names != part:
@@ -98,6 +89,52 @@ func (ctx *Context) partsNamedBelow(inst *Instance, top *EffectiveFeature) (firs
 		}
 	}
 	return first, ""
+}
+
+// partNamed names the declared part of inst the named feature denotes, the first in name order of those stated as
+// or bound whole to one object; "" for an undeclared name, for data, and for an optional part nothing populates.
+func (ctx *Context) partNamed(inst *Instance, name string) string {
+	if fv := inst.FeatureValues[name]; fv == nil || fv.Feature == nil || ctx.holdsData(fv.Feature) {
+		return ""
+	}
+	// The names stating each name alone, so that a part stated as another names what that one does.
+	statedAs := map[string][]string{}
+	for other, fv := range inst.FeatureValues {
+		if fv.Feature == nil || fv.Feature.defaultIsFallback() {
+			continue
+		}
+		if stated := ctx.statedSibling(inst, fv.Feature); stated != "" {
+			statedAs[stated] = append(statedAs[stated], other)
+			statedAs[other] = append(statedAs[other], stated)
+		}
+	}
+	same := map[string]bool{}
+	for pending := []string{name}; len(pending) > 0; {
+		name, pending = pending[0], pending[1:]
+		fv := inst.FeatureValues[name]
+		if same[name] || fv == nil || fv.Feature == nil {
+			continue
+		}
+		same[name] = true
+		// A named part stating another's object (`part z = y;`) names that one, as does one bound whole to it.
+		pending = append(append(pending, statedAs[name]...), ctx.boundSiblings(inst, name)...)
+	}
+	names := slices.Sorted(maps.Keys(same))
+	// One stating another of them holds that one's object and none of its own.
+	if !slices.ContainsFunc(names, func(name string) bool {
+		feat := inst.FeatureValues[name].Feature
+		return (feat.defaultIsFallback() || ctx.statedSibling(inst, feat) == "") && !ctx.holdsNoObject(inst, name)
+	}) {
+		return ""
+	}
+	return names[0]
+}
+
+// holdsNoObject reports an optional feature of inst that states no value and nothing writes or populates.
+func (ctx *Context) holdsNoObject(inst *Instance, name string) bool {
+	fv := inst.FeatureValues[name]
+	return fv.Feature.Symbol != nil && ctx.optionalValueless(fv.Feature.Symbol) && !fv.Written &&
+		!fv.BindingDerived && !ctx.populatedBelow(inst, name)
 }
 
 // namedBelow adds to named, as pairs of the naming feature and the name, the declared parts the features below the
@@ -146,7 +183,44 @@ func (ctx *Context) boundSiblings(inst *Instance, name string) []string {
 	return out
 }
 
-// boundToData reports a data feature of inst that a binding binds to another: it holds that one's value as one stated.
+// boundToData reports a feature of inst that a binding binds to data, its own or the other end's: it holds
+// that one's value as one stated.
 func (ctx *Context) boundToData(inst *Instance, feat *EffectiveFeature) bool {
-	return ctx.holdsData(feat) && len(ctx.boundSiblings(inst, feat.Name)) > 0
+	bound := ctx.boundSiblings(inst, feat.Name)
+	return len(bound) > 0 && (ctx.holdsData(feat) || slices.ContainsFunc(bound, func(name string) bool {
+		fv := inst.FeatureValues[name]
+		return fv != nil && fv.Feature != nil && ctx.holdsData(fv.Feature)
+	}))
+}
+
+// fixedAbove names the single-valued feature of inst stating a value that feat, required and single-valued,
+// subsets: feat holds that value whatever else it is bound to or states (KerML 1.1 §7.3.4.4); "" for none.
+func (ctx *Context) fixedAbove(inst *Instance, feat *EffectiveFeature) string {
+	if feat.Symbol == nil || !feat.Scalar() || !feat.MultiplicityDefaulted && fewestOf(feat.Multiplicity) != 1 {
+		return ""
+	}
+	for _, name := range ctx.declaredSubsettedNamesOf(inst, feat.Symbol) {
+		if above := inst.FeatureValues[name]; above != nil && above.Feature != nil && above.Feature.Scalar() &&
+			above.Feature.statesValue() && !above.Feature.defaultIsFallback() {
+			return name
+		}
+	}
+	return ""
+}
+
+// boundToPartAlone reports a feature of inst that a binding binds whole to a part inst declares making its own
+// object alone, or, holding objects, to data; the features bound to a connection share its connectors instead.
+func (ctx *Context) boundToPartAlone(inst *Instance, name string) bool {
+	own := inst.FeatureValues[name]
+	objects := own != nil && own.Feature != nil && !ctx.holdsData(own.Feature)
+	return slices.ContainsFunc(ctx.boundSiblings(inst, name), func(bound string) bool {
+		fv := inst.FeatureValues[bound]
+		if fv == nil || fv.Feature == nil {
+			return false
+		}
+		if ctx.holdsData(fv.Feature) {
+			return objects
+		}
+		return !ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) && ctx.makesAlone(inst, fv.Feature)
+	})
 }
