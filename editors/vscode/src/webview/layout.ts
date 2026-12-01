@@ -2135,7 +2135,21 @@ function sameBox(a: Box | undefined, b: Box): boolean {
 
 // autoRoute is the auto layout's route for an edge, usable only where neither end
 // is placed: an end the model or a gesture moved is where the route was computed.
+// One that runs through the header of a container an end lies inside is not used:
+// the router takes the edge out of the container below its header.
 function autoRoute(
+  stated: RenderPoint[] | undefined,
+  index: number,
+  auto: AutoLayout | undefined,
+  source: PlacedNode | undefined,
+  target: PlacedNode | undefined,
+): RenderPoint[] | undefined {
+  const routed = laidRoute(stated, index, auto, source, target);
+  return routed !== undefined && !throughHeader(routed, source, target) ? routed : undefined;
+}
+
+// laidRoute is the auto layout's route for an edge neither end of which is placed.
+function laidRoute(
   stated: RenderPoint[] | undefined,
   index: number,
   auto: AutoLayout | undefined,
@@ -2147,6 +2161,44 @@ function autoRoute(
       ? auto?.routes.get(index)
       : undefined;
   return routed !== undefined && routed.length >= 2 ? routed : undefined;
+}
+
+// throughHeader reports a route that runs through the header of a container one of its ends is drawn inside.
+function throughHeader(points: RenderPoint[], source: PlacedNode | undefined, target: PlacedNode | undefined): boolean {
+  for (const end of [source, target]) {
+    for (let owner = end?.parent; end && owner; owner = owner.parent) {
+      if (undrawn(owner) || !within(end.box, owner.box)) {
+        continue;
+      }
+      const header = headerBox(owner);
+      for (let i = 1; i < points.length; i++) {
+        if (segmentEnters(points[i - 1], points[i], header)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+// segmentEnters reports a segment with a point strictly inside a box.
+function segmentEnters(a: RenderPoint, b: RenderPoint, box: Box): boolean {
+  let enter = 0;
+  let leave = 1;
+  const clip = (delta: number, low: number, high: number): boolean => {
+    if (delta === 0) {
+      return low < 0 && high > 0;
+    }
+    const [near, far] = delta > 0 ? [low / delta, high / delta] : [high / delta, low / delta];
+    enter = Math.max(enter, near);
+    leave = Math.min(leave, far);
+    return true;
+  };
+  return (
+    clip(b.x - a.x, box.x - a.x, box.x + box.width - a.x) &&
+    clip(b.y - a.y, box.y - a.y, box.y + box.height - a.y) &&
+    enter < leave
+  );
 }
 
 // avoidable is an edge the panel routes around the boxes: nothing states its route
@@ -2393,6 +2445,16 @@ function rerouteAroundBoxes(
   }
   for (const [exemptKey, group] of unscoped) {
     routeGroup(exemptOf(exemptKey), undefined, group);
+  }
+  // An edge the router found no way for keeps the auto layout's route, header or no header.
+  for (const index of indices) {
+    const edge = edges[index];
+    const laid = edge.rerouted
+      ? undefined
+      : laidRoute(undefined, index, auto, placed.get(edge.edge.from), placed.get(edge.edge.to));
+    if (laid !== undefined) {
+      edges[index] = { ...edge, points: laid, route: laid.slice(1, -1), label: labelPoint(laid, edge.edge.label, headers) };
+    }
   }
 }
 

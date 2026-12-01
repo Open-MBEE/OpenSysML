@@ -2581,6 +2581,638 @@
     "notices": [],
     "version": 1
   },
+  "header-crossing tree": {
+    "view": "",
+    "kind": "tree",
+    "style": "pilot",
+    "stated": "no view declared; rendering /header-crossing.sysml directly",
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "keywords",
+      "annotations"
+    ],
+    "form": "mermaid",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\n---\n%% tree rendering (no view declared; rendering /header-crossing.sysml directly)\nflowchart TD\n  n0[\"`*«part def»*\n**External**`\"]\n  n1[\"`*«part def»*\n**Other**`\"]\n  n2[\"`*«part def»*\n**System**`\"]\n    n3(\"`*«part»*\n**a**`\")\n    n4(\"`*«part»*\n**b**`\")\n    n5(\"`*«part»*\n**c**`\")\n      n6(\"`*«part»*\n**d**`\")\n  n2 ---|\"◆\"| n3\n  n2 ---|\"◆\"| n4\n  n2 ---|\"◆\"| n5\n  n3 --\u003e|\"typing\"| n0\n  n4 --\u003e|\"typing\"| n1\n  n5 ---|\"◆\"| n6\n  n6 --\u003e|\"typing\"| n0\n",
+    "nodes": [
+      {
+        "id": "n0",
+        "kind": "part def",
+        "name": "HeaderCrossing::External",
+        "type": "",
+        "detail": "",
+        "fqn": "HeaderCrossing::External",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 1,
+              "character": 1
+            },
+            "end": {
+              "line": 1,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 1,
+              "character": 10
+            },
+            "end": {
+              "line": 1,
+              "character": 18
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n1",
+        "kind": "part def",
+        "name": "HeaderCrossing::Other",
+        "type": "",
+        "detail": "",
+        "fqn": "HeaderCrossing::Other",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 2,
+              "character": 1
+            },
+            "end": {
+              "line": 2,
+              "character": 16
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 2,
+              "character": 10
+            },
+            "end": {
+              "line": 2,
+              "character": 15
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n2",
+        "kind": "part def",
+        "name": "HeaderCrossing::System",
+        "type": "",
+        "detail": "",
+        "fqn": "HeaderCrossing::System",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 3,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 3,
+              "character": 10
+            },
+            "end": {
+              "line": 3,
+              "character": 16
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n3",
+        "kind": "part",
+        "name": "a",
+        "type": "",
+        "detail": "",
+        "parent": "n2",
+        "fqn": "HeaderCrossing::System::a",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing::System",
+            "feature": false
+          },
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 2
+            },
+            "end": {
+              "line": 4,
+              "character": 20
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 7
+            },
+            "end": {
+              "line": 4,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n4",
+        "kind": "part",
+        "name": "b",
+        "type": "",
+        "detail": "",
+        "parent": "n2",
+        "fqn": "HeaderCrossing::System::b",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing::System",
+            "feature": false
+          },
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 2
+            },
+            "end": {
+              "line": 5,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 5,
+              "character": 7
+            },
+            "end": {
+              "line": 5,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n5",
+        "kind": "part",
+        "name": "c",
+        "type": "",
+        "detail": "",
+        "parent": "n2",
+        "fqn": "HeaderCrossing::System::c",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing::System",
+            "feature": false
+          },
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 8,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 7
+            },
+            "end": {
+              "line": 6,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "id": "n6",
+        "kind": "part",
+        "name": "d",
+        "type": "",
+        "detail": "",
+        "parent": "n5",
+        "fqn": "HeaderCrossing::System::c::d",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "HeaderCrossing::System::c",
+            "feature": true
+          },
+          {
+            "fqn": "HeaderCrossing::System",
+            "feature": false
+          },
+          {
+            "fqn": "HeaderCrossing",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 9
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n2",
+        "to": "n3",
+        "label": "",
+        "kind": "composition",
+        "fqn": "HeaderCrossing::System::a",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 2
+            },
+            "end": {
+              "line": 4,
+              "character": 20
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 7
+            },
+            "end": {
+              "line": 4,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n2",
+        "to": "n4",
+        "label": "",
+        "kind": "composition",
+        "fqn": "HeaderCrossing::System::b",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 2
+            },
+            "end": {
+              "line": 5,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 5,
+              "character": 7
+            },
+            "end": {
+              "line": 5,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n2",
+        "to": "n5",
+        "label": "",
+        "kind": "composition",
+        "fqn": "HeaderCrossing::System::c",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 8,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 7
+            },
+            "end": {
+              "line": 6,
+              "character": 8
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n3",
+        "to": "n0",
+        "label": "",
+        "kind": "typing",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 11
+            },
+            "end": {
+              "line": 4,
+              "character": 19
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n1",
+        "label": "",
+        "kind": "typing",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 11
+            },
+            "end": {
+              "line": 5,
+              "character": 16
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n6",
+        "label": "",
+        "kind": "composition",
+        "fqn": "HeaderCrossing::System::c::d",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 9
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n0",
+        "label": "",
+        "kind": "typing",
+        "origin": {
+          "uri": "file:///header-crossing.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 12
+            },
+            "end": {
+              "line": 7,
+              "character": 20
+            }
+          },
+          "digest": "ece5ada0b61a976121613401426a81e8"
+        }
+      }
+    ],
+    "notices": [],
+    "palette": {
+      "members": [
+        "action",
+        "action def",
+        "actor",
+        "allocation def",
+        "analysis",
+        "analysis def",
+        "assert",
+        "assert constraint",
+        "assert not",
+        "assert not constraint",
+        "attribute",
+        "attribute def",
+        "binding def",
+        "calc",
+        "calc def",
+        "case",
+        "case def",
+        "concern",
+        "concern def",
+        "constraint",
+        "constraint def",
+        "decide",
+        "do action",
+        "entry action",
+        "enum",
+        "enum def",
+        "exhibit",
+        "exhibit state",
+        "exit action",
+        "fork",
+        "individual",
+        "individual def",
+        "item",
+        "item def",
+        "join",
+        "merge",
+        "metadata",
+        "metadata def",
+        "objective",
+        "occurrence",
+        "occurrence def",
+        "package",
+        "part",
+        "part def",
+        "perform",
+        "perform action",
+        "port",
+        "port def",
+        "ref",
+        "rendering",
+        "rendering def",
+        "requirement",
+        "requirement def",
+        "return",
+        "stakeholder",
+        "state",
+        "state def",
+        "subject",
+        "use case",
+        "use case def",
+        "verification",
+        "verification def",
+        "view",
+        "view def",
+        "viewpoint",
+        "viewpoint def"
+      ],
+      "connections": [
+        "allocation",
+        "binding",
+        "connection",
+        "flow",
+        "interface",
+        "succession",
+        "transition"
+      ],
+      "typed": [
+        "action",
+        "actor",
+        "analysis",
+        "assert constraint",
+        "assert not constraint",
+        "attribute",
+        "calc",
+        "case",
+        "concern",
+        "constraint",
+        "do action",
+        "entry action",
+        "enum",
+        "exhibit state",
+        "exit action",
+        "individual",
+        "item",
+        "metadata",
+        "objective",
+        "occurrence",
+        "part",
+        "perform action",
+        "port",
+        "ref",
+        "rendering",
+        "requirement",
+        "return",
+        "stakeholder",
+        "state",
+        "subject",
+        "use case",
+        "verification",
+        "view",
+        "viewpoint"
+      ],
+      "owners": {
+        "actor": [],
+        "do action": [],
+        "entry action": [],
+        "exit action": [],
+        "objective": [],
+        "stakeholder": [],
+        "subject": []
+      }
+    },
+    "version": 1
+  },
   "mixed-memberships memberships": {
     "view": "MixedMemberships::memberships",
     "kind": "mixed",

@@ -12,9 +12,9 @@ import (
 var updatePanelRouting = flag.Bool("update-panel-routing", false, "rewrite the renderings the diagram panel's routing test lays out")
 
 // TestRenderPanelRoutingFixture pins what the diagram panel receives for the renderings its
-// routing test lays out: mixed diagrams whose nested members have edges that leave their
-// owners. The webview's test counts the edges its router leaves unrouted in each, so the
-// panel is measured against the renderings the server writes.
+// routing test lays out: diagrams whose nested members have edges that leave their owners.
+// The webview's test counts the edges its router leaves unrouted in each and the ones that
+// cross a header, so the panel is measured against the renderings the server writes.
 func TestRenderPanelRoutingFixture(t *testing.T) {
 	dir := filepath.Join("..", "..", "..", "editors", "vscode", "src", "webview", "testdata")
 	views := filepath.Join("..", "..", "ir", "view", "testdata")
@@ -23,6 +23,7 @@ func TestRenderPanelRoutingFixture(t *testing.T) {
 		{"collapsed-ports mixed", filepath.Join(dir, "collapsed-ports.sysml"), "#mixed"},
 		{"depth-interconnection mixed", filepath.Join(views, "depth-interconnection.sysml"), "#mixed"},
 		{"mixed-memberships memberships", filepath.Join(views, "mixed-memberships.sysml"), "MixedMemberships::memberships"},
+		{"header-crossing tree", filepath.Join(dir, "header-crossing.sysml"), "#tree"},
 	} {
 		src, err := os.ReadFile(rendering.model)
 		if err != nil {
