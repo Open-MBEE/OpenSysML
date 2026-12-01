@@ -26,7 +26,8 @@ func evalElements(t *testing.T, s *Session, path string) []string {
 }
 
 // The subsetting matrix reads the same at the prompt in every read order. The prompt writes no feature, so
-// the rows that write one are read by the runtime and the service only.
+// the rows that write one are read by the runtime and the service only; it reads the model alone, so a
+// feature the model gives no known value prints undetermined.
 func TestEvalReadsTheSubsettingMatrix(t *testing.T) {
 	for _, tc := range subsettingmatrix.Cases() {
 		if tc.Write != nil {
@@ -40,7 +41,12 @@ func TestEvalReadsTheSubsettingMatrix(t *testing.T) {
 				for _, path := range order {
 					held[path] = evalElements(t, s, path)
 				}
-				if diff := tc.Mismatch(held); diff != "" {
+				for _, path := range tc.Unknown {
+					if len(held[path]) != 1 || !strings.HasPrefix(held[path][0], "<undetermined>") {
+						t.Errorf("read order %v: %s holds %v, want it undetermined", order, path, held[path])
+					}
+				}
+				if diff := tc.Known().Mismatch(held); diff != "" {
 					t.Errorf("read order %v: %s", order, diff)
 				}
 			}

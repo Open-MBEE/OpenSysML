@@ -33,7 +33,7 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 		{name: "one/subsetters_bound_to_each", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;"},
 		{name: "one/declared_after", within: map[string]string{"u": "w", "v": "w", "y": "w", "z": "w"},
-			body: "part w : Node; part v : Node :> w = y; part u : Node :> w = z; part y : Node; part z : A;"},
+			body: "part w : Node; part v : Node :> w = y; part u : Node :> w = z; part y : Node; part z : Node;"},
 		{name: "one/own_binding", within: map[string]string{"v": "w", "y": "w", "z": "w"},
 			body: "part y : Node; part z : Node; part w : Node = z; part v : Node :> w = y;"},
 		{name: "one/own_binding_of_an_optional", within: map[string]string{"v": "w", "y": "w", "z": "w"},

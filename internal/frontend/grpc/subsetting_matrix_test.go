@@ -51,6 +51,10 @@ func (o matrixObject) read(path string) []string {
 	}
 	held := make([]string, 0, len(values))
 	for _, v := range values {
+		// A feature holding nothing, or a value made for one the model gives no known value, is sent unset.
+		if v.GetUnset() {
+			continue
+		}
 		if _, isInt := v.Kind.(*pb.Value_IntValue); isInt {
 			held = append(held, prototext.MarshalOptions{}.Format(v)[len("int_value:"):])
 			continue
@@ -95,7 +99,7 @@ func TestGRPCRobustnessSubsettingMatrix(t *testing.T) {
 						held[path] = o.read(path)
 					}
 					ss.Close()
-					if diff := tc.Mismatch(held); diff != "" {
+					if diff := tc.Known().Mismatch(held); diff != "" {
 						t.Errorf("read order %v, write after %d reads: %s", order, readsBeforeWrite, diff)
 					}
 				}

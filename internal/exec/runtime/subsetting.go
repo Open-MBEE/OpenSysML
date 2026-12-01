@@ -1216,6 +1216,11 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
 			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, refused)
 		}
+		// A subsetted feature the model leaves undetermined names no value fv must be among.
+		if subFV.HeldValue().Undetermined() != nil {
+			ctx.listRead(subFV, fv)
+			continue
+		}
 		held, err := ctx.HeldElements(subFV.HeldValue())
 		if err != nil {
 			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)

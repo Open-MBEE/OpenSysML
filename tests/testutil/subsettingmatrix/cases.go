@@ -16,7 +16,7 @@ var defaults = []struct {
 }
 
 // Cases lists the matrix: each `default` kind of a collection against each kind of feature subsetting it,
-// then the rings of subsetters, in one object and across two.
+// the rings of subsetters, in one object and across two, then values naming a subsetter and parts held as one.
 func Cases() []Case {
 	var cases []Case
 	for _, d := range defaults {
@@ -58,6 +58,19 @@ func Cases() []Case {
 		Case{Name: "a ring of another object below a defaulted collection", Nodes: []string{"z"},
 			Body: "part z : Node; part bag { part w : Node [*] default z; } part bench { part a : Node :> bag.w, b; part b : Node :> a; }",
 			Want: map[string][]string{"bench.a": {"bench.a"}, "bench.b": {"bench.a"}, "bag.w": {"z", "bench.a"}}},
+		Case{Name: "a data subsetter the collection's value names", Body: "attribute vals : Integer [*] = (1, pick); attribute pick : Integer [1] :> vals;",
+			Unknown: []string{"pick", "vals"},
+			Want:    map[string][]string{"pick": {"pick"}, "vals": {"1", "pick"}}},
+		Case{Name: "an optional subsetter the collection's value names", Body: "part pool : Node [*] = s; part s : Node [0..1] :> pool;",
+			Want: map[string][]string{"pool": {}, "s": {}}},
+		Case{Name: "required subsetters of unrelated types", Body: "part w; part a : A :> w; part b : B :> w;",
+			Want: map[string][]string{"a": {"w"}, "b": {"w"}, "w": {"w"}}},
+		Case{Name: "separately declared parts stated below one part", Nodes: []string{"y"},
+			Body: "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; part u : Node :> w = z;",
+			Want: map[string][]string{"u": {"y"}, "v": {"y"}, "w": {"y"}, "z": {"y"}}},
+		Case{Name: "separately declared parts bound below one part", Nodes: []string{"y"},
+			Body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;",
+			Want: map[string][]string{"u": {"y"}, "v": {"y"}, "w": {"y"}, "z": {"y"}}},
 	)
 }
 
