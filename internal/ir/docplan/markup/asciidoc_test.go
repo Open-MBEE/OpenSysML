@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -520,4 +521,124 @@ func TestAsciiDocTargetIsReadAsWritten(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestAsciiDocTargetIsFoundAtItsLinkAfterTheSameNameInText pins that a target is placed
+// at its link, not at text before it the converter's substitution kept locate from passing.
+func TestAsciiDocTargetIsFoundAtItsLinkAfterTheSameNameInText(t *testing.T) {
+	for _, link := range []string{"<<pkg::'a&gt;b'>>", "<<pkg::'a&gt;b',m>>", "xref:pkg::'a&gt;b'[m]", "sysml:ref[pkg::'a&gt;b']", `sysml:ref["pkg::'a&gt;b'"]`} {
+		kind := "xref"
+		if strings.HasPrefix(link, "sysml:") {
+			kind = "ref"
+		}
+		body := "See pkg::'a>b' " + link + " now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See pkg::'a&gt;b' "},` +
+			`{"kind":"` + kind + `","target":"pkg::'a&gt;b'","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+		}
+		for _, run := range blocks[0].Runs {
+			if run.Kind != RunRef {
+				continue
+			}
+			if want := "pkg::'a&gt;b'"; run.Destination != want || run.Written.Start < strings.Index(body, link) || body[run.Written.Start:run.Written.Stop] != want {
+				t.Errorf("%s: target %q written at %v, want %q in the link", link, run.Destination, run.Written, want)
+			}
+		}
+	}
+}
+
+// TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText pins that a target is placed at
+// its link when text before it writes the same name in a word a substitution rewrote.
+func TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText(t *testing.T) {
+	for _, link := range []string{"<<pkg::mount>>", "<<pkg::mount,m>>", "xref:pkg::mount[m]", "sysml:ref[pkg::mount]", `sysml:ref["pkg::mount"]`} {
+		kind := "xref"
+		if strings.HasPrefix(link, "sysml:") {
+			kind = "ref"
+		}
+		body := "See pkg::mount... " + link + " now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See pkg::mount…\u200b "},` +
+			`{"kind":"` + kind + `","target":"pkg::mount","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+		}
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunRef && (run.Written.Start < strings.Index(body, link) || body[run.Written.Start:run.Written.Stop] != "pkg::mount") {
+				t.Errorf("%s: target written at %v, want it in the link", link, run.Written)
+			}
+		}
+	}
+}
+
+// TestAsciiDocInstalledConverterPlacesALinkBesideProse runs each link form beside prose the
+// converter substitutes in or that spells the target: the link is placed at its own target.
+func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	forms := []string{"sysml:ref[%s]", "sysml:ref[%s,the mount]", `sysml:ref["%s"]`, "sysml:ref[ %s]", "sysml:value[%s]", "<<%s>>", "<<%s,the mount>>", "xref:%s[the mount]"}
+	prose := []string{
+		"(C)", "(R)", "(TM)", "a -- b", "wait...", "a -> b", "a => b", "a <- b", "a <= b", `"quoted"`, "'single'", "it's",
+		"{nbsp}", "{empty}", "{sp}mount", "&copy;", "&#169;", "a &gt; b & c < d", "pkg::mount", "mount", "m", "©", "pkg::'a&gt;b'",
+		"pkg::'a>b'", "'(C)'", "'...'", "*bold* _em_ `mono`", "+sysml:ref[pkg::mount]+", "+<<pkg::mount>>+", "sysml xref ref value",
+	}
+	// The converter reads the first names as written in every form; it may substitute in the rest.
+	const written = 11
+	names := []string{"mount", "m", "s", "x", "e", "lue", "sysml", "'©'", "'…'", "'a b'", "'a→b'", "'a>b'", "'a&gt;b'", "'a&b'", "'(C)'", "'...'", "'a--b'", "'a->b'", "'it''s'"}
+	placed, unread := 0, 0
+	for _, form := range forms {
+		for _, words := range prose {
+			// One paragraph a case, so that a conversion reads them all.
+			var body strings.Builder
+			var at []int
+			var cases [][2]string
+			for _, name := range names {
+				target := "pkg::" + name
+				link := fmt.Sprintf(form, target)
+				for _, sides := range [][2]string{{words + " ", " now"}, {"See ", " " + words}, {words + " ", " " + words}} {
+					at = append(at, body.Len()+len(sides[0])+strings.Index(link, target))
+					cases = append(cases, [2]string{sides[0] + link + sides[1], target})
+					body.WriteString(sides[0] + link + sides[1] + "\n\n")
+				}
+			}
+			blocks, err := AsciiDoc{}.Parse(context.Background(), body.String())
+			if err != nil || len(blocks) != len(cases) {
+				unread++
+				t.Logf("%s beside %q is not read: %d blocks, %v", form, words, len(blocks), err)
+				continue
+			}
+			for i, block := range blocks {
+				must := i/3 < written
+				var links []Run
+				for _, run := range block.Runs {
+					if run.Kind == RunRef || run.Kind == RunValue {
+						links = append(links, run)
+					}
+				}
+				if len(links) != 1 {
+					if must {
+						t.Errorf("%q reads %d links", cases[i][0], len(links))
+					}
+					continue
+				}
+				switch run, target := links[0], cases[i][1]; {
+				case run.Written == Span{} && !must:
+				case run.Written.Start != at[i] || body.String()[run.Written.Start:run.Written.Stop] != target || run.Destination != target:
+					t.Errorf("%q places %q at %v, want %q at %d", cases[i][0], run.Destination, run.Written, target, at[i])
+				default:
+					placed++
+				}
+			}
+		}
+	}
+	t.Logf("%d links placed, %d tables not read", placed, unread)
 }
