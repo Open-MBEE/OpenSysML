@@ -245,9 +245,8 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 	return site
 }
 
-// readBy reports how the views of the workspace read site, one a usage path names target by:
-// the first view reading it for the one node it draws of the element, the first reading it for a
-// node of each usage, and, where none reads it, the annotation of its type one reads instead.
+// readBy is the first workspace view drawing one node of target by site, the first drawing a node
+// for each usage by it, and, where none reads it, the annotation of its type a view reads instead.
 func (m Model) readBy(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) (lone, each *symbols.Symbol, winner *semantics.LayoutSite) {
 	if target.owner == nil {
 		return nil, nil, nil

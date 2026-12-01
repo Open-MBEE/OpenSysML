@@ -255,9 +255,8 @@ func TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport(t *testing.
 	}
 }
 
-// TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt clears the Style of a seat as declared where one
-// statement is about it and about the seat of one tank's valve: in a view that one keeps it, and
-// with no view to split it for the statement goes whole.
+// Clearing a declared seat's Style where one statement is about it and one tank's valve's seat
+// keeps that usage in a view, and removes the statement whole with no view to split it for.
 func TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt(t *testing.T) {
 	const kept = "metadata Style about Plant::tank2::valve::seat { fill = \"#00FF00\"; }"
 	for _, c := range []struct{ name, declared, view string }{

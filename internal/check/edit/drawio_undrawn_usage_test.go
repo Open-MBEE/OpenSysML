@@ -169,10 +169,8 @@ func TestSettingTheOneNodeAViewDrawsRewritesEveryStatementAboutIt(t *testing.T) 
 	}
 }
 
-// TestAnEditNamingNoViewEditsTheStatementWhole pins that a statement outside a view is never split
-// by an edit naming no view: by the declared name it is rewritten or removed whole, a clear taking
-// the usages' statements and a set leaving them for the declaration's own, and by a usage path
-// naming part of it the edit is refused.
+// A declared-name edit naming no view never splits a statement outside a view: a clear takes the
+// usages' statements, a set leaves them for the declaration's own.
 func TestAnEditNamingNoViewEditsTheStatementWhole(t *testing.T) {
 	views := "\tview v : GeneralView { expose Plant::tank2::valve; }\n\tview w : GeneralView { expose Plant::tank1::valve; }\n}\n"
 	const placed = " { x = 300; y = 200; }\n"
@@ -215,9 +213,8 @@ func TestAnEditNamingNoViewEditsTheStatementWhole(t *testing.T) {
 	}
 }
 
-// TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn pins that a merged node cleared from a
-// statement placing another element keeps that element placed, and so is itself left undrawn:
-// the renderer draws no node without a position in a view that places one.
+// A merged node cleared from a statement placing another element keeps that element placed, and
+// so is left undrawn: the renderer draws no unplaced node in a view that places one.
 func TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn(t *testing.T) {
 	head := usageChainHead + undrawnTanks + "\tpart motor;\n\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve; expose motor;\n"
 	src := head + "\t\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve, motor { x = 300; y = 200; }\n\t}\n}\n"
@@ -236,9 +233,8 @@ func TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn(t *testing.T) {
 	}
 }
 
-// TestAnEditByUsagePathNamingNoViewEditsTheStatementAViewDrawsBy pins the two twins of an edit by
-// a usage path naming no view: where some view draws the usage's node by its statement the edit
-// is taken and that view changes, and where every view draws it by another it is refused.
+// An edit by a usage path naming no view is taken where some view draws the usage's node by its
+// statement, which then changes, and refused where every view draws it by another.
 func TestAnEditByUsagePathNamingNoViewEditsTheStatementAViewDrawsBy(t *testing.T) {
 	stated := "\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n"
 	for _, c := range []struct{ name, view, drawn string }{
@@ -264,9 +260,8 @@ func TestAnEditByUsagePathNamingNoViewEditsTheStatementAViewDrawsBy(t *testing.T
 	}
 }
 
-// TestAnEditByUsagePathOfASharedStatementMovesOnlyTheNodeNamed pins that where the views reading
-// a statement about two usages draw a node for each, an edit naming no view by one usage's path
-// splits it out: the other usage's node and the statement's other element stay as written.
+// Where the views reading a statement about two usages draw a node for each, an edit by one
+// usage's path naming no view splits it out: the other node and element stay as written.
 func TestAnEditByUsagePathOfASharedStatementMovesOnlyTheNodeNamed(t *testing.T) {
 	src := usageChainHead + undrawnTanks + "\tpart motor;\n\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve, motor { x = 300; y = 200; }\n" +
 		"\tview v : GeneralView { expose Plant::**; }\n}\n"
@@ -281,9 +276,8 @@ func TestAnEditByUsagePathOfASharedStatementMovesOnlyTheNodeNamed(t *testing.T) 
 	}
 }
 
-// TestAnEditByUsagePathOfAStatementViewsReadDifferentlyIsRefused pins that a statement about two
-// usages one view draws as one node and another as a node each is not edited by a usage path
-// naming no view: neither a rewrite nor a split is right for both, and the file is left as it is.
+// A statement one view draws as one node and another as a node for each usage is not edited by
+// a usage path naming no view: neither a rewrite nor a split is right for both.
 func TestAnEditByUsagePathOfAStatementViewsReadDifferentlyIsRefused(t *testing.T) {
 	src := usageChainHead + undrawnTanks + "\tpart motor;\n\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve, motor { x = 300; y = 200; }\n" +
 		"\tview v : GeneralView { expose Plant::tank2::valve; }\n\tview each : GeneralView { expose Plant::**; }\n}\n"
@@ -300,9 +294,8 @@ func TestAnEditByUsagePathOfAStatementViewsReadDifferentlyIsRefused(t *testing.T
 	}
 }
 
-// TestClearingOneUsagesLayoutBesideAnotherLeavesItsNodeUndrawn pins that clearing the Layout of
-// one usage a view draws beside another placed one is taken and leaves that node undrawn, the
-// rendering saying so: the renderer's rule for a node without a position, not the edit's.
+// Clearing the Layout of one usage drawn beside another placed one is taken and leaves that node
+// undrawn, each form saying so: the renderer's rule for a node without a position.
 func TestClearingOneUsagesLayoutBesideAnotherLeavesItsNodeUndrawn(t *testing.T) {
 	src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::**;\n" +
 		"\t\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n\t\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n\t}\n}\n"
@@ -320,9 +313,8 @@ func TestClearingOneUsagesLayoutBesideAnotherLeavesItsNodeUndrawn(t *testing.T) 
 	}
 }
 
-// TestClearingAUsageFromAStatementAboutTheDeclarationTooIsRefused pins that a usage is not
-// cleared by its path, naming no view, from a statement about the element as declared as well:
-// what is left would draw the usage's node as before. Setting it splits it out and moves it.
+// A usage is not cleared by its path, naming no view, from a statement about the declaration too:
+// what is left would still draw its node. Setting it splits it out and moves it.
 func TestClearingAUsageFromAStatementAboutTheDeclarationTooIsRefused(t *testing.T) {
 	src := usageChainHead + undrawnTanks + "\tmetadata Layout about Tank::valve, Plant::tank2::valve { x = 300; y = 200; }\n" +
 		"\tview v : GeneralView { expose Plant::**; }\n}\n"
