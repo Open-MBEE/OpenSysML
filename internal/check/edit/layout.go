@@ -120,17 +120,23 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 	if m.inlineSiteThrough(sem, target, op.Annotation) != nil {
 		return op
 	}
-	// The member's own body is every usage's: it is written only where a Layout there already places them.
-	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedInBody(sem, declared.sym) {
+	// The member as declared is every usage's: it is written only where a Layout already places it so.
+	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym) {
 		return op
 	}
 	return op.declared()
 }
 
-// placedInBody reports whether sym's own body states a Layout.
-func placedInBody(sem *semantics.Model, sym *symbols.Symbol) bool {
+// placedAsDeclared reports whether a Layout outside every view is about sym as declared: one in its
+// body, or one naming it through no owner that inherits it.
+func placedAsDeclared(sem *semantics.Model, sym *symbols.Symbol) bool {
+	declaring := sym.Owner()
 	return slices.ContainsFunc(sem.LayoutSitesOf(sym), func(site *semantics.LayoutSite) bool {
-		return site.TypeFQN == semantics.LayoutFQN && !site.About
+		if site.TypeFQN != semantics.LayoutFQN || site.View != nil {
+			return false
+		}
+		via := sem.MemberLayoutOwner(site, sym)
+		return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
 	})
 }
 
