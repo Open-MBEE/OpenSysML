@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -102,6 +103,73 @@ func TestDrawioInlineImportMovesTheInheritedNodeItsDeclarationPlaces(t *testing.
 				t.Errorf("the redrawn valve is not where the import put it: %+v, exported at x=%v\n%s", moved, valve.Geometry.X, got)
 			} else if !strings.EqualFold(moved.Style["fillColor"], "#FFCC00") {
 				t.Errorf("the redrawn valve is not filled as the import filled it: %v\n%s", moved.Style, got)
+			}
+		})
+	}
+}
+
+// drawioTwoTanks is a view of two usages inheriting one valve, each drawn off its usage, and the valves' cells.
+func drawioTwoTanks(t *testing.T, valve, layouts string) (Model, *view.Rendering, view.Options, string, []*view.DrawioCell) {
+	t.Helper()
+	model := "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n" +
+		"\tpart def Tank { " + valve + " }\n\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n" + layouts +
+		"\tview v : GeneralView { expose Plant::**; }\n}\n"
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	var valves []*view.DrawioCell
+	drawioFirst(exported, func(cell *view.DrawioCell) bool {
+		if cell.FQN == "P::Tank::valve" {
+			valves = append(valves, cell)
+		}
+		return false
+	})
+	if len(valves) != 2 {
+		t.Fatalf("the export draws %d nodes for the valve two tanks inherit, want 2", len(valves))
+	}
+	return m, rendering, options, document, valves
+}
+
+// TestDrawioInlineImportRewritesTheLayoutAboutTheMovedUsage moves, inline, the second of two inherited
+// valves each placed by a Layout outside every view: that usage's Layout is rewritten, not the first's.
+func TestDrawioInlineImportRewritesTheLayoutAboutTheMovedUsage(t *testing.T) {
+	m, rendering, options, document, valves := drawioTwoTanks(t, "part valve;",
+		"\tmetadata Layout about Plant::tank1::valve { x = 100; y = 100; }\n\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n")
+	edited := drawioMutate(t, document, valves[1].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	got := string(res.Content)
+	for _, want := range []string{"about Plant::tank1::valve { x = 100; y = 100; }", "about Plant::tank2::valve { x = 340; y = 200; }"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the edited model lacks %q:\n%s", want, got)
+		}
+	}
+}
+
+// TestDrawioInlineImportRefusesToMoveApartTheValvesOneLayoutPlaces moves, inline, two inherited valves
+// only the Layout in the valve's body places to different spots: one Layout cannot state both.
+func TestDrawioInlineImportRefusesToMoveApartTheValvesOneLayoutPlaces(t *testing.T) {
+	for _, apart := range []bool{true, false} {
+		t.Run(fmt.Sprintf("apart=%v", apart), func(t *testing.T) {
+			m, rendering, options, document, valves := drawioTwoTanks(t, "part valve { metadata Layout { x = 300; y = 200; } }", "")
+			second := 40.0
+			if apart {
+				second = 80
+			}
+			edited := drawioMutate(t, document, valves[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+			edited = drawioMutate(t, edited, valves[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+			res, err := Apply(m, DrawioOperations(imp, true))
+			var refusal *Error
+			switch {
+			case apart && (!errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "P::Plant::tank1::valve and P::Plant::tank2::valve")):
+				t.Errorf("moving the valves apart: %v, want a refusal naming both", err)
+			case !apart && err != nil:
+				t.Errorf("moving the valves together: %v", err)
+			case !apart && !strings.Contains(string(res.Content), "metadata Layout { x = 340; y = 200; }"):
+				t.Errorf("the Layout in the valve's body was not rewritten:\n%s", res.Content)
 			}
 		})
 	}

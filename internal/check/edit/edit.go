@@ -680,6 +680,9 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.deferred = new(deferredRefs)
 	m.tokens = new(modelTokenCache)
 	ops = append([]Operation(nil), ops...)
+	if err := m.checkDeclaredOnce(ops); err != nil {
+		return nil, nil, err
+	}
 	if !needsSequential(ops) {
 		result, err := applyBatch(m, ops)
 		if err != nil {

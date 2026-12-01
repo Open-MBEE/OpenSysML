@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sort"
 	"strconv"
@@ -116,7 +117,62 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		op.View = op.ImportedFrom
 		return op
 	}
+	if m.inlineSiteThrough(sem, target, op.Annotation) {
+		return op
+	}
 	return op.declared()
+}
+
+// inlineSiteThrough reports whether an annotation outside every view is stated about the
+// inherited member target through the owner inheriting it, which an inline operation rewrites.
+func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
+	if target.owner == nil {
+		return false
+	}
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil {
+			continue
+		}
+		if via := sem.MemberLayoutOwner(site, target.sym); via != nil && via.Decl == target.owner.Decl {
+			return true
+		}
+	}
+	return false
+}
+
+// checkDeclaredOnce refuses two inline operations read from a drawing that move apart, or
+// restyle apart, inherited copies of one member only the annotation in its body reaches.
+func (m Model) checkDeclaredOnce(ops []Operation) error {
+	var sem *semantics.Model
+	first := map[[2]string]int{}
+	for i, op := range ops {
+		if op.Declared == "" || op.Declared == op.Target || op.View != "" || op.ImportedFrom == "" {
+			continue
+		}
+		if sem == nil {
+			_, sem = m.resolver()
+		}
+		if written := m.inStatingView(i, op, sem); written.View != "" || written.Target != op.Declared {
+			continue
+		}
+		key := [2]string{op.Annotation, op.Declared}
+		j, seen := first[key]
+		if !seen {
+			first[key] = i
+			continue
+		}
+		if other := ops[j]; other.Target != op.Target && !sameAnnotationValue(other, op) {
+			return &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+				Message: fmt.Sprintf("%s and %s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
+					other.Target, op.Target, op.Declared, layoutTypeName(op.Annotation), layoutTypeName(op.Annotation))}
+		}
+	}
+	return nil
+}
+
+// sameAnnotationValue reports whether two operations write the same geometry.
+func sameAnnotationValue(a, b Operation) bool {
+	return reflect.DeepEqual(a.Layout, b.Layout) && reflect.DeepEqual(a.Route, b.Route) && reflect.DeepEqual(a.Style, b.Style)
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose
@@ -390,7 +446,7 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 		return target, nil
 	}
 	if op.View == "" {
-		if target.owner != nil {
+		if target.owner != nil && !m.inlineSiteThrough(sem, target, op.Annotation) {
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
 					op.Target, notationName(target.owner), layoutTypeName(op.Annotation))}
@@ -742,6 +798,11 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		}
 		if target.owner != nil {
 			if via := sem.MemberLayoutOwner(site, sym); via == nil || via.Decl != target.owner.Decl {
+				continue
+			}
+		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil {
+			// One stated about the member through an owner inheriting it places that owner's alone.
+			if via := sem.MemberLayoutOwner(site, sym); via != nil && via.Decl != declaring.Decl {
 				continue
 			}
 		}
