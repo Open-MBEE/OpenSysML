@@ -372,7 +372,10 @@ A view that exposes usages of one member by path (`expose Plant::tank1::valve; e
 Plant::tank2::valve;`) draws them as one node, and every site about the member, by either path
 or its declared name, is about that node. An edit naming the view by any of those names rewrites
 or clears each of them: two statements are both set, keeping what the edit does not state (the
-other's `bold`), and a statement naming another element as well keeps that element's part. So
+other's `bold`), and a statement naming another element as well keeps that element's part, what
+it alone states of the valve going with the valve's names into a statement of their own. An
+inline edit leaves a statement outside the view that another view draws a node of each usage by
+(`expose Plant::**;`): that statement places that view's nodes. So
 clearing the valve from `Layout about Plant::tank1::valve, Plant::tank2::valve, motor` leaves
 `Layout about motor`, and the valve is then left undrawn: the renderer draws no node without a
 position in a view that positions another, here as for any hand-written model, and reports it
@@ -381,7 +384,9 @@ position in a view that positions another, here as for any hand-written model, a
 An edit naming no view is made on the statement outside a view that the views of the workspace
 read. By the declared name, a set rewrites the statement naming it and a clear removes that
 statement, or, where none names it, every statement about a usage of it by path; this is the
-declaration's default, and a usage's own statement still wins where one is stated. By a usage
+declaration's default, and a usage's own statement still wins where one is stated. The clear
+takes the usages' statements in every document of the workspace, and is refused where one of
+them cannot be rewritten. By a usage
 path, the edit is taken only where some view reads the statement for what it draws, so that it
 shows:
 
@@ -390,7 +395,7 @@ shows:
 | draw one node of the valve (`expose Plant::tank2::valve;`, or both paths) | every name the statement gives the valve is edited together: the node is the element's, and each such view moves. Another element it names (`motor`) keeps its part |
 | draw a node for each usage (`expose Plant::**;`) | the usage is split out of the statement, and only its node moves. A clear is refused where the statement is about the valve as declared too, which would still draw the node |
 | some draw one node, some a node for each usage | refused, naming the statement and the two views: neither a rewrite nor a split is right for both. Edit in a view |
-| none; a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
+| none (a view reading it for `motor` alone does not read it for the valve); a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
 
 The first row in the editor's panel, for `metadata Layout about Plant::tank1::valve,
 Plant::tank2::valve { x = 300; y = 200; }` beside `view v { expose Plant::tank2::valve; }` and
