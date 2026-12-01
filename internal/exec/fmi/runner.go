@@ -194,6 +194,9 @@ func scalarValue(call *runtime.ToolCall, in runtime.ToolInput, d *Description, v
 		return &runtime.ToolError{Tool: call.ToolName, Kind: runtime.ToolUnsentInput,
 			Detail: fmt.Sprintf("%s (%s): %s", in.Variable, in.Parameter, detail)}
 	}
+	if tv.Enum != nil || tv.Instance != nil {
+		return nil, fault(fmt.Sprintf("%s is not a %s", displayValue(tv), v.Kind))
+	}
 	if tv.Unit != "" {
 		base, ok := v.UnitExponents(d)
 		if !ok {
@@ -232,6 +235,12 @@ func scalarValue(call *runtime.ToolCall, in runtime.ToolInput, d *Description, v
 
 // displayValue spells a ToolValue in an error.
 func displayValue(v runtime.ToolValue) string {
+	if v.Enum != nil {
+		return "the enumeration literal " + v.Enum.LiteralID
+	}
+	if v.Instance != nil {
+		return "an object of " + v.Instance.TypeID
+	}
 	if v.Value.Kind == semantics.ValInvalid {
 		return strconv.Quote(v.Text)
 	}

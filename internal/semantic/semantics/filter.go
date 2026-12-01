@@ -1745,13 +1745,13 @@ func spanOf(n ast.Node) source.Span {
 	return n.Span()
 }
 
-// SimpleSymbolName is a symbol's own name, without the qualification an indexed
-// symbol's name may carry.
+// SimpleSymbolName is a symbol's own name (symbols.MemberName), without the
+// qualification the name of one restored without its scope may carry.
 func SimpleSymbolName(sym *symbols.Symbol) string {
 	if sym == nil {
 		return ""
 	}
-	return symbols.LastSegment(sym.Name)
+	return symbols.MemberName(sym)
 }
 
 // ownerSymbol returns the element a symbol is a member of.

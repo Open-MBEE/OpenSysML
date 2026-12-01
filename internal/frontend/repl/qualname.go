@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -72,15 +74,63 @@ func notationName(fqn string) string {
 	return source.QualifiedNameText(fqn)
 }
 
-// declaredName spells the name an object is held under from its declaration, segment by
-// segment: the flat name alone cannot tell a `::` inside a quoted segment from a qualification.
-func (s *Session) declaredName(fqn string) string {
-	if idx := s.browseIndex(); idx != nil {
-		if sym := idx.Declaring(fqn); sym != nil {
-			return declarationNotation(sym)
+// heldName is the name an object of sym is held under: fqn, the name the index registers
+// sym under, as an identity (naming.DeclaredNames), so `P::'a::b'` and the path `P::a::b` are two.
+func heldName(sym *symbols.Symbol, fqn string) string {
+	return naming.DeclaredNames(fqn, symbols.NameChain(sym))
+}
+
+// heldSegments are the names a held name joins, each as the index registers it.
+func heldSegments(held string) []string {
+	segments := naming.Segments(held)
+	for i, segment := range segments {
+		segments[i] = naming.Unquote(segment)
+	}
+	return segments
+}
+
+// heldOwner is the held name of what owns the member a held name ends in; false for one segment.
+func heldOwner(held string) (string, bool) {
+	segments := naming.Segments(held)
+	if len(segments) < 2 {
+		return "", false
+	}
+	return strings.Join(segments[:len(segments)-1], "::"), true
+}
+
+// heldDeclaration is the declaration an object is held under by a held name.
+func (s *Session) heldDeclaration(held string) *symbols.Symbol {
+	idx := s.browseIndex()
+	if idx == nil {
+		return nil
+	}
+	segments := heldSegments(held)
+	plain := strings.Join(segments, "::")
+	if plain == held {
+		// No segment is quoted, so none holds `::`: of declarations registered alike,
+		// the path is meant.
+		for _, sym := range symbolfacts.SpelledBy(idx.LookupQualified(plain), segments) {
+			if idx.GetFQN(sym) == plain {
+				return sym
+			}
+		}
+		return idx.Declaring(plain)
+	}
+	for _, sym := range symbolfacts.SpelledBy(idx.LookupQualified(plain), segments) {
+		if heldName(sym, idx.GetFQN(sym)) == held {
+			return sym
 		}
 	}
-	return notationName(fqn)
+	return nil
+}
+
+// declaredName spells the name an object is held under from its declaration, segment by
+// segment, as the notation writes it.
+func (s *Session) declaredName(held string) string {
+	if sym := s.heldDeclaration(held); sym != nil {
+		return declarationNotation(sym)
+	}
+	return source.QualifiedNameOf(heldSegments(held))
 }
 
 // declarationNotation spells a declaration's qualified name as the notation

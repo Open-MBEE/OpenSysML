@@ -106,6 +106,9 @@ not_in_nav: |
   project/bitwise-complement.md
   project/constraint-body-steps.md
   project/constraint-body-metadata-equations.md
+  project/case-bound-subject-query.md
+  project/integration-provenance-followup.md
+  project/query-metadata-surfaces.md
   project/exception-handlers.md
   project/pilot-differential.md
   project/api-json-differential.md
@@ -222,6 +225,7 @@ exclude_docs: |
   project/oosem-library.md
   project/mosa-library.md
   project/npr7123-library.md
+  project/hdbk1009-library.md
   project/npr7150-library.md
   project/statemachines-library.md
   project/extension-libraries.md

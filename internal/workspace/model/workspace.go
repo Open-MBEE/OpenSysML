@@ -694,14 +694,20 @@ func (w *Workspace) diagnosticsLocked(name string, doc *Document) []diag.Diagnos
 	if doc.Recorded() {
 		return doc.recorded.diagnostics
 	}
-	w.settleGathersLocked()
-	if cached, ok := w.diagCache[name]; ok {
-		return cached
+	for {
+		w.settleGathersLocked()
+		if cached, ok := w.diagCache[name]; ok {
+			return cached
+		}
+		diags, _, trees := w.analyze(name, doc, nil)
+		// What the analysis read of a record's missing tree is short: analyze over the trees.
+		if trees && w.hydrateAllLocked() {
+			continue
+		}
+		w.diagCache[name] = diags
+		w.stampLocked(name)
+		return diags
 	}
-	diags, _ := w.analyze(name, doc, nil)
-	w.diagCache[name] = diags
-	w.stampLocked(name)
-	return diags
 }
 
 // stampLocked gives name's fresh analysis a number of its own. Caller holds the write lock.
@@ -729,12 +735,13 @@ func (w *Workspace) AnalysisStamp(name string) uint64 {
 // batch, else in a context of its own, reading the index, the analysis options
 // and the batch only, so documents can be analyzed at once; the reads returned
 // are that context's (the shared one's are the resolver's, see ReadsOf).
-func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) ([]diag.Diagnostic, *resolve.Reads) {
+func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	parseDiags := parser.AsDiagnostics(doc.ParseDiagnostics, doc.ParseWarnings)
 	if batch != nil {
 		return passes.AnalyzeInBatch(name, doc.Kind(), doc.AST, parseDiags, w.index, w.analysis, batch)
 	}
-	return passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked()), nil
+	diags, trees = passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked())
+	return diags, nil, trees
 }
 
 // LookupQualified resolves a fully-qualified name against the global index under
@@ -850,11 +857,36 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
-		members = append(members, resolver.AdmittedChildrenOf(scope, fqn, children)...)
+		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
+			for _, read := range w.readBelow(resolver, scope, sym, child) {
+				if !slices.Contains(members, read) {
+					members = append(members, read)
+				}
+			}
+		}
+		// Where a filter decides an import's target the index registers no child,
+		// and name lookup tells what each name it may bring is read as.
+		for _, left := range resolver.LeftToLookupIn(scope, sym) {
+			if !slices.Contains(members, left) {
+				members = append(members, left)
+			}
+		}
 	}
 	// A feature `featured by` a type sym conforms to, visible in scope through an
 	// import (StateActivity::isActive), is read as sym's member, so it is offered.
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
+}
+
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
+// sym a model namespace of the library's name with members of its own under that name, then those.
+func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
+	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
+		return []*symbols.Symbol{child}
+	}
+	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
+		return read
+	}
+	return []*symbols.Symbol{child}
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made
