@@ -57,6 +57,16 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		{"a_sending_reference_bound_by_value", `part system : Receiver; part operator : Operator;
 		ref part source : Operator = operator;
 		interface link connect source.outp to system.inp; }`, "test::operator", 1},
+		{"a_sending_reference_holding_a_constructed_object", `part system : Receiver;
+		ref part source : Operator = new Operator();
+		interface link connect source.outp to system.inp; }`, "test::source", 1},
+		{"a_sending_collection_the_sender_subsets", `part system : Receiver;
+		part operators : Operator [0..2]; part operator : Operator :> operators;
+		interface link connect operators.outp to system.inp; }`, "test::operator", 1},
+		{"a_sending_reference_valued_with_a_sequence", `part system : Receiver;
+		part operator : Operator; part second : Operator;
+		ref part sources : Operator [2] = (operator, second);
+		interface link connect sources.outp to system.inp; }`, "test::operator", 1},
 		{"ends_in_a_nested_package", `package Inner { part system : Receiver; part operator : Operator; }
 		interface link connect Inner::operator.outp to Inner::system.inp; }`, "test::Inner::operator", 1},
 		{"a_connection_in_a_nested_package", `part system : Receiver;
@@ -97,6 +107,25 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		_, _, err := instantiateInSource(t, src, "test::B::operator")
 		if !errors.Is(err, errUnroutableSend) {
 			t.Fatalf("err = %v, want errUnroutableSend", err)
+		}
+	})
+
+	// A connection led by a reference the sender does not supply is not asked for its objects.
+	t.Run("an_unrelated_sending_reference_starts_no_part", func(t *testing.T) {
+		file := parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver; part spare : Receiver;
+		part operator : Operator; part other : Operator;
+		ref part source : Operator = other;
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }`)
+		idx, _, ctx := buildRuntime(t, "<test>", file)
+		if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		for _, name := range []string{"test::other", "test::spare"} {
+			if ids := ctx.occurrences[oneSymbol(t, idx, name)]; len(ids) != 0 {
+				t.Errorf("occurrences[%s] = %v, want none: the send does not concern it", name, ids)
+			}
 		}
 	})
 

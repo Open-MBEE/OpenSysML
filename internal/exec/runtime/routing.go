@@ -318,7 +318,7 @@ func (ctx *Context) namespaceEndAddresses(scope *symbols.Scope, segments []strin
 }
 
 // namespaceSendingPaths is the ends of a package's connection, as written, that name a
-// port of top known by one of paths: led by top's usage, or by a reference holding top.
+// port of top known by one of paths: led by top's usage, or by a usage it supplies.
 func (ctx *Context) namespaceSendingPaths(
 	conn lower.Connection, top *Instance, paths []string, targets []*symbols.Symbol,
 ) ([]string, []*symbols.Symbol, error) {
@@ -335,8 +335,8 @@ func (ctx *Context) namespaceSendingPaths(
 			continue
 		}
 		if lead != usage {
-			// Only a reference holds an object another usage stands for.
-			if u, isUsage := lead.Decl.(*ast.Usage); !isUsage || !u.IsReference {
+			// Only a usage the model has top's usage supply is asked for its objects, which starts them.
+			if !ctx.namespaceSupplies(lead, usage, map[*symbols.Symbol]bool{}) {
 				continue
 			}
 			held, err := ctx.namespaceLeadObjects(lead)
@@ -351,6 +351,38 @@ func (ctx *Context) namespaceSendingPaths(
 		outTargets = append(outTargets, targets[i])
 	}
 	return outPaths, outTargets, nil
+}
+
+// namespaceSupplies reports whether the model has usage supply objects to lead: by
+// subsetting it, as the usage its value names, or through a binding joining the two.
+func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
+	if lead == usage {
+		return true
+	}
+	if lead == nil || seen[lead] {
+		return false
+	}
+	seen[lead] = true
+	sources := slices.Clone(ctx.namespaceSubsetters()[lead])
+	if class, _ := ctx.namespaceClassMember(lead); class != nil {
+		sources = append(sources, class.members...)
+	}
+	if decl, ok := lead.Decl.(*ast.Usage); ok && decl.Value != nil {
+		// A value that is no plain name may hold any object: only evaluating it tells.
+		qn := ast.AsQualifiedName(decl.Value)
+		if qn == nil {
+			return true
+		}
+		if named, ok := ctx.resolveQualified(lead.OwnerScope, qn); ok && named != nil {
+			sources = append(sources, named)
+		}
+	}
+	for _, source := range sources {
+		if ctx.namespaceSupplies(ctx.declaredSymbol(source), usage, seen) {
+			return true
+		}
+	}
+	return false
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
