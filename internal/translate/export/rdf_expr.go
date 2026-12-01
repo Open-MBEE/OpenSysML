@@ -1133,6 +1133,10 @@ func (d *decoder) declaredMembership(subject rdf.Term) bool {
 		return false
 	}
 	owner := firstIRI(d.graph, subject, pOwningRelatedElement, pMembershipOwningNamespace, pOwner)
+	// The Membership an assignment states as its written target is part of its head (assignmentTargetMember).
+	if d.graph.Has(rdf.Triple{Subject: owner, Predicate: rdf.OpenSysMLTerm(xTarget), Object: subject}) {
+		return false
+	}
 	if owner.Value == "" {
 		return false
 	}

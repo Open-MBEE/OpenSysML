@@ -1348,6 +1348,7 @@ func (n *normalizer) onlyAssignmentOperands(subject rdf.Term) bool {
 		switch m := n.meta(membership); {
 		case assignmentParameter(mAssignment, m, n.meta(member)):
 		case m == mOwningMembership && ontology.IsAncestorOrSelf(n.meta(member), mExpression):
+		case m == mMembership, m == mOwningMembership && n.meta(member) == mFeature:
 		default:
 			return false
 		}
@@ -1363,12 +1364,15 @@ func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
 			graph.HasProperty(subject, rdf.OpenSysML+xAssignedValue) {
 			continue
 		}
-		var targets, values []rdf.Term
+		var targets, bases, values []rdf.Term
 		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
 			member := firstIRI(graph, membership, pOwnedRelatedElement, pMemberElement)
 			switch meta(membership) {
+			case mMembership:
+				// The Membership naming the one feature written is itself the target (assignmentTargetMember).
+				targets = append(targets, membership)
 			case mOwningMembership:
-				if ontology.IsAncestorOrSelf(meta(member), mExpression) {
+				if meta(member) == mFeature || ontology.IsAncestorOrSelf(meta(member), mExpression) {
 					targets = append(targets, member)
 				}
 			case mParameterMembership:
@@ -1376,19 +1380,29 @@ func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
 				if graph.HasProperty(member, rdf.SysML+pDeclaredName) {
 					continue
 				}
+				// The target parameter nests the feature assigned: the value it owns is the chain's base.
+				into := &values
+				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
+					if meta(owned) == mFeatureMembership {
+						into = &bases
+					}
+				}
 				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
 					if value := firstIRI(graph, owned, pValue, pOwnedRelatedElement); meta(owned) == mFeatureValue && value.Value != "" {
-						values = append(values, value)
+						*into = append(*into, value)
 					}
 				}
 			}
 		}
 		// Anything but one of each is no assignment this mapping wrote: the decoder refuses it.
-		if len(targets) == 1 && len(values) == 1 {
+		if len(targets) == 1 && len(values) == 1 && len(bases) <= 1 {
 			// The assignment form (SysML.xtext AssignmentNode) spells the keyword.
 			graph.Add(subject, rdf.OpenSysMLTerm(xDeclaredKeyword), rdf.String("assign"))
 			graph.Add(subject, rdf.OpenSysMLTerm(xTarget), targets[0])
 			graph.Add(subject, rdf.OpenSysMLTerm(xAssignedValue), values[0])
+			if len(bases) == 1 {
+				graph.Add(subject, rdf.OpenSysMLTerm(xTargetBase), bases[0])
+			}
 		}
 	}
 }

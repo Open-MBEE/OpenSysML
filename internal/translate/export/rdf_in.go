@@ -1022,6 +1022,10 @@ func (d *decoder) isNodeMembership(subject rdf.Term) bool {
 	}
 	member, _, _ := d.agreedObject(subject, "the node membership", "member",
 		pMemberElement, pOwnedMemberElement, pOwnedMemberFeature, pOwnedMemberParameter, pOwnedRelatedElement, pOwnedResultExpression)
+	// The chain an assignment owns as its written target is part of its head (assignmentTargetMember).
+	if metaclass == mOwningMembership && d.metaclass(owner) == mAssignment && d.graph.Has(rdf.Triple{Subject: owner, Predicate: rdf.OpenSysMLTerm(xTarget), Object: member}) {
+		return true
+	}
 	if MappingMembershipMemberIsElement(d.graph, subject, member) {
 		return false
 	}
