@@ -429,6 +429,7 @@ func (c *checker) searchFrom(stop context.Context, fresh func() (*Context, error
 	}
 	c.inv, c.run = run.inv, run
 	c.asserted = assertedProperties(run.inv)
+	c.watch()
 	if c.progress != nil {
 		if run.inv.Horizon != (Horizon{}) {
 			return nil, ErrProgressTimed
@@ -456,7 +457,11 @@ type checker struct {
 	props  []CheckProperty
 	// asserted are the constraints the invocation's actions assert of themselves.
 	asserted []CheckProperty
-	progress *progressWalk
+	// watched are the places those constraints read; watchable is set where the
+	// reduction may order by them, nothing else of the invocation asserting.
+	watched   []lower.Place
+	watchable bool
+	progress  *progressWalk
 
 	visited map[stateKey]*visitedState
 	// onStack counts the frames on the stack at each state.
@@ -1002,7 +1007,7 @@ func (c *checker) named(form canonicalForm, m enabledMove) searchMove {
 	for _, pick := range m.Picks {
 		name = fmt.Sprintf("%s pick %d", name, pick+1)
 	}
-	return searchMove{enabledMove: m, name: name, footprint: c.footprintOf(m)}
+	return searchMove{enabledMove: m, name: name, footprint: c.observed(c.footprintOf(m))}
 }
 
 // reveal adds, right after the move, the moves taking each other alternative of

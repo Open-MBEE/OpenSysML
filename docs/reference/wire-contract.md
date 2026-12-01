@@ -2313,7 +2313,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false

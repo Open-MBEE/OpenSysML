@@ -745,7 +745,7 @@ $ sysml -satisfy -json checks.sysml; echo "exit=$?"
           "bounds": [
             {
               "name": "steps",
-              "limit": 10000000,
+              "limit": 650000,
               "reached": false
             },
             {
@@ -789,7 +789,7 @@ $ sysml -satisfy -json checks.sysml; echo "exit=$?"
           "bounds": [
             {
               "name": "steps",
-              "limit": 10000000,
+              "limit": 650000,
               "reached": false
             },
             {

@@ -2271,7 +2271,7 @@ did not resolve — carries neither key.
   "plan": {"engine": "auto", "standing": "violated (witnessed: 1 run under reverse)",
            "steps": [{"engine": "run", "status": "answered"}]},
   "results": [{"engine": "run", "claim": "violated", "strength": "witnessed",
-               "bounds": [{"name": "steps", "limit": 10000000, "reached": false},
+               "bounds": [{"name": "steps", "limit": 650000, "reached": false},
                           {"name": "elements", "limit": 1000000, "reached": false}],
                "witness": {"schedule": "reverse", "choices": []},
                "reason": "constraint Overweight: assertion evaluated to false: 250.0 <= 200.0",
@@ -2781,7 +2781,7 @@ sysml: -debug and -quiet are mutually exclusive
 2
 
 $ OPENSYSML_MAX_STEPS=abc sysml -e "1+1"; echo $?
-sysml: OPENSYSML_MAX_STEPS="abc" is not an integer: set it to a positive number of evaluation steps (default 10000000)
+sysml: OPENSYSML_MAX_STEPS="abc" is not an integer: set it to a positive number of evaluation steps (default 650000)
 2
 
 $ sysml legacy.xmi -convert ttl; echo $?

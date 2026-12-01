@@ -339,6 +339,14 @@ Two moves in different `actionFrame`s that read and write only their own frame's
 independent by construction; this is the common case for fork branches that compute into their
 own pins and meet at a join, and it is what makes the reduction effective on real models.
 
+An asserted constraint is read at every state, so the order of two moves it can observe is
+part of the verdict even where neither move reads the other's write. A move writing a feature
+an asserted constraint reads (`checker.observed`, from the constraint's own footprint) is
+therefore dependent on every other such move, and on every move when more than one behavior
+asserts; a move writing nothing an assertion reads keeps the footprint it has. Where the
+constraints' reads cannot be listed (a state machine's, a nested action's, a dynamic footprint)
+the search keeps every order.
+
 Footprints are computed once per node when the graph is lowered, in `internal/ir/lower`, and
 stored beside `Bodies` as `Footprints map[ast.Node]Footprint`. The lowering layer already
 resolves every name a statement uses (`Assign.Scope`, `Send.TargetSym`, `AssignTarget.Steps`);
