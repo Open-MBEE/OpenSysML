@@ -32,6 +32,9 @@ func TestSetRouteRefusesAnNaryDot(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "as a dot with a segment to each of its ends, which no Route steers") {
 				t.Errorf("a Route about the dot: %v, want it refused as one nothing steers; wrote:\n%s", err, res.Content)
 			}
+			if _, err := Apply(m, []Operation{SetRoute("P::Tri", c.in, nil)}); err != nil && strings.Contains(c.views, "metadata Route") {
+				t.Errorf("clearing the Route the view states is refused: %v", err)
+			}
 			if _, err := Apply(m, []Operation{SetRoute("P::Bi", c.in, route)}); err != nil {
 				t.Errorf("a Route about the line of two ends is refused: %v", err)
 			}
