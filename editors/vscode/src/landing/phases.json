@@ -398,11 +398,6 @@
         },
         "subactions": {
           "featureName": "subactions",
-          "values": [
-            {
-              "instanceId": "3"
-            }
-          ],
           "materialized": true
         },
         "substates": {

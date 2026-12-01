@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -531,8 +532,11 @@ func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
 		for _, feature := range element.Inherited {
 			inherited[libraryNames[feature.ID]] = true
 		}
-		if !inherited["Actions::AcceptMessageAction::acceptedMessage"] {
-			t.Errorf("trigger %d does not inherit AcceptMessageAction::acceptedMessage", triggers)
+		// The accepter is a subaction of its TransitionAction, so `this` reaches the trigger as subactions' own.
+		for _, name := range []string{"Actions::AcceptMessageAction::acceptedMessage", "Actions::Action::subactions::this"} {
+			if !inherited[name] {
+				t.Errorf("trigger %d does not inherit %s", triggers, name)
+			}
 		}
 		for name := range inherited {
 			if strings.HasPrefix(name, "Actions::AcceptAction::") {
@@ -542,5 +546,84 @@ func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
 	}
 	if triggers != 8 {
 		t.Fatalf("the model holds %d trigger accepts, want 8", triggers)
+	}
+}
+
+// A usage inherits through the feature a library usage it specializes subsets by position (SysML
+// 8.3.6.4): `this` reaches it as subactions redefines it, where a usage nested in no action reads Occurrence's.
+func TestUsageInheritsThroughALibraryUsagesPosition(t *testing.T) {
+	const model = `package P {
+	action def TA { action accepter : Actions::AcceptMessageAction; }
+	action x :> TA::accepter;
+	action y :> Actions::TransitionAction::accepter;
+	action z :> Actions::TransitionAction::effect;
+	action top;
+	state def SA {
+		entry action en redefines States::StateAction::entryAction;
+		do action during redefines States::StateAction::doAction;
+		exit action ex redefines States::StateAction::exitAction;
+	}
+}`
+	graph, err := convert.ModelGraph(
+		[]convert.Input{{Name: "p.sysml", Data: []byte(model)}}, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	libraryNames := map[string]string{}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{
+		InheritedMembers: true,
+		LibraryReferences: func(references []export.APIJSONLibraryReference) {
+			for _, reference := range references {
+				libraryNames[reference.ID] = reference.QualifiedName
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []struct {
+		Name      string `json:"declaredName"`
+		Inherited []struct {
+			ID string `json:"@id"`
+		} `json:"inheritedFeature"`
+	}
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	nested := []string{
+		"Actions::Action::subactions::this",
+		"Occurrences::Occurrence::suboccurrences::incomingTransferSort",
+		"Occurrences::Occurrence::suboccurrences::localClock",
+		"Performances::Performance::subperformances::thisPerformance",
+	}
+	plain := []string{
+		"Occurrences::Occurrence::incomingTransferSort",
+		"Occurrences::Occurrence::localClock",
+		"Occurrences::Occurrence::this",
+		"Performances::Performance::thisPerformance",
+	}
+	// A state's entry, do and exit actions are referential, so they take no place in the state.
+	want := map[string][]string{
+		"x": nested, "y": nested, "z": nested, "top": plain, "en": plain, "during": plain, "ex": plain,
+	}
+	for _, element := range elements {
+		expected, ok := want[element.Name]
+		if !ok {
+			continue
+		}
+		delete(want, element.Name)
+		var got []string
+		for _, feature := range element.Inherited {
+			if name := libraryNames[feature.ID]; slices.Contains(nested, name) || slices.Contains(plain, name) {
+				got = append(got, name)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, expected) {
+			t.Errorf("%s inherits %v, want %v", element.Name, got, expected)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("the document does not hold %v", want)
 	}
 }

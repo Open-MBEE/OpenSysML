@@ -5304,7 +5304,7 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 	if e.model == nil || !e.completeMembers(base.Symbol) {
 		return nil, false
 	}
-	members, ok := e.model.ReflectiveElements(base.Symbol, "member")
+	members, ok := e.structureLibraryMembers(base.Symbol)
 	if !ok {
 		return nil, false
 	}
@@ -5344,6 +5344,65 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 		}
 	}
 	return append(append(public, protected...), inherited...), true
+}
+
+// structureLibraryMembers is a library type's members with those it inherits by position: a
+// composite nested library usage, and any it specializes, subsets a feature of its owning type (SysML
+// 8.3.6.4), whose members replace the ones they redefine, as `subactions::this` does `this`.
+func (e *Evaluator) structureLibraryMembers(base *symbols.Symbol) ([]*symbols.Symbol, bool) {
+	members, ok := e.model.ReflectiveElements(base, "member")
+	if !ok {
+		return nil, false
+	}
+	seen := map[*symbols.Symbol]bool{base: true}
+	pending := []*symbols.Symbol{base}
+	var positional []*symbols.Symbol
+	for len(pending) > 0 {
+		current := pending[0]
+		pending = pending[1:]
+		for _, super := range e.model.AllSupertypes(current) {
+			if !seen[super] {
+				seen[super] = true
+				pending = append(pending, super)
+			}
+		}
+		// A referential usage, as a state's `do` action is, is no part of its owner and takes no place.
+		if !e.model.UsageIsComposite(current) {
+			continue
+		}
+		for _, subsetted := range e.model.ImplicitSubsettings(current) {
+			if !seen[subsetted] {
+				seen[subsetted] = true
+				pending = append(pending, subsetted)
+				positional = append(positional, subsetted)
+			}
+		}
+	}
+	if len(positional) == 0 {
+		return members, true
+	}
+	members = slices.Clone(members)
+	for _, subsetted := range positional {
+		if !e.completeMembers(subsetted) {
+			return nil, false
+		}
+		inherited, ok := e.model.ReflectiveElements(subsetted, "member")
+		if !ok {
+			return nil, false
+		}
+		for _, member := range inherited {
+			if !slices.Contains(members, member) {
+				members = append(members, member)
+			}
+		}
+	}
+	redefined := map[*symbols.Symbol]bool{}
+	for _, member := range members {
+		for _, target := range e.model.AllRedefinedFeatures(member) {
+			redefined[target] = true
+		}
+	}
+	return slices.DeleteFunc(members, func(member *symbols.Symbol) bool { return redefined[member] }), true
 }
 
 // structureMembershipMemberElements is structureMembershipMembers for a membership the

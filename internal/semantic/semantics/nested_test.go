@@ -324,6 +324,31 @@ func TestImplicitSubsettingsRefStep(t *testing.T) {
 	}
 }
 
+// A state's `entry`, `do` and `exit` actions are perform action usages, so referential: the state
+// encloses them, and none is its subaction or subperformance, the library's own included.
+func TestImplicitSubsettingsStateActions(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		state def S {
+			entry action en;
+			do action during;
+			exit action ex;
+		}
+	}`)
+	subjects := map[string]*symbols.Symbol{}
+	for _, name := range []string{"en", "during", "ex"} {
+		subjects["P::S::"+name] = nestedSym(t, root, "P::S::"+name)
+	}
+	for _, name := range []string{"entryAction", "doAction", "exitAction"} {
+		subjects["States::StateAction::"+name] = m.symbolByFQN("States::StateAction::" + name)
+	}
+	for name, sym := range subjects {
+		got := m.ImplicitSubsettings(sym)
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+}
+
 // A requirement's composite `assume`/`require` constraint — braced, typed, in the reference form,
 // of a definition or a usage — subsets the collection its kind names; a `ref` or plain one does not.
 func TestImplicitSubsettingsRequirementConstraints(t *testing.T) {
