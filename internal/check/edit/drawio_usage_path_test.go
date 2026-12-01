@@ -8,12 +8,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
-// TestDrawioImportMovesTheInheritedNodeAViewAlreadyPlaces moves a member a usage
-// inherits (Plant::tank::valve, declared by Tank) that the view drawing it already
-// places, over each spelling its Layout names it by, alone and sharing the Layout
-// with another element, drawn by the view or by a view nested in it, imported into
-// the view body and inline: the valve alone moves, and the Layout it shared keeps
-// the other element and its comment.
+// TestDrawioImportMovesTheInheritedNodeAViewAlreadyPlaces moves an inherited member the view already
+// places, by each spelling of its Layout, alone or shared, nested or not: it alone moves, comments kept.
 func TestDrawioImportMovesTheInheritedNodeAViewAlreadyPlaces(t *testing.T) {
 	const comment = "/* the motor */"
 	for _, nested := range []string{"", "GridView", "GeneralView"} {

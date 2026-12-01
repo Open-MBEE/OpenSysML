@@ -994,9 +994,8 @@ func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 	return cell.FQN
 }
 
-// heldName is targetName for a cell the file draws in no element's frame: a
-// positioned rendering draws a placed member on the canvas and leaves the
-// container that inherits it undrawn, so the container is read off the rendering.
+// heldName is targetName for a cell in no element's frame: a positioned rendering draws a
+// placed member on the canvas, off the undrawn container inheriting it, which the rendering names.
 func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 	holder := m.holders[base.ID]
 	if m.nodes[base.ID] == nil || holder == nil || holder.Kind == swimlaneKind || m.base.Cell(holder.ID) != nil || !m.drawn.Inherits(holder.Origin, name) {
