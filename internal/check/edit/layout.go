@@ -186,6 +186,10 @@ func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *sem
 			other.View != nil && other.View.Decl != site.View.Decl {
 			continue
 		}
+		if site.TypeFQN == semantics.StyleFQN && (other.Style == nil || other.Style.Fill == "") {
+			// A Style stating no fill colours no node the one edited leaves.
+			continue
+		}
 		if every.through(sem, other) && every.nearness(sem, other) < every.nearness(sem, site) || !every.through(sem, other) && sem.AboutDeclared(other, target.sym) {
 			return other
 		}
