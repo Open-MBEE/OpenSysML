@@ -166,11 +166,21 @@ func (m *Model) maskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	explicit := m.RedefinedFeatures(sym)
 	parameters := m.MaskedParameterRedefinitions(sym)
 	roles := append(m.caseRoleRedefinitions(sym), m.controlParameterRedefinitions(sym)...)
+	roles = append(roles, m.declaredEndRedefinitions(sym)...)
 	if len(parameters) == 0 && len(roles) == 0 {
 		return explicit
 	}
 	out := make([]*symbols.Symbol, 0, len(explicit)+len(parameters)+len(roles))
 	return append(append(append(out, explicit...), parameters...), roles...)
+}
+
+// declaredEndRedefinitions returns the ends a model's declared end masks by its position;
+// a `connect` or `from`/`to` end masks none, a library end those its clauses name.
+func (m *Model) declaredEndRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
+	if u, ok := sym.Decl.(*ast.Usage); !ok || !u.IsEnd || m.resolver.Index().Library(sym) {
+		return nil
+	}
+	return m.implicitEndRedefinitions(sym)
 }
 
 // EffectiveNameOf is Element::effectiveName: the declared name, or the one of

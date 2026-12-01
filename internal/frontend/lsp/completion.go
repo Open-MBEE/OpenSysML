@@ -17,7 +17,7 @@ import (
 // access names, else the names in scope plus library names and keywords.
 // Prefix filtering is left to the client.
 func (s *Server) Completion(ctx context.Context, params *protocol.CompletionParams) (protocol.CompletionResult, error) {
-	c := &completionItems{seen: map[string]bool{}}
+	c := &completionItems{seen: map[string]bool{}, hidden: map[string]bool{}}
 
 	name := uriToName(params.TextDocument.URI)
 	doc := s.ws.Document(name)
@@ -31,9 +31,17 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			if calcTypingPositionAt(doc.Content, memberPathStart(doc.Content, offset)) && s.insideDocumentDefinition(scope) {
 				members = queryTypeMembers(s, members)
 			}
+			// The last segment of what a usage subsets or redefines is judged as a bare name there is.
+			if start := memberPathStart(doc.Content, offset); !valuePositionAt(doc.Content, offset) {
+				if specializing, redefining, payload, usage := declarationTargetAt(doc.Content, start); specializing && usage {
+					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload)
+					members = accessibleFrom(scope, members)
+				}
+			}
 			for _, sym := range members {
 				c.addSymbol(s, sym)
 			}
+			c.addHeld(s)
 			return c.list(), nil
 		}
 		// A declaration in a metadata annotation body redefines a feature of
@@ -79,14 +87,12 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		// A declaration is no candidate for what it itself subsets, redefines or references.
 		flow := flowAt(doc.Content, scope, offset)
 		specializing, redefining, payload, usage := declarationTargetAt(doc.Content, offset)
-		c.usageTarget = specializing && usage
 		// beside holds the features declared next to a redefining usage, which it may not name.
 		var beside *symbols.Scope
 		switch {
 		case !specializing:
-		case flow != nil && payload:
-			// A payload that declares no name is no element to leave out, and its flow is not the one written.
-			c.declaring = declaringAt(doc.Content, offset, flow)
+		case usage:
+			s.judgeUsageTarget(c, doc.Content, scope, offset, redefining, payload)
 		default:
 			c.declaring = declaringAt(doc.Content, offset, scope, scope.Parent())
 		}
@@ -111,6 +117,13 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			for _, sym := range s.ws.MembersOf(scope, flow.Owner()) {
 				if inheritedBy(flow.Owner(), sym) {
 					c.addSymbol(s, sym)
+				}
+			}
+			if around := flow.Parent(); around != nil && around.Owner() != nil {
+				for _, sym := range s.ws.MembersOf(scope, around.Owner()) {
+					if inheritedBy(around.Owner(), sym) {
+						c.addSymbol(s, sym)
+					}
 				}
 			}
 		case c.usageTarget:
@@ -141,12 +154,19 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			for _, sym := range scope.Members() {
 				c.addSymbol(s, sym)
 			}
+			if c.usageTarget {
+				// What a namespace around the usage imports is the usage's to name as its own members are.
+				for _, sym := range s.ws.ImportedInto(scope) {
+					c.addSymbol(s, sym)
+				}
+			}
 		}
 	}
 
 	for _, sym := range s.ws.TopLevelSymbols(name) {
 		c.addSymbol(s, sym)
 	}
+	c.addHeld(s)
 	for _, kw := range source.Keywords() {
 		c.add(protocol.CompletionItem{
 			Label:  kw,
@@ -167,6 +187,16 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	return c.list(), nil
 }
 
+// declaredAround reports whether member is declared in a namespace that encloses owner.
+func declaredAround(owner, member *symbols.Symbol) bool {
+	for owner != nil {
+		if owner = owner.Owner(); owner != nil && owner == member.Owner() {
+			return true
+		}
+	}
+	return false
+}
+
 // inheritedBy reports whether owner has member by name: its own, or one no supertype keeps private.
 func inheritedBy(owner, member *symbols.Symbol) bool {
 	return member.Visibility != ast.VisibilityPrivate || member.Owner() == owner
@@ -183,6 +213,11 @@ type completionItems struct {
 	// usageTarget is set where a usage names what it subsets, redefines or references: a feature,
 	// so no definition is offered and a package only as the start of a qualified name.
 	usageTarget bool
+	// accepted, where set, keeps of the symbols held for it the ones the position takes.
+	accepted func([]*symbols.Symbol) []*symbols.Symbol
+	held     []*symbols.Symbol
+	// hidden are the names of what a usage's target leaves out, which nothing further out is found by.
+	hidden map[string]bool
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -212,7 +247,23 @@ func (c *completionItems) addNamed(item protocol.CompletionItem, label string) {
 // both names a short-named declaration is referable by (`part def <v> Vehicle`),
 // the short name a redefining feature takes from the redefined one included.
 func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
-	if sym == nil || sym == c.declaring || c.usageTarget && sym.Kind.IsDefinition() {
+	if sym == nil || sym == c.declaring {
+		return
+	}
+	// The usage's own name finds the usage, so a feature further out is offered by its qualified name.
+	shadowed := c.usageTarget && c.declaring != nil && sym.IsFeature() &&
+		symbols.MemberName(sym) == symbols.MemberName(c.declaring) && declaredAround(c.declaring.Owner(), sym)
+	qualifies := sym.Kind == symbols.SymbolPackage || sym.Kind == symbols.SymbolNamespace
+	if c.usageTarget && !sym.IsFeature() && !qualifies && sym.Kind != symbols.SymbolAlias {
+		// A usage specializes a feature; a type of the name hides whatever is declared further out.
+		c.hidden[symbols.MemberName(sym)] = true
+		return
+	}
+	if c.hidden[symbols.MemberName(sym)] {
+		return
+	}
+	if c.accepted != nil {
+		c.held = append(c.held, sym)
 		return
 	}
 	item := protocol.CompletionItem{
@@ -223,13 +274,78 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 		item.Documentation = doc
 	}
 	named := c.addNamed
-	if c.usageTarget && (sym.Kind == symbols.SymbolPackage || sym.Kind == symbols.SymbolNamespace) {
+	if c.usageTarget && qualifies {
 		named = c.addQualifier
 	}
 	name := symbols.MemberName(sym)
+	if shadowed {
+		if fqn := s.ws.FQNOf(sym); fqn != "" {
+			item.Label = fqn
+			item.InsertText.Clear()
+			if text := source.QualifiedNameText(fqn); text != fqn {
+				item.InsertText.Set(text)
+			}
+			c.add(item)
+		}
+		return
+	}
 	named(item, name)
 	if short := s.ws.ShortNameOf(sym); short != "" && short != name {
 		named(item, short)
+	}
+}
+
+// judgeUsageTarget has c offer, at offset in scope, only what the usage written there may subset
+// or, redefining, redefine with no error, wherever it is declared; a flow's payload is the flow's.
+func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *symbols.Scope, offset int, redefining, payload bool) {
+	c.usageTarget = true
+	owner := scope.Owner()
+	if flow := flowAt(content, scope, offset); flow != nil && payload {
+		// A payload that declares no name is no element to leave out, and its flow is not the one written.
+		c.declaring = declaringAt(content, offset, flow)
+		owner = flow.Owner()
+	} else {
+		c.declaring = declaringAt(content, offset, scope, scope.Parent())
+	}
+	declaring := c.declaring
+	c.accepted = func(syms []*symbols.Symbol) []*symbols.Symbol {
+		return s.ws.SpecializableBy(scope, owner, declaring, redefining, syms)
+	}
+}
+
+// accessibleFrom keeps the members a qualified name written in scope may end in: a private one
+// only inside the namespace declaring it.
+func accessibleFrom(scope *symbols.Scope, members []*symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, member := range members {
+		inside := member.Visibility != ast.VisibilityPrivate
+		for sc := scope; sc != nil && !inside; sc = sc.Parent() {
+			inside = sc == member.OwnerScope
+		}
+		if inside {
+			out = append(out, member)
+		}
+	}
+	return out
+}
+
+// addHeld offers the symbols held for the position's judgment that it takes, in the order they came.
+func (c *completionItems) addHeld(s *Server) {
+	if c.accepted == nil {
+		return
+	}
+	held, taken := c.held, map[*symbols.Symbol]bool{}
+	for _, sym := range c.accepted(held) {
+		taken[sym] = true
+	}
+	c.accepted, c.held = nil, nil
+	for _, sym := range held {
+		if taken[sym] {
+			c.addSymbol(s, sym)
+		} else {
+			// The name still finds the feature left out, not one declared further out.
+			c.hidden[symbols.MemberName(sym)] = true
+		}
 	}
 }
 

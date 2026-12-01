@@ -35,7 +35,13 @@ func TestCompletionAtADeclarationsOwnTargets(t *testing.T) {
 					{"after a multiplicity", kind + " x [1] " + op + " "},
 				} {
 					t.Run(strings.Join([]string{sc.name, kind, op, form.name}, "/"), func(t *testing.T) {
-						src := sc.open + form.decl + "; item later; } }\n"
+						// A usage takes a sibling whose kind's type its own kind takes.
+						sibling := "item"
+						if kind == "attribute" || kind == "action" {
+							sibling = kind
+						}
+						open := strings.NewReplacer("item sib;", sibling+" sib;", "item x;", sibling+" x;").Replace(sc.open)
+						src := open + form.decl + "; " + sibling + " later; } }\n"
 						items := completionAt(t, src, form.decl)
 						redefining := op == ":>>" || op == "redefines"
 						// The x its owner inherits is what a redefinition names; the x being written never is.
@@ -149,7 +155,12 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 						}
 						_, offered := items[name]
 						// A model with an error either way is not checked past it, so nothing vouches for the name.
-						if resolves, checked := resolvesAfter(src, decl, name); offered != resolves && (checked || offered) {
+						resolves, checked := resolvesAfter(src, decl, name, false)
+						if resolves && !offered {
+							// A name that resolves is still left out where strict conformance refuses it.
+							resolves, _ = resolvesAfter(src, decl, name, true)
+						}
+						if offered != resolves && (checked || offered) {
 							t.Errorf("%s offered = %t, resolves = %t", name, offered, resolves)
 						}
 					}
@@ -161,13 +172,18 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 
 // resolvesAfter reports whether name, written in src after marker, names an element there and brings
 // no error the sibling `later` written there does not, and whether `later` leaves the model free of errors.
-func resolvesAfter(src, marker, name string) (resolves, checked bool) {
+func resolvesAfter(src, marker, name string, strict bool) (resolves, checked bool) {
 	at := strings.Index(src, marker) + len(marker)
 	errorsWith := func(name string) (codes []string, unresolved bool) {
-		ws := model.NewWorkspace()
+		mode := diag.ConformanceDefault
+		if strict {
+			mode = diag.ConformanceStrict
+		}
+		ws := model.NewWorkspace(model.WithConformanceMode(mode))
 		ws.Open("/tmp/resolves.sysml", []byte(src[:at]+name+src[at:]), 1)
 		for _, d := range ws.Diagnostics("/tmp/resolves.sysml") {
-			if d.Severity != diag.SeverityError {
+			// Strictly, the payload answers for what is reported of it, not of a later usage naming it.
+			if d.Severity != diag.SeverityError || strict && d.Span.Offset > at+len(name) {
 				continue
 			}
 			codes = append(codes, d.Code)
@@ -289,6 +305,37 @@ func TestCompletionAtATargetOffersNoUnusableLibraryFeature(t *testing.T) {
 	}
 }
 
+// A redefinition is offered no `in` or `out` feature it does not restate, inherited by what is
+// around it or declared there; a subsetting, or a usage of that direction, is (KerML 8.3.3.3.8).
+func TestCompletionAtARedefinitionOffersNoOtherDirection(t *testing.T) {
+	const open = "package M { part def Hull { out item inhOut; }\n" +
+		" part def P :> Hull { part a { out o; } part b { in i; } out item sibOut; item plain;\n"
+	for _, c := range []struct {
+		decl, rest string
+		want       bool
+	}{
+		{"flow f of x :>> ", " from a.o to b.i;", false},
+		{"flow f of redefines ", " from a.o to b.i;", false},
+		{"message m of x :>> ", " from a to b;", false},
+		{"part n : Hull { item y :>> ", "; }", false},
+		{"part n : Hull { out item y :>> ", "; }", true},
+		{"flow f of x :> ", " from a.o to b.i;", true},
+		{"part n : Hull { item y :> ", "; }", true},
+	} {
+		t.Run(c.decl, func(t *testing.T) {
+			items := completionAt(t, open+c.decl+c.rest+"\n } }\n", c.decl)
+			for _, name := range []string{"inhOut", "sibOut"} {
+				if _, offered := items[name]; offered != c.want {
+					t.Errorf("%s offered = %t", name, offered)
+				}
+			}
+			if _, offered := items["plain"]; !offered {
+				t.Error("plain is not offered")
+			}
+		})
+	}
+}
+
 // A usage subsets or references a feature it sees and redefines one its owner inherits: no
 // definition is offered there, a sibling to no redefinition, and a package as `M::` (KerML 8.3.3.3.6).
 func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
@@ -301,11 +348,11 @@ func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
 	}{
 		{"item y :> ", [][]string{siblings, inherited}, [][]string{definitions}},
 		{"part y ::> ", [][]string{siblings, inherited}, [][]string{definitions}},
-		{"attribute y subsets ", [][]string{siblings}, [][]string{definitions}},
+		{"attribute y subsets ", nil, [][]string{siblings, inherited, definitions}},
 		{"item y : Fuel :> ", [][]string{siblings, inherited}, [][]string{definitions}},
 		{"item y :> sib, ", [][]string{siblings, inherited}, [][]string{definitions}},
 		{"flow f of x :> ", [][]string{siblings, inherited}, [][]string{definitions}},
-		{"flow f references ", [][]string{siblings, inherited}, [][]string{definitions}},
+		{"flow f references ", nil, [][]string{siblings, inherited, definitions}},
 		{"item y :>> ", [][]string{inherited}, [][]string{siblings, definitions}},
 		{"part y redefines ", [][]string{inherited}, [][]string{siblings, definitions}},
 		{"ref item y [1] redefines ", [][]string{inherited}, [][]string{siblings, definitions}},
@@ -372,7 +419,7 @@ func TestCompletionAtABarePayloadOffersWhatResolves(t *testing.T) {
 			items := completionAt(t, src, c.decl)
 			for _, name := range []string{"payload", "cargo", "cg", "Fuel", "z", "a", "sib", "later", "nosuch"} {
 				_, offered := items[name]
-				if resolves, checked := resolvesAfter(src, c.decl, name); offered != resolves && (checked || offered) {
+				if resolves, checked := resolvesAfter(src, c.decl, name, false); offered != resolves && (checked || offered) {
 					t.Errorf("%s offered = %t, resolves = %t", name, offered, resolves)
 				}
 			}

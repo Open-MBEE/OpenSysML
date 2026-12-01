@@ -93,24 +93,120 @@ func (c *w9cConflictChecker) check(sym *symbols.Symbol) {
 	}
 	contribs := c.contributors(reach)
 	c.checkOwnedNames(sym, contribs)
-	if len(contribs) < 2 {
-		// One base contributes each name once, so no name is reached twice.
+	conflicts := c.inheritedTwice(sym, contribs)
+	if len(conflicts) == 0 {
 		return
 	}
-	var names []string
-	for _, name := range sharedNames(contribs) {
-		if !c.declares(sym, name) {
-			names = append(names, name)
+	spans := append([]source.Span{sym.DeclSpan}, c.chainSpans(sym)...)
+	for _, conflict := range conflicts {
+		for _, span := range spans {
+			c.report(span, conflict.name, conflict.from)
 		}
 	}
-	spans := append([]source.Span{sym.DeclSpan}, c.chainSpans(sym)...)
-	for _, name := range names {
+}
+
+// w9cConflict is one name sym inherits from the types named in from at once.
+type w9cConflict struct {
+	name string
+	from []string
+}
+
+// inheritedTwice are the names sym declares no member of and its contributors supply twice, sorted.
+func (c *w9cConflictChecker) inheritedTwice(sym *symbols.Symbol, contribs []w9cContributor) []w9cConflict {
+	if len(contribs) < 2 {
+		// One base contributes each name once, so no name is reached twice.
+		return nil
+	}
+	var out []w9cConflict
+	for _, name := range sharedNames(contribs) {
+		if c.declares(sym, name) {
+			continue
+		}
 		if from := c.conflictingBases(c.metaclassPartners(contributionsOf(contribs, name))); len(from) > 1 {
-			for _, span := range spans {
-				c.report(span, name, from)
+			out = append(out, w9cConflict{name: name, from: from})
+		}
+	}
+	return out
+}
+
+// UsageTargets judges the features a usage may come to subset, redefine or reference by what the
+// passes then report of it; one serves every candidate of the usage.
+type UsageTargets struct {
+	model    *semantics.Model
+	resolver *resolve.Resolver
+	usage    *symbols.Symbol
+	names    *w9cConflictChecker
+	// held are the names the usage inherits twice as written.
+	held map[string]bool
+	// named are the members the usage's owner inherits under the usage's own names.
+	named []*symbols.Symbol
+}
+
+// NewUsageTargets judges targets for usage, which may be nil where none is declared.
+func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resolve.Resolver, usage *symbols.Symbol) *UsageTargets {
+	t := &UsageTargets{model: model, resolver: resolver, usage: usage}
+	if usage == nil || model == nil || idx == nil || idx.Library(usage) {
+		return t
+	}
+	if _, ok := usage.Decl.(*ast.Usage); !ok {
+		return t
+	}
+	t.names = &w9cConflictChecker{
+		model:    model,
+		idx:      idx,
+		resolver: resolver,
+		members:  map[*symbols.Symbol]w9cContributor{},
+		own:      map[*symbols.Symbol]w9cContributor{},
+	}
+	t.held = map[string]bool{}
+	for _, conflict := range t.names.inheritedTwice(usage, t.names.contributors(t.names.libraryBases(usage))) {
+		t.held[conflict.name] = true
+	}
+	t.named = resolver.InheritedNamesakes(usage)
+	return t
+}
+
+// Takes reports whether the usage, subsetting or else redefining feature, names a kind of feature
+// its own kind may, keeps types its kind takes and inherits no name twice that it does not already.
+func (t *UsageTargets) Takes(feature *symbols.Symbol, redefining bool) bool {
+	if t.usage == nil || feature == nil {
+		return true
+	}
+	if u, ok := t.usage.Decl.(*ast.Usage); ok {
+		decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: t.usage}
+		relKind := ast.RelSubsets
+		if redefining {
+			relKind = ast.RelRedefines
+		}
+		if targetKindMessage(decl, relKind, feature) != "" {
+			return false
+		}
+		// The feature's types become the usage's, the one its kind implies included, as the pilot reads them.
+		for _, typ := range t.model.FeatureTypes(feature) {
+			if isDefKind(typ.Kind) && !usageTypeAllowed(t.model, t.resolver, decl, typ) {
+				return false
 			}
 		}
 	}
+	if !UsageTakesTypesOf(t.model, t.resolver, t.usage, feature) {
+		return false
+	}
+	if t.names == nil {
+		return true
+	}
+	// Only redefining an inherited namesake frees the usage's name of it.
+	for _, member := range t.named {
+		if redefining && feature != member && !t.names.specializes(feature, member) {
+			return false
+		}
+	}
+	reach := t.names.libraryBases(t.usage, feature)
+	for _, conflict := range t.names.inheritedTwice(t.usage, t.names.contributors(reach)) {
+		if !t.held[conflict.name] {
+			return false
+		}
+	}
+	return true
 }
 
 // w9cContributor is one source of inherited members, by the name it supplies each under.
@@ -395,9 +491,9 @@ type w9cReach struct {
 	through []*symbols.Symbol
 }
 
-// libraryBases are the nearest library definitions sym conforms to, reached
-// through the document's own types and through features where those intervene.
-func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol) w9cReach {
+// libraryBases are the nearest library definitions sym conforms to through the document's own
+// types and intervening features, and through the features in also as though it specialized them.
+func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.Symbol) w9cReach {
 	var out w9cReach
 	seen := map[*symbols.Symbol]bool{sym: true}
 	var walk func(*symbols.Symbol)
@@ -443,6 +539,12 @@ func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol) w9cReach {
 		}
 	}
 	walk(sym)
+	for _, general := range also {
+		if general != nil && !seen[general] {
+			seen[general] = true
+			walk(general)
+		}
+	}
 	return out
 }
 

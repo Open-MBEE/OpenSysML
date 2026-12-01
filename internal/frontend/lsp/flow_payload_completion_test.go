@@ -83,7 +83,7 @@ func TestCompletionDoesNotOfferADeclarationToItself(t *testing.T) {
 		{"payload redefinition", "flow f2 of p :>>  from a.o to b.i; }", "of p :>> ", "p", "payload"},
 		{"payload's second target", "flow of p :> payload,  from a.o to b.i; }", "payload, ", "p", "payload"},
 		{"message payload", "message of p :>  from a to b; }", "of p :> ", "p", "payload"},
-		{"flow", "flow f2 :> ; }", "f2 :> ", "f2", "a"},
+		{"flow", "flow g from a.o to b.i; flow f2 :> ; }", "f2 :> ", "f2", "g"},
 		{"usage at package level", "} item x :>  ;", "x :> ", "x", "base"},
 		{"usage in a part", "part y { item x :>  ; } }", "x :> ", "x", "y"},
 		{"usage in an action", "action y { item x :>  ; } }", "x :> ", "x", "y"},

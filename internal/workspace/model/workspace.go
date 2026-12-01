@@ -836,6 +836,54 @@ func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symb
 	return out
 }
 
+// ImportedInto returns the elements the imports written in scope bring into it, each under its name.
+func (w *Workspace) ImportedInto(scope *symbols.Scope) []*symbols.Symbol {
+	if scope == nil || len(scope.Imports()) == 0 {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, _ *semantics.Model) {
+		for _, imp := range scope.Imports() {
+			out = append(out, resolver.ImportedElements(scope, imp)...)
+		}
+	})
+	return out
+}
+
+// SpecializableBy keeps of features, each visible from scope, those declaring (nil when it declares
+// no name) may subset or, redefining, redefine in owner with no error; what is no feature is kept.
+func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining bool, features []*symbols.Symbol) []*symbols.Symbol {
+	if scope == nil {
+		return features
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		targets := passes.NewUsageTargets(sem, w.index, resolver, declaring)
+		for _, named := range features {
+			// An alias is judged as the element it names.
+			feature := named
+			if target, ok := resolver.ResolveAliasTarget(named); ok {
+				feature = target
+				if !target.IsFeature() && target.Kind != symbols.SymbolPackage && target.Kind != symbols.SymbolNamespace {
+					continue
+				}
+			}
+			if feature.IsFeature() && (!targets.Takes(feature, redefining) || redefining &&
+				(!sem.RestatesDirection(owner, declaring, feature) || passes.EndRedefinedByNone(sem, owner, declaring, feature) ||
+					declaring != nil && (sem.OwningType(feature) == sem.OwningType(declaring) ||
+						!sem.RedefinitionFeaturingTypesDiffer(declaring, feature)))) {
+				continue
+			}
+			out = append(out, named)
+		}
+	})
+	return out
+}
+
 // MembersOfSpecializable returns what declaring, being written in sym, may name from scope as what it
 // redefines (a member of one of sym's supertypes, KerML 8.3.3.3.6) or else subsets (one sym has, declaring apart).
 func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring *symbols.Symbol, redefining bool) []*symbols.Symbol {
@@ -846,16 +894,8 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		// What declaring specializes gives it its types, which its kind must take.
-		typed := func(member *symbols.Symbol) bool {
-			return declaring == nil || passes.UsageTakesTypesOf(sem, resolver, declaring, member)
-		}
 		if !redefining {
-			for _, member := range w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring)) {
-				if typed(member) {
-					out = append(out, member)
-				}
-			}
+			out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring))
 			return
 		}
 		generals := sem.DirectSupertypes(sym)
@@ -865,7 +905,7 @@ func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring 
 		}
 		for _, general := range generals {
 			for _, member := range w.memberSymbolsLocked(resolver, sem, scope, general) {
-				if sem.RedefinableIn(sym, declaring, member) && typed(member) {
+				if sem.RedefinableIn(sym, declaring, member) {
 					out = append(out, member)
 				}
 			}

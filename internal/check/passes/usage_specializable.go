@@ -15,7 +15,7 @@ func UsageTakesTypesOf(model *semantics.Model, resolver *resolve.Resolver, usage
 		return true
 	}
 	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: usage}
-	for _, typ := range usageTypesOf(resolver, feature, false, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(model, resolver, feature, false, make(map[*symbols.Symbol]bool)) {
 		if w8dOccurrenceUsageKinds[u.Kind] && w8dDataTypeKinds[typ.sym.Kind] {
 			return false
 		}
@@ -31,7 +31,7 @@ func UsageTakesTypesOf(model *semantics.Model, resolver *resolve.Resolver, usage
 	if _, _, stated := pilotTypingMessage(decl); !stated {
 		return true
 	}
-	for _, typ := range nearestDeclaredUsageTypesOf(resolver, feature, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range nearestDeclaredUsageTypesOf(model, resolver, feature, make(map[*symbols.Symbol]bool)) {
 		if isDefKind(typ.sym.Kind) && !usageTypeAllowed(model, resolver, decl, typ.sym) {
 			return false
 		}
