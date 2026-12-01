@@ -689,3 +689,32 @@ func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {
 		}
 	}
 }
+
+// Two data subsetters of a single-valued feature naming different attributes each hold the one they
+// name, as two parts naming different parts do, and the feature holds neither: it has no value.
+func TestRuntimeRobustnessDataSubsettersNamingAttributes(t *testing.T) {
+	for _, subsetters := range []string{
+		"attribute v : Integer :> w = a; attribute u : Integer :> w = c;",
+		"attribute v : Integer :> w; attribute u : Integer :> w; bind v = a; bind u = c;",
+		"ref attribute v : Integer :> w; ref attribute u : Integer :> w; bind v = a; bind u = c;",
+	} {
+		src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer = 3; attribute c : Integer = 4; attribute w : Integer; " +
+			subsetters + " } }"
+		for _, order := range readOrders([]string{"w", "v", "u"}) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("instantiate: %v", err)
+			}
+			for _, name := range order {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s, read order %v: %s: %v", subsetters, order, name, err)
+				}
+				got, want := FormatValue(fv.HeldValue()), map[string]string{"v": "3", "u": "4"}[name]
+				if name == "w" && (got == "3" || got == "4") || name != "w" && got != want {
+					t.Errorf("%s, read order %v: %s = %s, want v = 3, u = 4 and w neither", subsetters, order, name, got)
+				}
+			}
+		}
+	}
+}
