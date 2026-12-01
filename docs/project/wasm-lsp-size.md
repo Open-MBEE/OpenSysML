@@ -1,0 +1,138 @@
+# WebAssembly language-server size
+
+`sysml-lsp` is the largest WebAssembly module that is not the full `sysml` command. This
+page records what the module measured before and after the size work, what moved, how it was
+verified, and the options that remain — including the ones that trade a language-server
+feature for a smaller module.
+
+## Measurements
+
+The numbers below are `js/wasm` modules built with `-trimpath -s -w`, the module's own
+packages without inlining, and the library snapshot the wasm gate generates for its run.
+The "before" figures are the same build at the commit the work started from.
+
+| Build | Raw bytes | gzip `-9` bytes |
+|---|---:|---:|
+| `sysml-lsp` before | 65,181,717 | 13,982,534 |
+| `sysml-lsp` after | 55,693,393 | 11,936,867 |
+| `sysml-wasm` before | 51,974,011 | 11,981,194 |
+| `sysml-wasm` after | 47,525,567 | 11,937,897 |
+| lean `sysml-lsp` prototype | 36,359,798 | 8,072,477 |
+
+The after module is 14.6% smaller raw and gzipped. The data segment falls from 24.8 MB to
+21.3 MB. The native `sysml` and `sysml-lsp` binaries keep their size and startup time: the
+snapshot is compressed only on WebAssembly, because compressing it for every build added
+about 20 ms to each native start, close to the parse time the snapshot exists to avoid.
+
+The lean prototype is a scratch build that omits the custom `opensysml/*` extensions
+described below; it is not what the tree builds today.
+
+## What moved
+
+- **The protocol encoder.** A WebAssembly build now writes LSP messages through
+  `go.lsp.dev/protocol`'s own reflection fallback instead of its generated append encoders.
+  The library uses that fallback for union arms it does not generate, and a parity test holds
+  the two encoders to the same bytes over diagnostics, hover, completion, inlay hints, code
+  actions, symbols, workspace edits, semantic tokens, initialize results and unions. Native
+  builds keep the generated encoders.
+- **Inlining.** The language server compiles the module's own packages without inlining, as
+  the browser REPL does: inlined copies are about 15% of the gzipped size for about 13% of
+  the analysis speed.
+- **Dependencies a language server cannot use.** The WebAssembly build no longer links the
+  PDF backend (only its Graphviz drawer was used, and a WebAssembly host cannot start it),
+  the repository-sync package (only a UUID mint was used; `identity.RandomUUID` now serves
+  both callers), `net` (only `net.ErrClosed` was used over a pipe), or `os/exec` through the
+  Graphviz layout.
+- **The library snapshot on WebAssembly.** The generator writes `stdlib.snapshot.gz` beside
+  the plain snapshot and two generated embed files: native embeds the plain form, WebAssembly
+  embeds the gzip form and inflates it once before decoding. The embedded data every
+  WebAssembly module carries drops from 5.5 MB to 1.2 MB; the gzipped download is unchanged
+  because the outer gzip already compressed it.
+- **A smaller archive cache.** A WebAssembly process caches at most 64 MiB of project
+  archive members instead of the native 1 GiB.
+- **Gates.** The wasm gate now bounds the language server's gzipped and raw sizes, forbids the
+  PDF backend, repository sync and `os/exec` in its dependency graph, and reads the no-inline
+  flags from the Makefile so the gate measures what `make build-wasm` ships.
+
+## Verification
+
+- `make wasm-check` passes, including the language-server session and the size budgets.
+- `go build ./...`, `go vet ./...` and `GOOS=js GOARCH=wasm go vet ./...` pass.
+- The language-server, workspace-library, project, layout, identity, snapshot-generator and
+  hygiene suites pass.
+- The full suite's remaining failures are environmental: `internal/ir/view` rejects a
+  Graphviz 16.1.0 warning about non-ASCII character widths, and `tests/corpus` reports the
+  existing zero-model api-json sweep. Both reproduce on the base commit.
+
+## Remaining options
+
+### Preserve the language-server features
+
+| Option | Saving | Cost |
+|---|---:|---|
+| Trim the protocol decoders | about 0.8–1 MB gzip | Vendor or fork `go.lsp.dev/protocol`, or upstream a generated-subset mode; the package's union registry currently pins every decoder |
+| `-gcflags=all=-l` | about 0.5 MB gzip | Disables inlining in the runtime, encoders and standard library, not just the module |
+| Disable the record cache on WebAssembly | about 0.1 MB gzip and its memory | A wasm process starts from a cold library each time; the cache's `gob` and ELF code leaves the module |
+| Omit element IDs in rendered documents | about 0.1 MB gzip | Rendered documents lose their element anchors; the RDF conversion leaves the module |
+| Serve Brotli instead of gzip | about 30% less transfer than gzip | A deployment change, not a smaller file on disk |
+| Proxy render, document and debug to `sysml-wasm` | the lean sizes below, with the features still available | A client loads the language server plus the combined module when it needs diagrams or debugging |
+
+### Reduce the language-server features
+
+The measured lean prototype omits the custom `opensysml/render`, `opensysml/renderDocument`,
+`opensysml/debug/*`, `opensysml/relatedElements`, `opensysml/applyModelEdit` and
+`opensysml/importDiagram` methods and the element-id registration. It keeps diagnostics,
+completion, hover, navigation, symbols, formatting, code actions, inlay hints, semantic tokens
+and notebook sync. It measures **36.4 MB raw, 8.1 MB gzip** — 34.7% smaller raw and 32.4%
+smaller gzipped than the full module.
+
+Further feature-reducing options:
+
+| Option | Saving | What is lost |
+|---|---:|---|
+| Lean core build (measured) | 19.3 MB raw, 3.9 MB gzip | The custom diagram, document, debug, related-element and model-edit methods |
+| Syntax and name resolution only | estimated 25–30 MB raw, 5–6 MB gzip | Semantic diagnostics, hover typing, completion detail, execution and document rendering |
+| No embedded standard library | estimated 1.5–2.5 MB gzip and its memory | References into the standard library resolve only when the host supplies a library path; diagnostics and navigation degrade |
+| Drop code actions and workspace edits | about 0.7 MB of code | Quick fixes and refactorings |
+| Strip the module's name section | raw size only | Function names in WebAssembly stack traces |
+
+## Dependency review
+
+The modules the language server links were read for build tags, subset modes and documented
+optional work:
+
+- `go.lsp.dev/protocol` documents its generated byte codec as the hot path and offers no
+  build tag, subset mode or reflection-only switch. Its generator (`internal/genlsp`) is
+  internal to that module, takes a full LSP meta-model and emits the types and codecs only;
+  the hand-written RPC layer (`server.go`, `handler.go`, `codec.go`) would also have to be
+  carried. A trimmed local package is therefore the decoder option listed above, not a
+  configuration change.
+- `go.lsp.dev/jsonrpc2` has several runtime modes; the language server already uses the
+  smallest one it needs (`NewConn`/`NewStream`/`WithCodec`), and the client, batch and
+  listener modes are dead-code eliminated. Its only build tag is a test poison mode.
+- `github.com/yuin/goldmark` is used with the core parser and HTML renderer; no extension
+  package is imported, so there is no optional extension to remove.
+- `golang.org/x/net/html` is required by the Markdown path's inert-content and SVG checks;
+  removing it would remove a safety check, not an unused dependency.
+- `github.com/go-json-experiment/json` supplies the reflection encoder and the protocol
+  library's wire options; it has no size-relevant option.
+- `github.com/tetratelabs/wazero` is native-only: the route and layout packages exclude it
+  from WebAssembly, so it does not enter this module.
+
+The protocol decoder's ownership note also matters for memory: decoded strings may alias one
+owned copy of the message. The language server copies the text it retains (`[]byte(text)` for
+open documents and cells, and a fresh buffer for every applied change), so a retained document
+does not keep a whole notification alive.
+
+## Recommendation
+
+Keep the full module for clients that use the custom methods. If a browser client only edits
+and navigates, build the lean core as a second, opt-in target (`sysml_lsp_core` in the
+prototype): it is a third smaller in both raw and gzipped bytes and keeps every standard LSP
+feature. A client that sometimes needs diagrams can load `sysml-wasm` for them and the lean
+language server for editing, instead of paying for the execution and rendering stack in the
+language server on every page.
+
+The protocol-decoder trim is the largest remaining feature-preserving win, but it needs a
+maintained subset of `go.lsp.dev/protocol` or an upstream change; it should not be attempted
+as a build-time overlay.
