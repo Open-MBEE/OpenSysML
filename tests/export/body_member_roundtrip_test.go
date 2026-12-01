@@ -118,9 +118,8 @@ func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
 	}
 }
 
-// A graph may state a name invoked with a bare body as an assignment's value (`F { … }`, which an
-// earlier reader took). The assignment is written `F({ … })`, the form that reads back, and an
-// attribute's value keeps the bare one.
+// A graph stating a name invoked with a bare body as an assignment's value is written
+// `F({ … })`, the form that reads back; an attribute's value keeps the bare one.
 func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 	bareArgument := regexp.MustCompile(`(?m)^(expr:\S*_pvalue\S*_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	for _, value := range []string{

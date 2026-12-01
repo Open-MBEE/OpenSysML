@@ -474,9 +474,8 @@ func (p *Parser) parseBase() ast.Node {
 		if p.at(lexer.LParen) {
 			return setBase(p.parseInvocationTail(start, nil, qn))
 		}
-		// Handle body expression invocations: `forAll { in i; expr }`
-		// Only if LBrace followed by 'in' keyword (body expression parameter)
-		// but not in an assignment's value, where a name is never invoked with a body
+		// A body expression invocation, `forAll { in i; expr }`: a '{' followed by `in`,
+		// except in an assignment's value, where no name is invoked with a body.
 		if !p.assignmentValue && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
 			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{p.parseBodyExpr(p.peek().Span.Offset)}, BareArgument: true}
 			inv.NodeSpan = p.spanFrom(start)
