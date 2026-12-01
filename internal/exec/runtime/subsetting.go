@@ -736,12 +736,20 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			if err != nil {
 				return err
 			}
+			fv := inst.FeatureValues[name]
+			// A reference bound to data holds nothing until that data is read: it is read first.
+			if scalar := fv != nil && fv.Feature != nil && fv.Feature.Scalar(); scalar && !sub.Materialized && ctx.boundToData(holder, feat) {
+				for _, bound := range ctx.boundSiblings(holder, feat.Name) {
+					if _, err := holder.GetFeatureValue(ctx, bound); err != nil {
+						return err
+					}
+				}
+			}
 			held, err := ctx.HeldElements(sub.HeldValue())
 			if err != nil {
 				return err
 			}
 			// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
-			fv := inst.FeatureValues[name]
 			if fv != nil && fv != sub {
 				ctx.listHeld(sub, fv)
 			}

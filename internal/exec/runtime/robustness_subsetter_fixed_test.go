@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -118,26 +119,32 @@ func TestRuntimeRobustnessPartSubsetterNamingADeclaredPartLeads(t *testing.T) {
 	}
 }
 
-// Two data features bound to attributes the model leaves unset give the optional feature they subset no
-// value and no second one, whichever is declared and read first.
+// Two data features stating or bound to attributes the model leaves unset leave the optional feature they
+// subset open, with no second value, in the stated, bound and reference forms and every read order.
 func TestRuntimeRobustnessOptionalFeatureAboveUnsetBoundSubsetters(t *testing.T) {
-	v, u := "attribute v : Integer :> w; bind v = a;", "attribute u : Integer :> w; bind u = c;"
-	for _, subsetters := range []string{v + " " + u, u + " " + v} {
-		src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer; attribute c : Integer; attribute w : Integer [0..1]; " +
-			subsetters + " } }"
-		for _, order := range readOrders([]string{"w", "v", "u"}) {
-			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
-			if err != nil {
-				t.Fatalf("instantiate: %v", err)
-			}
-			for _, name := range order {
-				fv, err := inst.GetFeatureValue(ctx, name)
+	for _, form := range []string{
+		"attribute %s : Integer :> w = %s;",
+		"attribute %s : Integer :> w; bind %[1]s = %s;",
+		"ref attribute %s : Integer :> w; bind %[1]s = %s;",
+	} {
+		v, u := fmt.Sprintf(form, "v", "a"), fmt.Sprintf(form, "u", "c")
+		for _, subsetters := range []string{v + " " + u, u + " " + v} {
+			src := "package test { private import ScalarValues::*; part def Box { attribute a : Integer; attribute c : Integer; attribute w : Integer [0..1]; " +
+				subsetters + " } }"
+			for _, order := range readOrders([]string{"w", "v", "u", "a"}) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
 				if err != nil {
-					t.Errorf("%s, read order %v: %s: %v", src, order, name, err)
-					break
+					t.Fatalf("instantiate: %v", err)
 				}
-				if !ctx.leftOpen(fv) && len(elementsOf(fv.HeldValue())) != 0 {
-					t.Errorf("%s, read order %v: %s = %s, want no value", src, order, name, FormatValue(fv.HeldValue()))
+				for _, name := range order {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Errorf("%s, read order %v: %s: %v", src, order, name, err)
+						break
+					}
+					if open := ctx.leftOpen(fv); !open && (name == "w" || len(elementsOf(fv.HeldValue())) != 0) {
+						t.Errorf("%s, read order %v: %s = %s, want it left open", src, order, name, FormatValue(fv.HeldValue()))
+					}
 				}
 			}
 		}
