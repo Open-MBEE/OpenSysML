@@ -56,6 +56,9 @@ type Encoding struct {
 	// derived is, by variable name, each feature valued by an expression over
 	// other features: never framed, defined per state and substituted at every read.
 	derived map[string]derivedFeature
+	// assigned is, by variable name, the refusal of each feature a body assigns,
+	// should the feature prove valued by an expression over other features.
+	assigned map[string]*UnsupportedError
 	// pins are the features each node's performance starts afresh; pending
 	// holds the delivery an object flow left at a pin, keyed by the pin.
 	pins    map[Node][]pin
@@ -355,6 +358,9 @@ func (e *Encoding) collectPerformerDerived() error {
 			if len(expressionReads(expr)) == 0 {
 				continue
 			}
+			if refusal := e.assigned[name]; refusal != nil {
+				return refusal
+			}
 			e.derived[name] = derivedFeature{name: v.Symbol.Name, expr: expr}
 			settled = false
 		}
@@ -635,9 +641,16 @@ func (e *Encoding) collectBody(node Node, body []lower.Statement, label string, 
 			if err != nil {
 				return err
 			}
+			refusal := &UnsupportedError{Node: label, Construct: assignmentConstruct + s.Target,
+				Reason: "a feature valued by an expression over other features holds the value written until written again; the encoding computes it from the expression at every read"}
 			if _, derived := e.derived[v.Name]; derived {
-				return &UnsupportedError{Node: label, Construct: assignmentConstruct + s.Target,
-					Reason: "a feature valued by an expression over other features holds the value written until written again; the encoding computes it from the expression at every read"}
+				return refusal
+			}
+			if e.assigned == nil {
+				e.assigned = make(map[string]*UnsupportedError)
+			}
+			if e.assigned[v.Name] == nil {
+				e.assigned[v.Name] = refusal
 			}
 		case lower.Declare:
 			construct := "declaration of " + s.Name
