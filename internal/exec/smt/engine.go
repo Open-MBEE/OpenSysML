@@ -186,10 +186,14 @@ func (r *run) encode() (refusal error, err error) {
 		r.performer = exec.PerformerAttributes()
 	}
 	asserted := exec.AssertedConstraints()
-	attached, entered := ctx.AttachedAsserted(exec)
+	attached, entered, moved := ctx.AttachedAsserted(exec)
 	if entered {
 		return &UnsupportedError{Construct: "asserted constraint of a state",
 			Reason: "a machine the performing object exhibits may enter the state asserting it; the encoding does not carry the machine's states"}, nil
+	}
+	if moved && len(asserted)+len(attached) > 0 {
+		return &UnsupportedError{Construct: "asserted constraint beside a machine",
+			Reason: "a machine the performing object exhibits may take a transition while the constraint is checked; the encoding does not carry the machine's transitions"}, nil
 	}
 	asserted = append(slices.Clip(asserted), attached...)
 	encoding, err := EncodeAsserting(ctx, r.q.Holds.Behavior, exec.Graph(), exec.Held(), r.q.Holds.Inputs, asserted, r.moves, r.unroll)

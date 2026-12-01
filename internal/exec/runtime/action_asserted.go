@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -332,10 +333,30 @@ func (ctx *Context) attachedViolation(started ...asserting) error {
 	return nil
 }
 
+// writesLeaving reports a transition of the machine out of one of its states whose
+// firing may write: its effect, the exits it runs or the entries of what it enters.
+func (e *StateExecutor) writesLeaving() bool {
+	footprints := e.graph.TransitionFootprints()
+	for _, transitions := range e.graph.Transitions {
+		for _, t := range transitions {
+			if _, state := t.Source.(*ast.StateNode); !state {
+				continue
+			}
+			fp, known := footprints[t]
+			if !known || fp.Dynamic || fp.Creates || len(fp.Sends) > 0 ||
+				slices.ContainsFunc(fp.Writes, func(p lower.Place) bool { return p.State == nil }) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // AttachedAsserted are the constraints the other behaviors of the objects under way assert
 // of their own performances and of their machines' active states, which hold their place while
-// started moves; entered is set where a machine may yet enter a state asserting one.
-func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Asserted, entered bool) {
+// started moves; entered is set where a machine may yet enter a state asserting one, and
+// moved where a machine may yet take a transition out of a state that may write.
+func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Asserted, entered, moved bool) {
 	for _, behavior := range ctx.attached(started) {
 		if behavior.State == nil {
 			asserted = append(asserted, behavior.Action.AssertedConstraints()...)
@@ -347,8 +368,9 @@ func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Assert
 			asserted = append(asserted, machine.assertedIn(state)...)
 		}
 		entered = entered || machine.entersAsserting()
+		moved = moved || machine.writesLeaving()
 	}
-	return asserted, entered
+	return asserted, entered, moved
 }
 
 // assertsUnnamed reports whether a state of a started machine, or another behavior of an
