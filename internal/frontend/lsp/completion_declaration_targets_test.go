@@ -105,7 +105,7 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 // At a payload's targets a name is offered exactly when writing it there resolves: per spelling, for a
 // flow whose body or supertype redefines or subsets `payload`, that inherits it twice, or that is typed.
 func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
-	const open = "package M { item def Fuel; flow def Carry { item cargo; }\n" +
+	const open = "package M { item def Fuel; flow def Carry { item <cg> cargo; }\n" +
 		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n"
 	shapes := []struct{ name, before, flow, rest string }{
 		{"plain", "", "flow f", " from a.o to b.i;"},
@@ -134,7 +134,7 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 					decl := sh.flow + pl.text
 					src := open + sh.before + decl + sh.rest + "\n item after; } }\n"
 					items := completionAt(t, src, decl)
-					for _, name := range []string{"payload", "c2", "z", "cargo", "f", "g", "h", "a", "sib", "after", "source", "target"} {
+					for _, name := range []string{"payload", "c2", "z", "cargo", "cg", "f", "g", "h", "a", "sib", "after", "source", "target"} {
 						if name == pl.self {
 							continue
 						}
