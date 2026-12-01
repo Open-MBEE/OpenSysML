@@ -229,13 +229,18 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 	if owner == nil {
 		return nil
 	}
-	if member, ok := r.model.LookupMember(owner, name); ok {
+	member, found := r.model.LookupMember(owner, name)
+	if found {
 		out.drawn.noteMember(owner, member)
 	}
 	out.drawn.noteInherited(owner, name)
 	site, ok := r.model.MemberLayoutOf(view, owner, name)
 	if !ok {
 		return nil
+	}
+	if found {
+		// The Layout may name the member as a general's of owner: it places this node.
+		out.drawn.noteMember(r.model.MemberLayoutOwner(site, member), member)
 	}
 	r.noteLayoutProblems(site, owner, out)
 	if site.Layout == nil {
@@ -396,19 +401,24 @@ func (r *Renderer) declaredGeometryOf(view, elem *symbols.Symbol, decl ast.Node,
 // inherits reports whether owner draws member as one it inherits — a part of
 // its type, a state of its definition — rather than one it declares.
 func (r *Renderer) inherits(owner, member *symbols.Symbol) bool {
-	if owner == nil || member == nil || member.Owner() == nil || member.Owner().Decl == owner.Decl {
+	return r.hasMember(owner, member) && member.Owner().Decl != owner.Decl
+}
+
+// hasMember reports whether owner knows member by its name, declared or inherited:
+// a Layout naming it as owner's then places the node drawn under owner.
+func (r *Renderer) hasMember(owner, member *symbols.Symbol) bool {
+	if owner == nil || member == nil || member.Owner() == nil || member.Name == "" {
 		return false
 	}
-	found, ok := r.model.LookupMember(owner, localName(member))
+	found, ok := r.model.LookupMember(owner, member.Name)
 	return ok && found.Decl == member.Decl
 }
 
-// inheritedGeometryOf is the Geometry of member drawn under owner's node: the
-// Layout naming it as owner's when owner inherits it — one declaration is drawn
-// once per inheritor, each placed by its own — else member's own.
+// inheritedGeometryOf is the Geometry of member drawn under owner's node: the Layout
+// naming it as owner's — not one naming it as another inheritor's — else member's own.
 func (r *Renderer) inheritedGeometryOf(view, owner, member *symbols.Symbol, out *Rendering) *Geometry {
-	if r.inherits(owner, member) {
-		return r.memberGeometryOf(view, owner, localName(member), out)
+	if r.hasMember(owner, member) {
+		return r.memberGeometryOf(view, owner, member.Name, out)
 	}
 	return r.geometryOf(view, member, out)
 }
@@ -416,10 +426,10 @@ func (r *Renderer) inheritedGeometryOf(view, owner, member *symbols.Symbol, out 
 // inheritedStyleOf is the Style of member drawn under owner's node, resolved as
 // inheritedGeometryOf resolves its Layout.
 func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Rendering) *Style {
-	if !r.inherits(owner, member) {
+	if !r.hasMember(owner, member) {
 		return r.styleOf(view, member, out)
 	}
-	site, ok := r.model.MemberStyleOf(view, owner, localName(member))
+	site, ok := r.model.MemberStyleOf(view, owner, member.Name)
 	if !ok {
 		return nil
 	}

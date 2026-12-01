@@ -202,6 +202,9 @@ func (w *caseWalk) roleNode(owner *symbols.Symbol, caseNode *Node, sym *symbols.
 	node := &Node{ID: w.ids.take(), Kind: kind, Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	if w.r.inherits(owner, sym) {
+		node.InheritedBy = symbolOrigin(owner)
+	}
 	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
@@ -224,6 +227,9 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 	node := &Node{ID: w.ids.take(), Kind: "objective", Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Detail: detail, Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	if w.r.inherits(owner, sym) {
+		node.InheritedBy = symbolOrigin(owner)
+	}
 	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
@@ -237,10 +243,10 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 }
 
 // dressRole styles and annotates a role's node as the role of owner: by the Style and
-// Notes naming it as owner's when owner inherits it, as inheritedGeometryOf places it.
+// Notes naming it as owner's, as inheritedGeometryOf places it.
 func (w *caseWalk) dressRole(owner, sym *symbols.Symbol, node *Node) {
-	if w.r.inherits(owner, sym) {
-		w.r.memberDress(w.view, owner, localName(sym), node, w.out)
+	if w.r.hasMember(owner, sym) {
+		w.r.memberDress(w.view, owner, sym.Name, node, w.out)
 		return
 	}
 	w.r.dress(w.view, sym, node, w.out)

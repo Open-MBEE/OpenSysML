@@ -14,6 +14,7 @@ import (
 	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modelrt"
@@ -235,6 +236,7 @@ type RenderNode struct {
 	Owners          []RenderOwner   `json:"owners,omitempty"`
 	Declaration     *protocol.Range `json:"declaration,omitempty"`
 	Origin          *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs        *RenderMember   `json:"placedAs,omitzero"`
 	X               *float64        `json:"x,omitzero"`
 	Y               *float64        `json:"y,omitzero"`
 	Width           *float64        `json:"width,omitzero"`
@@ -245,6 +247,14 @@ type RenderNode struct {
 	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
+}
+
+// RenderMember names an inherited node as a member of the owner it is drawn for, which
+// declares it nowhere: Target is what a layout operation targets to place that owner's node
+// alone, in place of FQN, and Origin where the owner is declared, which the operation pins.
+type RenderMember struct {
+	Target string        `json:"target"`
+	Origin *RenderOrigin `json:"origin,omitzero"`
 }
 
 // RenderOwner is a namespace declaring a node: its qualified name, and whether
@@ -626,6 +636,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Notation = sym.Notation()
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
+				n.PlacedAs = s.placedAs(snapshot, node, sym)
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
 					declared = append(declared, declaredNode{node.ID, sym.Decl})
@@ -761,6 +772,21 @@ func wireStyle(style *view.Style) *RenderStyle {
 		return nil
 	}
 	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+}
+
+// placedAs names a node drawn for an owner inheriting sym as that owner's member, nil
+// for a node of its declaring owner's or an owner no operation may target by name.
+func (s *Server) placedAs(snapshot *model.Snapshot, node view.NodeData, sym *symbols.Symbol) *RenderMember {
+	declaring := s.targetable(snapshot, s.declaring(snapshot, node.InheritedBy))
+	owner := nodeSymbol(declaring, node.InheritedBy)
+	if owner == nil {
+		return nil
+	}
+	if _, ok := nodeOwners(owner); !ok {
+		return nil
+	}
+	return &RenderMember{Target: notationName(owner) + "::" + source.QualifiedNameOf([]string{sym.Name}),
+		Origin: s.originOf(declaring, node.InheritedBy)}
 }
 
 // declaring is the document an origin is located in, as the rendering read it:

@@ -388,6 +388,9 @@ type Node struct {
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing
 	// of the owner's. A redefining usage the owner declares is its own, not inherited.
 	Inherited bool
+	// InheritedBy is the owner an inherited node is drawn as a member of when it is not
+	// nested in that owner's node, as a case's role is: a Layout about its name there places it.
+	InheritedBy Origin
 	// Parallel marks a state whose substates run in parallel (`state s parallel { … }`):
 	// the notation writes «parallel» after the name in its name compartment.
 	Parallel bool

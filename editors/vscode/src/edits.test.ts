@@ -334,6 +334,22 @@ test("placementOperations names each placed node and steered edge by its declara
   );
 });
 
+test("placementOperations names an inherited role as the member of the case it is drawn for", () => {
+  const origin = { uri: "file:///trips.sysml", range: { start: { line: 1, character: 0 }, end: { line: 1, character: 9 } }, digest: "base" };
+  const tripOrigin = { ...origin, uri: "file:///trip.sysml", digest: "trip" };
+  const own: RenderNode = { id: "n2", kind: "actor", name: "driver", type: "", detail: "", fqn: "Trips::Base::driver", origin };
+  const inherited: RenderNode = { ...own, id: "n4", inherited: true, placedAs: { target: "Trips::Trip::'test driver'", origin: tripOrigin } };
+  const drags = [{ id: "n2", layout: { x: 1, y: 2 } }, { id: "n4", layout: { x: 3, y: 4 } }];
+  assert.deepEqual(placementOperations({ nodes: [own, inherited], view: "Trips::trips", version: 1 }, drags, []), [
+    { kind: "setLayout", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: "Trips::trips", layout: { x: 1, y: 2 } },
+    { kind: "setLayout", target: "Trips::Trip::'test driver'", declaredIn: tripOrigin.uri, digest: "trip", view: "Trips::trips", layout: { x: 3, y: 4 } },
+  ]);
+  // No view body can name it as the case's: the pseudo-view's drag places the declaration inline.
+  assert.deepEqual(placementOperations({ nodes: [inherited], pseudoView: "#case", version: 1 }, [drags[1]], []), [
+    { kind: "setLayout", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: undefined, rendering: "#case", layout: { x: 3, y: 4 } },
+  ]);
+});
+
 test("placementOperations names the action a dragged swimlane is drawn in", () => {
   const flow: RenderNode = { id: "n1", kind: "action", name: "run", type: "", detail: "", fqn: "Line::run", declaredHere: true };
   const lane: RenderNode = { id: "n2", kind: "swimlane", name: "line.robot", type: "", detail: "perform actions", parent: "n1", fqn: "Line::line::robot", declaredHere: true };

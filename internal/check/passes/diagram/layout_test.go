@@ -572,3 +572,27 @@ func TestViewDepthValueMustBeANonNegativeIntegerLiteral(t *testing.T) {
 	wantLayoutDiag(t, src, got[0], diag.SeverityError, "view-depth-value", 6, "view P::negative", "depth")
 	wantLayoutDiag(t, src, got[1], diag.SeverityError, "view-depth-value", 7, "view P::real", "depth")
 }
+
+// A Layout naming a role as an inheriting case's places the node of a case specializing
+// that one, so it is placed where only such a case is drawn, not where only others are.
+func TestDiagramLayoutInheritedRoleJudgedThroughTheCasesGenerals(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	use case def Leaf :> Trip;
+	view leaf : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-unplaced", 14,
+		"Layout positions", "P::Base::driver", "case rendering of view P::others does not draw as a node")
+}

@@ -59,6 +59,9 @@ type NodeData struct {
 	// typing, subclassification or subsetting rather than declares; the notation
 	// prefixes its name with `^`. Name stays the bare name.
 	Inherited bool `json:",omitempty"`
+	// InheritedBy is the owner an inherited node drawn outside its owner's node is a member
+	// of, as a case's role is: a Layout naming the node as that owner's places it alone.
+	InheritedBy Origin `json:",omitzero"`
 	// Arrow is "right" or "left" on an item box drawn on a connection line.
 	Arrow string `json:",omitempty"`
 	// Parallel marks a state whose substates run in parallel, «parallel» in its name compartment.
@@ -178,7 +181,7 @@ func appendNodeData(out []NodeData, node *Node, parent string, ports *portView) 
 	}
 	out = append(out, NodeData{
 		ID: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized, Type: node.Type, Detail: node.Detail,
-		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
+		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, InheritedBy: node.InheritedBy, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
 		Geometry: node.Geometry, Style: node.Style, Verdict: node.Verdict, Arrow: node.Arrow, Fitted: node.Fitted,
 	})
 	for _, compartment := range node.Compartments {

@@ -656,17 +656,21 @@ func (m Model) exposes(sem *semantics.Model, viewSym, sym *symbols.Symbol) bool 
 // layoutSite is the annotation of type typeFQN the operation rewrites: the one
 // stated in viewSym's body about sym, or, for an inline operation, the one
 // applying in every view; nil when none is stated in m's document. A Route
-// naming a general steers a specialization edge, which no operation edits.
+// naming a general steers a specialization edge, which no operation edits, and an
+// annotation naming sym as a member of an owner inheriting it is that owner's alone.
 func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN string) *semantics.LayoutSite {
 	sym, viewSym := target.sym, target.view
 	for _, site := range sem.LayoutSitesOf(sym) {
 		if site.TypeFQN != typeFQN || site.General != nil || symbols.DocNameOf(site.Scope) != m.Source.Name() {
 			continue
 		}
-		if target.owner != nil {
-			if via := sem.MemberLayoutOwner(site, sym); via == nil || via.Decl != target.owner.Decl {
+		if via := sem.MemberLayoutOwner(site, sym); target.owner != nil {
+			if via == nil || via.Decl != target.owner.Decl {
 				continue
 			}
+		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl {
+			// One naming sym as an inheriting owner's is that owner's node's, not this one's.
+			continue
 		}
 		if viewSym == nil && (site.View == nil || typeFQN == semantics.NoteFQN && site.View.Decl == sym.Decl) {
 			return site

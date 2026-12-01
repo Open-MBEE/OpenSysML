@@ -2,6 +2,7 @@ package semantics
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -357,7 +358,8 @@ func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*Layou
 }
 
 // memberSitesOf lists the annotations of type typeFQN naming the member owner
-// has under name as owner's, then those of the declaring owner an inheriting
+// has under name as owner's, then those naming it as a general's owner has it
+// through, the nearest first, then those of the declaring owner every inheriting
 // owner falls back to, each in declaration order.
 func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*LayoutSite {
 	member, ok := m.LookupMember(owner, name)
@@ -365,6 +367,8 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 		return nil
 	}
 	declares := sameElement(member.Owner(), owner)
+	generals := m.AllSupertypes(owner)
+	through := make([][]*LayoutSite, len(generals))
 	var owners, inherited []*LayoutSite
 	for _, site := range m.LayoutSitesOf(member) {
 		if site.TypeFQN != typeFQN {
@@ -375,9 +379,13 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 			owners = append(owners, site)
 		case via == nil || sameElement(via, member.Owner()):
 			inherited = append(inherited, site)
+		default:
+			if i := slices.IndexFunc(generals, func(general *symbols.Symbol) bool { return sameElement(via, general) }); i >= 0 {
+				through[i] = append(through[i], site)
+			}
 		}
 	}
-	return append(owners, inherited...)
+	return append(append(owners, slices.Concat(through...)...), inherited...)
 }
 
 // MemberLayoutOwner is the namespace a Layout site positions member as a member

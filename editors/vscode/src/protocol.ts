@@ -117,6 +117,8 @@ export interface RenderNode {
   declaration?: Range;
   /** Where the node was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On an inherited node drawn for the owner inheriting it, outside that owner's node (a case's role): the name a layout edit targets instead of `fqn`, so that the drag moves that owner's node alone, and where the owner is declared. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** Where a `DiagramLayout::Layout` puts the node, in pixels, y down; absent when the model does not place it. */
   x?: number;
   y?: number;

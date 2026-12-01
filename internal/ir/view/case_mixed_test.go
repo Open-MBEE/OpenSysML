@@ -1251,3 +1251,6 @@ func TestCaseInheritedRolesArePositionedPerCase(t *testing.T) {
 		t.Errorf("role placements = %v, want %v", placed, want)
 	}
 }
+
+// A Layout naming an inherited role as the inheriting case's places that case's
+// node only, quoted names included; the declaring case's own role stays unplaced.

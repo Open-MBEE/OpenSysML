@@ -12,6 +12,7 @@ import {
   type NodePlacement,
   type RenderEdge,
   type RenderNode,
+  type RenderOrigin,
   type RenderOwner,
   type RenderRow,
   SWIMLANE_KIND,
@@ -54,7 +55,9 @@ export function placementOperations(
   const operations: ModelEditOperation[] = [];
   for (const placement of nodes) {
     const node = rendering.nodes.find((candidate) => candidate.id === placement.id);
-    if (node?.fqn) {
+    if (node?.fqn && node.placedAs && view) {
+      operations.push({ kind: "setLayout", target: node.placedAs.target, ...declaredIn(node.placedAs), view, layout: placement.layout });
+    } else if (node?.fqn) {
       operations.push({ kind: "setLayout", target: node.fqn, ...declaredIn(node), view, ...laneHolder(rendering, node), layout: placement.layout });
     } else if (node?.declaration) {
       operations.push({ kind: "setLayout", declaration: node.declaration, ...declaredIn(node), ...laneHolder(rendering, node), layout: placement.layout });
@@ -86,7 +89,7 @@ function laneHolder(rendering: Rendering, node: RenderNode): { within?: string[]
 }
 
 /** declaredIn names the document declaring a node or edge, and the digest of its text as rendered, when the rendering located it: the server places the target in that text or answers stale. */
-function declaredIn(element: RenderNode | RenderEdge): { declaredIn?: string; digest?: string } {
+function declaredIn(element: { origin?: RenderOrigin }): { declaredIn?: string; digest?: string } {
   return element.origin ? { declaredIn: element.origin.uri, digest: element.origin.digest } : {};
 }
 
