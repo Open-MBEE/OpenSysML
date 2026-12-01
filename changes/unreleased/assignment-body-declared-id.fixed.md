@@ -26,6 +26,12 @@
   (`attribute z = f { in i; i };`) are unchanged. Converting from RDF or the API element form writes
   an assignment's value that way, so a graph stating the bare form still converts; read back, the
   argument's membership is no longer `private`, as in the pilot's own export of `f({ … })`.
+  A bare call as the result of a body in such a value (`assign y := f({ g { in i; } });`) is refused
+  too, the pilot reading it as a member named `g`; write `g({ … })`. A member declared in that body
+  keeps its own value's rule (`assign y := f({ attribute a = g { in i; i }; });`).
+  A member an expression's body declares (`f({ attribute a = 1; })`) is written back from RDF inside
+  that body only: without stored text it was repeated as a member of the declaration holding the
+  expression, or the conversion was refused.
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.

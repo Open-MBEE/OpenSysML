@@ -960,7 +960,8 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 		if err != nil {
 			return nil, err
 		}
-		el.implied = implied
+		// A member an expression body declares is written inside that expression, not as its owner's member.
+		el.implied = implied || mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
 	}
 	return roots, nil
 }

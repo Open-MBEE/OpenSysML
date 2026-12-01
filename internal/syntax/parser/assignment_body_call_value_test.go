@@ -171,10 +171,22 @@ func TestDeclarationInAssignmentValueKeepsBareBodyCall(t *testing.T) {
 			}
 		})
 	}
-	// The assignment's own value still ends at braces, in a body's result as elsewhere.
-	p := newParser("package K {\n action def D {\n  attribute x;\n  assign x := F({ in k; " + call + " });\n }\n}")
-	p.ParseFile()
-	if len(p.Diagnostics) == 0 {
-		t.Error("got no diagnostic for a bare body call in the result of an assignment value's body")
+	// The assignment's own value still ends at braces, in a body's result as elsewhere:
+	// the pilot reads `G { … }` there as a member named G, not a call.
+	for _, value := range []string{
+		"F({ in k; " + call + " })",
+		"F({ G { in a = 1; } })",
+		"F({ in k; G { in a = 1; } })",
+		"F({ G { in a = 1; }.i + 1 })",
+		"if x > 0 ? F({ G { in a = 1; } }) else 0",
+		"if x > 0 ? { G { in a = 1; } } else 0",
+	} {
+		for _, head := range []string{"assign", "action n assign"} {
+			p := newParser("package K {\n action def D {\n  attribute x;\n  " + head + " x := " + value + ";\n }\n}")
+			p.ParseFile()
+			if len(p.Diagnostics) == 0 {
+				t.Errorf("%s x := %s: got no diagnostic for a bare body call in a body's result", head, value)
+			}
+		}
 	}
 }

@@ -197,6 +197,8 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		stated func(t *testing.T, graph []byte) []byte
 	}{
 		{"parameter value", "F({ in k = G { in i : ScalarValues::Integer; i }; k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {
 			if !bareResult.Match(graph) {
 				t.Fatalf("the graph states no argument of the result's invocation:\n%s", graph)
@@ -205,12 +207,17 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 			return bareResult.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
 		}},
 	} {
-		for _, head := range []string{"assign", "action n assign"} {
+		heads := []string{"assign x :=", "action n assign x :="}
+		if strings.HasPrefix(tc.name, "attribute") {
+			// An attribute's own value holds the same body.
+			heads = append(heads, "attribute z =")
+		}
+		for _, head := range heads {
 			t.Run(head+" "+tc.name, func(t *testing.T) {
 				src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 					"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
 					"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
-					"        " + head + " x := " + tc.value + ";\n    }\n}\n"
+					"        " + head + " " + tc.value + ";\n    }\n}\n"
 				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 				if err != nil {
 					t.Fatalf("to turtle: %v", err)
