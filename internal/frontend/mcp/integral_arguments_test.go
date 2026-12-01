@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -81,9 +82,36 @@ func TestIntegerInputsRefuseNonIntegralNumbers(t *testing.T) {
 		{"definition", `{"path":"fleet.sysml","position":{"line":3.0000000000000000001,"column":16}}`},
 		{"workspace_symbols", `{"query":"Veh","limit":6.5}`},
 		{"workspace_symbols", `{"query":"Veh","limit":1e-1}`},
+		// Exponents at the edge of an int: refused, where the digit count once overflowed.
+		{"workspace_symbols", `{"query":"Veh","limit":1e9223372036854775807}`},
+		{"workspace_symbols", `{"query":"Veh","limit":1.5e-9223372036854775808}`},
+		{"hover", `{"path":"fleet.sysml","position":{"line":3e9223372036854775807,"column":16}}`},
 	} {
 		if got, failed := callRaw(t, cs, c.tool, c.args); !failed {
 			t.Errorf("%s %s is accepted:\n%s", c.tool, c.args, got)
+		}
+	}
+}
+
+// The rewrite is the server's, not a tool's: a runtime tool's int64 field takes 2.0 as well.
+func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
+	root := t.TempDir()
+	writeModel(t, root, "spin.sysml", "package Demo {\n    action def Spin {\n        action step;\n    }\n}\n")
+	cs := connect(t, Config{Root: root, Groups: []Group{GroupRuntime}})
+
+	const args = `{"paths":["spin.sysml"],"actionSymbolId":"Demo::Spin","draws":"min","runs":%s}`
+	want, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, "2"))
+	if failed || !strings.Contains(want, "2") {
+		t.Fatalf("run_runs with runs 2: %s", want)
+	}
+	for _, runs := range []string{"2.0", "2e0", "20e-1"} {
+		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, runs)); failed || got != want {
+			t.Errorf("run_runs with runs %s:\n%s\nwant what runs 2 answers:\n%s", runs, got, want)
+		}
+	}
+	for _, runs := range []string{"2.5", "2e9223372036854775807"} {
+		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, runs)); !failed {
+			t.Errorf("run_runs with runs %s is accepted:\n%s", runs, got)
 		}
 	}
 }

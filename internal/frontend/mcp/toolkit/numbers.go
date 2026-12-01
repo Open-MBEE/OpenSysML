@@ -66,26 +66,25 @@ func integerLiteral(lit string) (string, bool) {
 	if strings.HasPrefix(whole, "-") {
 		sign, whole = "-", whole[1:]
 	}
+	digits := strings.TrimLeft(whole+frac, "0")
+	if digits == "" {
+		return sign + "0", true
+	}
 	shift := 0
 	if hasExp {
 		var err error
-		// An exponent strconv refuses is far past any int64.
-		if shift, err = strconv.Atoi(exponent); err != nil {
+		// Past these bounds the value has no integer part or more digits than an int64.
+		if shift, err = strconv.Atoi(exponent); err != nil || shift < -len(whole) || shift > len(frac)+19 {
 			return "", false
 		}
 	}
-	digits := strings.TrimLeft(whole+frac, "0")
-	shift -= len(frac)
-	switch {
-	case digits == "":
-		digits = "0"
-	case shift >= 0:
+	if shift -= len(frac); shift >= 0 {
 		// An int64 has at most 19 digits.
 		if len(digits)+shift > 19 {
 			return "", false
 		}
 		digits += strings.Repeat("0", shift)
-	default:
+	} else {
 		cut := len(digits) + shift
 		if cut <= 0 || strings.Trim(digits[cut:], "0") != "" {
 			return "", false
