@@ -8,8 +8,8 @@
   included, now annotates the element it names: it was ignored, so a node declared there lost its
   declared id. An unnamed `if`, `while` or `for` node with such an id is still refused, since the
   notation gives it neither a name nor a body of its own.
-  Running an assignment whose body declares anything but annotations is refused, since those
-  members are not performed.
+  Running an assignment whose body declares steps performs them and then makes the write, so the
+  value reads what they left; it was refused.
   A member of an unnamed assignment's or send's body that holds a reference (`assign x := 1 { part q : P; }`,
   the transition-effect form included) is now written back from RDF: the body's members had no
   qualified name on the reading side, so the conversion was refused.
@@ -26,4 +26,6 @@
   is the assignment's own, decided by looking ahead instead of by parsing the body twice, and an action
   with a comment before its `send` is written back from RDF. A body with no result that the value goes on
   after (`assign y := F { in i : Integer; };`, or the same before `else`) is the invocation's, as before.
-  The editor outline lists the members of an unnamed assignment's or send's body.
+  The editor outline and the workspace symbol search list the members of an unnamed assignment's or
+  send's body, in a branch, a loop or an unnamed transition's effect too, and a named documentation
+  after a parameter in such a body (`assign y := x { in p; doc Detail /* … */ }`) is read.

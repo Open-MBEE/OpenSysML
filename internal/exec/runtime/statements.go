@@ -1251,7 +1251,7 @@ func (e *stmtEngine) block(block lower.Block) (stmtFlow, error) {
 func (e *stmtEngine) runBlock(block lower.Block) (stmtFlow, error) {
 	switch {
 	case block.Graph == nil:
-		return e.run(block.Statements)
+		return e.runWithOrder(block.Statements, block.Order)
 	case block.Stated && block.Own:
 		return e.host.runFlow(block)
 	case block.Stated:

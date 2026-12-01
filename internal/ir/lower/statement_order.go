@@ -25,6 +25,18 @@ func BodyStatementOrder(graph *ActionGraph, node ast.Node, stmts []Statement) *S
 	return bodyStatementOrder(graph, node, stmts, nil)
 }
 
+// sequencedOrder is the order of stmts where each one precedes the next, whatever they touch.
+func sequencedOrder(scope *symbols.Scope, stmts []Statement) *StatementOrder {
+	before := make([][]bool, len(stmts))
+	for i := range before {
+		before[i] = make([]bool, len(stmts))
+		for j := i + 1; j < len(stmts); j++ {
+			before[i][j] = true
+		}
+	}
+	return bodyStatementOrder(&ActionGraph{Scope: scope}, nil, stmts, before)
+}
+
 // CalcBodyStatementOrder is the order of a calculation body's statements,
 // including any `then` successions the lowered body states.
 func CalcBodyStatementOrder(scope *symbols.Scope, members []ast.Node, stmts []Statement) *StatementOrder {
