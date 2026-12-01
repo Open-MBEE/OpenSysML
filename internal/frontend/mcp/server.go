@@ -214,7 +214,7 @@ func (s *Server) build(ctx context.Context, ws *model.Workspace) (*tenant, error
 		Version:    s.cfg.Version,
 		WebsiteURL: "https://github.com/Open-MBEE/OpenSysML",
 	}, &sdk.ServerOptions{Logger: s.cfg.Logger, Instructions: s.cfg.Instructions})}
-	t.sdk.AddReceivingMiddleware(s.authorize)
+	t.sdk.AddReceivingMiddleware(s.authorize, integralArguments)
 	for _, g := range s.groups {
 		switch g {
 		case GroupLSP:

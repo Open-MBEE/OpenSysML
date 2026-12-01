@@ -12,13 +12,13 @@
       "path": "unit",
       "finalState": "standingBy",
       "stateVisits": ["standingBy"],
-      "slots": {"accepted": {"type": "Integer", "value": 0}}
+      "slots": {"tally": {"type": "Integer", "value": 0}}
     },
     {
       "path": "taker",
       "finalState": "working",
       "stateVisits": ["standingBy", "working"],
-      "slots": {"accepted": {"type": "Integer", "value": 1}}
+      "slots": {"tally": {"type": "Integer", "value": 1}}
     }
   ]
 }

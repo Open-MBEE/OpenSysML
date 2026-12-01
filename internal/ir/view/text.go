@@ -1,6 +1,7 @@
 package view
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -22,10 +23,38 @@ func (r *Rendering) Text() string { return r.TextWidth(WidthUnbounded) }
 // writes each column as wide as its widest cell.
 func (r *Rendering) TextWidth(width int) string { return r.textWith(Options{Width: width}) }
 
+// TextLines is a range of the text form's lines, counted from zero, End excluded.
+type TextLines struct {
+	Start, End int
+}
+
+// ErrNoRendering is returned for a nil rendering.
+var ErrNoRendering = errors.New("no rendering")
+
+// TextTree is the text form written to options, with the lines its node tree takes;
+// the range is empty when it writes none (a table, an empty rendering, a timeline).
+func (r *Rendering) TextTree(options Options) (string, TextLines, error) {
+	if r == nil {
+		return "", TextLines{}, ErrNoRendering
+	}
+	if err := options.check(); err != nil {
+		return "", TextLines{}, err
+	}
+	text, tree := r.textAndTree(options)
+	return text, tree, nil
+}
+
 // textWith is the text form written to options' width, listing under each part
 // of an interconnection or mixed rendering the ports options' Ports display
 // draws.
 func (r *Rendering) textWith(options Options) string {
+	text, _ := r.textAndTree(options)
+	return text
+}
+
+// textAndTree is textWith with the lines its node tree takes, which a
+// statement row's multi-line literal spans more than one of.
+func (r *Rendering) textAndTree(options Options) (string, TextLines) {
 	r = r.showing(options.Show)
 	if options.Compartments.automatic() {
 		r = foldCompartments(r, options.Compartments)
@@ -50,19 +79,19 @@ func (r *Rendering) textWith(options Options) string {
 		b.WriteString("\n")
 		writeRunTimelineText(&b, r)
 		writeNotices(&b, r.notices())
-		return b.String()
+		return b.String(), TextLines{}
 	}
 	writeHeaderText(&b, r.Header)
 	if r.Empty() {
 		b.WriteString("\n" + r.EmptyReason() + "\n")
 		writeNotices(&b, slices.Concat(r.notices(), pictureNotices))
-		return b.String()
+		return b.String(), TextLines{}
 	}
 	b.WriteString("\n")
 	if r.Kind.Tabular() {
 		writeTableText(&b, r.Columns, r.Rows, width)
 		writeNotices(&b, slices.Concat(r.notices(), pictureNotices))
-		return b.String()
+		return b.String(), TextLines{}
 	}
 	if c := r.Canvas; c != nil {
 		b.WriteString(canvasText(c) + "\n\n")
@@ -73,9 +102,11 @@ func (r *Rendering) textWith(options Options) string {
 		names = simpleNames(r.Roots, nil)
 	}
 	ports := r.portView(options.Ports)
+	tree := TextLines{Start: strings.Count(b.String(), "\n")}
 	for _, root := range r.Roots {
 		writeNodeText(&b, root, 0, labels, names, ports, r.Shown)
 	}
+	tree.End = strings.Count(b.String(), "\n")
 	edges := hiddenEdges(r)
 	if len(edges) > 0 {
 		fmt.Fprintf(&b, "\n%s:\n", edgeSectionName(r.Kind))
@@ -96,7 +127,7 @@ func (r *Rendering) textWith(options Options) string {
 		}
 	}
 	writeNotices(&b, slices.Concat(r.notices(), pictureNotices, r.visualNotices(noStyleInText, false)))
-	return b.String()
+	return b.String(), tree
 }
 
 // edgeText is an edge as one line: its ends, its label, and its route when it has one.

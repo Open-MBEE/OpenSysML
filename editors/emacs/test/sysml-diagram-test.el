@@ -91,8 +91,10 @@
     (sysml-diagram--settle (current-buffer) nil "parse error")
     (should (string-match-p "part cog" (buffer-string)))
     (should (string-match-p "stale: parse error" (format "%s" header-line-format)))
-    (should (memq 'sysml-diagram-stale-face
-                  (ensure-list (get-text-property (point-min) 'face))))
+    (goto-char (point-min))
+    (search-forward "part cog")
+    (should (equal (get-text-property (match-beginning 0) 'face)
+                   '(sysml-diagram-stale-face sysml-diagram-kind-face)))
     (sysml-diagram--settle (current-buffer) (sysml-diagram-test--json sysml-diagram-test--tree) nil)
     (should-not (string-match-p "stale" (format "%s" header-line-format)))))
 
@@ -322,6 +324,42 @@ Emacs may lack."
     (sysml-diagram--draw)
     (should (equal (buffer-substring-no-properties (point-min) (point-max)) "part def A\n  part b\n"))))
 
+(defconst sysml-diagram-test--text-form
+  (concat "action rendering (no view declared; rendering the loaded documents directly)\n\n"
+          "calc def Banner\n  result\n    \"Week one:\n\nWeek two:\n  done\"\n  out ^result\n\n"
+          "not represented:\n  - part def P::After is no action; an action rendering does not show it\n")
+  "The text form of an action view whose result literal mimics a section.")
+
+(defun sysml-diagram-test--draw-text-form (tree)
+  "Draw `sysml-diagram-test--text-form' in a view buffer, its node tree TREE."
+  (sysml-diagram-mode)
+  (setq sysml-diagram--view "#action"
+        sysml-diagram--form "text"
+        sysml-diagram--result (list :view "" :kind "action" :stated "" :form "text"
+                                    :artifact sysml-diagram-test--text-form :textTree tree
+                                    :nodes [] :edges [] :notices [] :version 1))
+  (sysml-diagram--draw))
+
+(defun sysml-diagram-test--face-at (needle)
+  "Return the face at the first NEEDLE in the current buffer."
+  (goto-char (point-min))
+  (search-forward needle)
+  (get-text-property (match-beginning 0) 'face))
+
+(ert-deftest sysml-diagram-highlights-the-text-form-tree-as-sysml ()
+  (with-temp-buffer
+    (sysml-diagram-test--draw-text-form '(:start 2 :end 9))
+    (should (eq (sysml-diagram-test--face-at "calc def") 'sysml-declaration-keyword-face))
+    (should (eq (sysml-diagram-test--face-at "Banner") 'sysml-declaration-name-face))
+    (should (sysml-diagram-test--face-at "out ^result"))
+    (dolist (prose '("action rendering" "no view declared" "not represented" "is no action"))
+      (should-not (sysml-diagram-test--face-at prose)))))
+
+(ert-deftest sysml-diagram-leaves-a-text-form-without-a-tree-plain ()
+  (with-temp-buffer
+    (sysml-diagram-test--draw-text-form nil)
+    (should-not (sysml-diagram-test--face-at "calc def"))))
+
 (ert-deftest sysml-diagram-defaults-to-the-one-declared-view ()
   (should (equal (sysml-diagram--default-view '(("V::a" "a" t nil) ("#tree" "t" t nil))) "V::a"))
   (should (equal (sysml-diagram--default-view '(("V::a" "a" t nil) ("V::b" "b" t nil) ("#tree" "t" t nil)))
@@ -433,6 +471,25 @@ Emacs may lack."
             (should (string-match-p "^  succession d → go \\[\\[true\\]\\]$" text))
             (should (string-match-p "^  succession d → stay \\[else\\]$" text))
             (should (string-match-p "^  succession stay → done$" text)))
+        (kill-buffer buffer)))))
+
+(ert-deftest sysml-diagram-live-highlights-the-text-form-tree ()
+  (sysml-test--with-session
+      (sysml-test--fixture
+       (concat "package P {\n"
+               "    calc def Banner {\n"
+               "        \"Week one:\n\nWeek two:\n  done\"\n"
+               "    }\n"
+               "    part def After;\n"
+               "}\n"))
+    (let ((buffer (sysml-diagram-test--shown (current-buffer))))
+      (unwind-protect
+          (with-current-buffer buffer
+            (setq sysml-diagram--form "text")
+            (sysml-diagram-test--render buffer "#action")
+            (should (eq (sysml-diagram-test--face-at "calc def") 'sysml-declaration-keyword-face))
+            (should (sysml-diagram-test--face-at "out ^result"))
+            (should-not (sysml-diagram-test--face-at "is no action")))
         (kill-buffer buffer)))))
 
 (ert-deftest sysml-diagram-live-renders-a-declared-sequence-view ()
