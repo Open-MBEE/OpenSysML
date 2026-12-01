@@ -73,6 +73,12 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 		site = in.layoutSite(sem, target, op.Annotation)
 	}
+	if site == nil {
+		// What the view states about the member as declared is edited as the declared member's.
+		if site = in.statedForAll(i, op, sem, target); site != nil {
+			target.owner, target.owners = nil, nil
+		}
+	}
 	var splices []splice
 	shared := in.sharedAboutRefs(r, sem, site, target)
 	switch {
@@ -82,9 +88,6 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
 		}
 	case bindings == nil:
-		if site == nil {
-			site = in.statedForAll(i, op, sem, target)
-		}
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
 				Message: fmt.Sprintf("%s carries no %s%s to clear", m.label(op),
@@ -116,8 +119,7 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		}
 		if target.owner != nil {
 			// One stated through the declaring owner places every inheritor's: the view is given this owner's own.
-			via := sem.MemberLayoutOwner(site, target.sym)
-			if declaring := target.sym.Owner(); via == nil || !target.through(sem, site) && (declaring == nil || via.Decl != declaring.Decl) {
+			if sem.MemberLayoutOwner(site, target.sym) == nil || !target.through(sem, site) && !sem.AboutDeclared(site, target.sym) {
 				continue
 			}
 		}
@@ -174,11 +176,21 @@ func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, type
 		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil || !target.through(sem, site) {
 			continue
 		}
-		if n, _ := sem.NamedThrough(site, target.owners); n > most {
+		if n := target.nearness(sem, site); n > most {
 			found, most = site, n
 		}
 	}
 	return found
+}
+
+// nearness ranks the sites naming target through its owners: one through its owner before one through
+// a definition typing that owner, then the one naming the most owners, as the renderer picks.
+func (target layoutTarget) nearness(sem *semantics.Model, site *semantics.LayoutSite) int {
+	n, _ := sem.NamedThrough(site, target.owners)
+	if via := sem.MemberLayoutOwner(site, target.sym); via != nil && via.Decl == target.owner.Decl {
+		n += len(target.owners) + 1
+	}
+	return n
 }
 
 // inheriting is the innermost owner target is drawn under that inherits what is drawn in it.
@@ -995,7 +1007,7 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		}
 		if target.owner != nil {
 			// Of those naming the member through its owners, the one naming the most of them is its own.
-			n, _ := sem.NamedThrough(site, target.owners)
+			n := target.nearness(sem, site)
 			if !target.through(sem, site) || n <= most {
 				continue
 			}
