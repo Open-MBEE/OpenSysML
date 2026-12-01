@@ -7,25 +7,25 @@ feature for a smaller module.
 
 ## Measurements
 
-The numbers below are `js/wasm` modules built with `-trimpath -s -w`, the module's own
-packages without inlining, and the library snapshot the wasm gate generates for its run.
-The "before" figures are the same build at the commit the work started from.
+The numbers below are `js/wasm` modules built with `-trimpath -s -w` and the library snapshot
+the wasm gate generates for its run. The lean module compiles every package without inlining;
+the full-module figures compile the module's own packages without it. The "before" figures are
+the same build at the commit the work started from.
 
 | Build | Raw bytes | gzip `-9` bytes |
 |---|---:|---:|
 | `sysml-lsp` before | 65,181,717 | 13,982,534 |
-| `sysml-lsp` after | 55,693,393 | 11,936,867 |
+| `sysml-lsp` full, after the feature-preserving work | 55,693,393 | 11,936,867 |
+| `sysml-lsp` lean core (what the tree builds) | 36,024,195 | 7,639,240 (5,598,699 Brotli) |
 | `sysml-wasm` before | 51,974,011 | 11,981,194 |
 | `sysml-wasm` after | 47,525,567 | 11,937,897 |
-| lean `sysml-lsp` prototype | 36,359,798 | 8,072,477 |
 
-The after module is 14.6% smaller raw and gzipped. The data segment falls from 24.8 MB to
-21.3 MB. The native `sysml` and `sysml-lsp` binaries keep their size and startup time: the
-snapshot is compressed only on WebAssembly, because compressing it for every build added
-about 20 ms to each native start, close to the parse time the snapshot exists to avoid.
-
-The lean prototype is a scratch build that omits the custom `opensysml/*` extensions
-described below; it is not what the tree builds today.
+The full module is 14.6% smaller raw and gzipped before the lean split. The lean module the
+tree now builds is 44.7% smaller raw and 45.4% smaller gzipped than the starting module, and
+its Brotli form is 5.6 MB. The data segment falls from 24.8 MB to 21.3 MB. The native `sysml`
+and `sysml-lsp` binaries keep their size and startup time: the snapshot is compressed only on
+WebAssembly, because compressing it for every build added about 20 ms to each native start,
+close to the parse time the snapshot exists to avoid.
 
 ## What moved
 
@@ -35,9 +35,17 @@ described below; it is not what the tree builds today.
   the two encoders to the same bytes over diagnostics, hover, completion, inlay hints, code
   actions, symbols, workspace edits, semantic tokens, initialize results and unions. Native
   builds keep the generated encoders.
-- **Inlining.** The language server compiles the module's own packages without inlining, as
-  the browser REPL does: inlined copies are about 15% of the gzipped size for about 13% of
-  the analysis speed.
+- **The lean core.** The WebAssembly language server is built with `sysml_lsp_core`, which
+  leaves out `opensysml/render`, `opensysml/renderDocument`, `opensysml/debug/*`,
+  `opensysml/applyModelEdit` and `opensysml/importDiagram`. It keeps every standard LSP
+  method, `opensysml/relatedElements`, and the element-id registration in the full build;
+  the native binary keeps every extension.
+- **Inlining.** The lean language server compiles every package without inlining and the
+  browser REPL compiles the module's own packages without it: inlined copies are about 15% of
+  the gzipped size for about 13% of the analysis speed.
+- **Brotli.** `make build-wasm` writes `sysml-lsp.wasm.br` beside the module, and the release
+  and docs targets write Brotli forms of the modules they ship. A server serving
+  `Content-Encoding: br` sends 5.6 MB instead of 7.6 MB gzip.
 - **Dependencies a language server cannot use.** The WebAssembly build no longer links the
   PDF backend (only its Graphviz drawer was used, and a WebAssembly host cannot start it),
   the repository-sync package (only a UUID mint was used; `identity.RandomUUID` now serves
@@ -70,27 +78,23 @@ described below; it is not what the tree builds today.
 
 | Option | Saving | Cost |
 |---|---:|---|
-| Trim the protocol decoders | about 0.8–1 MB gzip | Vendor or fork `go.lsp.dev/protocol`, or upstream a generated-subset mode; the package's union registry currently pins every decoder |
-| `-gcflags=all=-l` | about 0.5 MB gzip | Disables inlining in the runtime, encoders and standard library, not just the module |
-| Disable the record cache on WebAssembly | about 0.1 MB gzip and its memory | A wasm process starts from a cold library each time; the cache's `gob` and ELF code leaves the module |
-| Omit element IDs in rendered documents | about 0.1 MB gzip | Rendered documents lose their element anchors; the RDF conversion leaves the module |
-| Serve Brotli instead of gzip | about 30% less transfer than gzip | A deployment change, not a smaller file on disk |
-| Proxy render, document and debug to `sysml-wasm` | the lean sizes below, with the features still available | A client loads the language server plus the combined module when it needs diagrams or debugging |
+| Trim the protocol decoders | about 0.8–1 MB gzip | Vendor or fork `go.lsp.dev/protocol`, or upstream a generated-subset mode; the package's union registry currently pins every decoder. Not applied: it needs a maintained subset, not a build flag. |
+| Disable the record cache on WebAssembly | measured about 1 KB gzip | The cache's `gob` and ELF code stays reachable through the loader's nil-checked calls, so the code saving does not materialize; disabling it would also remove the WASI cache. Not applied. |
+| Omit element IDs in rendered documents | about 0.1 MB gzip | Excluded: the full build keeps them. The lean core removes the document/query renderer that uses them, so its element-id registration is full-only. |
+| Proxy render, document and debug to `sysml-wasm` | the lean module with the features still available | The lean core is this split in practice: a client loads `sysml-wasm` when it needs the extensions. |
 
 ### Reduce the language-server features
 
-The measured lean prototype omits the custom `opensysml/render`, `opensysml/renderDocument`,
-`opensysml/debug/*`, `opensysml/relatedElements`, `opensysml/applyModelEdit` and
-`opensysml/importDiagram` methods and the element-id registration. It keeps diagnostics,
+The lean core is what the tree builds: it omits `opensysml/render`,
+`opensysml/renderDocument`, `opensysml/debug/*`, `opensysml/applyModelEdit` and
+`opensysml/importDiagram`, keeps `opensysml/relatedElements`, and keeps diagnostics,
 completion, hover, navigation, symbols, formatting, code actions, inlay hints, semantic tokens
-and notebook sync. It measures **36.4 MB raw, 8.1 MB gzip** — 34.7% smaller raw and 32.4%
-smaller gzipped than the full module.
+and notebook sync. Build the full module with `make build-wasm-js LSP_WASM_TAGS=`.
 
 Further feature-reducing options:
 
 | Option | Saving | What is lost |
 |---|---:|---|
-| Lean core build (measured) | 19.3 MB raw, 3.9 MB gzip | The custom diagram, document, debug, related-element and model-edit methods |
 | Syntax and name resolution only | estimated 25–30 MB raw, 5–6 MB gzip | Semantic diagnostics, hover typing, completion detail, execution and document rendering |
 | No embedded standard library | estimated 1.5–2.5 MB gzip and its memory | References into the standard library resolve only when the host supplies a library path; diagnostics and navigation degrade |
 | Drop code actions and workspace edits | about 0.7 MB of code | Quick fixes and refactorings |
@@ -126,12 +130,10 @@ does not keep a whole notification alive.
 
 ## Recommendation
 
-Keep the full module for clients that use the custom methods. If a browser client only edits
-and navigates, build the lean core as a second, opt-in target (`sysml_lsp_core` in the
-prototype): it is a third smaller in both raw and gzipped bytes and keeps every standard LSP
-feature. A client that sometimes needs diagrams can load `sysml-wasm` for them and the lean
-language server for editing, instead of paying for the execution and rendering stack in the
-language server on every page.
+The tree now builds the lean core for WebAssembly and keeps the full feature set native; the
+full WebAssembly module remains one empty tag override away. A client that sometimes needs
+diagrams loads `sysml-wasm` for them and the lean language server for editing, instead of
+paying for the execution and rendering stack in the language server on every page.
 
 The protocol-decoder trim is the largest remaining feature-preserving win, but it needs a
 maintained subset of `go.lsp.dev/protocol` or an upstream change; it should not be attempted
