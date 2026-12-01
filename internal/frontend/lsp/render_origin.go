@@ -1,0 +1,59 @@
+package lsp
+
+import (
+	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+)
+
+// RenderOrigin is where an element was declared: Range is the whole declaration,
+// SelectionRange the declared identifier alone, which is where a client goes.
+// Digest fingerprints the text the ranges are of; an operation naming a range
+// of another document hands it back, so a range of text since changed is
+// refused rather than misread.
+type RenderOrigin struct {
+	URI            uri.URI         `json:"uri"`
+	Range          protocol.Range  `json:"range"`
+	SelectionRange *protocol.Range `json:"selectionRange,omitempty"`
+	Digest         string          `json:"digest"`
+}
+
+// declaring is the document an origin names, a bundled library document included.
+func (s *Server) declaring(snapshot *model.Snapshot, o view.Origin) *model.Document {
+	if !o.Located() {
+		return nil
+	}
+	if doc := snapshot.Document(o.Doc); doc != nil {
+		return doc
+	}
+	return s.ws.LibraryDocument(o.Doc)
+}
+
+// originIn is a core origin as a client navigates to it, placed in the text of
+// the document declaring it as the rendering read it.
+func (s *Server) originIn(snapshot *model.Snapshot, o view.Origin) *RenderOrigin {
+	return s.originOf(s.declaring(snapshot, o), o)
+}
+
+// originOf places o in doc, the document declaring it; a standard library
+// declaration is located in its sysml-stdlib document. Nil for no document.
+func (s *Server) originOf(doc *model.Document, o view.Origin) *RenderOrigin {
+	if doc == nil {
+		return nil
+	}
+	pos := positionsOf(doc)
+	out := &RenderOrigin{URI: s.documentURI(o.Doc), Range: pos.rangeOf(o.Span), Digest: doc.Digest()}
+	if o.Name.Len > 0 {
+		name := pos.rangeOf(o.Name)
+		out.SelectionRange = &name
+	}
+	return out
+}
+
+// RenderOwner is one namespace declaring an element, as an edit names it.
+type RenderOwner struct {
+	FQN     string `json:"fqn"`
+	Feature bool   `json:"feature"`
+}
