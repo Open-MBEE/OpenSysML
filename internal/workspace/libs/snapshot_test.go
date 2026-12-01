@@ -2,6 +2,7 @@ package libs
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -59,9 +60,43 @@ func TestEmbeddedSnapshotIsCurrent(t *testing.T) {
 	if stdlibSnapshot == nil {
 		t.Skip("no snapshot embedded; `make stdlib-snapshot` generates one")
 	}
-	if want := testSnapshot(t); !bytes.Equal(want, stdlibSnapshot) {
+	embedded, err := plainSnapshot(stdlibSnapshot)
+	if err != nil {
+		t.Fatalf("decompress the embedded snapshot: %v", err)
+	}
+	if want := testSnapshot(t); !bytes.Equal(want, embedded) {
 		t.Fatalf("stdlib.snapshot is stale (%d bytes embedded, %d regenerated); run `go generate ./internal/workspace/libs`",
-			len(stdlibSnapshot), len(want))
+			len(embedded), len(want))
+	}
+}
+
+// TestSnapshotIndexAcceptsGzip pins both forms the decode path receives: the
+// plain stream BuildSnapshot writes, and the gzip stream a binary embeds.
+func TestSnapshotIndexAcceptsGzip(t *testing.T) {
+	plain := testSnapshot(t)
+	var compressed bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zw.Write(plain); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"plain": plain, "gzip": compressed.Bytes()} {
+		idx, err := snapshotIndexFrom(data, BundledSource())
+		if err != nil {
+			t.Errorf("%s snapshot: %v", name, err)
+			continue
+		}
+		if len(idx.LookupQualified("Base::Anything")) == 0 {
+			t.Errorf("%s snapshot: the library is empty", name)
+		}
+	}
+	if _, err := snapshotIndexFrom([]byte{0x1f, 0x8b, 0x00}, BundledSource()); err == nil {
+		t.Error("a broken gzip stream decoded")
 	}
 }
 

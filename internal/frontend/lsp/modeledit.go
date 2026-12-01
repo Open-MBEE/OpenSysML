@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -687,30 +689,6 @@ func palette(kind view.Kind, lang source.Kind) *EditPalette {
 		p.Owners[kind] = []string{}
 	}
 	return p
-}
-
-// nodeOwners lists the namespaces declaring sym, nearest first, as an edit names
-// them; false when sym or a namespace declaring it is unnamed, so no qualified
-// name reaches it.
-func nodeOwners(sym *symbols.Symbol) ([]RenderOwner, bool) {
-	if !sym.Named() {
-		return nil, false
-	}
-	owners := []RenderOwner{}
-	for scope := sym.OwnerScope; scope != nil && scope.Owner() != nil; scope = scope.Owner().OwnerScope {
-		owner := scope.Owner()
-		if !owner.Named() {
-			return nil, false
-		}
-		owners = append(owners, RenderOwner{FQN: notationName(owner), Feature: owner.IsFeature()})
-	}
-	return owners, true
-}
-
-// notationName spells sym's qualified name as the notation does, each name
-// quoted on its own, which is how opensysml/applyModelEdit reads a target.
-func notationName(sym *symbols.Symbol) string {
-	return source.QualifiedNameOf(symbols.NameChain(sym))
 }
 
 // nodeSymbol is the declaration a rendering node or edge was built from, named

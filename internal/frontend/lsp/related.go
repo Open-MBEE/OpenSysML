@@ -1,12 +1,15 @@
 package lsp
 
 import (
+	"context"
 	"fmt"
 
+	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -60,6 +63,21 @@ func relatedKindNames() []string {
 		out = append(out, string(kind))
 	}
 	return out
+}
+
+// relatedHandler dispatches opensysml/relatedElements, which the protocol
+// library does not know, and passes everything else on.
+func (s *Server) relatedHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		if req.Method() != MethodRelatedElements {
+			return inner(ctx, req)
+		}
+		params, err := decodeParams[RelatedElementsParams](req)
+		if err != nil {
+			return nil, err
+		}
+		return s.RelatedElements(params)
+	}
 }
 
 // RelatedElements answers opensysml/relatedElements. The elements are read
@@ -120,4 +138,27 @@ func (s *Server) relatedElement(docs map[string]*model.Document, requested strin
 		out.Origin = s.originOf(doc, sym.Origin())
 	}
 	return out
+}
+
+// nodeOwners lists the namespaces declaring sym, nearest first, as an edit names them;
+// false when sym or a namespace declaring it is unnamed, so no qualified name reaches it.
+func nodeOwners(sym *symbols.Symbol) ([]RenderOwner, bool) {
+	if !sym.Named() {
+		return nil, false
+	}
+	owners := []RenderOwner{}
+	for scope := sym.OwnerScope; scope != nil && scope.Owner() != nil; scope = scope.Owner().OwnerScope {
+		owner := scope.Owner()
+		if !owner.Named() {
+			return nil, false
+		}
+		owners = append(owners, RenderOwner{FQN: notationName(owner), Feature: owner.IsFeature()})
+	}
+	return owners, true
+}
+
+// notationName spells sym's qualified name as the notation does, each name
+// quoted on its own, which is how opensysml/applyModelEdit reads a target.
+func notationName(sym *symbols.Symbol) string {
+	return source.QualifiedNameOf(symbols.NameChain(sym))
 }
