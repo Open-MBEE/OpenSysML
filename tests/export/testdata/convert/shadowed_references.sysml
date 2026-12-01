@@ -32,7 +32,7 @@ package Shadowing {
         subject :>> vehicle :> bus;
     }
     analysis deeper :> study {
-        attribute load = vehicle.cargo;
+        ref load = vehicle.cargo;
     }
     part def Frame {
         part def Frame;

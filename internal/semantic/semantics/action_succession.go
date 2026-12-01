@@ -285,7 +285,7 @@ func ActionDeclaration(decl ast.Node) bool {
 			return true
 		}
 	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode,
-		*ast.StateNode, *ast.TransitionMember, *ast.SendStatement,
+		*ast.StateNode, *ast.TransitionMember, *ast.SendStatement, *ast.AssignmentActionNode,
 		*ast.WhileLoopActionNode, *ast.IfBranchNode:
 		return true
 	case *ast.InitialNode:

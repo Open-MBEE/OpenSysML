@@ -34,7 +34,7 @@ package Shadowing {
         subject redefines vehicle subsets bus;
     }
     analysis deeper subsets study {
-        attribute load = vehicle.cargo;
+        ref load = vehicle.cargo;
     }
     part def Frame {
         part def Frame;
