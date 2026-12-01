@@ -8,8 +8,8 @@ package test {
         attribute byBinding : Integer := 0;
         attribute afterStep : Integer := 0;
         attribute w : Integer := 0;
-        assign w := 1 { assign loc := 5; in p : Integer default loc; assign byDefault := p; }
-        then assign w := 2 { assign loc := 6; in p : Integer = loc; assign byBinding := p; }
+        assign w := 1 { assign loc := 5; in p : Integer default loc; then assign byDefault := p; }
+        then assign w := 2 { assign loc := 6; in p : Integer = loc; then assign byBinding := p; }
         then assign loc := 7;
         then assign w := 3 { in p : Integer default loc; assign afterStep := p; }
     }
