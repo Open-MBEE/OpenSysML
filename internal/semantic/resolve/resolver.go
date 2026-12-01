@@ -219,11 +219,22 @@ type Resolver struct {
 	// cross-reference. Without it, resolving each of n sibling imports searched
 	// the others' unresolved targets in every order (issue #636).
 	importTargets map[*ast.Import]resolution
+	// importLeads are what the first segments of imports' targets name, kept as
+	// importTargets are; leadOf is the import whose target is being resolved.
+	importLeads map[*ast.Import]*symbols.Symbol
+	leadOf      *ast.Import
+	// leadPassed holds once the leading segment of leadOf's target was looked
+	// up past another import that is resolving and may yet bind it.
+	leadPassed bool
+	// passedTargets holds the targets so read, until no import is resolving.
+	passedTargets map[*ast.Import]*symbols.Symbol
 	// collisions memoizes, per namespace, what its imports bring and the
 	// memberships hidden among them: see (*Resolver).importedCollisions.
 	// colliding marks the namespaces whose collisions are being computed.
 	collisions map[*symbols.Scope]*importCollisions
 	colliding  map[*symbols.Scope]bool
+	// cycle is the cycle of imports being settled, nil outside one: see (*Resolver).settleCycle.
+	cycle *importCycle
 	// shared is the collisions memo the batch this resolver analyzes for
 	// shares, nil outside one; captures are the read captures open for the
 	// computations it may settle into shared (see SharedCollisions).
@@ -237,8 +248,9 @@ type Resolver struct {
 	bringing map[*symbols.Scope]bool
 	// provisional holds, while collisions are being computed, those of the
 	// namespaces met on the way that could not be settled: each is computed
-	// once per outermost computation and dropped when it ends.
-	provisional map[*symbols.Scope]*importCollisions
+	// once per outermost computation and dropped when it ends, or computed
+	// again once an import it passed over as pending has resolved.
+	provisional map[*symbols.Scope]provisionalCollisions
 	// belowCut holds the namespaces whose hidesBelow walk a collision
 	// computation in progress cut; dropped, like provisional, when it ends.
 	belowCut map[*symbols.Scope]bool
@@ -272,6 +284,9 @@ type Resolver struct {
 	constraintRefs []constraintRef
 	// aliasTargets memoizes the canonical target of each alias. A separate
 	// resolving set makes cycles fail without recursing indefinitely.
+	// aliasLed is set when the import target last read missed for an alias whose
+	// own target is not yet known (importTargetOf).
+	aliasLed       bool
 	aliasTargets   map[*symbols.Symbol]resolution
 	resolvingAlias map[*symbols.Symbol]bool
 	// aliasMisses are the aliases that missed for now, cutMisses those waiting
@@ -369,6 +384,8 @@ func New(idx *symbols.Index) *Resolver {
 		implicitParams:        map[*symbols.Scope][]*symbols.Symbol{},
 		derivedNamed:          map[*symbols.Scope][]*symbols.Symbol{},
 		importTargets:         map[*ast.Import]resolution{},
+		importLeads:           map[*ast.Import]*symbols.Symbol{},
+		passedTargets:         map[*ast.Import]*symbols.Symbol{},
 		collisions:            map[*symbols.Scope]*importCollisions{},
 		colliding:             map[*symbols.Scope]bool{},
 		below:                 map[*symbols.Scope]bool{},
@@ -418,14 +435,18 @@ func (r *Resolver) resolvedPart(qn *ast.QualifiedName, i int, sym *symbols.Symbo
 		r.parts[qn] = syms
 	}
 	syms[i] = element
-	if element != sym {
-		aliases, ok := r.aliasNames[qn]
-		if !ok {
-			aliases = make([]*symbols.Symbol, len(qn.Parts))
-			journalNew(r, r.aliasNames, qn, qn)
-			r.aliasNames[qn] = aliases
+	aliases, ok := r.aliasNames[qn]
+	if element != sym && !ok {
+		aliases, ok = make([]*symbols.Symbol, len(qn.Parts)), true
+		journalNew(r, r.aliasNames, qn, qn)
+		r.aliasNames[qn] = aliases
+	}
+	if ok {
+		// A walk reaching no alias drops the one an earlier walk went through.
+		aliases[i] = nil
+		if element != sym {
+			aliases[i] = sym
 		}
-		aliases[i] = sym
 	}
 	return element
 }
@@ -563,17 +584,25 @@ func (r *Resolver) lookupMember(sym *symbols.Symbol, name string, hide *refFilte
 // lookupMemberThrough is lookupMember reading only the imports of sym that
 // visible admits, every one when it is nil.
 func (r *Resolver) lookupMemberThrough(sym *symbols.Symbol, name string, hide *refFilter, visible func(*ast.Import) bool) (*symbols.Symbol, bool) {
+	found, ok, _ := r.memberThrough(sym, name, hide, visible)
+	return found, ok
+}
+
+// memberThrough is lookupMemberThrough, reporting as well whether it read every
+// import of sym for name and none held it.
+func (r *Resolver) memberThrough(sym *symbols.Symbol, name string, hide *refFilter, visible func(*ast.Import) bool) (*symbols.Symbol, bool, bool) {
 	if sym == nil {
-		return nil, false
+		return nil, false, false
 	}
 	if r.model == nil {
-		return r.featureOf(sym, name, newFeatureWalk(hide))
+		found, ok := r.featureOf(sym, name, newFeatureWalk(hide))
+		return found, ok, false
 	}
 	if found, ok := r.model.LookupMember(sym, name); ok {
-		return found, true
+		return found, true, false
 	}
 	if sym.Scope == nil {
-		return nil, false
+		return nil, false, false
 	}
 	for _, imp := range r.scopeImports(sym.Scope) {
 		if r.resolvingImports[imp] || (visible != nil && !visible(imp)) {
@@ -583,10 +612,10 @@ func (r *Resolver) lookupMemberThrough(sym *symbols.Symbol, name string, hide *r
 			continue
 		}
 		if found, ok := r.matchImport(sym.Scope, imp, name); ok {
-			return found, true
+			return found, true, false
 		}
 	}
-	return nil, false
+	return nil, false, visible == nil
 }
 
 // inheritedMember resolves name as a member sym inherits, or the feature of sym
@@ -791,7 +820,7 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 			settled = settled && !r.aliasUnread(res.sym)
 		}
 	}
-	if !settled {
+	if !settled || (r.leadPassed && r.leadOf.Imported == qn) {
 		return r.found(res)
 	}
 	// A failure met during a semantic query is not memoized: the reference it

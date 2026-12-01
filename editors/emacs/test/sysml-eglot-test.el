@@ -22,10 +22,6 @@
 
 ;;;; Server resolution
 
-(defvar tramp-methods)
-(defvar tramp-default-host-alist)
-(declare-function tramp-cleanup-all-connections "tramp-cmds")
-
 (defmacro sysml-eglot-test--with-project-build (root exe &rest body)
   "Run BODY with ROOT bound to a fresh project and EXE to its `bin/sysml-lsp'.
 The user has allowed the project's build to be run."
@@ -101,38 +97,177 @@ The user has allowed the project's build to be run."
       (delete-directory empty t))))
 
 (ert-deftest sysml-eglot-names-a-remote-build-as-its-host-does ()
-  (skip-unless (not (eq system-type 'windows-nt)))
-  (require 'tramp)
-  ;; A TRAMP method that reaches this machine through a local shell.
-  (add-to-list 'tramp-methods
-               '("sysmlmock"
-                 (tramp-login-program "sh")
-                 (tramp-login-args (("-i")))
-                 (tramp-remote-shell "/bin/sh")
-                 (tramp-remote-shell-args ("-c"))
-                 (tramp-connection-timeout 10)))
-  (let* ((tramp-default-host-alist `(("\\`sysmlmock\\'" nil ,(system-name))))
-         (root (file-name-as-directory
-                (make-temp-file (concat "/sysmlmock::" temporary-file-directory "proj") t)))
-         (exe (expand-file-name "bin/sysml-lsp" root))
-         (sysml-lsp-server-path nil)
-         (sysml-lsp-server-args nil))
-    (unwind-protect
-        (progn
-          (should (file-remote-p exe))
-          (make-directory (file-name-directory exe))
-          (write-region "" nil exe)
-          (set-file-modes exe #o755)
-          ;; The answer on record for the same directory of this machine is not its.
-          (let ((sysml-project-builds (list (cons (file-local-name root) t))))
-            (should-error (sysml-eglot--server-command nil (cons 'transient root))
-                          :type 'user-error))
-          (let ((sysml-project-builds (list (cons root t))))
-            (should (equal (sysml-eglot--server-command nil (cons 'transient root))
-                           (list 'sysml-eglot-project-server (file-local-name exe)
-                                 :project-root root)))))
-      (delete-directory root t)
-      (tramp-cleanup-all-connections))))
+  (sysml-test--with-remote-host root _path
+    (let ((exe (expand-file-name "bin/sysml-lsp" root))
+          (sysml-lsp-server-path nil)
+          (sysml-lsp-server-args nil))
+      (should (file-remote-p exe))
+      (sysml-test--executable exe)
+      ;; The answer on record for the same directory of this machine is not its.
+      (let ((sysml-project-builds (list (cons (file-local-name root) t))))
+        (should-error (sysml-eglot--server-command nil (cons 'transient root))
+                      :type 'user-error))
+      (let ((sysml-project-builds (list (cons root t))))
+        (should (equal (sysml-eglot--server-command nil (cons 'transient root))
+                       (list 'sysml-eglot-project-server (file-local-name exe)
+                             :project-root root)))))))
+
+(ert-deftest sysml-eglot-finds-the-tool-on-the-host-of-a-remote-buffer ()
+  ;; A process that names no server on that host, as one reached over a
+  ;; socket: the server is looked up again, on that host.
+  (sysml-test--with-remote-host root path
+    (dolist (f '("sysml-lsp" "sysml"))
+      (sysml-test--executable (expand-file-name f path)))
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (cl-letf (((symbol-function 'jsonrpc--process) #'ignore))
+        (should (equal (sysml-eglot--find-tool 'server (list root))
+                       (concat (file-remote-p root) (expand-file-name "sysml" path)))))
+      (should (equal (sysml-eglot--server-command nil (cons 'transient root))
+                     (list (expand-file-name "sysml-lsp" path)))))))
+
+;; Eglot sends a remote server every folder by its host-local name, so a
+;; folder read back from that name looks like one on the server's host.
+(ert-deftest sysml-eglot-leaves-out-a-folder-of-this-machine-for-a-remote-file ()
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (shared (concat host path))
+           (file (expand-file-name "m.sysml" root)))
+      (cl-letf (((symbol-function 'eglot-current-server) (lambda () 'server))
+                ((symbol-function 'eglot--project) (lambda (_) (cons 'transient root)))
+                ((symbol-function 'eglot--trueroot) #'ignore)
+                ((symbol-function 'project-external-roots)
+                 (lambda (_) (list "/only-local/" shared))))
+        (let ((folders (sysml-eglot--folders 'server)))
+          (should (equal (mapcar #'file-remote-p folders) (list host nil host)))
+          (should (equal (mapcar #'file-local-name (sysml-run-paths file folders))
+                         (mapcar #'directory-file-name
+                                 (list (file-local-name root) path)))))))))
+
+(ert-deftest sysml-eglot-names-a-folder-reached-by-another-method-as-the-project ()
+  (sysml-test--with-remote-host root path
+    ;; A second method that logs in as the first does: the same host.
+    (add-to-list 'tramp-methods
+                 (cons "sysmlmock2" (cdr (assoc "sysmlmock" tramp-methods))))
+    (let ((host (file-remote-p root))
+          (file (expand-file-name "m.sysml" root)))
+      (cl-letf (((symbol-function 'eglot-current-server) (lambda () 'server))
+                ((symbol-function 'eglot--project) (lambda (_) (cons 'transient root)))
+                ((symbol-function 'eglot--trueroot) #'ignore)
+                ((symbol-function 'project-external-roots)
+                 (lambda (_) (list (format "/sysmlmock2:%s:%s" (system-name) path)))))
+        (let ((folders (sysml-eglot--folders 'server)))
+          (should (equal (mapcar #'file-remote-p folders) (list host host)))
+          (should (equal (sysml-run-paths file folders) folders)))))))
+
+(ert-deftest sysml-eglot-finds-the-tool-beside-a-remote-server-that-is-running ()
+  ;; The server entered at the prompt of C-u M-x eglot for a model on another
+  ;; host: TRAMP runs the command Eglot makes of it, and keeps it.
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (chosen (file-name-as-directory (make-temp-file "chosen dir" t)))
+           (default-directory root)
+           (sysml-lsp-server-path nil)
+           (exec-path nil)
+           process)
+      (unwind-protect
+          (progn
+            ;; The installation found by default is not the one entered.
+            (dolist (f '("sysml-lsp" "sysml"))
+              (sysml-test--executable (expand-file-name f path)))
+            (sysml-test--executable (expand-file-name "sysml-lsp" chosen)
+                                    "#!/bin/sh\nexec sleep 60\n")
+            (sysml-test--executable (expand-file-name "sysml" chosen))
+            (setq process (make-process
+                           :name "sysml-lsp" :noquery t :file-handler t
+                           :connection-type 'pipe
+                           :command (eglot--cmd (list (expand-file-name "sysml-lsp" chosen)
+                                                      "-strict"))))
+            ;; That installation is on the other host alone, as far as Emacs sees.
+            (cl-letf* (((symbol-function 'jsonrpc--process) (lambda (_) process))
+                       (executable-p (symbol-function 'file-executable-p))
+                       ((symbol-function 'file-executable-p)
+                        (lambda (file)
+                          (and (or (file-remote-p file)
+                                   (not (string-prefix-p chosen file)))
+                               (funcall executable-p file)))))
+              (should (equal (sysml-eglot--find-tool 'server (list root))
+                             (concat host (expand-file-name "sysml" chosen))))))
+        (when process (delete-process process))
+        (delete-directory chosen t)))))
+
+(ert-deftest sysml-eglot-finds-a-remote-server-named-from-the-project-root ()
+  ;; Eglot starts the server in the project root: a relative name is one there.
+  (sysml-test--with-remote-host root _path
+    (let ((default-directory (file-remote-p root))
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (dolist (f '("sysml-lsp" "sysml"))
+        (sysml-test--executable (expand-file-name (concat "tools/" f) root)))
+      (dolist (entered '("./tools/sysml-lsp" "tools/sysml-lsp"))
+        (cl-letf (((symbol-function 'jsonrpc--process) #'ignore)
+                  ((symbol-function 'sysml-eglot--remote-program)
+                   (lambda (_) entered)))
+          (should (equal (sysml-eglot--running-server 'server root)
+                         (file-local-name (expand-file-name "tools/sysml-lsp" root))))
+          (should (equal (sysml-eglot--find-tool 'server (list root))
+                         (expand-file-name "tools/sysml" root))))))))
+
+(ert-deftest sysml-eglot-names-a-remote-home-directory-entered-at-the-prompt ()
+  ;; Eglot quotes the command for the shell of the other host, which then
+  ;; does not expand `~': the program is named in full before it is started.
+  (sysml-test--with-remote-host root _path
+    (let* ((host (file-remote-p root))
+           (home (file-local-name (expand-file-name (concat host "~/"))))
+           (project (cons 'transient root))
+           started)
+      (should (file-name-absolute-p home))
+      (should-not (string-prefix-p "~" home))
+      (cl-letf (((symbol-function 'eglot--connect)
+                 (lambda (_modes _project _class contact &rest _)
+                   (setq started contact))))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~/tools/sysml-lsp" "-strict") '("sysml"))
+        (should (equal started (list (concat home "tools/sysml-lsp") "-strict")))
+        ;; The home directory of another account of that host, when it has one.
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~root/tools/sysml-lsp") '("sysml"))
+        (should (equal started
+                       (list (concat (file-local-name
+                                      (expand-file-name (concat host "~root/")))
+                                     "tools/sysml-lsp"))))
+        (should-not (string-search "~" (car started)))
+        ;; An account this machine does not have is one of that host all the same.
+        (cl-letf* ((ask (symbol-function 'tramp-sh-handle-get-home-directory))
+                   ((symbol-function 'tramp-sh-handle-get-home-directory)
+                    (lambda (vec &optional user)
+                      (if (equal user "sysml-far-only")
+                          "/home/sysml-far-only"
+                        (funcall ask vec user)))))
+          (should-not (file-name-absolute-p "~sysml-far-only/x"))
+          (eglot '(sysml-mode) project 'eglot-lsp-server
+                 '("~sysml-far-only/tools/sysml-lsp" "-strict") '("sysml"))
+          (should (equal started
+                         '("/home/sysml-far-only/tools/sysml-lsp" "-strict")))
+          (eglot '(sysml-mode) project 'eglot-lsp-server
+                 '("~sysml-far-only") '("sysml"))
+          (should (equal started '("/home/sysml-far-only"))))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("~sysml-no-such-account/sysml-lsp") '("sysml"))
+        (should (equal started '("~sysml-no-such-account/sysml-lsp")))
+        ;; One of this machine, and a program not of the home directory, are left.
+        (eglot '(sysml-mode) (cons 'transient temporary-file-directory)
+               'eglot-lsp-server '("~/tools/sysml-lsp") '("sysml"))
+        (should (equal started '("~/tools/sysml-lsp")))
+        (eglot '(sysml-mode) project 'eglot-lsp-server
+               '("/tools/sysml-lsp") '("sysml"))
+        (should (equal started '("/tools/sysml-lsp")))
+        (eglot '(sysml-mode) project 'eglot-lsp-server '("far" 7000) '("sysml"))
+        (should (equal started '("far" 7000)))
+        ;; A server of another mode is not this package's to name.
+        (eglot '(python-mode) project 'eglot-lsp-server '("~/bin/pylsp") '("python"))
+        (should (equal started '("~/bin/pylsp")))))))
 
 (ert-deftest sysml-eglot-finds-the-project-build ()
   (sysml-eglot-test--with-project-build root exe

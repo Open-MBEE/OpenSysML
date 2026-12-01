@@ -82,7 +82,7 @@ func TestSnapshotKeepsImportAll(t *testing.T) {
 		t.Fatalf("restored WildcardImportsOf(App) = %+v, want one `import all`", got)
 	}
 	wantNamed(t, restored, "App::P", 1)
-	if purge, derive := restored.importersToRefresh(nil, false); len(purge) != 0 || len(derive) != 0 {
+	if purge, derive, _ := restored.importersToRefresh(nil, false); len(purge) != 0 || len(derive) != 0 {
 		t.Errorf("restored index re-derives %v and purges %v, want its settled re-exports kept", derive, purge)
 	}
 }
@@ -375,7 +375,7 @@ func TestExpandWildcardImportsSettlesWhenALaterImportShadowsATarget(t *testing.T
 	addDoc(t, idx, "p.sysml", "package P { public import N::*; public import Q::*; }")
 	idx.ExpandWildcardImports()
 	lookupOne(t, idx, "P::K") // the member of the namespace the import read
-	if purge, derive := idx.importersToRefresh(nil, false); len(purge) != 0 || len(derive) != 0 {
+	if purge, derive, _ := idx.importersToRefresh(nil, false); len(purge) != 0 || len(derive) != 0 {
 		t.Errorf("importers still to refresh once settled: %v, purging %v", derive, purge)
 	}
 	if after := claim(); before == nil || before != after {
