@@ -186,3 +186,22 @@ fn a_base_model_names_the_documents_an_edit_reaches() {
         ["affected-lib.sysml", "affected-top.sysml"]
     );
 }
+
+#[test]
+fn a_stated_keep_is_refused_before_anything_is_sent() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let documents = vec![SourceDocument::inline("keep-refused.sysml", SOURCE)];
+    for keep in [false, true] {
+        let stated = SourcesOptions {
+            keep: Some(keep),
+            ..Default::default()
+        };
+        // Refused whatever the service advertises: the request could not carry the flag.
+        match connection.parse_sources(&documents, &stated) {
+            Err(Error::InvalidRequest(message)) => assert!(message.contains("keep")),
+            other => panic!("keep={keep} was not refused: {other:?}"),
+        }
+    }
+}
