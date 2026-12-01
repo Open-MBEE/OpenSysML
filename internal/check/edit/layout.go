@@ -1084,12 +1084,10 @@ func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *sem
 			}
 		}
 	}
-	via := sem.MemberLayoutOwner(named, member)
 	if target.owner != nil {
 		return target.through(sem, named)
 	}
-	declaring := member.Owner()
-	return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
+	return sem.AboutDeclared(named, member)
 }
 
 // dropAboutRefs removes the names dropped from site's `about` clause, each with the comma
