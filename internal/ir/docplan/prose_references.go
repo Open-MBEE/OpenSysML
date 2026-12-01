@@ -28,9 +28,8 @@ type ProseReference struct {
 	Markdown, Angle, Verbatim bool
 }
 
-// ProseReferences gathers the names the links of rep's prose body write, each with its scope
-// and its segments placed in the document text reads; none for a body no plan reads. The
-// error is the one a body that does not parse is refused with, and body is then its text.
+// ProseReferences gathers the names the links of rep's prose body write, placed in the
+// document text reads; a body that does not parse gives its text and the parse error.
 func ProseReferences(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, rep *symbols.Symbol, text source.Lookup) (refs []ProseReference, body string, err error) {
 	if rep == nil || text == nil || resolver == nil {
 		return nil, "", nil
@@ -120,9 +119,8 @@ func (p *proseLinks) placed(start, n int) (int, bool) {
 	return p.origin + p.offsets[start], true
 }
 
-// destination gathers the names of one link's target, as the plan reads it: those of a target
-// that names an element, else the document qualifying a section path. place gives where the
-// destination spells, and the document writes, a span of the target.
+// destination gathers the names of one link's target as the plan reads it: an element's, else
+// a section path's document. place gives where a span of the target is spelled and written.
 func (p *proseLinks) destination(kind markup.RunKind, link ProseReference, target string, place func(source.Span) (decoded, placed source.Span)) {
 	scope := p.rep.OwnerScope
 	value, ok := parser.ParseOneExpression(p.rep.DocName, target)
@@ -165,9 +163,8 @@ func (p *proseLinks) destination(kind markup.RunKind, link ProseReference, targe
 	p.add(link, resolve.Reference{Scope: scope, QN: qualifier}, p.place(link.Text, qualifier, place))
 }
 
-// place moves the segments of a name read from a target to where the document writes
-// them and returns where the destination spells them; nil when one is not spelled there,
-// bare or as a quoted name.
+// place moves a name's segments to where the document writes them and returns where the
+// destination spells them; nil when one is not spelled there, bare or as a quoted name.
 func (p *proseLinks) place(text string, name *ast.QualifiedName, place func(source.Span) (decoded, placed source.Span)) []source.Span {
 	parts := make([]source.Span, len(name.Parts))
 	spelled := true

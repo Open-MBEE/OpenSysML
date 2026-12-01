@@ -402,9 +402,8 @@ func (m *markdownMapper) linkSpans(node gmast.Node) (span, written Span) {
 	return Span{start, stop}, Span{}
 }
 
-// inlineDestination reads the rest of an inline link from after its opening parenthesis
-// (CommonMark 0.31 §6.3): where the destination is written, between its angle brackets
-// when it has them, and where the link ends.
+// inlineDestination reads an inline link from after its opening parenthesis (CommonMark
+// 0.31 §6.3): where its destination is written, inside any angle brackets, and its end.
 func inlineDestination(body string, at int) (written Span, end int, ok bool) {
 	at = skipLinkSpace(body, at)
 	if at < len(body) && body[at] == '<' {

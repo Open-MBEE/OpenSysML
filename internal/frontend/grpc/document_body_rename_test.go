@@ -201,3 +201,25 @@ func TestApplyEditsRenameLeavesHeadingPaths(t *testing.T) {
 		t.Errorf("the heading path is not left as %s:\n%s", want, content)
 	}
 }
+
+// A value link and a chain naming two elements alike are rewritten as a reference link is,
+// each segment where it is written.
+func TestApplyEditsRenameFollowsValueAndChainDestinations(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	model := "package Demo {\n\tprivate import DocumentQueries::*;\n\tpart def Telescope { attribute mass = 3; part mount { part mount; } }\n\tpart telescope : Telescope;\n" +
+		"\tpart def MassReport :> Document {\n\t\t:>> title = \"Report\";\n\t\trep language \"markdown\" /*\n" +
+		"\t\t * Mass [](sysml:value:telescope.mass), [m](<sysml:value:telescope.mass>) and [a](sysml:telescope.mount.mount).\n\t\t */\n\t}\n}\n"
+	for _, tc := range []struct{ target, name, want string }{
+		{"Demo::Telescope::mass", "'dry (mass)'", "[](<sysml:value:telescope.'dry (mass)'>), [m](<sysml:value:telescope.'dry (mass)'>)"},
+		{"Demo::Telescope::mount", "'a>b'", `[a](<sysml:telescope.'a\>b'.mount>)`},
+		{"Demo::Telescope::mount::mount", "'a b'", "[a](<sysml:telescope.mount.'a b'>)"},
+	} {
+		resp := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", model), renameOp(tc.target, tc.name))
+		content := resp.Documents[0].Content
+		mustParsedSources(t, srv, "report.sysml", content)
+		if !strings.Contains(content, tc.want) {
+			t.Errorf("renaming %s to %s does not write %s:\n%s", tc.target, tc.name, tc.want, content)
+		}
+	}
+}
