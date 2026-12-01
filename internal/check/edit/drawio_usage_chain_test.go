@@ -123,9 +123,8 @@ func TestLayoutNamingANestedMemberThroughAReExport(t *testing.T) {
 	}
 }
 
-// TestDrawioInlineImportOfABodyLayoutInEachView moves, inline, the nodes of a member nested in two
-// usages that the Layout in its body places, in the views nesting a usage's members: moved alike the
-// body's is rewritten, and one moved alone or the two apart are refused naming both usages.
+// TestDrawioInlineImportOfABodyLayoutInEachView moves, inline, the two nodes the Layout in a nested member's
+// body places: alike rewrites it; one alone, or the two apart, is refused naming both usages.
 func TestDrawioInlineImportOfABodyLayoutInEachView(t *testing.T) {
 	const at = " { metadata Layout { x = 300; y = 200; } }"
 	for _, kind := range []struct{ name, word, viewDef string }{{"state", "state", "StateTransitionView"}, {"interconnection", "part", "InterconnectionView"}} {
@@ -198,9 +197,8 @@ func TestDrawioInlineImportWritesAFramedInheritedMemberOnItsDeclaration(t *testi
 	}
 }
 
-// TestDrawioInlineImportMovesOneActionUsage moves, inline, one of two usages of an action definition
-// in an action flow view, each placed by a Layout about it: that usage's is the one rewritten, and
-// where the action drawing them is unplaced it is pinned with the other left where it was drawn.
+// TestDrawioInlineImportMovesOneActionUsage moves, inline, one of two usages of an action definition, each
+// placed by its own Layout: only that one moves, also where the unplaced action drawing them is pinned.
 func TestDrawioInlineImportMovesOneActionUsage(t *testing.T) {
 	defs := "\taction def A { action b; }\n\taction def Top { action p1 : A; action p2 : A; }\n"
 	layouts := "\tmetadata Layout about Top::p1 { x = 100; y = 100; }\n\tmetadata Layout about Top::p2 { x = 300; y = 200; }\n"

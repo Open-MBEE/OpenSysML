@@ -270,8 +270,7 @@ func (f *expansionFold) spread(marked []bool) {
 }
 
 // layoutTargets adds to targets what sym's drawing fixes in place: sym and its members where the
-// view lays them out, and in an interconnection the ends of a connector and of a bound value.
-// A member laid out through named usages is noted as a placement instead.
+// view lays them out (layoutsAbout), and in an interconnection the ends of a connector and of a bound value.
 func (f *expansionFold) layoutTargets(targets map[*symbols.Symbol]bool, sym *symbols.Symbol) {
 	q, r := f.q, f.q.r
 	f.layoutsAbout(targets, sym)
