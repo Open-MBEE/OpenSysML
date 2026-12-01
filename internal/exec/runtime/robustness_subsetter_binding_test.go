@@ -842,8 +842,12 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 		{"bound", "part w : Node [0..1] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "!", "s": "o"}},
 		{"a collection bound", "part w : Node [*] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "z", "s": "o"}},
 		{"emptied first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", ""}, {"s", "o"}}, map[string]string{"w": "!", "s": "o"}},
-		{"assigned below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}}, map[string]string{"w": "p", "m": "!", "s": "o"}},
-		{"emptied below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"s", "o"}, {"m", ""}}, map[string]string{"w": "z", "m": "!", "s": "o"}},
+		{"assigned below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}}, map[string]string{"w": "!", "m": "!", "s": "o"}},
+		{"emptied below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"s", "o"}, {"m", ""}}, map[string]string{"w": "!", "m": "!", "s": "o"}},
+		{"assigned two below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part n : Node [0..1] :> m; part s : Node [0..1] :> n;", [][2]string{{"n", "p"}, {"s", "o"}}, map[string]string{"w": "!", "m": "!", "n": "!", "s": "o"}},
+		{"emptied two below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part n : Node [0..1] :> m; part s : Node [0..1] :> n;", [][2]string{{"s", "o"}, {"n", ""}}, map[string]string{"w": "!", "m": "!", "n": "!", "s": "o"}},
+		{"assigned apart below, then one object", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}, {"s", "p"}}, map[string]string{"w": "p", "m": "p", "s": "p"}},
+		{"a collection, assigned apart below, then one object", "part w : Node [*]; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}, {"m", "o"}}, map[string]string{"w": "o", "m": "o", "s": "o"}},
 		{"two assigned one object", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "o"}}, map[string]string{"w": "o", "s": "o", "u": "o"}},
 		{"two assigned apart, one emptied", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}, {"u", ""}}, map[string]string{"w": "o", "s": "o", "u": ""}},
 		{"assigned one object", "part w : Node [0..1] default z;" + below, [][2]string{{"w", "o"}, {"s", "o"}}, map[string]string{"w": "o", "s": "o"}},
@@ -916,6 +920,109 @@ func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) 
 					}
 				}
 			}
+		}
+	}
+}
+
+// Values written apart below a feature of one value are reported naming the feature read and the two holding them,
+// and a feature between the two as the failed read of the one it subsets.
+func TestRuntimeRobustnessValuesWrittenApartAreNamed(t *testing.T) {
+	chain := "part w : Node [0..1] default z; part m : Node [0..1] :> w; part n : Node [0..1] :> m; part s : Node [0..1] :> n;"
+	for _, tc := range []struct {
+		name, body string
+		writes     [][2]string
+		want       map[string]string
+	}{
+		{"assigned", "part w : Node [0..1] default z; part s : Node [0..1] :> w;", [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "w holds p, s holds o"}},
+		{"bound", "part w : Node [0..1] = z; part s : Node [0..1] :> w;", [][2]string{{"s", "o"}}, map[string]string{"w": "w holds z, s holds o"}},
+		{"a data value bound", "attribute w : Integer [0..1] = 1; attribute s : Integer [0..1] :> w;", [][2]string{{"s", "d"}}, map[string]string{"w": "w holds 1, s holds 2"}},
+		{"two below", "part w : Node default z; part u : Node :> w; part s : Node :> w;", [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "u holds p, s holds o"}},
+		{"two levels below", chain, [][2]string{{"n", "p"}, {"s", "o"}}, map[string]string{"w": "n holds p, s holds o", "m": "n holds p, s holds o", "n": "n holds p, s holds o"}},
+		{"emptied two below", chain, [][2]string{{"s", "o"}, {"n", ""}}, map[string]string{"w": "n holds nothing, s holds o", "m": "n holds nothing, s holds o", "n": "n holds nothing, s holds o"}},
+		{"emptied between", chain, [][2]string{{"s", "o"}, {"m", ""}}, map[string]string{"w": "m holds nothing, s holds o", "m": "m holds nothing, s holds o", "n": "subsetted feature m of n: feature value Box.m: multiplicity violation: m holds nothing, s holds o"}},
+	} {
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; attribute d : Integer = 2; " + tc.body + " } }"
+		names := slices.Sorted(maps.Keys(tc.want))
+		for _, order := range readOrders(names) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("%s: instantiate: %v", tc.name, err)
+			}
+			for _, write := range tc.writes {
+				value := emptySequence()
+				if write[1] != "" {
+					source, err := inst.GetFeatureValue(ctx, write[1])
+					if err != nil {
+						t.Fatalf("%s: %s: %v", tc.name, write[1], err)
+					}
+					value = source.HeldValue()
+				}
+				if err := inst.SetFeatureValue(ctx, write[0], value); err != nil {
+					t.Fatalf("%s: %s := %q: %v", tc.name, write[0], write[1], err)
+				}
+			}
+			for _, name := range order {
+				want := tc.want[name]
+				if !strings.HasPrefix(want, "subsetted feature") {
+					want = "feature value Box." + name + ": multiplicity violation: " + want
+				}
+				if _, err := inst.GetFeatureValue(ctx, name); !errors.Is(err, ErrMultiplicityViolation) || err.Error() != want {
+					t.Errorf("%s, read %v: %s: %v, want %q", tc.name, order, name, err, want)
+				}
+			}
+		}
+	}
+}
+
+// A collection read while two values are written apart below it reads what a later write leaves there.
+func TestRuntimeRobustnessCollectionAboveValuesWrittenApartFollowsTheRepair(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, readFirst string
+		repair                [2]string
+		want                  string
+	}{
+		{"the lower assigned the upper's", "part w : Node [*];", "w", [2]string{"s", "p"}, "p"},
+		{"the lower emptied", "part w : Node [*];", "w", [2]string{"s", ""}, "p"},
+		{"the upper assigned the lower's", "part w : Node [*];", "w", [2]string{"m", "o"}, "o"},
+		{"the upper read too", "part w : Node [*];", "m w", [2]string{"s", "p"}, "p"},
+		{"beside a default", "part w : Node [*] default z;", "w", [2]string{"s", "p"}, "p"},
+	} {
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; " + tc.body +
+			" part m : Node [0..1] :> w; part s : Node [0..1] :> m; } }"
+		ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+		if err != nil {
+			t.Fatalf("%s: instantiate: %v", tc.name, err)
+		}
+		held := func(name string) []Value {
+			fv, err := inst.GetFeatureValue(ctx, name)
+			if err != nil {
+				t.Fatalf("%s: %s: %v", tc.name, name, err)
+			}
+			return elementsOf(fv.HeldValue())
+		}
+		write := func(name, source string) {
+			value := emptySequence()
+			if source != "" {
+				value = held(source)[0]
+			}
+			if err := inst.SetFeatureValue(ctx, name, value); err != nil {
+				t.Fatalf("%s: %s := %q: %v", tc.name, name, source, err)
+			}
+		}
+		write("m", "p")
+		write("s", "o")
+		for _, name := range strings.Fields(tc.readFirst) {
+			if name == "w" {
+				if got := held("w"); !slices.EqualFunc(got, held("p"), ctx.equalValues) {
+					t.Errorf("%s: w = %v while written apart, want what p holds", tc.name, got)
+				}
+			} else if _, err := inst.GetFeatureValue(ctx, name); !errors.Is(err, ErrMultiplicityViolation) {
+				t.Errorf("%s: %s: %v, want a multiplicity violation", tc.name, name, err)
+			}
+		}
+		write(tc.repair[0], tc.repair[1])
+		if got := held("w"); !slices.EqualFunc(got, held(tc.want), ctx.equalValues) {
+			t.Errorf("%s: w = %v after the repair, want what %s holds", tc.name, got, tc.want)
 		}
 	}
 }

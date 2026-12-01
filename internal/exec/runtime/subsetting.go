@@ -726,9 +726,12 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 				return nil
 			}
 			sub, err := holder.GetFeatureValue(ctx, feat.Name)
-			// A feature reporting what was written apart below it gives the feature above none of the two.
+			// A feature reporting what was written apart below it still gives a collection above what it was written.
 			if errors.Is(err, errWrittenApart) {
-				return nil
+				if err := ctx.apartBelow(inst, name, err); err != nil {
+					return err
+				}
+				sub, err = holder.FeatureValues[feat.Name], nil
 			}
 			if err != nil {
 				return err
@@ -782,6 +785,17 @@ func endName(end ConnectorEnd) string {
 	return FormatValue(end.Value)
 }
 
+// apartBelow reports the values err found written apart below the named feature, which holding at most one holds neither.
+func (ctx *Context) apartBelow(inst *Instance, name string, err error) error {
+	var apart *writtenApartError
+	if fv := inst.FeatureValues[name]; fv == nil || !fv.Feature.Scalar() || !errors.As(err, &apart) {
+		return nil
+	}
+	above := *apart
+	above.typ, above.feature = inst.Type.Name, name
+	return &above
+}
+
 // openSubsettingContributions is subsettingContributions for a model-level read: an open
 // subsetter is not made up, contributing what it certainly holds and its fewest as atLeast.
 func (ctx *Context) openSubsettingContributions(inst *Instance, name string) (values []Value, atLeast int64, err error) {
@@ -789,7 +803,10 @@ func (ctx *Context) openSubsettingContributions(inst *Instance, name string) (va
 	missing, err := ctx.eachSubsetterOf(inst, name, true, func(holder *Instance, feat *EffectiveFeature) error {
 		sub, open, err := holder.openFeatureValue(ctx, feat.Name)
 		if errors.Is(err, errWrittenApart) {
-			return nil
+			if err := ctx.apartBelow(inst, name, err); err != nil {
+				return err
+			}
+			sub, open, err = holder.FeatureValues[feat.Name], &openPopulation{}, nil
 		}
 		if err != nil {
 			return err
@@ -853,7 +870,7 @@ func (ctx *Context) eachSubsetterOf(inst *Instance, name string, open bool, read
 
 	for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
 		if err := read(inst, &feat); err != nil {
-			return 0, fmt.Errorf("subsetting feature %s of %s: %w", feat.Name, name, err)
+			return 0, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
 		}
 	}
 	slots, missing, err := ctx.reachingSlots(inst, name, open)
@@ -863,7 +880,7 @@ func (ctx *Context) eachSubsetterOf(inst *Instance, name string, open bool, read
 	readSlots := func(slots []subsetterSlot) error {
 		for _, slot := range slots {
 			if err := read(slot.holder, slot.holder.FeatureValues[slot.name].Feature); err != nil {
-				return fmt.Errorf("subsetting feature %s of %s: %w", slot.name, name, err)
+				return ctx.belowErr(inst, "subsetting", slot.name, name, err)
 			}
 		}
 		return nil
@@ -945,7 +962,7 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 			continue
 		}
 		if _, err := inst.GetFeatureValue(ctx, name); err != nil {
-			return fmt.Errorf("subsetted feature %s of %s: %w", name, fv.Feature.Name, err)
+			return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
 		}
 	}
 	return nil
@@ -1220,16 +1237,16 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
-				return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)
+				return nil, false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, err)
 			}
 		} else if err := ctx.boundOutside[subKey]; err != nil {
 			// A subsetted feature refused on its reads is refused here as there, though it holds a value.
 			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
-			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, refused)
+			return nil, false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, refused)
 		}
 		held, err := ctx.HeldElements(subFV.HeldValue())
 		if err != nil {
-			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, err)
+			return nil, false, ctx.belowErr(inst, "subsetted", sub, fv.Feature.Name, err)
 		}
 		// A write to the subsetted feature unmaterializes fv, to draw again from what it then holds.
 		ctx.listRead(subFV, fv)

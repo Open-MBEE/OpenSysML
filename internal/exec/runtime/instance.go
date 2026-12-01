@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -1427,7 +1428,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 			above := inst.FeatureValues[sub]
 			if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
 				if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
-					return nil, fmt.Errorf("subsetted feature %s of %s: %w", sub, name, err)
+					return nil, ctx.belowErr(inst, "subsetted", sub, name, err)
 				}
 			}
 		}
@@ -1827,12 +1828,12 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 		var err error
 		led, err = inst.GetFeatureValue(ctx, leader.Name)
 		delete(ctx.leadingSubsetters, key)
-		// A leader reporting what was written apart below it still holds what it was written.
+		// What is written apart below a leader is apart below this feature too, which holds at most one.
 		if errors.Is(err, errWrittenApart) {
-			led, err = inst.FeatureValues[leader.Name], nil
+			return false, ctx.apartBelow(inst, name, err)
 		}
 		if err != nil {
-			return false, fmt.Errorf("subsetting feature %s of %s: %w", leader.Name, name, err)
+			return false, ctx.belowErr(inst, "subsetting", leader.Name, name, err)
 		}
 		if contributed, err = ctx.HeldElements(led.HeldValue()); err != nil {
 			return false, err
@@ -1977,7 +1978,7 @@ func (inst *Instance) boundOutsideElsewhere(ctx *Context, fv *FeatureValue, key 
 			}
 		}
 		if err != nil && !errors.Is(err, ErrCyclicFeatureValue) && !errors.Is(err, ErrNoValue) && !fv.readAsWritten(err) {
-			return fmt.Errorf("subsetted feature %s of %s: %w", slot.name, key.feature, err)
+			return ctx.belowErr(inst, "subsetted", slot.name, key.feature, err)
 		}
 	}
 	return nil
@@ -2051,8 +2052,12 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		if err == nil {
 			return ctx.valueOutside(holder, sub, fv, other, false)
 		}
+		// What is written apart below the subsetter is apart below this feature too.
+		if errors.Is(err, errWrittenApart) {
+			return ctx.apartBelow(inst, key.feature, err)
+		}
 		// A value the subsetter cannot hold is no value of this feature; a cycle or none is left to its own read.
-		if errors.Is(err, ErrCyclicFeatureValue) || errors.Is(err, ErrNoValue) || errors.Is(err, errWrittenApart) {
+		if errors.Is(err, ErrCyclicFeatureValue) || errors.Is(err, ErrNoValue) {
 			return nil
 		}
 		return err
@@ -2100,7 +2105,7 @@ func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValu
 				}
 			}
 			if err != nil && !fv.readAsWritten(err) {
-				return fmt.Errorf("subsetted feature %s of %s: %w", name, fv.Feature.Name, err)
+				return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
 			}
 		}
 		if err := inst.boundOutsideSubsetted(ctx, fv, subsetted, seen); err != nil {
@@ -2130,7 +2135,7 @@ func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen
 			return errStillMaterializing
 		}
 		if _, err := inst.GetFeatureValue(ctx, name); err != nil && ctx.boundOutside[subsettedKey] != nil {
-			return fmt.Errorf("subsetted feature %s of %s: %w", name, fv.Feature.Name, err)
+			return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
 		}
 	}
 	return nil
@@ -2180,8 +2185,8 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 			if own || !held.Feature.Scalar() {
 				continue
 			}
-			return fmt.Errorf("feature value %s.%s: %w%w: %s holds a value other than the one written to %s, and holds at most one",
-				inst.Type.Name, subsetted, ErrMultiplicityViolation, errWrittenApart, subsetted, name)
+			return &writtenApartError{in: inst, typ: inst.Type.Name, feature: subsetted, held: other, heldValue: ctx.heldNames(inst, held),
+				below: name, belowValue: ctx.heldNames(inst, fv)}
 		}
 		// Two declared parts stay apart, each feature holding the one it names; two objects written apart are not merged.
 		if ctx.mayBeOneObject(value, within) {
@@ -2212,6 +2217,68 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 
 // errWrittenApart marks the multiplicity violation of a feature of one value written apart from one below it.
 var errWrittenApart = errors.New("")
+
+// writtenApartError is that violation, naming the feature read and the two features holding the values that differ.
+type writtenApartError struct {
+	typ, feature, held, heldValue, below, belowValue string
+	in                                               *Instance
+}
+
+func (e *writtenApartError) Error() string {
+	return fmt.Sprintf("feature value %s.%s: %v: %s holds %s, %s holds %s",
+		e.typ, e.feature, ErrMultiplicityViolation, e.held, e.heldValue, e.below, e.belowValue)
+}
+
+// belowErr words a failed read of a feature related to the named one of inst; values written apart at or below
+// the named feature are reported as that feature's own.
+func (ctx *Context) belowErr(inst *Instance, relation, related, name string, err error) error {
+	apart := (*writtenApartError)(nil)
+	if !errors.As(err, &apart) || apart.in != inst {
+		return fmt.Errorf("%s feature %s of %s: %w", relation, related, name, err)
+	}
+	if apart.feature == name {
+		return err
+	}
+	within := func(feature string) bool { return feature == name || ctx.subsetsFeature(inst, feature, name) }
+	if above := ctx.apartBelow(inst, name, err); above != nil && within(apart.held) && within(apart.below) {
+		if errors.Is(err, ErrFeatureValueMaterialization) {
+			return &FeatureValueError{Err: above, Instance: inst, Feature: name}
+		}
+		return above
+	}
+	return fmt.Errorf("%s feature %s of %s: %w", relation, related, name, err)
+}
+
+func (e *writtenApartError) Unwrap() []error {
+	return []error{ErrMultiplicityViolation, errWrittenApart}
+}
+
+// heldNames words what fv holds for a report: an object by the part of inst declared for it, where one is.
+func (ctx *Context) heldNames(inst *Instance, fv *FeatureValue) string {
+	elements := elementsOf(fv.HeldValue())
+	if len(elements) == 0 {
+		return "nothing"
+	}
+	words := make([]string, len(elements))
+	for i, value := range elements {
+		words[i] = FormatValue(value)
+		for _, name := range slices.Sorted(maps.Keys(inst.FeatureValues)) {
+			part := inst.FeatureValues[name]
+			if part.Written || part.Feature == nil || len(ctx.subsettingFeaturesOf(inst, name)) != 0 ||
+				slices.ContainsFunc(ctx.subsettedNamesOf(inst, part.Feature.Symbol), func(above string) bool {
+					subsetted := inst.FeatureValues[above]
+					return subsetted != nil && subsetted.Feature != nil && subsetted.Feature.DeclScope() == part.Feature.DeclScope()
+				}) {
+				continue
+			}
+			if made := elementsOf(part.HeldValue()); len(made) == 1 && value.Kind == ValInstance && ctx.equalValues(made[0], value) {
+				words[i] = name
+				break
+			}
+		}
+	}
+	return strings.Join(words, ", ")
+}
 
 // readAsWritten reports a written value read as written though the feature it subsets holds more than it may.
 func (fv *FeatureValue) readAsWritten(err error) bool {
@@ -2298,7 +2365,7 @@ func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name 
 	for _, holder := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
 		sub, err := inst.GetFeatureValue(ctx, holder.Name)
 		if err != nil {
-			return fmt.Errorf("subsetting feature %s of %s: %w", holder.Name, name, err)
+			return ctx.belowErr(inst, "subsetting", holder.Name, name, err)
 		}
 		values, err := ctx.HeldElements(sub.HeldValue())
 		if err != nil {
@@ -2595,7 +2662,7 @@ func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) 
 	led, err := inst.GetFeatureValue(ctx, subFV.Feature.Name)
 	delete(ctx.readingLed, key)
 	if err != nil {
-		return false, fmt.Errorf("subsetted feature %s of %s: %w", subFV.Feature.Name, name, err)
+		return false, ctx.belowErr(inst, "subsetted", subFV.Feature.Name, name, err)
 	}
 	held, err := ctx.HeldElements(led.HeldValue())
 	if err != nil || len(held) == 0 {
