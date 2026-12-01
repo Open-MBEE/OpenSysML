@@ -241,11 +241,12 @@ export function layoutCanvas(
   const placed = new Map<string, PlacedNode>();
   const roots: PlacedNode[] = [];
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
   for (const node of result.nodes ?? []) {
     const entry: PlacedNode = {
       node,
       box: { x: 0, y: 0, width: 0, height: 0 },
-      lines: labelLines(node, result.shown, names),
+      lines: labelLines(node, result.shown, names, memberships.get(node.id)),
       shape: shapeOf(node.kind),
       pinned: false,
       collapsed: false,
@@ -768,14 +769,75 @@ const MEMBERSHIP_KINDS: ReadonlySet<string> = new Set([
 function ownMembership(edge: RenderEdge, placed: ReadonlyMap<string, PlacedNode>): boolean {
   const owner = placed.get(edge.from);
   const member = placed.get(edge.to);
-  if (!owner || !member || member.parent !== owner || !MEMBERSHIP_KINDS.has(edge.kind)) {
+  return owner !== undefined && member?.parent === owner && declares(edge, member.node);
+}
+
+// declares reports a membership edge declared where its member was, or at no place of its own.
+function declares(edge: RenderEdge, member: RenderNode): boolean {
+  if (!MEMBERSHIP_KINDS.has(edge.kind)) {
     return false;
   }
-  const declared = member.node.origin;
+  const declared = member.origin;
   return (
     edge.origin === undefined ||
     (declared !== undefined && edge.origin.uri === declared.uri && sameRange(edge.origin.range, declared.range))
   );
+}
+
+/** FeatureMembership is what the diamond of a nested usage's membership edge says of the usage. */
+export interface FeatureMembership {
+  /** The usage is referential: the edge's diamond is hollow. */
+  reference: boolean;
+  /** The usage's multiplicity as written, `[4]`; "" for none, or none shown. */
+  multiplicity: string;
+}
+
+/**
+ * REFERENTIAL_KINDS are the kind keywords that settle a usage's membership alone: an attribute, an
+ * enumeration usage, an end or a bare variant is always referential, a port usage wherever it is
+ * not nested in a port, and a `ref` says so already (`referentialKind` in internal/ir/view).
+ */
+const REFERENTIAL_KINDS: ReadonlySet<string> = new Set(["attribute", "enum", "port", "end", "variant", "ref"]);
+
+/** KIND_MODIFIERS precede a kind keyword (`NotationKeyword` in internal/syntax/ast). */
+const KIND_MODIFIERS: ReadonlySet<string> = new Set(["abstract", "variation", "variant"]);
+
+/**
+ * kindKeyword is the kind a node's keyword line names. A nested referential usage, which no hollow
+ * diamond is drawn to say, is `ref` before its kind keyword and after its modifiers: «ref part»,
+ * «abstract ref part».
+ */
+function kindKeyword(kind: string, membership?: FeatureMembership): string {
+  const words = kind.split(" ");
+  let modifiers = 0;
+  while (modifiers < words.length - 1 && (KIND_MODIFIERS.has(words[modifiers]) || words[modifiers].startsWith("#"))) {
+    modifiers++;
+  }
+  if (membership?.reference !== true || REFERENTIAL_KINDS.has(words[modifiers])) {
+    return kind;
+  }
+  return [...words.slice(0, modifiers), "ref", ...words.slice(modifiers)].join(" ");
+}
+
+/**
+ * featureMemberships is, for each usage nested in its owner's node, what its composition or
+ * reference edge says of it: the nesting draws the membership, so the usage's label carries it
+ * (`nestedFeatures` in internal/ir/view).
+ */
+export function featureMemberships(result: RenderResult): Map<string, FeatureMembership> {
+  const nodes = new Map((result.nodes ?? []).map((node) => [node.id, node]));
+  const memberships = new Map<string, FeatureMembership>();
+  for (const edge of result.edges ?? []) {
+    const member = nodes.get(edge.to);
+    if (
+      (edge.kind === "composition" || edge.kind === "reference") &&
+      member?.parent === edge.from &&
+      declares(edge, member)
+    ) {
+      memberships.set(member.id, { reference: edge.kind === "reference", multiplicity: edge.label });
+    }
+  }
+  return memberships;
 }
 
 function sameRange(a: Range, b: Range): boolean {
@@ -797,8 +859,10 @@ function nested(placed: ReadonlyMap<string, PlacedNode>, edge: RenderEdge): bool
   return member.snapped !== undefined || within(member.box, placed.get(edge.from)!.box);
 }
 
-// memberEdgeOwners is the nodes a drawn edge joins to one of their own members: a relationship
-// stated about a nested member meets the owner at its header line.
+// memberEdgeOwners is the nodes that keep a lane under their header: a relationship stated about
+// a nested member meets the owner at its header line, and an edge at a member whose membership
+// the nesting draws leaves the owner by that lane, below the header. Hiding a kind hides no
+// nesting, so an own membership keeps the lane whatever kinds are shown.
 function memberEdgeOwners(
   edges: RenderEdge[],
   placed: Map<string, PlacedNode>,
@@ -808,7 +872,7 @@ function memberEdgeOwners(
   for (const edge of edges) {
     const from = placed.get(edge.from);
     const to = placed.get(edge.to);
-    if (from && to && from !== to && hiddenKinds?.has(edge.kind) !== true && !ownMembership(edge, placed)) {
+    if (from && to && from !== to && (hiddenKinds?.has(edge.kind) !== true || ownMembership(edge, placed))) {
       if (descends(to, from)) {
         owners.add(from.node.id);
       } else if (descends(from, to)) {
@@ -899,6 +963,7 @@ export function labelLines(
   node: RenderNode,
   shown?: string[],
   names?: ReadonlyMap<string, string>,
+  membership?: FeatureMembership,
 ): string[] {
   if (symbolSize(shapeOf(node.kind))) {
     return [];
@@ -915,7 +980,7 @@ export function labelLines(
     (node.name !== "" || node.arrow !== undefined || statement || annotationKeyworded(node)) && draws("keywords");
   if (keyword) {
     // A swimlane is headed by what it stands for, its performer (§8.2.3.17).
-    lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : node.kind}»`);
+    lines.push(`«${node.kind === SWIMLANE_KIND ? "performer" : kindKeyword(node.kind, membership)}»`);
   }
   if (annotation && node.name === "") {
     // Unnamed, the locale or language heads the note, else the body itself does (§8.2.3.4).
@@ -928,7 +993,7 @@ export function labelLines(
   if (statement && node.name === "" && node.text) {
     lines.push(node.text);
   } else if ((node.arrow === undefined || node.name !== "" || node.detail !== "" || (node.text ?? "") !== "") && (node.name !== "" || !statement || !keyword)) {
-    lines.push(...labelHead(node, draws("typings"), draws("qualifiers"), names).split("\n"));
+    lines.push(...labelHead(node, draws("typings"), draws("qualifiers"), names, membership?.multiplicity).split("\n"));
   }
   if (node.parallel && draws("keywords")) {
     lines.push("«parallel»");
@@ -1845,13 +1910,14 @@ function labelHead(
   typed: boolean,
   qualified: boolean,
   names?: ReadonlyMap<string, string>,
+  multiplicity = "",
 ): string {
   if (node.name === "") {
     return node.type === "" && (node.text ?? "") !== "" ? node.text! : node.kind;
   }
   const name = (node.inherited ? "^" : "") + (qualified
     ? node.name
-    : (names?.get(node.id) ?? simpleName(node.name)));
+    : (names?.get(node.id) ?? simpleName(node.name))) + multiplicity;
   return node.type === "" || !typed ? name : `${name} : ${node.type}`;
 }
 

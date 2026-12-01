@@ -392,6 +392,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	w.lines = options.Lines
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
+	w.labels.nested = r.nestedFeatures()
 	w.placeNodes(r.Roots, r.Edges)
 	w.edges = w.ledEdges(r.Edges)
 	w.collectPorts(r.Roots)

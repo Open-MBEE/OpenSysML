@@ -17,6 +17,9 @@ type labeller struct {
 	simple  map[*Node]string // a node's distinguishing suffix, when names are drawn simple
 	skin    dotSkin          // the DOT skin labels are composed and measured for
 	shown   Shown            // the optional notation elements the labels carry
+	// nested is what each usage's undrawn membership edge said of it, by node ID
+	// (Rendering.nestedFeatures); nil in a form that draws the edges.
+	nested map[string]featureMembership
 	// pinLines lists a node's parameter pins as label lines, for a form that
 	// draws no pin on a tree node.
 	pinLines bool
@@ -237,10 +240,39 @@ func (l labeller) head(node *Node) string {
 	case name == "":
 		return l.typeText(node)
 	case typ == "":
-		return l.text(usagePrefix(node.Inherited) + l.name(node))
+		return l.text(usagePrefix(node.Inherited)+l.name(node)) + l.multiplicity(node)
 	default:
-		return l.text(usagePrefix(node.Inherited) + l.name(node) + " : " + source.ReferenceEndNames(typ))
+		return l.text(usagePrefix(node.Inherited)+l.name(node)) + l.multiplicity(node) + l.text(" : "+source.ReferenceEndNames(typ))
 	}
+}
+
+// multiplicity is the multiplicity a nested usage's name is followed by, `wheels[4]`, when no
+// membership edge is drawn to carry it.
+func (l labeller) multiplicity(node *Node) string {
+	return l.nested[node.ID].multiplicity
+}
+
+// kindKeyword is the kind a node's keyword line names. A nested referential usage, which no
+// hollow diamond is drawn to say, is `ref` before its kind keyword and after its modifiers:
+// «ref part», «abstract ref part».
+func (l labeller) kindKeyword(node *Node) string {
+	keyword := ast.NotationKeyword(node.Kind)
+	if !l.nested[node.ID].reference || referentialKind(keyword) {
+		return node.Kind
+	}
+	return strings.TrimSuffix(node.Kind, keyword) + "ref " + keyword
+}
+
+// referentialKind reports a kind keyword that settles its usage's membership alone: an
+// attribute, an enumeration usage, an end or a bare variant is always referential, a port usage
+// wherever it is not nested in a port, and a `ref` says so already.
+func referentialKind(keyword string) bool {
+	first, _, _ := strings.Cut(keyword, " ")
+	switch first {
+	case "attribute", "enum", "port", "end", "variant", "ref":
+		return true
+	}
+	return false
 }
 
 // headName splits the head of a named node at its name: the text before the
@@ -400,7 +432,7 @@ func (l labeller) keyword(node *Node) string {
 	if node.Kind == swimlaneKind {
 		return "«" + performerKeyword + "»"
 	}
-	return "«" + node.Kind + "»"
+	return "«" + l.kindKeyword(node) + "»"
 }
 
 // details are the lines of a node's label after its title: its notes, one

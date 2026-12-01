@@ -1,0 +1,4281 @@
+{
+  "collapsed-ports mixed": {
+    "view": "",
+    "kind": "mixed",
+    "style": "pilot",
+    "stated": "no view declared; rendering /collapsed-ports.sysml directly",
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "keywords",
+      "annotations"
+    ],
+    "form": "mermaid",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\n---\n%% mixed rendering (no view declared; rendering /collapsed-ports.sysml directly)\n%% layout: n6 collapsed\nflowchart TD\n  n4[\"`*«port def»*\n**Fuel**`\"]\n  subgraph n5 [\"`*«part def»* **Vehicle**`\"]\n    direction TD\n    n5_anchor[\" \"]\n    subgraph n6 [\"`*«part»* **engine**`\"]\n      direction TD\n      n6_anchor[\" \"]\n      n7(\"`*«port»*\n**fuelIn**`\")\n      n8(\"`*«port»*\n**shaftOut**`\")\n      n13(\"`*«attribute»*\n**mass**`\")\n    end\n    subgraph n9 [\"`*«part»* **tank**`\"]\n      direction TD\n      n10(\"`*«port»*\n**fuelOut**`\")\n    end\n    subgraph n11 [\"`*«part»* **wheel**`\"]\n      direction TD\n      n12(\"`*«port»*\n**hub**`\")\n    end\n  end\n  subgraph n0 [\"`*«metadata»* **''**`\"]\n    direction TD\n    n1(\"`*«attribute»*\n**collapsed**`\")\n  end\n  n2(\"`*«view»*\n**tree**`\")\n  n3(\"`*«view»*\n**wiring**`\")\n  n10 === n7\n  n8 === n12\n  n6_anchor === n10\n  n2 -.-\u003e|\"«expose»\"| n5_anchor\n  n3 -.-\u003e|\"«expose»\"| n5_anchor\n  n7 --\u003e|\"typing\"| n4\n  n8 --\u003e|\"typing\"| n4\n  n10 --\u003e|\"typing\"| n4\n  n12 --\u003e|\"typing\"| n4\n  classDef anchor fill:none,stroke:none\n  class n5_anchor,n6_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
+    "nodes": [
+      {
+        "id": "n4",
+        "kind": "port def",
+        "name": "FoldedPorts::Fuel",
+        "type": "",
+        "detail": "",
+        "fqn": "FoldedPorts::Fuel",
+        "declaredHere": true,
+        "notation": "port def",
+        "owners": [
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 1
+            },
+            "end": {
+              "line": 4,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 10
+            },
+            "end": {
+              "line": 4,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n5",
+        "kind": "part def",
+        "name": "FoldedPorts::Vehicle",
+        "type": "",
+        "detail": "",
+        "fqn": "FoldedPorts::Vehicle",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 1
+            },
+            "end": {
+              "line": 25,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 10
+            },
+            "end": {
+              "line": 6,
+              "character": 17
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n6",
+        "kind": "part",
+        "name": "engine",
+        "type": "",
+        "detail": "",
+        "parent": "n5",
+        "fqn": "FoldedPorts::Vehicle::engine",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 2
+            },
+            "end": {
+              "line": 15,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 7
+            },
+            "end": {
+              "line": 7,
+              "character": 13
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        },
+        "collapsed": true
+      },
+      {
+        "id": "n7",
+        "kind": "port",
+        "name": "fuelIn",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n8",
+        "kind": "port",
+        "name": "shaftOut",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n13",
+        "kind": "attribute",
+        "name": "mass",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "fqn": "FoldedPorts::Vehicle::engine::mass",
+        "declaredHere": true,
+        "notation": "attribute",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 3
+            },
+            "end": {
+              "line": 14,
+              "character": 39
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 17
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n9",
+        "kind": "part",
+        "name": "tank",
+        "type": "",
+        "detail": "",
+        "parent": "n5",
+        "fqn": "FoldedPorts::Vehicle::tank",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 16,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 16,
+              "character": 7
+            },
+            "end": {
+              "line": 16,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n10",
+        "kind": "port",
+        "name": "fuelOut",
+        "type": "",
+        "detail": "",
+        "parent": "n9",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::tank",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n11",
+        "kind": "part",
+        "name": "wheel",
+        "type": "",
+        "detail": "",
+        "parent": "n5",
+        "fqn": "FoldedPorts::Vehicle::wheel",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 2
+            },
+            "end": {
+              "line": 21,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 7
+            },
+            "end": {
+              "line": 19,
+              "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n12",
+        "kind": "port",
+        "name": "hub",
+        "type": "",
+        "detail": "",
+        "parent": "n11",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::wheel",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n0",
+        "kind": "metadata",
+        "name": "FoldedPorts::''",
+        "type": "",
+        "detail": "",
+        "declaration": {
+          "start": {
+            "line": 29,
+            "character": 1
+          },
+          "end": {
+            "line": 29,
+            "character": 60
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 1
+            },
+            "end": {
+              "line": 29,
+              "character": 60
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n1",
+        "kind": "attribute",
+        "name": "collapsed",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "declaration": {
+          "start": {
+            "line": 29,
+            "character": 41
+          },
+          "end": {
+            "line": 29,
+            "character": 58
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 41
+            },
+            "end": {
+              "line": 29,
+              "character": 58
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 29,
+              "character": 41
+            },
+            "end": {
+              "line": 29,
+              "character": 50
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n2",
+        "kind": "view",
+        "name": "FoldedPorts::tree",
+        "type": "",
+        "detail": "",
+        "fqn": "FoldedPorts::tree",
+        "declaredHere": true,
+        "notation": "view",
+        "owners": [
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 31,
+              "character": 1
+            },
+            "end": {
+              "line": 34,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 31,
+              "character": 6
+            },
+            "end": {
+              "line": 31,
+              "character": 10
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n3",
+        "kind": "view",
+        "name": "FoldedPorts::wiring",
+        "type": "",
+        "detail": "",
+        "fqn": "FoldedPorts::wiring",
+        "declaredHere": true,
+        "notation": "view",
+        "owners": [
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 36,
+              "character": 1
+            },
+            "end": {
+              "line": 39,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 36,
+              "character": 6
+            },
+            "end": {
+              "line": 36,
+              "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n10",
+        "to": "n7",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 22,
+            "character": 2
+          },
+          "end": {
+            "line": 22,
+            "character": 40
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 22,
+              "character": 2
+            },
+            "end": {
+              "line": 22,
+              "character": 40
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n8",
+        "to": "n12",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 23,
+            "character": 2
+          },
+          "end": {
+            "line": 23,
+            "character": 39
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 23,
+              "character": 2
+            },
+            "end": {
+              "line": 23,
+              "character": 39
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n10",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 24,
+            "character": 2
+          },
+          "end": {
+            "line": 24,
+            "character": 47
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 24,
+              "character": 2
+            },
+            "end": {
+              "line": 24,
+              "character": 47
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n6",
+        "label": "",
+        "kind": "composition",
+        "fqn": "FoldedPorts::Vehicle::engine",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 2
+            },
+            "end": {
+              "line": 15,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 7
+            },
+            "end": {
+              "line": 7,
+              "character": 13
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n8",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n13",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::engine::mass",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 3
+            },
+            "end": {
+              "line": 14,
+              "character": 39
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 13
+            },
+            "end": {
+              "line": 14,
+              "character": 17
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n9",
+        "label": "",
+        "kind": "composition",
+        "fqn": "FoldedPorts::Vehicle::tank",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 16,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 16,
+              "character": 7
+            },
+            "end": {
+              "line": 16,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n9",
+        "to": "n10",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n11",
+        "label": "",
+        "kind": "composition",
+        "fqn": "FoldedPorts::Vehicle::wheel",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 2
+            },
+            "end": {
+              "line": 21,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 7
+            },
+            "end": {
+              "line": 19,
+              "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n11",
+        "to": "n12",
+        "label": "",
+        "kind": "reference",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": "",
+        "kind": "reference",
+        "declaration": {
+          "start": {
+            "line": 29,
+            "character": 41
+          },
+          "end": {
+            "line": 29,
+            "character": 58
+          }
+        },
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 41
+            },
+            "end": {
+              "line": 29,
+              "character": 58
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 29,
+              "character": 41
+            },
+            "end": {
+              "line": 29,
+              "character": 50
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n2",
+        "to": "n5",
+        "label": "«expose»",
+        "kind": "expose",
+        "fqn": "FoldedPorts::tree",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 31,
+              "character": 1
+            },
+            "end": {
+              "line": 34,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 31,
+              "character": 6
+            },
+            "end": {
+              "line": 31,
+              "character": 10
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n3",
+        "to": "n5",
+        "label": "«expose»",
+        "kind": "expose",
+        "fqn": "FoldedPorts::wiring",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 36,
+              "character": 1
+            },
+            "end": {
+              "line": 39,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 36,
+              "character": 6
+            },
+            "end": {
+              "line": 36,
+              "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n7",
+        "to": "n4",
+        "label": "",
+        "kind": "typing",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n8",
+        "to": "n4",
+        "label": "",
+        "kind": "typing",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n4",
+        "label": "",
+        "kind": "typing",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "from": "n12",
+        "to": "n4",
+        "label": "",
+        "kind": "typing",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      }
+    ],
+    "notices": [],
+    "version": 1
+  },
+  "depth-interconnection mixed": {
+    "view": "",
+    "kind": "mixed",
+    "style": "pilot",
+    "stated": "no view declared; rendering /depth-interconnection.sysml directly",
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "keywords",
+      "annotations"
+    ],
+    "form": "mermaid",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\n---\n%% mixed rendering (no view declared; rendering /depth-interconnection.sysml directly)\nflowchart TD\n  n2[\"`*«port def»*\n**Signal**`\"]\n  subgraph n3 [\"`*«part»* **system**`\"]\n    direction TD\n    n3_anchor[\" \"]\n    subgraph n4 [\"`*«part»* **plant**`\"]\n      direction TD\n      n5(\"`*«port»*\n**status**`\")\n      subgraph n6 [\"`*«part»* **pump**`\"]\n        direction TD\n        n7(\"`*«port»*\n**'out'**`\")\n        subgraph n8 [\"`*«part»* **motor**`\"]\n          direction TD\n          n9(\"`*«part»*\n**rotor**`\")\n        end\n      end\n      subgraph n10 [\"`*«part»* **tank**`\"]\n        direction TD\n        n11(\"`*«port»*\n**'in'**`\")\n      end\n    end\n    subgraph n12 [\"`*«part»* **controller**`\"]\n      direction TD\n      n13(\"`*«port»*\n**cmd**`\")\n      n14(\"`*«port»*\n**monitor**`\")\n    end\n  end\n  subgraph n0 [\"`*«view»* **links**`\"]\n    direction TD\n    n0_anchor[\" \"]\n    n1(\"`*«attribute»*\n**depth**`\")\n  end\n  n7 === n11\n  n13 === n7\n  n14 === n5\n  n0_anchor -.-\u003e|\"«expose»\"| n3_anchor\n  n5 --\u003e|\"typing\"| n2\n  n7 --\u003e|\"typing\"| n2\n  n11 --\u003e|\"typing\"| n2\n  n13 --\u003e|\"typing\"| n2\n  n14 --\u003e|\"typing\"| n2\n  classDef anchor fill:none,stroke:none\n  class n0_anchor,n3_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
+    "nodes": [
+      {
+        "id": "n2",
+        "kind": "port def",
+        "name": "DepthLinks::Signal",
+        "type": "",
+        "detail": "",
+        "fqn": "DepthLinks::Signal",
+        "declaredHere": true,
+        "notation": "port def",
+        "owners": [
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 3,
+              "character": 1
+            },
+            "end": {
+              "line": 3,
+              "character": 17
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 3,
+              "character": 10
+            },
+            "end": {
+              "line": 3,
+              "character": 16
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n3",
+        "kind": "part",
+        "name": "DepthLinks::system",
+        "type": "",
+        "detail": "",
+        "fqn": "DepthLinks::system",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 1
+            },
+            "end": {
+              "line": 27,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 5,
+              "character": 6
+            },
+            "end": {
+              "line": 5,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n4",
+        "kind": "part",
+        "name": "plant",
+        "type": "",
+        "detail": "",
+        "parent": "n3",
+        "fqn": "DepthLinks::system::plant",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 7
+            },
+            "end": {
+              "line": 6,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n5",
+        "kind": "port",
+        "name": "status",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "DepthLinks::system::plant::status",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n6",
+        "kind": "part",
+        "name": "pump",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "DepthLinks::system::plant::pump",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 13,
+              "character": 4
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n7",
+        "kind": "port",
+        "name": "'out'",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "fqn": "DepthLinks::system::plant::pump::'out'",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::pump",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 4
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 9
+            },
+            "end": {
+              "line": 9,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n8",
+        "kind": "part",
+        "name": "motor",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "fqn": "DepthLinks::system::plant::pump::motor",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::pump",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 10,
+              "character": 4
+            },
+            "end": {
+              "line": 12,
+              "character": 5
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 10,
+              "character": 9
+            },
+            "end": {
+              "line": 10,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n9",
+        "kind": "part",
+        "name": "rotor",
+        "type": "",
+        "detail": "",
+        "parent": "n8",
+        "fqn": "DepthLinks::system::plant::pump::motor::rotor",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::pump::motor",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant::pump",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 5
+            },
+            "end": {
+              "line": 11,
+              "character": 16
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 11,
+              "character": 10
+            },
+            "end": {
+              "line": 11,
+              "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n10",
+        "kind": "part",
+        "name": "tank",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "DepthLinks::system::plant::tank",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 3
+            },
+            "end": {
+              "line": 16,
+              "character": 4
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 8
+            },
+            "end": {
+              "line": 14,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n11",
+        "kind": "port",
+        "name": "'in'",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "DepthLinks::system::plant::tank::'in'",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::tank",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 4
+            },
+            "end": {
+              "line": 15,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 9
+            },
+            "end": {
+              "line": 15,
+              "character": 13
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n12",
+        "kind": "part",
+        "name": "controller",
+        "type": "",
+        "detail": "",
+        "parent": "n3",
+        "fqn": "DepthLinks::system::controller",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 2
+            },
+            "end": {
+              "line": 22,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 7
+            },
+            "end": {
+              "line": 19,
+              "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n13",
+        "kind": "port",
+        "name": "cmd",
+        "type": "",
+        "detail": "",
+        "parent": "n12",
+        "fqn": "DepthLinks::system::controller::cmd",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::controller",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n14",
+        "kind": "port",
+        "name": "monitor",
+        "type": "",
+        "detail": "",
+        "parent": "n12",
+        "fqn": "DepthLinks::system::controller::monitor",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::controller",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 3
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 8
+            },
+            "end": {
+              "line": 21,
+              "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n0",
+        "kind": "view",
+        "name": "DepthLinks::links",
+        "type": "",
+        "detail": "",
+        "fqn": "DepthLinks::links",
+        "declaredHere": true,
+        "notation": "view",
+        "owners": [
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 1
+            },
+            "end": {
+              "line": 33,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 29,
+              "character": 6
+            },
+            "end": {
+              "line": 29,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n1",
+        "kind": "attribute",
+        "name": "depth",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "DepthLinks::links::depth",
+        "declaredHere": true,
+        "notation": "attribute",
+        "owners": [
+          {
+            "fqn": "DepthLinks::links",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 31,
+              "character": 2
+            },
+            "end": {
+              "line": 31,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 31,
+              "character": 12
+            },
+            "end": {
+              "line": 31,
+              "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n7",
+        "to": "n11",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 17,
+            "character": 3
+          },
+          "end": {
+            "line": 17,
+            "character": 31
+          }
+        },
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 31
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n13",
+        "to": "n7",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 25,
+            "character": 2
+          },
+          "end": {
+            "line": 25,
+            "character": 43
+          }
+        },
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 25,
+              "character": 2
+            },
+            "end": {
+              "line": 25,
+              "character": 43
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n14",
+        "to": "n5",
+        "label": "",
+        "kind": "connection",
+        "declaration": {
+          "start": {
+            "line": 26,
+            "character": 2
+          },
+          "end": {
+            "line": 26,
+            "character": 45
+          }
+        },
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 26,
+              "character": 2
+            },
+            "end": {
+              "line": 26,
+              "character": 45
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n3",
+        "to": "n4",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::plant",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 7
+            },
+            "end": {
+              "line": 6,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n5",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::plant::status",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n6",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::plant::pump",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 13,
+              "character": 4
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n7",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::plant::pump::'out'",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 4
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 9
+            },
+            "end": {
+              "line": 9,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n6",
+        "to": "n8",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::plant::pump::motor",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 10,
+              "character": 4
+            },
+            "end": {
+              "line": 12,
+              "character": 5
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 10,
+              "character": 9
+            },
+            "end": {
+              "line": 10,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n8",
+        "to": "n9",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::plant::pump::motor::rotor",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 5
+            },
+            "end": {
+              "line": 11,
+              "character": 16
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 11,
+              "character": 10
+            },
+            "end": {
+              "line": 11,
+              "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n10",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::plant::tank",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 3
+            },
+            "end": {
+              "line": 16,
+              "character": 4
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 8
+            },
+            "end": {
+              "line": 14,
+              "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n11",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::plant::tank::'in'",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 4
+            },
+            "end": {
+              "line": 15,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 9
+            },
+            "end": {
+              "line": 15,
+              "character": 13
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n3",
+        "to": "n12",
+        "label": "",
+        "kind": "composition",
+        "fqn": "DepthLinks::system::controller",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 19,
+              "character": 2
+            },
+            "end": {
+              "line": 22,
+              "character": 3
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 19,
+              "character": 7
+            },
+            "end": {
+              "line": 19,
+              "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n12",
+        "to": "n13",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::controller::cmd",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n12",
+        "to": "n14",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::system::controller::monitor",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 3
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 8
+            },
+            "end": {
+              "line": 21,
+              "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": "",
+        "kind": "reference",
+        "fqn": "DepthLinks::links::depth",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 31,
+              "character": 2
+            },
+            "end": {
+              "line": 31,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 31,
+              "character": 12
+            },
+            "end": {
+              "line": 31,
+              "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n3",
+        "label": "«expose»",
+        "kind": "expose",
+        "fqn": "DepthLinks::links",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 29,
+              "character": 1
+            },
+            "end": {
+              "line": 33,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 29,
+              "character": 6
+            },
+            "end": {
+              "line": 29,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "DepthLinks::system::plant::status",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n7",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "DepthLinks::system::plant::pump::'out'",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 4
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 9
+            },
+            "end": {
+              "line": 9,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n11",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "DepthLinks::system::plant::tank::'in'",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 4
+            },
+            "end": {
+              "line": 15,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 9
+            },
+            "end": {
+              "line": 15,
+              "character": 13
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n13",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "DepthLinks::system::controller::cmd",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "from": "n14",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "DepthLinks::system::controller::monitor",
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 3
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 8
+            },
+            "end": {
+              "line": 21,
+              "character": 15
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      }
+    ],
+    "notices": [],
+    "version": 1
+  },
+  "mixed-memberships memberships": {
+    "view": "MixedMemberships::memberships",
+    "kind": "mixed",
+    "style": "pilot",
+    "stated": "render asMixedDiagram",
+    "shown": [
+      "port-symbols",
+      "compartments",
+      "keywords",
+      "annotations"
+    ],
+    "form": "mermaid",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\ntitle: \"«view» MixedMemberships::memberships\"\n---\n%% MixedMemberships::memberships — mixed rendering (render asMixedDiagram)\nflowchart TD\n  subgraph n0 [\"`*«package»* **MixedMemberships**`\"]\n    direction TD\n    subgraph n1 [\"`*«package»* **Library**`\"]\n      direction TD\n      n2[\"`*«attribute def»*\n**Pressure**`\"]\n      n8[\"`*«port def»*\n**FluidPort**`\"]\n    end\n    n9[\"`*«part def»*\n**Impeller**`\"]\n    subgraph n10 [\"`*«part def»* **Pump**`\"]\n      direction TD\n      n18(\"`*«attribute»*\n**pressure**`\")\n      n11(\"`*«port»*\n**outlet**`\")\n      n12(\"`*«part»*\n**impeller**`\")\n      n13(\"`*«ref part»*\n**spare**`\")\n      n19(\"`*«action»*\n**prime**\ndeclares no nodes`\")\n      n20(\"`*«state»*\n**armed**\ndeclares no states`\")\n      n14[\"`*«part def»*\n**Seal**`\"]\n    end\n    n3[\"`*«concern def»*\n**Containment**`\"]\n    subgraph n4 [\"`*«requirement def»* **Safety**`\"]\n      direction TD\n      n15(\"`*«require constraint»*\n**minPressure**`\")\n      n16(\"`*«assume constraint»*\n**primedPump**`\")\n      n17(\"`*«assert constraint»*\n**sealed**`\")\n      n5(\"`*«frame concern»*\n**contained**`\")\n    end\n    n6(\"`*«view»*\n**memberships**`\")\n    n7(\"`*«view»*\n**membershipsLayout**`\")\n  end\n  n5 --\u003e|\"typing\"| n3\n  n11 --\u003e|\"typing\"| n8\n  n12 --\u003e|\"typing\"| n9\n  n13 --\u003e|\"typing\"| n9\n  n18 --\u003e|\"typing\"| n2\n",
+    "nodes": [
+      {
+        "id": "n0",
+        "kind": "package",
+        "name": "MixedMemberships",
+        "type": "",
+        "detail": "",
+        "fqn": "MixedMemberships",
+        "declaredHere": true,
+        "notation": "package",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 0
+            },
+            "end": {
+              "line": 41,
+              "character": 1
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 0,
+              "character": 8
+            },
+            "end": {
+              "line": 0,
+              "character": 24
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n1",
+        "kind": "package",
+        "name": "Library",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::Library",
+        "declaredHere": true,
+        "notation": "package",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 1
+            },
+            "end": {
+              "line": 7,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 9
+            },
+            "end": {
+              "line": 4,
+              "character": 16
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n2",
+        "kind": "attribute def",
+        "name": "Pressure",
+        "type": "",
+        "detail": "",
+        "parent": "n1",
+        "fqn": "MixedMemberships::Library::Pressure",
+        "declaredHere": true,
+        "notation": "attribute def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Library",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 2
+            },
+            "end": {
+              "line": 5,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 5,
+              "character": 16
+            },
+            "end": {
+              "line": 5,
+              "character": 24
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n8",
+        "kind": "port def",
+        "name": "MixedMemberships::Library::FluidPort",
+        "type": "",
+        "detail": "",
+        "parent": "n1",
+        "fqn": "MixedMemberships::Library::FluidPort",
+        "declaredHere": true,
+        "notation": "port def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Library",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 6,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 11
+            },
+            "end": {
+              "line": 6,
+              "character": 20
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n9",
+        "kind": "part def",
+        "name": "MixedMemberships::Impeller",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::Impeller",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 10
+            },
+            "end": {
+              "line": 9,
+              "character": 18
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n10",
+        "kind": "part def",
+        "name": "MixedMemberships::Pump",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::Pump",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 1
+            },
+            "end": {
+              "line": 19,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 11,
+              "character": 10
+            },
+            "end": {
+              "line": 11,
+              "character": 14
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n18",
+        "kind": "attribute",
+        "name": "pressure",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::pressure",
+        "declaredHere": true,
+        "notation": "attribute",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 12,
+              "character": 2
+            },
+            "end": {
+              "line": 12,
+              "character": 41
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 12,
+              "character": 12
+            },
+            "end": {
+              "line": 12,
+              "character": 20
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n11",
+        "kind": "port",
+        "name": "outlet",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::outlet",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 13,
+              "character": 2
+            },
+            "end": {
+              "line": 13,
+              "character": 35
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 13,
+              "character": 7
+            },
+            "end": {
+              "line": 13,
+              "character": 13
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n12",
+        "kind": "part",
+        "name": "impeller",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::impeller",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 2
+            },
+            "end": {
+              "line": 14,
+              "character": 27
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 7
+            },
+            "end": {
+              "line": 14,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n13",
+        "kind": "part",
+        "name": "spare",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::spare",
+        "declaredHere": true,
+        "notation": "part",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 2
+            },
+            "end": {
+              "line": 15,
+              "character": 28
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 11
+            },
+            "end": {
+              "line": 15,
+              "character": 16
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n19",
+        "kind": "action",
+        "name": "MixedMemberships::Pump::prime",
+        "type": "",
+        "detail": "declares no nodes",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::prime",
+        "declaredHere": true,
+        "notation": "action",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 16,
+              "character": 2
+            },
+            "end": {
+              "line": 16,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n20",
+        "kind": "state",
+        "name": "MixedMemberships::Pump::armed",
+        "type": "",
+        "detail": "declares no states",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::armed",
+        "declaredHere": true,
+        "notation": "state",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 2
+            },
+            "end": {
+              "line": 17,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 13
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n14",
+        "kind": "part def",
+        "name": "Seal",
+        "type": "",
+        "detail": "",
+        "parent": "n10",
+        "fqn": "MixedMemberships::Pump::Seal",
+        "declaredHere": true,
+        "notation": "part def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Pump",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 18,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 16
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 18,
+              "character": 11
+            },
+            "end": {
+              "line": 18,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n3",
+        "kind": "concern def",
+        "name": "Containment",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::Containment",
+        "declaredHere": true,
+        "notation": "concern def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 1
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 13
+            },
+            "end": {
+              "line": 21,
+              "character": 24
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n4",
+        "kind": "requirement def",
+        "name": "Safety",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::Safety",
+        "declaredHere": true,
+        "notation": "requirement def",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 23,
+              "character": 1
+            },
+            "end": {
+              "line": 28,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 23,
+              "character": 17
+            },
+            "end": {
+              "line": 23,
+              "character": 23
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n15",
+        "kind": "require constraint",
+        "name": "MixedMemberships::Safety::minPressure",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "MixedMemberships::Safety::minPressure",
+        "declaredHere": true,
+        "notation": "require constraint",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Safety",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 24,
+              "character": 2
+            },
+            "end": {
+              "line": 24,
+              "character": 41
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 24,
+              "character": 21
+            },
+            "end": {
+              "line": 24,
+              "character": 32
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n16",
+        "kind": "assume constraint",
+        "name": "MixedMemberships::Safety::primedPump",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "MixedMemberships::Safety::primedPump",
+        "declaredHere": true,
+        "notation": "assume constraint",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Safety",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 25,
+              "character": 2
+            },
+            "end": {
+              "line": 25,
+              "character": 39
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 25,
+              "character": 20
+            },
+            "end": {
+              "line": 25,
+              "character": 30
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n17",
+        "kind": "assert constraint",
+        "name": "MixedMemberships::Safety::sealed",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "MixedMemberships::Safety::sealed",
+        "declaredHere": true,
+        "notation": "assert constraint",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Safety",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 26,
+              "character": 2
+            },
+            "end": {
+              "line": 26,
+              "character": 35
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 26,
+              "character": 20
+            },
+            "end": {
+              "line": 26,
+              "character": 26
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n5",
+        "kind": "frame concern",
+        "name": "contained",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "fqn": "MixedMemberships::Safety::contained",
+        "declaredHere": true,
+        "notation": "frame",
+        "owners": [
+          {
+            "fqn": "MixedMemberships::Safety",
+            "feature": false
+          },
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 27,
+              "character": 2
+            },
+            "end": {
+              "line": 27,
+              "character": 40
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 27,
+              "character": 16
+            },
+            "end": {
+              "line": 27,
+              "character": 25
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n6",
+        "kind": "view",
+        "name": "memberships",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::memberships",
+        "declaredHere": true,
+        "notation": "view",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 30,
+              "character": 1
+            },
+            "end": {
+              "line": 33,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 30,
+              "character": 6
+            },
+            "end": {
+              "line": 30,
+              "character": 17
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "id": "n7",
+        "kind": "view",
+        "name": "membershipsLayout",
+        "type": "",
+        "detail": "",
+        "parent": "n0",
+        "fqn": "MixedMemberships::membershipsLayout",
+        "declaredHere": true,
+        "notation": "view",
+        "owners": [
+          {
+            "fqn": "MixedMemberships",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 35,
+              "character": 1
+            },
+            "end": {
+              "line": 40,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 35,
+              "character": 6
+            },
+            "end": {
+              "line": 35,
+              "character": 23
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Library",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 4,
+              "character": 1
+            },
+            "end": {
+              "line": 7,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 4,
+              "character": 9
+            },
+            "end": {
+              "line": 4,
+              "character": 16
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Library::Pressure",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 5,
+              "character": 2
+            },
+            "end": {
+              "line": 5,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 5,
+              "character": 16
+            },
+            "end": {
+              "line": 5,
+              "character": 24
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n1",
+        "to": "n8",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Library::FluidPort",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 6,
+              "character": 2
+            },
+            "end": {
+              "line": 6,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 6,
+              "character": 11
+            },
+            "end": {
+              "line": 6,
+              "character": 20
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n9",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Impeller",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 1
+            },
+            "end": {
+              "line": 9,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 10
+            },
+            "end": {
+              "line": 9,
+              "character": 18
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n10",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Pump",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 11,
+              "character": 1
+            },
+            "end": {
+              "line": 19,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 11,
+              "character": 10
+            },
+            "end": {
+              "line": 11,
+              "character": 14
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n18",
+        "label": "",
+        "kind": "reference",
+        "fqn": "MixedMemberships::Pump::pressure",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 12,
+              "character": 2
+            },
+            "end": {
+              "line": 12,
+              "character": 41
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 12,
+              "character": 12
+            },
+            "end": {
+              "line": 12,
+              "character": 20
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n11",
+        "label": "",
+        "kind": "reference",
+        "fqn": "MixedMemberships::Pump::outlet",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 13,
+              "character": 2
+            },
+            "end": {
+              "line": 13,
+              "character": 35
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 13,
+              "character": 7
+            },
+            "end": {
+              "line": 13,
+              "character": 13
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n12",
+        "label": "",
+        "kind": "composition",
+        "fqn": "MixedMemberships::Pump::impeller",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 2
+            },
+            "end": {
+              "line": 14,
+              "character": 27
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 7
+            },
+            "end": {
+              "line": 14,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n13",
+        "label": "",
+        "kind": "reference",
+        "fqn": "MixedMemberships::Pump::spare",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 2
+            },
+            "end": {
+              "line": 15,
+              "character": 28
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 11
+            },
+            "end": {
+              "line": 15,
+              "character": 16
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n19",
+        "label": "",
+        "kind": "composition",
+        "fqn": "MixedMemberships::Pump::prime",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 16,
+              "character": 2
+            },
+            "end": {
+              "line": 16,
+              "character": 15
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 16,
+              "character": 9
+            },
+            "end": {
+              "line": 16,
+              "character": 14
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n20",
+        "label": "",
+        "kind": "composition",
+        "fqn": "MixedMemberships::Pump::armed",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 2
+            },
+            "end": {
+              "line": 17,
+              "character": 14
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 13
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n10",
+        "to": "n14",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Pump::Seal",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 18,
+              "character": 2
+            },
+            "end": {
+              "line": 18,
+              "character": 16
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 18,
+              "character": 11
+            },
+            "end": {
+              "line": 18,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n3",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Containment",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 1
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 13
+            },
+            "end": {
+              "line": 21,
+              "character": 24
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n4",
+        "label": "",
+        "kind": "containment",
+        "fqn": "MixedMemberships::Safety",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 23,
+              "character": 1
+            },
+            "end": {
+              "line": 28,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 23,
+              "character": 17
+            },
+            "end": {
+              "line": 23,
+              "character": 23
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n15",
+        "label": "require",
+        "kind": "require",
+        "fqn": "MixedMemberships::Safety::minPressure",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 24,
+              "character": 2
+            },
+            "end": {
+              "line": 24,
+              "character": 41
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 24,
+              "character": 21
+            },
+            "end": {
+              "line": 24,
+              "character": 32
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n16",
+        "label": "assume",
+        "kind": "assume",
+        "fqn": "MixedMemberships::Safety::primedPump",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 25,
+              "character": 2
+            },
+            "end": {
+              "line": 25,
+              "character": 39
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 25,
+              "character": 20
+            },
+            "end": {
+              "line": 25,
+              "character": 30
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n17",
+        "label": "assert",
+        "kind": "assert",
+        "fqn": "MixedMemberships::Safety::sealed",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 26,
+              "character": 2
+            },
+            "end": {
+              "line": 26,
+              "character": 35
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 26,
+              "character": 20
+            },
+            "end": {
+              "line": 26,
+              "character": 26
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n4",
+        "to": "n5",
+        "label": "frame",
+        "kind": "frame",
+        "fqn": "MixedMemberships::Safety::contained",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 27,
+              "character": 2
+            },
+            "end": {
+              "line": 27,
+              "character": 40
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 27,
+              "character": 16
+            },
+            "end": {
+              "line": 27,
+              "character": 25
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n6",
+        "label": "",
+        "kind": "composition",
+        "fqn": "MixedMemberships::memberships",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 30,
+              "character": 1
+            },
+            "end": {
+              "line": 33,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 30,
+              "character": 6
+            },
+            "end": {
+              "line": 30,
+              "character": 17
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n0",
+        "to": "n7",
+        "label": "",
+        "kind": "composition",
+        "fqn": "MixedMemberships::membershipsLayout",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 35,
+              "character": 1
+            },
+            "end": {
+              "line": 40,
+              "character": 2
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 35,
+              "character": 6
+            },
+            "end": {
+              "line": 35,
+              "character": 23
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n5",
+        "to": "n3",
+        "label": "",
+        "kind": "typing",
+        "fqn": "MixedMemberships::Safety::contained",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 27,
+              "character": 2
+            },
+            "end": {
+              "line": 27,
+              "character": 40
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 27,
+              "character": 16
+            },
+            "end": {
+              "line": 27,
+              "character": 25
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n11",
+        "to": "n8",
+        "label": "",
+        "kind": "typing",
+        "fqn": "MixedMemberships::Pump::outlet",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 13,
+              "character": 2
+            },
+            "end": {
+              "line": 13,
+              "character": 35
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 13,
+              "character": 7
+            },
+            "end": {
+              "line": 13,
+              "character": 13
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n12",
+        "to": "n9",
+        "label": "",
+        "kind": "typing",
+        "fqn": "MixedMemberships::Pump::impeller",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 14,
+              "character": 2
+            },
+            "end": {
+              "line": 14,
+              "character": 27
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 14,
+              "character": 7
+            },
+            "end": {
+              "line": 14,
+              "character": 15
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n13",
+        "to": "n9",
+        "label": "",
+        "kind": "typing",
+        "fqn": "MixedMemberships::Pump::spare",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 2
+            },
+            "end": {
+              "line": 15,
+              "character": 28
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 11
+            },
+            "end": {
+              "line": 15,
+              "character": 16
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      },
+      {
+        "from": "n18",
+        "to": "n2",
+        "label": "",
+        "kind": "typing",
+        "fqn": "MixedMemberships::Pump::pressure",
+        "origin": {
+          "uri": "file:///mixed-memberships.sysml",
+          "range": {
+            "start": {
+              "line": 12,
+              "character": 2
+            },
+            "end": {
+              "line": 12,
+              "character": 41
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 12,
+              "character": 12
+            },
+            "end": {
+              "line": 12,
+              "character": 20
+            }
+          },
+          "digest": "3ce3c36bd06283ad4e151a5dddad0eb8"
+        }
+      }
+    ],
+    "notices": [],
+    "frame": {
+      "name": "MixedMemberships::memberships",
+      "exposes": [
+        "expose MixedMemberships"
+      ]
+    },
+    "version": 1
+  }
+}

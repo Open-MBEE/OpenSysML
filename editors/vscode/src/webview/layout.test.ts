@@ -29,6 +29,7 @@ import {
   byCodeUnit,
   insertedWaypoint,
   ARROW_ROW,
+  featureMemberships,
   labelLines,
   labelSize,
   edgeLabelBox,
@@ -4307,6 +4308,50 @@ function statedAbout(from: string, to: string, kind: string, label = ""): Render
   };
 }
 
+test("a nested usage's label carries what its undrawn membership edge said", () => {
+  const nodes = [
+    node("car", "Car", { kind: "part def" }),
+    node("wheels", "wheels", { parent: "car", type: "Wheel" }),
+    node("driver", "driver", { parent: "car" }),
+    node("spare", "spare", { parent: "car", kind: "abstract part" }),
+    node("mass", "mass", { parent: "car", kind: "attribute" }),
+    node("plug", "plug", { parent: "car", kind: "port" }),
+    node("a", "a", { parent: "car", kind: "end part" }),
+    node("sedan", "sedan", { parent: "car", kind: "variant" }),
+    node("limit", "limit", { parent: "car", kind: "constraint" }),
+    node("far", "far"),
+  ];
+  const result: RenderResult = {
+    ...rendering(nodes, [], { kind: "mixed" }),
+    shown: ["keywords", "typings", "multiplicities"],
+    edges: [
+      membership("car", "wheels", "composition", "[4]"),
+      membership("car", "driver", "reference", "[0..1]"),
+      membership("car", "spare", "reference"),
+      membership("car", "mass", "reference"),
+      membership("car", "plug", "reference"),
+      membership("car", "a", "reference"),
+      membership("car", "sedan", "reference"),
+      // A relationship stated about a member, and a membership of no direct member, say nothing of the usage.
+      statedAbout("car", "limit", "reference", "[2]"),
+      membership("car", "far", "reference", "[3]"),
+    ],
+  };
+  const layout = layoutCanvas(result);
+  const lines = (id: string): string[] => layout.nodes.get(id)!.lines;
+  assert.deepEqual(lines("wheels"), ["«part»", "wheels[4] : Wheel"]);
+  assert.deepEqual(lines("driver"), ["«ref part»", "driver[0..1]"]);
+  assert.deepEqual(lines("spare"), ["«abstract ref part»", "spare"]);
+  // A kind that settles the membership alone takes no `ref`.
+  assert.deepEqual(lines("mass"), ["«attribute»", "mass"]);
+  assert.deepEqual(lines("plug"), ["«port»", "plug"]);
+  assert.deepEqual(lines("a"), ["«end part»", "a"]);
+  assert.deepEqual(lines("sedan"), ["«variant»", "sedan"]);
+  assert.deepEqual(lines("limit"), ["«constraint»", "limit"]);
+  assert.deepEqual(lines("far"), ["«part»", "far"]);
+  assert.deepEqual([...featureMemberships(result).keys()], ["wheels", "driver", "spare", "mass", "plug", "a", "sedan"]);
+});
+
 test("layoutCanvas draws no edge for the own membership of a member drawn inside its owner", async () => {
   await loadAvoid(WASM);
   const edges = [
@@ -4325,10 +4370,15 @@ test("layoutCanvas draws no edge for the own membership of a member drawn inside
   }
   assert.equal(layout.edges[4].hidden, false, "the typing edge is drawn");
   assert.deepEqual(listedEdges(layout), [edges[4]], "the Relations list counts no edge the nesting draws");
-  const plain = layoutCanvas(pumpRendering([edges[4]]));
+  // The members keep the lane under Pump's header, which the typing edge leaves Pump by, and
+  // hiding a kind the nesting draws moves nothing.
+  const header = headerBox(pump);
+  assert.ok(layout.nodes.get("impeller")!.box.y > header.y + header.height, "impeller sits a lane below Pump's header");
+  const hiding = layoutCanvas(pumpRendering(edges), { hiddenKinds: new Set(["composition", "reference", "containment", "require"]) });
   for (const [id, entry] of layout.nodes) {
-    assert.deepEqual(entry.box, plain.nodes.get(id)!.box, `${entry.node.name} sits where it does without the membership edges`);
+    assert.deepEqual(hiding.nodes.get(id)!.box, entry.box, `${entry.node.name} stays put when the membership kinds are hidden`);
   }
+  assert.deepEqual(hiding.edges[4].points, layout.edges[4].points, "the typing edge keeps its route");
 });
 
 test("layoutCanvas draws the membership edge to a member the model places outside its owner's box", async () => {
@@ -4486,11 +4536,47 @@ test("layoutCanvas leaves a container whose memberships the nesting draws below 
   );
   const sys = layout.nodes.get("sys")!;
   const header = headerBox(sys);
-  assert.equal(layout.nodes.get("a")!.box.y, header.y + header.height, "a sits flush under System's header");
+  assert.ok(layout.nodes.get("a")!.box.y > header.y + header.height, "a sits a lane below System's header");
   const typing = layout.edges[0];
   assert.ok(typing.rerouted);
   for (let i = 1; i < typing.points.length; i++) {
     assert.ok(!crossesInto(typing.points[i - 1], typing.points[i], header), `${describes(layout, typing)} crosses System's header`);
+  }
+});
+
+test("layoutCanvas leaves nested containers below their headers, the membership kinds shown or hidden", async () => {
+  await loadAvoid(WASM);
+  const drawing = rendering(
+    [
+      node("ext", "External", { kind: "part def", x: 600, y: 24, width: 96, height: 52 }),
+      node("sys", "System", { kind: "part def", x: 24, y: 200 }),
+      node("a", "a", { parent: "sys" }),
+      node("c", "c", { parent: "sys" }),
+      node("d", "d", { parent: "c" }),
+    ],
+    [
+      membership("d", "ext", "typing"),
+      membership("a", "ext", "typing"),
+      membership("sys", "a", "composition"),
+      membership("sys", "c", "composition"),
+      membership("c", "d", "composition"),
+    ],
+    { kind: "tree" },
+  );
+  for (const hiddenKinds of [undefined, new Set(["composition"])]) {
+    const layout = layoutCanvas(drawing, { hiddenKinds });
+    for (const typing of layout.edges.slice(0, 2)) {
+      assert.ok(typing.rerouted, `${describes(layout, typing)} is routed`);
+      for (const owner of ["sys", "c"]) {
+        const header = headerBox(layout.nodes.get(owner)!);
+        for (let i = 1; i < typing.points.length; i++) {
+          assert.ok(
+            !crossesInto(typing.points[i - 1], typing.points[i], header),
+            `${describes(layout, typing)} crosses ${owner}'s header${hiddenKinds ? " with composition hidden" : ""}`,
+          );
+        }
+      }
+    }
   }
 });
 
