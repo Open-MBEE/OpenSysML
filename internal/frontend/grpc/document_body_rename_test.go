@@ -175,6 +175,8 @@ func TestApplyEditsRenameRefusesAnUnreadProseBody(t *testing.T) {
 	for name, body := range map[string]string{
 		"a link title":      "\t\t * The overview: [overview](https://example.org/overview) and [Mount](sysml:telescope.mount \"the mount\").\n",
 		"a link definition": "\t\t * [m]: sysml:telescope.mount\n\t\t *\n\t\t * See [the mount][m] and [it](sysml:telescope.mount).\n",
+		"a blank before":    "\t\t * [m]: sysml:telescope.base\n\t\t *\n\t\t * See [it](<sysml: telescope.mount>).\n",
+		"a blank within":    "\t\t * [m]: sysml:telescope.base\n\t\t *\n\t\t * See [it](<sysml:telescope. mount>).\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", proseModel(body))})
@@ -199,7 +201,7 @@ func TestApplyEditsRenameRefusesAnUnconvertedAsciiDocLink(t *testing.T) {
 	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
 	srv := mustNewService(t, 10)
 	defer srv.Close()
-	model := strings.Replace(proseModel("\t\t * The overview: sysml:ref[telescope.mount, the mount].\n"), "markdown", "asciidoc", 1)
+	model := strings.Replace(proseModel("\t\t * The overview: sysml:ref[ telescope.mount, the mount].\n"), "markdown", "asciidoc", 1)
 	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model)})
 	if err != nil {
 		t.Fatalf("ParseSources: %v", err)

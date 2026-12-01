@@ -100,6 +100,19 @@ func TestLinksWriteReadsOnlyLinkDestinations(t *testing.T) {
 		{"[m](<sysml:telescope.'a\\<b'> \"t\")", "a<b", true},
 		{"[m](sysml:telescope.e \"t\") there", "e", true},
 		{"[m](sysml:telescope.base \"the e\") there", "e", false},
+		{"sysml:ref[ telescope.mount] kbd:[x]", "mount", true},
+		{"sysml:value[telescope.mass] kbd:[x]", "value", false},
+		{"[m](sysml:value:telescope.mass \"t\")", "value", false},
+		{"[m](sysml:value:telescope.value \"t\")", "value", true},
+		{"sysml:ref[telescope . mount, a label]", "mount", true},
+		{"sysml:value[ mass] kbd:[x]", "mass", true},
+		{"sysml:ref[telescope.base, the mount]", "mount", false},
+		{"<< Demo::mount ,the mount>>", "mount", true},
+		{"[m](<sysml: telescope.mount> \"t\")", "mount", true},
+		{"[m](<sysml:telescope. mount> \"t\")", "mount", true},
+		{"[m]( < sysml:value: mass > \"t\")", "mass", true},
+		{"[m](<sysml:telescope.base> \"mount\")", "mount", false},
+		{"[m](sysml:telescope.base \"the mount\")", "mount", false},
 	} {
 		if got := LinksWrite(tc.body, tc.name); got != tc.want {
 			t.Errorf("LinksWrite(%q, %q) = %v, want %v", tc.body, tc.name, got, tc.want)

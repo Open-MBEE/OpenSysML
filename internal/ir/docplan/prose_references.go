@@ -217,19 +217,23 @@ func (p *proseLinks) add(link ProseReference, ref resolve.Reference, parts []sou
 	p.refs = append(p.refs, link)
 }
 
-// LinksWrite reports whether a link of a body that does not parse may write name: bare or
-// quoted in what follows a link opener, up to the space or bracket that ends a destination.
+// LinksWrite reports whether a link of a body that does not parse may write name, bare or
+// quoted, in the destination that follows a link opener, read up to what closes its form.
 func LinksWrite(body, name string) bool {
 	quoted := source.UnrestrictedNameText(name)
 	for _, opener := range []string{markup.RefScheme, "<<", "xref:"} {
-		for rest := body; ; {
-			_, after, ok := strings.Cut(rest, opener)
-			if !ok {
+		for at := 0; ; {
+			i := strings.Index(body[at:], opener)
+			if i < 0 {
 				break
 			}
-			rest = after
+			before := strings.TrimRight(body[:at+i], " \t")
+			at += i + len(opener)
 			// A Markdown destination may write `<`, `>`, `(` and `)` escaped.
-			destination := writtenDestination(rest)
+			destination := writtenDestination(body[at:], closersOf(opener, before, body[at:]))
+			for _, form := range []string{"ref[", "value[", markup.ValuePrefix} {
+				destination = strings.TrimPrefix(destination, form)
+			}
 			read, _ := markup.ReadDestination(destination)
 			if strings.Contains(destination, quoted) || strings.Contains(read, quoted) || writesBare(destination, name) {
 				return true
@@ -239,17 +243,33 @@ func LinksWrite(body, name string) bool {
 	return false
 }
 
-// writtenDestination is the start of rest up to the first space, comma or closing bracket
-// outside a quoted name.
-func writtenDestination(rest string) string {
+// closersOf is the bytes that end the destination after opener: a macro's or a cross
+// reference's label, an angle destination's bracket, else a bare destination's first blank.
+func closersOf(opener, before, rest string) string {
+	switch {
+	case opener == "<<":
+		return ",>"
+	case opener == "xref:":
+		return " \t["
+	case strings.HasPrefix(rest, "ref[") || strings.HasPrefix(rest, "value["):
+		return ",]"
+	case strings.HasSuffix(before, "<"):
+		return ">"
+	}
+	return " \t)"
+}
+
+// writtenDestination is the start of rest up to a line break or the first of closers
+// outside a quoted name and unescaped.
+func writtenDestination(rest, closers string) string {
 	quoted := false
 	for i := 0; i < len(rest); i++ {
 		switch c := rest[i]; {
-		case c == '\\' && quoted:
+		case c == '\\':
 			i++
 		case c == '\'':
 			quoted = !quoted
-		case c == '\n', !quoted && strings.IndexByte(" \t,)]>", c) >= 0:
+		case c == '\n', !quoted && strings.IndexByte(closers, c) >= 0:
 			return rest[:i]
 		}
 	}
