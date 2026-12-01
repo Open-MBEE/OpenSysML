@@ -5040,6 +5040,14 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	}
 	var impliedBases []string
 	if metaclass, known := e.options.Structure.Metaclass(element); known {
+		trigger, ok := e.structureIsTriggerAccept(element, metaclass)
+		if !ok {
+			return nil, false
+		}
+		if trigger && kind != source.KindKerML {
+			// A trigger's accept is no subaction either: it subsets neither acceptActions nor acceptSubactions.
+			return []string{semantics.TransitionAccepterFQN}, true
+		}
 		impliedBases = e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	}
 	if len(impliedBases) == 0 && element.Node != nil {
@@ -5056,6 +5064,24 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 		impliedBases = append(impliedBases, nested)
 	}
 	return impliedBases, true
+}
+
+// structureIsTriggerAccept reports an accept a transition owns as its trigger, which subsets
+// TransitionAction::accepter in place of a standalone accept's acceptActions (SysML 8.3.17.2).
+func (e *Evaluator) structureIsTriggerAccept(element Element, metaclass string) (bool, bool) {
+	if metaclass != "AcceptActionUsage" {
+		return false, true
+	}
+	membership, _, ok := e.structureOwningFeatureMembership(element)
+	if !ok || membership.Kind == NullValue {
+		return false, ok
+	}
+	handle := MembershipElement(membership.Membership)
+	if owning, known := e.options.Structure.Metaclass(handle); !known || owning != "TransitionFeatureMembership" {
+		return false, true
+	}
+	kind, known := e.options.Structure.Attribute(handle, "kind")
+	return known && kind.String+kind.Enum == "trigger", true
 }
 
 // structureSpecializedGeneralTypes lists the types the element's owned specializations name as general.

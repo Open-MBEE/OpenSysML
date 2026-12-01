@@ -491,3 +491,56 @@ func TestTransitionTriggerAPIJSON(t *testing.T) {
 		}
 	}
 }
+
+// A trigger's accept subsets TransitionAction::accepter, an AcceptMessageAction, so it inherits none of
+// the features of the AcceptAction a standalone accept is (SysML 8.3.17.2).
+func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
+	graph, err := convert.ModelGraph(
+		[]convert.Input{{Name: "t.sysml", Data: []byte(triggerModel)}}, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	libraryNames := map[string]string{}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{
+		InheritedMembers: true,
+		LibraryReferences: func(references []export.APIJSONLibraryReference) {
+			for _, reference := range references {
+				libraryNames[reference.ID] = reference.QualifiedName
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []struct {
+		Type      string `json:"@type"`
+		Inherited []struct {
+			ID string `json:"@id"`
+		} `json:"inheritedFeature"`
+	}
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	triggers := 0
+	for _, element := range elements {
+		if element.Type != "AcceptActionUsage" {
+			continue
+		}
+		triggers++
+		inherited := map[string]bool{}
+		for _, feature := range element.Inherited {
+			inherited[libraryNames[feature.ID]] = true
+		}
+		if !inherited["Actions::AcceptMessageAction::acceptedMessage"] {
+			t.Errorf("trigger %d does not inherit AcceptMessageAction::acceptedMessage", triggers)
+		}
+		for name := range inherited {
+			if strings.HasPrefix(name, "Actions::AcceptAction::") {
+				t.Errorf("trigger %d inherits %s, a feature of a standalone accept", triggers, name)
+			}
+		}
+	}
+	if triggers != 8 {
+		t.Fatalf("the model holds %d trigger accepts, want 8", triggers)
+	}
+}

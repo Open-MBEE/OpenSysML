@@ -181,7 +181,7 @@ func (m *Model) triggerReceiverBinding(owner *symbols.Symbol) (receiver, invocat
 		// of the accepter it subsets (checkAcceptActionUsageTriggerActionSpecialization).
 		inheriting := owner
 		if owner.Expr != nil {
-			inheriting = m.libSymbol(transitionAccepterFQN)
+			inheriting = m.libSymbol(TransitionAccepterFQN)
 		}
 		receiver = m.inheritedReceiver(inheriting)
 	}
