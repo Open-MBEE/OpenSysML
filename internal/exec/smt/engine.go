@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
@@ -196,6 +197,12 @@ func (r *run) encode() (refusal error, err error) {
 	r.encoding = encoding
 	r.deadlock = encoding.Deadlock()
 	asserted := exec.AssertedConstraints()
+	attached, within := ctx.AttachedAsserted(exec)
+	if within {
+		return &UnsupportedError{Construct: "asserted constraint of a state",
+			Reason: "a machine the performing object exhibits asserts it while that state is active; the encoding does not carry the machine's states"}, nil
+	}
+	asserted = append(slices.Clip(asserted), attached...)
 	r.asserted = runtime.AssertedNames(asserted)
 	if len(r.q.Holds.Conditions) == 0 && len(asserted) == 0 {
 		r.property = r.deadlock

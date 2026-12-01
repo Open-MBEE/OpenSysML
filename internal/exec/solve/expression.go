@@ -41,6 +41,7 @@ func NewTranslator(ctx *runtime.Context, subject Subject) (*Translator, error) {
 		return nil, fmt.Errorf("solve: no runtime context")
 	}
 	t := newTranslator(ctx, subject)
+	t.perExpression = true
 	if subject.Symbol != nil {
 		t.condFile = subject.Symbol.DocName
 	}

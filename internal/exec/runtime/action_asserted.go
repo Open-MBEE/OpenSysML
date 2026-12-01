@@ -268,8 +268,8 @@ func (inv *Invocation) asserting() []asserting {
 	return execs
 }
 
-// attachedViolation is the violation of the first constraint a behavior of an
-// object asserts of its own performance, those among started apart.
+// attachedViolation is the violation of the first constraint a behavior of an object,
+// or an active state of its machine, asserts of its own performance, those among started apart.
 func (ctx *Context) attachedViolation(started ...asserting) error {
 	for _, behavior := range ctx.objectBehaviors {
 		var attached asserting
@@ -289,8 +289,33 @@ func (ctx *Context) attachedViolation(started ...asserting) error {
 		if err := assertedViolation(attached); err != nil {
 			return err
 		}
+		if behavior.State != nil {
+			if err := behavior.State.stateViolation(); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
+}
+
+// AttachedAsserted are the constraints the other behaviors of the objects assert of
+// their own performances; within is set where a state inside a machine asserts one.
+func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Asserted, within bool) {
+	for _, behavior := range ctx.objectBehaviors {
+		switch {
+		case behavior.Err != nil:
+		case behavior.State != nil:
+			asserted = append(asserted, behavior.State.AssertedConstraints()...)
+			for _, scope := range behavior.State.graph.StateScopes {
+				if scope != nil && scope.Owner() != behavior.State.stateMachine && len(ctx.assertedBy(nil, scope.Owner())) > 0 {
+					within = true
+				}
+			}
+		case behavior.Action != nil && behavior.Action != started:
+			asserted = append(asserted, behavior.Action.AssertedConstraints()...)
+		}
+	}
+	return asserted, within
 }
 
 // propertyNames lists the names of props, in order.

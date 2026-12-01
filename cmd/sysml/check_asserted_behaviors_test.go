@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // heldModel has assertions owned by an entry action, by an enclosing state and by a
 // machine an object exhibits, and solver shapes whose answer once differed from the search's.
@@ -91,6 +94,20 @@ const heldModel = `package Held {
     }
     part box : Box;
 
+    part def Crate {
+        attribute n : Integer := 0;
+        exhibit state m {
+            entry; then a;
+            state a { assert constraint small { n < 3 } }
+        }
+        action move {
+            first start;
+            then action a { assign n := 9; }
+            then done;
+        }
+    }
+    part crate : Crate;
+
     constraint def Both { in a : Integer; in b : Integer; a > 0 and b < 3 }
 
     action def Skipped {
@@ -98,6 +115,23 @@ const heldModel = `package Held {
         assert constraint c : Both { in a = n; in b = 10 / n; }
         first start;
         then action x { assign n := 0; }
+        then done;
+    }
+
+    action def Guarded {
+        attribute n : Integer := 0;
+        assert constraint c { n == 0 or 10 / n > 1 }
+        first start;
+        then action x { assign n := 2; }
+        then action y { assign n := 20; }
+        then done;
+    }
+
+    action def GuardedKept {
+        attribute n : Integer := 0;
+        assert constraint c { n == 0 or 10 / n > 1 }
+        first start;
+        then action x { assign n := 2; }
         then done;
     }
 
@@ -154,6 +188,22 @@ func TestAssertedConstraintOfAnExhibitedMachineIsChecked(t *testing.T) {
 	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, nudge...)...), 0, "no violation, exhaustive")
 }
 
+// The solver checks what an exhibited machine asserts of the object, and refuses
+// rather than proves where a state inside the machine asserts it.
+func TestSolverChecksAnExhibitedMachinesAssertedConstraint(t *testing.T) {
+	binary := buildCLI(t)
+	needsSolver(t)
+	smt := func(action string) []string {
+		part := strings.ToLower(strings.Split(action, "::")[0])
+		return []string{"-engine", "smt", "-instantiate", "Held::" + part, "-action", "Held::" + action + " " + part, "-check-timeout", solverTimeout}
+	}
+	wantReport(t, check(t, binary, heldModel, smt("Box::move")...), 1, "at step 2: constraint small: assertion evaluated to false: n < 3", "standing: violated")
+	wantReport(t, check(t, binary, heldModel, smt("Box::nudge")...), 0, "standing: holds (proved")
+	crate := []string{"-instantiate", "Held::crate", "-action", "Held::Crate::move crate"}
+	wantReport(t, check(t, binary, heldModel, append([]string{"-engine", "check"}, crate...)...), 1, "standing: violated")
+	wantReport(t, check(t, binary, heldModel, smt("Crate::move")...), 2, "asserted constraint of a state", "standing: not covered")
+}
+
 // A bound argument a short circuit never reads need not have a value: the solver
 // refutes the assertion the search refutes.
 func TestSolverRefutesAnAssertionThatSkipsAnUndefinedArgument(t *testing.T) {
@@ -163,6 +213,19 @@ func TestSolverRefutesAnAssertionThatSkipsAnUndefinedArgument(t *testing.T) {
 	needsSolver(t)
 	solved := check(t, binary, heldModel, "-engine", "smt", "-action", "Held::Skipped", "-check-timeout", solverTimeout)
 	wantReport(t, solved, 1, "at step 0: constraint c: assertion evaluated to false", "standing: violated")
+}
+
+// The solver reads a division a connective guards only where the evaluator
+// reaches it, so it proves the assertion that holds and refutes the one that fails.
+func TestSolverDecidesAnAssertionDividingBehindAGuard(t *testing.T) {
+	binary := buildCLI(t)
+	wantReport(t, check(t, binary, heldModel, "-engine", "check", "-action", "Held::GuardedKept"), 0, "no violation, exhaustive")
+	wantReport(t, check(t, binary, heldModel, "-engine", "check", "-action", "Held::Guarded"), 1, "assert constraint c is false after 3 moves")
+	needsSolver(t)
+	kept := check(t, binary, heldModel, "-engine", "smt", "-action", "Held::GuardedKept", "-check-timeout", solverTimeout)
+	wantReport(t, kept, 0, "standing: holds (proved")
+	broken := check(t, binary, heldModel, "-engine", "smt", "-action", "Held::Guarded", "-check-timeout", solverTimeout)
+	wantReport(t, broken, 1, "at step 3: constraint c: assertion evaluated to false", "standing: violated")
 }
 
 // The solver refuses an action that writes a derived attribute of the performing
