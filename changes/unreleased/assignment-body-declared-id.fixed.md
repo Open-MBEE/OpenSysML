@@ -18,15 +18,18 @@
   (`assign y := x { in item s; }`) is the assignment's parameter rather than a syntax error, a control
   node is accepted as it is in any action's body, and a `send` in the body of an action written as
   an assignment is a node of its own that keeps the id it declares.
-  A value invoked with a body that yields a result (`assign y := f { in i; i };`, in a conditional
-  too) is still that invocation, a succession between the members of a bare assignment's or send's
-  body is accepted, a comment between an action's name and the `send` or assignment it is written as
+  Braces after a name in an assignment's value are the assignment's own body, as the pilot
+  implementation 2026-09.1 reads them, so no name there is invoked with a bare body:
+  `assign y := f { in i; i };`, the same before `else`, in parentheses or before an operator
+  (`assign y := f { in i; } + 1;`) are syntax errors where they were invocations. Write the body in
+  an argument list (`assign y := f({ in i; i });`); a body after `->` and an attribute's value
+  (`attribute z = f { in i; i };`) are unchanged. Converting from RDF or the API element form writes
+  an assignment's value that way, so a graph stating the bare form still converts; read back, the
+  argument's membership is no longer `private`, as in the pilot's own export of `f({ … })`.
+  A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.
-  A body that ends in documentation or a member rather than a result (`assign y := x { in p; doc /* … */ }`)
-  is the assignment's own, decided by looking ahead instead of by parsing the body twice, and an action
-  with a comment before its `send` is written back from RDF. A body with no result that the value goes on
-  after (`assign y := F { in i : Integer; };`, or the same before `else`) is the invocation's, as before.
+  An action with a comment before its `send` is written back from RDF.
   The editor outline and the workspace symbol search list the members of an unnamed assignment's or
   send's body, in a branch, a loop or an unnamed transition's effect too, and a named documentation
   after a parameter in such a body (`assign y := x { in p; doc Detail /* … */ }`) is read.

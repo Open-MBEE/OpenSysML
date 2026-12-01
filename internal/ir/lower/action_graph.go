@@ -466,9 +466,8 @@ func (DeclareUsage) statement() { /* marker: closed Statement set */ }
 type Block struct {
 	Statements []Statement
 	Node       ast.Node // the loop or branch the block belongs to
-	// Order is the lowered statement order for a calculation or constraint block, and for an
-	// assignment performing its body before its write. Other action blocks leave it nil and
-	// derive their order from the enclosing graph.
+	// Order is the statement order of a calculation or constraint block, and of an assignment
+	// performing its body before its write; other action blocks leave it nil.
 	Order *StatementOrder
 	// Scope is the block's own scope, which its declarations, and a loop's
 	// condition, resolve in.
