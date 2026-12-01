@@ -965,6 +965,13 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 		}
 		el.implied = implied
 		el.inExpression = mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
+		if !el.implied && !el.inExpression && mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(parent.iri)) {
+			// The expression writes its member's head and body members only.
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("the element <%s>", el.iri),
+				Note: "a member of an expression's body owns it, and it restates nothing that member's notation writes, so it would be dropped; " + rdfLimitationsNote,
+			}
+		}
 	}
 	return roots, nil
 }
