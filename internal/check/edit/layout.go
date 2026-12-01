@@ -186,8 +186,7 @@ func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *sem
 			other.View != nil && other.View.Decl != site.View.Decl {
 			continue
 		}
-		if site.TypeFQN == semantics.StyleFQN && (other.Style == nil || other.Style.Fill == "") {
-			// A Style stating no fill colours no node the one edited leaves.
+		if site.TypeFQN == semantics.StyleFQN && !restates(other.Style, site.Style) {
 			continue
 		}
 		if every.through(sem, other) && every.nearness(sem, other) < every.nearness(sem, site) || !every.through(sem, other) && sem.AboutDeclared(other, target.sym) {
@@ -195,6 +194,17 @@ func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *sem
 		}
 	}
 	return nil
+}
+
+// restates reports whether the Style other states a property removed does too, which a node
+// drawn by other once removed is gone would show again.
+func restates(other, removed *semantics.Style) bool {
+	if other == nil || removed == nil {
+		return false
+	}
+	return other.Fill != "" && removed.Fill != "" || other.Line != "" && removed.Line != "" || other.Text != "" && removed.Text != "" ||
+		other.Font != "" && removed.Font != "" || other.FontSize != 0 && removed.FontSize != 0 ||
+		other.Bold && removed.Bold || other.Italic && removed.Italic
 }
 
 // inlineSiteThrough reports whether an annotation outside every view is stated about the
