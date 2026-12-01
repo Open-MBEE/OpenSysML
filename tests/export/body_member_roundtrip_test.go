@@ -295,43 +295,52 @@ func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 }
 
 // A body parameter's empty body states no element: `in k {}` and `in k;` are one graph, so the
-// notation written from it is `in k;` and nothing is lost.
+// notation written from it is `in k;` and nothing is lost. After a value the braces are the
+// parameter's body too: `in k = G {}` states the value `G`, not a call.
 func TestEmptyBodyParameterBodyStatesNothing(t *testing.T) {
 	model := func(parameter string) string {
 		return "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+			"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
 			"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
 			"        assign x := F({ " + parameter + " k });\n    }\n}\n"
 	}
-	graph := func(src string) []byte {
-		turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
-		if err != nil {
-			t.Fatalf("to turtle: %v\n%s", err, src)
-		}
-		return withoutLayout(t, turtle)
-	}
-	plain := model("in k;")
-	stated, want := graph(model("in k {}")), graph(plain)
-	if lost, gained := tripleSetDiff(t, want, stated); len(lost)+len(gained) > 0 {
-		t.Fatalf("the empty body states another graph\n--- lost ---\n%s\n--- gained ---\n%s", lost, gained)
-	}
-	elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
-	if err != nil {
-		t.Fatalf("to the API element form: %v", err)
-	}
-	for _, route := range []struct {
-		name   string
-		data   []byte
-		format convert.Format
-	}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
-		back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
-		if err != nil {
-			t.Fatalf("%s back to notation: %v", route.name, err)
-		}
-		if string(back) != plain {
-			t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, plain)
-		}
-		if lost, gained := tripleSetDiff(t, stated, graph(string(back))); len(lost)+len(gained) > 0 {
-			t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
-		}
+	for _, parameter := range []string{"in k", "in k = G", "in k = x"} {
+		t.Run(parameter, func(t *testing.T) {
+			graph := func(src string) []byte {
+				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("to turtle: %v\n%s", err, src)
+				}
+				return withoutLayout(t, turtle)
+			}
+			plain := model(parameter + ";")
+			stated, want := graph(model(parameter+" {}")), graph(plain)
+			if lost, gained := tripleSetDiff(t, want, stated); len(lost)+len(gained) > 0 {
+				t.Fatalf("the empty body states another graph\n--- lost ---\n%s\n--- gained ---\n%s", lost, gained)
+			}
+			if n := strings.Count(string(stated), "a sysml:InvocationExpression"); n != 1 {
+				t.Fatalf("the graph states %d invocations, want the one of F:\n%s", n, stated)
+			}
+			elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatalf("to the API element form: %v", err)
+			}
+			for _, route := range []struct {
+				name   string
+				data   []byte
+				format convert.Format
+			}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
+				back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
+				if err != nil {
+					t.Fatalf("%s back to notation: %v", route.name, err)
+				}
+				if string(back) != plain {
+					t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, plain)
+				}
+				if lost, gained := tripleSetDiff(t, stated, graph(string(back))); len(lost)+len(gained) > 0 {
+					t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
+				}
+			}
+		})
 	}
 }
