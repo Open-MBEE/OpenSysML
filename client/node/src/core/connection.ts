@@ -419,8 +419,8 @@ export class Connection {
       );
       capabilities.push(CAPABILITY_PARSE_SOURCES_AFFECTED);
     }
-    const keep = options.keep ?? true;
-    if (!keep) {
+    const { keep } = options;
+    if (keep !== undefined) {
       requireCapability(
         this.info,
         CAPABILITY_PARSE_SOURCES_KEEP,
@@ -434,7 +434,7 @@ export class Connection {
           documents: sources.map((source) => source.toPb()),
           strictConformance: strictConformance === true,
           baseModelHash,
-          ...(!keep ? { keep: false } : {}),
+          ...(keep !== undefined ? { keep } : {}),
         }),
         this.callOptions(),
       ),

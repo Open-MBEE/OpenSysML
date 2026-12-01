@@ -1471,7 +1471,7 @@ class Connection:
         return model
 
     def parse_sources(self, documents, strict=False, strict_conformance=False,
-                      base_model_hash='', keep=True):
+                      base_model_hash='', keep=None):
         """Parse several documents together as one model.
 
         An import from one document into another resolves, and each
@@ -1504,11 +1504,11 @@ class Connection:
                 service cannot compare, such as for a set it has not seen
                 before; a base it no longer holds is not an error. Needs the
                 ``parse_sources_affected`` capability.
-            keep (bool): Keep the parsed model in the service's cache, as by
-                default. ``False`` answers a transient model, such as a derived
-                union read for its results, without evicting or promoting a
-                model the caller holds; needs the ``parse_sources_keep``
-                capability.
+            keep (bool, optional): Whether the service keeps the parsed model
+                in its cache; ``None``, the default, keeps it. ``False`` answers
+                a transient model, such as a derived union read for its results,
+                without evicting or promoting a model the caller holds. Stating
+                either value needs the ``parse_sources_keep`` capability.
 
         Returns:
             Model: The model of all the documents, with one root per document
@@ -1568,14 +1568,14 @@ class Connection:
             strict_conformance=strict_conformance,
             base_model_hash=base_model_hash,
         )
-        if not keep:
+        if keep is not None:
             require(
                 info,
                 CAPABILITY_PARSE_SOURCES_KEEP,
                 upgrade_remedy(CAPABILITY_PARSE_SOURCES_KEEP),
             )
             capabilities.append(CAPABILITY_PARSE_SOURCES_KEEP)
-            request.keep = False
+            request.keep = bool(keep)
         with translate_rpc_errors(
             not_found=ModelFileNotFoundError,
             unimplemented=self._capability_refusal(capabilities),

@@ -120,7 +120,7 @@ test("baseModelHash reaches the wire and the affected documents come back", asyn
   assert.deepEqual(fresh.affected, []);
 });
 
-test("keep:false reaches the wire only when asked", async () => {
+test("a stated keep reaches the wire as stated and an omitted one does not", async () => {
   const { requests, answer } = recordingParseSources();
   await using connection = await fakeConnection(ALL_CAPABILITIES, answer);
   await connection.parseSources([["a", "package A;"]], { keep: false });
@@ -128,19 +128,23 @@ test("keep:false reaches the wire only when asked", async () => {
   await connection.parseSources([["a", "package A;"]]);
   assert.deepEqual(
     requests.map((request) => request.keep),
-    [false, undefined, undefined],
+    [false, true, undefined],
   );
 });
 
-test("keep:false is refused before the call when parse_sources_keep is absent", async () => {
+test("a stated keep is refused before the call when parse_sources_keep is absent", async () => {
   const { requests, answer } = recordingParseSources();
   await using connection = await fakeConnection(ALL_CAPABILITIES.filter((name) => name !== CAPABILITY_PARSE_SOURCES_KEEP), answer);
-  await assert.rejects(
-    connection.parseSources([["a", "package A;"]], { keep: false }),
-    (error: unknown) =>
-      error instanceof MissingCapabilityError && error.capability === CAPABILITY_PARSE_SOURCES_KEEP,
-  );
-  assert.equal(requests.length, 0, "the request was sent to a service that would keep the model");
+  for (const keep of [false, true]) {
+    await assert.rejects(
+      connection.parseSources([["a", "package A;"]], { keep }),
+      (error: unknown) =>
+        error instanceof MissingCapabilityError && error.capability === CAPABILITY_PARSE_SOURCES_KEEP,
+    );
+  }
+  assert.equal(requests.length, 0, "the request was sent to a service that cannot read the field");
+  await connection.parseSources([["a", "package A;"]]);
+  assert.equal(requests.length, 1, "an omitted keep must stay an ordinary parse");
 });
 
 test("baseModelHash is refused before the call when parse_sources_affected is absent", async () => {

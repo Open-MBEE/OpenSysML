@@ -255,7 +255,7 @@ def loads(content, host='localhost', port=None, language=None, strict=False,
 
 
 def parse_sources(documents, host='localhost', port=None, strict=False,
-                  strict_conformance=False, base_model_hash='', keep=True):
+                  strict_conformance=False, base_model_hash='', keep=None):
     """Parse several documents as one model using the default connection.
 
     Each document is a path, a ``(name, content)`` pair of inline source, or a
@@ -274,8 +274,9 @@ def parse_sources(documents, host='localhost', port=None, strict=False,
         base_model_hash (str): The hash of a model of the same documents the
             caller holds results of; the new model's :attr:`Model.affected`
             then names the documents whose results may differ from it
-        keep (bool): ``False`` answers a transient model without evicting or
-            promoting one the caller holds; needs ``parse_sources_keep``
+        keep (bool, optional): ``False`` answers a transient model without
+            evicting or promoting one the caller holds; ``None`` keeps it.
+            Stating either value needs ``parse_sources_keep``
 
     Returns:
         Model: The model of all the documents
@@ -284,7 +285,7 @@ def parse_sources(documents, host='localhost', port=None, strict=False,
         ValueError: If there are no documents or two share a name
         MissingCapabilityError: If the service predates ``parse_sources``, or
             ``parse_sources_affected`` when a base is given, or
-            ``parse_sources_keep`` when ``keep`` is false
+            ``parse_sources_keep`` when ``keep`` is stated
         ModelFileNotFoundError: If the service cannot read a file
         ModelError: If the documents could not be parsed as a model, or if
             strict and the model has error diagnostics

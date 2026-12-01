@@ -269,23 +269,27 @@ class TestParseSourcesRequest:
         assert related.affected == ("top.sysml",)
         assert fresh.affected == ()
 
-    def test_keep_false_is_sent_as_a_present_field_only_when_asked(self, fake_service):
+    def test_a_stated_keep_is_sent_as_stated_and_an_omitted_one_is_not(self, fake_service):
         """An ordinary parse leaves the field unset: an older service keeps as before."""
         port, service = fake_service()
         with Connection(port=port, auto_start=False) as conn:
             conn.parse_sources([("a.sysml", "package A;")], keep=False)
             conn.parse_sources([("a.sysml", "package A;")], keep=True)
+            conn.parse_sources([("a.sysml", "package A;")])
 
-        assert [request.HasField("keep") for request in service.requests] == [True, False]
-        assert [request.keep for request in service.requests] == [False, False]
+        assert [request.HasField("keep") for request in service.requests] == [True, True, False]
+        assert [request.keep for request in service.requests] == [False, True, False]
 
-    def test_keep_false_requires_its_capability(self, fake_service):
+    @pytest.mark.parametrize("keep", [False, True])
+    def test_a_stated_keep_requires_its_capability(self, fake_service, keep):
         port, service = fake_service(capabilities=(CAPABILITY_PARSE_SOURCES,))
-        with Connection(port=port, auto_start=False) as conn, \
-                pytest.raises(MissingCapabilityError) as excinfo:
-            conn.parse_sources([("a.sysml", "package A;")], keep=False)
-        assert excinfo.value.capability == CAPABILITY_PARSE_SOURCES_KEEP
-        assert service.requests == [], "the request was sent to a service that would keep the model"
+        with Connection(port=port, auto_start=False) as conn:
+            with pytest.raises(MissingCapabilityError) as excinfo:
+                conn.parse_sources([("a.sysml", "package A;")], keep=keep)
+            assert excinfo.value.capability == CAPABILITY_PARSE_SOURCES_KEEP
+            assert service.requests == [], "the request was sent to a service that cannot read the field"
+            conn.parse_sources([("a.sysml", "package A;")])
+        assert len(service.requests) == 1, "an omitted keep must stay an ordinary parse"
 
     def test_a_base_model_requires_its_capability(self, fake_service):
         port, service = fake_service(capabilities=(CAPABILITY_PARSE_SOURCES,))

@@ -120,9 +120,9 @@ export interface ParseSourcesOptions extends ParseOptions {
    */
   baseModelHash?: string;
   /**
-   * Keep the model in the service's cache (the default). `false` answers a
-   * transient parse without evicting or promoting a model the caller holds;
-   * requires `parse_sources_keep`.
+   * Whether the service keeps the model in its cache; omitted, it does. `false`
+   * answers a transient parse without evicting or promoting a model the caller
+   * holds. Stating either value requires `parse_sources_keep`.
    */
   keep?: boolean;
 }

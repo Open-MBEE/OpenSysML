@@ -17,14 +17,14 @@ function model = parseSources(conn, documents, varargin)
         conn.require('parse_sources_affected');
         capabilities{end+1} = 'parse_sources_affected';
     end
-    if ~options.keep
+    if ~isempty(options.keep)
         conn.require('parse_sources_keep');
         capabilities{end+1} = 'parse_sources_keep';
     end
     request = struct('documents', {sources});
     if options.strictConformance, request.strictConformance = true; end
     if ~isempty(options.baseModelHash), request.baseModelHash = options.baseModelHash; end
-    if ~options.keep, request.keep = false; end
+    if ~isempty(options.keep), request.keep = options.keep; end
     answer = opensysml.call(conn, 'ParseSources', request, capabilities);
     opensysml.internal.checkError(answer, 'ParseSources');
     diagnostics = decodeDiagnostics(answer);
@@ -90,7 +90,7 @@ end
 
 function options = parseOptions(varargin)
     options = struct('language', [], 'strictConformance', false, 'raiseForErrors', false, ...
-        'baseModelHash', '', 'keep', true);
+        'baseModelHash', '', 'keep', []);
     strict = [];
     strictConformance = [];
     if mod(numel(varargin), 2) ~= 0
