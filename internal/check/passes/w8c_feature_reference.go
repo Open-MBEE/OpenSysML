@@ -551,6 +551,8 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Body)
 	case *ast.BodyExpr:
 		body := symbols.BodyExprScope(scope, e)
+		// What a body names is its own expression's referent, not the argument the body stands as.
+		site.invocationArgumentValue = false
 		for i := range e.Params {
 			c.walkExpr(site, body, e.Params[i].Value)
 			c.walkMembers(site, body, e.Params[i].Members)

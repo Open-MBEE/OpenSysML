@@ -41,6 +41,9 @@
   before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
   `attribute z = f({ in k = g {}; k });` parsed and are now refused; drop the `;`, or write
   `g({})` for a call. A parameter's empty body no longer needs the `;` (`{ in k {} k }`).
+  A definition named as a value in a body written as an argument (`f({ in k = g; k })`,
+  `f({ in k = g {} k })`, `f({ in k; g })`) is reported `Must be a valid feature`, as the pilot
+  reports it and as it already was outside an argument; a feature there is unaffected.
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.
