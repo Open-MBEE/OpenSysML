@@ -394,7 +394,7 @@ def test_module_level_parse_sources_uses_the_default_connection(monkeypatch):
 
     class Recorder:
         def parse_sources(self, documents, strict=False, strict_conformance=False,
-                          base_model_hash='', keep=True):
+                          base_model_hash='', keep=None):
             calls.append((documents, strict, strict_conformance, base_model_hash, keep))
             return "model"
 
@@ -409,8 +409,8 @@ def test_module_level_parse_sources_uses_the_default_connection(monkeypatch):
     assert opensysml.parse_sources(docs, base_model_hash="base-hash") == "model"
     assert opensysml.parse_sources(docs, keep=False) == "model"
     assert calls == [
-        (docs, True, True, "", True),
-        (docs, False, False, "base-hash", True),
+        (docs, True, True, "", None),
+        (docs, False, False, "base-hash", None),
         (docs, False, False, "", False),
     ]
 
