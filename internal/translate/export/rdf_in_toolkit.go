@@ -1372,6 +1372,10 @@ func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
 					targets = append(targets, member)
 				}
 			case mParameterMembership:
+				// A named parameter is one the body declares, not an operand of the head.
+				if graph.HasProperty(member, rdf.SysML+pDeclaredName) {
+					continue
+				}
 				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
 					if value := firstIRI(graph, owned, pValue, pOwnedRelatedElement); meta(owned) == mFeatureValue && value.Value != "" {
 						values = append(values, value)

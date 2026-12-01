@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"cmp"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -72,5 +73,58 @@ func TestFlowAndAssignmentReadBackFromInterchange(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An assignment whose body declares an initialized parameter, owned through a ParameterMembership
+// as another writer states it, reads back: the body parameter's value is no operand of the head.
+func TestAssignmentWithAnInitializedBodyParameterReadsBackFromInterchange(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+    action act {
+        in n : ScalarValues::Integer;
+        attribute x : ScalarValues::Integer;
+        action s assign x := n { in q : ScalarValues::Integer = 2; }
+    }
+}
+`
+	document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
+	if err != nil {
+		t.Fatalf("to the interchange form: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]map[string]any{}
+	for _, element := range elements {
+		byID[element["@id"].(string)] = element
+	}
+	restated := 0
+	for _, element := range elements {
+		owned, _ := element["ownedRelatedElement"].([]any)
+		if element["@type"] != "FeatureMembership" || len(owned) != 1 {
+			continue
+		}
+		if byID[owned[0].(map[string]any)["@id"].(string)]["declaredName"] == "q" {
+			element["@type"] = "ParameterMembership"
+			restated++
+		}
+	}
+	if restated != 1 {
+		t.Fatalf("%d memberships own the body parameter q, want 1", restated)
+	}
+	document, err = json.Marshal(elements)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := convert.Convert("m.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	for _, want := range []string{"action s assign x := n {", "q : ScalarValues::Integer = 2;"} {
+		if !strings.Contains(string(back), want) {
+			t.Errorf("the notation read back should state %q\n%s", want, back)
+		}
 	}
 }
