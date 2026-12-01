@@ -49,7 +49,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
-	in, err := m.layoutDocument(i, op, target)
+	in, err := m.layoutDocument(i, op, sem, target)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +117,7 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		op.View = op.ImportedFrom
 		return op
 	}
-	if m.inlineSiteThrough(sem, target, op.Annotation) {
+	if m.inlineSiteThrough(sem, target, op.Annotation) != nil {
 		return op
 	}
 	return op.declared()
@@ -125,19 +125,19 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 
 // inlineSiteThrough reports whether an annotation outside every view is stated about the
 // inherited member target through the owner inheriting it, which an inline operation rewrites.
-func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
+func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, typeFQN string) *semantics.LayoutSite {
 	if target.owner == nil {
-		return false
+		return nil
 	}
 	for _, site := range sem.LayoutSitesOf(target.sym) {
 		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil {
 			continue
 		}
 		if via := sem.MemberLayoutOwner(site, target.sym); via != nil && via.Decl == target.owner.Decl {
-			return true
+			return site
 		}
 	}
-	return false
+	return nil
 }
 
 // checkDeclaredOnce refuses two inline operations read from a drawing that move apart, or
@@ -202,7 +202,7 @@ func (m Model) addressed(splices []splice, i int, op Operation, in Model) []spli
 
 // layoutDocument is the model of the document written: the view's when one is
 // named, else the element's own. A document without writable source refuses.
-func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, error) {
+func (m Model) layoutDocument(i int, op Operation, sem *semantics.Model, target layoutTarget) (Model, error) {
 	owner, declares := target.sym, "it"
 	if target.view != nil {
 		owner, declares = target.view, op.View
@@ -210,6 +210,9 @@ func (m Model) layoutDocument(i int, op Operation, target layoutTarget) (Model, 
 	docName := owner.DocName
 	if target.site != nil {
 		docName = symbols.DocNameOf(target.site.Scope)
+	} else if through := m.inlineSiteThrough(sem, target, op.Annotation); target.view == nil && through != nil {
+		// An inherited member has no inline annotation but the one stated through its owner, wherever that is.
+		docName = symbols.DocNameOf(through.Scope)
 	}
 	in, ok := m.inDocument(docName)
 	if !ok {
@@ -446,7 +449,7 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 		return target, nil
 	}
 	if op.View == "" {
-		if target.owner != nil && !m.inlineSiteThrough(sem, target, op.Annotation) {
+		if target.owner != nil && m.inlineSiteThrough(sem, target, op.Annotation) == nil {
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
 					op.Target, notationName(target.owner), layoutTypeName(op.Annotation))}

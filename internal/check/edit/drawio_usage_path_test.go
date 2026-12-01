@@ -174,3 +174,31 @@ func TestDrawioInlineImportRefusesToMoveApartTheValvesOneLayoutPlaces(t *testing
 		})
 	}
 }
+
+// TestDrawioInlineImportRewritesTheLayoutAnotherDocumentStates moves, inline, an inherited valve a
+// Layout in another document places: that Layout is rewritten, and the valve's own document is left.
+func TestDrawioInlineImportRewritesTheLayoutAnotherDocumentStates(t *testing.T) {
+	src := "package P {\n\tprivate import StandardViewDefinitions::*;\n\tpart def Tank { part valve; }\n" +
+		"\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n\tview v : GeneralView { expose Plant::**; }\n}\n"
+	layouts := "package L {\n\tprivate import DiagramLayout::*;\n\tmetadata Layout about P::Plant::tank1::valve { x = 100; y = 100; }\n" +
+		"\tmetadata Layout about P::Plant::tank2::valve { x = 300; y = 200; }\n}\n"
+	m, rendering, options := drawioModelOf(t, loadEditableWorkspace(t, "p.sysml", src, map[string]string{"l.sysml": layouts}), "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	valve := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Tank::valve" && cell.Geometry.X == 300 })
+	if valve == nil {
+		t.Fatal("the export draws no valve where the other document's Layout places the second tank's")
+	}
+	edited := drawioMutate(t, document, valve.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if string(res.Content) != src {
+		t.Errorf("the document declaring the valve was rewritten:\n%s", res.Content)
+	}
+	want := strings.Replace(layouts, "x = 300", "x = 340", 1)
+	if len(res.Others) != 1 || res.Others[0].Name != "l.sysml" || string(res.Others[0].Content) != want {
+		t.Errorf("the Layout about the second tank's valve was not rewritten where it is stated: %+v", res.Others)
+	}
+}
