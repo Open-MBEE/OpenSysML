@@ -583,6 +583,8 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	return "", false
 }
 
+const transitionAccepterFQN = "Actions::TransitionAction::accepter"
+
 // usageBaseFeatureFQN returns the SysML base feature selected by a usage kind,
 // or false when the kind has no feature base or names a definition instead.
 func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
@@ -592,6 +594,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 	if transitionSuccessionPart(sym) {
 		fqn, ok := implicitUsageBases[ast.UsageSuccession]
 		return fqn, ok
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionTriggerAction {
+		// checkAcceptActionUsageTriggerActionSpecialization (SysML 8.3.17.2).
+		return transitionAccepterFQN, true
 	}
 	switch d := sym.Decl.(type) {
 	case *ast.Usage:

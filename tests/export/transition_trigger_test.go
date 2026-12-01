@@ -100,6 +100,10 @@ func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
 		if !g.HasProperty(payload(action), rdf.SysML+"isAccept") {
 			t.Errorf("%s's payload parameter is not flagged isAccept", name)
 		}
+		// The payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+		if direction, _ := g.Lexical(payload(action), rdf.SysML+"direction"); direction != "inout" {
+			t.Errorf("%s's payload parameter has direction %q, want inout", name, direction)
+		}
 	}
 	if typ, _ := g.Object(payload(accepter("t1")), rdf.SysML+"type"); typ != element("T__Sig") {
 		t.Errorf("t1's payload is typed %v, want T::Sig", typ)

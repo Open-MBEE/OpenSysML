@@ -2861,6 +2861,14 @@ func (m *Model) membersIncludingAnonymous(sym *symbols.Symbol) []*symbols.Symbol
 	return out
 }
 
+// isTriggerAcceptPayload reports the payload parameter synthesized for a transition's trigger accept,
+// the first of the accept's parameters; its receiver is the second.
+func isTriggerAcceptPayload(sym *symbols.Symbol) bool {
+	owner := sym.Expr.Owner
+	return sym.Expr.Role == symbols.ExpressionPayload && sym.Expr.Index == 0 &&
+		owner != nil && owner.Expr != nil && owner.Expr.Role == symbols.ExpressionTriggerAction
+}
+
 // ReflectiveDirection is the direction sym's feature declaration states
 // (Feature::direction); ok is false where sym declares no feature.
 func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
@@ -2872,7 +2880,12 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		case symbols.ExpressionResult:
 			return ast.DirOut, true
-		case symbols.ExpressionPayload, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
+		case symbols.ExpressionPayload:
+			if isTriggerAcceptPayload(sym) {
+				return ast.DirInOut, true
+			}
+			return ast.DirIn, true
+		case symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
 			return ast.DirIn, true
 		}
 		return ast.DirNone, true
@@ -2889,7 +2902,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		}
 		if sym.Facts.Modifiers.Has(symbols.ModAcceptPayload) {
-			return ast.DirIn, true
+			return ast.DirInOut, true
 		}
 		return sym.Facts.Direction, true
 	}
@@ -2900,8 +2913,8 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		return ast.DirIn, true
 	}
 	if usage, isUsage := sym.Decl.(*ast.Usage); isUsage && usage.IsAccept {
-		// An accept's payload is a parameter member, so an input (KerML 8.3.4.6.4 parameterDirection).
-		return ast.DirIn, true
+		// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+		return ast.DirInOut, true
 	}
 	traits, ok := featureTraitsOf(sym)
 	if ok && traits.Direction == ast.DirNone && hasDefaultInputParameterDirection(sym) {
