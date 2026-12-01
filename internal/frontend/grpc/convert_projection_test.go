@@ -396,21 +396,24 @@ func TestConvertProjectionAnnotationTypeAcrossDocuments(t *testing.T) {
 		t.Fatalf("ParseSources: %v", err)
 	}
 	source := &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}
-	whole := convertProjected(t, srv, nil, &pb.ConvertRequest{Source: source, Documents: []string{"app.sysml"}})
-	reply := convertProjected(t, srv, &pb.ConvertProjection{AnnotationTypes: []string{"Defs::Facet"}}, &pb.ConvertRequest{Source: source, Documents: []string{"app.sysml"}})
-	ids := map[string]bool{}
-	for _, element := range projectedIDs(t, reply.Content) {
-		ids[rawID(t, element)] = true
-	}
-	for _, want := range []string{"App__facet", "App__facet_an0"} {
-		if !ids[want] {
-			t.Errorf("projection across documents did not emit %s: %v", want, ids)
+	// A name repeated until the list is as long as the model's still leaves a document out.
+	for _, documents := range [][]string{{"app.sysml"}, {"app.sysml", "app.sysml"}} {
+		whole := convertProjected(t, srv, nil, &pb.ConvertRequest{Source: source, Documents: documents})
+		reply := convertProjected(t, srv, &pb.ConvertProjection{AnnotationTypes: []string{"Defs::Facet"}}, &pb.ConvertRequest{Source: source, Documents: documents})
+		ids := map[string]bool{}
+		for _, element := range projectedIDs(t, reply.Content) {
+			ids[rawID(t, element)] = true
 		}
+		for _, want := range []string{"App__facet", "App__facet_an0"} {
+			if !ids[want] {
+				t.Errorf("projection of %v across documents did not emit %s: %v", documents, want, ids)
+			}
+		}
+		if ids["Defs__Facet"] {
+			t.Errorf("projection of %v wrote %s from the excluded document", documents, "Defs__Facet")
+		}
+		assertProjectedElementsMatchWhole(t, whole.Content, reply.Content)
 	}
-	if ids["Defs__Facet"] {
-		t.Errorf("projection wrote %s from the excluded document", "Defs__Facet")
-	}
-	assertProjectedElementsMatchWhole(t, whole.Content, reply.Content)
 }
 
 // A graph that types a declaration with a legacy KerML name is written as its
