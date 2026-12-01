@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -70,11 +71,6 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 			return nil, &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
 				"a prose body in %s links %s, and a link cannot write a name holding a line break", occ.doc, op.Target)}
 		}
-		if occ.link != nil && !occ.link.Markdown && !markup.AsciiDocHolds(renamedText(op.NewName, occ, occurrences)) {
-			return nil, &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
-				"a prose body in %s links %s, and an AsciiDoc link cannot write a target that starts with a quote or holds a comma or bracket",
-				occ.doc, op.Target)}
-		}
 		sp := splice{span: occ.Span(), text: op.NewName, opIndex: i, target: op.Target}
 		if occ.link != nil && !inPlace(occ.link, op.NewName) {
 			rewritten[destinationOf(occ)] = true
@@ -85,7 +81,73 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		}
 		out = append(out, sp)
 	}
+	if err := m.asciiDocReadsBack(i, op, occurrences, out); err != nil {
+		return nil, err
+	}
 	return out, nil
+}
+
+// asciiDocReadsBack refuses a rename an AsciiDoc link would not follow: the converter
+// reads quotes, commas, brackets and substituted characters of a target by the link's form.
+func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, splices []splice) error {
+	ctx := m.Analysis.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	text := m.currentText()
+	checked := map[proseDestination]bool{}
+	bodies := map[proseDestination][]string{}
+	var order []proseDestination
+	for _, occ := range occurrences {
+		if occ.link == nil || occ.link.Markdown || checked[destinationOf(occ)] {
+			continue
+		}
+		checked[destinationOf(occ)] = true
+		body := proseDestination{doc: occ.doc, offset: occ.link.Body.Offset}
+		if _, ok := bodies[body]; !ok {
+			order = append(order, body)
+		}
+		bodies[body] = append(bodies[body], strings.TrimSpace(renamedText(op.NewName, occ, occurrences)))
+	}
+	for _, body := range order {
+		comment := text(body.doc, bodyOf(occurrences, body))
+		inBody := make([]splice, 0, len(splices))
+		for _, sp := range splices {
+			at := sp.span.Offset - body.offset
+			if sp.document(m.Source.Name()) == body.doc && at >= 0 && at+sp.span.Len <= len(comment) {
+				inBody = append(inBody, sp)
+			}
+		}
+		sort.Slice(inBody, func(a, b int) bool { return inBody[a].span.Offset > inBody[b].span.Offset })
+		for _, sp := range inBody {
+			at := sp.span.Offset - body.offset
+			comment = comment[:at] + sp.text + comment[at+sp.span.Len:]
+		}
+		read, err := docplan.AsciiDocTargets(ctx, comment)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		for _, want := range bodies[body] {
+			at := slices.Index(read, want)
+			if err != nil || at < 0 {
+				return &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
+					"a prose body in %s links %s, and its AsciiDoc link would not read %s as its target",
+					body.doc, op.Target, want)}
+			}
+			read = slices.Delete(read, at, at+1)
+		}
+	}
+	return nil
+}
+
+// bodyOf is the comment of the prose body that body names.
+func bodyOf(occurrences []occurrence, body proseDestination) source.Span {
+	for _, occ := range occurrences {
+		if occ.link != nil && occ.doc == body.doc && occ.link.Body.Offset == body.offset {
+			return occ.link.Body
+		}
+	}
+	return source.Span{}
 }
 
 // occurrence is a reference a rename rewrites and the document it is written in;

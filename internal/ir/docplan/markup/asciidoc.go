@@ -443,12 +443,19 @@ func (m *asciiDocMapper) cellText(cell asciiDocCell, span Span) (string, error) 
 	return strings.TrimSpace(b.String()), nil
 }
 
+// asciiDocWritten undoes the converter's special-character substitution, which a
+// target that names a model element is given back with.
+var asciiDocWritten = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&")
+
 // runs maps a block's inline runs, placing each at its first occurrence in
 // the block's source after the one before, else over the whole block.
 func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run, error) {
 	out := make([]Run, 0, len(runs))
 	cursor := span.Start
 	for _, run := range runs {
+		if run.Kind == "ref" || run.Kind == "value" || run.Kind == "xref" {
+			run.Target = asciiDocWritten.Replace(run.Target)
+		}
 		at := m.locate(run, span, &cursor)
 		switch run.Kind {
 		case "text":
@@ -636,11 +643,4 @@ func asciiDocRunConstruct(run asciiDocRun) string {
 
 func (m *asciiDocMapper) refuse(construct string, span Span) error {
 	return &UnsupportedConstructError{Construct: construct, Line: lineOf(m.body, span.Start), Span: span}
-}
-
-// AsciiDocHolds reports whether a macro's attribute list reads target back whole: Asciidoctor
-// takes a leading quote as a quoted value and ends the target at a comma or closing bracket.
-func AsciiDocHolds(target string) bool {
-	target = strings.TrimSpace(target)
-	return !strings.HasPrefix(target, "'") && !strings.HasPrefix(target, `"`) && !strings.ContainsAny(target, ",]\n\r")
 }

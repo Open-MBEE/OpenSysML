@@ -23,6 +23,8 @@ type ProseReference struct {
 	// segment of the name.
 	Text  string
 	Parts []source.Span
+	// Body is the comment of the prose body the link is in.
+	Body source.Span
 	// Markdown is set for a Markdown link; Angle for one written between angle
 	// brackets; Verbatim when the document writes Text as it is, with no escape.
 	Markdown, Angle, Verbatim bool
@@ -48,7 +50,7 @@ func ProseReferences(ctx context.Context, index *symbols.Index, model *semantics
 		return nil, body, err
 	}
 	_, markdown := language.(markup.Markdown)
-	links := proseLinks{resolver: resolver, rep: rep, text: text, body: body, offsets: offsets, origin: decl.BodySpan.Offset, markdown: markdown}
+	links := proseLinks{resolver: resolver, rep: rep, text: text, body: body, offsets: offsets, origin: decl.BodySpan.Offset, comment: decl.BodySpan, markdown: markdown}
 	for _, block := range blocks {
 		links.runs(block.Runs)
 		for _, item := range block.Items {
@@ -67,6 +69,7 @@ type proseLinks struct {
 	body     string
 	offsets  []int
 	origin   int
+	comment  source.Span
 	markdown bool
 	refs     []ProseReference
 }
@@ -81,7 +84,7 @@ func (p *proseLinks) runs(runs []markup.Run) {
 		if !ok {
 			continue
 		}
-		link := ProseReference{Destination: source.Span{Offset: base, Len: len(written)}, Text: written, Markdown: p.markdown}
+		link := ProseReference{Destination: source.Span{Offset: base, Len: len(written)}, Text: written, Body: p.comment, Markdown: p.markdown}
 		at := []int(nil)
 		target := strings.TrimSpace(run.Destination)
 		if p.markdown {
@@ -215,6 +218,31 @@ func (p *proseLinks) add(link ProseReference, ref resolve.Reference, parts []sou
 	link.Reference = ref
 	link.Parts = parts
 	p.refs = append(p.refs, link)
+}
+
+// AsciiDocTargets is the targets the model links of an AsciiDoc body read, given the
+// comment that writes the body.
+func AsciiDocTargets(ctx context.Context, comment string) ([]string, error) {
+	body, _ := source.CommentBodyOffsets(comment)
+	blocks, err := markup.AsciiDoc{}.Parse(ctx, body)
+	if err != nil {
+		return nil, err
+	}
+	var targets []string
+	gather := func(runs []markup.Run) {
+		for _, run := range runs {
+			if run.Kind == markup.RunRef || run.Kind == markup.RunValue {
+				targets = append(targets, strings.TrimSpace(run.Destination))
+			}
+		}
+	}
+	for _, block := range blocks {
+		gather(block.Runs)
+		for _, item := range block.Items {
+			gather(item.Runs)
+		}
+	}
+	return targets, nil
 }
 
 // LinksWrite reports whether a link of a body that does not parse may write name, bare or

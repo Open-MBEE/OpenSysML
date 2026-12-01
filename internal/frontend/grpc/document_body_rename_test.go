@@ -315,3 +315,63 @@ func TestApplyEditsRenameRefusesAnAsciiDocTargetTheMacroCannotHold(t *testing.T)
 		t.Errorf("rename to a name the macro holds is refused: %s", resp.Error)
 	}
 }
+
+// TestApplyEditsRenameFollowsAsciiDocLinksOfTheInstalledConverter renames through each form
+// of AsciiDoc link with the pinned converter: an accepted rename is followed by the next.
+func TestApplyEditsRenameFollowsAsciiDocLinksOfTheInstalledConverter(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	model := func(link string) string {
+		return "package pkg { part mount; }\n" + strings.Replace(proseModel("\t\t * See "+link+" now.\n"), "markdown", "asciidoc", 1)
+	}
+	probe, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model("sysml:ref[pkg::mount]"))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range probe.Diagnostics {
+		if d.Code == "document-plan-markup-tool-missing" {
+			if required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN"); required != "" {
+				t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN=%s but %s", required, d.Message)
+			}
+			t.Skipf("AsciiDoc converter not installed: %s", d.Message)
+		}
+	}
+	forms := map[string]string{
+		"macro": "sysml:ref[%s]", "labelled macro": "sysml:ref[%s,the mount]", "quoted macro": `sysml:ref["%s"]`,
+		"angle": "<<%s>>", "labelled angle": "<<%s,the mount>>", "xref": "xref:%s[the mount]",
+	}
+	names := []string{"other", "'ref'", "'my pkg'", "'a,b'", "'a]b'", "'a[b'", `'a"b'`, "'a>b'", "'a<b'", "'a&b'", "'a>>b'", "'(C)'", "'a--b'", "'a=b'"}
+	// followed lists renames that must be accepted, by form and the segment renamed.
+	followed := map[string]bool{
+		"quoted macro/pkg/'ref'": true, "quoted macro/pkg/'my pkg'": true, "quoted macro/pkg/'a,b'": true, "quoted macro/mount/'a,b'": true,
+		"labelled angle/mount/'a]b'": true, "xref/mount/'a]b'": true, "labelled angle/mount/'a>b'": true,
+		"macro/mount/'ref'": true, "labelled angle/mount/'ref'": true,
+	}
+	for form, link := range forms {
+		hash := mustParsedSources(t, srv, "report.sysml", model(fmt.Sprintf(link, "pkg::mount")))
+		for _, segment := range []string{"pkg", "mount"} {
+			for _, name := range names {
+				id := form + "/" + segment + "/" + name
+				target, next := "pkg", "pkg::mount"
+				if segment == "mount" {
+					target, next = "pkg::mount", "pkg::"+name
+				}
+				resp := applyEdits(t, srv, hash, renameOp(target, name))
+				if resp.Error != "" {
+					if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || followed[id] || name == "other" {
+						t.Errorf("%s: refused (%s) %q", id, resp.Failure, resp.Error)
+					}
+					continue
+				}
+				if segment == "pkg" {
+					next = name + "::mount"
+				}
+				renamed := mustParsedSources(t, srv, "report.sysml", resp.Documents[0].Content)
+				again := applyEdits(t, srv, renamed, renameOp(next, "base"))
+				if again.Error != "" || !strings.Contains(again.Documents[0].Content, "base") || segment == "mount" && strings.Contains(again.Documents[0].Content, name) {
+					t.Errorf("%s: the next rename is not followed: (%s) %q %v", id, again.Failure, again.Error, again.Documents)
+				}
+			}
+		}
+	}
+}

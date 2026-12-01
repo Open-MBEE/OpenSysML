@@ -497,3 +497,26 @@ func TestAsciiDocTargetIsFoundAfterABracketedURL(t *testing.T) {
 		t.Errorf("the targets are placed at %v, want %v", starts, want)
 	}
 }
+
+// TestAsciiDocTargetIsReadAsWritten pins that a model link's target loses the
+// converter's special-character substitution and is placed where the body writes it.
+func TestAsciiDocTargetIsReadAsWritten(t *testing.T) {
+	body := "See <<Demo::'a>b&c',m>> now\n"
+	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+		`{"kind":"text","style":"plain","text":"See "},` +
+		`{"kind":"xref","target":"Demo::'a&gt;b&amp;c'","text":"m"},` +
+		`{"kind":"text","style":"plain","text":" now"}]}]}`
+	blocks, err := decodeAsciiDoc(body, []byte(answer))
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+	}
+	for _, run := range blocks[0].Runs {
+		if run.Kind == RunText {
+			continue
+		}
+		want := "Demo::'a>b&c'"
+		if run.Destination != want || body[run.Written.Start:run.Written.Stop] != want {
+			t.Errorf("target %q written at %v, want %q where the body writes it", run.Destination, run.Written, want)
+		}
+	}
+}
