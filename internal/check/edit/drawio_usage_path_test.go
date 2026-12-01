@@ -224,7 +224,6 @@ func TestLayoutStatedThroughAReExport(t *testing.T) {
 	}
 }
 
-// a package re-exporting it, which is no owner inheriting the part.
 // TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces is the refusal for a member two levels under
 // the usages, whose two nodes carry one name: wherever the Layout is stated, they move alike or not at all.
 func TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.T) {

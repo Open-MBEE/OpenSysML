@@ -55,13 +55,13 @@ func (k DrawioEditKind) String() string {
 	return "Layout"
 }
 
+// DrawioCopy is one node drawn of an element drawn more than once, named as DrawioEdit names its own.
+type DrawioCopy struct{ FQN, Declared string }
+
 // DrawioEdit is one change read back from an edited draw.io file: the
 // annotation to write for an element, located by its qualified name and
 // declaration, with the value the file states. Exactly one of Layout, Route,
 // Style, Canvas, Note and Picture applies to Kind; a nil Route or Style clears.
-// DrawioCopy is one node drawn of an element drawn more than once, named as DrawioEdit names its own.
-type DrawioCopy struct{ FQN, Declared string }
-
 type DrawioEdit struct {
 	Kind DrawioEditKind
 	// Cell is the id of the file cell the edit was read from, Label its label.
