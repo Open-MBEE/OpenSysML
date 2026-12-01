@@ -122,6 +122,8 @@ type Index struct {
 	unnamed map[namedIn]bool
 	// lookup holds, over the same reading, what the imports left to name lookup may bring.
 	lookup *targetLookup
+	// looking holds, while an importer resolves an import, what the reading it keeps read.
+	looking *lookReads
 	// leftToLookup holds, while every importer is derived afresh, the imports whose
 	// targets were left to name lookup: they stay so, which lets the derivation settle.
 	leftToLookup map[namedIn]bool
@@ -797,9 +799,11 @@ func (idx *Index) expandImporter(pkgFQN string) {
 	for _, imp := range stated {
 		// One reading serves the imports until a re-export moves what it read.
 		if look == nil {
-			look = &targetLookup{leaving: map[string]bool{}, stated: names, imports: imports}
+			look = &targetLookup{leaving: map[string]bool{}, stated: names, imports: imports, reads: newLookReads()}
 		}
+		idx.looking = look.reads
 		targetFQN := idx.wildcardTarget(pkgFQN, imp.target, imp.all, look)
+		idx.looking = nil
 		if targetFQN == "" {
 			continue // target not found or ambiguous
 		}
@@ -820,12 +824,14 @@ func (idx *Index) expandImporter(pkgFQN string) {
 			// Extract child's primary name
 			childName := MemberName(child)
 			moved := idx.reexportGated(joinFQN(pkgFQN, childName), child, imp.doc, hop,
-				idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, childName, child}, gate, imp.all))
+				idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, childName, child}, gate, imp.all)) &&
+				look != nil && look.reads.read(joinFQN(pkgFQN, childName))
 
 			// Also re-export under short name if different from primary name
 			if child.HasShortName() && child.ShortName != childName {
-				moved = idx.reexportGated(joinFQN(pkgFQN, child.ShortName), child, imp.doc, hop,
-					idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, child.ShortName, child}, gate, imp.all)) || moved
+				moved = (idx.reexportGated(joinFQN(pkgFQN, child.ShortName), child, imp.doc, hop,
+					idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, child.ShortName, child}, gate, imp.all)) &&
+					look != nil && look.reads.read(joinFQN(pkgFQN, child.ShortName))) || moved
 			}
 			if moved {
 				look = nil
@@ -1350,7 +1356,7 @@ type readTarget struct {
 // readTargets lists the namespaces the wildcard imports stated through the one under
 // fqn resolved to when it was last expanded, each once for the target stating it.
 func (idx *Index) readTargets(fqn string, look *targetLookup) []readTarget {
-	if targets, ok := look.read[fqn]; ok {
+	if targets, ok := look.resolved[fqn]; ok {
 		return targets
 	}
 	var targets []readTarget
@@ -1371,10 +1377,10 @@ func (idx *Index) readTargets(fqn string, look *targetLookup) []readTarget {
 			}
 		}
 	}
-	if look.read == nil {
-		look.read = map[string][]readTarget{}
+	if look.resolved == nil {
+		look.resolved = map[string][]readTarget{}
 	}
-	look.read[fqn] = targets
+	look.resolved[fqn] = targets
 	return targets
 }
 

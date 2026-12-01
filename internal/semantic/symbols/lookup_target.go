@@ -38,8 +38,10 @@ type targetLookup struct {
 	// surfaces memoizes surfaces, and distinct distinctImports.
 	surfaces map[namedIn]bool
 	distinct map[string][]distinctImport
-	// read memoizes readTargets.
-	read map[string][]readTarget
+	// resolved memoizes readTargets.
+	resolved map[string][]readTarget
+	// reads holds what the reading read of the index, when an importer keeps it across its imports.
+	reads *lookReads
 }
 
 // memberOf is a name read in the namespace under fqn, from inside it or through an import.
