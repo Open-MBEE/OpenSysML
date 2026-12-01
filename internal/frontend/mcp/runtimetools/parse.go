@@ -21,7 +21,7 @@ type ParseInput struct {
 	Sources           []Source `json:"sources,omitempty" jsonschema:"documents given inline, parsed with paths as one model"`
 	StrictConformance bool     `json:"strictConformance,omitempty" jsonschema:"judge the documents as conforming SysML v2: notation no pinned production admits is an error rather than a warning"`
 	BaseModelHash     string   `json:"baseModelHash,omitempty" jsonschema:"the modelHash of an earlier parse of these documents; the answer's affected then lists the documents whose results may differ from it"`
-	Keep              *bool    `json:"keep,omitempty" jsonschema:"false answers a transient model without keeping it in the service's cache, so it cannot evict a model the caller holds; needs parse_sources_keep"`
+	Keep              *bool    `json:"keep,omitempty" jsonschema:"false answers a transient model of several documents without keeping it in the service's cache, so it cannot evict a model the caller holds; needs parse_sources_keep, and a parse of one document refuses it"`
 }
 
 // SymbolInput names one element of a model.
@@ -62,7 +62,8 @@ func (g *group) registerParse(s *mcp.Server) {
 			"hash is what every other runtime tool takes as modelHash, so parse once and pass the hash, or give those tools the same " +
 			"paths/sources and they parse implicitly. A model is only readable when no diagnostic has severity error. The result is the " +
 			"ParseSourcesResponse as protojson writes it; the text lists each root and the diagnostics as the CLI prints them. " +
-			"With keep:false the answer is transient and leaves the service's cached models untouched.",
+			"With keep:false the answer for several documents is transient and leaves the service's cached models untouched; " +
+			"a model of one document is always kept, so keep is refused for one.",
 		Annotations: toolkit.ReadOnly("Parse model"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ParseInput) (*mcp.CallToolResult, Result, error) {
 		if len(in.Paths)+len(in.Sources) == 0 {

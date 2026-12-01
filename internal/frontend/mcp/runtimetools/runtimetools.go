@@ -135,6 +135,10 @@ func (g *group) parse(ctx context.Context, in ModelInput, base string, keep *boo
 			Name:     src.Path,
 		})
 	}
+	if keep != nil && len(req.Documents) == 1 {
+		// As the clients refuse it on their one-document calls: such a model is always kept.
+		return nil, argumentError("keep applies to a model of several documents: a model of one document is always kept")
+	}
 	if keep == nil {
 		if single, ok := singleFileRequest(req); ok && !g.svc.Supports(sysmlgrpc.CapabilityParseSources) {
 			resp, err := g.svc.ParseFile(ctx, single)
