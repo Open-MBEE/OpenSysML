@@ -245,7 +245,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-eval <expr>` | `-e` | Evaluate expression and exit (repeatable) |
 | `-debug` | | Report every diagnostic over the whole session buffer, with the pass that produced it |
 | `-quiet` | | Report errors only, suppressing warnings |
-| `-strict` | | Judge the model as conforming SysML v2: notation no pinned production admits, and a namespace whose memberships are indistinguishable (`Duplicate of … member name`), are errors, not warnings (see [Strict conformance](../guide/03-command-line.md#strict-conformance)) |
+| `-strict` | | Judge the model as conforming SysML v2: notation no pinned production admits, a namespace whose memberships are indistinguishable (`Duplicate of … member name`), and a `:>>` redefinition naming no member of the declaring type (`redefinition-resolves-to-nothing`) are errors, not warnings (see [Strict conformance](../guide/03-command-line.md#strict-conformance)) |
 | `-disable-lint <code>` | | Leave the named [lint](diagnostics.md) out of the diagnostics: `undeclared-signal`, `deferred-keeper-unmarked` or `rounded-real-literal`; comma-separated or repeated. An unknown code is a usage error |
 | `-enable-lint <code>` | | Report the named opt-in [lint](diagnostics.md), off by default, in the diagnostics: `rounded-real-literal`; comma-separated or repeated. `-disable-lint` wins over it, and an unknown code is a usage error |
 | `-library-root <dir>` | | Look for the installed projects a loaded file's project uses under this directory too, besides the project's own well-known library directories (`lib`, `.sysand/lib`); separated as `PATH` is or repeated, added to `OPENSYSML_LIBRARY_ROOTS`. A directory holding a `.project.json` is a project, and naming one loads its files and those of the projects its usages select; see the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project). A project interchange archive (`.kpar`) is read as the project directory it zips, under a root or named as an input; see [Project interchange archives](../guide/03-command-line.md#project-interchange-archives) |
@@ -256,7 +256,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-convert <format>` | | Convert the model instead of running it: `sysml`, `kerml`, `ttl`, `turtle`, `rdf`, `api-json` or `json`. Converting notation to notation reformats it: one statement per line, `}` on its own line, nesting indented, every lexeme and every line break the author wrote kept (see [Saving and RDF](../guide/07-saving-and-rdf.md#converting-from-the-command-line)). `ttl` writes the RDF graph in Turtle, `api-json` the same graph as the API's JSON element objects; both are [experimental](rdf-mapping.md#status-experimental) and every run that converts either says so on stderr (see [the RDF mapping](rdf-mapping.md)). The model argument may be a Flexo MMS project branch URL — `http(s)://host[:port][/base]/projects/{project}/branches/{branch}` or `flexo://{project}/{branch}` — both naming the endpoint `FLEXO_SYSMLV2_URL` configures — which is read as its head commit's RDF graph; see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-library-references <file>` | | With `-convert api-json`: write the referenced standard-library name table to this JSON side file; the element array stays unchanged ([Normative library identity](rdf-mapping.md#normative-library-identity)) |
 | `-inherited-members` | | With `-convert api-json`: also write on every Namespace and Type the derived lists that repeat its inherited and imported members (`membership`, `member`, `inheritedMembership`, `importedMembership`, `featureMembership`, `feature`, `inheritedFeature`); off, an element carries its owned structure (default off) |
-| `-interchange` | | With `-convert api-json`: write each element as the normative OMG `SysML.json` describes it (KerML 10.4): only the properties of its metaclass, every derived one stated (an empty one as `[]` or `null`), the inherited members included, and uuid ids for a model in the notation unless `-id` says otherwise (a graph read from Turtle, API JSON or a repository branch keeps its ids); the mapping's own `sysx:` keys are left out, a source note (`sysx:Note`) is not written, and a pseudostate, which the mapping types outside the metamodel as `sysx:Pseudostate`, is written as the default form writes it, so the document is for exchange, not for reading back as written. A property this implementation does not derive stays absent (default off) |
+| `-interchange` | | With `-convert api-json`: write each element as the normative OMG `SysML.json` describes it (KerML 10.4): only the properties of its metaclass, every derived one stated (an empty one as `[]` or `null`), the inherited members included, and uuid ids for a model in the notation unless `-id` says otherwise (a graph read from Turtle, API JSON or a repository branch keeps its ids); the mapping's own `sysx:` keys are left out, a source note (`sysx:Note`) is not written, and a pseudostate, which the mapping types outside the metamodel as `sysx:Pseudostate`, is written as the default form writes it, so the document is for exchange, not for reading back as written. A graph read in an external writer's element form gets its derived properties from the statements it carries: one resting on an implied element the graph omits is written empty, and a property the graph owns but does not state stays absent. A property this implementation does not derive stays absent (default off) |
 | `-include-library-stubs` | | With `-convert api-json`: restore the pre-0.11.0 ownerless library stubs for legacy readers (default off) |
 | `-keep-line-breaks` | | With `-convert sysml` or `kerml`: keep the author's line breaks and fix indentation and spacing only, instead of laying statements out one per line (default off); refused with any other conversion |
 | `-migrate <format>` | | Migrate a SysML v1 model — UML XMI, an Eclipse UML2 `.uml` file or a MagicDraw/Cameo `.mdzip` archive — to SysML v2 instead of running it, writing `sysml`, `kerml`, `ttl`, `turtle`, `rdf` or `api-json`. A migration is ledgered, not lossless: every v1 element is **mapped**, **approximated**, **unmapped** or **skipped**, and the run says so in a one-line summary, or element by element with `-migration-report`. The input is named by its `.xmi`, `.uml` or `.mdzip` extension or by `-from`; a migration that wrote nothing of a model holding elements says so in the summary and exits `3`, and is not pushed to a repository branch; v2 input is refused with a pointer at `-convert`, and `-convert` on a v1 model is refused with a pointer here, since a migration is not a conversion (experimental; see [SysML v1 migration](sysml-v1-migration.md)) |
@@ -339,6 +339,7 @@ written in, so the verdicts are about that object:
 | `-as-view <file\|->` | With `-run-query`, `-run-inline-query` or `-query`: writes each answer as a `QVTS::QueryResult` view — the selected elements exposed, and the query, source, outcome and provenance as its attributes — into the file beside the usual report, or with `-` prints it in place of the rows. Several queries write one view each, a name already written numbered from 2 (`AnswerResult::answer`, `Answer2Result::answer2`). A query that fails with a path or model error writes the view of that outcome and still exits 2 ([Write the answer as a view](../guide/qvts.md#write-the-answer-as-a-view)). |
 | `-action "<name> [object]"` | Runs an action to completion and reports its outputs, on the object named as `-state` names its performer when one is; under `-schedule explore` each run performs it on an object of its own ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
 | `-state "<name> [object]"` | Runs a state machine and reports where it settled. The object is one `-instantiate` created, named as `%state` names it: a usage's name, a feature path to a part it holds (`Fleet::driver.r`), or the id the report prints (`#2`). Naming the machine the object exhibits attaches to its running machine rather than performing it again (a definition exhibited as several usages is refused with the usages to name instead); naming a usage whose definition alone was instantiated says which usage to `-instantiate`. Under `-schedule explore` the object is one each run creates of its own: a definition or usage to instantiate, a path from one into a part it holds (`Mission::mission.vehicle`, `Fleet::fleet.rovers[2]`) or, named alone, the run's one `-instantiate` object exhibiting the machine ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
+| `-check-trace <file>` | With exactly one `-state`, compare an external JSON Lines trace against a single untimed state machine. Use `-json` (equivalently, `-format json`) for a machine-readable verdict. See [Checking an external trace](#checking-an-external-trace) |
 | `-advance <time>` | Simulated time (seconds, `SI::s`) the invocation's `-action` and `-state` behaviors run for, on the one clock they share: every state event, action `accept after`/`accept at` and do behavior due within it runs, in due order — a state's do behavior parked at an `accept after` of its own action body among them — and two behaviors due at the same instant run in the order `-schedule` picks (the one started last first by default), reported as a choice point. A state machine takes only its initial transition without it, under every `-schedule` and `-engine` — `explore` and `-engine check` search that point, and their standing says `after the initial transition only` when a do behavior, an event, a timer or a change condition is left pending; an action runs to completion on its own without it and, with it, only as far as that much time takes it, so one still waiting on the clock is reported as undecided with the instant it waits for. Refused without an `-action` or `-state` to run |
 | `-sweep <param>=<from>..<to>[:<step>]` | Runs the `-analysis` case or `-calc` once per value of the range, rather than once, and reports the runs as a table. `<from>`, `<to>` and `<step>` are written as an argument is, units included (`0.0 [SI::m]..10.0 [SI::m]:2.0 [SI::m]`); the parameter is one the case or calc declares and the arguments do not bind, and the values are produced in its declared type (`1..4:1` over a `Real` binds `1.0`, `2.0`, …). Repeatable: several ranges run their cartesian product, the first flag given varying slowest. See [Sweeping a parameter](#sweeping-a-parameter) |
 | `-samples <n>` | Draws `n` values for each `-sweep` range instead of running every value of it, uniformly over the range from the seed `-seed` names — Integers inclusively for a parameter taking Integers, reals in `[<from>, <to>)` for one taking reals |
@@ -408,6 +409,56 @@ $ sysml -instantiate T::SA model.sysml
 ✓ package T
 sysml: unresolved reference: T::SA — did you mean T::'SA-506'? Names containing '-' must be quoted.
 ```
+
+### Checking an external trace
+
+```bash
+example=examples/charging-interlock-design
+sysml -state 'ChargingInterlock::StationController::Interlock ChargingInterlock::rig.controller' \
+  -check-trace "$example/observed-normal.jsonl" "$example/station.sysml"
+```
+
+The caller records observations from the system under test. This JSON Lines
+interchange format is for the CLI; it is not SysML notation or output generated
+by the model. Record one JSON object per line. The initial row has only
+`observe`. Each later
+row supplies one fully qualified model `signal`, optional named `args`, and
+`observe` with exactly the same feature names as the initial row. Feature names
+refer to scalar attributes of the machine's performing object. Values
+are Boolean, string, or signed 64-bit integer JSON literals. Encode the file
+as UTF-8. An unpaired surrogate escape in a JSON string is invalid evidence.
+
+```jsonl
+{"observe":{"energized":false}}
+{"signal":"ChargingInterlock::VehicleConnected","observe":{"energized":false}}
+```
+
+The checker searches for a model execution that reproduces the recording in
+order, after initialization and after each signal settles. A match shows that
+at least one execution explains the supplied inputs and observations; it
+says nothing about unobserved features or other executions. This is not `-schedule replay`,
+which follows internal scheduler choices from an OpenSysML witness. The two
+flags cannot be combined. This mode does not replay timed behavior or call
+external tools. A runtime failure in one startup order does not rule out a
+match in another order. If no order matches and a branch failed to start or
+needed a scheduling choice to read an observable, the search is inconclusive.
+Both text and JSON report formats are supported.
+
+The search defaults to a depth of 512 moves per path, 10,000 visits, and a
+30-second timeout. Override them with `-check-depth`, `-check-states` and
+`-check-timeout`. The trace file may be at most 8 MiB, with each row under 1 MiB.
+The `-json` verdict is written to stdout:
+
+| Status | Exit | Meaning of `row` |
+|---|---:|---|
+| `matched` | 0 | Last observed row, counting from 1 |
+| `no_match` | 1 | First impossible observation |
+| `inconclusive` | 2 | Last row of the longest matching prefix found before a bound or unsupported behavior stopped a branch; 0 if none |
+| `invalid` | 2 | Offending input row where available; otherwise 0 |
+
+The report also gives a move count, a reason when available, and a diagnostic
+model path on a match (not a `-schedule replay` file). Treat either status with exit 2 as an inability to establish a result,
+not a mismatch.
 
 ### Writing self-check rules
 

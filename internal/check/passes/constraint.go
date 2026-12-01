@@ -2,8 +2,10 @@ package passes
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -547,12 +549,56 @@ func (cc *constraintChecker) redefinedAccessible(sym, redefined *symbols.Symbol,
 // featuringContexts returns a feature's explicit featured-by targets, or its owning type when
 // it declares none. A definition has no featuring types: nested in a type, it is owned, not featured.
 func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.Symbol {
+	return cc.featuringContextsVia(sym, nil)
+}
+
+// featuringContextsVia is featuringContexts for a feature reached as the first link of the chains
+// in via, nil for the feature asked about; a cycle of chains ends on the owner of the link closing it.
+func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if sym == nil || sym.Kind.IsDefinition() {
 		return nil
 	}
 	if owners, ok := cc.featuringOwners(sym); ok {
 		return owners
 	}
+	if !cc.model.IsTypeFeatureMember(sym) {
+		if owner := owningType(sym); owner != nil {
+			return []*symbols.Symbol{owner}
+		}
+		if via == nil {
+			return nil
+		}
+	}
+	// A `member` feature is not featured by its owner (KerML 7.3.2.6); like a link no type owns,
+	// it keeps the types it derives and those of the first feature it chains (KerML 8.3.3.3.4).
+	if via[sym] {
+		// No rule gives a chain that starts from itself a featuring type, so it keeps its owner's.
+		if owner := owningType(sym); owner != nil {
+			return []*symbols.Symbol{owner}
+		}
+		return nil
+	}
+	if via == nil {
+		via = map[*symbols.Symbol]bool{}
+	}
+	via[sym] = true
+	var out []*symbols.Symbol
+	add := func(t *symbols.Symbol) {
+		if t != nil && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	for _, featuring := range cc.model.DerivedFeaturingTypes(sym) {
+		add(featuring.Type)
+	}
+	for _, t := range cc.featuringContextsVia(cc.firstChainingFeature(sym), via) {
+		add(t)
+	}
+	return out
+}
+
+// owningType is the type that owns sym, nil for a feature a package or a namespace owns.
+func owningType(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.OwnerScope == nil {
 		return nil
 	}
@@ -560,7 +606,41 @@ func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.S
 	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
 		return nil
 	}
-	return []*symbols.Symbol{owner}
+	return owner
+}
+
+// firstChainingFeature resolves the first feature the `chains` clause of sym names, nil when it
+// has none; a recorded declaration names it as the head of the path its record keeps.
+func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if cc.resolver == nil {
+		return nil
+	}
+	if sym.Recorded() {
+		for _, rel := range sym.Facts.Relationships {
+			if rel.Kind != ast.RelChains {
+				continue
+			}
+			if len(rel.Path) > 0 {
+				return cc.resolver.RecordedElement(rel.Path[0])
+			}
+			return cc.resolver.RecordedElement(rel.Target)
+		}
+		return nil
+	}
+	for _, rel := range semantics.RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelChains || rel.Target == nil {
+			continue
+		}
+		steps := kit.ChainSteps(rel.Target)
+		if len(steps) == 0 {
+			continue
+		}
+		if target, ok := cc.resolver.ResolveTarget(kit.DeclarationScope(sym), steps[0].Node); ok {
+			return target
+		}
+		return nil
+	}
+	return nil
 }
 
 // featuredWithin reports whether feature b is featured within type t: every

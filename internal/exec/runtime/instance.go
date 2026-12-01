@@ -220,6 +220,23 @@ func (ctx *Context) Instantiate(sym *symbols.Symbol) (*Instance, error) {
 	return ctx.InstantiateRead(sym, nil)
 }
 
+// InstantiateWhole is InstantiateRead kept whole or not at all: a failure restores
+// the context to where it stood, undoing what the older objects the creation
+// reached did and what the trace recorded.
+func (ctx *Context) InstantiateWhole(sym *symbols.Symbol, read func(*Instance) error) (*Instance, error) {
+	before, err := ctx.snapshotScoped()
+	if err != nil {
+		return nil, err
+	}
+	defer before.Release()
+	inst, err := ctx.InstantiateRead(sym, read)
+	if err != nil {
+		before.Restore()
+		return nil, err
+	}
+	return inst, nil
+}
+
 // InstantiateRead is Instantiate with read run over the new object before it is
 // returned, as one creation: a read that fails abandons the object with all it
 // materialized, so a context under a bound is left as it was.
@@ -908,6 +925,51 @@ func (ctx *Context) admitted(feat *EffectiveFeature, val Value, how admission) (
 // expression it surfaced through.
 func (inst *Instance) GetFeatureValue(ctx *Context, name string) (*FeatureValue, error) {
 	return inst.getFeatureValue(ctx, name, nil)
+}
+
+// Probe previews one read and undoes what it materializes, writes or starts.
+// fn must copy any value it keeps before the probe ends.
+func (ctx *Context) Probe(fn func() error) error {
+	if ctx == nil || fn == nil {
+		return fmt.Errorf("%w: probing a read needs a context and reader", ErrNoSuchFeature)
+	}
+	end := ctx.beginProbe()
+	defer end()
+	return fn()
+}
+
+// ProbeEvidence previews a read on an independent budget, undoing what it
+// materializes or writes; nested runtime calls share it until the probe ends.
+func (ctx *Context) ProbeEvidence(fn func() error) error {
+	if ctx == nil || fn == nil {
+		return fmt.Errorf("%w: probing evidence needs a context and reader", ErrNoSuchFeature)
+	}
+	outer := ctx.run
+	ctx.run = ctx.newEvidenceRunState()
+	end := ctx.beginProbe()
+	defer func() {
+		end()
+		ctx.run = outer
+	}()
+	return fn()
+}
+
+// ProbeFeatureValue previews a feature read and undoes what it materializes,
+// writes or starts. use must copy any value it keeps before the probe ends.
+func (ctx *Context) ProbeFeatureValue(inst *Instance, name string, use func(Value) error) error {
+	if ctx == nil || inst == nil || use == nil {
+		return fmt.Errorf("%w: probing a feature needs a context, object and reader", ErrNoSuchFeature)
+	}
+	return ctx.Probe(func() error {
+		fv, err := inst.GetFeatureValue(ctx, name)
+		if err != nil {
+			return err
+		}
+		if fv == nil {
+			return nil
+		}
+		return use(fv.HeldValue())
+	})
 }
 
 // openPopulation is where a read that stops short of making up a collection's lower bound

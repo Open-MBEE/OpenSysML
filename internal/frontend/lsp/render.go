@@ -180,13 +180,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string        `json:"view"`
-	Kind     string        `json:"kind"`
-	Style    string        `json:"style"`
-	Stated   string        `json:"stated"`
-	Shown    []string      `json:"shown"`
-	Form     string        `json:"form"`
-	Artifact string        `json:"artifact"`
+	View     string   `json:"view"`
+	Kind     string   `json:"kind"`
+	Style    string   `json:"style"`
+	Stated   string   `json:"stated"`
+	Shown    []string `json:"shown"`
+	Form     string   `json:"form"`
+	Artifact string   `json:"artifact"`
+	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
+	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
 	Edges    []RenderEdge  `json:"edges"`
 	Rows     []RenderRow   `json:"rows,omitempty"`
@@ -276,6 +278,12 @@ type RenderEdge struct {
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
+}
+
+// RenderLines is a range of an artifact's lines, counted from zero, End excluded.
+type RenderLines struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 // RenderPoint is one waypoint of an edge, in the canvas's pixels, y down.
@@ -488,10 +496,17 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if params.Depth < 0 {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
-	artifact, err := rendering.WriteWith(form, view.Options{
+	written := view.Options{
 		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
-	})
+	}
+	var artifact string
+	var tree view.TextLines
+	if form == view.FormText {
+		artifact, tree, err = rendering.TextTree(written)
+	} else {
+		artifact, err = rendering.WriteWith(form, written)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -518,6 +533,9 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
+	}
+	if tree.End > tree.Start {
+		out.TextTree = &RenderLines{Start: tree.Start, End: tree.End}
 	}
 	if c := data.Canvas; c != nil {
 		out.Canvas = &RenderCanvas{Unit: c.Unit}

@@ -106,6 +106,14 @@ not_in_nav: |
   project/bitwise-complement.md
   project/constraint-body-steps.md
   project/constraint-body-metadata-equations.md
+  project/case-bound-subject-query.md
+  project/integration-provenance-followup.md
+  project/query-metadata-surfaces.md
+  project/fmi-evaluation-sessions.md
+  project/fmi-series-outputs.md
+  project/nonkeeping-parse.md
+  project/persistent-parse-cache.md
+  project/strict-redefinition-validation.md
   project/exception-handlers.md
   project/pilot-differential.md
   project/api-json-differential.md

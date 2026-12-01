@@ -100,6 +100,35 @@
               (should (equal said "")))))
       (delete-directory root t))))
 
+(ert-deftest sysml-lsp-finds-the-server-and-tool-on-the-host-of-a-remote-buffer ()
+  ;; lsp-mode starts the server on the buffer's host, and `sysml' runs there.
+  (sysml-test--with-remote-host root path
+    (dolist (f '("sysml-lsp" "sysml"))
+      (sysml-test--executable (expand-file-name f path)))
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (sysml-lsp-server-args nil)
+          (exec-path nil))
+      (cl-letf (((symbol-function 'sysml-lsp--project-root) (lambda () root)))
+        (should (sysml-lsp--server-found-p))
+        (should (equal (sysml-lsp--server-command)
+                       (list (expand-file-name "sysml-lsp" path))))
+        (should (equal (sysml-lsp--find-tool)
+                       (concat (file-remote-p root) (expand-file-name "sysml" path))))
+        ;; A build of the remote checkout is started under its name there.
+        (let ((exe (expand-file-name "bin/sysml-lsp" root))
+              (sysml-project-builds (list (cons root t))))
+          (sysml-test--executable exe)
+          (should (equal (sysml-lsp--server-command) (list (file-local-name exe)))))))))
+
+(ert-deftest sysml-lsp-serves-the-library-of-a-remote-session ()
+  ;; lsp-mode registers a second client, under another name, for remote buffers.
+  (let ((client (gethash 'sysml-lsp-tramp lsp-clients)))
+    (should client)
+    (cl-letf (((symbol-function 'lsp-workspaces)
+               (lambda () (list (make-lsp--workspace :client client)))))
+      (should (sysml-lsp--workspace)))))
+
 (ert-deftest sysml-lsp-does-not-restart-a-build-no-longer-allowed ()
   ;; lsp-mode asks for the command again each time it starts the server.
   (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
