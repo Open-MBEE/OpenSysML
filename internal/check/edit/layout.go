@@ -86,7 +86,15 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
 		// goes with any about every usage's, which its other usages' nodes must then lose too.
 		target.sole = len(op.Copies) == 0
-		if !target.sole && !op.clearedBeside && len(in.fallbackSites(sem, target, site)) > 0 {
+		others := in.fallbackSites(sem, target, site)
+		outside := func(other *semantics.LayoutSite) bool { return other.View == nil && site.View != nil }
+		if op.ImportedFrom == "" && slices.ContainsFunc(others, outside) {
+			// A view-body import writes the view alone, and what is stated outside it draws the node next.
+			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+				Message: fmt.Sprintf("%s is drawn next by a %s stated outside %s; clear it with an inline import",
+					m.label(op), layoutTypeName(op.Annotation), op.View)}
+		}
+		if !target.sole && !op.clearedBeside && len(others) > 0 {
 			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))}
 		}
@@ -215,8 +223,8 @@ func (m Model) fallbackSites(sem *semantics.Model, target layoutTarget, site *se
 	every := target
 	every.alike = true
 	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if other == site || other.TypeFQN != site.TypeFQN || other.General != nil || (other.View == nil) != (site.View == nil) ||
-			other.View != nil && other.View.Decl != site.View.Decl {
+		if other == site || other.TypeFQN != site.TypeFQN || other.General != nil ||
+			other.View != nil && (site.View == nil || other.View.Decl != site.View.Decl) {
 			continue
 		}
 		if site.TypeFQN == semantics.StyleFQN && !restates(other.Style, site.Style) {
