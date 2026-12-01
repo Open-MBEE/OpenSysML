@@ -1,18 +1,95 @@
 package edit
 
 import (
+	"crypto/sha256"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
-var updateAudit = flag.Bool("update-layout-audit", false, "rewrite testdata/layout_audit_*.golden")
+var (
+	updateAudit = flag.Bool("update-layout-audit", false, "rewrite testdata/*_audit.digest")
+	writeAudit  = flag.String("write-layout-audit", "", "directory to write every audit cell to, one file per matrix")
+)
+
+// auditDigests checks the matrices of one audit against a file holding, for each section of
+// each matrix, its number of cells and the digest of their lines.
+type auditDigests struct {
+	file string
+	mu   sync.Mutex
+	got  map[string][]string
+	keys []string
+}
+
+// newAuditDigests is the digests of file, rewritten from what the test's matrices give when updating.
+func newAuditDigests(t *testing.T, file string) *auditDigests {
+	d := &auditDigests{file: file, got: map[string][]string{}}
+	t.Cleanup(func() {
+		if !*updateAudit || t.Failed() {
+			return
+		}
+		var out strings.Builder
+		for _, key := range d.keys {
+			out.WriteString(strings.Join(d.got[key], "\n") + "\n")
+		}
+		if err := os.WriteFile(d.file, []byte(out.String()), 0o644); err != nil {
+			t.Error(err)
+		}
+	})
+	return d
+}
+
+// expect names the matrices of the audit in the order the file lists them.
+func (d *auditDigests) expect(keys ...string) { d.keys = append(d.keys, keys...) }
+
+// check compares the sections of the matrix named key, each opening with a `## ` line, with the file's.
+func (d *auditDigests) check(t *testing.T, key, matrix string) {
+	t.Helper()
+	if *writeAudit != "" {
+		if err := os.WriteFile(filepath.Join(*writeAudit, key+".txt"), []byte(matrix), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	for _, section := range strings.Split(matrix, "\n## ")[1:] {
+		header, cells, _ := strings.Cut(section, "\n")
+		sum := sha256.Sum256([]byte(cells))
+		got = append(got, fmt.Sprintf("%s | %s | %d | %x", key, header, strings.Count(cells, "\n"), sum[:8]))
+	}
+	if *updateAudit {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.got[key] = got
+		return
+	}
+	recorded, err := os.ReadFile(d.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []string
+	for _, line := range strings.Split(string(recorded), "\n") {
+		if strings.HasPrefix(line, key+" | ") {
+			want = append(want, line)
+		}
+	}
+	for i, line := range got {
+		if i >= len(want) || line != want[i] {
+			t.Fatalf("the audit moved in section %d of %s (write the cells with -write-layout-audit before and after, adjudicate, then -update-layout-audit):\n got %s\nwant %s",
+				i+1, key, line, strings.Join(want[min(i, len(want)):min(i+1, len(want))], ""))
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("the audit lost sections of %s: %d, recorded %d", key, len(got), len(want))
+	}
+}
 
 // auditShape is one way a model places and colours a node of the audit, drawn in P::v.
 type auditShape struct {
@@ -298,9 +375,12 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 // TestLayoutAndStyleEditAudit pins, for every edit of a node's Layout, Style and name crossed with every
 // way a model places the node, what is written, what is refused, and where the node is drawn after.
 func TestLayoutAndStyleEditAudit(t *testing.T) {
+	digests := newAuditDigests(t, "testdata/layout_audit.digest")
 	for level, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
 		for usages := 1; usages <= 2; usages++ {
-			t.Run(fmt.Sprintf("%d level(s), %d usage(s)", level+1, usages), func(t *testing.T) {
+			key := fmt.Sprintf("%d level(s), %d usage(s)", level+1, usages)
+			digests.expect(key)
+			t.Run(key, func(t *testing.T) {
 				var got strings.Builder
 				for _, shape := range auditShapes() {
 					if shape.own && usages == 2 {
@@ -326,26 +406,7 @@ func TestLayoutAndStyleEditAudit(t *testing.T) {
 						}
 					}
 				}
-				golden := fmt.Sprintf("testdata/layout_audit_%d_%d.golden", level+1, usages)
-				if *updateAudit {
-					if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
-						t.Fatal(err)
-					}
-					return
-				}
-				want, err := os.ReadFile(golden)
-				if err != nil {
-					t.Fatal(err)
-				}
-				wantLines := strings.Split(string(want), "\n")
-				for i, line := range strings.Split(got.String(), "\n") {
-					if i >= len(wantLines) || line != wantLines[i] {
-						t.Fatalf("the audit moved at line %d of %s (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, golden, line, wantLines[min(i, len(wantLines)-1)])
-					}
-				}
-				if got.String() != string(want) {
-					t.Fatalf("the audit lost lines of %s; re-record with -update-layout-audit after adjudicating", golden)
-				}
+				digests.check(t, key, got.String())
 			})
 		}
 	}

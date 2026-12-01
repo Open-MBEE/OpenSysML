@@ -2,7 +2,6 @@ package edit
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -137,7 +136,9 @@ func styleRekey(cell, key, value string) string {
 // TestStylePropertyEditAudit pins, for each property a Style states, what removing or changing it on a
 // usage's node writes where another Style about every usage states the same property, another, or none.
 func TestStylePropertyEditAudit(t *testing.T) {
+	digests := newAuditDigests(t, "testdata/style_audit.digest")
 	for _, prop := range styleProps() {
+		digests.expect(prop.name)
 		t.Run(prop.name, func(t *testing.T) {
 			t.Parallel()
 			var got strings.Builder
@@ -163,26 +164,7 @@ func TestStylePropertyEditAudit(t *testing.T) {
 					}
 				}
 			}
-			golden := "testdata/style_audit_" + prop.name + ".golden"
-			if *updateAudit {
-				if err := os.WriteFile(golden, []byte(got.String()), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				return
-			}
-			want, err := os.ReadFile(golden)
-			if err != nil {
-				t.Fatal(err)
-			}
-			wantLines := strings.Split(string(want), "\n")
-			for i, line := range strings.Split(got.String(), "\n") {
-				if i >= len(wantLines) || line != wantLines[i] {
-					t.Fatalf("the audit moved at line %d of %s (re-record with -update-layout-audit after adjudicating):\n got %s\nwant %s", i+1, golden, line, wantLines[min(i, len(wantLines)-1)])
-				}
-			}
-			if got.String() != string(want) {
-				t.Fatalf("the audit lost lines of %s; re-record with -update-layout-audit after adjudicating", golden)
-			}
+			digests.check(t, prop.name, got.String())
 		})
 	}
 }
