@@ -54,7 +54,8 @@
   The rule reads through a reference bound in between (`ref r = rig; attribute a = r;`), and a
   directed attribute (`in attribute a = c;`) keeps its warning, as the pilot has both.
   A body written as an argument declares a feature with no kind keyword, as the pilot reads it
-  (`f({ a { attribute q = 1; } 1 })`, `f({ a; a })`, `f({ a = 1; a })`, `f({ a :> y; a })`), where
+  (`f({ a { attribute q = 1; } 1 })`, `f({ a; a })`, `f({ a = 1; a })`, `f({ a :> y; a })`,
+  `f({ a : T default 1; a })`, `f({ a[1..*] ordered; a })`, `f({ a : T; b : T; a + b })`), where
   it was a syntax error, and a member's own body there reads its sibling members
   (`f({ attribute a { attribute q = 1; attribute r = q; } 1 })`).
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
