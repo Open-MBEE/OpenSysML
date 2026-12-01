@@ -37,24 +37,30 @@ var wasmTargets = []wasmTarget{
 // commands are the commands every target builds.
 var commands = []string{"sysml", "sysml-lsp", "sysml-grpc", "sysml-engine", "sysml-syntax", "sysml-core", "sysml-wasm"}
 
-// makefileGCFlagsRecipe matches a Makefile variable holding a -gcflags recipe.
-var makefileGCFlagsRecipe = regexp.MustCompile(`(?m)^([A-Z_]+_GCFLAGS) := (-gcflags=\S+)$`)
+// makefileValueRecipe matches a Makefile variable holding one whitespace-free value.
+var makefileValueRecipe = regexp.MustCompile(`(?m)^([A-Z_]+) := (\S+)$`)
 
-// makefileGCFlags returns the Makefile's definition of the named flags variable,
-// so a gate links a command with exactly the flags its build recipe passes.
-func makefileGCFlags(t *testing.T, variable string) string {
+// makefileValue returns the Makefile's definition of the named variable, so a
+// gate links a command with exactly the flags and tags its recipe passes.
+func makefileValue(t *testing.T, variable string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
 	if err != nil {
 		t.Fatalf("reading the Makefile: %v", err)
 	}
-	for _, m := range makefileGCFlagsRecipe.FindAllSubmatch(raw, -1) {
+	for _, m := range makefileValueRecipe.FindAllSubmatch(raw, -1) {
 		if string(m[1]) == variable {
 			return string(m[2])
 		}
 	}
-	t.Fatalf("the Makefile defines no %s matching %s", variable, makefileGCFlagsRecipe)
+	t.Fatalf("the Makefile defines no %s matching %s", variable, makefileValueRecipe)
 	return ""
+}
+
+// makefileGCFlags returns the Makefile's definition of the named -gcflags variable.
+func makefileGCFlags(t *testing.T, variable string) string {
+	t.Helper()
+	return makefileValue(t, variable)
 }
 
 // versionStamp is what -version reports after the cross-link: the value the ldflags
@@ -256,11 +262,12 @@ func link(t *testing.T, target wasmTarget, name, tags, gcflags string) string {
 // linkCommand links one command with the flags its Makefile target builds it under.
 func linkCommand(t *testing.T, target wasmTarget, name string) string {
 	t.Helper()
-	gcflags := ""
+	tags, gcflags := "", ""
 	if name == "sysml-lsp" {
-		gcflags = makefileGCFlags(t, "WASM_NOINLINE_GCFLAGS")
+		tags = makefileValue(t, "LSP_WASM_TAGS")
+		gcflags = makefileGCFlags(t, "LSP_WASM_GCFLAGS")
 	}
-	return link(t, target, name, "", gcflags)
+	return link(t, target, name, tags, gcflags)
 }
 
 // wasmModule reports whether the file starts with the WebAssembly magic.
@@ -296,6 +303,11 @@ func TestWasmBuilds(t *testing.T) {
 			t.Run("tree vets", func(t *testing.T) {
 				if out, err := goFor(target, "vet", "./..."); err != nil {
 					t.Fatalf("GOOS=%s go vet ./...: %v\n%s", target.goos, err, out)
+				}
+			})
+			t.Run("lean language server vets", func(t *testing.T) {
+				if out, err := goFor(target, "vet", "-tags", "sysml_lsp_core", "./internal/frontend/lsp", "./cmd/sysml-lsp"); err != nil {
+					t.Fatalf("GOOS=%s go vet -tags sysml_lsp_core: %v\n%s", target.goos, err, out)
 				}
 			})
 			for _, name := range commands {

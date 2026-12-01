@@ -1,0 +1,1 @@
+- **Released WebAssembly modules ship Brotli forms.** `build-release-wasm`, `build-wasm` (the language server) and `docs-engine-assets` write `.br` files beside the gzip and plain modules, and the release artifacts list them with SHA-256 sidecars. A server that serves `Content-Encoding: br` sends about a quarter less than gzip for these modules.

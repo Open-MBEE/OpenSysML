@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// lspRawBudget bounds the raw js sysml-lsp the gate links (-trimpath, stripped,
-// the module's own packages without inlining, the library snapshot embedded, as
-// `make build-wasm` builds it), so a larger embedded artifact cannot hide
-// behind the gzip ratio.
-const lspRawBudget = 57000000
+// lspRawBudget bounds the raw js sysml-lsp the gate links: the lean core
+// (-tags sysml_lsp_core), all packages without inlining, the library snapshot
+// embedded, as `make build-wasm` builds it, so a larger embedded artifact
+// cannot hide behind the gzip ratio.
+const lspRawBudget = 38000000
 
 // lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
-const lspGzipBudget = 12200000
+const lspGzipBudget = 8000000
 
 // TestLSPDependencies keeps the language server off the backends a
 // WebAssembly build cannot use, and off the sync machinery a language server
@@ -32,6 +32,11 @@ func TestLSPDependencies(t *testing.T) {
 	checkWasmDependencies(t, "./cmd/sysml-lsp", required, func(dependency string) bool {
 		for _, prefix := range []string{
 			module + "/internal/doc/docpdf",
+			module + "/internal/doc/docir",
+			module + "/internal/doc/docrender",
+			module + "/internal/doc/queryexec",
+			module + "/internal/exec/runtime",
+			module + "/internal/translate/export",
 			module + "/internal/translate/interop/reposync",
 			"os/exec",
 		} {
@@ -40,7 +45,7 @@ func TestLSPDependencies(t *testing.T) {
 			}
 		}
 		return false
-	})
+	}, "sysml_lsp_core")
 }
 
 // TestTheWASMLSPRecipePassesItsFlags proves `make build-wasm` links the language
@@ -56,8 +61,10 @@ func TestTheWASMLSPRecipePassesItsFlags(t *testing.T) {
 			continue
 		}
 		builds++
-		if !strings.Contains(line, "$(WASM_NOINLINE_GCFLAGS)") {
-			t.Errorf("the sysml-lsp recipe builds without $(WASM_NOINLINE_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		for _, want := range []string{"$(LSP_WASM_TAGS)", "$(LSP_WASM_GCFLAGS)"} {
+			if !strings.Contains(line, want) {
+				t.Errorf("the sysml-lsp recipe builds without %s, so it ships a module the gate did not measure:\n%s", want, line)
+			}
 		}
 	}
 	if builds == 0 {

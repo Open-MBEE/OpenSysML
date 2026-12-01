@@ -14,23 +14,24 @@ import (
 // ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,211,114 bytes under go1.27.4 on 2026-11-29 at develop c4a5a0bfc3.
 const replGzipBudget = 14800000
 
-// linkBrowserREPL links the RE js sysml with the Makefile's WASM_NOINLINE_GCFLAGS, which every
+// linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
 // Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
 func linkBrowserREPL(t *testing.T) string {
 	t.Helper()
-	gcflags := makefileGCFlags(t, "WASM_NOINLINE_GCFLAGS")
+	gcflags := makefileGCFlags(t, "REPL_WASM_GCFLAGS")
 	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
 	if err != nil {
 		t.Fatalf("reading the Makefile: %v", err)
 	}
 	builds := 0
 	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.Contains(line, "-trimpath -tags sysml_re") {
+		if !strings.Contains(line, "-trimpath -tags sysml_re") ||
+			(!strings.Contains(line, "sysml-prod.wasm") && !strings.Contains(line, "sysml-repl.wasm")) {
 			continue
 		}
 		builds++
-		if !strings.Contains(line, "$(WASM_NOINLINE_GCFLAGS)") {
-			t.Errorf("a browser REPL recipe builds without $(WASM_NOINLINE_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		if !strings.Contains(line, "$(REPL_WASM_GCFLAGS)") {
+			t.Errorf("a browser REPL recipe builds without $(REPL_WASM_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
 		}
 	}
 	if builds == 0 {
