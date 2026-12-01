@@ -24,6 +24,14 @@ type targetLookup struct {
 	targets map[namedIn]lookedUp
 	// spare holds the emptied sets of finished walks, for the next ones.
 	spare []map[string]bool
+	// stated memoizes statedNames.
+	stated map[statedAt]*statedNames
+}
+
+// statedAt is the namespace under fqn, read from inside it or from outside.
+type statedAt struct {
+	fqn    string
+	inside bool
 }
 
 // unseen returns an empty set for a lookupWalk to mark the namespaces it saw in.

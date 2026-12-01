@@ -848,7 +848,7 @@ func (idx *Index) wildcardTarget(pkgFQN, targetText string, all bool, look *targ
 func (idx *Index) seekWildcardTarget(stated namedIn, all bool, look *targetLookup) string {
 	pkgFQN, targetText := stated.fqn, stated.name
 	first, rest, qualified := strings.Cut(targetText, "::")
-	walk := lookupWalk{name: first, importer: pkgFQN, target: targetText, seen: look.unseen()}
+	walk := lookupWalk{name: first, importer: pkgFQN, target: targetText, seen: look.unseen(), look: look}
 	defer look.recycle(walk.seen)
 seek:
 	for prefix := pkgFQN; prefix != ""; {
@@ -997,8 +997,14 @@ func (idx *Index) leavesToLookup(fqn string, look *targetLookup) bool {
 		return left
 	}
 	leaving[fqn] = false
+	// Many documents may state the same import: it is asked about once.
+	asked := map[string]bool{}
 	for _, imports := range idx.wildcardMeta.at(fqn) {
 		for _, imp := range imports {
+			if asked[imp.Target] {
+				continue
+			}
+			asked[imp.Target] = true
 			if idx.leftBy(fqn, imp.Target, look) {
 				leaving[fqn] = true
 				return true
@@ -1012,7 +1018,7 @@ func (idx *Index) leavesToLookup(fqn string, look *targetLookup) bool {
 // of target, a wildcard import fqn states, by a named import or an alias, or may inherit it.
 func (idx *Index) leftBy(fqn, target string, look *targetLookup) bool {
 	first, _, _ := strings.Cut(target, "::")
-	walk := lookupWalk{name: first, importer: fqn, target: target, seen: look.unseen()}
+	walk := lookupWalk{name: first, importer: fqn, target: target, seen: look.unseen(), look: look}
 	defer look.recycle(walk.seen)
 	for prefix := fqn; prefix != ""; {
 		key := prefix + "::" + first
@@ -1045,7 +1051,7 @@ func (idx *Index) memberTarget(fqn, path string, all bool, look *targetLookup) s
 		name, path, more = strings.Cut(path, "::")
 		key := fqn + "::" + name
 		idx.readName(key)
-		if idx.namesByLookup(fqn, key, all, &lookupWalk{name: name}) {
+		if idx.namesByLookup(fqn, key, all, &lookupWalk{name: name, look: look}) {
 			// A named import or an alias binds the segment: to what name lookup reads there.
 			members, known := idx.membersByLookup(fqn, name, all, nil, look)
 			if !known || len(members) != 1 {
@@ -1107,6 +1113,8 @@ func (idx *Index) namedFromOutside(key string) bool {
 type lookupWalk struct {
 	name string
 	seen map[string]bool
+	// look is the reading the walk is part of.
+	look *targetLookup
 	// importer states the import being resolved as target: what that import
 	// itself brought binds nothing for it (skipped).
 	importer, target string
@@ -1118,13 +1126,64 @@ type lookupWalk struct {
 	shorts int8
 }
 
-// mayName is idx.mayName of walk.name, asking once whether a second name is in play.
-func (walk *lookupWalk) mayName(idx *Index, imp *ast.Import) bool {
-	if imp.Kind != ast.ImportMembership || imp.IsRecursive || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
-		return idx.mayName(imp, walk.name)
+// statedNames is what the imports a namespace states may bind by themselves: the
+// last segments of its named imports and of its recursive ones, each listed once.
+type statedNames struct {
+	named     map[string]bool
+	recursive []string
+}
+
+// statedNames reads the imports stated by the namespace under fqn, those visible
+// outside it unless inside is set, once per reading: many documents may declare it.
+func (idx *Index) statedNames(fqn string, inside bool, look *targetLookup) *statedNames {
+	at := statedAt{fqn, inside}
+	if stated, ok := look.stated[at]; ok {
+		return stated
 	}
-	if imp.Imported.Parts[len(imp.Imported.Parts)-1].Text == walk.name {
+	stated := &statedNames{}
+	reexported := idx.reexported.at(fqn)
+	for _, sym := range idx.fqn.at(fqn) {
+		if sym.Scope == nil || reexported.has(sym) {
+			continue
+		}
+		for _, imp := range sym.Scope.Imports() {
+			if (!inside && !VisibleOutside(imp.Visibility)) || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+				continue
+			}
+			last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
+			switch {
+			case imp.IsRecursive:
+				if !slices.Contains(stated.recursive, last) {
+					stated.recursive = append(stated.recursive, last)
+				}
+			case imp.Kind == ast.ImportMembership:
+				if stated.named == nil {
+					stated.named = map[string]bool{}
+				}
+				stated.named[last] = true
+			}
+		}
+	}
+	if look.stated == nil {
+		look.stated = map[statedAt]*statedNames{}
+	}
+	look.stated[at] = stated
+	return stated
+}
+
+// mayName reports whether an import among stated may bind walk.name by itself (see
+// idx.mayName), asking once whether a second name is in play.
+func (walk *lookupWalk) mayName(idx *Index, stated *statedNames) bool {
+	if stated.named[walk.name] {
 		return true
+	}
+	for _, last := range stated.recursive {
+		if idx.namedUnder(last, walk.name) {
+			return true
+		}
+	}
+	if len(stated.named) == 0 {
+		return false
 	}
 	if walk.shorts == 0 {
 		walk.shorts = -1
@@ -1140,7 +1199,15 @@ func (walk *lookupWalk) mayName(idx *Index, imp *ast.Import) bool {
 			walk.shorts = 1
 		}
 	}
-	return walk.shorts > 0 && idx.mayName(imp, walk.name)
+	if walk.shorts < 0 {
+		return false
+	}
+	for last := range stated.named {
+		if idx.namedBoth(last, walk.name) {
+			return true
+		}
+	}
+	return false
 }
 
 // aliased reports whether some namespace may hold an alias called walk.name.
@@ -1185,20 +1252,12 @@ func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) 
 	}
 	walk.seen[fqn] = true
 	idx.readName(fqn)
-	reexported := idx.reexported.at(fqn)
-	for _, sym := range idx.fqn.at(fqn) {
-		if sym.Scope == nil || reexported.has(sym) {
-			continue
-		}
-		for _, imp := range sym.Scope.Imports() {
-			if (inside || VisibleOutside(imp.Visibility)) && walk.mayName(idx, imp) {
-				return true
-			}
-		}
+	if walk.mayName(idx, idx.statedNames(fqn, inside, walk.look)) {
+		return true
 	}
 	if key != "" {
 		idx.readName(key)
-		reexported = idx.reexported.at(key)
+		reexported := idx.reexported.at(key)
 		for _, sym := range idx.fqn.at(key) {
 			if sym.Kind == SymbolAlias && !reexported.has(sym) && (inside || VisibleOutside(sym.Visibility)) {
 				return true
