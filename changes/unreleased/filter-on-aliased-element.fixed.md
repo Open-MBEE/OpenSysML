@@ -1,0 +1,1 @@
+- A filter is evaluated on the element an alias names rather than on the alias itself, so `import Q::DD; filter @Mark;` and `import Q::*[@Mark]` admit an alias `DD` of an element carrying `@Mark` (and reject an alias of one that does not) instead of reporting `K::DD` unresolved.
