@@ -89,7 +89,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		switch {
 		case flow != nil && payload && specializing:
 			// A flow's payload may name any feature the flow has, one of the payload's own name included.
-			for _, sym := range s.ws.MembersOfDeclaring(scope, flow.Owner(), c.declaring) {
+			for _, sym := range s.ws.MembersOfRedefinable(scope, flow.Owner(), c.declaring) {
 				c.addSymbol(s, sym)
 			}
 		case flow != nil && payload:

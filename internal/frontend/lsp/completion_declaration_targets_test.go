@@ -69,6 +69,9 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 				{"partial name", "flow f of x " + op + " pay", " from a.o to b.i;", "x", "f"},
 				{"payload after a multiplicity", "flow f of x [1] " + op + " ", "from a.o to b.i;", "x", "f"},
 				{"payload named payload", "flow f of payload " + op + " ", "from a.o to b.i;", "", "f"},
+				{"flow whose body redefines payload", "flow f of x " + op + " ", "from a.o to b.i { item z :>> payload; }", "x", "f"},
+				{"payload named payload, body redefines payload", "flow f of payload " + op + " ", "from a.o to b.i { item z :>> payload; }", "", "f"},
+				{"unnamed payload, body redefines payload", "flow f of " + op + " ", "from a.o to b.i { item z :>> payload; }", "", "f"},
 				{"typed flow", "flow f : Flows::Flow of x " + op + " ", "from a.o to b.i;", "x", "f"},
 			} {
 				t.Run(strings.Join([]string{sc.name, op, form.name}, "/"), func(t *testing.T) {

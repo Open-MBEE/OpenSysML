@@ -37,6 +37,12 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
+// MembersOfRedefinable returns the members of sym a declaration being written in it may name as
+// what it redefines or subsets: itself absent, and no redefinition in sym masking what it inherits.
+func (m *Model) MembersOfRedefinable(sym, declaring *symbols.Symbol) []*symbols.Symbol {
+	return m.membersOf(sym, memberViewRedefinable, declaring)
+}
+
 // memberView selects which of a type's members MembersOf reports.
 type memberView int
 
@@ -49,7 +55,14 @@ const (
 	// memberViewDeclaring is the view a declaration being written in the type
 	// has: itself absent, and the mask it causes suspended.
 	memberViewDeclaring
+	// memberViewRedefinable is the declaring view with no redefinition mask at all.
+	memberViewRedefinable
 )
+
+// pending reports whether the view leaves the declaration being written out of its owner's members.
+func (v memberView) pending() bool {
+	return v == memberViewDeclaring || v == memberViewRedefinable
+}
 
 // memberKey keys a memoized members answer: the declaring view is asked per
 // declaration and never memoized.
@@ -69,7 +82,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	}
 	defer m.own(sym).LeaveDoc()
 	key := memberKey{sym: sym, view: view}
-	if view != memberViewDeclaring {
+	if !view.pending() {
 		if cached, ok := m.members[key]; ok {
 			return cached
 		}
@@ -77,7 +90,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	out := m.collectMembers(sym, view, declaring)
 	// Memoized once the sources are complete and no redefinition is mid-resolution,
 	// the same condition MemberSources and the constructor slots memoize under.
-	if view != memberViewDeclaring && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
+	if !view.pending() && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
 		journal(m, m.members, key, sym.Decl)
 		m.members[key] = out
 	}
@@ -135,7 +148,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 				if !m.resolver.BindsName(s) {
 					continue // a derived name its target does not supply
 				}
-				if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+				if !inherited && view.pending() && NotYetMember(s, declaring) {
 					continue // a feature being declared is not yet a member
 				}
 				if inherited && m.maskedBy(mask, s) {
@@ -158,7 +171,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 			if seenName[name] || seenSym[s] {
 				continue
 			}
-			if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+			if !inherited && view.pending() && NotYetMember(s, declaring) {
 				continue
 			}
 			if inherited && m.maskedBy(mask, s) {
