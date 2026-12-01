@@ -137,6 +137,9 @@ func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target
 	others := slices.DeleteFunc(names, func(name string) bool {
 		return name == target.about || name == own || strings.HasSuffix(own, "::"+name)
 	})
+	if len(others) == 0 {
+		return nil
+	}
 	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
 	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,
 		Message: fmt.Sprintf("the %s at %d:%d of %s is about %s as well as %s; rewriting or removing it would change those too, so state one about %s alone",
