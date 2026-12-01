@@ -16,31 +16,37 @@ import (
 // ProseReference is one name a prose body's link writes, placed in its document.
 type ProseReference struct {
 	resolve.Reference
-	// Destination is the link's whole destination as the document writes it.
+	// Destination is where the document writes the link's destination, between
+	// the angle brackets of a Markdown destination that has them.
 	Destination source.Span
-	// Bare is set for a Markdown destination written without angle brackets,
-	// which holds no space or parenthesis.
-	Bare bool
+	// Text is the destination those bytes spell, and Parts where it spells each
+	// segment of the name.
+	Text  string
+	Parts []source.Span
+	// Markdown is set for a Markdown link; Angle for one written between angle
+	// brackets; Verbatim when the document writes Text as it is, with no escape.
+	Markdown, Angle, Verbatim bool
 }
 
 // ProseReferences gathers the names the links of rep's prose body write, each with its scope
-// and its segments placed in the document text reads; nil for a body no plan reads or parses.
-func ProseReferences(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, rep *symbols.Symbol, text source.Lookup) []ProseReference {
+// and its segments placed in the document text reads; none for a body no plan reads. The
+// error is the one a body that does not parse is refused with, and body is then its text.
+func ProseReferences(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, rep *symbols.Symbol, text source.Lookup) (refs []ProseReference, body string, err error) {
 	if rep == nil || text == nil || resolver == nil {
-		return nil
+		return nil, "", nil
 	}
 	decl, ok := rep.Decl.(*ast.TextualRepresentation)
 	if !ok || !ReadsBody(index, model, rep) {
-		return nil
+		return nil, "", nil
 	}
 	language, ok := markup.For(source.StringValue(decl.Language))
 	if !ok {
-		return nil
+		return nil, "", nil
 	}
 	body, offsets := source.CommentBodyOffsets(text(rep.DocName, decl.BodySpan))
 	blocks, err := language.Parse(ctx, body)
 	if err != nil {
-		return nil
+		return nil, body, err
 	}
 	_, markdown := language.(markup.Markdown)
 	links := proseLinks{resolver: resolver, rep: rep, text: text, body: body, offsets: offsets, origin: decl.BodySpan.Offset, markdown: markdown}
@@ -50,7 +56,7 @@ func ProseReferences(ctx context.Context, index *symbols.Index, model *semantics
 			links.runs(item.Runs)
 		}
 	}
-	return links.refs
+	return links.refs, "", nil
 }
 
 // proseLinks gathers the references of one body: origin is where its raw text
@@ -68,33 +74,36 @@ type proseLinks struct {
 
 func (p *proseLinks) runs(runs []markup.Run) {
 	for _, run := range runs {
-		if run.Kind != markup.RunRef && run.Kind != markup.RunValue {
+		if (run.Kind != markup.RunRef && run.Kind != markup.RunValue) || run.Written.Stop <= run.Written.Start {
 			continue
 		}
-		start, ok := p.destinationStart(run)
+		written := p.body[run.Written.Start:run.Written.Stop]
+		base, ok := p.placed(run.Written.Start, len(written))
 		if !ok {
 			continue
 		}
-		if base, ok := p.placed(start, len(run.Destination)); ok {
-			p.destination(run, start, base)
+		link := ProseReference{Destination: source.Span{Offset: base, Len: len(written)}, Text: written, Markdown: p.markdown}
+		at := []int(nil)
+		target := strings.TrimSpace(run.Destination)
+		if p.markdown {
+			link.Text, at = markup.ReadDestination(written)
+			link.Angle = run.Written.Start > 0 && p.body[run.Written.Start-1] == '<'
 		}
+		link.Verbatim = link.Text == written
+		// The scheme a Markdown destination opens with is no part of the target.
+		scheme := len(link.Text) - len(target)
+		if scheme < 0 || link.Text[scheme:] != target {
+			continue
+		}
+		p.destination(run.Kind, link, target, func(part source.Span) (decoded, placed source.Span) {
+			decoded = source.Span{Offset: scheme + part.Offset, Len: part.Len}
+			start, stop := decoded.Offset, decoded.Offset+decoded.Len
+			if at != nil {
+				start, stop = at[start], at[stop]
+			}
+			return decoded, source.Span{Offset: base + start, Len: stop - start}
+		})
 	}
-}
-
-// destinationStart is where body writes a link's destination, within the link.
-func (p *proseLinks) destinationStart(run markup.Run) (int, bool) {
-	link := p.body[run.Span.Start:run.Span.Stop]
-	if !p.markdown {
-		// An AsciiDoc run spans its target.
-		at := strings.Index(link, run.Destination)
-		return run.Span.Start + at, at >= 0
-	}
-	written := markup.RefScheme + run.Destination
-	if run.Kind == markup.RunValue {
-		written = markup.RefScheme + markup.ValuePrefix + run.Destination
-	}
-	at := strings.LastIndex(link, written)
-	return run.Span.Start + at + len(written) - len(run.Destination), at >= 0
 }
 
 // placed is the document offset of n body bytes from start, when they are
@@ -111,56 +120,41 @@ func (p *proseLinks) placed(start, n int) (int, bool) {
 	return p.origin + p.offsets[start], true
 }
 
-// destination gathers the names of one destination written at base, as the plan reads it:
-// those of a target that names an element, else the document qualifying a section path.
-func (p *proseLinks) destination(run markup.Run, start, base int) {
-	scheme := 0
-	if p.markdown {
-		scheme = len(markup.RefScheme)
-		if run.Kind == markup.RunValue {
-			scheme += len(markup.ValuePrefix)
-		}
-	}
-	link := ProseReference{
-		Destination: source.Span{Offset: base - scheme, Len: scheme + len(run.Destination)},
-		Bare:        p.markdown && (start-scheme == 0 || p.body[start-scheme-1] != '<'),
-	}
+// destination gathers the names of one link's target, as the plan reads it: those of a target
+// that names an element, else the document qualifying a section path. place gives where the
+// destination spells, and the document writes, a span of the target.
+func (p *proseLinks) destination(kind markup.RunKind, link ProseReference, target string, place func(source.Span) (decoded, placed source.Span)) {
 	scope := p.rep.OwnerScope
-	value, ok := parser.ParseOneExpression(p.rep.DocName, run.Destination)
+	value, ok := parser.ParseOneExpression(p.rep.DocName, target)
 	if ok && p.namesElement(scope, value) {
-		moved := map[*ast.QualifiedName]bool{}
+		seen := map[*ast.QualifiedName][]source.Span{}
 		for _, ref := range resolve.ExpressionReferences(scope, value) {
 			if ref.QN == nil {
 				continue
 			}
-			if !moved[ref.QN] {
-				moved[ref.QN] = true
-				for i := range ref.QN.Parts {
-					ref.QN.Parts[i].Span.Offset += base
-				}
+			if _, ok := seen[ref.QN]; !ok {
+				seen[ref.QN] = p.place(link.Text, ref.QN, place)
 			}
-			p.add(link, ref)
+			p.add(link, ref, seen[ref.QN])
 		}
 		return
 	}
-	if run.Kind == markup.RunValue {
+	if kind == markup.RunValue {
 		return
 	}
 	// A section link: only the document qualifying the path names an element.
 	if name, isName := refQualifiedName(value); ok && isName {
 		if len(name.Parts) > 1 {
-			for i := range name.Parts {
-				name.Parts[i].Span.Offset += base
-			}
-			p.add(link, resolve.Reference{Scope: scope, QN: &ast.QualifiedName{Global: name.Global, Parts: name.Parts[:len(name.Parts)-1]}})
+			qualifier := &ast.QualifiedName{Global: name.Global, Parts: name.Parts[:len(name.Parts)-1]}
+			p.add(link, resolve.Reference{Scope: scope, QN: qualifier}, p.place(link.Text, qualifier, place))
 		}
 		return
 	}
-	qualifier, _ := splitSectionPath(run.Destination)
+	qualifier, _ := splitSectionPath(target)
 	if qualifier == nil {
 		return
 	}
-	at := base
+	at := 0
 	if qualifier.Global {
 		at += len("::")
 	}
@@ -168,7 +162,32 @@ func (p *proseLinks) destination(run markup.Run, start, base int) {
 		qualifier.Parts[i].Span = source.Span{Offset: at, Len: len(qualifier.Parts[i].Text)}
 		at += len(qualifier.Parts[i].Text) + len("::")
 	}
-	p.add(link, resolve.Reference{Scope: scope, QN: qualifier})
+	p.add(link, resolve.Reference{Scope: scope, QN: qualifier}, p.place(link.Text, qualifier, place))
+}
+
+// place moves the segments of a name read from a target to where the document writes
+// them and returns where the destination spells them; nil when one is not spelled there,
+// bare or as a quoted name.
+func (p *proseLinks) place(text string, name *ast.QualifiedName, place func(source.Span) (decoded, placed source.Span)) []source.Span {
+	parts := make([]source.Span, len(name.Parts))
+	spelled := true
+	for i := range name.Parts {
+		decoded, placed := place(name.Parts[i].Span)
+		parts[i] = decoded
+		name.Parts[i].Span = placed
+		if decoded.Offset < 0 || decoded.Offset+decoded.Len > len(text) {
+			spelled = false
+			continue
+		}
+		written := text[decoded.Offset : decoded.Offset+decoded.Len]
+		if written != name.Parts[i].Text && !(len(written) > 1 && strings.HasPrefix(written, "'") && strings.HasSuffix(written, "'")) {
+			spelled = false
+		}
+	}
+	if !spelled {
+		return nil
+	}
+	return parts
 }
 
 // namesElement reports whether a target expression names an element, as the
@@ -191,15 +210,12 @@ func (p *proseLinks) namesElement(scope *symbols.Scope, value ast.Node) bool {
 	return false
 }
 
-// add keeps a reference whose every segment the document spells where it is
-// placed, bare or as a quoted name.
-func (p *proseLinks) add(link ProseReference, ref resolve.Reference) {
-	for _, part := range ref.QN.Parts {
-		written := p.text(p.rep.DocName, part.Span)
-		if written != part.Text && !(len(written) > 1 && strings.HasPrefix(written, "'") && strings.HasSuffix(written, "'")) {
-			return
-		}
+// add keeps a reference whose segments the destination spells at parts.
+func (p *proseLinks) add(link ProseReference, ref resolve.Reference, parts []source.Span) {
+	if parts == nil {
+		return
 	}
 	link.Reference = ref
+	link.Parts = parts
 	p.refs = append(p.refs, link)
 }

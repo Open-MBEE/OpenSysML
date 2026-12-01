@@ -470,3 +470,30 @@ func TestAsciiDocTargetIsNotFoundInAnEarlierLabel(t *testing.T) {
 		t.Errorf("the targets are placed at %v, want %v", starts, want)
 	}
 }
+
+// A bare URL after an opening bracket does not take the bracket closing a later
+// macro for its own: each macro's target is found where it is written.
+func TestAsciiDocTargetIsFoundAfterABracketedURL(t *testing.T) {
+	body := "See [https://example.org and sysml:ref[Optics::mount] or sysml:ref[Optics::mount]\n"
+	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+		`{"kind":"text","style":"plain","text":"See ["},` +
+		`{"kind":"link","target":"https://example.org","text":"https://example.org"},` +
+		`{"kind":"text","style":"plain","text":" and "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""},` +
+		`{"kind":"text","style":"plain","text":" or "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""}]}]}`
+	blocks, err := decodeAsciiDoc(body, []byte(answer))
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+	}
+	var starts []int
+	for _, run := range blocks[0].Runs {
+		if run.Kind == RunRef {
+			starts = append(starts, run.Written.Start)
+		}
+	}
+	want := []int{strings.Index(body, "Optics::mount"), strings.LastIndex(body, "Optics::mount")}
+	if !slices.Equal(starts, want) {
+		t.Errorf("the targets are placed at %v, want %v", starts, want)
+	}
+}

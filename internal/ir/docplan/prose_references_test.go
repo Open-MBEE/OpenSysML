@@ -17,7 +17,8 @@ func proseNames(t *testing.T, fixture planningFixture) []string {
 	var walk func(*symbols.Scope)
 	walk = func(scope *symbols.Scope) {
 		for _, sym := range scope.Declarations() {
-			for _, ref := range ProseReferences(context.Background(), fixture.index, fixture.model, fixture.resolver, sym, text) {
+			refs, _, _ := ProseReferences(context.Background(), fixture.index, fixture.model, fixture.resolver, sym, text)
+			for _, ref := range refs {
 				name := ""
 				for i, part := range ref.QN.Parts {
 					if i > 0 {

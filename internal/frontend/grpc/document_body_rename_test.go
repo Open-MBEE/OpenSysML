@@ -119,38 +119,85 @@ func TestApplyEditsRefusesBreakingAProseLinkInAnotherDocument(t *testing.T) {
 	}
 }
 
-// renamedProse renames target in a one-document model holding body as a
-// report's Markdown and returns the rewritten notation, which must parse clean.
+// proseModel is a one-document model holding body as a report's Markdown.
+func proseModel(body string) string {
+	return "package Demo {\n\tprivate import DocumentQueries::*;\n\tpart def Telescope { part mount; }\n\tpart telescope : Telescope;\n\tpart overview;\n" +
+		"\tpart def MassReport :> Document {\n\t\t:>> title = \"Report\";\n\t\trep language \"markdown\" /*\n" + body + "\t\t */\n\t}\n}\n"
+}
+
+// renamedProse renames target in the model of body and returns the rewritten
+// notation, which must parse clean.
 func renamedProse(t *testing.T, srv *Service, body, target, newName string) string {
 	t.Helper()
-	model := "package Demo {\n\tprivate import DocumentQueries::*;\n\tpart def Telescope { part mount; }\n\tpart telescope : Telescope;\n\tpart overview;\n" +
-		"\tpart def MassReport :> Document {\n\t\t:>> title = \"Report\";\n\t\trep language \"markdown\" /*\n" + body + "\t\t */\n\t}\n}\n"
-	resp := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", model), renameOp(target, newName))
+	resp := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", proseModel(body)), renameOp(target, newName))
 	content := resp.Documents[0].Content
 	mustParsedSources(t, srv, "report.sysml", content)
 	return content
 }
 
-// A rename writes each prose link so that it is still the link it was: a name with a
-// space between angle brackets, a heading path left alone.
-func TestApplyEditsRenameKeepsProseLinksLinks(t *testing.T) {
+// A rename writes a prose link's destination so that it is still the link it was, whatever
+// the name holds and however the destination is delimited: a second rename finds it.
+func TestApplyEditsRenameRoundTripsMarkdownDestinations(t *testing.T) {
 	srv := mustNewService(t, 10)
 	defer srv.Close()
-	t.Run("a name with a space", func(t *testing.T) {
-		content := renamedProse(t, srv, "\t\t * See [Mount](sysml:telescope.mount).\n", "Demo::Telescope::mount", "'mount base'")
-		if want := "[Mount](<sysml:telescope.'mount base'>)"; !strings.Contains(content, want) {
-			t.Fatalf("the link is not written %s:\n%s", want, content)
+	names := []string{
+		"base", "'mount base'", "'mount)'", "'(mount'", "'a>b'", "'a<b'", "'<a>'", `'a\\b'`, `'it\'s'`,
+		"'a&amp;b'", "'‹a›'", `'a\\(b'`, `'a\\>b'`, "'a) \"b\" (c'",
+	}
+	forms := []struct{ name, open, close string }{
+		{"bare", "(sysml:", ")"},
+		{"angle", "(<sysml:", ">)"},
+		{"angle with a qualifier", "(<sysml:Demo::", ">)"},
+	}
+	for _, form := range forms {
+		for _, name := range names {
+			t.Run(form.name+"/"+name, func(t *testing.T) {
+				body := "\t\t * See [Mount]" + form.open + "telescope.mount" + form.close + " and [again]" + form.open + "telescope.mount" + form.close + ".\n"
+				content := renamedProse(t, srv, body, "Demo::Telescope::mount", name)
+				again := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", content), renameOp("Demo::Telescope::"+name, "plate"))
+				final := again.Documents[0].Content
+				mustParsedSources(t, srv, "report.sysml", final)
+				if got := strings.Count(final, "telescope.plate"); got != 2 {
+					t.Errorf("%d of the 2 links follow both renames:\n%s\nthen\n%s", got, content, final)
+				}
+			})
 		}
-		// Still a link: the next rename finds it.
-		again := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", content), renameOp("Demo::Telescope::'mount base'", "plate"))
-		if want := "[Mount](<sysml:telescope.plate>)"; !strings.Contains(again.Documents[0].Content, want) {
-			t.Errorf("the delimited link is not followed to %s:\n%s", want, again.Documents[0].Content)
-		}
-	})
-	t.Run("a heading path named like an element", func(t *testing.T) {
-		content := renamedProse(t, srv, "\t\t * # Overview\n\t\t *\n\t\t * ## Mass budget\n\t\t *\n\t\t * See [](sysml:overview.mass_budget).\n", "Demo::overview", "summaryPart")
-		if want := "[](sysml:overview.mass_budget)"; !strings.Contains(content, want) {
-			t.Errorf("the heading path is not left as %s:\n%s", want, content)
-		}
-	})
+	}
+}
+
+// A rename is refused, with the reason the body is not read, when a prose body that
+// does not parse writes the renamed name: a link in it could not be followed.
+func TestApplyEditsRenameRefusesAnUnreadProseBody(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	for name, body := range map[string]string{
+		"a link title":      "\t\t * See [Mount](sysml:telescope.mount \"the mount\").\n",
+		"a link definition": "\t\t * [m]: sysml:telescope.mount\n\t\t *\n\t\t * See [the mount][m] and [it](sysml:telescope.mount).\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", proseModel(body))})
+			if err != nil || len(parsed.Diagnostics) == 0 {
+				t.Fatalf("ParseSources = %v, %v, want the body refused", parsed.GetDiagnostics(), err)
+			}
+			resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::Telescope::mount", "base"))
+			if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || !strings.Contains(resp.Error, "unsupported link") {
+				t.Fatalf("rename = (%s) %q, want it refused with why the body is not read; documents %v", resp.Failure, resp.Error, resp.Documents)
+			}
+			// A name the body does not write is renamed.
+			if resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::overview", "summary")); resp.Error != "" {
+				t.Errorf("an unrelated rename is refused: %s", resp.Error)
+			}
+		})
+	}
+}
+
+// A link whose destination names a heading path is left as written when an
+// element shares the path's first name.
+func TestApplyEditsRenameLeavesHeadingPaths(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	content := renamedProse(t, srv, "\t\t * # Overview\n\t\t *\n\t\t * ## Mass budget\n\t\t *\n\t\t * See [](sysml:overview.mass_budget).\n", "Demo::overview", "summaryPart")
+	if want := "[](sysml:overview.mass_budget)"; !strings.Contains(content, want) {
+		t.Errorf("the heading path is not left as %s:\n%s", want, content)
+	}
 }

@@ -471,12 +471,12 @@ func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run
 			if strings.TrimSpace(run.Target) == "" {
 				return nil, m.refuse(asciiDocRunConstruct(run)+" without a target", at)
 			}
-			out = append(out, Run{Kind: RunRef, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at})
+			out = append(out, Run{Kind: RunRef, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at, Written: m.written(run, at)})
 		case "value":
 			if strings.TrimSpace(run.Target) == "" {
 				return nil, m.refuse(asciiDocRunConstruct(run)+" without a target", at)
 			}
-			out = append(out, Run{Kind: RunValue, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at})
+			out = append(out, Run{Kind: RunValue, Style: StylePlain, Text: run.Text, Destination: run.Target, Span: at, Written: m.written(run, at)})
 		case "unsupported":
 			return nil, m.refuse(run.Construct, at)
 		default:
@@ -517,19 +517,30 @@ func (m *asciiDocMapper) locate(run asciiDocRun, span Span, cursor *int) Span {
 	}
 	start := *cursor + index
 	stop := start + len(needle)
-	*cursor = stop + macroRest(m.body[:span.Stop], start, stop)
+	*cursor = stop + macroRest(run.Kind, m.body[:span.Stop], start, stop)
 	return Span{Start: start, Stop: stop}
 }
 
-// macroRest is how much of a macro or cross reference follows its target written at
-// start: the label and closing bracket, which no later run of the block is found in.
-func macroRest(body string, start, stop int) int {
+// written is at when it is where the body writes a run's target, not the
+// block locate falls back to.
+func (m *asciiDocMapper) written(run asciiDocRun, at Span) Span {
+	if m.body[at.Start:at.Stop] != strings.TrimSpace(run.Target) {
+		return Span{}
+	}
+	return at
+}
+
+// macroRest is how much of a macro or cross reference of kind follows its target written
+// at start: the label and closing bracket, which no later run of the block is found in.
+func macroRest(kind, body string, start, stop int) int {
 	rest := body[stop:]
 	closing := ""
 	switch {
-	case strings.HasSuffix(body[:start], "<<"):
+	case kind == "ref" || kind == "value":
+		closing = "]"
+	case kind == "xref" && strings.HasSuffix(body[:start], "<<"):
 		closing = ">>"
-	case strings.HasSuffix(body[:start], "[") || strings.HasPrefix(rest, "["):
+	case (kind == "xref" || kind == "link") && strings.HasPrefix(rest, "["):
 		closing = "]"
 	}
 	if at := strings.Index(rest, closing); closing != "" && at >= 0 {

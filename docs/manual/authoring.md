@@ -252,6 +252,12 @@ feature chain (`sysml:telescope.mount`) or any element through its metadata
 written in. An empty label — `[](sysml:breakdown)` — takes the target's
 title, caption or name as a `Ref` without `text` does.
 
+A target that holds a space or a parenthesis is written between angle
+brackets, `[](<sysml:telescope.'mount base'>)`. In a `sysml:` destination
+`\<`, `\>`, `\(` and `\)` are read as the character alone; every other
+backslash pair is the target's own, a quoted name's escape. A rename writes a
+link's destination this way, so the link is still a link under its new name.
+
 A `sysml:value:` destination reads a feature's **value** into the prose
 instead of referencing the element: `[](sysml:value:telescope.mass)` renders
 `2290000 [kg]`, exactly as a `SpanColumn` cell projecting `mass` from
