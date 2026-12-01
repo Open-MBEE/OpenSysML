@@ -1,8 +1,9 @@
 {
   "type": "instance",
   "instantiate": "test::holder",
-  "slots": {
-    "pool": {"type": "Sequence", "elements": []}
-  },
-  "materialization": {}
+  "materialization": {
+    "errors": [
+      "subsetted feature pool of s: cyclic feature value dependency: holder.pool"
+    ]
+  }
 }

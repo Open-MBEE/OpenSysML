@@ -927,9 +927,10 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 	defer delete(ctx.readingSubsetted, key)
 	for _, name := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
 		sub, ok := inst.FeatureValues[name]
-		// A collection whose value is being derived reads fv, and makes up nothing for it: fv is not sent back to it.
+		// A collection whose value is being derived reads fv: one holding objects without it is not sent back to it.
 		subKey := featureValueRef{instance: inst.ID, feature: name}
-		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] ||
+		holds := ctx.populatedBelow(inst, fv.Feature.Name) || ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature))
+		if !ok || sub.Materialized || sub.Feature.Scalar() || ctx.derivingFeatureValues[subKey] && holds ||
 			ctx.collectingSubsets[subKey] ||
 			ctx.readingSubsetted[featureValueRef{instance: inst.ID, feature: name}] ||
 			ctx.hasImpliedSubsetter(inst, name) {
@@ -1200,9 +1201,9 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
 				continue
 			}
-			// A subsetted feature whose value reads fv is derived with fv holding what it holds without it;
-			// a data fv, whose value is among those it reads, is a cycle.
-			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
+			// A subsetted feature whose value reads fv is derived by fv's own draw, where fv makes
+			// an object of its own; a data, referential or optional fv, which makes none, is a cycle.
+			if ctx.derivingFeatureValues[subKey] && ctx.makesOwnObjects(fv.Feature, composite) {
 				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 			}
 			// One a required feature below populates holds that feature's objects, which the value then reads.

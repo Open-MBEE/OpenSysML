@@ -68,8 +68,6 @@ func Cases() []Case {
 		Case{Name: "a ring of another object below a defaulted collection", Nodes: []string{"z"},
 			Body: "part z : Node; part bag { part w : Node [*] default z; } part bench { part a : Node :> bag.w, b; part b : Node :> a; }",
 			Want: map[string][]string{"bench.a": {"bench.a"}, "bench.b": {"bench.a"}, "bag.w": {"z", "bench.a"}}},
-		Case{Name: "an optional subsetter the collection's value names", Body: "part pool : Node [*] = s; part s : Node [0..1] :> pool;",
-			Want: map[string][]string{"pool": {}, "s": {}}},
 		Case{Name: "required subsetters of unrelated types", Body: "part w; part a : A :> w; part b : B :> w;",
 			Want: map[string][]string{"a": {"w"}, "b": {"w"}, "w": {"w"}}},
 		Case{Name: "separately declared parts stated below one part", Nodes: []string{"y"},
