@@ -77,3 +77,32 @@ func TestProseReferencesPlaceAsciiDocLinks(t *testing.T) {
 		}
 	}
 }
+
+// TestLinksWriteReadsOnlyLinkDestinations pins that an unread body is taken to link a name
+// only where a link's destination writes it, not where its text or a longer name holds it.
+func TestLinksWriteReadsOnlyLinkDestinations(t *testing.T) {
+	for _, tc := range []struct {
+		body, name string
+		want       bool
+	}{
+		{"The mount: [amount](https://example.org/mount) [m](sysml:telescope.amount \"t\")", "mount", false},
+		{"[m](sysml:telescope.base) the mount", "mount", false},
+		{"[m](sysml:telescope.mount \"t\")", "mount", true},
+		{"[m](<sysml:telescope.'a b'.mount> \"t\")", "mount", true},
+		{"[m](<sysml:telescope.'a b'> \"t\")", "a b", true},
+		{"[m](sysml:value:telescope.mass \"t\")", "mass", true},
+		{"[m](sysml:telescope.'the mount')", "mount", false},
+		{"sysml:ref[telescope.mount] and more", "mount", true},
+		{"sysml:value[telescope.mass,unit]", "mass", true},
+		{"<<Demo::mount,the mount>>", "mount", true},
+		{"xref:Demo::mount[label]", "mount", true},
+		{"link:https://example.org/mount[mount]", "mount", false},
+		{"[m](<sysml:telescope.'a\\<b'> \"t\")", "a<b", true},
+		{"[m](sysml:telescope.e \"t\") there", "e", true},
+		{"[m](sysml:telescope.base \"the e\") there", "e", false},
+	} {
+		if got := LinksWrite(tc.body, tc.name); got != tc.want {
+			t.Errorf("LinksWrite(%q, %q) = %v, want %v", tc.body, tc.name, got, tc.want)
+		}
+	}
+}

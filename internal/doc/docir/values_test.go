@@ -23,6 +23,7 @@ const valueDocument = `
 		attribute phase : Phase = Phase::flight;
 		attribute bands : String[0..*] = ("optical", "ultraviolet");
 		attribute margin : Real;
+		attribute 'wet (mass)' : Real = 3;
 		ref gain :> aperture = 1.2;
 	}
 	part telescope : Telescope;
@@ -31,7 +32,7 @@ const valueDocument = `
 		rep language "markdown" /* Aperture [](sysml:value:telescope.aperture), named [](sysml:value:telescope.designation),
 		 * flying [](sysml:value:telescope.flying), in [](sysml:value:telescope.phase),
 		 * [Mount mass:](sysml:value:telescope.mount.mass), bands [](sysml:value:telescope.bands),
-		 * dry [](<sysml:value:telescope.mount.'dry mass'>), via [](sysml:value:telescope.mount::mass), gain [](sysml:value:telescope.gain).
+		 * dry [](<sysml:value:telescope.mount.'dry mass'>), via [](sysml:value:telescope.mount::mass), gain [](sysml:value:telescope.gain), wet [](<sysml:value:telescope.'wet (mass)'>).
 		 *
 		 * - [Nominal aperture](sysml:value:Telescope::aperture)
 		 */
@@ -68,7 +69,7 @@ func TestEvaluateValueRuns(t *testing.T) {
 		}
 		b.WriteString(run.Text())
 	}
-	want := "Aperture 2.4, named Hubble, flying true, in flight, Mount mass: 80 [kg], bands optical, ultraviolet, dry 70 [kg], via 80 [kg], gain 1.2."
+	want := "Aperture 2.4, named Hubble, flying true, in flight, Mount mass: 80 [kg], bands optical, ultraviolet, dry 70 [kg], via 80 [kg], gain 1.2, wet 3."
 	if got := b.String(); got != want {
 		t.Errorf("paragraph = %q, want %q", got, want)
 	}

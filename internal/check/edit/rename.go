@@ -66,6 +66,10 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		if rewritten[destinationOf(occ)] {
 			continue
 		}
+		if occ.link != nil && strings.ContainsAny(op.NewName, "\n\r") {
+			return nil, &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
+				"a prose body in %s links %s, and a link cannot write a name holding a line break", occ.doc, op.Target)}
+		}
 		sp := splice{span: occ.Span(), text: op.NewName, opIndex: i, target: op.Target}
 		if occ.link != nil && !inPlace(occ.link, op.NewName) {
 			rewritten[destinationOf(occ)] = true
@@ -204,7 +208,7 @@ func (m Model) currentText() source.Lookup {
 }
 
 // proseReferences gathers the names the links of a document's prose bodies write. A body
-// that does not parse and writes sym's name refuses the rename: its links are not followed.
+// that does not parse and links sym's name refuses the rename: the link is not followed.
 func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootScope *symbols.Scope, text source.Lookup, sym *symbols.Symbol) ([]docplan.ProseReference, *Error) {
 	ctx := m.Analysis.Context
 	if ctx == nil {
@@ -216,9 +220,9 @@ func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootSc
 			continue
 		}
 		refs, body, err := docplan.ProseReferences(ctx, m.Index, sem, r, rep, text)
-		if err != nil && strings.Contains(body, sym.Name) {
+		if err != nil && docplan.LinksWrite(body, sym.Name) {
 			return nil, &Error{Failure: FailureRenameReferenced, Message: fmt.Sprintf(
-				"a prose body in %s writes %s and cannot be read (%v): a link in it would not follow the rename",
+				"a prose body in %s links %s and cannot be read (%v): the link would not follow the rename",
 				rep.DocName, sym.Name, err)}
 		}
 		out = append(out, refs...)

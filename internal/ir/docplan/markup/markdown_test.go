@@ -271,3 +271,17 @@ func TestMarkdownDestinationsRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// TestMarkdownDestinationHoldsABareAngleBracket pins that a destination between angle
+// brackets is placed though it holds an opening one, which Markdown reads as the character.
+func TestMarkdownDestinationHoldsABareAngleBracket(t *testing.T) {
+	body := "[a](<sysml:x.'a<b' >) z"
+	blocks, err := Markdown{}.Parse(context.Background(), body)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	run := blocks[0].Runs[0]
+	if got := body[run.Written.Start:run.Written.Stop]; run.Kind != RunRef || got != "sysml:x.'a<b' " {
+		t.Errorf("run = %s written %q, want the reference placed over its whole destination", run.Kind, got)
+	}
+}

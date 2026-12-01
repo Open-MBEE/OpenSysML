@@ -90,8 +90,8 @@ func (p *proseLinks) runs(runs []markup.Run) {
 		}
 		link.Verbatim = link.Text == written
 		// The scheme a Markdown destination opens with is no part of the target.
-		scheme := len(link.Text) - len(target)
-		if scheme < 0 || link.Text[scheme:] != target {
+		scheme := len(strings.TrimRight(link.Text, " \t")) - len(target)
+		if scheme < 0 || link.Text[scheme:scheme+len(target)] != target {
 			continue
 		}
 		p.destination(run.Kind, link, target, func(part source.Span) (decoded, placed source.Span) {
@@ -215,4 +215,62 @@ func (p *proseLinks) add(link ProseReference, ref resolve.Reference, parts []sou
 	link.Reference = ref
 	link.Parts = parts
 	p.refs = append(p.refs, link)
+}
+
+// LinksWrite reports whether a link of a body that does not parse may write name: bare or
+// quoted in what follows a link opener, up to the space or bracket that ends a destination.
+func LinksWrite(body, name string) bool {
+	quoted := source.UnrestrictedNameText(name)
+	for _, opener := range []string{markup.RefScheme, "<<", "xref:"} {
+		for rest := body; ; {
+			_, after, ok := strings.Cut(rest, opener)
+			if !ok {
+				break
+			}
+			rest = after
+			// A Markdown destination may write `<`, `>`, `(` and `)` escaped.
+			destination := writtenDestination(rest)
+			read, _ := markup.ReadDestination(destination)
+			if strings.Contains(destination, quoted) || strings.Contains(read, quoted) || writesBare(destination, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// writtenDestination is the start of rest up to the first space, comma or closing bracket
+// outside a quoted name.
+func writtenDestination(rest string) string {
+	quoted := false
+	for i := 0; i < len(rest); i++ {
+		switch c := rest[i]; {
+		case c == '\\' && quoted:
+			i++
+		case c == '\'':
+			quoted = !quoted
+		case c == '\n', !quoted && strings.IndexByte(" \t,)]>", c) >= 0:
+			return rest[:i]
+		}
+	}
+	return rest
+}
+
+// writesBare reports whether destination holds name with no name character on either side.
+func writesBare(destination, name string) bool {
+	for at := 0; ; at++ {
+		i := strings.Index(destination[at:], name)
+		if i < 0 {
+			return false
+		}
+		at += i
+		stop := at + len(name)
+		if (at == 0 || !nameByte(destination[at-1])) && (stop == len(destination) || !nameByte(destination[stop])) {
+			return true
+		}
+	}
+}
+
+func nameByte(c byte) bool {
+	return c == '_' || c == '\'' || c >= 0x80 || (c|0x20 >= 'a' && c|0x20 <= 'z') || (c >= '0' && c <= '9')
 }

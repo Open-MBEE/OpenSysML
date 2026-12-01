@@ -257,6 +257,8 @@ brackets, `[](<sysml:telescope.'mount base'>)`. In a `sysml:` destination
 `\<`, `\>`, `\(` and `\)` are read as the character alone; every other
 backslash pair is the target's own, a quoted name's escape. A rename writes a
 link's destination this way, so the link is still a link under its new name.
+No destination can hold a line break, so a rename to a quoted name that holds
+one is refused while a link writes the old name.
 
 A `sysml:value:` destination reads a feature's **value** into the prose
 instead of referencing the element: `[](sysml:value:telescope.mass)` renders

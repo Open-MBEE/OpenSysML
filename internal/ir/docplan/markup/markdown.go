@@ -409,7 +409,7 @@ func inlineDestination(body string, at int) (written Span, end int, ok bool) {
 	if at < len(body) && body[at] == '<' {
 		written.Start = at + 1
 		for at++; at < len(body) && body[at] != '>'; at++ {
-			if body[at] == '\n' || body[at] == '<' {
+			if body[at] == '\n' {
 				return Span{}, 0, false
 			}
 			if body[at] == '\\' {

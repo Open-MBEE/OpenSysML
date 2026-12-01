@@ -2,10 +2,12 @@ package grpc
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 )
 
 // A rename follows the names a document's prose body links: an element, a
@@ -171,7 +173,7 @@ func TestApplyEditsRenameRefusesAnUnreadProseBody(t *testing.T) {
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	for name, body := range map[string]string{
-		"a link title":      "\t\t * See [Mount](sysml:telescope.mount \"the mount\").\n",
+		"a link title":      "\t\t * The overview: [overview](https://example.org/overview) and [Mount](sysml:telescope.mount \"the mount\").\n",
 		"a link definition": "\t\t * [m]: sysml:telescope.mount\n\t\t *\n\t\t * See [the mount][m] and [it](sysml:telescope.mount).\n",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -183,11 +185,31 @@ func TestApplyEditsRenameRefusesAnUnreadProseBody(t *testing.T) {
 			if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || !strings.Contains(resp.Error, "unsupported link") {
 				t.Fatalf("rename = (%s) %q, want it refused with why the body is not read; documents %v", resp.Failure, resp.Error, resp.Documents)
 			}
-			// A name the body does not write is renamed.
+			// A name no link of the body writes is renamed, though its text and a longer name hold it.
 			if resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::overview", "summary")); resp.Error != "" {
 				t.Errorf("an unrelated rename is refused: %s", resp.Error)
 			}
 		})
+	}
+}
+
+// An AsciiDoc body left unread for want of its converter refuses the rename of a name one
+// of its macros links, and no other.
+func TestApplyEditsRenameRefusesAnUnconvertedAsciiDocLink(t *testing.T) {
+	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	model := strings.Replace(proseModel("\t\t * The overview: sysml:ref[telescope.mount, the mount].\n"), "markdown", "asciidoc", 1)
+	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model)})
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::Telescope::mount", "base"))
+	if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED {
+		t.Fatalf("rename = (%s) %q, want it refused; documents %v", resp.Failure, resp.Error, resp.Documents)
+	}
+	if resp := applyEdits(t, srv, parsed.ModelHash, renameOp("Demo::overview", "summary")); resp.Error != "" {
+		t.Errorf("an unrelated rename is refused: %s", resp.Error)
 	}
 }
 
@@ -217,9 +239,41 @@ func TestApplyEditsRenameFollowsValueAndChainDestinations(t *testing.T) {
 	} {
 		resp := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", model), renameOp(tc.target, tc.name))
 		content := resp.Documents[0].Content
-		mustParsedSources(t, srv, "report.sysml", content)
+		hash := mustParsedSources(t, srv, "report.sysml", content)
+		if _, err := srv.RenderDocument(context.Background(), &pb.RenderDocumentRequest{ModelHash: hash, DocumentId: "Demo::MassReport"}); err != nil {
+			t.Errorf("the document renamed to %s does not render: %v", tc.name, err)
+		}
 		if !strings.Contains(content, tc.want) {
 			t.Errorf("renaming %s to %s does not write %s:\n%s", tc.target, tc.name, tc.want, content)
 		}
+	}
+}
+
+// A destination Markdown reads as a link is followed however it is padded or bracketed: one
+// ending in a space, and one holding an unescaped opening angle bracket.
+func TestApplyEditsRenameFollowsLooselyWrittenDestinations(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	content := renamedProse(t, srv, "\t\t * See [a](<sysml:telescope.mount >).\n", "Demo::Telescope::mount", "base")
+	if want := "[a](<sysml:telescope.base >)"; !strings.Contains(content, want) {
+		t.Errorf("the padded destination is not rewritten to %s:\n%s", want, content)
+	}
+	content = renamedProse(t, srv, "\t\t * See [a](sysml:telescope.mount).\n", "Demo::Telescope::mount", "'a<b'")
+	content = strings.Replace(content, `\<`, "<", 1)
+	again := mustApplied(t, srv, mustParsedSources(t, srv, "report.sysml", content), renameOp("Demo::Telescope::'a<b'", "plate"))
+	if final := again.Documents[0].Content; !strings.Contains(final, "telescope.plate") {
+		t.Errorf("the link written with a bare angle bracket is not followed:\n%s", final)
+	}
+}
+
+// A rename to a name holding a line break is refused when a prose link writes the old
+// name: no link destination can hold the break.
+func TestApplyEditsRenameRefusesALineBreakInALinkedName(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	hash := mustParsedSources(t, srv, "report.sysml", proseModel("\t\t * See [a](sysml:telescope.mount).\n"))
+	resp := applyEdits(t, srv, hash, renameOp("Demo::Telescope::mount", "'mount\nbase'"))
+	if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || !strings.Contains(resp.Error, "line break") {
+		t.Fatalf("rename = (%s) %q, want it refused for the line break; documents %v", resp.Failure, resp.Error, resp.Documents)
 	}
 }
