@@ -360,6 +360,14 @@ site names), what a part an inherited container declares itself is placed by, an
 `setLayout` naming one usage may rewrite or clear: only one naming that usage, never one about
 every usage's.
 
+A site may also name the member through a namespace that is neither a usage nor its declaring
+body. Through a package that re-exports it (`about B::valve`, with `public import Tank::*` in
+`B`) the site is about the member as declared, like `about Tank::valve`. Through a definition
+specializing the declaring one (`about A::valve`, with `part def A :> Tank`) it is about the
+member in the usages `A` types, and applies there before a site about the member as declared.
+An inline edit of the member as declared rewrites the site about it as declared in whichever
+document states it, rather than adding a second one in the member's body.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:

@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,5 +113,67 @@ func TestDrawioImportRenamesAValveAndTheSeatItDeclares(t *testing.T) {
 	}
 	if !strings.Contains(string(res.Content), "part gate { part gasket; }") {
 		t.Errorf("the valve and its seat were not both renamed:\n%s", res.Content)
+	}
+}
+
+// auditCell runs one edit of the audit on one shape and returns where the node is drawn before and
+// after, what was written, and the refusal.
+func auditCell(t *testing.T, shape, edit, through string, usages int) (before, after []string, wrote string, err error) {
+	t.Helper()
+	si := slices.IndexFunc(auditShapes(), func(s auditShape) bool { return s.name == shape })
+	ei := slices.IndexFunc(auditEdits(), func(e auditEdit) bool { return e.name == edit })
+	if si < 0 || ei < 0 {
+		t.Fatalf("no shape %q or edit %q in the audit", shape, edit)
+	}
+	return auditRun(t, auditShapes()[si], auditEdits()[ei], through, usages)
+}
+
+// TestLayoutAboutAnInheritedMemberThroughANamespaceNotItsOwner places and edits an inherited valve by
+// annotations naming it through a re-exporting package and through a definition specializing its own.
+func TestLayoutAboutAnInheritedMemberThroughANamespaceNotItsOwner(t *testing.T) {
+	for _, c := range []struct {
+		shape, edit string
+		usages      int
+		drawn       string
+		want        string
+	}{
+		{"re-export", "drawio move inline, all", 2, "300#00FF00 300#00FF00", "+metadata Layout about B::valve { x = 340; y = 200; }"},
+		{"re-export", "drawio uncolour inline, all", 2, "300#00FF00 300#00FF00", "-metadata Style about B::valve { fill = \"#00FF00\"; }"},
+		{"definition branch", "drawio move inline, one", 2, "300#00FF00", "+metadata Layout about A::valve { x = 340; y = 200; }"},
+		{"definition branch", "setLayout declared inline", 2, "300#00FF00", "+@DiagramLayout::Layout { x = 340; y = 200; }"},
+	} {
+		t.Run(c.shape+", "+c.edit, func(t *testing.T) {
+			before, after, wrote, err := auditCell(t, c.shape, c.edit, "valve", c.usages)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(before, " "); got != c.drawn {
+				t.Fatalf("the valves are drawn %s, want %s", got, c.drawn)
+			}
+			if !strings.Contains(wrote, c.want) {
+				t.Errorf("wrote %s, want %s", wrote, c.want)
+			}
+			// A Layout in the valve's body does not move the one a Layout about its definition's places.
+			if c.edit == "setLayout declared inline" && !slices.Contains(after, "300#00FF00") {
+				t.Errorf("the valve of the usage typed A is drawn %v, want it left where the Layout about A's places it", after)
+			}
+		})
+	}
+}
+
+// TestInlineEditsOfADeclaredAnnotationReachIt uncolours every node drawn of a member whose body
+// states the Style, and sets a Layout another document states, by the member's declared name.
+func TestInlineEditsOfADeclaredAnnotationReachIt(t *testing.T) {
+	_, after, wrote, err := auditCell(t, "inherited, body", "drawio uncolour inline, all", "valve", 2)
+	if err != nil || strings.Join(after, " ") != "300 300" {
+		t.Errorf("uncolouring both valves got %v, drawn %v after writing %s; want the Style in the body cleared", err, after, wrote)
+	}
+	_, after, wrote, err = auditCell(t, "other document", "setLayout declared inline", "valve", 2)
+	if err != nil || strings.Join(after, " ") != "340#00FF00 340#00FF00" || !strings.Contains(wrote, "[l.sysml] +metadata Layout about P::Tank::valve { x = 340; y = 200; }") {
+		t.Errorf("setLayout got %v, drawn %v after writing %s; want the Layout the other document states rewritten", err, after, wrote)
+	}
+	_, _, _, err = auditCell(t, "inherited, none", "setLayout usage inline", "valve::seat", 1)
+	if err == nil || !strings.Contains(err.Error(), "is a member P::Plant::tank1 inherits") {
+		t.Errorf("got %v, want the refusal to name the usage that inherits the valve", err)
 	}
 }

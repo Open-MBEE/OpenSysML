@@ -78,6 +78,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
 		}
 	case bindings == nil:
+		if site == nil && op.repeats {
+			return nil, nil
+		}
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
 				Message: fmt.Sprintf("%s carries no %s%s to clear", m.label(op),
@@ -159,11 +162,28 @@ func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, type
 	return found
 }
 
-// through reports whether site names the inherited member target through the owners it is drawn under.
+// inheriting is the innermost owner target is drawn under that inherits what is drawn in it.
+func (target layoutTarget) inheriting() *symbols.Symbol {
+	inner := target.sym
+	for _, owner := range slices.Backward(target.owners) {
+		if declaring := inner.Owner(); declaring == nil || declaring.Decl != owner.Decl {
+			return owner
+		}
+		inner = owner
+	}
+	return target.owner
+}
+
+// through reports whether site names the inherited member target through the owners it is drawn
+// under, or through a definition inheriting it that types the owner.
 func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutSite) bool {
 	via := sem.MemberLayoutOwner(site, target.sym)
-	if via == nil || via.Decl != target.owner.Decl {
+	if via == nil {
 		return false
+	}
+	if via.Decl != target.owner.Decl {
+		declaring := target.sym.Owner()
+		return target.alike && !via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) && sem.Conforms(target.owner, via)
 	}
 	if !target.alike {
 		return sem.NamesUsage(site, target.owners)
@@ -203,6 +223,7 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		key := written(i, op)
 		if edits[key] = append(edits[key], i); len(edits[key]) > 1 {
+			ops[i].repeats = key.site != nil
 			continue
 		}
 		keys = append(keys, key)
@@ -344,9 +365,9 @@ func (m Model) layoutDocument(i int, op Operation, sem *semantics.Model, target 
 }
 
 // declaredSiteElsewhere is the annotation another document states, outside every view, about the
-// member an operation read from a drawing fell back to as declared, when its own document states none.
+// element an inline operation names as declared, when the element's own document states none.
 func (m Model) declaredSiteElsewhere(sem *semantics.Model, target layoutTarget, op Operation) *semantics.LayoutSite {
-	if target.view != nil || target.owner != nil || op.Declared == "" || op.Target != op.Declared {
+	if target.view != nil || target.owner != nil {
 		return nil
 	}
 	var elsewhere *semantics.LayoutSite
@@ -594,7 +615,7 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 			}
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
-					op.Target, notationName(target.owner), layoutTypeName(op.Annotation))}
+					op.Target, notationName(target.inheriting()), layoutTypeName(op.Annotation))}
 		}
 		if !inlineAnnotationAdmitted(target.sym) {
 			return layoutTarget{}, &Error{Failure: FailureNotNamed, OperationIndex: i,

@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -374,7 +375,7 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 		return nil
 	}
 	declares := sameElement(member.Owner(), owner)
-	var owners, inherited []*LayoutSite
+	var owners, typing, inherited []*LayoutSite
 	for _, site := range m.LayoutSitesOf(member) {
 		if site.TypeFQN != typeFQN {
 			continue
@@ -382,11 +383,14 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 		switch via := m.memberSiteOwner(site, member, name); {
 		case sameElement(via, owner), via == nil && declares:
 			owners = append(owners, site)
-		case via == nil || sameElement(via, member.Owner()):
+		case via != nil && !sameElement(via, member.Owner()) && m.Conforms(via, member.Owner()) && m.locates(via, owner, member):
+			// One through a definition inheriting the member, typing the owner, is nearer than the declaration's.
+			typing = append(typing, site)
+		case via == nil || m.locates(via, owner, member):
 			inherited = append(inherited, site)
 		}
 	}
-	return append(owners, inherited...)
+	return append(append(owners, typing...), inherited...)
 }
 
 // MemberLayoutThrough is MemberLayoutOf for the member drawn under owners, the nodes it is drawn
@@ -440,7 +444,10 @@ func (m *Model) sitesNamedThrough(sites []*LayoutSite, owners []*symbols.Symbol)
 			out = append(out, site)
 		}
 	}
-	slices.SortStableFunc(out, func(a, b *LayoutSite) int { return named[b] - named[a] })
+	// Of two naming as many owners, the one through an inheriting namespace is nearer than the declaration's.
+	slices.SortStableFunc(out, func(a, b *LayoutSite) int {
+		return cmp.Or(named[b]-named[a], cmp.Compare(boolInt(m.inheritsAlong(b.Through)), boolInt(m.inheritsAlong(a.Through))))
+	})
 	return out
 }
 
@@ -496,13 +503,17 @@ func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
 // AboutDeclared reports whether site is about sym as declared, wherever it is drawn: it names sym
 // through no namespace that inherits the one named after it.
 func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
-	path := append(slices.Clone(site.Through), sym)
+	return !m.inheritsAlong(append(slices.Clone(site.Through), sym))
+}
+
+// inheritsAlong reports whether a namespace of path inherits the one named after it.
+func (m *Model) inheritsAlong(path []*symbols.Symbol) bool {
 	for i := 1; i < len(path); i++ {
 		if declaring := path[i].Owner(); !sameElement(declaring, path[i-1]) && m.Conforms(path[i-1], declaring) {
-			return false
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
