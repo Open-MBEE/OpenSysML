@@ -194,3 +194,31 @@ func TestFlowPayloadTypeLedByAClauseKeyword(t *testing.T) {
 		}
 	}
 }
+
+// A braced value after `default` is the payload's value where the ends follow it, named or not;
+// a flow's body after a type spelled `default` is not one.
+func TestFlowPayloadBracedDefaultValue(t *testing.T) {
+	for decl, declared := range map[string]bool{
+		"flow f of p default {true} from a.o to b.i;": true,
+		"flow f of default {true} from a.o to b.i;":   true,
+		"flow f of default { }":                       false,
+		"flow f of default;":                          false,
+	} {
+		t.Run(decl, func(t *testing.T) {
+			src := "package Repro { item def 'default'; part def P { action a { out o; } action b { in i; } " + decl + " } }"
+			root, diags := parseFeatureFix(t, "braced_default.sysml", src)
+			if len(diags) != 0 {
+				t.Fatalf("unexpected diagnostics: %v", diags)
+			}
+			pkg := root.Members[0].(*ast.Membership).Member.(*ast.Package)
+			def := pkg.Members[1].(*ast.Membership).Member.(*ast.Definition)
+			flow := def.Members[2].(*ast.Membership).Member.(*ast.Usage)
+			if flow.FlowEnds == nil {
+				t.Fatal("flow ends = nil, want a payload")
+			}
+			if decl := flow.FlowEnds.PayloadDecl; (decl != nil) != declared || declared && (decl.Value == nil || !decl.ValueIsDefault) {
+				t.Errorf("payload declaration = %+v, want declared with a default value: %t", decl, declared)
+			}
+		})
+	}
+}

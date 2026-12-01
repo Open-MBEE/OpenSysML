@@ -4961,6 +4961,9 @@ func (p *Parser) pastBracketed(from int) int {
 // atPayloadDeclaration reports whether the payload after `of` declares a feature of its own
 // (`of p : T`, `of :>> payload`) rather than stating only its type (`of T`, `of [1] T`).
 func (p *Parser) atPayloadDeclaration() bool {
+	if p.atKeywordLedPayloadType() {
+		return false
+	}
 	if p.at(lexer.Lt) || p.atFlowPayloadSpecializationAt(0) {
 		// A short name or a specialization opens only a declared payload (SysML.xtext Payload).
 		return true
@@ -4994,21 +4997,47 @@ func (p *Parser) atPayloadTypingKeywordAt(i int) bool {
 // atPayloadValueAt reports whether the token i ahead opens a payload's value part: `=`, `:=` or `default`.
 func (p *Parser) atPayloadValueAt(i int) bool {
 	t := p.peekN(i)
-	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq ||
-		t.Kind == lexer.Keyword && t.KeywordID == "default" && !p.payloadKeywordIsNameAt(i)
+	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq || t.Kind == lexer.Keyword && t.KeywordID == "default"
 }
 
-// payloadKeywordIsNameAt reports whether the clause keyword i ahead is instead a word of the
-// payload's type (`of subsets::Fuel`, `of default[1] from a to b`): no target or value follows it.
-func (p *Parser) payloadKeywordIsNameAt(i int) bool {
-	next := p.peekN(i + 1)
+// atKeywordLedPayloadType reports whether the payload after `of` states only a type whose first
+// word is a clause keyword (`of subsets::Fuel`, `of [1] default from a to b`): no target or value follows it.
+func (p *Parser) atKeywordLedPayloadType() bool {
+	at := p.pastBracketed(0)
+	if t := p.peekN(at); t.Kind != lexer.Keyword {
+		return false
+	} else if t.KeywordID != "default" && !p.atFlowPayloadSpecializationAt(at) {
+		return false
+	}
+	next := p.peekN(at + 1)
 	switch next.Kind {
-	case lexer.ColonColon, lexer.Dot, lexer.LBracket, lexer.Semicolon, lexer.LBrace:
+	case lexer.ColonColon, lexer.Dot, lexer.LBracket, lexer.Semicolon:
 		return true
+	case lexer.LBrace:
+		// A flow's body follows the type; a braced value (`of default {true} from a to b`) is followed by the ends.
+		after := p.peekN(p.pastBraced(at + 1))
+		return after.Kind != lexer.Keyword || after.KeywordID != "from" && after.KeywordID != "to"
 	case lexer.Keyword:
-		return (next.KeywordID == "from" || next.KeywordID == "to") && p.peekN(i+2).Kind != lexer.ColonColon
+		return (next.KeywordID == "from" || next.KeywordID == "to") && p.peekN(at+2).Kind != lexer.ColonColon
 	}
 	return false
+}
+
+// pastBraced returns the index after the `{ … }` group that opens at from, or from when none closes.
+func (p *Parser) pastBraced(from int) int {
+	depth := 0
+	for i := from; p.peekN(i).Kind != lexer.EOF; i++ {
+		switch p.peekN(i).Kind {
+		case lexer.LBrace:
+			depth++
+		case lexer.RBrace:
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return from
 }
 
 // atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition,
@@ -5021,7 +5050,7 @@ func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 	case lexer.Keyword:
 		switch t.KeywordID {
 		case "subsets", "redefines", "references", "crosses":
-			return !p.payloadKeywordIsNameAt(i)
+			return true
 		}
 	}
 	return false
