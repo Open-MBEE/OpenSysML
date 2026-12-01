@@ -195,3 +195,62 @@ func TestDrawioImportClearsTheStyleTheViewStatesAboutEveryUsage(t *testing.T) {
 		t.Errorf("got %v, want one of two refused naming both usages", err)
 	}
 }
+
+// TestDrawioImportClearsOneElementOfTheStyleAViewShares removes the fill of an inherited valve whose
+// Style, stated in the view about it as declared, is also about another part: that part keeps it.
+func TestDrawioImportClearsOneElementOfTheStyleAViewShares(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part pump; }\n" +
+		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Style about Tank::valve, Plant::pump { fill = \"#00FF00\"; }\n\t}\n}\n"
+	m, rendering, options := drawioModel(t, src, "P::v")
+	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", false, func(int) bool { return true },
+		func(cell string) string { return drawioFill.ReplaceAllString(cell, "") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); !strings.Contains(got, "metadata Style about Plant::pump { fill = \"#00FF00\"; }") || strings.Contains(got, "Tank::valve,") {
+		t.Errorf("the pump did not keep the Style alone:\n%s", got)
+	}
+}
+
+// TestSetLayoutLeavesTheLayoutASpecializationStatesInItsBody places a member by its declared name where
+// another document's definition, specializing its owner, states a Layout about the member it inherits.
+func TestSetLayoutLeavesTheLayoutASpecializationStatesInItsBody(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; }\n\tview v : GeneralView { expose Plant::**; }\n}\n"
+	other := "package L {\n\tprivate import DiagramLayout::*;\n\tpart def A :> P::Tank { metadata Layout about valve { x = 300; y = 200; } }\n}\n"
+	m := loadEditableWorkspace(t, "p.sysml", strings.Repeat("// padding\n", 40)+src, map[string]string{"l.sysml": other})
+	res, err := Apply(m, []Operation{SetLayout("P::Tank::valve", "", &semantics.Layout{X: 340, Y: 200})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); len(res.Others) != 0 || !strings.Contains(got, "part valve {\n\t\t@DiagramLayout::Layout { x = 340; y = 200; }") {
+		t.Errorf("the Layout was not written in the valve's body alone: %+v\n%s", res.Others, got)
+	}
+}
+
+// TestDrawioInlineImportRewritesTheLayoutTheNodeIsDrawnBy moves an inherited valve two Layouts name:
+// the usage's own, which draws it, is rewritten, not the earlier one about its definition's.
+func TestDrawioInlineImportRewritesTheLayoutTheNodeIsDrawnBy(t *testing.T) {
+	body := "\tpart def Tank { part valve; }\n\tpart def A :> Tank;\n\tpart def Plant { part tank2 : A; }\n" +
+		"\tmetadata Layout about A::valve { x = 300; y = 200; }\n\tmetadata Layout about Plant::tank2::valve { x = 100; y = 200; }\n" + auditView
+	at, got, err := drawioDrag(t, body, "P::Tank::valve", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(at, []float64{100}) || !strings.Contains(got, "about A::valve { x = 300; y = 200; }") || !strings.Contains(got, "about Plant::tank2::valve { x = 140; y = 200; }") {
+		t.Errorf("drawn at %v; the usage's own Layout was not the one rewritten:\n%s", at, got)
+	}
+}
+
+// TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport moves an inherited valve the view
+// places by a Layout naming it through a re-exporting package: the view is given the usage's own.
+func TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport(t *testing.T) {
+	body := "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; }\n\tpackage B { public import Tank::*; }\n" +
+		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Layout about B::valve { x = 300; y = 200; }\n\t}\n"
+	at, got, err := drawioDrag(t, body, "P::Tank::valve", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(at, []float64{300}) || !strings.Contains(got, "about P::Plant::tank1::valve { x = 340; y = 200; }") {
+		t.Errorf("drawn at %v; the view was not given a Layout about the usage's valve:\n%s", at, got)
+	}
+}
