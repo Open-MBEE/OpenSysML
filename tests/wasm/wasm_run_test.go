@@ -795,6 +795,34 @@ func TestWasmRuns(t *testing.T) {
 					if _, ok := response.Result.ServerInfo["name"]; !ok {
 						t.Errorf("initialize answer %s is missing serverInfo.name", answer)
 					}
+					// The WebAssembly build is the lean core: the native-only
+					// extensions are not advertised, and the kept related-elements
+					// method is.
+					var experimental map[string]json.RawMessage
+					if raw, ok := response.Result.Capabilities["experimental"]; ok {
+						if err := json.Unmarshal(raw, &experimental); err != nil {
+							t.Fatalf("initialize experimental capabilities %s: %v", raw, err)
+						}
+					}
+					for _, gone := range []string{"openSysmlRender", "openSysmlRenderDocument", "openSysmlApplyModelEdit", "openSysmlDebug"} {
+						if _, ok := experimental[gone]; ok {
+							t.Errorf("the lean language server advertises the removed %s capability", gone)
+						}
+					}
+					if _, ok := experimental["openSysmlRelatedElements"]; !ok {
+						t.Errorf("the lean language server does not advertise openSysmlRelatedElements: %s", answer)
+					}
+					for i, method := range []string{"opensysml/render", "opensysml/renderDocument", "opensysml/debug/start", "opensysml/applyModelEdit", "opensysml/importDiagram"} {
+						s.writeFrame(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":%q,"params":{}}`, i+3, method))
+						answer := s.readFrame()
+						if !strings.Contains(answer, `"code":-32601`) && !strings.Contains(answer, "method not found") {
+							t.Errorf("the lean language server answered the removed %s: %s", method, answer)
+						}
+					}
+					s.writeFrame(`{"jsonrpc":"2.0","id":9,"method":"opensysml/relatedElements","params":{"textDocument":{"uri":"file:///none.sysml"},"element":""}}`)
+					if answer := s.readFrame(); strings.Contains(answer, "method not found") || strings.Contains(answer, `"code":-32601`) {
+						t.Errorf("the lean language server did not serve opensysml/relatedElements: %s", answer)
+					}
 					s.writeFrame(`{"jsonrpc":"2.0","id":2,"method":"shutdown"}`)
 					s.readFrame()
 					s.writeFrame(`{"jsonrpc":"2.0","method":"exit"}`)
