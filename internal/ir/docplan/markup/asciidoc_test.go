@@ -360,8 +360,7 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh to run the fake converter")
 	}
-	path := filepath.Join(t.TempDir(), "asciidoctor-json")
-	script := "#!/bin/sh\ncat >/dev/null\n"
+	script := "cat >/dev/null\n"
 	if stderr != "" {
 		script += "printf '%s\\n' " + shellQuote(stderr) + " >&2\n"
 	}
@@ -369,7 +368,14 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 		script += "printf '%s' " + shellQuote(stdout) + "\n"
 	}
 	script += "exit " + string(rune('0'+code)) + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+	return scriptConverter(t, script)
+}
+
+// scriptConverter is a converter that runs the shell script given.
+func scriptConverter(t *testing.T, script string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "asciidoctor-json")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil { // #nosec G306 -- an executable test double
 		t.Fatal(err)
 	}
 	return path

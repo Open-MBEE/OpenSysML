@@ -14,8 +14,9 @@ import (
 type Parser interface {
 	// Language is the language string the parser serves, in canonical spelling.
 	Language() string
-	// Parse maps a body onto content blocks, or fails with an *UnsupportedConstructError
-	// for a construct no content block carries; a converter it runs stops with ctx.
+	// Parse maps a body onto content blocks, or fails with an
+	// *UnsupportedConstructError for a construct no content block carries. A
+	// done ctx stops an external converter, and Parse then fails with its error.
 	Parse(ctx context.Context, body string) ([]Block, error)
 	// External reports whether Parse runs a converter of the host rather than
 	// code of this process, so that what it answers is the host's.

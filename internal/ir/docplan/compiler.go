@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -44,7 +43,7 @@ const (
 const diagramSourceName = "source"
 
 type compiler struct {
-	// ctx stops an external converter with the caller, who then discards what is reported.
+	// ctx stops the converters of markup bodies once it is done.
 	ctx      context.Context
 	index    *symbols.Index
 	model    *semantics.Model
@@ -128,23 +127,6 @@ func ReadsBody(index *symbols.Index, model *semantics.Model, rep *symbols.Symbol
 	return false
 }
 
-// ExternalBody reports whether a document plan reads rep's body through a converter of
-// the host, and names its language: what is found in such a body is that host's verdict.
-func ExternalBody(index *symbols.Index, model *semantics.Model, rep *symbols.Symbol) (string, bool) {
-	if rep == nil {
-		return "", false
-	}
-	decl, ok := rep.Decl.(*ast.TextualRepresentation)
-	if !ok {
-		return "", false
-	}
-	parser, ok := markup.For(source.StringValue(decl.Language))
-	if !ok || !parser.External() || !ReadsBody(index, model, rep) {
-		return "", false
-	}
-	return parser.Language(), true
-}
-
 // QueryTarget resolves the query definition a calc usage is typed by, following
 // redefinition lineage; nil when it is not typed by a query definition.
 func QueryTarget(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, usage *symbols.Symbol) *symbols.Symbol {
@@ -161,7 +143,13 @@ func QueryTarget(index *symbols.Index, model *semantics.Model, resolver *resolve
 
 // Compile compiles a document definition into an immutable document plan.
 func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
-	plan, _, err := compile(context.Background(), index, model, resolver, entry, false)
+	return CompileContext(context.Background(), index, model, resolver, entry)
+}
+
+// CompileContext is Compile stopped by ctx: once it is done, a markup body's
+// converter is stopped and the error wraps the context's, naming no body.
+func CompileContext(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
+	plan, _, err := compile(ctx, index, model, resolver, entry, false)
 	return plan, err
 }
 
@@ -169,12 +157,28 @@ func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Res
 // converter is missing is left unchecked and reported as a warning, one per
 // language, so the rest of the document is still checked. A rendering needs
 // every body parsed and uses Compile, which stops at such a body.
-func Validate(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
+func Validate(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
+	return ValidateContext(context.Background(), index, model, resolver, entry)
+}
+
+// ValidateContext is Validate stopped by ctx, as CompileContext is Compile:
+// a stopped validation answers no warnings, its report being partial.
+func ValidateContext(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
 	_, warnings, err = compile(ctx, index, model, resolver, entry, true)
 	return warnings, err
 }
 
+// compile plans entry, and answers a done ctx alone: whatever a body failed
+// with once its converter was stopped says nothing of the document.
 func compile(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
+	plan, warnings, err := compileIn(ctx, index, model, resolver, entry, lenient)
+	if stopped := ctx.Err(); stopped != nil {
+		return nil, nil, fmt.Errorf("document planning stopped: %w", stopped)
+	}
+	return plan, warnings, err
+}
+
+func compileIn(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
 	if index == nil || model == nil || resolver == nil {
 		return nil, nil, &Error{Kind: ErrorInvalidContext}
 	}

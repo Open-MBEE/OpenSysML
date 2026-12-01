@@ -120,30 +120,62 @@ no two lenses share the qualified name, the one given to `sysml'."
          lenses)))
 
 (defun sysml-eglot--folders (server)
-  "Return the file names of SERVER's workspace folders."
-  (mapcar (lambda (folder) (eglot-uri-to-path (plist-get folder :uri)))
-          (eglot-workspace-folders server)))
+  "Return the file names of SERVER's workspace folders.
+They are the root and the external roots of its project.  One on the
+project's host is named as the server's files are, by its true name
+under the root.  One on another host keeps its own name: read back from
+what the server is sent, it would be named as a folder of that host."
+  (let* ((project (eglot--project server))
+         (root (project-root project)))
+    (mapcar (lambda (dir)
+              (if (sysml--same-host-p dir root)
+                  (eglot-uri-to-path (eglot-path-to-uri dir))
+                dir))
+            (cons root (project-external-roots project)))))
+
+(defun sysml-eglot--remote-program (process)
+  "Return the program of PROCESS, a server Eglot started on another host.
+TRAMP keeps the command it was given there, which Eglot makes a shell
+script of: a terminal setting, then the server's command, each word
+quoted for that shell."
+  (when-let* ((process)
+              (command (process-get process 'remote-command))
+              (script (car (last command)))
+              ((stringp script))
+              ((string-match "\\`stty raw > /dev/null; *\\(\\(?:\\\\.\\|[^ \\\\]\\)+\\)"
+                             script)))
+    (replace-regexp-in-string "\\\\\\(.\\)" "\\1" (match-string 1 script))))
 
 (defun sysml-eglot--running-server (server root)
-  "Return the executable of SERVER on this machine, or nil.
+  "Return the executable of SERVER, or nil.
 A relative name is one in ROOT, the project root Eglot started SERVER in.
-It is nil for a server on another host or reached over a socket."
-  (when-let* (((not (file-remote-p default-directory)))
-              (command (process-command (jsonrpc--process server)))
-              ((consp command)))
-    (let ((default-directory (or root default-directory)))
-      (executable-find (car command)))))
+An executable on another host is named as that host names it.  It is nil
+for a server reached over a socket."
+  (let ((process (jsonrpc--process server))
+        (default-directory (or root default-directory)))
+    (if (file-remote-p default-directory)
+        (when-let* ((program (sysml-eglot--remote-program process)))
+          (if (file-name-directory program)
+              ;; Expanded alone, an absolute name is one of this machine.
+              (let ((file (expand-file-name (if (file-name-absolute-p program)
+                                                (sysml--on-host program t)
+                                              program))))
+                (and (file-executable-p file) (file-local-name file)))
+            (sysml--executable-find program t)))
+      (when-let* ((command (process-command process))
+                  ((consp command)))
+        (executable-find (car command))))))
 
 (defun sysml-eglot--find-tool (server folders)
   "Return the `sysml' executable to run elements with, or nil.
 The project root is the first of the workspace FOLDERS.  The language
 server is the one SERVER runs, which may be one entered at the prompt
-of \\[eglot], and otherwise the one found from the project root; see
-`sysml-find-tool'."
+of \\[eglot], and otherwise the one found from the project root, on
+the host of `default-directory'; see `sysml-find-tool'."
   (let ((root (car folders)))
     (sysml-find-tool (or (sysml-eglot--running-server server root)
-                         (sysml--find-server root))
-                     root)))
+                         (sysml--find-server root t))
+                     root t)))
 
 (defun sysml-eglot-run-element (&optional choose)
   "Run or evaluate an executable element of the current buffer with `sysml'.
@@ -237,13 +269,53 @@ another server."
       `(sysml-eglot-project-server ,@command :project-root ,root))
      (server command)
      ((and interactive (not sysml-lsp-server-path))
-      (cons sysml--server-executable sysml-lsp-server-args))
+      (cons (sysml--executable-name sysml--server-executable default-directory)
+            sysml-lsp-server-args))
      ((and interactive current-prefix-arg)
       (cons sysml-lsp-server-path sysml-lsp-server-args))
      (t (sysml--server-command root t)))))
 
 (add-to-list 'eglot-server-programs
              '((sysml-mode kerml-mode) . sysml-eglot--server-command))
+
+(declare-function tramp-tramp-file-p "tramp")
+(declare-function tramp-dissect-file-name "tramp")
+(declare-function tramp-get-home-directory "tramp")
+
+(defun sysml-eglot--remote-home-name (name host)
+  "Return NAME, a file of a home directory of HOST, as HOST names it, or nil.
+HOST is the remote prefix of a file name.  The home directory of another
+account is asked of HOST: Emacs expands `~account' only for an account
+this machine has too.  It is nil for an account HOST does not have."
+  (if (string-match "\\`~\\([^/]+\\)" name)
+      (when-let* (((fboundp 'tramp-get-home-directory))
+                  ((tramp-tramp-file-p host))
+                  (home (tramp-get-home-directory (tramp-dissect-file-name host)
+                                                  (match-string 1 name)))
+                  ;; The shell there answers with the name it was asked.
+                  ((file-name-absolute-p home))
+                  ((not (string-prefix-p "~" home))))
+        (concat (directory-file-name home) (substring name (match-end 0))))
+    (file-local-name (expand-file-name (concat host name)))))
+
+(defun sysml-eglot--name-remote-program-in-full (args)
+  "Return ARGS, the arguments of `eglot', with a remote home directory named.
+A program entered at its prompt as a file of a home directory, for a
+model on another host, is named in full as that host names it: Eglot
+quotes the command for the shell there, which then leaves `~' as it is.
+The home directory of an account that host does not have is left as entered."
+  (pcase-let ((`(,modes ,project ,class ,contact . ,rest) args))
+    (if-let* (((seq-intersection (ensure-list modes) '(sysml-mode kerml-mode)))
+              ((consp contact))
+              (program (car contact))
+              ((stringp program))
+              ((string-prefix-p "~" program))
+              (host (file-remote-p (project-root project)))
+              (named (sysml-eglot--remote-home-name program host)))
+        `(,modes ,project ,class ,(cons named (cdr contact)) ,@rest)
+      args)))
+
+(advice-add 'eglot :filter-args #'sysml-eglot--name-remote-program-in-full)
 
 (provide 'sysml-eglot)
 

@@ -47,9 +47,9 @@ func answersWhenStopped(t *testing.T, name string, call func(context.Context) er
 	}
 }
 
-// A request that ends while an AsciiDoc body is converted stops the converter
-// and answers its context's error: a parse, and an edit validating the body.
-func TestAsciiDocConversionStopsWithTheRequest(t *testing.T) {
+// An edit whose request ends while its validation converts an AsciiDoc body stops
+// the converter and answers its context's error.
+func TestACancelledEditStopsItsConverter(t *testing.T) {
 	stall := stallingConverter(t)
 	content, err := os.ReadFile("../../doc/docrender/testdata/asciidoc_report.sysml")
 	if err != nil {
@@ -72,15 +72,6 @@ func TestAsciiDocConversionStopsWithTheRequest(t *testing.T) {
 		})
 		if resp != nil {
 			t.Errorf("a stopped ApplyEdits answered %v", resp)
-		}
-		return err
-	})
-	fresh := mustNewService(t, 10)
-	defer fresh.Close()
-	answersWhenStopped(t, "ParseSources", func(ctx context.Context) error {
-		resp, err := fresh.ParseSources(ctx, &pb.ParseSourcesRequest{Documents: documents})
-		if resp != nil {
-			t.Errorf("a stopped ParseSources answered %v", resp)
 		}
 		return err
 	})

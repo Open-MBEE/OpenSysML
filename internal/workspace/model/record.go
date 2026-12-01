@@ -9,10 +9,13 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
@@ -65,8 +68,12 @@ func (w *Workspace) plannedElsewhereLocked(name string) error {
 		if queryplan.IsQueryDefinition(w.index, sem, sym) {
 			return fmt.Errorf("%w: result expression of document query definition %s", libs.ErrUnrecordable, symbols.FQNOf(sym))
 		}
-		if language, ok := docplan.ExternalBody(w.index, sem, sym); ok {
-			return fmt.Errorf("%w: %s body of %s, which an external converter checks", libs.ErrUnrecordable, language, symbols.FQNOf(sym))
+		decl, ok := sym.Decl.(*ast.TextualRepresentation)
+		if !ok || !docplan.ReadsBody(w.index, sem, sym) {
+			continue
+		}
+		if parser, ok := markup.For(source.StringValue(decl.Language)); ok && parser.External() {
+			return fmt.Errorf("%w: %s body of %s, which an external converter checks", libs.ErrUnrecordable, parser.Language(), symbols.FQNOf(sym))
 		}
 	}
 	return nil

@@ -46,6 +46,7 @@ func (LayoutPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []
 		docRoot:  rootScope,
 		fqn:      func(sym *symbols.Symbol) string { return ctx.Index.GetFQN(sym) },
 		drawn:    map[ast.Node]*view.Drawn{},
+		trees:    ctx.RequireTrees,
 	}
 	// An `about` annotation stated in this document may annotate an element of
 	// another, so the annotated elements of the whole workspace are visited too.
@@ -72,6 +73,8 @@ type layoutChecker struct {
 	diags    []diag.Diagnostic
 	// drawn is what each view's rendering draws, by the view's declaration.
 	drawn map[ast.Node]*view.Drawn
+	// trees notes that the renderer was asked what it draws, which reads the elements' trees.
+	trees func()
 }
 
 // inDoc reports whether a scope lies in the document under validation, so each
@@ -203,6 +206,7 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 		role = "an edge"
 	}
 	if site.View == nil {
+		c.trees()
 		node, edge := c.renderer.DrawsAnywhere(sym)
 		if !(wantNode && node) && !(wantEdge && edge) {
 			c.warnf(site.Node.Span(), layoutUnplacedCode,
@@ -233,6 +237,7 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 // applies to draws no edge from the element to that general.
 func (c *layoutChecker) checkSpecializationPlaced(site *semantics.LayoutSite, sym *symbols.Symbol) {
 	if site.View == nil {
+		c.trees()
 		if !c.renderer.DrawsSpecializationAnywhere(sym, site.General) {
 			c.warnf(site.Node.Span(), layoutUnplacedCode,
 				"Route steers the edge from %s to %s, which no rendering draws", c.describe(sym), c.describe(site.General))
@@ -260,6 +265,7 @@ func (c *layoutChecker) drawnIn(v *symbols.Symbol) (*view.Drawn, bool) {
 	if drawn, ok := c.drawn[v.Decl]; ok {
 		return drawn, drawn != nil
 	}
+	c.trees()
 	drawn, err := c.renderer.DrawnIn(v)
 	if err != nil {
 		drawn = nil

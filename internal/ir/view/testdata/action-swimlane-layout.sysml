@@ -44,6 +44,51 @@ package PlacedLane {
 		metadata Layout about arm { x = 320; y = 120; }
 	}
 
+	// A placed subflow of a flow no Layout places, holding a placed node and one its unplaced lane holds.
+	view subflowView : ActionFlowView {
+		expose assemble;
+		metadata Layout about assemble::build { x = 600; y = 500; width = 400; height = 300; }
+		metadata Layout about assemble::build::weld { x = 630; y = 570; }
+		metadata Layout about assemble::build::cut { x = 780; y = 600; }
+	}
+
+	// A placed subflow holding a placed lane and the placed node the lane holds.
+	action forge {
+		action heat;
+		action strike {
+			action lift;
+			then action drop;
+		}
+		first heat then strike;
+	}
+	part hammer {
+		perform forge.strike.lift;
+	}
+	view subflowLaneView : ActionFlowView {
+		expose forge;
+		metadata Layout about forge::strike { x = 600; y = 500; width = 400; height = 300; }
+		metadata Layout about hammer { x = 620; y = 560; width = 200; height = 150; }
+		metadata Layout about forge::strike::lift { x = 640; y = 620; }
+	}
+
+	// A placed lane of a flow no Layout places, holding a placed subflow and its placed node.
+	action mill {
+		action stage;
+		action shape {
+			action rough;
+			then action finish;
+		}
+		first stage then shape;
+	}
+	part press {
+		perform mill.shape;
+	}
+	view laneSubflowView : ActionFlowView {
+		expose mill;
+		metadata Layout about press { x = 300; y = 200; width = 400; height = 320; }
+		metadata Layout about mill::shape { x = 330; y = 260; width = 250; height = 200; }
+		metadata Layout about mill::shape::finish { x = 360; y = 330; }
+	}
 
 	// One performer with a lane in each of two exposed flows no Layout places.
 	action runA {
