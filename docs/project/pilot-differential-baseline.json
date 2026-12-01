@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 70,
-        "digest": "sha256:1864b107c51890ef24e477fd0df99e99d95aaa7bc96f0a23f44ec437214225b9"
+        "files": 72,
+        "digest": "sha256:93e5be13f53220ca299d686330bb998e173cfb6e2dc335c2c8b3fa7ecc901bf9"
       },
       {
         "name": "probes",
@@ -82,21 +82,21 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 19,
-        "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
+        "files": 20,
+        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-28"
+    "recorded": "2026-12-01"
   },
   "totals": {
-    "files": 942,
-    "filesFullyAgreeing": 544,
+    "files": 944,
+    "filesFullyAgreeing": 545,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 132,
-    "pilotOnly": 2457,
-    "openSysMLDiagnostics": 1259,
-    "pilotDiagnostics": 3584
+    "openSysMLOnly": 140,
+    "pilotOnly": 2464,
+    "openSysMLDiagnostics": 1267,
+    "pilotDiagnostics": 3591
   },
   "roots": [
     {
@@ -17729,14 +17729,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 70,
-        "filesFullyAgreeing": 61,
+        "files": 72,
+        "filesFullyAgreeing": 62,
         "agreement": 4,
         "severityMismatch": 0,
-        "openSysMLOnly": 19,
-        "pilotOnly": 76,
-        "openSysMLDiagnostics": 23,
-        "pilotDiagnostics": 80
+        "openSysMLOnly": 27,
+        "pilotOnly": 83,
+        "openSysMLDiagnostics": 31,
+        "pilotDiagnostics": 87
       },
       "files": [
         {
@@ -17770,6 +17770,81 @@
               "severity": "warning",
               "category": "unmapped",
               "count": 6
+            }
+          ]
+        },
+        {
+          "path": "hdbk1009-demo/hdbk1009-demo.sysml",
+          "agreement": [],
+          "severityMismatch": [],
+          "openSysMLOnly": [
+            {
+              "line": 53,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 3
+            },
+            {
+              "line": 78,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 109,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 2
+            },
+            {
+              "line": 172,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 2
+            }
+          ],
+          "pilotOnly": [
+            {
+              "line": 232,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 239,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 251,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 258,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 270,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 277,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 289,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
             }
           ]
         },
@@ -18601,6 +18676,16 @@
     },
     {
       "side": "opensysml",
+      "message": "This component requirement derives from no system requirement: the model declares system requirements, so Figure 7-1 of NASA-HDBK-1009A expects a #derivation connection naming it at a #derive end and a system requirement at an #original end.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This component requirement is verified by nothing: the model declares verification requirements, so Figure 7-2 of NASA-HDBK-1009A expects a V\u0026V case whose objective states `verify` of it.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This element is marked @Proprietary with no rationale: MOSA expects the justification for each proprietary element to be recorded, so give the annotation a `rationale`.",
       "count": 1
     },
@@ -18626,6 +18711,11 @@
     },
     {
       "side": "opensysml",
+      "message": "This measure of performance derives from no measure of effectiveness: the model declares measures of effectiveness, so Figure 7-1 of NASA-HDBK-1009A expects a #derivation connection naming it at a #derive end and a measure of effectiveness at an #original end.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This modular system interface names no interface control authority: the model names one for other interfaces, so MOSA expects an @InterfaceControl annotation on it or its definition.",
       "count": 1
     },
@@ -18636,12 +18726,37 @@
     },
     {
       "side": "opensysml",
+      "message": "This objective derives from no goal: the model declares goals, so Figure 7-1 of NASA-HDBK-1009A expects a #derivation connection naming it at a #derive end and a goal at an #original end.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This objective is satisfied by no validation requirement: the model declares validation requirements, so Figure 7-2 of NASA-HDBK-1009A expects a `satisfy` of it by one.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This objective is traced to no stakeholder expectation statement: the model declares stakeholder expectation statements, so Figure 7-1 of NASA-HDBK-1009A expects a dependency from it to one.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This system containing software states no software class: NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, so state it (`:\u003e\u003e softwareClass = SoftwareClass::C;`).",
       "count": 1
     },
     {
       "side": "opensysml",
       "message": "This system is Class E and safety-critical: NPR 7150.2D Appendix D states that Class E software cannot be safety-critical software and that safety-critical software has to be classified as Class D or higher, so raise the `softwareClass`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This verification requirement is refined by no V\u0026V case: the model declares V\u0026V cases, so Figure 7-2 of NASA-HDBK-1009A expects a #refinement dependency from one to it.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This verification requirement states no verifyMethod: the matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each.",
       "count": 1
     },
     {
@@ -25287,14 +25402,14 @@
       }
     ],
     "totals": {
-      "files": 942,
-      "filesFullyAgreeing": 545,
+      "files": 944,
+      "filesFullyAgreeing": 546,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 131,
-      "pilotOnly": 2457,
-      "openSysMLDiagnostics": 1258,
-      "pilotDiagnostics": 3584
+      "openSysMLOnly": 139,
+      "pilotOnly": 2464,
+      "openSysMLDiagnostics": 1266,
+      "pilotDiagnostics": 3591
     },
     "findings": [
       {

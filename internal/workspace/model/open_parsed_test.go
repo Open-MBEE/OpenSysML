@@ -54,3 +54,37 @@ func TestOpenParsedWithNoTreeParsesTheText(t *testing.T) {
 		t.Fatal("the text parsed on the fallback was not indexed")
 	}
 }
+
+// A batch of parsed trees gives the same index as installing them one by one,
+// whichever of an importer and the namespace it imports comes first.
+func TestOpenParsedAllMatchesOpeningOneByOne(t *testing.T) {
+	texts := []struct{ name, text string }{
+		{"user.sysml", "package User { import Lib::*; part w : Wheel; }\n"},
+		{"lib.sysml", "package Lib { import Base::*; part def Wheel; }\n"},
+		{"base.sysml", "package Base { part def Axle; }\n"},
+	}
+	batch := make([]Parsed, len(texts))
+	single, batched := NewWorkspaceWithIndex(symbols.NewIndex()), NewWorkspaceWithIndex(symbols.NewIndex())
+	for i, in := range texts {
+		p := parser.New(source.NewWithKind(in.name, []byte(in.text), source.KindSysML))
+		root := p.ParseFile()
+		single.OpenParsed(in.name, []byte(in.text), i, source.KindSysML, root, p.Diagnostics, p.Warnings)
+		q := parser.New(source.NewWithKind(in.name, []byte(in.text), source.KindSysML))
+		batch[i] = Parsed{Name: in.name, Content: []byte(in.text), Version: i, Kind: source.KindSysML,
+			Root: q.ParseFile(), ParseDiags: q.Diagnostics, ParseWarnings: q.Warnings}
+	}
+	batched.OpenParsedAll(batch)
+	for _, fqn := range []string{"User::Wheel", "User::Axle", "Lib::Axle", "User::w", "Base::Axle"} {
+		if got, want := len(batched.LookupQualified(fqn)), len(single.LookupQualified(fqn)); got == 0 || got != want {
+			t.Errorf("%q resolves to %d symbols in the batch, %d one by one", fqn, got, want)
+		}
+	}
+	for _, in := range texts {
+		if !batched.IsOpen(in.name) {
+			t.Errorf("%s is not an open buffer", in.name)
+		}
+		if got, want := len(batched.Diagnostics(in.name)), len(single.Diagnostics(in.name)); got != want {
+			t.Errorf("%s has %d diagnostics in the batch, %d one by one", in.name, got, want)
+		}
+	}
+}

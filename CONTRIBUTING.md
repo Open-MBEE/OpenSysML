@@ -68,7 +68,7 @@ make build-wasm
 make install
 
 # Protobuf schema (api/proto/sysml.proto), all codegen driven by buf
-make proto           # regenerate the Go, Python, TypeScript and Rust stubs
+make proto           # regenerate the Go, Python, TypeScript, Rust and C# stubs
 make proto-buf       # Go stubs only (the Java client generates its classes at Maven build time)
 make python-proto    # Python stubs only (needs grpcio-tools; PYTHON=... picks the interpreter)
 make proto-lint      # lint the schema, as CI does
@@ -536,6 +536,9 @@ by hand. A security update Dependabot opens outside the weekly schedule follows 
 The one dependency it leaves alone is `editors/vscode`'s `@types/vscode`, pinned at the
 extension's `engines.vscode` floor because `vsce package` refuses a newer typing: raise the two
 together, and `tests/hygiene` fails when the typing exceeds the floor or the ignore rule is gone.
+`editors/vscode`'s `libavoid-js` gets patch updates only: its 0.5 changes the router API the
+diagram's edge routing is written against and generates JavaScript at load, which the webview's
+content security policy refuses, so that minor is taken by hand together with the routing adapter.
 The npm entry updates with `versioning-strategy: increase-if-necessary`, so a `package.json`
 requirement is rewritten only when the new version falls outside it: the exact pins of
 `client/node`, `editors/vscode`, `editors/syson/frontend` and `scripts/asciidoc` still move with
@@ -599,6 +602,7 @@ github.com/Open-MBEE/OpenSysML
 │   └── frontend/          # protoconv, grpc, lsp, repl, stdiorpc, usage
 ├── client/python/         # Python client bindings (opensysml)
 ├── client/rust/           # Rust client (opensysml) and its conformance runner
+├── client/dotnet/         # .NET client (OpenMBEE.OpenSysML) and its conformance runner
 ├── docs/                  # Documentation
 │   ├── guide/             # The handbook, in reading order
 │   ├── reference/         # CLI, REPL, environment, APIs, RDF mapping

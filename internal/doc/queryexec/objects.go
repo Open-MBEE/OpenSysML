@@ -79,8 +79,8 @@ func (e *executor) eachSessionObject(expression queryplan.Expression, visit func
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		if !e.consumeVisit() {
-			return e.budgetError(expression)
+		if err := e.spend(expression); err != nil {
+			return err
 		}
 		visit(next)
 		inst, _, _ := next.Object()

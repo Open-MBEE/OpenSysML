@@ -477,8 +477,8 @@ func TestCancellationKillsDescendantsInTheirOwnGroup(t *testing.T) {
 	makePID, childPID, killed := filepath.Join(dir, "make-pid"), filepath.Join(dir, "child-pid"), filepath.Join(dir, "killed")
 	script := `#!/usr/bin/env bash
 set -m
-printf '%s\n' "$$" > "$GATE_TEST_MAKE_PID"
-bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"; exit 0" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
+printf '%s\n' "$$" > "$GATE_TEST_MAKE_PID.tmp" && mv "$GATE_TEST_MAKE_PID.tmp" "$GATE_TEST_MAKE_PID"
+bash -c 'trap "printf killed > \"$GATE_TEST_KILLED\"; exit 0" TERM; printf "%s\n" $$ > "$GATE_TEST_CHILD_PID.tmp" && mv "$GATE_TEST_CHILD_PID.tmp" "$GATE_TEST_CHILD_PID"; while :; do sleep 1; done' &
 wait
 `
 	if err := os.WriteFile(filepath.Join(dir, "make"), []byte(script), 0o755); err != nil {

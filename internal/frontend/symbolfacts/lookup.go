@@ -1,8 +1,10 @@
 package symbolfacts
 
 import (
+	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -16,13 +18,41 @@ import (
 // Model elements come before library homonyms: an ID naming both denotes the
 // model's own element, which is what the client asked about.
 func LookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
-	if syms := idx.LookupQualified(id); len(syms) > 0 {
+	segments := NameSegments(id)
+	if syms := SpelledBy(idx.LookupQualified(id), segments); len(syms) > 0 {
 		return modelFirst(idx, syms)
 	}
-	if plain, ok := UnquotedName(id); ok && plain != id {
-		return modelFirst(idx, idx.LookupQualified(plain))
+	if plain := strings.Join(segments, "::"); plain != id {
+		return modelFirst(idx, SpelledBy(idx.LookupQualified(plain), segments))
 	}
 	return nil
+}
+
+// SpelledBy keeps the matches of a qualified name whose own names fit its segments: the index
+// records a name holding `::` and a path of that spelling alike, and only one of them was written.
+func SpelledBy(matches []*symbols.Symbol, segments []string) []*symbols.Symbol {
+	kept := matches[:0:0]
+	for _, sym := range matches {
+		if spells(sym, segments) {
+			kept = append(kept, sym)
+		}
+	}
+	return kept
+}
+
+// spells reports whether segments name sym: its own name wherever either holds `::`, and its
+// owners' too when segments spell the path it is declared at rather than one an import gives it.
+func spells(sym *symbols.Symbol, segments []string) bool {
+	if sym.OwnerScope == nil {
+		return true
+	}
+	if !symbols.Spells(sym, segments[len(segments)-1]) {
+		return false
+	}
+	owners := symbols.NameChain(sym)
+	owners = owners[:len(owners)-1]
+	written := segments[:len(segments)-1]
+	return strings.Join(owners, "::") != strings.Join(written, "::") || slices.Equal(owners, written)
 }
 
 // LookupNamedMember is LookupNamed for an ID the index registers no declaration
@@ -51,7 +81,7 @@ func LookupNamedMember(idx *symbols.Index, model *semantics.Model, id string) []
 // fully-qualified name the member is declared under; nil and "" when no prefix
 // is a declaration the rest walks from.
 func MemberChain(idx *symbols.Index, model *semantics.Model, name string) (*symbols.Symbol, string) {
-	return MemberChainSegments(idx, model, strings.Split(name, "::"))
+	return MemberChainSegments(idx, model, NameSegments(name))
 }
 
 // MemberChainSegments is MemberChain over a name already cut into its unquoted
@@ -63,7 +93,7 @@ func MemberChainSegments(idx *symbols.Index, model *semantics.Model, segments []
 	// The longest prefix is tried first, so a nested feature is preferred over
 	// the type it happens to share a name with.
 	for i := len(segments) - 1; i > 0; i-- {
-		sym, ambiguous := soleDeclaration(idx, strings.Join(segments[:i], "::"))
+		sym, ambiguous := soleDeclaration(idx, segments[:i])
 		if ambiguous {
 			// A shorter prefix would walk into one of the duplicates at random.
 			return nil, ""
@@ -92,10 +122,10 @@ func MemberChainSegments(idx *symbols.Index, model *semantics.Model, segments []
 	return nil, ""
 }
 
-// soleDeclaration is the one declaration a qualified name denotes, the model's
-// shadowing the library's; ambiguous when the model declares the name twice.
-func soleDeclaration(idx *symbols.Index, fqn string) (sym *symbols.Symbol, ambiguous bool) {
-	matches := modelFirst(idx, idx.LookupQualified(fqn))
+// soleDeclaration is the one declaration the names of a qualified name denote, the
+// model's shadowing the library's; ambiguous when the model declares the name twice.
+func soleDeclaration(idx *symbols.Index, names []string) (sym *symbols.Symbol, ambiguous bool) {
+	matches := modelFirst(idx, SpelledBy(idx.LookupQualified(strings.Join(names, "::")), names))
 	declared := 0
 	for declared < len(matches) && !idx.Library(matches[declared]) {
 		declared++
@@ -160,10 +190,15 @@ func notationSegments(id string) ([]string, bool) {
 }
 
 // NameSegments is the segments of a qualified name in either spelling: the
-// notation's, or the unquoted one the index records.
+// notation's, or the one the index records, where a name is quoted only to stay
+// one segment (naming.DeclaredNames: My Pkg::'a::b').
 func NameSegments(id string) []string {
 	if segments, ok := notationSegments(id); ok {
 		return segments
 	}
-	return strings.Split(id, "::")
+	segments := naming.Segments(id)
+	for i, segment := range segments {
+		segments[i] = naming.Unquote(segment)
+	}
+	return segments
 }

@@ -60,8 +60,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 70,
-        "digest": "sha256:1864b107c51890ef24e477fd0df99e99d95aaa7bc96f0a23f44ec437214225b9"
+        "files": 72,
+        "digest": "sha256:93e5be13f53220ca299d686330bb998e173cfb6e2dc335c2c8b3fa7ecc901bf9"
       },
       {
         "name": "probes",
@@ -81,11 +81,11 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 19,
-        "digest": "sha256:8b95c8cf9269086a83943b84227af41614f721e7e9ff2a667090f4718d27ed8d"
+        "files": 20,
+        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-12-01"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 38,
-      "elements": 11902,
-      "implied": 6773,
+      "elements": 11912,
+      "implied": 6779,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
@@ -171,13 +171,13 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 70,
+      "files": 72,
       "rejected": 0,
-      "elements": 56688,
-      "implied": 32975,
-      "pilotElements": 59184,
+      "elements": 59343,
+      "implied": 34517,
+      "pilotElements": 61931,
       "pilotImplied": 0,
-      "pilotDuplicates": 102167,
+      "pilotDuplicates": 102637,
       "pilotFailed": 0
     },
     {
@@ -205,5 +205,5 @@
       "pilotFailed": 0
     }
   ],
-  "pilotRecords": "sha256:464cd447cce7df6e63ed9cf427e4f56409c6b7e6814afc340e13ae0b302a4bd8"
+  "pilotRecords": "sha256:29a68523ebc47f070fa245a01f0d61b0fa00aec8367725c87c74ef067615032a"
 }

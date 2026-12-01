@@ -201,6 +201,12 @@ func (s *Service) parseFromLineage(ctx context.Context, inputs []sourceInput, mo
 	}, true, nil
 }
 
+// parsedInput is input's parsed tree as the document a workspace installs at version.
+func parsedInput(input sourceInput, doc *CachedDocument, version int) model.Parsed {
+	return model.Parsed{Name: input.name, Content: []byte(input.content), Version: version, Kind: input.kind,
+		Root: doc.Root, ParseDiags: doc.ParseDiags, ParseWarnings: doc.parseWarnings}
+}
+
 // bringLineageCurrent notes inputs in l and reports whether l's workspace now holds them; a set first
 // seen, or answered fresh for its library stand-ins, has none. The caller holds l.mu.
 func (s *Service) bringLineageCurrent(l *lineage, inputs []sourceInput, mode diag.ConformanceMode) bool {
@@ -230,13 +236,15 @@ func (s *Service) bringLineageCurrent(l *lineage, inputs []sourceInput, mode dia
 		idx, library := s.libIndexes.get()
 		l.ws = model.NewWorkspaceWithIndex(idx, model.WithConformanceMode(mode), model.WithLibrarySource(library))
 		l.library = library
-		for _, input := range inputs {
+		batch := make([]model.Parsed, len(inputs))
+		for i, input := range inputs {
 			doc, _ := s.parseDocument(input)
-			l.ws.OpenParsed(input.name, []byte(input.content), 0, input.kind,
-				doc.Root, doc.ParseDiags, doc.parseWarnings)
+			batch[i] = parsedInput(input, doc, 0)
 			l.held[input.name] = input.content
 		}
+		l.ws.OpenParsedAll(batch)
 	default:
+		var batch []model.Parsed
 		for _, input := range inputs {
 			if l.held[input.name] == input.content {
 				continue
@@ -245,10 +253,10 @@ func (s *Service) bringLineageCurrent(l *lineage, inputs []sourceInput, mode dia
 			// process can restore its tree instead of parsing it again.
 			doc, _ := s.parseDocument(input)
 			l.versions++
-			l.ws.OpenParsed(input.name, []byte(input.content), l.versions, input.kind,
-				doc.Root, doc.ParseDiags, doc.parseWarnings)
+			batch = append(batch, parsedInput(input, doc, l.versions))
 			l.held[input.name] = input.content
 		}
+		l.ws.OpenParsedAll(batch)
 	}
 	return true
 }

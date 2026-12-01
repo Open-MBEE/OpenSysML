@@ -233,11 +233,28 @@ type Model struct {
 	bindingOfConnector map[*symbols.Symbol]*impliedBinding
 	impliedChains      map[*symbols.Symbol]*impliedChain
 	impliedFeatures    map[*symbols.Symbol]*impliedFeatures
+	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
+	includesImplied bool
+	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
+	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
+	// impliedMemberships memoizes ImpliedMemberships.
+	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
 	ownedAnnotations   map[*symbols.Symbol][]*symbols.Symbol
 	annotatingRels     map[*symbols.Symbol][]*symbols.Symbol
 	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
 	// rootNamespaces memoizes each document's reflected RootNamespace (see reflective_root.go).
 	rootNamespaces map[string]*symbols.Symbol
+}
+
+// A reader of the index alone asks name lookup for a name the index left to it, with
+// a model to judge the filters that decide it.
+func init() {
+	symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		resolver := resolve.New(idx)
+		NewModel(resolver)
+		return resolver.LeftToLookup
+	})
 }
 
 // NewModel creates a semantic model backed by the given name resolver. The
