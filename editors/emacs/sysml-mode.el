@@ -195,8 +195,8 @@ leaves it unfaced; match it so it reads as part of the note."
 
 (defconst sysml--declaration-name
   (concat "\\_<" (regexp-opt sysml-mode-declaration-introducers)
-          "\\_>[ \t]+\\(" sysml--name "\\)")
-  "Regexp matching a declaration introducer and the name after it.")
+          "\\_>[ \t]+\\(?:" sysml--name "::\\)*\\(" sysml--name "\\)")
+  "Regexp matching a declaration introducer and the last segment of its name.")
 
 (defun sysml--in-text-p (pos)
   "Return non-nil when POS is inside a comment, string or quoted name."
