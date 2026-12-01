@@ -386,7 +386,9 @@ read. By the declared name, a set rewrites the statement naming it and a clear r
 statement, or, where none names it, every statement about a usage of it by path; this is the
 declaration's default, and a usage's own statement still wins where one is stated. The clear
 takes the usages' statements in every document of the workspace, and is refused where one of
-them cannot be rewritten. By a usage
+them cannot be rewritten. Any clear is refused where it would remove an annotation declared
+with a name (`metadata spot : Layout about …`) that another declaration refers to, naming the
+referrer. By a usage
 path, the edit is taken only where some view reads the statement for what it draws, so that it
 shows:
 

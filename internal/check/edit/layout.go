@@ -182,7 +182,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				Message: fmt.Sprintf("%s carries no %s%s to clear", m.label(op),
 					layoutTypeName(op.Annotation), inView(op.View))}
 		}
-		splices = []splice{in.clearAnnotation(site, target.sym)}
+		removed, err := m.clearUnreferenced(i, op, sem, in, site, target.sym)
+		if err != nil {
+			return nil, err
+		}
+		splices = []splice{removed}
 	case site == nil:
 		splices = []splice{in.insertAnnotation(op.Annotation, bindings, target)}
 	default:
@@ -197,7 +201,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		if err != nil {
 			return nil, err
 		}
-		splices = append(splices, m.addressed([]splice{stated.clearAnnotation(other, target.sym)}, i, op, stated)...)
+		removed, err := m.clearUnreferenced(i, op, sem, stated, other, target.sym)
+		if err != nil {
+			return nil, err
+		}
+		splices = append(splices, m.addressed([]splice{removed}, i, op, stated)...)
 	}
 	if bindings == nil && target.sole {
 		cleared := []ast.Node{site.Node}
@@ -416,7 +424,11 @@ func (m Model) clearedNext(i int, op Operation, r *resolve.Resolver, sem *semant
 		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
 			splices = append(splices, m.addressed(in.dropAboutRefs(other, all), i, op, in)...)
 		} else {
-			splices = append(splices, m.addressed([]splice{in.clearAnnotation(other, target.sym)}, i, op, in)...)
+			removed, err := m.clearUnreferenced(i, op, sem, in, other, target.sym)
+			if err != nil {
+				return nil, err
+			}
+			splices = append(splices, m.addressed([]splice{removed}, i, op, in)...)
 		}
 	}
 	return splices, nil
@@ -436,7 +448,11 @@ func (m Model) clearedFor(i int, op Operation, r *resolve.Resolver, sem *semanti
 	if named, others := in.sharedAboutRefs(r, sem, site, target); others {
 		return m.addressed(in.dropAboutRefs(site, named), i, op, in), nil
 	}
-	return m.addressed([]splice{in.clearAnnotation(site, target.sym)}, i, op, in), nil
+	removed, err := m.clearUnreferenced(i, op, sem, in, site, target.sym)
+	if err != nil {
+		return nil, err
+	}
+	return m.addressed([]splice{removed}, i, op, in), nil
 }
 
 // inStatingView turns an inline operation read from a view's drawing into one on that view
@@ -1731,6 +1747,25 @@ func (m Model) clearAnnotation(site *semantics.LayoutSite, sym *symbols.Symbol) 
 		}
 	}
 	return splice{span: removed}
+}
+
+// clearUnreferenced is clearAnnotation of site in in's document, refused where the annotation is
+// declared with a name another declaration refers to, which removing it would leave dangling.
+func (m Model) clearUnreferenced(i int, op Operation, sem *semantics.Model, in Model, site *semantics.LayoutSite, sym *symbols.Symbol) (splice, error) {
+	if named, ok := sem.SymbolDeclaring(site.Scope, site.Node); ok {
+		targets, elsewhere := in.cascadeTargets(named)
+		for _, referrer := range targets[min(1, len(targets)):] {
+			elsewhere = append(elsewhere, referrer.referrer())
+		}
+		if len(elsewhere) > 0 {
+			sortReferrers(elsewhere)
+			names := referring(m.Source.Name(), elsewhere)
+			return splice{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i, Referring: names, Referrers: elsewhere,
+				Message: fmt.Sprintf("the %s of %s is declared as %s, which %s refers to; remove that reference first",
+					layoutTypeName(op.Annotation), m.label(op), notationName(named), strings.Join(names, ", "))}
+		}
+	}
+	return in.clearAnnotation(site, sym), nil
 }
 
 // emptiedBody is the span of decl's body, with the space before its `{`, when

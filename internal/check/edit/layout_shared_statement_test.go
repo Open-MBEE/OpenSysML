@@ -118,3 +118,20 @@ func TestAMergedNodesStyleBesideAMotorKeepsWhatItAloneStates(t *testing.T) {
 		}
 	}
 }
+
+// A clear is refused where it would remove an annotation declared with a name another document
+// refers to, in the edited document or, for a declared-name clear, in another.
+func TestClearingANamedLayoutAnotherDocumentRefersToIsRefused(t *testing.T) {
+	user := "package R {\n\tprivate import P::spot;\n\tprivate import Q::placed;\n}\n"
+	q := "package Q {\n\tprivate import P::*;\n\tprivate import DiagramLayout::*;\n\tmetadata placed : Layout about %s { x = 300; y = 200; }\n}\n"
+	for target, c := range map[string]struct{ src, q, named string }{
+		"P::motor":       {usageChainHead + "\tpart motor;\n\tmetadata spot : Layout about motor { x = 100; y = 200; }\n}\n", fmt.Sprintf(q, "Plant"), "P::spot"},
+		"P::Tank::valve": {usageChainHead + undrawnTanks + "\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n}\n", fmt.Sprintf(q, "Plant::tank2::valve"), "Q::placed"},
+	} {
+		src := strings.Replace(c.src, "\tpart motor;", "\tpart motor;\n\tpart def Plant;", 1)
+		_, err := Apply(loadEditableWorkspace(t, "model.sysml", src, map[string]string{"q.sysml": c.q, "user.sysml": user}), []Operation{SetLayout(target, "", nil)})
+		if err == nil || !strings.Contains(err.Error(), "is declared as "+c.named+", which") || !strings.Contains(err.Error(), "user.sysml") {
+			t.Errorf("clearing %s gives %v, want it refused for %s, referred to in user.sysml", target, err, c.named)
+		}
+	}
+}
