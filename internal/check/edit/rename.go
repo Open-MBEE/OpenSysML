@@ -70,6 +70,11 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 			return nil, &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
 				"a prose body in %s links %s, and a link cannot write a name holding a line break", occ.doc, op.Target)}
 		}
+		if occ.link != nil && !occ.link.Markdown && !markup.AsciiDocHolds(renamedText(op.NewName, occ, occurrences)) {
+			return nil, &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
+				"a prose body in %s links %s, and an AsciiDoc link cannot write a target that starts with a quote or holds a comma or bracket",
+				occ.doc, op.Target)}
+		}
 		sp := splice{span: occ.Span(), text: op.NewName, opIndex: i, target: op.Target}
 		if occ.link != nil && !inPlace(occ.link, op.NewName) {
 			rewritten[destinationOf(occ)] = true
@@ -117,6 +122,11 @@ func inPlace(link *docplan.ProseReference, name string) bool {
 // rewrittenDestination is the whole Markdown destination occ is written in, with every
 // occurrence in it renamed, as Markdown writes it.
 func rewrittenDestination(name string, occ occurrence, occurrences []occurrence) string {
+	return markup.WriteDestination(renamedText(name, occ, occurrences), occ.link.Angle)
+}
+
+// renamedText is the destination occ's link spells with every occurrence in it renamed.
+func renamedText(name string, occ occurrence, occurrences []occurrence) string {
 	var parts []source.Span
 	for _, other := range occurrences {
 		if destinationOf(other) == destinationOf(occ) {
@@ -128,7 +138,7 @@ func rewrittenDestination(name string, occ occurrence, occurrences []occurrence)
 	for _, part := range parts {
 		text = text[:part.Offset] + name + text[part.Offset+part.Len:]
 	}
-	return markup.WriteDestination(text, occ.link.Angle)
+	return text
 }
 
 // renameOccurrences returns every reference spelling sym's declared name in the

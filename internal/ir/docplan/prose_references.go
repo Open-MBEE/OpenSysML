@@ -229,7 +229,10 @@ func LinksWrite(body, name string) bool {
 			}
 			before := strings.TrimRight(body[:at+i], " \t\r\n")
 			at += i + len(opener)
-			rest, macro := cutMacro(body[at:])
+			rest, macro := body[at:], false
+			if opener == markup.RefScheme {
+				rest, macro = cutMacro(rest)
+			}
 			if opener == markup.RefScheme && !macro && !startsDestination(before) {
 				continue
 			}

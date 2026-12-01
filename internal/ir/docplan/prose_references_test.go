@@ -103,6 +103,8 @@ func TestLinksWriteReadsOnlyLinkDestinations(t *testing.T) {
 		{"sysml:ref[ telescope.mount] kbd:[x]", "mount", true},
 		{"sysml:value[telescope.mass] kbd:[x]", "value", false},
 		{"sysml:ref[value::mount] kbd:[x]", "value", true},
+		{"xref:ref[mount] kbd:[x]", "mount", false},
+		{"xref:value[mount] kbd:[x]", "value", true},
 		{"sysml:value[ref::mass] kbd:[x]", "ref", true},
 		{"sysml:value[value::mass] kbd:[x]", "value", true},
 		{"[sysml:telescope.base](https://example.org/mount \"Overview\")", "mount", false},

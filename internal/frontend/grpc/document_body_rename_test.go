@@ -2,7 +2,11 @@ package grpc
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -277,5 +281,37 @@ func TestApplyEditsRenameRefusesALineBreakInALinkedName(t *testing.T) {
 	resp := applyEdits(t, srv, hash, renameOp("Demo::Telescope::mount", "'mount\nbase'"))
 	if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || !strings.Contains(resp.Error, "line break") {
 		t.Fatalf("rename = (%s) %q, want it refused for the line break; documents %v", resp.Failure, resp.Error, resp.Documents)
+	}
+}
+
+// An AsciiDoc macro reads a leading quoted name as a quoted attribute value, so a rename
+// that would start a linked target with one is refused; the double answers as the converter does.
+func TestApplyEditsRenameRefusesAnAsciiDocTargetTheMacroCannotHold(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the converter double is a shell script")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh to run the converter double")
+	}
+	converter := filepath.Join(t.TempDir(), "asciidoctor-json")
+	run := `{"blocks":[{"kind":"paragraph","line":1,"runs":[{"kind":"text","style":"plain","text":"See "},{"kind":"ref","target":"%s","text":"%s"},{"kind":"text","style":"plain","text":"."}]}]}`
+	script := "#!/bin/sh\nbody=$(cat)\ncase $body in\n*\"ref['\"*) echo '" + fmt.Sprintf(run, "ref", ".mount") +
+		"' ;;\n*'ref[scope.'*) echo '" + fmt.Sprintf(run, "scope.mount", "") + "' ;;\n*) echo '" + fmt.Sprintf(run, "telescope.mount", "") + "' ;;\nesac\n"
+	if err := os.WriteFile(converter, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+		t.Fatal(err)
+	}
+	t.Setenv(markup.AsciiDocEnv, converter)
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	model := strings.Replace(proseModel("\t\t * See sysml:ref[telescope.mount].\n"), "markdown", "asciidoc", 1)
+	hash := mustParsedSources(t, srv, "report.sysml", model)
+	for _, name := range []string{"'ref'", "'part'", "'a,b'", "'a]b'"} {
+		resp := applyEdits(t, srv, hash, renameOp("Demo::telescope", name))
+		if resp.Failure != pb.EditFailure_EDIT_FAILURE_RENAME_REFERENCED || !strings.Contains(resp.Error, "AsciiDoc") {
+			t.Errorf("rename to %s = (%s) %q, want it refused for the macro; documents %v", name, resp.Failure, resp.Error, resp.Documents)
+		}
+	}
+	if resp := applyEdits(t, srv, hash, renameOp("Demo::telescope", "scope")); resp.Error != "" {
+		t.Errorf("rename to a name the macro holds is refused: %s", resp.Error)
 	}
 }

@@ -637,3 +637,10 @@ func asciiDocRunConstruct(run asciiDocRun) string {
 func (m *asciiDocMapper) refuse(construct string, span Span) error {
 	return &UnsupportedConstructError{Construct: construct, Line: lineOf(m.body, span.Start), Span: span}
 }
+
+// AsciiDocHolds reports whether a macro's attribute list reads target back whole: Asciidoctor
+// takes a leading quote as a quoted value and ends the target at a comma or closing bracket.
+func AsciiDocHolds(target string) bool {
+	target = strings.TrimSpace(target)
+	return !strings.HasPrefix(target, "'") && !strings.HasPrefix(target, `"`) && !strings.ContainsAny(target, ",]\n\r")
+}
