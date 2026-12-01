@@ -17,14 +17,8 @@ import (
 
 //go:generate go run -C ../../../tools ./gen/snapshot
 
-// stdlibSnapshot is the snapshot of the bundled library this binary embeds: the
-// library parsed, indexed, expanded and frozen, so that a process starts by
-// decoding it instead of repeating that work. `make stdlib-snapshot` (`go
-// generate ./internal/workspace/libs`) derives stdlib.snapshot from the files
-// under stdlib/, compresses it to stdlib.snapshot.gz and writes the two embed
-// files here: the plain snapshot natively, the compressed form on WebAssembly;
-// all are gitignored. A tree without them — what `go install` compiles from the
-// module proxy — leaves it nil and loads the files instead.
+// stdlibSnapshot is the frozen index of the bundled library that `make stdlib-snapshot` generates and embeds, plain
+// natively and gzipped on WebAssembly; a tree without the gitignored files leaves it nil and loads the library files.
 var stdlibSnapshot []byte
 
 // snapshotMagic opens every snapshot, and snapshotFormatVersion changes

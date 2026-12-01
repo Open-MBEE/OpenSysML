@@ -105,9 +105,8 @@ const libsDir = "internal/workspace/libs"
 // this run and the Go file embedding it over package libs, so the gate measures what the Makefile builds, not what the tree holds.
 var snapshotOverlay string
 
-// generateSnapshot runs the generator behind `make stdlib-snapshot` into dir and returns the overlay file naming
-// its output. It runs over an overlay deleting the generated embed files, which a tree holding one without
-// stdlib.snapshot cannot compile.
+// generateSnapshot runs the generator behind `make stdlib-snapshot` into dir and returns the overlay naming its output;
+// it runs over an overlay deleting the generated embed files, which a tree without stdlib.snapshot cannot compile.
 func generateSnapshot(dir string) (string, error) {
 	root, err := repoRoot()
 	if err != nil {

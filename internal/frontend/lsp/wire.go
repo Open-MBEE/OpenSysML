@@ -11,9 +11,8 @@ var wireOptions = json.JoinOptions(
 	jsontext.AllowInvalidUTF8(true),
 )
 
-// marshalReflected encodes v through the protocol library's reflection path.
-// The generated append encoders write the same JSON; this drops them from a
-// WebAssembly build, where their size outweighs the encoding speed.
+// marshalReflected encodes v through the protocol library's reflection path, which writes the JSON of the
+// generated append encoders and keeps them out of a WebAssembly build, where their size outweighs their speed.
 func marshalReflected(v any) ([]byte, error) {
 	return json.Marshal(v, wireOptions)
 }

@@ -84,9 +84,8 @@ func TestRunWritesTheSnapshotAndItsEmbedding(t *testing.T) {
 	}
 }
 
-// TestRunRemovesTheLegacyEmbed: a tree upgraded from the single-embed generator
-// still holds snapshot_embedded.go, which would declare embeddedSnapshot a
-// second time; a direct go generate must remove it.
+// TestRunRemovesTheLegacyEmbed: a tree upgraded from the single-embed generator still holds
+// snapshot_embedded.go, a second embeddedSnapshot declaration a direct go generate must remove.
 func TestRunRemovesTheLegacyEmbed(t *testing.T) {
 	dir := t.TempDir()
 	legacy := filepath.Join(dir, "snapshot_embedded.go")

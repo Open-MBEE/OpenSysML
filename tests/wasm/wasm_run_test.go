@@ -795,9 +795,8 @@ func TestWasmRuns(t *testing.T) {
 					if _, ok := response.Result.ServerInfo["name"]; !ok {
 						t.Errorf("initialize answer %s is missing serverInfo.name", answer)
 					}
-					// The WebAssembly build is the lean core: the native-only
-					// extensions are not advertised, and the kept related-elements
-					// method is.
+					// The WebAssembly build is the lean core: it advertises the kept
+					// related-elements method and none of the native-only extensions.
 					var experimental map[string]json.RawMessage
 					if raw, ok := response.Result.Capabilities["experimental"]; ok {
 						if err := json.Unmarshal(raw, &experimental); err != nil {

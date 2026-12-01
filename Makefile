@@ -242,9 +242,8 @@ build-sysml-wasm: stdlib-snapshot ## Build bin/sysml-wasm natively (opt-in; not 
 # The browser REPL compiles the module's own packages without inlining (-l): inlined copies
 # are about 15% of the gzipped size for about 13% of the speed.
 REPL_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
-# The WebAssembly language server is the lean core: the diagram, document, debug,
-# model-edit and import-diagram methods are native-only, and the module is compiled
-# without inlining any package because a page downloads it once.
+# The WebAssembly language server is the lean core, without the native-only diagram, document, debug,
+# model-edit and import-diagram methods, compiled without inlining because a page downloads it once.
 LSP_WASM_TAGS := sysml_lsp_core
 LSP_WASM_GCFLAGS := -gcflags=all=-l
 # Brotli is about 26% smaller than gzip for these modules; the in-tree tool keeps

@@ -158,9 +158,8 @@ func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 	}
 }
 
-// lspCodec encodes the wire as the protocol library does, so its optional and
-// union types are written as the specification says; lspMarshal picks the
-// generated encoders natively and the reflection path on WebAssembly.
+// lspCodec encodes the wire as the protocol library does, so optional and union types are written as
+// specified; lspMarshal picks the generated encoders natively and the reflection path on WebAssembly.
 type lspCodec struct{}
 
 func (lspCodec) Marshal(v any) ([]byte, error)      { return lspMarshal(v) }

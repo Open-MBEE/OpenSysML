@@ -10,9 +10,8 @@ import (
 	"go.lsp.dev/uri"
 )
 
-// TestReflectedEncoderMatchesGenerated proves the reflection path a WebAssembly
-// build uses writes the same bytes as the generated encoders the native build
-// uses, over the value shapes an LSP session carries.
+// TestReflectedEncoderMatchesGenerated proves the reflection path of a WebAssembly build writes the
+// bytes of the native build's generated encoders, over the value shapes an LSP session carries.
 func TestReflectedEncoderMatchesGenerated(t *testing.T) {
 	pos := protocol.Position{Line: 3, Character: 7}
 	end := protocol.Position{Line: 4, Character: 1}
@@ -117,7 +116,7 @@ func TestReflectedEncoderMatchesGenerated(t *testing.T) {
 				Version: 2, TextDocumentIdentifier: protocol.TextDocumentIdentifier{URI: uri.URI("file:///a.sysml")},
 			},
 			ContentChanges: []protocol.TextDocumentContentChangeEvent{
-				&protocol.TextDocumentContentChangePartial{Range: rng, RangeLength: protocol.NewOptional(uint32(3)), Text: "z"},
+				&protocol.TextDocumentContentChangePartial{Range: rng, Text: "z"},
 				&protocol.TextDocumentContentChangeWholeDocument{Text: "all"},
 			},
 		},

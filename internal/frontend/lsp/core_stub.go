@@ -8,9 +8,8 @@ import (
 	"go.lsp.dev/jsonrpc2"
 )
 
-// The lean language server keeps the standard LSP surface and the related
-// elements method; the diagram, document, debug, model-edit and import-diagram
-// extensions are native-only.
+// The lean language server keeps the standard LSP surface and the related-elements method;
+// the diagram, document, debug, model-edit and import-diagram extensions are native-only.
 type debugService struct{}
 
 func newDebugService() *debugService { return &debugService{} }

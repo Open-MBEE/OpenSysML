@@ -140,9 +140,8 @@ func (s *Server) relatedElement(docs map[string]*model.Document, requested strin
 	return out
 }
 
-// nodeOwners lists the namespaces declaring sym, nearest first, as an edit names
-// them; false when sym or a namespace declaring it is unnamed, so no qualified
-// name reaches it.
+// nodeOwners lists the namespaces declaring sym, nearest first, as an edit names them;
+// false when sym or a namespace declaring it is unnamed, so no qualified name reaches it.
 func nodeOwners(sym *symbols.Symbol) ([]RenderOwner, bool) {
 	if !sym.Named() {
 		return nil, false

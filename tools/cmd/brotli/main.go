@@ -1,6 +1,5 @@
-// Command brotli writes the Brotli-compressed form of a WebAssembly asset that
-// a server serves with Content-Encoding: br; it is the in-tree substitute for
-// the brotli CLI, pinned by the tools module.
+// Command brotli writes the Brotli form of a WebAssembly asset, served with Content-Encoding: br;
+// it is the in-tree substitute for the brotli CLI, pinned by the tools module.
 package main
 
 import (
@@ -38,7 +37,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "brotli: quality %d is outside %d to %d\n", *quality, brotli.BestSpeed, brotli.BestCompression)
 		return 2
 	}
-	data, err := os.ReadFile(input)
+	data, err := os.ReadFile(input) // #nosec G304 -- the asset the caller names
 	if err != nil {
 		fmt.Fprintln(stderr, "brotli:", err)
 		return 1
@@ -47,7 +46,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if path == "" {
 		path = input + ".br"
 	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644) // #nosec G304 G302 -- the output the caller names, a served asset meant to be readable
 	if err != nil {
 		fmt.Fprintln(stderr, "brotli:", err)
 		return 1

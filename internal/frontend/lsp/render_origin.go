@@ -8,11 +8,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// RenderOrigin is where an element was declared: Range is the whole declaration,
-// SelectionRange the declared identifier alone, which is where a client goes.
-// Digest fingerprints the text the ranges are of; an operation naming a range
-// of another document hands it back, so a range of text since changed is
-// refused rather than misread.
+// RenderOrigin is where an element was declared: Range is the whole declaration, SelectionRange the identifier a
+// client goes to, and Digest fingerprints their text so an operation on text since changed is refused, not misread.
 type RenderOrigin struct {
 	URI            uri.URI         `json:"uri"`
 	Range          protocol.Range  `json:"range"`

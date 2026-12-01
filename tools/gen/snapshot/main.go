@@ -20,9 +20,8 @@ import (
 // are written unless -dir says otherwise.
 const libsDir = "internal/workspace/libs"
 
-// The generated files, all gitignored. A native build embeds the plain snapshot
-// so startup stays fast; a WebAssembly build embeds the gzipped form so its data
-// segment and initial memory hold 1.2 MB rather than the whole 5.5 MB stream.
+// The generated files, all gitignored: a native build embeds the plain snapshot so startup stays fast,
+// a WebAssembly build the gzipped form so its data segment holds 1.2 MB rather than the 5.5 MB stream.
 const (
 	snapshotName    = "stdlib.snapshot"
 	snapshotGzName  = "stdlib.snapshot.gz"
@@ -40,17 +39,14 @@ package libs
 
 import _ "embed"
 
-// embeddedSnapshot is %s, the generated snapshot of the bundled library that
-// stdlibSnapshot documents.
-//
 //go:embed %s
-var embeddedSnapshot []byte
+var embeddedSnapshot []byte // the generated snapshot of the bundled library that stdlibSnapshot documents
 
 func init() { stdlibSnapshot = embeddedSnapshot }
 `
 
 // embedSource returns the embed file for a build tag and its snapshot file.
-func embedSource(tag, name string) string { return fmt.Sprintf(embedTemplate, tag, name, name) }
+func embedSource(tag, name string) string { return fmt.Sprintf(embedTemplate, tag, name) }
 
 // logPrefix opens every diagnostic the tool writes.
 const logPrefix = "snapshot:"
@@ -81,9 +77,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	// Remove the generated embed files a previous run wrote, including the
-	// legacy single-file form, so a direct `go generate` over an upgraded tree
-	// does not leave duplicate embeddedSnapshot declarations.
+	// Remove the embed files a previous run wrote, the legacy single-file form included, so a
+	// direct `go generate` over an upgraded tree leaves no duplicate embeddedSnapshot declaration.
 	for _, name := range []string{"snapshot_embedded.go", embedNativeName, embedWasmName} {
 		if err := os.Remove(filepath.Join(*dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			fmt.Fprintln(stderr, logPrefix, err)

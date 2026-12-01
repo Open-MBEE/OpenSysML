@@ -9,18 +9,15 @@ import (
 	"testing"
 )
 
-// lspRawBudget bounds the raw js sysml-lsp the gate links: the lean core
-// (-tags sysml_lsp_core), all packages without inlining, the library snapshot
-// embedded, as `make build-wasm` builds it, so a larger embedded artifact
-// cannot hide behind the gzip ratio.
+// lspRawBudget bounds the raw js sysml-lsp linked as `make build-wasm` builds it (the lean core, no
+// inlining, the snapshot embedded), so a larger embedded artifact cannot hide behind the gzip ratio.
 const lspRawBudget = 38000000
 
 // lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
 const lspGzipBudget = 8000000
 
-// TestLSPDependencies keeps the language server off the backends a
-// WebAssembly build cannot use, and off the sync machinery a language server
-// never runs, so a new import cannot silently grow the module.
+// TestLSPDependencies keeps the language server off the backends a WebAssembly build cannot use and
+// the sync machinery a language server never runs, so a new import cannot silently grow the module.
 func TestLSPDependencies(t *testing.T) {
 	const module = "github.com/Open-MBEE/OpenSysML"
 	required := []string{

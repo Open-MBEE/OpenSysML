@@ -17,7 +17,7 @@
 #   grpc/sysml-grpc-<os>-<arch>[.exe] with a .sha256 sidecar
 #   mcp/sysml-mcp-<os>-<arch>[.exe] with a .sha256 sidecar (packaged for npm, not released)
 #   jupyter/sysml-jupyter-kernel-<os>-<arch>[.exe] with a .sha256 sidecar
-#   wasm/sysml-wasm.wasm[.br], wasm/sysml-prod.wasm.gz[.br] and wasm/wasm_exec.js with .sha256 sidecars
+#   wasm/sysml-wasm.wasm, wasm/sysml-prod.wasm.gz, their Brotli forms (.wasm.br) and wasm/wasm_exec.js with .sha256 sidecars
 #   SHA256SUMS.txt
 #
 # Every binary is then checked for the version it should report: the host
