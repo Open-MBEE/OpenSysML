@@ -52,7 +52,8 @@ public record ParseOptions(
    * @param strictConformance whether to judge conformance strictly
    * @param baseModelHash the base model's hash, when the affected documents are wanted
    */
-  public ParseOptions(Language language, boolean strictConformance, Optional<String> baseModelHash) {
+  public ParseOptions(
+      Language language, boolean strictConformance, Optional<String> baseModelHash) {
     this(language, strictConformance, baseModelHash, Optional.empty());
   }
 
