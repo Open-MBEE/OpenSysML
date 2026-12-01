@@ -1,0 +1,720 @@
+
+## valve; package; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; package; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about Tank::valve { font = "Verdana"; } +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; package; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; package; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; package; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; package; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; through a re-export; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about B::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; -metadata Style about B::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; through a re-export; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about B::valve { font = "Verdana"; } +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about B::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; through a re-export; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; through a re-export; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; in the body; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; +part def Tank { part valve; } -part def Tank { part valve { @Style { font = "Times"; } } } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; +part def Tank { part valve; } -part def Tank { part valve { @Style { font = "Times"; } } } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; in the body; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; +part def Tank { part valve; } -part def Tank { part valve { @Style { font = "Times"; } } } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +part def Tank { part valve { @Style { font = "Verdana"; } } } +metadata Style about Plant::tank2::valve { font = "Verdana"; } -part def Tank { part valve { @Style { font = "Times"; } } } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; in the body; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; in the body; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; shared with a part; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve, pump { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve, pump { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; shared with a part; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve, pump { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about pump { font = "Times"; } +metadata Style about Tank::valve { font = "Verdana"; } +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Tank::valve, pump { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; shared with a part; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; shared with a part; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; in the view; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, all      []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontFamily=Times]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+
+## valve; in the view; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve { font = "Times"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+
+## valve; in the view; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+
+## valve; in the view; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+
+## valve; in the view; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+remove view-body, all      []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve { font = "Verdana"; } -metadata Style about Plant::tank1::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   []; -metadata Style about Plant::tank1::valve { font = "Courier"; }
+
+## valve; in the view; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+remove view-body, all      [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, one         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve { font = "Verdana"; } -metadata Style about Plant::tank2::valve { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve { font = "Courier"; }
+
+## valve; other document; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve { font = "Times"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Tank::valve { font = "Times"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; other document; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve and P::Plant::tank2::valve; edit them alike
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Tank::valve { font = "Times"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Tank::valve { font = "Verdana"; } +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Tank::valve { font = "Times"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; other document; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; other document; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve; other document; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve { font = "Verdana"; }
+clearStyle usage inline    []; [l.sysml] -metadata Style about P::Plant::tank1::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve carries no Style in P::v to clear
+
+## valve; other document; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+change inline, one         [] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve { font = "Verdana"; }
+clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve carries no Style in P::v to clear
+
+## valve::seat; package; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; package; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about Tank::valve::seat { font = "Verdana"; } +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; package; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; package; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; package; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; package; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; through a re-export; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about B::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; -metadata Style about B::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; through a re-export; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about B::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about B::valve::seat { font = "Verdana"; } +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about B::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; through a re-export; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; through a re-export; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; in the body; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; +part def Tank { part valve { part seat;} } -part def Tank { part valve { part seat { @Style { font = "Times"; } }} } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; +part def Tank { part valve { part seat;} } -part def Tank { part valve { part seat { @Style { font = "Times"; } }} } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; in the body; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; +part def Tank { part valve { part seat;} } -part def Tank { part valve { part seat { @Style { font = "Times"; } }} } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +part def Tank { part valve { part seat { @Style { font = "Verdana"; } }} } +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -part def Tank { part valve { part seat { @Style { font = "Times"; } }} } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; in the body; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; in the body; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a part; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve::seat, pump { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve::seat, pump { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a part; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; +metadata Style about pump { font = "Times"; } -metadata Style about Tank::valve::seat, pump { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about pump { font = "Times"; } +metadata Style about Tank::valve::seat { font = "Verdana"; } +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Tank::valve::seat, pump { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a part; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; shared with a part; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; in the view; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, all      []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontFamily=Times]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+
+## valve::seat; in the view; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove view-body, all      [] []; -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; +metadata Style about Tank::valve::seat { font = "Verdana"; } +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Tank::valve::seat { font = "Times"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fontFamily=Times] [fontFamily=Times]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+
+## valve::seat; in the view; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, all      [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF]; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+
+## valve::seat; in the view; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, all      [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [fillColor=#0000FF] [fillColor=#0000FF]; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+
+## valve::seat; in the view; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, all      []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, one         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata Style about Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank1::valve::seat is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   []; -metadata Style about Plant::tank1::valve::seat { font = "Courier"; }
+
+## valve::seat; in the view; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, all      [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, one         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata Style about Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage inline    REFUSED P::Plant::tank2::valve::seat is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage in view   [] []; -metadata Style about Plant::tank2::valve::seat { font = "Courier"; }
+
+## valve::seat; other document; other states same; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; [l.sysml] -metadata Style about P::Tank::valve::seat { font = "Times"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Tank::valve::seat { font = "Times"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; other document; other states same; 2 usage(s)
+drawn                      [fontFamily=Times] [fontFamily=Courier]
+remove inline, one         REFUSED one Style is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Tank::valve::seat { font = "Times"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Times] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Tank::valve::seat { font = "Verdana"; } +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Tank::valve::seat { font = "Times"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Times] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fontFamily=Times] [fontFamily=Times]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; other document; other states different; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; other document; other states different; 2 usage(s)
+drawn                      [fillColor=#0000FF] [fontFamily=Courier]
+remove inline, one         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [fillColor=#0000FF] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [fillColor=#0000FF] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [fillColor=#0000FF] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [fillColor=#0000FF] [fillColor=#0000FF]; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+
+## valve::seat; other document; other states none; 1 usage(s)
+drawn                      [fontFamily=Courier]
+remove inline, one         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove inline, all         []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+change inline, one         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change inline, all         [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank1::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+change view-body, one      [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { font = "Verdana"; }
+clearStyle usage inline    []; [l.sysml] -metadata Style about P::Plant::tank1::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+
+## valve::seat; other document; other states none; 2 usage(s)
+drawn                      [] [fontFamily=Courier]
+remove inline, one         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+remove inline, all         [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+remove view-body, one      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+remove view-body, all      REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
+change inline, one         [] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change inline, all         [] [fontFamily=Verdana]; [l.sysml] +metadata Style about P::Plant::tank2::valve::seat { font = "Verdana"; } -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+change view-body, one      [] [fontFamily=Verdana]; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat { font = "Verdana"; }
+clearStyle usage inline    [] []; [l.sysml] -metadata Style about P::Plant::tank2::valve::seat { font = "Courier"; }
+clearStyle usage in view   REFUSED P::Plant::tank2::valve::seat carries no Style in P::v to clear
