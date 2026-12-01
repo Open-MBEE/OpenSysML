@@ -122,6 +122,11 @@ func auditShapes() []auditShape {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tmetadata Style about Tank::" + through + " { bold = true; }\n" +
 				auditStyle(fmt.Sprintf("Plant::tank%d::%s", usages, through)) + auditView, ""
 		}},
+		{name: "exposed by its usage path, in the view", model: func(through string, usages int) (string, string) {
+			usage := fmt.Sprintf("Plant::tank%d::%s", usages, through)
+			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
+				"\tview v : GeneralView { expose " + usage + ";\n\t" + strings.ReplaceAll(auditAbout(usage), "\n\t", "\n\t\t") + "\t}\n", ""
+		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose Plant::**;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through), "\n\t", "\n\t\t") + "\t}\n", ""

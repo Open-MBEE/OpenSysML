@@ -975,6 +975,68 @@ clearLayout usage in view          REFUSED P::Plant::tank2::valve::seat::ring ca
 setStyle usage in view             drawn 114 328#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank2::valve::seat::ring { fill = "#FFCC00"; }
 clearStyle usage in view           REFUSED P::Plant::tank2::valve::seat::ring carries no Style in P::v to clear
 
+## exposed by its usage path, in the view; 1 usage(s); drawn 300#00FF00
+drawio move inline, one            drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+drawio move inline, all            drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+drawio move view-body, one         drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+drawio move view-body, all         drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+drawio recolour inline, one        drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour view-body, all     drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour inline, one        drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour view-body, one     drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour view-body, all     drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+drawio rename, one                 drawn 300#00FF00; +part def Tank { part valve { part seat { part ring2 {}}} } +metadata Layout about Plant::tank1::valve::seat::ring2 { x = 300; y = 200; } +metadata Style about Plant::tank1::valve::seat::ring2 { fill = "#00FF00"; } -part def Tank { part valve { part seat { part ring {}}} } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+setLayout declared inline          drawn 300#00FF00; +part def Tank { part valve { part seat { part ring { +@DiagramLayout::Layout { x = 340; y = 200; } +}}} } -part def Tank { part valve { part seat { part ring {}}} }
+clearLayout declared inline        REFUSED P::Tank::valve::seat::ring carries no Layout to clear
+setStyle declared inline           drawn 300#00FF00; +part def Tank { part valve { part seat { part ring { +@DiagramLayout::Style { fill = "#FFCC00"; } +}}} } -part def Tank { part valve { part seat { part ring {}}} }
+clearStyle declared inline         REFUSED P::Tank::valve::seat::ring carries no Style to clear
+setLayout declared in view         drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+clearLayout declared in view       drawn 50#00FF00; -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+setStyle declared in view          drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+clearStyle declared in view        drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+setLayout usage inline             REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage inline            REFUSED P::Plant::tank1::valve::seat::ring is a member P::Plant::tank1 inherits, declared elsewhere; state the Style about it in the body of a view
+setLayout usage in view            drawn 340#00FF00; +metadata Layout about Plant::tank1::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+clearLayout usage in view          drawn 50#00FF00; -metadata Layout about Plant::tank1::valve::seat::ring { x = 300; y = 200; }
+setStyle usage in view             drawn 300#FFCC00; +metadata Style about Plant::tank1::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+clearStyle usage in view           drawn 300; -metadata Style about Plant::tank1::valve::seat::ring { fill = "#00FF00"; }
+
+## exposed by its usage path, in the view; 2 usage(s); drawn 300#00FF00
+drawio move inline, one            drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+drawio move inline, all            drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+drawio move view-body, one         drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+drawio move view-body, all         drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+drawio recolour inline, one        drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour inline, all        drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour view-body, one     drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio recolour view-body, all     drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour inline, one        drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour inline, all        drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour view-body, one     drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio uncolour view-body, all     drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+drawio rename, one                 drawn 300#00FF00; +part def Tank { part valve { part seat { part ring2 {}}} } +metadata Layout about Plant::tank2::valve::seat::ring2 { x = 300; y = 200; } +metadata Style about Plant::tank2::valve::seat::ring2 { fill = "#00FF00"; } -part def Tank { part valve { part seat { part ring {}}} } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+setLayout declared inline          drawn 300#00FF00; +part def Tank { part valve { part seat { part ring { +@DiagramLayout::Layout { x = 340; y = 200; } +}}} } -part def Tank { part valve { part seat { part ring {}}} }
+clearLayout declared inline        REFUSED P::Tank::valve::seat::ring carries no Layout to clear
+setStyle declared inline           drawn 300#00FF00; +part def Tank { part valve { part seat { part ring { +@DiagramLayout::Style { fill = "#FFCC00"; } +}}} } -part def Tank { part valve { part seat { part ring {}}} }
+clearStyle declared inline         REFUSED P::Tank::valve::seat::ring carries no Style to clear
+setLayout declared in view         drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+clearLayout declared in view       drawn 50#00FF00; -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+setStyle declared in view          drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+clearStyle declared in view        drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+setLayout usage inline             REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+clearLayout usage inline           REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Layout about it in the body of a view
+setStyle usage inline              REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+clearStyle usage inline            REFUSED P::Plant::tank2::valve::seat::ring is a member P::Plant::tank2 inherits, declared elsewhere; state the Style about it in the body of a view
+setLayout usage in view            drawn 340#00FF00; +metadata Layout about Plant::tank2::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+clearLayout usage in view          drawn 50#00FF00; -metadata Layout about Plant::tank2::valve::seat::ring { x = 300; y = 200; }
+setStyle usage in view             drawn 300#FFCC00; +metadata Style about Plant::tank2::valve::seat::ring { fill = "#FFCC00"; } -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+clearStyle usage in view           drawn 300; -metadata Style about Plant::tank2::valve::seat::ring { fill = "#00FF00"; }
+
 ## in the view; 1 usage(s); drawn 300#00FF00
 drawio move inline, one            drawn 340#00FF00; +metadata Layout about Tank::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Tank::valve::seat::ring { x = 300; y = 200; }
 drawio move inline, all            drawn 340#00FF00; +metadata Layout about Tank::valve::seat::ring { x = 340; y = 200; } -metadata Layout about Tank::valve::seat::ring { x = 300; y = 200; }
