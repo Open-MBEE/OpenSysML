@@ -68,6 +68,30 @@ const assertedObjectModel = `package Ob {
         action poke { first start; then action x { assign t := 1; } then done; }
     }
     part broken : Broken;
+    part def Recount {
+        attribute n : Integer := 0;
+        attribute k : Integer := 0;
+        exhibit state m {
+            assert constraint small { k < 5 }
+            entry; then a;
+            state a { entry action e { assign k := k + 1; } }
+            transition t first a accept when n > 0 then a;
+        }
+        action go { first start; then action x { assign n := 1; } then done; }
+    }
+    part recount : Recount;
+    part def Overcount {
+        attribute n : Integer := 0;
+        attribute k : Integer := 0;
+        exhibit state m {
+            assert constraint small { k < 2 }
+            entry; then a;
+            state a { entry action e { assign k := k + 1; } }
+            transition t first a accept when n > 0 then a;
+        }
+        action go { first start; then action x { assign n := 1; } then done; }
+    }
+    part overcount : Overcount;
     part def Quiet {
         attribute n : Integer := 0;
         attribute t : Integer := 0;
@@ -126,6 +150,25 @@ const assertedObjectModel = `package Ob {
         }
         then done;
     }
+    action def Derived {
+        attribute n : Integer := 0;
+        attribute a : Integer = n * 2;
+        attribute b : Integer := 0;
+        bind a = b;
+        first start; then action w1 { assign n := 3; } then action w2 { assign n := 0; } then done;
+    }
+    action def Unlinked {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        binding [0] bind a = b;
+        first start; then action w { assign b := 9; } then done;
+    }
+    action def Qualified {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = Qualified::b;
+        first start; then action w { assign b := 9; } then done;
+    }
 }
 `
 
@@ -152,6 +195,8 @@ func TestSolverProvesNothingTheSearchRefutesOfAnObject(t *testing.T) {
 		{"narrow", "Base::fix", 1, 2, []string{refused, "the run refuses the write"}},
 		{"kept", "Kept::poke", 0, 2, []string{refused, "the encoding does not carry the machine's transitions"}},
 		{"broken", "Broken::poke", 1, 2, []string{refused, "the encoding does not carry the machine's transitions"}},
+		{"recount", "Recount::go", 0, 2, []string{refused}},
+		{"overcount", "Overcount::go", 1, 2, []string{refused}},
 		{"quiet", "Quiet::low", 0, 0, []string{proved}},
 		{"quiet", "Quiet::high", 1, 1, []string{refuted}},
 		{"raced", "Raced::race", 1, 2, []string{refused}},
@@ -181,6 +226,12 @@ func TestBindingBetweenAnActionsOwnFeaturesIsHeld(t *testing.T) {
 		{"Parted", 2, 1, "binding conflict: a = 0, b = 9", 2, []string{"standing: not covered", refused}},
 		{"Unasserted", 2, 1, "binding conflict: a = 0, b = 2", 2, []string{"standing: not covered", refused}},
 		{"Inner", 2, 1, "binding conflict: a = 4, b = 0", 2, []string{"standing: not covered", refused}},
+		// A derived end is read afresh after each move, so a later move restoring it hides nothing.
+		{"Derived", 2, 1, "binding conflict: a = 6, b = 0", 2, []string{"standing: not covered", refused}},
+		// A binding of multiplicity [0] links no value and constrains neither end.
+		{"Unlinked", 0, 0, "", 0, []string{"no deadlock or failure"}},
+		// An end qualified by the action names its feature as the plain name does.
+		{"Qualified", 2, 1, "binding conflict: a = 0, b = 9", 2, []string{"standing: not covered", refused}},
 	}
 	for _, row := range rows {
 		start := []string{"-action", "Ob::" + row.action}

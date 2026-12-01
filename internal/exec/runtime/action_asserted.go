@@ -124,15 +124,19 @@ func (e *performances) nodeViolation(perf *actionFrame) error {
 }
 
 // ownBindingConflict reports a binding between two features of the performance's own
-// action whose ends both hold values and hold unequal ones.
+// action whose ends both hold values, a derived end read afresh, and hold unequal ones.
 func (perf *actionFrame) ownBindingConflict(ctx *Context) error {
 	if perf.graph == nil {
 		return nil
 	}
+	own := performanceFrame(perf)
 	for _, binding := range perf.graph.OwnBindings {
-		left, heldLeft := perf.data[perf.key(binding.Ends[0])]
-		right, heldRight := perf.data[perf.key(binding.Ends[1])]
-		if heldLeft && heldRight && !ctx.equalValues(left, right) {
+		if ctx.bindingLinksNothing(binding.Binding) {
+			continue
+		}
+		left, heldLeft, errLeft := own.read(ctx, binding.Ends[0])
+		right, heldRight, errRight := own.read(ctx, binding.Ends[1])
+		if errLeft == nil && errRight == nil && heldLeft && heldRight && !ctx.equalValues(left, right) {
 			return &bindingConflictError{Left: binding.Ends[0], Right: binding.Ends[1], LeftValue: left, RightValue: right}
 		}
 	}

@@ -1850,6 +1850,7 @@ func lowerPinBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope 
 // each end the plain name of one.
 type OwnBinding struct {
 	Ends [2]string
+	Binding
 }
 
 // ownBindings lowers a binding whose ends each name one feature and no node.
@@ -1858,15 +1859,34 @@ func ownBindings(nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBind
 	if !ok {
 		return nil
 	}
-	var own OwnBinding
+	own := OwnBinding{Binding: binding}
 	for i, end := range binding.Ends {
-		segments := endSegments(end.Expr)
-		if end.Index != nil || len(segments) != 1 || nodes(segments[0]) != nil {
+		name := ownEndName(end.Expr, scope)
+		if end.Index != nil || name == "" || nodes(name) != nil {
 			return nil
 		}
-		own.Ends[i] = segments[0]
+		own.Ends[i] = name
 	}
 	return []OwnBinding{own}
+}
+
+// ownEndName is the feature of scope's action a binding end names, plainly or
+// qualified by the action (`A::b` in A); empty for any other end.
+func ownEndName(end ast.Node, scope *symbols.Scope) string {
+	if ref, ok := end.(*ast.FeatureReference); ok {
+		end = ref.Name
+	}
+	name, ok := end.(*ast.QualifiedName)
+	if !ok || len(name.Parts) == 0 {
+		return ""
+	}
+	for i := len(name.Parts) - 2; i >= 0; i-- {
+		if scope == nil || scope.Owner() == nil || scope.Owner().Name != name.Parts[i].Text {
+			return ""
+		}
+		scope = scope.Owner().OwnerScope
+	}
+	return name.Parts[len(name.Parts)-1].Text
 }
 
 // pinPath resolves a binding end to the node nodes resolves it to, the nodes it
