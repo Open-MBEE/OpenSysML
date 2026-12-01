@@ -461,6 +461,27 @@ ID is the node it draws, or nil for a table row."
 (defconst sysml-diagram--tabular-kinds '("table" "matrix")
   "The rendering kinds whose result is columns and rows rather than a diagram.")
 
+(defun sysml-diagram--highlight-tree (text tree)
+  "Return TEXT, the server's text form, with its node tree highlighted as SysML.
+TREE is the result's textTree, the lines the node tree takes; the
+header, the sections and the notices around them are prose and stay
+plain."
+  (with-temp-buffer
+    (insert text)
+    (goto-char (point-min))
+    (forward-line (plist-get tree :start))
+    (let* ((start (point))
+           (end (progn (forward-line (- (plist-get tree :end) (plist-get tree :start)))
+                       (point)))
+           (lines (buffer-substring start end)))
+      (delete-region start end)
+      (insert (with-temp-buffer
+                (insert lines)
+                (delay-mode-hooks (sysml-mode))
+                (font-lock-ensure)
+                (buffer-string))))
+    (buffer-string)))
+
 (defun sysml-diagram--draw ()
   "Redraw the current view buffer from its last rendering."
   (let ((inhibit-read-only t)
@@ -480,7 +501,10 @@ ID is the node it draws, or nil for a table row."
           (insert (propertize stated 'face 'shadow) "\n\n")))
       (cond
        ((equal sysml-diagram--form "text")
-        (insert (plist-get result :artifact)))
+        (let ((tree (plist-get result :textTree)))
+          (insert (if tree
+                      (sysml-diagram--highlight-tree (plist-get result :artifact) tree)
+                    (plist-get result :artifact)))))
        ((member (plist-get result :kind) sysml-diagram--tabular-kinds)
         (sysml-diagram--insert-table (plist-get result :columns) (plist-get result :rows)))
        (t
@@ -498,7 +522,7 @@ ID is the node it draws, or nil for a table row."
           (seq-doseq (notice notices)
             (insert "  - " notice "\n"))))))
     (when sysml-diagram--error
-      (add-face-text-property (point-min) (point-max) 'sysml-diagram-stale-face t))
+      (add-face-text-property (point-min) (point-max) 'sysml-diagram-stale-face))
     (goto-char (point-min))
     (forward-line (1- line))
     (move-to-column column)

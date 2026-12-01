@@ -393,6 +393,10 @@ func (r *Resolver) enumerateImported(scope *symbols.Scope, imp *ast.Import, incl
 	if !ok || target == nil {
 		return nil
 	}
+	// What an alias whose target is not yet known brings answers this read only.
+	if r.aliasPending(target) {
+		r.enumCut++
+	}
 	admit := admission()
 	out := newElementList()
 	if imp.Kind == ast.ImportMembership {

@@ -59,8 +59,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 71,
-        "digest": "sha256:4535da58a1b35a17976ca532854241bf5df34ffd6aa7bbd5f39ee5c7f5a9586e"
+        "files": 72,
+        "digest": "sha256:768fb8a4d9dbb84ac514e8d88f457e47446acf7779e4f0c4925ba6a5dac7eb7a"
       },
       {
         "name": "probes",
@@ -90,6 +90,7 @@
       "action-executor-demo.sysml",
       "analysis-demo/lander.sysml",
       "analysis-results-demo/lander-results.sysml",
+      "charging-interlock-design/station.sysml",
       "combined-behavioral-demo.sysml",
       "data-import-demo/rover.sysml",
       "disposal-robot-demo/robot.sysml",
@@ -1081,31 +1082,31 @@
       }
     ],
     "totals": {
-      "files": 953,
+      "files": 954,
       "oursRefused": 38,
       "oursUnconvertible": 0,
       "oursColliding": 55,
       "pilotFailed": 0,
-      "pilotLibraryElements": 74624,
+      "pilotLibraryElements": 74632,
       "elements": {
-        "matched": 120203,
-        "oursOnly": 15826,
-        "pilotOnly": 24101,
+        "matched": 120631,
+        "oursOnly": 16428,
+        "pilotOnly": 24789,
         "pilotOnlyImplied": 0,
         "typeMismatch": 1317
       },
       "properties": {
-        "presentEqual": 2449504,
-        "presentDifferent": 175578,
-        "oursMissing": 196207,
-        "pilotMissing": 92414,
-        "absentBoth": 2644229,
-        "indeterminate": 76675,
-        "pilotNondeterministic": 588
+        "presentEqual": 2457405,
+        "presentDifferent": 177317,
+        "oursMissing": 197032,
+        "pilotMissing": 92759,
+        "absentBoth": 2654273,
+        "indeterminate": 77085,
+        "pilotNondeterministic": 590
       },
       "rows": 11892,
-      "unkeyedReferences": 204106,
-      "extensionProperties": 310543,
+      "unkeyedReferences": 205048,
+      "extensionProperties": 311672,
       "duplicateElements": {
         "ours": 613,
         "pilot": 108267
@@ -1115,8 +1116,8 @@
         "pilot": 410
       },
       "unkeyableElements": {
-        "ours": 21789,
-        "pilot": 35109
+        "ours": 22221,
+        "pilot": 35535
       }
     },
     "roots": [
@@ -1342,26 +1343,26 @@
       {
         "name": "examples",
         "dir": "examples",
-        "files": 71,
+        "files": 72,
         "oursRefused": 0,
         "pilotFailed": 0,
         "oursColliding": 25,
-        "pilotLibraryElements": 51910,
+        "pilotLibraryElements": 51918,
         "elements": {
-          "matched": 42607,
-          "oursOnly": 4985,
-          "pilotOnly": 9503,
+          "matched": 43035,
+          "oursOnly": 5587,
+          "pilotOnly": 10191,
           "pilotOnlyImplied": 0,
           "typeMismatch": 171
         },
         "properties": {
-          "presentEqual": 885282,
-          "presentDifferent": 62990,
-          "oursMissing": 63678,
-          "pilotMissing": 31579,
-          "absentBoth": 980422,
-          "indeterminate": 36908,
-          "pilotNondeterministic": 185
+          "presentEqual": 893183,
+          "presentDifferent": 64729,
+          "oursMissing": 64503,
+          "pilotMissing": 31924,
+          "absentBoth": 990466,
+          "indeterminate": 37318,
+          "pilotNondeterministic": 187
         },
         "duplicateElements": {
           "ours": 496,
@@ -1372,8 +1373,8 @@
           "pilot": 128
         },
         "unkeyableElements": {
-          "ours": 10583,
-          "pilot": 20984
+          "ours": 11015,
+          "pilot": 21410
         }
       },
       {
