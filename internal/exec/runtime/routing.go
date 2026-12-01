@@ -475,9 +475,8 @@ func (ctx *Context) objectConnections(typeSym *symbols.Symbol) []lower.Connectio
 	return conns
 }
 
-// realizedConnections drops a variant's connection its owner did not select (SysML v2 §7.20) and, of
-// those joining the send, a connection that holds no connector where it is declared, read through ec in a
-// behavior (KerML §7.4.12).
+// realizedConnections drops a variant's connection its owner did not select (SysML v2 §7.20) and, of those
+// joining the send, one holding no connector where it is declared, read through ec in a behavior (KerML §7.4.12).
 func (ctx *Context) realizedConnections(
 	ec *EvalContext, conns []lower.Connection, self *Instance, joins func(lower.Connection) bool,
 ) []lower.Connection {
@@ -501,9 +500,8 @@ func (ctx *Context) joiningSend(send lower.Send) func(lower.Connection) bool {
 	}
 }
 
-// holdsNoConnector reports whether the connection usage conn was lowered from holds
-// no connector where it is declared. Only one whose multiplicity admits none is read, so
-// routing materializes no connector a required usage would not be asked for.
+// holdsNoConnector reports whether the connection usage conn was lowered from holds no connector where
+// it is declared. Only one whose multiplicity admits none is read, so routing materializes none for a required one.
 func (ctx *Context) holdsNoConnector(ec *EvalContext, conn lower.Connection, self *Instance) bool {
 	switch {
 	case conn.Name == "":

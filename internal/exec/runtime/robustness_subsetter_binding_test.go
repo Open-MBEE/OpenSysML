@@ -13,9 +13,8 @@ import (
 // TestRuntimeRobustnessSubsetterBinding reads features stating values under a feature they subset, in every
 // read order, twice: no stated value lies outside the subsetted feature, and one that would is reported on each read.
 func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
-	// Rule: a feature stating a value (bound, default or initial) other than the one a feature it subsets holds is refused, on its reads and
-	// those of the features above and below it, as a multiplicity violation, where the values must differ. Separately declared parts that may be
-	// one object are one, and only objects already made apart (a write) are not supported.
+	// Rule: a feature stating a value that must differ from the one a feature it subsets holds is a multiplicity violation on its reads and
+	// those of the features above and below it. Separately declared parts that may be one object are one, unless a write made them apart.
 	const (
 		ints   = "attribute w : ScalarValues::Integer; attribute v : ScalarValues::Integer :> w = 3; attribute u : ScalarValues::Integer :> w = "
 		parts  = "part y : Node; part z : Node; part w : Node; part v : Node :> w = y; "

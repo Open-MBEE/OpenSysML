@@ -31,9 +31,8 @@ func (ctx *Context) makesAlone(inst *Instance, feat *EffectiveFeature) bool {
 		len(ctx.declaredSubsettedNamesOf(inst, feat.Symbol)) == 0 && len(ctx.holdingSubsetters(inst, feat.Name, map[string]bool{})) == 0
 }
 
-// madeAs names the feature of inst whose object the named one is, where the model leaves the two no way to
-// differ: features naming them as their values, or bound to them, hold one value under a feature held to one
-// (KerML 1.0 §7.3.2.5: only disjoint types share no instance). The first declared makes the object; "" for it.
+// madeAs names the first declared feature of inst whose object the named one is, "" for none: features stating
+// or bound to both hold one value, and only disjoint types share no instance (KerML 1.0 §7.3.2.5).
 func (ctx *Context) madeAs(inst *Instance, name string) string {
 	fv := inst.FeatureValues[name]
 	if fv == nil || fv.Feature == nil || !ctx.makesAlone(inst, fv.Feature) {

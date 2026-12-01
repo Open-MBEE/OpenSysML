@@ -468,8 +468,7 @@ const subsettedValueNamesSubsetterMakingNoObject = `package P {
 }`
 
 // testSubsettedValueNamesSubsetterMakingNoObject reads a feature valued by an optional, abstract or referential
-// subsetter, which makes no object: the feature holds what its value states without it, in either order, each time.
-// A required reference, which the value leaves no object to refer to, is uninitialized rather than a cycle.
+// subsetter, which makes no object: it holds what its value states without it; a required reference is uninitialized.
 func testSubsettedValueNamesSubsetterMakingNoObject(t *testing.T) {
 	for _, tc := range []struct {
 		subsetted, subsetter string
