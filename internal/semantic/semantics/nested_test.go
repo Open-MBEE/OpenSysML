@@ -349,6 +349,33 @@ func TestImplicitSubsettingsStateActions(t *testing.T) {
 	}
 }
 
+// An accept in a state's `entry`, `do` or `exit` role is an accept action usage the state owns, not
+// a perform action usage: it keeps the collection its role names.
+func TestImplicitSubsettingsStateAccepts(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		attribute def Sig;
+		state def S {
+			entry accept Sig;
+			do accept Sig;
+			exit accept Sig;
+		}
+	}`)
+	want := []string{
+		"Performances::Performance::subperformances",
+		"Actions::Action::acceptSubactions",
+		"Performances::Performance::subperformances",
+	}
+	var got []string
+	for _, member := range nestedSym(t, root, "P::S").Scope.Declarations() {
+		if member.Kind == symbols.SymbolAcceptActionUsage {
+			got = append(got, strings.Join(fqns(m.ImplicitSubsettings(member)), ","))
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("implicit subsettings of the entry, do and exit accepts = %v, want %v", got, want)
+	}
+}
+
 // A requirement's composite `assume`/`require` constraint — braced, typed, in the reference form,
 // of a definition or a usage — subsets the collection its kind names; a `ref` or plain one does not.
 func TestImplicitSubsettingsRequirementConstraints(t *testing.T) {

@@ -495,8 +495,9 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.Kind.ReferenceSubsettingSpecializes() {
 		return true
 	}
-	// A state's `entry`, `do` or `exit` action is a perform action usage, referential (SysML 8.3.17.14).
-	if usage.IsStateAction() {
+	// A state's `entry`, `do` or `exit` action is a perform action usage, referential (SysML 8.3.17.14);
+	// an accept in that role (`entry accept S;`) is an accept action usage the state owns.
+	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
 		return false
 	}
 	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`, `render r`) is a
