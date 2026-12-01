@@ -418,9 +418,8 @@ func (m *Model) memberSitesThrough(owners []*symbols.Symbol, name, typeFQN strin
 	return out
 }
 
-// NamedThrough reports whether site, about a member of the last of owners, names it through
-// that chain of owners or through the declaring owner one of them inherits from, and how many
-// of the chain it names above the last.
+// NamedThrough reports whether site, about a member of the last of owners, names it through that
+// chain or through the declaring owner one of them inherits from, and how many it names above the last.
 func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, bool) {
 	path := site.Through
 	if len(path) == 0 || len(owners) == 0 || !sameElement(path[len(path)-1], owners[len(owners)-1]) {

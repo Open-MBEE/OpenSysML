@@ -376,8 +376,7 @@ func TestDrawioInlineImportMovesTheNodeANestedViewPlacesApart(t *testing.T) {
 }
 
 // TestDrawioInlineImportMovesANestedMemberOfOneUsageInEachView is the per-usage Layout two levels down in the
-// views that nest a usage's members besides the tree: each usage's is drawn where its own Layout places it,
-// and a move rewrites that one.
+// other views nesting a usage's members: each usage's is drawn at its own Layout, and a move rewrites that one.
 func TestDrawioInlineImportMovesANestedMemberOfOneUsageInEachView(t *testing.T) {
 	for _, c := range []struct{ name, defs, viewDef, leaf string }{
 		{"state", "\tstate def Inner { state y; }\n\tstate def S { state x : Inner; }\n\tstate def M { state a : S; state b : S; }\n", "StateTransitionView", "P::Inner::y"},

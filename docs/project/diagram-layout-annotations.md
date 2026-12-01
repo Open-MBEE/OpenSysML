@@ -344,6 +344,17 @@ body's never positions this one. The validation pass judges each site by the bod
 placed when the rendering draws the node as that body's — as any body's, for the declaring
 body's sites.
 
+A member inherited through several usages is drawn once per chain of usages, and a site names
+the chain it is about: `about Plant::tank2::valve::seat` positions the seat of `tank2`'s
+valve and no other, at any depth, while `about Tank::valve::seat` and the `Layout` in the
+seat's own body are about the seat of every tank. An `about` records each namespace it names
+the member through once (`LayoutSite.Through`), and the renderer, the draw.io import and the
+layout edit match that against the nodes the walk draws the member in
+(`semantics.MemberLayoutThrough`). A site naming more of the chain applies before one naming
+less. Dragging one such node in draw.io writes, for a view-body import, a `Layout` about that
+node's whole chain in the view; an inline import, which may only rewrite the site already
+there, refuses the drag where that one site is about the other usages' nodes as well.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:
