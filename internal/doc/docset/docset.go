@@ -54,20 +54,29 @@ func Names(index *symbols.Index, sem *semantics.Model) []string {
 // SiblingPlans compiles every other document definition the workspace documents declare,
 // skipping any that does not compile, so a single render emits the anchors siblings link to.
 func SiblingPlans(index *symbols.Index, sem *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) []*docplan.Plan {
+	plans, _ := siblingPlans(context.Background(), index, sem, resolver, entry)
+	return plans
+}
+
+// siblingPlans is SiblingPlans stopped by ctx, whose error it then answers.
+func siblingPlans(ctx context.Context, index *symbols.Index, sem *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) ([]*docplan.Plan, error) {
 	var plans []*docplan.Plan
 	for _, doc := range index.WorkspaceDocuments() {
 		for _, sym := range Definitions(index, sem, index.DocumentRoot(doc)) {
 			if sym == entry {
 				continue
 			}
-			plan, err := docplan.Compile(index, sem, resolver, sym)
+			plan, err := docplan.CompileContext(ctx, index, sem, resolver, sym)
+			if stopped := ctx.Err(); stopped != nil {
+				return nil, fmt.Errorf("document planning stopped: %w", stopped)
+			}
 			if err != nil {
 				continue
 			}
 			plans = append(plans, plan)
 		}
 	}
-	return plans
+	return plans, nil
 }
 
 // Files plans the file a set rendered in the form of extension writes each named document to:
@@ -139,7 +148,7 @@ type Options struct {
 	// WithoutGraphviz records that no Graphviz draws DOT for this render, so a
 	// positioned diagram is written as Mermaid, the output stating so.
 	WithoutGraphviz bool
-	// Context stops the document's queries once it is done, and Render then
+	// Context stops the document's planning and queries once it is done, and Render then
 	// fails wrapping the context's error. Nil never stops them.
 	Context context.Context
 }
@@ -161,13 +170,19 @@ func evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText,
 	if !docplan.IsDocumentDefinition(qctx.Index, qctx.Model, sym) {
 		return nil, &NotDocumentError{Name: symbols.FQNOf(sym)}
 	}
-	plan, err := docplan.Compile(qctx.Index, qctx.Model, qctx.Resolver, sym)
+	ctx := options.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	plan, err := docplan.CompileContext(ctx, qctx.Index, qctx.Model, qctx.Resolver, sym)
 	if err != nil {
 		return nil, err
 	}
-	return docir.EvaluateLinked(plan,
-		SiblingPlans(qctx.Index, qctx.Model, qctx.Resolver, sym),
-		qctx, options, text)
+	siblings, err := siblingPlans(ctx, qctx.Index, qctx.Model, qctx.Resolver, sym)
+	if err != nil {
+		return nil, err
+	}
+	return docir.EvaluateLinked(plan, siblings, qctx, options, text)
 }
 
 // Render evaluates sym's document and writes it in opts.Form, linking the

@@ -2,6 +2,7 @@ package markup
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -296,7 +297,7 @@ func TestAsciiDocUnreadableAnswer(t *testing.T) {
 // an unsupported language.
 func TestAsciiDocMissingConverter(t *testing.T) {
 	t.Setenv(AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing {
 		t.Fatalf("error = %v, want the converter missing", err)
@@ -315,7 +316,7 @@ func TestAsciiDocMissingConverter(t *testing.T) {
 func TestAsciiDocMissingDefaultConverterNamesPath(t *testing.T) {
 	t.Setenv(AsciiDocEnv, "")
 	t.Setenv("PATH", t.TempDir())
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing || tool.Named || tool.Tool != asciiDocTool {
 		t.Fatalf("error = %v, want the default converter %s missing", err, asciiDocTool)
@@ -359,8 +360,7 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh to run the fake converter")
 	}
-	path := filepath.Join(t.TempDir(), "asciidoctor-json")
-	script := "#!/bin/sh\ncat >/dev/null\n"
+	script := "cat >/dev/null\n"
 	if stderr != "" {
 		script += "printf '%s\\n' " + shellQuote(stderr) + " >&2\n"
 	}
@@ -368,7 +368,14 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 		script += "printf '%s' " + shellQuote(stdout) + "\n"
 	}
 	script += "exit " + string(rune('0'+code)) + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+	return scriptConverter(t, script)
+}
+
+// scriptConverter is a converter that runs the shell script given.
+func scriptConverter(t *testing.T, script string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "asciidoctor-json")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil { // #nosec G306 -- an executable test double
 		t.Fatal(err)
 	}
 	return path
@@ -381,7 +388,7 @@ func shellQuote(s string) string {
 // A converter that exits non-zero fails the parse with its message.
 func TestAsciiDocConverterFailure(t *testing.T) {
 	t.Setenv(AsciiDocEnv, fakeConverter(t, "", "asciidoctor: FAILED: unterminated block", 1))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || tool.Missing || !strings.Contains(tool.Error(), "unterminated block") {
 		t.Fatalf("error = %v, want the converter failing with its message", err)
@@ -400,7 +407,7 @@ func TestAsciiDocParsesThroughTheConverter(t *testing.T) {
 	if !ok {
 		t.Fatal("no AsciiDoc parser")
 	}
-	got, err := p.Parse(body)
+	got, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +425,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		t.Fatalf("no recorded bodies: %v", err)
 	}
 	for _, name := range bodies {
-		output, err := runAsciiDoc(readFixture(t, name))
+		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
 			if required := os.Getenv(toolchainRequiredEnv); required != "" {
@@ -434,7 +441,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 			t.Errorf("the installed converter answers\n%s\nwhere %s records\n%s", output, recorded, want)
 		}
 	}
-	if _, err := (AsciiDoc{}).Parse("= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
+	if _, err := (AsciiDoc{}).Parse(context.Background(), "= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
 		t.Errorf("a document header parsed: %v", err)
 	}
 }
