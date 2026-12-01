@@ -507,9 +507,8 @@ func testSubsettedValueCycleMakesNoObject(t *testing.T) {
 	}
 }
 
-// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that holds an
-// object all the same, made for a body binding a feature or by a required feature below it: one object where the
-// feature holds one value, and the cycle on the feature where it holds many, in every order.
+// testSubsettedValuedByOptionalHoldingAnObject reads a feature valued by an optional subsetter that makes an
+// object: one object where the feature holds one value, the cycle where it holds many, in every order.
 func testSubsettedValuedByOptionalHoldingAnObject(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string

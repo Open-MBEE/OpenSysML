@@ -22,9 +22,8 @@ const subsettedDefaultModel = `package P {
     part h : Holder;
 }`
 
-// A `default` is the value of the feature stating it and of the data features required below it, read through a
-// usage or an object made at the prompt, in either order; it yields to a part made below it and to a subsetter
-// stating another value.
+// A `default` is the value of the feature stating it and of the data features required below it, in either
+// read order; it yields to a part made below it and to a subsetter stating another value.
 func TestEvalReadsADefaultThroughTheFeaturesSubsettingIt(t *testing.T) {
 	for _, root := range []string{"P::h.", "P::Holder::"} {
 		for _, order := range [][]string{{"w", "v", "u"}, {"u", "v", "w"}} {
