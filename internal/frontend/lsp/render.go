@@ -249,9 +249,8 @@ type RenderNode struct {
 	Included bool `json:"included,omitzero"`
 }
 
-// RenderMember names an inherited node as a member of the owner it is drawn for, which
-// declares it nowhere: Target is what a layout operation targets to place that owner's node
-// alone, in place of FQN, and Origin where the owner is declared, which the operation pins.
+// RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
+// is what an operation targets in place of FQN, Origin where that owner is declared, to pin.
 type RenderMember struct {
 	Target string        `json:"target"`
 	Origin *RenderOrigin `json:"origin,omitzero"`
@@ -287,6 +286,7 @@ type RenderEdge struct {
 	FQN         string          `json:"fqn,omitempty"`
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs    *RenderMember   `json:"placedAs,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
 }
 
@@ -636,7 +636,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Notation = sym.Notation()
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
-				n.PlacedAs = s.placedAs(snapshot, node, sym)
+				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
 					declared = append(declared, declaredNode{node.ID, sym.Decl})
@@ -677,6 +677,7 @@ func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges 
 		if sym := nodeSymbol(s.targetable(snapshot, declaring), edge.Origin); sym != nil {
 			if _, ok := nodeOwners(sym); ok {
 				e.FQN = notationName(sym)
+				e.PlacedAs = s.placedAs(snapshot, edge.InheritedBy, sym)
 			} else {
 				decl := positionsOf(declaring).rangeOf(sym.DeclSpan)
 				e.Declaration = &decl
@@ -774,11 +775,11 @@ func wireStyle(style *view.Style) *RenderStyle {
 	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
 }
 
-// placedAs names a node drawn for an owner inheriting sym as that owner's member, nil
-// for a node of its declaring owner's or an owner no operation may target by name.
-func (s *Server) placedAs(snapshot *model.Snapshot, node view.NodeData, sym *symbols.Symbol) *RenderMember {
-	declaring := s.targetable(snapshot, s.declaring(snapshot, node.InheritedBy))
-	owner := nodeSymbol(declaring, node.InheritedBy)
+// placedAs names a node or edge drawn for the owner at inheritedBy as that owner's member
+// sym, nil for one of its declaring owner's or an owner no operation may target by name.
+func (s *Server) placedAs(snapshot *model.Snapshot, inheritedBy view.Origin, sym *symbols.Symbol) *RenderMember {
+	declaring := s.targetable(snapshot, s.declaring(snapshot, inheritedBy))
+	owner := nodeSymbol(declaring, inheritedBy)
 	if owner == nil {
 		return nil
 	}
@@ -786,7 +787,7 @@ func (s *Server) placedAs(snapshot *model.Snapshot, node view.NodeData, sym *sym
 		return nil
 	}
 	return &RenderMember{Target: notationName(owner) + "::" + source.QualifiedNameOf([]string{sym.Name}),
-		Origin: s.originOf(declaring, node.InheritedBy)}
+		Origin: s.originOf(declaring, inheritedBy)}
 }
 
 // declaring is the document an origin is located in, as the rendering read it:

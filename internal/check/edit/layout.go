@@ -58,7 +58,13 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		if err := m.checkPlaceable(i, op, renderer, sem, target); err != nil {
 			return nil, err
 		}
-		site = in.layoutSite(sem, target, op.Annotation)
+		site = in.layoutSite(sem, target, op.Annotation, func() bool {
+			if target.view == nil {
+				return false
+			}
+			drawn, err := renderer.DrawnIn(target.view)
+			return err == nil && drawn.EdgePerOwner(target.sym)
+		})
 	}
 	var splices []splice
 	switch {
@@ -84,6 +90,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 type layoutTarget struct {
 	sym, view, owner *symbols.Symbol
 	about            string
+	// unknown is the refusal of about as naming no declaration, which stands for a Route
+	// where the view draws no edge for owner's member.
+	unknown error
 	// site is the annotation itself when the operation declares it, as a
 	// setNote or setPicture may: it is rewritten whatever else the element carries.
 	site *semantics.LayoutSite
@@ -348,6 +357,9 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 		return target, nil
 	}
 	if op.View == "" {
+		if target.owner != nil && op.Annotation == semantics.RouteFQN {
+			return layoutTarget{}, target.unknown // no view draws that owner an edge of its own
+		}
 		if target.owner != nil {
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
@@ -438,13 +450,13 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 	if !ok {
 		return layoutTarget{}, err
 	}
-	return layoutTarget{sym: member, owner: owner, about: op.Target}, nil
+	return layoutTarget{sym: member, owner: owner, about: op.Target, unknown: err}, nil
 }
 
-// memberAnnotation reports whether an annotation of type fqn may be stated about
-// a member through an owner inheriting it: those a node carries, not a Route.
+// memberAnnotation reports whether an annotation of type fqn may be stated about a member
+// through an owner inheriting it: those a node carries, and the Route of that owner's edge.
 func memberAnnotation(fqn string) bool {
-	return fqn == semantics.LayoutFQN || fqn == semantics.StyleFQN || fqn == semantics.NoteFQN
+	return fqn == semantics.LayoutFQN || fqn == semantics.StyleFQN || fqn == semantics.NoteFQN || fqn == semantics.RouteFQN
 }
 
 // viewNamed is the view name names, among the views so named: the one of doc
@@ -481,6 +493,9 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 		op.Annotation == semantics.NoteFQN && viewSym == nil && semantics.IsView(sym) {
 		return nil
 	}
+	if op.Annotation == semantics.RouteFQN && target.owner != nil && !m.steeredPerOwner(renderer, target) {
+		return target.unknown
+	}
 	wantNode := op.Annotation != semantics.RouteFQN
 	wantEdge := op.Annotation != semantics.LayoutFQN
 	role := "an edge a Route steers"
@@ -509,7 +524,7 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	exposed := sym
 	if target.owner != nil {
 		exposed = target.owner
-		placed = drawn.MemberNode(target.owner, sym)
+		placed = wantNode && drawn.MemberNode(target.owner, sym) || wantEdge && drawn.MemberEdge(target.owner, sym)
 	} else {
 		placed = wantNode && drawn.Node(sym) || wantEdge && drawn.Edge(sym)
 	}
@@ -525,6 +540,16 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	}
 	return &Error{Failure: FailureNotDrawn, OperationIndex: i,
 		Message: fmt.Sprintf("the rendering of %s does not draw %s as %s", op.View, m.label(op), role)}
+}
+
+// steeredPerOwner reports whether target's view draws an edge for its member as its owner's,
+// which alone a Route may name through an owner inheriting the member.
+func (m Model) steeredPerOwner(renderer *view.Renderer, target layoutTarget) bool {
+	if target.view == nil {
+		return false
+	}
+	drawn, err := renderer.DrawnIn(target.view)
+	return err == nil && drawn.EdgePerOwner(target.sym) && drawn.MemberEdge(target.owner, target.sym)
 }
 
 // checkLane refuses a Layout about a performer with several swimlanes in the rendering it
@@ -656,9 +681,8 @@ func (m Model) exposes(sem *semantics.Model, viewSym, sym *symbols.Symbol) bool 
 // layoutSite is the annotation of type typeFQN the operation rewrites: the one
 // stated in viewSym's body about sym, or, for an inline operation, the one
 // applying in every view; nil when none is stated in m's document. A Route
-// naming a general steers a specialization edge, which no operation edits, and an
-// annotation naming sym as a member of an owner inheriting it is that owner's alone.
-func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN string) *semantics.LayoutSite {
+// naming a general steers a specialization edge, which no operation edits.
+func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN string, edgePerOwner func() bool) *semantics.LayoutSite {
 	sym, viewSym := target.sym, target.view
 	for _, site := range sem.LayoutSitesOf(sym) {
 		if site.TypeFQN != typeFQN || site.General != nil || symbols.DocNameOf(site.Scope) != m.Source.Name() {
@@ -668,8 +692,10 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			if via == nil || via.Decl != target.owner.Decl {
 				continue
 			}
-		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl {
-			// One naming sym as an inheriting owner's is that owner's node's, not this one's.
+		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl &&
+			(typeFQN != semantics.RouteFQN || edgePerOwner()) {
+			// One naming sym as an inheriting owner's is that owner's node's, not this one's:
+			// a Route only where the view draws sym's edge once per owner.
 			continue
 		}
 		if viewSym == nil && (site.View == nil || typeFQN == semantics.NoteFQN && site.View.Decl == sym.Decl) {

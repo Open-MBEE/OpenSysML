@@ -59,8 +59,8 @@ type NodeData struct {
 	// typing, subclassification or subsetting rather than declares; the notation
 	// prefixes its name with `^`. Name stays the bare name.
 	Inherited bool `json:",omitempty"`
-	// InheritedBy is the owner an inherited node drawn outside its owner's node is a member
-	// of, as a case's role is: a Layout naming the node as that owner's places it alone.
+	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
+	// a state or step of a general's body: a Layout naming it as that owner's places it alone.
 	InheritedBy Origin `json:",omitzero"`
 	// Arrow is "right" or "left" on an item box drawn on a connection line.
 	Arrow string `json:",omitempty"`
@@ -101,6 +101,9 @@ type EdgeData struct {
 	Name   string
 	Kind   EdgeKind
 	Origin Origin
+	// InheritedBy is the owner the edge of an inherited member is drawn for — a case's
+	// role: a Route naming the member as that owner's steers it alone.
+	InheritedBy Origin `json:",omitzero"`
 	// Route is the waypoints the edge follows, empty when no Route gives any.
 	Route []Point
 	// Style is how the edge is drawn, nil when no Style colours it.
@@ -157,7 +160,7 @@ func (r *Rendering) data(ports *portView) Data {
 	}
 	for _, edge := range r.Edges {
 		out.Edges = append(out.Edges, EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
-			Label: edge.Label, FromLabel: edge.FromLabel, ToLabel: edge.ToLabel, Name: edge.Name, Kind: edge.Kind, Origin: edge.Origin,
+			Label: edge.Label, FromLabel: edge.FromLabel, ToLabel: edge.ToLabel, Name: edge.Name, Kind: edge.Kind, Origin: edge.Origin, InheritedBy: edge.InheritedBy,
 			Route: edge.Route, Style: edge.Style})
 	}
 	for i, cells := range r.Rows {

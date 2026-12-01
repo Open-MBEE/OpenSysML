@@ -18,7 +18,7 @@ import {
   placementOperations,
   validName,
 } from "./edits";
-import { declaredHere, ownDeclarations, type ModelEditOperation, type RenderNode, type RenderOwner } from "./protocol";
+import { declaredHere, ownDeclarations, type ModelEditOperation, type RenderEdge, type RenderNode, type RenderOwner } from "./protocol";
 
 // The interconnection rendering of
 //   package Vehicle { part def Car { part tank { port fuelOut; } part engine { port fuelIn; } } }
@@ -561,4 +561,21 @@ test("validName reads escapes in quoted names as the lexer does", () => {
   assert.match(validName("'trailing\\") ?? "", /backslash/);
   assert.match(validName("''") ?? "", /between the quotes/);
   assert.match(validName("'a' b") ?? "", /closing quote/);
+});
+
+test("placementOperations names the edge of an inherited role as the member of the case it is drawn for", () => {
+  const origin = { uri: "file:///trips.sysml", range: { start: { line: 1, character: 0 }, end: { line: 1, character: 9 } }, digest: "base" };
+  const tripOrigin = { ...origin, uri: "file:///trip.sysml", digest: "trip" };
+  const own: RenderEdge = { from: "n2", to: "n0", label: "", kind: "association", fqn: "Trips::Base::driver", origin };
+  const inherited: RenderEdge = { ...own, from: "n4", to: "n3", placedAs: { target: "Trips::Trip::driver", origin: tripOrigin } };
+  const route = [{ x: 1, y: 2 }];
+  const steers = [{ index: 0, route }, { index: 1, route }];
+  assert.deepEqual(placementOperations({ nodes: [], edges: [own, inherited], view: "Trips::trips", version: 1 }, [], steers), [
+    { kind: "setRoute", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: "Trips::trips", route },
+    { kind: "setRoute", target: "Trips::Trip::driver", declaredIn: tripOrigin.uri, digest: "trip", view: "Trips::trips", route },
+  ]);
+  // No view body can name it as the case's: the pseudo-view's steer routes the declaration inline.
+  assert.deepEqual(placementOperations({ nodes: [], edges: [inherited], pseudoView: "#case", version: 1 }, [], [steers[0]]), [
+    { kind: "setRoute", target: "Trips::Base::driver", declaredIn: origin.uri, digest: "base", view: undefined, route },
+  ]);
 });

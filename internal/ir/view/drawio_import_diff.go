@@ -503,7 +503,11 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 		m.out.Edits = append(m.out.Edits, edit)
 	}
 	if cell.Label != base.Label {
-		m.diffLabel(cell, base, edit)
+		renamed := edit
+		if node := m.nodes[base.ID]; node != nil && node.InheritedBy.Located() {
+			renamed.FQN = cell.FQN // the declaration is renamed, whichever owner's node shows it
+		}
+		m.diffLabel(cell, base, renamed)
 	}
 	var current *Style
 	if node := m.nodes[base.ID]; node != nil {
@@ -966,6 +970,12 @@ func (m *drawioMatcher) leftAlone(cell, base *DrawioCell) bool {
 // element a nested view exposes keeps its own name: the view is no owner.
 func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 	parent, name := m.base.Cell(m.frameOf(base)), symbols.LastSegment(cell.FQN)
+	if node := m.nodes[base.ID]; node != nil && cell.FQN != "" {
+		// A member drawn outside the owner inheriting it, a case's role, is named as that owner's.
+		if owner := m.w.siteName(node.InheritedBy); owner != "" {
+			return owner + "::" + name
+		}
+	}
 	if parent == nil || parent.FQN == "" || !parent.Vertex || cell.FQN == "" {
 		return cell.FQN
 	}
@@ -994,6 +1004,10 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		}
 	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
+		if owner := m.w.siteName(edge.InheritedBy); owner != "" && out.FQN != "" {
+			// The edge of a member drawn for an owner inheriting it is steered as that owner's.
+			out.FQN = owner + "::" + symbols.LastSegment(out.FQN)
+		}
 		if len(points) > 0 {
 			out.Route = &semantics.Route{}
 			for _, p := range points {
@@ -1003,7 +1017,7 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		m.out.Edits = append(m.out.Edits, out)
 	}
 	if style, changed := styleDiff(cell.Style, base.Style, edge.Style, drawioEdgeStyleKeys); changed {
-		out.Kind, out.Route, out.Style = DrawioEditStyle, nil, style
+		out.Kind, out.Route, out.Style, out.FQN = DrawioEditStyle, nil, style, m.w.siteName(edge.Origin)
 		m.out.Edits = append(m.out.Edits, out)
 	}
 	if cell.Label != base.Label {

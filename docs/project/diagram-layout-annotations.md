@@ -339,6 +339,16 @@ body's never positions this one. The validation pass judges each site by the bod
 placed when the rendering draws the node as that body's — as any body's, for the declaring
 body's sites.
 
+A case diagram draws a role — the subject, an actor, a stakeholder — once per case that has
+it, so a role resolves the same way, down the specialization chain: with `Trip :> Base` and
+`Leaf :> Trip`, `about Trip::driver` places the actor of `Trip` and of `Leaf`, the nearest
+general's site first, and never that of `Base` or of a sibling of `Trip`, whichever site is
+stated first. The edge joining the role to its case is drawn per case too, so its `Route`
+resolves by the same rule (`semantics.MemberRouteOf`), and the pass judges it per case. A
+state or an action diagram draws an inherited transition or succession once, so a `Route`
+names those by their declaration only. A drag, a steered edge and a draw.io import each
+write the site naming the member as the owner whose node or edge was moved.
+
 ### Validation (a constraint-tier pass)
 
 `internal/check/passes/diagram/layout.go`, `DiagramLayoutPass`, source `constraint`:

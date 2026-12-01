@@ -284,6 +284,23 @@ func (r *Renderer) routeOf(view, elem *symbols.Symbol, out *Rendering) []Point {
 	return r.unsteeredRoute(view, elem, out)
 }
 
+// memberRouteOf is the waypoints the edge drawn for member under owner follows in
+// view: by the Route naming member as owner's, as inheritedGeometryOf places its node.
+func (r *Renderer) memberRouteOf(view, owner, member *symbols.Symbol, out *Rendering) []Point {
+	if !r.hasMember(owner, member) {
+		return r.routeOf(view, member, out)
+	}
+	out.drawn.noteSteered(member)
+	out.drawn.note(member, true)
+	out.drawn.noteMemberEdge(owner, member)
+	site, ok := r.model.MemberRouteOf(view, owner, member.Name)
+	if !ok {
+		return nil
+	}
+	out.drawn.noteMemberEdge(r.model.MemberLayoutOwner(site, member), member)
+	return r.routePoints(site, member, out)
+}
+
 // unsteeredRoute is the waypoints a Route about elem states while the edges
 // drawn for elem cannot follow them; elem is not marked steered, so a round
 // trip refuses to reroute it instead of writing a Route nothing follows.
@@ -402,6 +419,15 @@ func (r *Renderer) declaredGeometryOf(view, elem *symbols.Symbol, decl ast.Node,
 // its type, a state of its definition — rather than one it declares.
 func (r *Renderer) inherits(owner, member *symbols.Symbol) bool {
 	return r.hasMember(owner, member) && member.Owner().Decl != owner.Decl
+}
+
+// inheritedBy is the owner a node drawn for member under owner is placed as a member
+// of, zero when owner declares member or knows it by no name.
+func (r *Renderer) inheritedBy(owner, member *symbols.Symbol) Origin {
+	if !r.inherits(owner, member) {
+		return Origin{}
+	}
+	return symbolOrigin(owner)
 }
 
 // hasMember reports whether owner knows member by its name, declared or inherited:

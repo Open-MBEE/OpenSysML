@@ -1161,3 +1161,35 @@ func TestSetInlineLayoutOfAPerformerDrawnAsANode(t *testing.T) {
 		}
 	}
 }
+
+// A Route names a member through an owner inheriting it only where the view draws that owner
+// an edge of its own: an inherited transition is drawn once, so that name stays no element's.
+func TestSetRouteThroughAnInheritingOwnerOfAnEdgeDrawnOnce(t *testing.T) {
+	const model = `package Plant {
+    state def Motor {
+        entry; then off;
+        state off;
+        state on;
+        transition t first off then on;
+    }
+    state def Drive :> Motor;
+}
+package PlantViews {
+    private import StandardViewDefinitions::*;
+    view driveView : StateTransitionView {
+        expose Plant::Drive;
+    }
+}
+`
+	route := &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}
+	for _, viewName := range []string{"PlantViews::driveView", ""} {
+		m := loadContent(t, "plant.sysml", model)
+		_, err := Apply(m, []Operation{SetRoute("Plant::Drive::t", viewName, route)})
+		if e := editError(t, err); e.Failure != FailureUnknownTarget || !strings.Contains(e.Message, "no element named") {
+			t.Errorf("in view %q: err = %v, want unknown-target", viewName, err)
+		}
+	}
+	got := applyLayout(t, model, SetRoute("Plant::Motor::t", "PlantViews::driveView", route))
+	requireReplaced(t, model, "        expose Plant::Drive;\n    }\n",
+		"        expose Plant::Drive;\n        metadata DiagramLayout::Route about Plant::Motor::t { points = (1, 2); }\n    }\n", got)
+}

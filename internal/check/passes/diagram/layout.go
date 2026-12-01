@@ -174,10 +174,16 @@ type viewKey struct {
 	general ast.Node
 }
 
-// memberOwner is the namespace a Layout positions sym as a member of, nil for
-// an annotation of another kind or one naming no owner.
+// memberOwner is the namespace a Layout positions sym as a member of, or a Route steers its
+// edge as one where the view draws that edge per owner; nil for another kind or no owner.
 func (c *layoutChecker) memberOwner(site *semantics.LayoutSite, sym *symbols.Symbol) *symbols.Symbol {
-	if site.TypeFQN != semantics.LayoutFQN {
+	switch site.TypeFQN {
+	case semantics.LayoutFQN:
+	case semantics.RouteFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.EdgePerOwner(sym) {
+			return nil
+		}
+	default:
 		return nil
 	}
 	return c.model.MemberLayoutOwner(site, sym)
@@ -222,11 +228,11 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 	if !ok {
 		return
 	}
-	node := drawn.Node(sym)
+	node, edge := drawn.Node(sym), drawn.Edge(sym)
 	if owner := c.memberOwner(site, sym); owner != nil {
-		node = drawn.MemberNode(owner, sym)
+		node, edge = drawn.MemberNode(owner, sym), drawn.MemberEdge(owner, sym)
 	}
-	if !(wantNode && node) && !(wantEdge && drawn.Edge(sym)) {
+	if !(wantNode && node) && !(wantEdge && edge) {
 		c.warnf(site.Node.Span(), layoutUnplacedCode,
 			"%s %s, which the %s rendering of %s does not draw as %s",
 			verb, c.describe(sym), kind, c.describe(site.View), role)

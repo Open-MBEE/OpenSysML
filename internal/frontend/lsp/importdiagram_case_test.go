@@ -1,0 +1,164 @@
+package lsp
+
+import (
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"go.lsp.dev/protocol"
+)
+
+// moveCell sets the x of the cell with id in a draw.io export, as a user dragging it would.
+func moveCell(t *testing.T, document, id string, x float64) string {
+	t.Helper()
+	cell := regexp.MustCompile(`(?s)(<object id="` + regexp.QuoteMeta(id) + `" [^>]*>.*?<mxGeometry x=")([^"]*)(")`)
+	if !cell.MatchString(document) {
+		t.Fatalf("no cell %s in the export:\n%s", id, document)
+	}
+	return cell.ReplaceAllString(document, "${1}"+strconv.FormatFloat(x, 'f', -1, 64)+"${3}")
+}
+
+// A moved cell of a case's role imports as the Layout a drag of that node in the panel
+// writes: one naming the role as that case's, which moves it and its specializations' alone.
+func TestImportDiagramPlacesACasesRolePerCase(t *testing.T) {
+	tests := []struct {
+		name, role string
+		layouts    []string
+		move       string
+		written    string
+		layoutsNow int
+		moved      []string
+	}{
+		{"the declaring case's", "driver", nil, "Base", "about Trips::Base::driver {", 1, []string{"Base", "Trip", "Commute", "Leaf"}},
+		{"an inheriting case's", "driver", nil, "Trip", "about Trips::Trip::driver {", 1, []string{"Trip", "Leaf"}},
+		{"an inheriting case's beside the declaring case's Layout", "driver", []string{"Base::driver 1", "Trip::driver 300"}, "Trip",
+			"about Trip::driver {", 2, []string{"Trip", "Leaf"}},
+		{"a leaf's under its general's Layout", "driver", []string{"Base::driver 1", "Trip::driver 300"}, "Leaf",
+			"about Trips::Leaf::driver {", 3, []string{"Leaf"}},
+		{"the declaring case's beside an inheriting case's Layout", "driver", []string{"Trip::driver 300", "Base::driver 1"}, "Base",
+			"about Base::driver {", 2, []string{"Base", "Commute"}},
+		{"a sibling's", "driver", []string{"Base::driver 1"}, "Commute", "about Trips::Commute::driver {", 2, []string{"Commute"}},
+		{"a quoted name", "'test driver'", []string{"Base::'test driver' 1"}, "Leaf", "about Trips::Leaf::'test driver' {", 2, []string{"Leaf"}},
+		{"a subject", "s", []string{"Base::s 1"}, "Trip", "about Trips::Trip::s {", 2, []string{"Trip", "Leaf"}},
+	}
+	xs := func(r *RenderResult, role string) map[string]float64 {
+		got := map[string]float64{}
+		for owner, n := range caseRoles(r, role) {
+			if n.X != nil {
+				got[owner] = *n.X
+			}
+		}
+		return got
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			src := caseRoleModel(tt.layouts...)
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			node, ok := caseRoles(drawn, tt.role)[tt.move]
+			if !ok {
+				t.Fatalf("no %s drawn for %s in %+v", tt.role, tt.move, drawn.Nodes)
+			}
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: moveCell(t, exported.Artifact, node.ID, 777)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || out.Refused != nil || len(out.Edits) != 1 {
+				t.Fatalf("result = %+v, want one edit", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			if !strings.Contains(applied, tt.written) || strings.Count(applied, "Layout about") != tt.layoutsNow {
+				t.Errorf("want %d Layouts, one %q, in:\n%s", tt.layoutsNow, tt.written, applied)
+			}
+			tellChanged(t, s, docURI, applied, 2)
+			before, after := xs(drawn, tt.role), xs(render(t, s, docURI, drawn.View), tt.role)
+			want := maps.Clone(before)
+			for _, owner := range tt.moved {
+				want[owner] = after[tt.move]
+			}
+			if after[tt.move] == before[tt.move] || !maps.Equal(after, want) {
+				t.Errorf("x of %s per case = %v after the import, want those of %v moved from %v", tt.role, after, tt.moved, before)
+			}
+		})
+	}
+}
+
+// rerouteEdgeOf steers the edge at the cell with id through two points at x in a draw.io
+// export, as a user dragging its waypoints would.
+func rerouteEdgeOf(t *testing.T, document, id string, x float64) string {
+	t.Helper()
+	edge := regexp.MustCompile(`(?s)(<mxCell [^>]*edge="1"[^>]*(?:source|target)="` + regexp.QuoteMeta(id) + `"[^>]*>\s*)<mxGeometry.*?(\s*</mxCell>)`)
+	if !edge.MatchString(document) {
+		t.Fatalf("no edge at cell %s in the export:\n%s", id, document)
+	}
+	at := strconv.FormatFloat(x, 'f', -1, 64)
+	return edge.ReplaceAllString(document, `${1}<mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="`+at+`" y="40"/><mxPoint x="`+at+`" y="90"/></Array></mxGeometry>${2}`)
+}
+
+// A re-routed edge of a case's role imports as the Route steering it in the panel writes:
+// one naming the role as that case's, which steers its edge and its specializations' alone.
+func TestImportDiagramSteersACasesRolePerCase(t *testing.T) {
+	tests := []struct {
+		name    string
+		routes  []string
+		move    string
+		written string
+		steered []string
+	}{
+		{"the declaring case's", nil, "Base", "Route about Trips::Base::driver {", []string{"Base", "Trip", "Commute", "Leaf"}},
+		{"an inheriting case's", nil, "Trip", "Route about Trips::Trip::driver {", []string{"Trip", "Leaf"}},
+		{"a leaf's beside the declaring case's Route", []string{"Base::driver"}, "Leaf", "Route about Trips::Leaf::driver {", []string{"Leaf"}},
+		{"the declaring case's beside an inheriting case's Route", []string{"Trip::driver", "Base::driver"}, "Base", "Route about Base::driver {", []string{"Base", "Commute"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stated strings.Builder
+			for _, route := range tt.routes {
+				stated.WriteString("\t\tmetadata DiagramLayout::Route about " + route + " { points = (1, 5, 1, 9); }\n")
+			}
+			src := strings.Replace(caseRoleModel(), "\t}\n}\n", stated.String()+"\t}\n}\n", 1)
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			node, ok := caseRoles(drawn, "driver")[tt.move]
+			if !ok {
+				t.Fatalf("no driver drawn for %s in %+v", tt.move, drawn.Nodes)
+			}
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: rerouteEdgeOf(t, exported.Artifact, node.ID, 777)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || out.Refused != nil || len(out.Edits) != 1 {
+				t.Fatalf("result = %+v, want one edit", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			if !strings.Contains(applied, tt.written) || strings.Count(applied, "Route about") != len(tt.routes)+1-strings.Count(src, tt.written) {
+				t.Errorf("want %q among the Routes of:\n%s", tt.written, applied)
+			}
+			tellChanged(t, s, docURI, applied, 2)
+			var got []string
+			for owner, e := range caseRoleEdges(render(t, s, docURI, drawn.View), "driver") {
+				if len(e.Route) > 0 && e.Route[0].X != 1 {
+					got = append(got, owner)
+				}
+			}
+			slices.Sort(got)
+			want := slices.Sorted(slices.Values(tt.steered))
+			if !slices.Equal(got, want) {
+				t.Errorf("cases whose driver edge the import steers = %v, want %v", got, want)
+			}
+		})
+	}
+}

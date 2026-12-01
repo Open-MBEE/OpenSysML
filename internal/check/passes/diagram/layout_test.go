@@ -596,3 +596,29 @@ func TestDiagramLayoutInheritedRoleJudgedThroughTheCasesGenerals(t *testing.T) {
 	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-unplaced", 14,
 		"Layout positions", "P::Base::driver", "case rendering of view P::others does not draw as a node")
 }
+
+// A Route naming a role as an inheriting case's steers that case's edge beside the declaring
+// case's, so the two are no duplicate; it steers nothing where no such case is drawn.
+func TestDiagramRouteOfAnInheritedRoleJudgedPerCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	view trips : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip;
+		metadata Route about Base::driver { points = (1, 1, 2, 2); }
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+		metadata Route about Trip::driver { points = (5, 5, 6, 6); }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 2 {
+		t.Fatalf("got %d diagnostics, want 2: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 11, "Route about", "P::Base::driver", "already stated")
+	wantLayoutDiag(t, src, diags[1], diag.SeverityWarning, "diagram-layout-unplaced", 15,
+		"Route steers", "P::Base::driver", "case rendering of view P::others does not draw as an edge")
+}

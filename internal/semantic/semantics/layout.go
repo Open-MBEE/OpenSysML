@@ -357,10 +357,8 @@ func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*Layou
 	return out
 }
 
-// memberSitesOf lists the annotations of type typeFQN naming the member owner
-// has under name as owner's, then those naming it as a general's owner has it
-// through, the nearest first, then those of the declaring owner every inheriting
-// owner falls back to, each in declaration order.
+// memberSitesOf lists the annotations of type typeFQN naming owner's member name as owner's,
+// then as a general's it comes through, nearest first, then as the declaring owner's.
 func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*LayoutSite {
 	member, ok := m.LookupMember(owner, name)
 	if !ok {
@@ -386,6 +384,13 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 		}
 	}
 	return append(append(owners, slices.Concat(through...)...), inherited...)
+}
+
+// MemberRouteOf resolves the Route of the edge drawn for the member owner has
+// under name in view, as MemberLayoutOf resolves that member's Layout.
+func (m *Model) MemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	sites := m.memberSitesOf(owner, name, RouteFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool { return site.General != nil }))
 }
 
 // MemberLayoutOwner is the namespace a Layout site positions member as a member

@@ -117,7 +117,7 @@ export interface RenderNode {
   declaration?: Range;
   /** Where the node was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
-  /** On an inherited node drawn for the owner inheriting it, outside that owner's node (a case's role): the name a layout edit targets instead of `fqn`, so that the drag moves that owner's node alone, and where the owner is declared. */
+  /** On an inherited node drawn for the owner inheriting it (a case's role, a state or step of a general's body): the name a layout edit targets instead of `fqn`, so that the drag moves that owner's node alone, and where the owner is declared. */
   placedAs?: { target: string; origin?: RenderOrigin };
   /** Where a `DiagramLayout::Layout` puts the node, in pixels, y down; absent when the model does not place it. */
   x?: number;
@@ -204,6 +204,8 @@ export interface RenderEdge {
   declaration?: Range;
   /** Where the connection was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On the edge of an inherited member drawn for the owner inheriting it (a case's role): the name a route edit targets instead of `fqn`, as on a node. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** The waypoints a `DiagramLayout::Route` steers the edge through, source to target. */
   route?: RenderPoint[];
 }

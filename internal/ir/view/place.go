@@ -16,6 +16,7 @@ type Drawn struct {
 	generalEdged map[Origin]bool                // origins of the elements whose edge to a general a Route naming it steers
 	inherited    map[Origin]map[string]bool     // owner origin -> local names of the members drawn as its own
 	members      map[ast.Node]map[ast.Node]bool // member decl -> owner decls it is drawn as a member of
+	memberEdges  map[ast.Node]map[ast.Node]bool // member decl -> owner decls an edge is drawn for it as a member of
 	generals     map[ast.Node]map[ast.Node]bool // element decl -> decls of the generals it is drawn with an edge to
 }
 
@@ -40,9 +41,44 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 	return owner != nil && owners[owner.Decl]
 }
 
+// MemberEdge reports whether the rendering draws an edge for sym as a member of owner's,
+// steered by the Route naming it as that owner's, as MemberNode reports of its node.
+func (d *Drawn) MemberEdge(owner, sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	owners, ok := d.memberEdges[sym.Decl]
+	if !ok || owner != nil && sym.Owner() != nil && sym.Owner().Decl == owner.Decl {
+		return d.Edge(sym)
+	}
+	return owner != nil && owners[owner.Decl]
+}
+
+// EdgePerOwner reports whether the rendering draws sym's edge once for each owner having it.
+func (d *Drawn) EdgePerOwner(sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	_, ok := d.memberEdges[sym.Decl]
+	return ok
+}
+
+// noteMemberEdge records that an edge is drawn for member as owner's.
+func (d *Drawn) noteMemberEdge(owner, member *symbols.Symbol) {
+	if d == nil || owner == nil || member == nil || owner.Decl == nil || member.Decl == nil {
+		return
+	}
+	owners, ok := d.memberEdges[member.Decl]
+	if !ok {
+		owners = map[ast.Node]bool{}
+		d.memberEdges[member.Decl] = owners
+	}
+	owners[owner.Decl] = true
+}
+
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
-		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}}
+		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, memberEdges: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin

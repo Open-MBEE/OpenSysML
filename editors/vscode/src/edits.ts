@@ -67,7 +67,9 @@ export function placementOperations(
   }
   for (const placement of edges) {
     const edge = rendering.edges?.[placement.index];
-    if (edge?.fqn) {
+    if (edge?.fqn && edge.placedAs && view) {
+      operations.push({ kind: "setRoute", target: edge.placedAs.target, ...declaredIn(edge.placedAs), view, route: placement.route });
+    } else if (edge?.fqn) {
       operations.push({ kind: "setRoute", target: edge.fqn, ...declaredIn(edge), view, route: placement.route });
     } else if (edge?.declaration) {
       operations.push({ kind: "setRoute", declaration: edge.declaration, ...declaredIn(edge), route: placement.route });
