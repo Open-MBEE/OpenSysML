@@ -35,11 +35,12 @@
           "startCol": 5,
           "endLine": 44,
           "endCol": 6
-        }
+        },
+        "shape": "rectangle"
       },
       {
         "id": "n1",
-        "elementId": "MissionSequence__LunarMission__start",
+        "elementId": "MissionSequence__LunarMission___404",
         "kind": "initial",
         "name": "start",
         "nameSynthesized": true,
@@ -50,7 +51,8 @@
           "startCol": 9,
           "endLine": 28,
           "endCol": 21
-        }
+        },
+        "shape": "circle"
       },
       {
         "id": "n2",
@@ -65,7 +67,8 @@
           "startCol": 14,
           "endLine": 29,
           "endCol": 86
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n3",
@@ -80,7 +83,8 @@
           "startCol": 14,
           "endLine": 30,
           "endCol": 85
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n4",
@@ -94,7 +98,8 @@
           "startCol": 14,
           "endLine": 31,
           "endCol": 31
-        }
+        },
+        "shape": "diamond"
       },
       {
         "id": "n5",
@@ -124,7 +129,8 @@
           "startCol": 9,
           "endLine": 35,
           "endCol": 49
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n6",
@@ -139,7 +145,8 @@
           "startCol": 14,
           "endLine": 36,
           "endCol": 74
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n7",
@@ -154,7 +161,8 @@
           "startCol": 14,
           "endLine": 37,
           "endCol": 61
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n8",
@@ -169,7 +177,8 @@
           "startCol": 14,
           "endLine": 38,
           "endCol": 73
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n9",
@@ -184,7 +193,8 @@
           "startCol": 9,
           "endLine": 41,
           "endCol": 81
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n10",
@@ -199,7 +209,8 @@
           "startCol": 14,
           "endLine": 42,
           "endCol": 56
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n11",
@@ -213,7 +224,8 @@
           "startCol": 14,
           "endLine": 43,
           "endCol": 19
-        }
+        },
+        "shape": "ring"
       }
     ],
     "edges": [
