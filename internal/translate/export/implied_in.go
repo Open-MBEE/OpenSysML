@@ -19,7 +19,7 @@ func IncludesImplied(graph *rdf.Graph) bool { return includesImplied(graph) }
 // states Element::isImpliedIncluded true beside the mapping's marker (writeImplied).
 func includesImplied(graph *rdf.Graph) bool {
 	for _, t := range graph.Triples() {
-		if t.Predicate.Value == rdf.SysML+pIsImpliedIncluded && !t.Object.IsIRI() && t.Object.Value == "true" &&
+		if t.Predicate.Value == rdf.SysML+pIsImpliedIncluded && graph.BoolValue(t.Subject, rdf.SysML+pIsImpliedIncluded) &&
 			graph.BoolValue(t.Subject, rdf.OpenSysML+xStatedDefaults) {
 			return true
 		}

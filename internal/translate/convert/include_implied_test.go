@@ -432,3 +432,30 @@ func TestInterchangeRefusesAnIncludedGraph(t *testing.T) {
 		}
 	}
 }
+
+// The marker spelled with the other lexical form of xsd:boolean true is the same marker.
+func TestInterchangeRefusesAnIncludedGraphSpelledWithOne(t *testing.T) {
+	included, err := ConvertWith("m.sysml", []byte(impliedModel), FormatSysML, FormatTurtle, Options{IncludeImplied: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const stated = `sysml:isImpliedIncluded "true"^^xsd:boolean`
+	if !bytes.Contains(included, []byte(stated)) {
+		t.Fatalf("the included Turtle does not state %s", stated)
+	}
+	spelled := bytes.ReplaceAll(included, []byte(stated), []byte(`sysml:isImpliedIncluded "1"^^xsd:boolean`))
+	var out bytes.Buffer
+	err = ConvertTo(&out, "m", spelled, FormatTurtle, FormatAPIJSON, Options{Interchange: true})
+	if !errors.Is(err, ErrInterchangeIncludesImplied) || out.Len() != 0 {
+		t.Errorf("%v, %d bytes written", err, out.Len())
+	}
+	// It reads back as the model as written, as the "true" spelling does.
+	want, err := ConvertWith("m", included, FormatTurtle, FormatSysML, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ConvertWith("m", spelled, FormatTurtle, FormatSysML, Options{})
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("read-back differs from the \"true\" spelling: %v", err)
+	}
+}
