@@ -239,9 +239,14 @@ func (idx *Index) surfaces(fqn, first string) bool {
 // name lookup reads it through named imports and aliases; not known when the index cannot tell.
 func (idx *Index) lookupTargets(fqn, path, of string, global bool, pending *ast.Import, look *targetLookup) (targets []string, known bool) {
 	reading := namedIn{fqn, of + path}
-	if kept, ok := look.targets[reading]; ok && kept.holds(look) {
-		look.passed |= kept.passed
-		return kept.targets, kept.known
+	// A path qualified from the root is another reading than the same path sought from fqn.
+	kept := reading
+	if global {
+		kept.name = of + "$::" + path
+	}
+	if answer, ok := look.targets[kept]; ok && answer.holds(look) {
+		look.passed |= answer.passed
+		return answer.targets, answer.known
 	}
 	leave, found := look.enter(reading)
 	if found != entered {
@@ -249,7 +254,7 @@ func (idx *Index) lookupTargets(fqn, path, of string, global bool, pending *ast.
 	}
 	defer func() {
 		passed, frame := leave()
-		look.targets[reading] = lookedUp{targets, known, passed, frame}
+		look.targets[kept] = lookedUp{targets, known, passed, frame}
 	}()
 
 	// A path qualified from the root (`$::`) is sought there alone.
