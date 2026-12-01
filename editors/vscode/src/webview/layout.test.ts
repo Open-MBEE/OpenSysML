@@ -1126,6 +1126,21 @@ test("movable and steerable need the placeable kind and a declared target", () =
   assert.equal(movable(table, table.nodes.get("a")!), false);
 });
 
+test("a case diagram's nodes move and its edges steer, as its renderer reads DiagramLayout back", () => {
+  const drawing = rendering(
+    [node("c", "Charge", { kind: "use case" }), node("d", "driver", { kind: "actor" })],
+    [{ from: "d", to: "c", label: "", kind: "association", fqn: "M::Charge::driver" }],
+    { kind: "case" },
+  );
+  const layout = layoutCanvas(drawing);
+  assert.equal(layout.placeable, true);
+  assert.equal(movable(layout, layout.nodes.get("c")!), true);
+  assert.equal(movable(layout, layout.nodes.get("d")!), true);
+  assert.equal(steerable(layout, layout.edges[0]), true);
+  const mixed = layoutCanvas({ ...drawing, kind: "mixed" });
+  assert.equal(movable(mixed, mixed.nodes.get("c")!), false);
+});
+
 test("fixedReason says why a start or done node, and any node no workspace document declares, does not move", () => {
   const placeable = layoutCanvas(
     rendering([
