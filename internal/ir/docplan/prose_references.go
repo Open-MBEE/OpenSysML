@@ -227,12 +227,16 @@ func LinksWrite(body, name string) bool {
 			if i < 0 {
 				break
 			}
-			before := strings.TrimRight(body[:at+i], " \t")
+			before := strings.TrimRight(body[:at+i], " \t\r\n")
 			at += i + len(opener)
+			rest, macro := cutMacro(body[at:])
+			if opener == markup.RefScheme && !macro && !startsDestination(before) {
+				continue
+			}
 			// A Markdown destination may write `<`, `>`, `(` and `)` escaped.
-			destination := writtenDestination(body[at:], closersOf(opener, before, body[at:]))
-			for _, form := range []string{"ref[", "value[", markup.ValuePrefix} {
-				destination = strings.TrimPrefix(destination, form)
+			destination := writtenDestination(rest, closersOf(opener, before, macro))
+			if opener == markup.RefScheme && !macro {
+				destination = strings.TrimPrefix(destination, markup.ValuePrefix)
 			}
 			read, _ := markup.ReadDestination(destination)
 			if strings.Contains(destination, quoted) || strings.Contains(read, quoted) || writesBare(destination, name) {
@@ -243,15 +247,31 @@ func LinksWrite(body, name string) bool {
 	return false
 }
 
+// cutMacro is rest after the opening of an AsciiDoc `ref[` or `value[` macro, when it starts with one.
+func cutMacro(rest string) (string, bool) {
+	for _, form := range []string{"ref[", "value["} {
+		if after, ok := strings.CutPrefix(rest, form); ok {
+			return after, true
+		}
+	}
+	return rest, false
+}
+
+// startsDestination reports whether a Markdown destination may start after before:
+// an inline link's `(`, an angle bracket, or a link reference definition's `]:`.
+func startsDestination(before string) bool {
+	return strings.HasSuffix(before, "(") || strings.HasSuffix(before, "<") || strings.HasSuffix(before, "]:")
+}
+
 // closersOf is the bytes that end the destination after opener: a macro's or a cross
 // reference's label, an angle destination's bracket, else a bare destination's first blank.
-func closersOf(opener, before, rest string) string {
+func closersOf(opener, before string, macro bool) string {
 	switch {
 	case opener == "<<":
 		return ",>"
 	case opener == "xref:":
 		return " \t["
-	case strings.HasPrefix(rest, "ref[") || strings.HasPrefix(rest, "value["):
+	case macro:
 		return ",]"
 	case strings.HasSuffix(before, "<"):
 		return ">"
