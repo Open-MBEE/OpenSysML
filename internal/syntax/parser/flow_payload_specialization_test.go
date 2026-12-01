@@ -157,3 +157,40 @@ func TestFlowPayloadMissingTargetKeepsTheEnds(t *testing.T) {
 		})
 	}
 }
+
+// A payload's type may be spelled with a word that elsewhere opens a specialization or a value:
+// where no target or value follows it, it names the type, and the payload only states that type.
+func TestFlowPayloadTypeLedByAClauseKeyword(t *testing.T) {
+	for _, word := range []string{"subsets", "redefines", "references", "crosses", "default"} {
+		for _, typ := range []string{word, word + "::Fuel"} {
+			for _, decl := range []string{
+				"flow f of " + typ + " from a.o to b.i;",
+				"flow f of [1] " + typ + " from a.o to b.i;",
+				"flow f of " + typ + "[1] from a.o to b.i;",
+				"message f of " + typ + " from a to b;",
+				"message f of [1] " + typ + " from a to b;",
+				"message f of " + typ + "[1] from a to b;",
+			} {
+				t.Run(decl, func(t *testing.T) {
+					src := "package Repro { package '" + word + "' { item def Fuel; } part def P { action a { out o; } action b { in i; } " + decl + " } }"
+					root, diags := parseFeatureFix(t, "keyword_led.sysml", src)
+					if len(diags) != 0 {
+						t.Fatalf("unexpected diagnostics: %v", diags)
+					}
+					pkg := root.Members[0].(*ast.Membership).Member.(*ast.Package)
+					def := pkg.Members[1].(*ast.Membership).Member.(*ast.Definition)
+					flow := def.Members[2].(*ast.Membership).Member.(*ast.Usage)
+					if flow.FlowEnds == nil || flow.FlowEnds.Payload == nil || flow.FlowEnds.PayloadDecl != nil {
+						t.Fatalf("flow ends = %+v, want a payload stating only its type", flow.FlowEnds)
+					}
+					if flow.FlowEnds.From == nil || flow.FlowEnds.To == nil {
+						t.Error("flow ends were not parsed after the payload")
+					}
+					if wantMultiplicity := strings.Contains(decl, "[1]"); (flow.FlowEnds.PayloadMultiplicity != nil) != wantMultiplicity {
+						t.Errorf("payload multiplicity present = %t, want %t", flow.FlowEnds.PayloadMultiplicity != nil, wantMultiplicity)
+					}
+				})
+			}
+		}
+	}
+}

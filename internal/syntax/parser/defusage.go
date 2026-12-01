@@ -4994,7 +4994,21 @@ func (p *Parser) atPayloadTypingKeywordAt(i int) bool {
 // atPayloadValueAt reports whether the token i ahead opens a payload's value part: `=`, `:=` or `default`.
 func (p *Parser) atPayloadValueAt(i int) bool {
 	t := p.peekN(i)
-	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq || t.Kind == lexer.Keyword && t.KeywordID == "default"
+	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq ||
+		t.Kind == lexer.Keyword && t.KeywordID == "default" && !p.payloadKeywordIsNameAt(i)
+}
+
+// payloadKeywordIsNameAt reports whether the clause keyword i ahead is instead a word of the
+// payload's type (`of subsets::Fuel`, `of default[1] from a to b`): no target or value follows it.
+func (p *Parser) payloadKeywordIsNameAt(i int) bool {
+	next := p.peekN(i + 1)
+	switch next.Kind {
+	case lexer.ColonColon, lexer.Dot, lexer.LBracket, lexer.Semicolon, lexer.LBrace:
+		return true
+	case lexer.Keyword:
+		return (next.KeywordID == "from" || next.KeywordID == "to") && p.peekN(i+2).Kind != lexer.ColonColon
+	}
+	return false
 }
 
 // atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition,
@@ -5007,7 +5021,7 @@ func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 	case lexer.Keyword:
 		switch t.KeywordID {
 		case "subsets", "redefines", "references", "crosses":
-			return true
+			return !p.payloadKeywordIsNameAt(i)
 		}
 	}
 	return false
