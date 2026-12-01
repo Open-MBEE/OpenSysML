@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -105,9 +106,9 @@ func TestApplyModelEditSetRouteOfACasesRolePerCase(t *testing.T) {
 	}
 }
 
-// Removing the last waypoint of a role's edge a case inherits leaves the other cases' edges
-// as they are: its own Route goes, uncovering its general's, and where a general supplies the
-// waypoints the case gets a Route of its own stating none.
+// Removing the last waypoint of a role's edge a case inherits makes that edge automatic and
+// leaves the other cases' as they are: where a general supplies waypoints the case's own Route
+// states none, emptied or added, and where none does its own Route goes.
 func TestApplyModelEditClearRouteOfACasesInheritedRole(t *testing.T) {
 	statement := func(owner, body string) string {
 		return "\t\tmetadata DiagramLayout::Route about " + owner + "::driver " + body + "\n"
@@ -127,8 +128,10 @@ func TestApplyModelEditClearRouteOfACasesInheritedRole(t *testing.T) {
 			statement("Base", points) + statement("Trip", points) + statement("Trips::Leaf", "{ }"),
 			map[string]bool{"Base": true, "Commute": true, "Trip": true, "Leaf": false}},
 		{"its own over the declaring case's", []string{"Base", "Trip"}, "Trip",
-			statement("Base", points),
-			map[string]bool{"Base": true, "Commute": true, "Trip": true, "Leaf": true}},
+			statement("Base", points) + statement("Trip", "{ }"),
+			map[string]bool{"Base": true, "Commute": true, "Trip": false, "Leaf": false}},
+		{"its own alone", []string{"Trip"}, "Trip", "",
+			map[string]bool{"Base": false, "Commute": false, "Trip": false, "Leaf": false}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -180,6 +183,69 @@ func TestApplyModelEditSetRouteInNoViewBesideAnInheritingCasesRoute(t *testing.T
 	for owner, x := range map[string]float64{"Base": 50, "Commute": 50, "Trip": 10, "Leaf": 10} {
 		if e := redrawn[owner]; len(e.Route) == 0 || e.Route[0].X != x {
 			t.Errorf("route of %s's driver = %v, want through x = %v", owner, e.Route, x)
+		}
+	}
+}
+
+// An edit through one case of a statement naming other targets too is refused, in a view and
+// in none: rewriting or removing the statement would change the other case's as well.
+func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
+	statements := map[string]string{
+		"Layout": "metadata DiagramLayout::Layout about %s { x = 10; y = 5; }",
+		"Route":  "metadata DiagramLayout::Route about %s { points = (10, 5, 10, 9); }",
+	}
+	for _, about := range []string{"Trip::driver, Commute::driver", "Commute::driver, Trip::driver"} {
+		for _, viewName := range []string{"Trips::trips", "#case"} {
+			for _, through := range []string{"Trip", "Commute"} {
+				edits := map[string]func(r *RenderResult, view string) (string, ModelEditOperation){
+					"drag": func(r *RenderResult, view string) (string, ModelEditOperation) {
+						return "Layout", dragTo(caseRoles(r, "driver")[through], view, 50)
+					},
+					"steer": func(r *RenderResult, view string) (string, ModelEditOperation) {
+						return "Route", steerTo(caseRoleEdges(r, "driver")[through], view, 50)
+					},
+					"remove the last waypoint": func(r *RenderResult, view string) (string, ModelEditOperation) {
+						op := steerTo(caseRoleEdges(r, "driver")[through], view, 50)
+						op.Route = nil
+						return "Route", op
+					},
+				}
+				for name, edit := range edits {
+					t.Run(name+" through "+through+" in "+viewName+" about "+about, func(t *testing.T) {
+						var stated strings.Builder
+						for _, kind := range []string{"Layout", "Route"} {
+							stated.WriteString("\t\t" + strings.Replace(statements[kind], "%s", about, 1) + "\n")
+						}
+						src := strings.Replace(caseRoleModel(), "\t}\n}\n", stated.String()+"\t}\n}\n", 1)
+						view := viewName
+						if viewName == "#case" {
+							src = strings.Replace(caseRoleModel(), "\tview trips", stated.String()+"\tview trips", 1)
+							view = ""
+						}
+						s, docURI := renderServer(t, "trips.sysml", src)
+						drawn := render(t, s, docURI, viewName)
+						kind, op := edit(drawn, view)
+						out := applyModelEdit(t, s, docURI, drawn.Version, op)
+						if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
+							t.Fatalf("result = %+v, want the edit refused as shared-annotation", out)
+						}
+						other := map[string]string{"Trip": "Commute::driver", "Commute": "Trip::driver"}[through]
+						message := out.Refused[0].Message
+						if !strings.Contains(message, "the "+kind+" at ") || !strings.Contains(message, "is about "+other+" as well as ") {
+							t.Errorf("refusal = %q, want it to name the %s and %s", message, kind, other)
+						}
+						again := render(t, s, docURI, viewName)
+						if again.Version != drawn.Version {
+							t.Errorf("document version = %d after the refusal, want %d", again.Version, drawn.Version)
+						}
+						for owner, e := range caseRoleEdges(drawn, "driver") {
+							if now := caseRoleEdges(again, "driver")[owner]; !slices.Equal(now.Route, e.Route) {
+								t.Errorf("%s's route = %v after the refusal, want %v", owner, now.Route, e.Route)
+							}
+						}
+					})
+				}
+			}
 		}
 	}
 }

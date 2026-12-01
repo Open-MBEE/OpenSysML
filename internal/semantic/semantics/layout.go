@@ -393,6 +393,19 @@ func (m *Model) MemberRouteOf(view, owner *symbols.Symbol, name string) (*Layout
 	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool { return site.General != nil }))
 }
 
+// GeneralsMemberRouteOf resolves the Route owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Route of owner's own overrides.
+func (m *Model) GeneralsMemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	member, ok := m.LookupMember(owner, name)
+	if !ok {
+		return nil, false
+	}
+	sites := m.memberSitesOf(owner, name, RouteFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool {
+		return site.General != nil || sameElement(m.memberSiteOwner(site, member, name), owner)
+	}))
+}
+
 // MemberLayoutOwner is the namespace a Layout site positions member as a member
 // of, by the rule MemberLayoutOf resolves by: the namespace a qualified `about`
 // names it through, the referent of an unqualified one, else the declaring

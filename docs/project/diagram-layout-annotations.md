@@ -352,13 +352,22 @@ write the site naming the member as the owner whose node or edge was moved.
 A site only the declaring owner states is every inheriting owner's fallback, so the copies
 it places share one point — four cases under one `about Base::driver` draw their four
 `driver` nodes stacked, as they always have — and a drag there takes the node drawn last
-and writes that case's own site. Clearing an inherited member's `Layout` or `Route` removes
-its owner's own site, which uncovers its general's, and never a general's, which the other
-owners share: where a general supplies the waypoints, clearing the owner's edge writes it a
-`Route` of its own stating none (`about Trip::driver { }`). A `Route` with no waypoint
-means automatic routing for this case and its specializations: `Leaf :> Trip` follows it
-only as it would any `Route` of `Trip`, a `Route` of its own steers it again, and `Base`
-and a sibling keep theirs.
+and writes that case's own site. Clearing an inherited member's `Layout` removes its owner's
+own site, which uncovers its general's, and never a general's, which the other owners share.
+Removing the last waypoint of an inherited member's edge makes that edge automatic, whether
+the waypoints were the owner's own or a general's: where a general supplies waypoints the
+owner's `Route` states none (`about Trip::driver { }`), its own emptied or one added, and
+where none does its own `Route` goes. A `Route` with no waypoint means automatic routing for
+this case and its specializations: `Leaf :> Trip` follows it only as it would any `Route` of
+`Trip`, a `Route` of its own steers it again, and `Base` and a sibling keep theirs. Following
+the general's waypoints again is a separate act, deleting the empty `Route` in the text: no
+edit of the panel does it.
+
+A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
+each. An edit through one inheriting owner — a drag, a steered edge, a removed last waypoint,
+in a view or in none — would change the others with it, so it is refused as
+`shared-annotation`, naming the statement and the other targets; give the owner a statement
+of its own to edit it.
 
 An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
 same rule with no view body to write in. Made through the declaring owner it is the inline
@@ -366,7 +375,8 @@ annotation on the declaration (`actor driver { @Layout { … } }`), every inheri
 fallback; made through an owner inheriting the member it is stated in that owner's own
 body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
 about driver { … } }`), and holds for that owner and those specializing it in every view
-that states nothing nearer. An edit through one owner never rewrites another's statement.
+that states nothing nearer. An edit through one owner never rewrites another's statement,
+and rewrites its own where it is stated, in another document too.
 
 ### Validation (a constraint-tier pass)
 

@@ -126,6 +126,30 @@ func TestApplyModelEditInNoViewClearsACasesRouteAlone(t *testing.T) {
 	}
 }
 
+// Removing the last waypoint of a case's own Route in no view empties it in one step where the
+// declaration states waypoints: the case and its specializations go automatic, never back to those.
+func TestApplyModelEditInNoViewClearsACasesOwnRoute(t *testing.T) {
+	const inline = "actor driver { @DiagramLayout::Route { points = (1, 5, 1, 9); } }"
+	const own = "use case def Trip :> Base { metadata DiagramLayout::Route about driver { points = (7, 5, 7, 9); } }"
+	src := strings.Replace(strings.Replace(caseRoleModel(), "actor driver;", inline, 1), "use case def Trip :> Base;", own, 1)
+	s, docURI := renderServer(t, "trips.sysml", src)
+	drawn := render(t, s, docURI, "#case")
+	op := steerTo(caseRoleEdges(drawn, "driver")["Trip"], "", 50)
+	op.Route = nil
+	applied, redrawn := redraw(t, s, docURI, src, applyModelEdit(t, s, docURI, drawn.Version, op), 2, "#case")
+	if want := strings.Replace(src, "{ points = (7, 5, 7, 9); }", "{ }", 1); applied != want {
+		t.Errorf("after the clear:\n%s\nwant:\n%s", applied, want)
+	}
+	if diags := publishedDiagnostics(t, "trips.sysml", applied); len(diags) != 0 {
+		t.Errorf("diagnostics after the clear = %v, want none", diags)
+	}
+	for owner, routed := range map[string]bool{"Base": true, "Commute": true, "Trip": false, "Leaf": false} {
+		if got := len(caseRoleEdges(redrawn, "driver")[owner].Route) > 0; got != routed {
+			t.Errorf("%s's edge routed = %v, want %v", owner, got, routed)
+		}
+	}
+}
+
 // flat joins text on single spaces, so a statement reads the same however the edit laid it out.
 func flat(text string) string {
 	return strings.Join(strings.Fields(text), " ")

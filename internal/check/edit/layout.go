@@ -66,11 +66,24 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			return err == nil && drawn.EdgePerOwner(target.sym)
 		})
 	}
+	if site != nil {
+		if err := in.checkSoleTarget(i, op, sem, target, site); err != nil {
+			return nil, err
+		}
+	}
 	var splices []splice
 	switch {
-	case bindings == nil && site == nil && takesGeneralsRoute(sem, target, op.Annotation):
+	case bindings == nil && takesGeneralsRoute(sem, target, op.Annotation):
 		// The general's Route is the other owners' too, so the owner's own states no waypoint.
-		splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
+		switch {
+		case site == nil:
+			splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
+		case site.Route != nil && len(site.Route.Points) > 0:
+			splices = in.updateAnnotation(site, nil, features)
+		default:
+			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
+				Message: fmt.Sprintf("the Route of %s%s states no waypoint to clear", m.label(op), inView(op.View))}
+		}
 	case bindings == nil:
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
@@ -86,14 +99,54 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	return m.addressed(splices, i, op, in), nil
 }
 
-// takesGeneralsRoute reports whether target's owner, stating no Route of its own for the
-// member, follows one a general states: what an emptied Route of its own stands in for.
+// takesGeneralsRoute reports whether target's owner follows, stating no waypoint of its own
+// for the member, a Route a general states: what an emptied Route of its own stands in for.
 func takesGeneralsRoute(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
 	if typeFQN != semantics.RouteFQN || target.owner == nil {
 		return false
 	}
-	site, ok := sem.MemberRouteOf(target.view, target.owner, target.sym.Name)
+	site, ok := sem.GeneralsMemberRouteOf(target.view, target.owner, target.sym.Name)
 	return ok && site.Route != nil && len(site.Route.Points) > 0
+}
+
+// checkSoleTarget refuses an edit through an inheriting owner of a statement that names other
+// targets too: rewriting or removing it would move those, and no edit splits a statement.
+func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) error {
+	if target.owner == nil || !site.About {
+		return nil
+	}
+	named := aboutNames(site.Node)
+	for _, other := range sem.LayoutSitesOf(target.sym) {
+		if via := sem.MemberLayoutOwner(other, target.sym); other.Node == site.Node && via != nil && via.Decl == target.owner.Decl {
+			named = named[:max(len(named)-1, 0)]
+		}
+	}
+	if len(named) == 0 {
+		return nil
+	}
+	// The count above decides; the names listed leave out the one that reads as the target.
+	others := slices.DeleteFunc(aboutNames(site.Node), func(name string) bool {
+		return name == target.about || strings.HasSuffix(notationName(target.owner)+"::"+target.about, "::"+name)
+	})
+	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
+	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,
+		Message: fmt.Sprintf("the %s at %d:%d of %s is about %s as well as %s; rewriting or removing it would change those too, so state one about %s alone",
+			layoutTypeName(op.Annotation), pos.Line, pos.Col, docLabel(m.Source.Name()), strings.Join(others, ", "), m.label(op), m.label(op))}
+}
+
+// aboutNames are the names the `about` clause of an annotating declaration lists, as written.
+func aboutNames(decl ast.Node) []string {
+	var names []string
+	for i := 0; ; i++ {
+		switch clause := ast.AboutClauseNode(decl, i).(type) {
+		case nil:
+			return names
+		case *ast.QualifiedName:
+			names = append(names, clause.Text())
+		case *ast.Relationship:
+			names = append(names, ast.AsQualifiedName(clause.Target).Text())
+		}
+	}
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose
