@@ -28,6 +28,12 @@ type supertypeProvider interface {
 	DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol
 }
 
+// endRedefinitionProvider is the part of the semantic model that reports whether an end of a
+// type redefines a feature, by clause or by position. *semantics.Model implements it.
+type endRedefinitionProvider interface {
+	RedefinedByAnEnd(typ, feature *symbols.Symbol) bool
+}
+
 // supertypeClosureProvider is a supertypeProvider that also memoizes the
 // transitive closure of those edges, breadth first; *semantics.Model is one.
 type supertypeClosureProvider interface {
@@ -61,6 +67,7 @@ type shortNamer interface {
 type maskChecker interface {
 	InheritanceMasked(sym, candidate *symbols.Symbol) bool
 	InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool
+	OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool
 	NamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol
 	NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.Symbol
 	OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool

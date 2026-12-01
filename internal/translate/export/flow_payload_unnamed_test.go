@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
@@ -129,5 +131,37 @@ func TestFlagOnANamedFlowPayloadKeepsItsSourceText(t *testing.T) {
 	}
 	if string(notation) != src {
 		t.Errorf("notation differs from the source text the graph keeps:\n%s", notation)
+	}
+}
+
+// A payload a graph gives a value and bounds and no specialization has no notation (`of p [1] = v`
+// is no PayloadFeature), so it is refused and no document is written.
+func TestFlowPayloadWithAValueAndBoundsAndNoSpecializationIsRefused(t *testing.T) {
+	const src = `package M {
+    item def Fuel;
+    part def P {
+        item base : Fuel;
+        action a { out o : Fuel; }
+        action b { in i : Fuel; }
+        flow f of p : Fuel [1] = base from a.o to b.i;
+    }
+}
+`
+	graph := withoutSourceLayout(normativeGraph(t, src))
+	out, typings := rdf.NewGraph(), 0
+	for _, triple := range graph.Triples() {
+		if graph.Type(triple.Subject) == rdf.SysML+mPayloadFeature &&
+			triple.Predicate.Value == rdf.SysML+relationshipProperty[ast.RelTyping] {
+			typings++
+			continue
+		}
+		out.AddTriple(triple)
+	}
+	if typings != 1 {
+		t.Fatalf("dropped %d payload typings, want the one the fixture states", typings)
+	}
+	notation, err := ToSysML(out)
+	if err == nil || len(notation) != 0 {
+		t.Fatalf("ToSysML wrote %q with error %v, want a refusal and no document", notation, err)
 	}
 }

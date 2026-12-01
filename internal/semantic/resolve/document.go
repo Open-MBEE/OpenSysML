@@ -3,6 +3,7 @@ package resolve
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"slices"
 )
 
 // ResolveDocument walks the document's references and resolves each, recording
@@ -912,15 +913,16 @@ func (r *Resolver) featureOf(sym *symbols.Symbol, name string, walk featureWalk)
 	return found, ok
 }
 
-func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featureWalk) (*symbols.Symbol, bool) {
+// ownFeatureOf finds name among what sym declares or imports for its specializations.
+func (r *Resolver) ownFeatureOf(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
 	if sym.Scope != nil {
 		// An import an owned or inherited name of sym hides is no member of sym.
-		found, ok := walk.hide.lookupLocal(sym.Scope, name)
+		found, ok := hide.lookupLocal(sym.Scope, name)
 		if ok && inheritableMember(found) && (found.OwnerScope == sym.Scope || !r.HidesImportedName(sym.Scope, name)) {
 			return found, true
 		}
 		if !ok {
-			if found, ok := r.importedFeatureOf(sym, name); ok && !walk.hide.hides(found) && !r.HidesImportedName(sym.Scope, name) {
+			if found, ok := r.importedFeatureOf(sym, name); ok && !hide.hides(found) && !r.HidesImportedName(sym.Scope, name) {
 				return found, true
 			}
 		}
@@ -928,10 +930,98 @@ func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featur
 		// A restored library symbol has no scope; its members are indexed.
 		for _, found := range spelled(r.idx.LookupQualifiedFrom(sym.Name+"::"+name, ""), name) {
 			resolved, ok := r.ResolveAliasTarget(found)
-			if ok && inheritableMember(resolved) && !walk.hide.hides(resolved) {
+			if ok && inheritableMember(resolved) && !hide.hides(resolved) {
 				return resolved, true
 			}
 		}
+	}
+	return nil, false
+}
+
+// readFeatureOf finds the member a chain reads off sym under name: a feature sym declares, else
+// one a general passes on that no feature of sym redefines itself. What that feature redefines
+// in turn is still read through another general, as the pilot resolves it (KerML 8.3.3.1.10).
+func (r *Resolver) readFeatureOf(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+	if len(found) == 0 {
+		return nil, false
+	}
+	return found[0], true
+}
+
+// ReadMember is the member a chain reads off sym under name where sym's namespace has lost it
+// to a redefinition another general does not make.
+func (r *Resolver) ReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	return r.readFeatureOf(sym, name)
+}
+
+// soleReadMember is ReadMember where the generals of sym pass on one feature under name, the
+// ones another of them redefines aside, not several.
+func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+	redefined, _ := r.model.(interface {
+		AllRedefinedFeatures(*symbols.Symbol) []*symbols.Symbol
+	})
+	var sole *symbols.Symbol
+	for _, candidate := range found {
+		if redefined != nil && slices.ContainsFunc(found, func(other *symbols.Symbol) bool {
+			return other != candidate && slices.Contains(redefined.AllRedefinedFeatures(other), candidate)
+		}) {
+			continue
+		}
+		if sole != nil {
+			return nil, false
+		}
+		sole = candidate
+	}
+	return sole, sole != nil
+}
+
+// ChainMember is what a chain reads off sym under name: the one decision `sym.name` resolves by.
+func (r *Resolver) ChainMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	return r.chainMemberOf(sym, name, nil, nil)
+}
+
+// GeneralsClosure lists sym and every type it specializes, nearest first, each once.
+func (r *Resolver) GeneralsClosure(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for pending := []*symbols.Symbol{sym}; len(pending) > 0; pending = pending[1:] {
+		if cur := pending[0]; cur != nil && !slices.Contains(out, cur) {
+			out = append(out, cur)
+			pending = append(pending, r.generalsOf(cur)...)
+		}
+	}
+	return out
+}
+
+func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	if found, visited := seen[sym]; visited {
+		return found
+	}
+	seen[sym] = nil
+	if found, ok := r.ownFeatureOf(sym, name, nil); ok {
+		seen[sym] = []*symbols.Symbol{found}
+		return seen[sym]
+	}
+	model, _ := r.model.(maskChecker)
+	var out []*symbols.Symbol
+	for _, general := range r.generalsOf(sym) {
+		for _, found := range r.readFeaturesOf(general, name, seen) {
+			if !slices.Contains(out, found) && (model == nil || !model.OwnDirectlyRedefined(sym, found)) {
+				out = append(out, found)
+			}
+		}
+	}
+	seen[sym] = out
+	return out
+}
+
+func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featureWalk) (*symbols.Symbol, bool) {
+	if found, ok := r.ownFeatureOf(sym, name, walk.hide); ok {
+		return found, true
 	}
 	for _, general := range r.generalsOf(sym) {
 		// A feature of sym redefining what a general declares means sym does not
@@ -1533,10 +1623,13 @@ func (r *Resolver) resolveInvocation(scope *symbols.Scope, v *ast.InvocationExpr
 
 // resolveConstructor resolves a constructor's type and arguments. A simple
 // label is a feature of the instantiated type; a qualified one is resolved in scope.
-func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorExpr) {
+func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorExpr) *symbols.Symbol {
 	var typ *symbols.Symbol
 	if v.Type != nil {
 		typ, _ = r.ResolveQualified(scope, v.Type)
+	}
+	if resolved, ok := r.ResolveAliasTarget(typ); ok && resolved != nil {
+		typ = resolved
 	}
 	for _, a := range v.Args {
 		r.resolveExpr(scope, a)
@@ -1551,6 +1644,7 @@ func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorEx
 		}
 		r.resolveExpr(scope, na.Value)
 	}
+	return typ
 }
 
 // resolveBodyExpr resolves a body expression's parameters, then its members
@@ -1717,6 +1811,11 @@ func (r *Resolver) chainMemberOf(sym *symbols.Symbol, name string, chain ast.Nod
 			return found, true
 		}
 	}
+	// A redefinition masks along the generalization it is inherited through; another general
+	// that does not redefine the member still passes it on (KerML 8.3.3.1.10).
+	if found, ok = r.readFeatureOf(sym, name); ok && !namedByChain(found, chain) && r.namedThroughNamespace(found) {
+		return found, true
+	}
 	found, ok = r.LocalBinding(sym.Scope, name)
 	if ok && !namedByChain(found, chain) && r.namedThroughNamespace(found) {
 		return found, true
@@ -1768,6 +1867,14 @@ func (r *Resolver) walkMemberChain(scope *symbols.Scope, parentSym *symbols.Symb
 	// scope.LookupLocal. A chained feature names a member of what precedes it,
 	// so it reaches only the visible ones (KerML 8.2.3.5).
 	cur, ok := r.chainMember(scope, parentSym, qn.Parts[0].Text, chain)
+	if fc, isChain := chain.(*ast.FeatureChainExpr); ok && isChain && qn == fc.Member {
+		if _, instantiated := fc.Operand.(*ast.ConstructorExpr); instantiated {
+			// An instance has the ends of its type in place of the ones they redefine.
+			if ends, known := r.model.(endRedefinitionProvider); known && ends.RedefinedByAnEnd(parentSym, cur) {
+				ok = false
+			}
+		}
+	}
 
 	if !ok {
 		msg := "unresolved member: " + qn.Parts[0].Text
@@ -1862,6 +1969,9 @@ func (r *Resolver) getOperandSymbol(scope *symbols.Scope, e ast.Node) *symbols.S
 			return nil
 		}
 		return sym
+	case *ast.ConstructorExpr:
+		// `new T().f` reads f as a member of T, the type instantiated.
+		return r.resolveConstructor(scope, v)
 	default:
 		r.resolveExpr(scope, e)
 		return nil

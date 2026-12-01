@@ -98,11 +98,18 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 					}
 					// A feature the flow's body redefines is one a redefinition may name and a subsetting may not.
 					hidden := strings.Contains(form.rest, ":>> payload") && op != ":>>" && op != "redefines"
+					// A redefinition names a member of the flow's declared type, as strict conformance requires.
+					refused := form.name == "typed flow" && (op == ":>>" || op == "redefines")
 					for _, want := range []string{"payload", "a", "later", form.flow} {
 						_, ok := items[want]
+						at := strings.Index(src, form.decl) + len(form.decl)
 						switch {
 						case want == "payload" && hidden && ok:
 							t.Errorf("payload is offered, which the flow no longer has")
+						case want != "payload" && want != "" && refused:
+							if errs := strictErrors(src[:at] + want + " " + src[at:]); ok || len(errs) == 0 {
+								t.Errorf("%s offered = %t, strict conformance reports %v", want, ok, errs)
+							}
 						case want == "payload" && hidden, want == "", ok:
 						default:
 							t.Errorf("%s is not offered", want)
@@ -193,6 +200,8 @@ func resolvesAfter(src, marker, name string, strict bool) (resolves, checked boo
 		return codes, unresolved
 	}
 	codes, unresolved := errorsWith(name)
+	// What strict conformance adds for the name is measured against the sibling under the default mode.
+	strict = false
 	base, _ := errorsWith("later")
 	return !unresolved && slices.Equal(codes, base), len(base) == 0
 }
@@ -310,27 +319,25 @@ func TestCompletionAtATargetOffersNoUnusableLibraryFeature(t *testing.T) {
 func TestCompletionAtARedefinitionOffersNoOtherDirection(t *testing.T) {
 	const open = "package M { part def Hull { out item inhOut; }\n" +
 		" part def P :> Hull { part a { out o; } part b { in i; } out item sibOut; item plain;\n"
+	// A typed usage's member redefines a member of that type alone, as strict conformance requires.
 	for _, c := range []struct {
-		decl, rest string
-		want       bool
+		decl, rest          string
+		inhOut, sibOut, own bool
 	}{
-		{"flow f of x :>> ", " from a.o to b.i;", false},
-		{"flow f of redefines ", " from a.o to b.i;", false},
-		{"message m of x :>> ", " from a to b;", false},
-		{"part n : Hull { item y :>> ", "; }", false},
-		{"part n : Hull { out item y :>> ", "; }", true},
-		{"flow f of x :> ", " from a.o to b.i;", true},
-		{"part n : Hull { item y :> ", "; }", true},
+		{"flow f of x :>> ", " from a.o to b.i;", false, false, true},
+		{"flow f of redefines ", " from a.o to b.i;", false, false, true},
+		{"message m of x :>> ", " from a to b;", false, false, true},
+		{"part n : Hull { item y :>> ", "; }", false, false, false},
+		{"part n : Hull { out item y :>> ", "; }", true, false, false},
+		{"flow f of x :> ", " from a.o to b.i;", true, true, true},
+		{"part n : Hull { item y :> ", "; }", true, true, true},
 	} {
 		t.Run(c.decl, func(t *testing.T) {
 			items := completionAt(t, open+c.decl+c.rest+"\n } }\n", c.decl)
-			for _, name := range []string{"inhOut", "sibOut"} {
-				if _, offered := items[name]; offered != c.want {
+			for name, want := range map[string]bool{"inhOut": c.inhOut, "sibOut": c.sibOut, "plain": c.own} {
+				if _, offered := items[name]; offered != want {
 					t.Errorf("%s offered = %t", name, offered)
 				}
-			}
-			if _, offered := items["plain"]; !offered {
-				t.Error("plain is not offered")
 			}
 		})
 	}
@@ -358,7 +365,7 @@ func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
 		{"ref item y [1] redefines ", [][]string{inherited}, [][]string{siblings, definitions}},
 		{"item y : Fuel :>> ", [][]string{inherited}, [][]string{siblings, definitions}},
 		{"item y :>> inh, ", [][]string{inherited}, [][]string{siblings, definitions}},
-		{"part n : Hull { item y :>> ", [][]string{inherited, {"sib"}}, [][]string{definitions}},
+		{"part n : Hull { item y :>> ", [][]string{inherited}, [][]string{siblings, definitions}},
 		{"part n : Hull { item y :> ", [][]string{siblings, inherited, {"n"}}, [][]string{definitions}},
 		{"flow f of x :>> ", [][]string{siblings, inherited}, [][]string{definitions}},
 		{"item def D :> ", [][]string{definitions}, nil},

@@ -1,0 +1,11 @@
+generals.sysml:26:23: error: Couldn't resolve reference to Element 'source'.
+generals.sysml:27:28: error: Couldn't resolve reference to Element 'source'.
+generals.sysml:29:23: error: Couldn't resolve reference to Element 's0'.
+generals.sysml:30:29: error: Couldn't resolve reference to Element 's0'.
+generals.sysml:31:23: error: Couldn't resolve reference to Element 'source'.
+generals.sysml:34:23: error: Couldn't resolve reference to Element 'source'.
+generals.sysml:35:23: error: Couldn't resolve reference to Element 's1'.
+generals.sysml:21:9: error: Must have at least two related elements
+generals.sysml:22:9: error: Must have at least two related elements
+generals.sysml:23:9: error: Must have at least two related elements
+generals.sysml:24:9: error: Must have at least two related elements

@@ -3,6 +3,7 @@ package lsp
 import (
 	"bytes"
 	"context"
+	"slices"
 
 	"go.lsp.dev/protocol"
 
@@ -25,7 +26,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		offset := positionsOf(doc).offset(params.Position)
 		scope := enclosingScope(doc.Scope, offset)
 		if path, ok := memberPathBefore(doc.Content, offset); ok {
-			members := s.ws.MembersOnPath(scope, path)
+			members := s.ws.MembersOnPath(scope, path, separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
 			// A qualified name in a calc usage's type position still names a
 			// query, so the package's members are filtered the same way.
 			if calcTypingPositionAt(doc.Content, memberPathStart(doc.Content, offset)) && s.insideDocumentDefinition(scope) {
@@ -34,7 +35,8 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			// The last segment of what a usage subsets or redefines is judged as a bare name there is.
 			if start := memberPathStart(doc.Content, offset); !valuePositionAt(doc.Content, offset) {
 				if specializing, redefining, payload, usage := declarationTargetAt(doc.Content, start); specializing && usage {
-					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload)
+					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload,
+						separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
 					c.qualified = true
 					members = accessibleFrom(scope, members)
 				}
@@ -93,7 +95,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		switch {
 		case !specializing:
 		case usage:
-			s.judgeUsageTarget(c, doc.Content, scope, offset, redefining, payload)
+			s.judgeUsageTarget(c, doc.Content, scope, offset, redefining, payload, false)
 		default:
 			c.declaring = declaringAt(doc.Content, offset, scope, scope.Parent())
 		}
@@ -177,17 +179,20 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 // addSpecializable offers what owner inherits that the usage may subset or, redefining, redefine; a name
 // it inherits and may not finds that member still, so nothing further out is offered under it.
 func (c *completionItems) addSpecializable(s *Server, scope *symbols.Scope, owner *symbols.Symbol, redefining, named bool) {
-	taken := map[*symbols.Symbol]bool{}
+	taken, offered := map[*symbols.Symbol]bool{}, map[string]bool{}
 	for _, sym := range s.ws.MembersOfSpecializable(scope, owner, c.declaring, redefining) {
 		taken[sym] = true
 		// The usage's own name hides an inherited one from all but its redefinition.
 		own := named && !redefining && c.declaring != nil && symbols.MemberName(sym) == symbols.MemberName(c.declaring)
 		if inheritedBy(owner, sym) && !own {
 			c.addSymbol(s, sym)
+			offered[symbols.MemberName(sym)] = true
 		}
 	}
 	for _, sym := range s.ws.MembersOf(scope, owner) {
-		if inheritedBy(owner, sym) && !taken[sym] && sym != c.declaring {
+		// A feature named by what it redefines leaves that name to the one redefined, already offered.
+		if inheritedBy(owner, sym) && !taken[sym] && sym != c.declaring &&
+			!(sym.Naming == symbols.NamedByRedefinition && offered[symbols.MemberName(sym)]) {
 			c.hidden[symbols.MemberName(sym)] = true
 		}
 	}
@@ -310,7 +315,8 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 
 // judgeUsageTarget has c offer, at offset in scope, only what the usage written there may subset
 // or, redefining, redefine with no error, wherever it is declared; a flow's payload is the flow's.
-func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *symbols.Scope, offset int, redefining, payload bool) {
+// Chained, the target ends a feature chain, by which a subsetting reaches what the usage does not access itself.
+func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *symbols.Scope, offset int, redefining, payload, chained bool) {
 	c.usageTarget = true
 	owner := scope.Owner()
 	if flow := flowAt(content, scope, offset); flow != nil && payload {
@@ -324,9 +330,24 @@ func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *sym
 	if declaring != nil && !payload && declaring.Owner() != nil {
 		owner = declaring.Owner()
 	}
-	c.accepted = func(syms []*symbols.Symbol) []*symbols.Symbol {
-		return s.ws.SpecializableBy(scope, owner, declaring, redefining, syms)
+	leads, walking := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]bool{}
+	var accepted func(syms []*symbols.Symbol, chained, qualified bool) []*symbols.Symbol
+	accepted = func(syms []*symbols.Symbol, chained, qualified bool) []*symbols.Symbol {
+		// After a qualifier, the next is offered for the names it leads to: one with none is a dead end.
+		return slices.DeleteFunc(s.ws.SpecializableBy(scope, owner, declaring, redefining, chained, offset, syms), func(sym *symbols.Symbol) bool {
+			step := s.ws.AliasTarget(sym)
+			if step.IsFeature() || !qualified {
+				return false
+			}
+			if !leads[step] && !walking[step] {
+				walking[step] = true
+				leads[step] = len(accepted(accessibleFrom(scope, s.ws.MembersOf(scope, step)), false, true)) > 0
+				delete(walking, step)
+			}
+			return !leads[step]
+		})
 	}
+	c.accepted = func(syms []*symbols.Symbol) []*symbols.Symbol { return accepted(syms, chained, c.qualified) }
 }
 
 // accessibleFrom keeps the members a qualified name written in scope may end in: a private one

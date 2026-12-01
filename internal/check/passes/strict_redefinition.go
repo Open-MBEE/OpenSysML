@@ -62,10 +62,6 @@ func (c *strictRedefinitionChecker) check(sym *symbols.Symbol) {
 	if !sym.IsFeature() {
 		return
 	}
-	types, named, owner := c.contextTypes(sym)
-	if len(types) == 0 {
-		return
-	}
 	for _, rel := range semantics.RelationshipsOf(sym) {
 		if rel == nil || rel.Kind != ast.RelRedefines || rel.Target == nil {
 			continue
@@ -76,13 +72,12 @@ func (c *strictRedefinitionChecker) check(sym *symbols.Symbol) {
 			continue
 		}
 		member, _ := ast.TargetName(rel.Target)
-		if member == "" || c.inaccessible(sym, rel, target) || c.resolvesIn(types, sym, member) ||
-			c.declaringScopeProvides(sym, owner, types, target, member) || c.chainedBaseFeature(types, target) {
+		if member == "" || c.inaccessible(sym, rel, target) {
 			continue
 		}
-		typ := types[0]
-		if named != nil {
-			typ = named
+		typ := c.resolvesToNothingIn(c.declaringOwner(sym), sym, target, member)
+		if typ == nil {
+			continue
 		}
 		c.diags = append(c.diags, diag.Diagnostic{
 			Severity: diag.SeverityError,
@@ -92,6 +87,40 @@ func (c *strictRedefinitionChecker) check(sym *symbols.Symbol) {
 			Source:   "constraint",
 		})
 	}
+}
+
+// RedefinitionResolvesToNothing reports whether a feature declared in owner, sym when it is
+// declared already, would redefine target under the name member with no member of its
+// declaring type to redefine, which strict conformance refuses.
+func RedefinitionResolvesToNothing(model *semantics.Model, resolver *resolve.Resolver, owner, sym, target *symbols.Symbol, member string) bool {
+	if model == nil || owner == nil || target == nil || member == "" {
+		return false
+	}
+	c := &strictRedefinitionChecker{model: model, resolver: resolver}
+	return c.resolvesToNothingIn(owner, sym, target, member) != nil
+}
+
+// resolvesToNothingIn returns the type in which member names nothing a feature of owner, sym
+// when it is declared, may redefine as target; nil when the redefinition resolves.
+func (c *strictRedefinitionChecker) resolvesToNothingIn(owner, sym, target *symbols.Symbol, member string) *symbols.Symbol {
+	types, named := c.contextTypes(owner, sym)
+	if len(types) == 0 || c.resolvesIn(types, sym, member) ||
+		c.declaringScopeProvides(sym, owner, types, target, member) || c.chainedBaseFeature(types, target) {
+		return nil
+	}
+	if named != nil {
+		return named
+	}
+	return types[0]
+}
+
+// declaringOwner is the type or feature that declares sym.
+func (c *strictRedefinitionChecker) declaringOwner(sym *symbols.Symbol) *symbols.Symbol {
+	owner := c.model.OwningType(sym)
+	if owner == nil && sym.OwnerScope != nil {
+		owner = sym.OwnerScope.Owner()
+	}
+	return owner
 }
 
 // inaccessible leaves a failed featuring-type check to the always-on redefinition rule.
@@ -108,7 +137,7 @@ func (c *strictRedefinitionChecker) inaccessible(sym *symbols.Symbol, rel *ast.R
 
 // contextTypes lists the declaring type's members and, for a portion, its occurrence's.
 // Only snapshot and timeslice owners contribute an enclosing occurrence's declared type.
-func (c *strictRedefinitionChecker) contextTypes(sym *symbols.Symbol) ([]*symbols.Symbol, *symbols.Symbol, *symbols.Symbol) {
+func (c *strictRedefinitionChecker) contextTypes(owner, sym *symbols.Symbol) ([]*symbols.Symbol, *symbols.Symbol) {
 	var types []*symbols.Symbol
 	var named *symbols.Symbol
 	seen := map[*symbols.Symbol]bool{}
@@ -144,7 +173,7 @@ func (c *strictRedefinitionChecker) contextTypes(sym *symbols.Symbol) ([]*symbol
 				continue
 			}
 			written, _ := ast.TargetName(rel.Target)
-			if written != "" && (written == sym.Name || written == sym.ShortName) && !seen[sym] {
+			if sym != nil && written != "" && (written == sym.Name || written == sym.ShortName) && !seen[sym] {
 				seen[sym] = true
 				types = append(types, sym)
 			}
@@ -156,11 +185,6 @@ func (c *strictRedefinitionChecker) contextTypes(sym *symbols.Symbol) ([]*symbol
 			types = append(types, owner)
 		}
 	}
-	owner := c.model.OwningType(sym)
-	if owner == nil && sym.OwnerScope != nil {
-		owner = sym.OwnerScope.Owner()
-	}
-	declaring := owner
 	add(owner)
 	for portionUsage(owner) {
 		parent := owner.OwnerScope
@@ -170,7 +194,7 @@ func (c *strictRedefinitionChecker) contextTypes(sym *symbols.Symbol) ([]*symbol
 		owner = parent.Owner()
 		add(owner)
 	}
-	return types, named, declaring
+	return types, named
 }
 
 // declaringScopeProvides reports whether the clause's target is a name the
@@ -179,7 +203,7 @@ func (c *strictRedefinitionChecker) declaringScopeProvides(sym, owner *symbols.S
 	if owner == nil || target == nil || target.OwnerScope == nil {
 		return false
 	}
-	if slices.Contains(types, sym) && slices.Contains(c.model.AllRedefinedFeatures(sym), target) {
+	if sym != nil && slices.Contains(types, sym) && slices.Contains(c.model.AllRedefinedFeatures(sym), target) {
 		return true
 	}
 	// A type that contributes members to the context also supplies the target's.

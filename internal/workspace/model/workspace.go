@@ -842,8 +842,9 @@ func (w *Workspace) TopLevelSymbols(doc string) []*symbols.Symbol {
 // scope — the members of a usage's type included, since typing is a
 // generalization edge — so that completion after `v.` offers what `v` has.
 // Segments after the first are looked up as members of the previous one; an
-// unresolved segment yields no members.
-func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbols.Symbol {
+// unresolved segment yields no members. A chained path (`v.`) offers each feature as the chain
+// reads it and none the chain refuses.
+func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string, chained bool) []*symbols.Symbol {
 	if scope == nil || len(path) == 0 {
 		return nil
 	}
@@ -856,7 +857,11 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 			return
 		}
 		for _, seg := range path[1:] {
-			if sym, ok = sem.LookupMember(sym, seg); !ok || sym == nil {
+			next, ok := sem.LookupMember(sym, seg)
+			if !ok && chained {
+				next, ok = resolver.ChainMember(sym, seg)
+			}
+			if sym = next; !ok || sym == nil {
 				return
 			}
 		}
@@ -864,7 +869,41 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 			sym = target
 		}
 		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+		if chained {
+			out = chainReadMembers(resolver, sem, sym, out)
+		}
 	})
+	return out
+}
+
+// chainReadMembers replaces the features among members, and those sym's generals hold, by what a
+// chain reads off sym under each one's name, dropping a name the chain does not resolve.
+func chainReadMembers(resolver *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
+	// A member sym's namespace holds stays unless a general declares it and the chain refuses its name.
+	inherited := map[*symbols.Symbol]bool{}
+	var out []*symbols.Symbol
+	judged := map[string]bool{}
+	for _, general := range resolver.GeneralsClosure(sym) {
+		for _, candidate := range sem.MembersOf(general) {
+			if !candidate.IsFeature() {
+				continue
+			}
+			inherited[candidate] = true
+			name := symbols.MemberName(candidate)
+			if judged[name] {
+				continue
+			}
+			judged[name] = true
+			if read, ok := resolver.ChainMember(sym, name); ok && read != nil && !slices.Contains(out, read) {
+				out = append(out, read)
+			}
+		}
+	}
+	for _, member := range members {
+		if !inherited[member] && !slices.Contains(out, member) {
+			out = append(out, member)
+		}
+	}
 	return out
 }
 
@@ -878,6 +917,22 @@ func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symb
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
 		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+	})
+	return out
+}
+
+// AliasTarget returns the element sym names when it is an alias, else sym.
+func (w *Workspace) AliasTarget(sym *symbols.Symbol) *symbols.Symbol {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return sym
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := sym
+	w.queryLocked(sym.DocName, func(resolver *resolve.Resolver, _ *semantics.Model) {
+		if target, ok := resolver.ResolveAliasTarget(sym); ok && target != nil {
+			out = target
+		}
 	})
 	return out
 }
@@ -900,7 +955,9 @@ func (w *Workspace) ImportedInto(scope *symbols.Scope) []*symbols.Symbol {
 
 // SpecializableBy keeps of features, each visible from scope, those declaring (nil when it declares
 // no name) may subset or, redefining, redefine in owner with no error; what is no feature is kept.
-func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining bool, features []*symbols.Symbol) []*symbols.Symbol {
+// Chained, the features end a feature chain, by which a subsetting reaches what declaring does not access itself;
+// the target declaring writes at the offset at is the one being replaced.
+func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining, chained bool, at int, features []*symbols.Symbol) []*symbols.Symbol {
 	if scope == nil {
 		return features
 	}
@@ -908,7 +965,7 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		targets := passes.NewUsageTargets(sem, w.index, resolver, declaring)
+		targets := passes.NewUsageTargets(sem, w.index, resolver, declaring, at)
 		for _, named := range features {
 			// An alias is judged as the element it names.
 			feature := named
@@ -918,9 +975,13 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 					continue
 				}
 			}
+			// A redefinition names a member of its owner's supertypes, which no chain from the owner's own feature reaches.
+			if feature.IsFeature() && chained && redefining {
+				continue
+			}
 			// A feature the usage cannot access, or a constant one a varying usage names, is refused (KerML 8.3.3.3.9, 8.3.3.3.10).
 			if feature.IsFeature() && declaring != nil && feature != declaring &&
-				(!sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
+				(!chained && !sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
 				continue
 			}
 			if feature.IsFeature() && (!targets.Takes(feature, redefining) || redefining &&
@@ -929,10 +990,29 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 						!sem.RedefinitionFeaturingTypesDiffer(declaring, feature)))) {
 				continue
 			}
+			// Strict conformance has a redefinition name a member of its declaring type.
+			if feature.IsFeature() && redefining && !chained &&
+				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, symbols.LastSegment(named.Name)) {
+				continue
+			}
 			out = append(out, named)
 		}
 	})
 	return out
+}
+
+// redefinitionOwner is the type that declares declaring, owner when it is not declared yet.
+func redefinitionOwner(sem *semantics.Model, owner, declaring *symbols.Symbol) *symbols.Symbol {
+	if declaring == nil {
+		return owner
+	}
+	if typ := sem.OwningType(declaring); typ != nil {
+		return typ
+	}
+	if declaring.OwnerScope != nil && declaring.OwnerScope.Owner() != nil {
+		return declaring.OwnerScope.Owner()
+	}
+	return owner
 }
 
 // MembersOfSpecializable returns what declaring, being written in sym, may name from scope as what it

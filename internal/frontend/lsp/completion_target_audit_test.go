@@ -57,6 +57,16 @@ func TestCompletionAtAUsagesTargetOffersWhatStrictValidationAccepts(t *testing.T
 		{"flow f ::> g of ", "", ends},
 		{"message m of x ", "", " from a to b;"},
 	}
+	// Each kind of usage against the members of each library definition a usage kind implies.
+	for _, kind := range []string{"item", "part", "attribute", "action", "port", "ref item", "occurrence"} {
+		for _, library := range []string{"Items::Item::", "Parts::Part::", "Actions::Action::", "Ports::Port::",
+			"Occurrences::Occurrence::", "Base::Anything::", "Performances::Performance::", "Objects::Object::"} {
+			if kind == "item" && library == "Parts::Part::" {
+				continue // listed above
+			}
+			positions = append(positions, struct{ before, after, rest string }{kind + " y ", library, ";"})
+		}
+	}
 	for _, pos := range positions {
 		for _, op := range []string{":>", ":>>", "::>"} {
 			if op == "::>" && strings.HasSuffix(pos.after, ", ") {
@@ -159,6 +169,33 @@ func TestCompletionAtABarePayloadOffersWhatTheOwnerInherits(t *testing.T) {
 					if d.Severity == diag.SeverityError {
 						t.Errorf("%s is accepted: %s: %s", name, d.Code, d.Message)
 					}
+				}
+			}
+		})
+	}
+}
+
+// After a dot the target ends a feature chain, which a subsetting may follow to a feature its usage
+// does not access by itself; each name offered there validates, and a redefinition is offered none.
+func TestCompletionAtAUsagesChainedTargetOffersWhatTheChainReaches(t *testing.T) {
+	const open = "package M { item def Fuel;\n part def Tank { private item hid : Fuel; item vis : Fuel; }\n" +
+		" part def P { part tank : Tank;\n "
+	for _, pos := range []struct {
+		decl string
+		vis  bool
+	}{
+		{"item y :> tank.", true}, {"item y subsets tank.", true}, {"ref item y ::> tank.", true},
+		{"item y :>> tank.", false}, {"item y redefines tank.", false},
+	} {
+		t.Run(pos.decl, func(t *testing.T) {
+			src := open + pos.decl + "; } }\n"
+			labels := completionAt(t, src, pos.decl)
+			if _, ok := labels["vis"]; ok != pos.vis {
+				t.Errorf("vis is offered = %v, want %v", ok, pos.vis)
+			}
+			for name := range labels {
+				if errs := strictErrors(strings.Replace(src, pos.decl, pos.decl+name, 1)); len(errs) > 0 {
+					t.Errorf("%s is offered but reports %v", name, errs)
 				}
 			}
 		})

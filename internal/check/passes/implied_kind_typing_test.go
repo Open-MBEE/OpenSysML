@@ -104,3 +104,20 @@ func TestDeclaredEndKeepsTheLibraryEndsOfAnInterfaceAndAnAllocation(t *testing.T
 		t.Errorf("unresolved at lines %v, want %v", got, want)
 	}
 }
+
+// A connection definition that only shares the library interface's name is a connection: its
+// declared ends hide the library's.
+func TestDeclaredEndHidesTheLibraryEndsOfALibraryNamesake(t *testing.T) {
+	src := `package Interfaces {
+	part def W;
+	connection def Interface { end a : W; end b : W; }
+	part w1 : W;
+	part w2 : W;
+	connection c : Interface connect w1 to w2;
+	ref r1 = c.source;
+	ref r2 = c.a;
+}`
+	if got, want := errorLines(t, src, "unresolved"), []int{7}; !slices.Equal(got, want) {
+		t.Errorf("unresolved at lines %v, want %v", got, want)
+	}
+}

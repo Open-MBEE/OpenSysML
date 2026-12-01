@@ -66,6 +66,14 @@ func TestCompletionAtAFlowsUsageTargetOffersTheNamesStrictValidationAccepts(t *t
 				t.Parallel()
 				src := open + decl + sh.rest + "\n } }\n"
 				at := strings.Index(src, decl) + len(decl)
+				// A message typed by a flow definition with ends of its own is refused at its header whatever
+				// it names, as the pilot refuses it ("Cannot have more than two ends"); the names are graded apart.
+				all, strictErrors := strictErrors, strictErrors
+				if strings.HasPrefix(sh.before, "message f : Carry") {
+					strictErrors = func(src string) []string {
+						return slices.DeleteFunc(all(src), func(e string) bool { return strings.HasPrefix(e, "connector-ends: f has 4 ends") })
+					}
+				}
 				offered := map[string]bool{}
 				for name, item := range completionAt(t, src, decl) {
 					text := name

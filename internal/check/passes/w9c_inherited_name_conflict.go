@@ -145,7 +145,7 @@ type UsageTargets struct {
 }
 
 // NewUsageTargets judges targets for usage, which may be nil where none is declared.
-func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resolve.Resolver, usage *symbols.Symbol) *UsageTargets {
+func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resolve.Resolver, usage *symbols.Symbol, at int) *UsageTargets {
 	t := &UsageTargets{model: model, resolver: resolver, usage: usage}
 	if usage == nil || model == nil || idx == nil || idx.Library(usage) {
 		return t
@@ -165,7 +165,13 @@ func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resol
 		if rel == nil || rel.Kind == ast.RelTyping {
 			continue
 		}
-		if general := model.GeneralizationTargetOf(usage, rel); general != nil && !general.IsFeature() {
+		general := model.GeneralizationTargetOf(usage, rel)
+		if general == nil {
+			continue
+		}
+		// So is the target written at the offset, which the one chosen replaces.
+		_, span := ast.TargetName(rel.Target)
+		if !general.IsFeature() || rel.Target != nil && span.Offset <= at && at <= span.End() {
 			t.unwritten = append(t.unwritten, general)
 		}
 	}
@@ -512,9 +518,6 @@ func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.
 func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols.Symbol, also ...*symbols.Symbol) w9cReach {
 	var out w9cReach
 	seen := map[*symbols.Symbol]bool{sym: true}
-	for _, sup := range but {
-		seen[sup] = true
-	}
 	var walk func(*symbols.Symbol)
 	walk = func(cur *symbols.Symbol) {
 		if cur != sym {
@@ -523,7 +526,7 @@ func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols
 		sups := c.model.DirectSupertypes(cur)
 		implied := c.model.ImplicitGenerals(cur)
 		for _, sup := range sups {
-			if sup == nil || seen[sup] {
+			if sup == nil || seen[sup] || cur == sym && slices.Contains(but, sup) {
 				continue
 			}
 			// The base usage a kind implies is typed by the kind's base definition,
@@ -550,7 +553,7 @@ func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols
 		// A reference subsetting (`::>`, `perform b.a`) is a subsetting, so the
 		// referenced feature's type is a base of the referencing usage too.
 		for _, ref := range c.referenceSubsettings(cur) {
-			if seen[ref] {
+			if seen[ref] || cur == sym && slices.Contains(but, ref) {
 				continue
 			}
 			seen[ref] = true
@@ -568,7 +571,7 @@ func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols
 			stands = c.model.FeatureTypes(implied)
 		}
 		for _, def := range stands {
-			if isDefKind(def.Kind) && c.idx.Library(def) && !seen[def] {
+			if isDefKind(def.Kind) && c.idx.Library(def) && !slices.Contains(out.bases, def) {
 				seen[def] = true
 				out.bases = append(out.bases, def)
 			}

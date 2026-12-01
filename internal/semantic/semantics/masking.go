@@ -185,8 +185,8 @@ func (m *Model) declaredEndRedefinitions(sym *symbols.Symbol) []*symbols.Symbol 
 		return nil
 	}
 	// The pilot keeps `source` and `target` on an interface and an allocation declaring their ends.
-	if owner := sym.OwnerScope.Owner(); m.conformsByName(owner, "Interfaces::Interface") ||
-		m.conformsByName(owner, "Allocations::Allocation") {
+	if owner := sym.OwnerScope.Owner(); m.conformsByLibraryName(owner, "Interfaces::Interface") ||
+		m.conformsByLibraryName(owner, "Allocations::Allocation") {
 		return nil
 	}
 	return m.implicitEndRedefinitions(sym)
@@ -485,6 +485,35 @@ func (m *Model) NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.
 // specializations from inheriting candidate through sym (KerML 8.3.3.1.10, condition 2).
 func (m *Model) OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool {
 	return m.ownRedefinitions(sym, nil).masks(m, m.aliased(candidate))
+}
+
+// OwnDirectlyRedefined reports whether a feature sym declares redefines candidate itself, by clause
+// or by position, which keeps a member read off sym from reaching candidate through sym; what
+// candidate redefines in turn is still read through a general that passes it on, as the pilot
+// resolves it. A usage's end or result parameter redefines the one of each of its generals.
+func (m *Model) OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool {
+	own := m.ownRedefinitions(sym, nil)
+	candidate = m.aliased(candidate)
+	if own == nil || candidate == nil || candidate.OwnerScope == sym.Scope {
+		return false
+	}
+	if own.direct[candidate] {
+		return true
+	}
+	if !sym.IsFeature() {
+		return false
+	}
+	for _, end := range m.ownedEnds(sym) {
+		if end != nil && slices.Contains(m.endRedefinitionsOver(end, m.DirectSupertypes(sym)), candidate) {
+			return true
+		}
+	}
+	if result := m.parametersOf(sym).result.sym; result == nil || result.OwnerScope != sym.Scope {
+		return false
+	}
+	return slices.ContainsFunc(m.DirectSupertypes(sym), func(general *symbols.Symbol) bool {
+		return behaviorLike(general) && m.parametersOf(general).result.sym == candidate
+	})
 }
 
 // OwnNamingRedefiner returns the feature sym declares in place of masked, named
