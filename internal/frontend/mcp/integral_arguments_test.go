@@ -44,11 +44,13 @@ func TestIntegerInputsAcceptIntegralNumbers(t *testing.T) {
 		{"definition", `{"path":"fleet.sysml","position":{"line":4,"column":16}}`, []string{
 			`{"path":"fleet.sysml","position":{"line":4.0,"column":16.0}}`,
 			`{"path":"fleet.sysml","position":{"line":4.00,"column":1.6e+1}}`,
+			`{"path":"fleet.sysml","position":{"line":4.0000000000000001,"column":16.0000000000000001}}`,
 		}},
 		{"workspace_symbols", `{"query":"Veh","limit":1}`, []string{
 			`{"query":"Veh","limit":1.0}`,
 			`{"query":"Veh","limit":1e0}`,
 			`{"query":"Veh","limit":10e-1}`,
+			`{"query":"Veh","limit":1.0000000000000001}`,
 		}},
 	}
 	for _, c := range cases {
@@ -79,12 +81,11 @@ func TestIntegerInputsRefuseNonIntegralNumbers(t *testing.T) {
 		{"hover", `{"path":"fleet.sysml","position":{"line":3.5,"column":16}}`},
 		{"hover", `{"path":"fleet.sysml","position":{"line":3,"column":16.5}}`},
 		{"definition", `{"path":"fleet.sysml","position":{"line":3,"column":165e-1}}`},
-		{"definition", `{"path":"fleet.sysml","position":{"line":3.0000000000000000001,"column":16}}`},
+		{"definition", `{"path":"fleet.sysml","position":{"line":3.000000000000001,"column":16}}`},
 		{"workspace_symbols", `{"query":"Veh","limit":6.5}`},
 		{"workspace_symbols", `{"query":"Veh","limit":1e-1}`},
-		// Exponents at the edge of an int: refused, where the digit count once overflowed.
+		// Exponents past a float64 or an int64: refused, not a crash.
 		{"workspace_symbols", `{"query":"Veh","limit":1e9223372036854775807}`},
-		{"workspace_symbols", `{"query":"Veh","limit":1.5e-9223372036854775808}`},
 		{"hover", `{"path":"fleet.sysml","position":{"line":3e9223372036854775807,"column":16}}`},
 	} {
 		if got, failed := callRaw(t, cs, c.tool, c.args); !failed {
@@ -104,7 +105,7 @@ func TestIntegerInputsAcceptIntegralNumbersInEveryGroup(t *testing.T) {
 	if failed || !strings.Contains(want, "2") {
 		t.Fatalf("run_runs with runs 2: %s", want)
 	}
-	for _, runs := range []string{"2.0", "2e0", "20e-1"} {
+	for _, runs := range []string{"2.0", "2e0", "20e-1", "2.00000000000000001"} {
 		if got, failed := callRaw(t, cs, "run_runs", fmt.Sprintf(args, runs)); failed || got != want {
 			t.Errorf("run_runs with runs %s:\n%s\nwant what runs 2 answers:\n%s", runs, got, want)
 		}

@@ -3,6 +3,7 @@ package toolkit
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -54,45 +55,16 @@ func integralNumbers(v any) (any, bool) {
 	return v, changed
 }
 
-// integerLiteral is the integer spelling of a JSON number written with a fraction
-// or exponent, when its value is a whole number an int64 holds; the test is exact.
+// integerLiteral is the integer spelling of a JSON number written with a fraction or
+// exponent, when the float64 it parses to is a whole number an int64 holds.
 func integerLiteral(lit string) (string, bool) {
-	mantissa, exponent, hasExp := strings.Cut(strings.ToLower(lit), "e")
-	whole, frac, hasFrac := strings.Cut(mantissa, ".")
-	if !hasExp && !hasFrac {
+	if !strings.ContainsAny(lit, ".eE") {
 		return "", false
 	}
-	sign := ""
-	if strings.HasPrefix(whole, "-") {
-		sign, whole = "-", whole[1:]
-	}
-	digits := strings.TrimLeft(whole+frac, "0")
-	if digits == "" {
-		return sign + "0", true
-	}
-	shift := 0
-	if hasExp {
-		var err error
-		// Past these bounds the value has no integer part or more digits than an int64.
-		if shift, err = strconv.Atoi(exponent); err != nil || shift < -len(whole) || shift > len(frac)+19 {
-			return "", false
-		}
-	}
-	if shift -= len(frac); shift >= 0 {
-		// An int64 has at most 19 digits.
-		if len(digits)+shift > 19 {
-			return "", false
-		}
-		digits += strings.Repeat("0", shift)
-	} else {
-		cut := len(digits) + shift
-		if cut <= 0 || strings.Trim(digits[cut:], "0") != "" {
-			return "", false
-		}
-		digits = digits[:cut]
-	}
-	if _, err := strconv.ParseInt(sign+digits, 10, 64); err != nil {
+	// A number past a float64 is an error here, so it stays as written.
+	f, err := strconv.ParseFloat(lit, 64)
+	if err != nil || f != math.Trunc(f) || f < -1<<63 || f >= 1<<63 {
 		return "", false
 	}
-	return sign + digits, true
+	return strconv.FormatInt(int64(f), 10), true
 }
