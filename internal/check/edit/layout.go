@@ -166,9 +166,14 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	var beside []*semantics.LayoutSite
+	besideFeatures := features
 	if bindings != nil && lone != nil {
-		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 {
-			features = setFeatures(lone, beside, bindings)
+		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 && op.Drawn {
+			// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
+			besideFeatures = setFeatures(features, lone, nil, bindings)
+		} else if len(beside) > 0 {
+			features = setFeatures(features, lone, beside, bindings)
+			besideFeatures = features
 		}
 	}
 	var splices []splice
@@ -228,7 +233,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	if bindings != nil && lone != nil {
-		more, err := m.setBeside(i, op, r, beside, target, bindings, features)
+		more, err := m.setBeside(i, op, r, beside, target, bindings, besideFeatures)
 		if err != nil {
 			return nil, err
 		}
@@ -380,19 +385,17 @@ func (m Model) besideSites(renderer *view.Renderer, sem *semantics.Model, site *
 	return out
 }
 
-// setFeatures are the features a set of the one node rewrites in site and each of beside: those
-// the edit binds and those every one of them binds, leaving what only some state where it is.
-func setFeatures(site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
-	var features []string
-	for _, b := range bindings {
-		features = append(features, b.Feature)
-	}
+// setFeatures are those of known a set of the one node rewrites in site and each of beside: the
+// ones the edit binds and the ones every one of them binds, leaving what only some state.
+func setFeatures(known []string, site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
 	binds := func(of *semantics.LayoutSite, feature string) bool {
 		return slices.ContainsFunc(of.Bindings, func(b semantics.MetadataBinding) bool { return b.Feature == feature })
 	}
-	for _, b := range site.Bindings {
-		if !slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool { return !binds(other, b.Feature) }) {
-			features = append(features, b.Feature)
+	var features []string
+	for _, feature := range known {
+		stated := slices.ContainsFunc(bindings, func(b MetadataValue) bool { return b.Feature == feature })
+		if stated || binds(site, feature) && !slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool { return !binds(other, feature) }) {
+			features = append(features, feature)
 		}
 	}
 	return features

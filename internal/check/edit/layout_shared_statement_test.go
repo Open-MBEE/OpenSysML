@@ -135,3 +135,41 @@ func TestClearingANamedLayoutAnotherDocumentRefersToIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// Moving the one node two Layouts place keeps the compartment switches both state: a move
+// writes the place, and what it never writes is not its to remove.
+func TestMovingAMergedNodeKeepsTheCompartmentSwitchesItsLayoutsState(t *testing.T) {
+	src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
+		"\t\tmetadata Layout about Plant::tank1::valve { x = 300; y = 200; showParts = false; }\n" +
+		"\t\tmetadata Layout about Plant::tank2::valve { x = 500; y = 200; showParts = false; }\n\t}\n}\n"
+	for _, drawn := range []bool{false, true} {
+		op := SetLayout("P::Plant::tank2::valve", "P::v", &semantics.Layout{X: 340, Y: 200})
+		op.Drawn = drawn
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(res.Content); strings.Count(got, "x = 340; y = 200; showParts = false;") != 2 {
+			t.Errorf("drawn %v: the move wrote:\n%s", drawn, got)
+		}
+	}
+}
+
+// A drawing states the whole Style of the node it draws: an outline it no longer has is removed
+// from the Style drawing the node, where a set naming one property keeps what only it states.
+func TestADrawingRemovingAnOutlineOfAMergedNodeRemovesIt(t *testing.T) {
+	src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
+		"\t\tmetadata Style about Plant::tank1::valve { fill = \"#00FF00\"; line = \"#0000FF\"; }\n" +
+		"\t\tmetadata Style about Plant::tank2::valve { fill = \"#00FF00\"; }\n\t}\n}\n"
+	for drawn, lines := range map[bool]int{true: 0, false: 1} {
+		op := SetStyle("P::Plant::tank2::valve", "P::v", &semantics.Style{Fill: "#FFCC00"})
+		op.Drawn = drawn
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(res.Content); strings.Count(got, "line = ") != lines || strings.Count(got, "fill = \"#FFCC00\";") != 2 {
+			t.Errorf("drawn %v: the edit wrote, want %d outline(s):\n%s", drawn, lines, got)
+		}
+	}
+}
