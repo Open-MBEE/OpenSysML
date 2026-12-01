@@ -113,10 +113,12 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	}
 	splices = m.addressed(splices, i, op, in)
 	if bindings == nil && target.sole {
+		cleared := []ast.Node{site.Node}
 		for _, other := range in.fallbackSites(sem, target, site) {
-			if other.Node == site.Node {
+			if slices.Contains(cleared, other.Node) {
 				continue
 			}
+			cleared = append(cleared, other.Node)
 			more, err := m.clearedFor(i, op, r, sem, other, target)
 			if err != nil {
 				return nil, err
