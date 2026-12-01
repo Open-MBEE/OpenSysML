@@ -78,6 +78,10 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			target.owner, target.owners = nil, nil
 		}
 	}
+	if named, others := in.sharedAboutRefs(r, sem, site, target); others && len(named) == 0 {
+		// A statement about other elements, none of its names the element's as edited, is not its own.
+		site = nil
+	}
 	if bindings == nil && op.Drawn && site != nil && target.owner != nil {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
 		// goes with any about every usage's, which its other usages' nodes must then lose too.
@@ -88,7 +92,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	var splices []splice
-	shared := in.sharedAboutRefs(r, sem, site, target)
+	shared, _ := in.sharedAboutRefs(r, sem, site, target)
 	switch {
 	case shared != nil:
 		splices = in.dropAboutRefs(site, shared)
@@ -1089,10 +1093,10 @@ func (m Model) insertAnnotation(typeFQN string, bindings []MetadataValue, target
 }
 
 // sharedAboutRefs are the names site's `about` clause gives target when it also names
-// another element, which a rewrite in place would move too; nil when it names none.
-func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) []*ast.QualifiedName {
+// another element, which a rewrite in place would move too, and whether it names another.
+func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) ([]*ast.QualifiedName, bool) {
 	if site == nil || !site.About || target.site != nil {
-		return nil
+		return nil, false
 	}
 	var naming []*ast.QualifiedName
 	others := false
@@ -1107,9 +1111,9 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 		}
 	}
 	if !others {
-		return nil
+		return nil, false
 	}
-	return naming
+	return naming, true
 }
 
 // aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by
