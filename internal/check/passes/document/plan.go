@@ -95,3 +95,10 @@ func planDiagnostic(err error) diag.Diagnostic {
 		Source:   planSource,
 	}
 }
+
+// OfConverter reports whether d states what a markup converter outside the
+// model did, missing or failing, which the same model does not get elsewhere.
+func OfConverter(d diag.Diagnostic) bool {
+	return d.Code == planSource+"-"+string(docplan.ErrorMarkupToolMissing) ||
+		d.Code == planSource+"-"+string(docplan.ErrorMarkupToolFailed)
+}

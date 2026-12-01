@@ -1173,7 +1173,12 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil}
+		// The documents' text goes with the batch: a document's prose bodies are
+		// planned from it, and without it every such body is an error.
+		batch := &passes.Batch{
+			Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+			Source: documentSourceText(documents, library),
+		}
 		passes.PrepareBatch(idx, batch)
 		if _, ok := s.analysisFromRecord(modelHash, idx, documents); !ok {
 			reads := make(map[string]*resolve.Reads, len(documents))
