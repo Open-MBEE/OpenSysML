@@ -207,6 +207,10 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 		{"parameter value", "F({ in k = G({ in i : ScalarValues::Integer; i }); k })", privateValueBody},
 		{"empty body in a parameter value", "F({ in k = G({}); k })", privateValueBody},
 		{"parameter body after a value", "F({ in k = x { doc /* d */ } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"parameter in a parameter's body", "F({ in k { in a; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"parameter in a parameter's body after a value", "F({ in k = x { in a; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"valued parameter in a parameter's body", "F({ in k = x { in a = 1; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
+		{"attribute in a parameter's body", "F({ in k = x { attribute a; } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {
