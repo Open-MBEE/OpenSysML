@@ -2463,12 +2463,28 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 // of the object performing the body: `Scope::azimuth` writes feature azimuth on it.
 func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable, ancestors []ast.Node) Statement {
 	write := assignmentWrite(m, scope)
-	if !slices.ContainsFunc(m.Members, func(member ast.Node) bool { return !isAnnotation(unwrapMembership(member)) }) {
+	bodyScope := childScope(scope, m)
+	var steps []Statement
+	var members []ast.Node
+	for _, member := range m.Members {
+		actual := unwrapMembership(member)
+		if u, ok := actual.(*ast.Usage); ok && (u.Direction != ast.DirNone || u.IsResult) {
+			// A parameter of the assignment is a feature its steps may read, not a step or a result.
+			if name, _ := ast.EffectiveName(u); name != "" {
+				declare := Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), Node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
+				steps = append(steps, withExprs(declare, exprs))
+			}
+			continue
+		}
+		if actual != nil && !isAnnotation(actual) && !statesNoStep(actual) {
+			members = append(members, member)
+		}
+	}
+	if len(members) == 0 {
 		return write
 	}
 	// The members a body declares are the assignment's own steps: they are performed, then the write is made.
-	body := lowerBlock(m, m.Members, childScope(scope, m), resolver, exprs, ancestors)
-	steps := []Statement{body, withExprs(write, exprs)}
+	steps = append(steps, lowerBlock(m, members, bodyScope, resolver, exprs, ancestors), withExprs(write, exprs))
 	return Block{Node: m, Scope: scope, Statements: steps, Order: sequencedOrder(scope, steps)}
 }
 

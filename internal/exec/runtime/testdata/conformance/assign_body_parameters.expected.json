@@ -1,0 +1,26 @@
+{
+    "type": "action",
+    "libraries": true,
+    "outputs": {
+        "a": {
+            "type": "Integer",
+            "value": 1
+        },
+        "b": {
+            "type": "Integer",
+            "value": 2
+        },
+        "c": {
+            "type": "Integer",
+            "value": 13
+        },
+        "d": {
+            "type": "Integer",
+            "value": 12
+        },
+        "e": {
+            "type": "Integer",
+            "value": 4
+        }
+    }
+}
