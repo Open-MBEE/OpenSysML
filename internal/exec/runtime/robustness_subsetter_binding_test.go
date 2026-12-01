@@ -752,3 +752,132 @@ func TestRuntimeRobustnessWriteToAnOptionalSubsetterBelowADefault(t *testing.T) 
 		}
 	}
 }
+
+// A `default` yields to a value written below it through a feature between or to a data subsetter, and
+// applies again once the subsetter is emptied, whichever was read before and between the writes.
+func TestRuntimeRobustnessDefaultFollowsWhatIsWrittenBelow(t *testing.T) {
+	parts := "part w : Node [0..1] default z; part s : Node [0..1] :> w;"
+	for _, tc := range []struct {
+		name, body string
+		writes     []string
+		want       map[string]string
+	}{
+		{"emptied", parts, []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"emptied below a required feature", "part w : Node default z; part s : Node [0..1] :> w;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"an emptied collection", "part w : Node [0..1] default z; part s : Node [*] :> w;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"written, then emptied", parts, []string{"o", ""}, map[string]string{"w": "z", "s": ""}},
+		{"a stated value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "p", "s": ""}},
+		{"a stated value written, then emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default p;", []string{"o", ""}, map[string]string{"w": "p", "s": ""}},
+		{"a stated value emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w default p;", []string{""}, map[string]string{"w": "p", "s": ""}},
+		{"written, then emptied below a collection", "part w : Node [*] default z; part s : Node [0..1] :> w;", []string{"o", ""}, map[string]string{"w": "z", "s": ""}},
+		{"a bound value emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w = p;", []string{""}, map[string]string{"w": "p", "s": ""}},
+		{"a stated value emptied through a feature between", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m default p;", []string{""}, map[string]string{"w": "p", "m": "p", "s": ""}},
+		{"a stated null emptied", "part w : Node [0..1] default z; part s : Node [0..1] :> w default null;", []string{""}, map[string]string{"w": "z", "s": ""}},
+		{"written, then written again", parts, []string{"o", "p"}, map[string]string{"w": "p", "s": "p"}},
+		{"through a feature between", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", []string{"o"}, map[string]string{"w": "o", "m": "o", "s": "o"}},
+		{"a data value", "attribute w : Integer [0..1] default 1; attribute s : Integer [0..1] :> w;", []string{"d"}, map[string]string{"w": "d", "s": "d"}},
+		{"a data value below a collection", "attribute w : Integer [*] default 1; attribute s : Integer [0..1] :> w;", []string{"d"}, map[string]string{"w": "d", "s": "d"}},
+	} {
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; attribute d : Integer = 2; " + tc.body + " } }"
+		names := slices.Sorted(maps.Keys(tc.want))
+		for _, before := range [][]string{{}, {"w"}, names} {
+			for _, order := range readOrders(names) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("%s: instantiate: %v", tc.name, err)
+				}
+				read := func(name string) []Value {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("%s, read %v, written %q, read %v: %s: %v", tc.name, before, tc.writes, order, name, err)
+					}
+					return elementsOf(fv.HeldValue())
+				}
+				for _, name := range before {
+					read(name)
+				}
+				for _, source := range tc.writes {
+					value := emptySequence()
+					if source != "" {
+						value = read(source)[0]
+					}
+					if err := inst.SetFeatureValue(ctx, "s", value); err != nil {
+						t.Fatalf("%s: s := %q: %v", tc.name, source, err)
+					}
+					// What was read before the writes is read again between them.
+					for _, name := range before {
+						read(name)
+					}
+				}
+				for _, name := range order {
+					got, want := read(name), []Value{}
+					if tc.want[name] != "" {
+						want = read(tc.want[name])
+					}
+					if len(got) != len(want) || len(got) == 1 && !ctx.equalValues(got[0], want[0]) {
+						t.Errorf("%s, read %v, written %q, read %v: %s = %v, want what %q holds", tc.name, before, tc.writes, order, name, got, tc.want[name])
+					}
+				}
+			}
+		}
+	}
+}
+
+// A value assigned to a subsetter stays beside the one its subsetted feature states or was assigned, and
+// values assigned apart below a `default` of one value leave it, whichever was read before the writes.
+func TestRuntimeRobustnessWriteBesideWhatTheSubsettedFeatureHolds(t *testing.T) {
+	below := " part s : Node [0..1] :> w;"
+	for _, tc := range []struct {
+		name, body string
+		writes     [][2]string
+		want       map[string]string
+	}{
+		{"assigned first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "p", "s": "o"}},
+		{"a collection assigned first", "part w : Node [*] default z;" + below, [][2]string{{"w", "p"}, {"s", "o"}}, map[string]string{"w": "p", "s": "o"}},
+		{"bound", "part w : Node [0..1] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "z", "s": "o"}},
+		{"a collection bound", "part w : Node [*] = z;" + below, [][2]string{{"s", "o"}}, map[string]string{"w": "z", "s": "o"}},
+		{"emptied first", "part w : Node [0..1] default z;" + below, [][2]string{{"w", ""}, {"s", "o"}}, map[string]string{"w": "", "s": "o"}},
+		{"assigned below one assigned", "part w : Node [0..1] default z; part m : Node [0..1] :> w; part s : Node [0..1] :> m;", [][2]string{{"m", "p"}, {"s", "o"}}, map[string]string{"w": "p", "m": "p", "s": "o"}},
+		{"two assigned apart", "part w : Node [0..1] default z; part u : Node [0..1] :> w;" + below, [][2]string{{"s", "o"}, {"u", "p"}}, map[string]string{"w": "z", "s": "o", "u": "p"}},
+	} {
+		src := "package test { part def Node; part def Box { part o : Node; part p : Node; part z : Node; " + tc.body + " } }"
+		names := slices.Sorted(maps.Keys(tc.want))
+		for _, before := range [][]string{{}, {"w"}, names} {
+			for _, order := range readOrders(names) {
+				ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+				if err != nil {
+					t.Fatalf("%s: instantiate: %v", tc.name, err)
+				}
+				read := func(name string) []Value {
+					fv, err := inst.GetFeatureValue(ctx, name)
+					if err != nil {
+						t.Fatalf("%s, read %v, written %v, read %v: %s: %v", tc.name, before, tc.writes, order, name, err)
+					}
+					return elementsOf(fv.HeldValue())
+				}
+				for _, name := range before {
+					read(name)
+				}
+				for _, write := range tc.writes {
+					value := emptySequence()
+					if write[1] != "" {
+						value = read(write[1])[0]
+					}
+					if err := inst.SetFeatureValue(ctx, write[0], value); err != nil {
+						t.Fatalf("%s: %s := %q: %v", tc.name, write[0], write[1], err)
+					}
+				}
+				for _, name := range order {
+					got, want := read(name), []Value{}
+					if tc.want[name] != "" {
+						want = read(tc.want[name])
+					}
+					if len(got) != len(want) || len(got) == 1 && !ctx.equalValues(got[0], want[0]) {
+						t.Errorf("%s, read %v, written %v, read %v: %s = %v, want what %q holds", tc.name, before, tc.writes, order, name, got, tc.want[name])
+					}
+				}
+			}
+		}
+	}
+}

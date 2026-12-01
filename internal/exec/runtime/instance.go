@@ -1357,8 +1357,8 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	// A `default` applies only where nothing else populates the feature: the members subsetting it do
 	// (KerML 1.1 §7.4.11), whether the feature holds one value or many.
 	if ctx.valueBinds(fv.Feature) && ctx.defaultYields(inst, fv.Feature) {
-		// Where only an optional feature below makes an object, the feature holds that one.
-		if !ctx.populatedBelow(inst, name) {
+		// Where only an optional feature below makes an object or states a `default`, the feature holds that one.
+		if !ctx.populatedBelow(inst, name) || ctx.emptiedBelow(inst, name, map[featureValueRef]bool{}) {
 			contributed, err := ctx.subsettingContributions(inst, name)
 			if err != nil {
 				return nil, err
@@ -2169,13 +2169,20 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 			continue
 		}
 		name, subsetted := fv.Feature.Name, held.Feature.Name
+		// A value written to a feature stays beside the one a feature it subsets states or was assigned.
+		if fv.Written && (other == subsetted || ctx.subsetsFeature(inst, name, other)) {
+			continue
+		}
 		// Two declared parts stay apart, each feature holding the one it names; two objects written apart are not merged.
 		if ctx.mayBeOneObject(value, within) {
 			if !fv.Written && !held.Written && !ctx.written(inst, other) {
 				continue
 			}
-			return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
-				inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
+			// Only a feature of one value has its features hold one object; one of many is told what it lacks.
+			if held.Feature.Scalar() {
+				return fmt.Errorf("feature value %s.%s: %w: %s and %s must hold one object, as %s holds both",
+					inst.Type.Name, name, errOneValueNotBuilt, name, other, subsetted)
+			}
 		}
 		// A data value the subsetted feature's type admits none like is refused for its type, whatever that one states.
 		if _, object := value.Object(); !object && held.Feature.Type != nil {

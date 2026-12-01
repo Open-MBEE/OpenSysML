@@ -732,6 +732,14 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 			if err != nil {
 				return err
 			}
+			// A subsetter written empty still gives the feature what its own `default` states.
+			if len(held) == 0 && sub.Written && feat.statesValue() {
+				stated, err := ctx.evalFeatureValueDefault(holder, sub, feat.Name)
+				if err != nil {
+					return err
+				}
+				held = elementsOf(stated)
+			}
 			// The feature holds what its subsetter does, so a write to the subsetter is one it reads again.
 			if fv := inst.FeatureValues[name]; fv != nil && fv != sub {
 				ctx.listHeld(sub, fv)
@@ -1342,18 +1350,64 @@ func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
 		return false
 	}
 	yields := false
+	var assigned []Value
 	for _, bound := range ctx.boundConnectorsOf(inst, feat.Name) {
 		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, sub *EffectiveFeature) error {
-			// An optional subsetter populates it only with an object written to it, or one its body or a feature below it asks for.
-			makes := ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedBelow(holder, sub.Name) || ctx.written(holder, sub.Name)
-			yields = yields || sub.DefaultValue != nil || !ctx.holdsData(sub) && makes
+			if fv := holder.FeatureValues[sub.Name]; fv != nil && fv.Written {
+				for _, value := range elementsOf(fv.HeldValue()) {
+					if !slices.ContainsFunc(assigned, func(in Value) bool { return ctx.equalValues(value, in) }) {
+						assigned = append(assigned, value)
+					}
+				}
+			}
+			// A subsetter populates it with the value it states until written, one written at or below it, or an
+			// object its body or a feature below it asks for.
+			unwritten := !ctx.written(holder, sub.Name)
+			makes := unwritten && ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedBelow(holder, sub.Name)
+			states := (unwritten && sub.DefaultValue != nil || sub.statesValue()) || ctx.holdsWrite(holder, sub.Name, map[string]bool{})
+			yields = yields || states || !ctx.holdsData(sub) && makes
 			return nil
 		}, func([]Value) {})
 		if err != nil {
 			return false
 		}
 	}
-	return yields
+	// Values assigned apart to the features below are more than it holds, so its `default` stays.
+	return yields && len(assigned) < 2
+}
+
+// holdsWrite reports a feature of inst, or one below it, that a write left holding a value.
+func (ctx *Context) holdsWrite(inst *Instance, name string, seen map[string]bool) bool {
+	if seen[name] {
+		return false
+	}
+	seen[name] = true
+	if fv := inst.FeatureValues[name]; fv != nil && fv.Written && len(elementsOf(fv.HeldValue())) > 0 {
+		return true
+	}
+	for _, feat := range ctx.boundSubsettingFeaturesOf(inst, name) {
+		if ctx.holdsWrite(inst, feat.Name, seen) {
+			return true
+		}
+	}
+	return false
+}
+
+// emptiedBelow reports a feature below the named feature of inst that states a value and was written empty.
+func (ctx *Context) emptiedBelow(inst *Instance, name string, seen map[featureValueRef]bool) bool {
+	emptied := false
+	_, err := ctx.eachSubsetterOf(inst, name, false, func(holder *Instance, sub *EffectiveFeature) error {
+		key := featureValueRef{instance: holder.ID, feature: sub.Name}
+		if seen[key] {
+			return nil
+		}
+		seen[key] = true
+		fv := holder.FeatureValues[sub.Name]
+		emptied = emptied || fv != nil && fv.Written && sub.statesValue() && len(elementsOf(fv.HeldValue())) == 0 ||
+			ctx.emptiedBelow(holder, sub.Name, seen)
+		return nil
+	}, func([]Value) {})
+	return err == nil && emptied
 }
 
 // populatedBelow reports a feature of inst that a feature below it, stating a value or making an object, populates.
