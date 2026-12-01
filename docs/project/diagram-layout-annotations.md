@@ -409,7 +409,9 @@ no form drops the node silently:
 | Mermaid | left undrawn, with `%% not represented: … node(s) without a position, left undrawn` |
 | draw.io export | left undrawn, with the leading comment `<!-- notice: … node(s) without a position, left undrawn -->` |
 
-Undoing the edit restores the statement and the node's place.
+The notice is the renderer's count of the nodes left undrawn, which the clear raises by one;
+it does not name the node. Undoing the edit restores the statement, the node's place and the
+count.
 
 ### Validation (a constraint-tier pass)
 

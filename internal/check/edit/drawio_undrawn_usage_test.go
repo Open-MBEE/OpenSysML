@@ -304,12 +304,24 @@ func TestClearingOneUsagesLayoutBesideAnotherLeavesItsNodeUndrawn(t *testing.T) 
 		t.Fatal(err)
 	}
 	got := string(res.Content)
-	_, rendering, options := drawioModel(t, got, "P::v")
-	document, _ := drawioExport(t, rendering, options)
-	const notice = "without a position, left undrawn"
+	// unplaced is the count each form's notice gives of the nodes left undrawn: Mermaid's, draw.io's.
+	unplaced := func(content string) (counts [2]int) {
+		_, rendering, options := drawioModel(t, content, "P::v")
+		document, _ := drawioExport(t, rendering, options)
+		for i, form := range []string{rendering.Mermaid(), document} {
+			prefix := []string{"%% not represented: ", "<!-- notice: "}[i]
+			for line := range strings.SplitSeq(form, "\n") {
+				if rest, ok := strings.CutPrefix(strings.TrimSpace(line), prefix); ok && strings.Contains(rest, "without a position, left undrawn") {
+					_, _ = fmt.Sscanf(rest, "%d node(s)", &counts[i])
+				}
+			}
+		}
+		return counts
+	}
+	before, after := unplaced(src), unplaced(got)
 	if was, now := valvesDrawn(t, src, "P::v"), valvesDrawn(t, got, "P::v"); len(was) != 2 || fmt.Sprint(now) != "[100]" ||
-		strings.Contains(got, "tank2::valve {") || !strings.Contains(rendering.Mermaid(), notice) || !strings.Contains(document, "<!-- notice: ") || !strings.Contains(document, notice) {
-		t.Errorf("the valves are drawn %v, were %v, after:\n%s\n%s\n%s", now, was, got, rendering.Mermaid(), document)
+		strings.Contains(got, "tank2::valve {") || before[0] == 0 || before[0] != before[1] || after != [2]int{before[0] + 1, before[1] + 1} {
+		t.Errorf("the valves are drawn %v, were %v; left undrawn %v, were %v, after:\n%s", now, was, after, before, got)
 	}
 }
 
