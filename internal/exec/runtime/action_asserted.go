@@ -143,7 +143,10 @@ func (e *ActionExecutor) movedViolation() error {
 			return err
 		}
 	}
-	return nil
+	if !own {
+		return nil
+	}
+	return e.ctx.attachedViolation(e)
 }
 
 // stateViolation is the violation of the first constraint an active state, or a
@@ -262,6 +265,31 @@ func (inv *Invocation) asserting() []asserting {
 		execs = append(execs, exec)
 	}
 	return execs
+}
+
+// attachedViolation is the violation of the first constraint a behavior of an
+// object asserts of its own performance, those among started apart.
+func (ctx *Context) attachedViolation(started ...asserting) error {
+	for _, behavior := range ctx.objectBehaviors {
+		var attached asserting
+		switch {
+		case behavior.Err != nil:
+			continue
+		case behavior.State != nil:
+			attached = behavior.State
+		case behavior.Action != nil:
+			attached = behavior.Action
+		default:
+			continue
+		}
+		if slices.Contains(started, attached) {
+			continue
+		}
+		if err := assertedViolation(attached); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // propertyNames lists the names of props, in order.
