@@ -201,8 +201,8 @@ func (w *caseWalk) resolveIncludedCases() {
 func (w *caseWalk) roleNode(owner *symbols.Symbol, caseNode *Node, sym *symbols.Symbol, kind string, edgeKind EdgeKind, label string) {
 	node := &Node{ID: w.ids.take(), Kind: kind, Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
-		Geometry: w.r.geometryOf(w.view, sym, w.out), Inherited: !declares(owner, sym)}
-	w.r.dress(w.view, sym, node, w.out)
+		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
 	w.occurrences[sym] = append(w.occurrences[sym], node)
@@ -223,8 +223,8 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 	detail := strings.Join(w.r.documentation(sym), "\n")
 	node := &Node{ID: w.ids.take(), Kind: "objective", Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Detail: detail, Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
-		Geometry: w.r.geometryOf(w.view, sym, w.out), Inherited: !declares(owner, sym)}
-	w.r.dress(w.view, sym, node, w.out)
+		Geometry: w.r.inheritedGeometryOf(w.view, owner, sym, w.out), Inherited: !declares(owner, sym)}
+	w.dressRole(owner, sym, node)
 	w.append(node)
 	w.drawn[sym] = node
 	w.occurrences[sym] = append(w.occurrences[sym], node)
@@ -234,6 +234,16 @@ func (w *caseWalk) objectiveNode(owner *symbols.Symbol, caseNode *Node, sym *sym
 		w.out.drawn.noteMember(owner, sym)
 	}
 	w.edgeIDs(sym, caseNode.ID, node.ID, EdgeAnchor, "")
+}
+
+// dressRole styles and annotates a role's node as the role of owner: by the Style and
+// Notes naming it as owner's when owner inherits it, as inheritedGeometryOf places it.
+func (w *caseWalk) dressRole(owner, sym *symbols.Symbol, node *Node) {
+	if w.r.inherits(owner, sym) {
+		w.r.memberDress(w.view, owner, localName(sym), node, w.out)
+		return
+	}
+	w.r.dress(w.view, sym, node, w.out)
 }
 
 // append attaches a case node to its current container or rendering roots.

@@ -180,7 +180,7 @@ The geometry is on every node and edge the server sends (`x`, `y`,
 `width`, `height`, `route`) and in the Mermaid the REPL and the document pipeline write as
 `%% layout:` comments, so other clients can honor it; see
 [Diagram layout annotations](../project/diagram-layout-annotations.md). A drag applies to the
-tree, interconnection, state and action diagrams, which read the annotations back.
+tree, interconnection, state, action and case diagrams, which read the annotations back.
 
 The `opensysml.diagram.routing` setting decides whose routes the edges follow. Under `model`,
 the default, a stated `Route` is drawn through its waypoints exactly as above, so a diagonal

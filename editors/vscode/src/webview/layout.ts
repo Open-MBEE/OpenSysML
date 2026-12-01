@@ -162,6 +162,7 @@ export const PLACEABLE_KINDS = new Set([
   "interconnection",
   "state",
   "action",
+  "case",
 ]);
 
 /** Geometry a gesture in progress shows in place of the model's, before the model says so. */
