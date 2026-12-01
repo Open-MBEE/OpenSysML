@@ -201,6 +201,11 @@ Decisions, each with its reason:
   waypoints are one flattened sequence (`x0, y0, x1, y1, …`) because a metadata feature
   holds scalars: a sequence of pairs would need a second attribute definition for the
   pair, which no other tool would read as a point.
+- **An n-ary dot takes no `Route`.** A connection, connection definition or dependency of
+  more than two ends is drawn as a dot with a segment to each end, which no waypoint
+  steers. A `Route` written about one by hand is reported in the rendering's notices and
+  ignored; `setRoute` naming a view that draws the element so is refused rather than
+  written, and still clears a `Route` already there.
 - **A specialization edge is routed from its specific element, naming the general.** A
   `:>`, `:` or `:>>` clause declares no element of its own that an `about` could name, so
   the Route of the line a tree draws for it is stated about the specific element and
