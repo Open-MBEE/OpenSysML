@@ -205,6 +205,9 @@ type Operation struct {
 	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
 	// clearing what that one cleared is no failure.
 	repeats bool
+	// clearedBeside marks an operation whose request also edits the annotation that is about its node
+	// beside the one it writes.
+	clearedBeside bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout

@@ -1,7 +1,6 @@
 package edit
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -79,6 +78,15 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			target.owner, target.owners = nil, nil
 		}
 	}
+	if bindings == nil && op.Drawn && site != nil && target.owner != nil {
+		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
+		// goes with any about every usage's, which its other usages' nodes must then lose too.
+		target.sole = len(op.Copies) == 0
+		if !target.sole && !op.clearedBeside && in.fallbackSite(sem, target, site) != nil {
+			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))}
+		}
+	}
 	var splices []splice
 	shared := in.sharedAboutRefs(r, sem, site, target)
 	switch {
@@ -129,19 +137,19 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 	if m.inlineSiteThrough(sem, target, op.Annotation) != nil {
 		return op
 	}
-	// The member as declared is every usage's: it is written only where a Layout already places it so.
-	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym) {
+	// The member as declared is every usage's: it is written only where an annotation is already about it so.
+	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
 		return op
 	}
 	return op.declared()
 }
 
-// placedAsDeclared reports whether a Layout outside every view is about sym as declared: one in its
-// body, or one naming it through no owner that inherits it.
-func placedAsDeclared(sem *semantics.Model, sym *symbols.Symbol) bool {
+// placedAsDeclared reports whether a Layout, or an annotation of typeFQN, outside every view is about
+// sym as declared: one in its body, or one naming it through no owner that inherits it.
+func placedAsDeclared(sem *semantics.Model, sym *symbols.Symbol, typeFQN string) bool {
 	declaring := sym.Owner()
 	return slices.ContainsFunc(sem.LayoutSitesOf(sym), func(site *semantics.LayoutSite) bool {
-		if site.TypeFQN != semantics.LayoutFQN || site.View != nil {
+		if site.TypeFQN != semantics.LayoutFQN && site.TypeFQN != typeFQN || site.View != nil {
 			return false
 		}
 		via := sem.MemberLayoutOwner(site, sym)
@@ -159,6 +167,23 @@ func (m Model) statedForAll(i int, op Operation, sem *semantics.Model, target la
 		if site.TypeFQN == op.Annotation && site.General == nil && site.View != nil && site.View.Decl == target.view.Decl &&
 			symbols.DocNameOf(site.Scope) == m.Source.Name() && sem.AboutDeclared(site, target.sym) {
 			return site
+		}
+	}
+	return nil
+}
+
+// fallbackSite is an annotation, stated where site is, that still applies to the inherited member
+// target once site no longer names it: one about more usages than target's, or about it as declared.
+func (m Model) fallbackSite(sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) *semantics.LayoutSite {
+	every := target
+	every.alike = true
+	for _, other := range sem.LayoutSitesOf(target.sym) {
+		if other == site || other.TypeFQN != site.TypeFQN || other.General != nil || (other.View == nil) != (site.View == nil) ||
+			other.View != nil && other.View.Decl != site.View.Decl {
+			continue
+		}
+		if every.through(sem, other) && every.nearness(sem, other) < every.nearness(sem, site) || !every.through(sem, other) && sem.AboutDeclared(other, target.sym) {
+			return other
 		}
 	}
 	return nil
@@ -232,6 +257,8 @@ func (m Model) checkCopies(ops []Operation) error {
 		typeFQN, view, target string
 		site                  *semantics.LayoutSite
 	}
+	// beside is the annotation still about a node once the one written no longer names it.
+	beside := map[int]*semantics.LayoutSite{}
 	written := func(i int, op Operation) annotation {
 		if sem == nil {
 			_, sem = m.resolver()
@@ -239,7 +266,13 @@ func (m Model) checkCopies(ops []Operation) error {
 		op = m.inStatingView(i, op, sem)
 		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
 			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
-				if site := cmp.Or(in.layoutSite(sem, target, op.Annotation), in.statedForAll(i, op, sem, target)); site != nil {
+				if site := in.layoutSite(sem, target, op.Annotation); site != nil {
+					if target.owner != nil {
+						beside[i] = in.fallbackSite(sem, target, site)
+					}
+					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
+				}
+				if site := in.statedForAll(i, op, sem, target); site != nil {
 					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
 				}
 			}
@@ -247,12 +280,14 @@ func (m Model) checkCopies(ops []Operation) error {
 		return annotation{typeFQN: op.Annotation, view: op.View, target: op.Target}
 	}
 	var keys []annotation
-	edits, copies := map[annotation][]int{}, map[annotation][]string{}
+	edits, copies, besides := map[annotation][]int{}, map[annotation][]string{}, map[int]*semantics.LayoutSite{}
 	for i, op := range ops {
 		if len(op.Copies) == 0 || op.Target == "" || op.Annotation == "" {
 			continue
 		}
+		delete(beside, i)
 		key := written(i, op)
+		besides[i] = beside[i]
 		if edits[key] = append(edits[key], i); len(edits[key]) > 1 {
 			ops[i].repeats = key.site != nil
 			continue
@@ -264,6 +299,9 @@ func (m Model) checkCopies(ops []Operation) error {
 			}
 		}
 		sort.Strings(copies[key])
+	}
+	for i, own := range besides {
+		ops[i].clearedBeside = own != nil && slices.ContainsFunc(keys, func(k annotation) bool { return k.site == own })
 	}
 	for _, key := range keys {
 		names, at := copies[key], edits[key]
@@ -347,6 +385,8 @@ type layoutTarget struct {
 	// alike marks an operation read from a drawing, which edits every node drawn of the member:
 	// an annotation about every usage's may be the one it rewrites.
 	alike bool
+	// sole marks the only node drawn of the member, cleared in a drawing: every annotation about it goes.
+	sole  bool
 	about string
 	// site is the annotation itself when the operation declares it, as a
 	// setNote or setPicture may: it is rewritten whatever else the element carries.
@@ -1085,7 +1125,11 @@ func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *sem
 		}
 	}
 	if target.owner != nil {
-		return target.through(sem, named)
+		// A name about fewer of the owners than the site rewritten is about other usages' too.
+		if target.sole {
+			return target.through(sem, named) || sem.AboutDeclared(named, member)
+		}
+		return target.through(sem, named) && target.nearness(sem, named) >= target.nearness(sem, site)
 	}
 	return sem.AboutDeclared(named, member)
 }
