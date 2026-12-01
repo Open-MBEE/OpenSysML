@@ -171,10 +171,10 @@ type Renderer struct {
 	included []*symbols.Symbol
 	// performers caches, by performed action, the elements performing it.
 	performers map[symbols.ElementKey][]*symbols.Symbol
-	// positional caches, per document, the positional identities of its
-	// declarations, used for the durable id of those no qualified name tells apart.
-	positionalMu sync.Mutex
-	positional   map[string]map[ast.Node]string
+	// named caches, per document, the names the conversion gives its declarations,
+	// used for the durable id of those no qualified name tells apart.
+	namedMu sync.Mutex
+	named   map[string]map[ast.Node]string
 	// laneHolders caches, by performer, the actions whose nodes it performs.
 	laneHolders map[symbols.ElementKey]map[symbols.ElementKey]bool
 }

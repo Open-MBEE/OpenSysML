@@ -49,9 +49,13 @@ func (r *Renderer) elementIDOf(index *symbols.Index, doc string, sym *symbols.Sy
 	if ok && (sym.Named() || info.FQN != index.GetFQN(sym)) {
 		return info.EffectiveID
 	}
-	if !ok && sym.Kind == symbols.SymbolAlias && index.QualifiedIdentity(sym) != "" {
-		// An alias is no element; the form writes its membership under the alias's name.
-		return identity.DerivedElementID(index.QualifiedIdentity(sym))
+	if !ok && sym.Kind == symbols.SymbolAlias {
+		// An alias is no element; the form writes its membership under the alias's name, as it is
+		// named for the conversion: a name spelled like a position ('@0') keeps its quotes.
+		if name := r.namedOf(doc, sym); name != "" {
+			return identity.DerivedElementID(name)
+		}
+		return ""
 	}
 	// With neither a name nor a position the owner's name is not an id of its own.
 	owner := sym.Owner()
@@ -80,28 +84,37 @@ func (r *Renderer) elementIDOf(index *symbols.Index, doc string, sym *symbols.Sy
 }
 
 // positionalOf names sym by its position in doc, the way the element form does; empty for a
-// declaration named without a position. It names the document at most once.
+// declaration named without a position.
 func (r *Renderer) positionalOf(doc string, sym *symbols.Symbol) string {
+	if name := r.namedOf(doc, sym); naming.IsPositionalIdentity(name) {
+		return name
+	}
+	return ""
+}
+
+// namedOf is the qualified name the conversion names sym's declaration by in doc, a positional
+// identity where it has no name of its own. It names the document at most once.
+func (r *Renderer) namedOf(doc string, sym *symbols.Symbol) string {
 	if r == nil || sym == nil || sym.Decl == nil || doc == "" || r.resolver == nil || r.text == nil {
 		return ""
 	}
-	r.positionalMu.Lock()
-	defer r.positionalMu.Unlock()
-	names, ok := r.positional[doc]
+	r.namedMu.Lock()
+	defer r.namedMu.Unlock()
+	names, ok := r.named[doc]
 	if !ok {
-		names = r.derivePositional(doc)
-		if r.positional == nil {
-			r.positional = make(map[string]map[ast.Node]string)
+		names = r.deriveNames(doc)
+		if r.named == nil {
+			r.named = make(map[string]map[ast.Node]string)
 		}
-		r.positional[doc] = names
+		r.named[doc] = names
 	}
 	return names[sym.Decl]
 }
 
-// derivePositional names the declarations of one document that the element form identifies by
-// a position, from the tree the index holds and the notation the renderer reads. It resolves
-// nothing: resolving the document here would change what later renderings of the model draw.
-func (r *Renderer) derivePositional(doc string) map[ast.Node]string {
+// deriveNames names the declarations of one document as the conversion does, from the tree the
+// index holds and the notation the renderer reads. It resolves nothing: resolving the document
+// here would change what later renderings of the model draw.
+func (r *Renderer) deriveNames(doc string) map[ast.Node]string {
 	index := r.resolver.Index()
 	if index == nil {
 		return nil
@@ -119,13 +132,7 @@ func (r *Renderer) derivePositional(doc string) map[ast.Node]string {
 	if err != nil {
 		return nil
 	}
-	positional := make(map[ast.Node]string)
-	for decl, name := range names.FQN {
-		if naming.IsPositionalIdentity(name) {
-			positional[decl] = name
-		}
-	}
-	return positional
+	return names.FQN
 }
 
 // walkNodes visits every node of a rendering once, roots, compartment rows and
