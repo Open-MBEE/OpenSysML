@@ -12,7 +12,7 @@ import (
 // A message bound to or subsetting a send action's sentMessage specializes a library flow whose ends
 // are declared apart from Message's, so it has four; one bound to or subsetting a plain message has two.
 //
-//	pilot 0.63.1: 13:3 and 14:3 Cannot have more than two ends
+//	pilot 0.63.1: lines 13 and 14, Cannot have more than two ends
 func TestSendActionSentMessageAccess(t *testing.T) {
 	ws := NewWorkspace()
 

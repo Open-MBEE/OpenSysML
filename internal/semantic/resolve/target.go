@@ -106,6 +106,16 @@ func (r *Resolver) resolveTarget(scope *symbols.Scope, target ast.Node, hide *re
 			return nil, false
 		}
 		return r.resolveQualified(scope, t.TargetType, hide)
+	case *ast.ConstructorExpr:
+		// `new T().f` reads f as a member of T, as getOperandSymbol does.
+		if t.Type == nil {
+			return nil, false
+		}
+		typ, ok := r.resolveQualified(scope, t.Type, hide)
+		if resolved, aliased := r.ResolveAliasTarget(typ); ok && aliased && resolved != nil {
+			typ = resolved
+		}
+		return typ, ok
 	default:
 		return nil, false
 	}
