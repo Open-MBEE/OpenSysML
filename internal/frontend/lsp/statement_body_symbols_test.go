@@ -45,8 +45,7 @@ func wantEachOnce(t *testing.T, what string, names []string) {
 }
 
 // The members of an unnamed assignment's or send's body are listed in the outline under the
-// action that owns the statement, as those of a named one are under its name, wherever the
-// statement stands: in a branch, a loop, another such body or an unnamed transition's effect.
+// action that owns the statement, in a branch, a loop, another such body or a transition's effect.
 func TestStatementBodyDocumentSymbols(t *testing.T) {
 	ws := model.NewWorkspace()
 	s := NewServer(ws)

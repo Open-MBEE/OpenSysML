@@ -730,6 +730,8 @@ type decoder struct {
 	nodeMemberships  map[string]membership
 	nodeMembership   map[string]bool
 	expressionNodes  map[string]bool
+	// assignedValue is set while an assignment's value is written, where no name is invoked with a bare body.
+	assignedValue bool
 	// openBodyMembers are the expression-body members being written, by IRI.
 	openBodyMembers      map[string]bool
 	featureValues        map[string]rdf.Term

@@ -52,9 +52,8 @@ func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.Documen
 	return out
 }
 
-// isUnnamedScope reports a scope no named member owns: an annotation's body, a branch or loop
-// body, an unnamed transition, an unnamed assignment's or send's own body. Its named members
-// are reached through it, since no symbol of the outline stands for it.
+// isUnnamedScope reports a scope no named member owns (an annotation's, branch's or loop's body,
+// an unnamed transition, assignment or send), whose named members are reached through it.
 func isUnnamedScope(scope *symbols.Scope) bool {
 	return scope.Owner() == nil || !scope.Owner().Named()
 }
