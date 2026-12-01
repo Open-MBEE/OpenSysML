@@ -224,7 +224,11 @@ func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, w
 			}
 			reading[v.Symbol] = true
 			defer delete(reading, v.Symbol)
+			// The binding is evaluated where the parameter is read: one a short circuit skips need not be defined.
 			for _, d := range value.Defined {
+				if v.Reached != nil {
+					d = solve.Or(solve.Not(v.Reached), d)
+				}
 				expr.Defined = append(expr.Defined, solve.Substitute(d, visit))
 			}
 			return solve.Substitute(value.Term, visit)
