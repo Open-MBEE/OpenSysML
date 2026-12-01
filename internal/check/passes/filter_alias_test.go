@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// A filter is evaluated on the memberElement of an imported membership, which
-// for an alias is the element it names, not the alias membership itself
-// (KerML 8.3.4.13.4 importedMemberships, 8.4.4.14).
+// A filter is judged on the memberElement of an imported membership, which for
+// an alias is the element it names (KerML 8.3.4.13.4, 8.4.4.14).
 func TestFilterIsEvaluatedOnTheAliasedElement(t *testing.T) {
 	const model = `package Meta { metadata def Mark; }
 package R { #Meta::Mark part def D; part def E; }
@@ -79,9 +78,8 @@ package Meta { metadata def Mark; }
 	}
 }
 
-// An alias named by an `about` annotation is asked for while the annotations are
-// indexed, when the filter its target lies behind cannot yet be judged. That
-// miss is not its answer: the alias is followed once the index is complete.
+// An alias named by an `about` annotation is asked for before the filter its
+// target lies behind can be judged; it is followed once the index is complete.
 func TestAliasAskedForWhileAboutAnnotationsAreIndexedIsFollowedAfterwards(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
