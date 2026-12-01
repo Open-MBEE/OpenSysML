@@ -1,6 +1,8 @@
 package export_test
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -320,52 +322,98 @@ func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 	}
 }
 
-// A body parameter's empty body states no element, so `in k {}` and `in k;` are one graph, written
-// `in k;`. After a value the braces are the parameter's body too: `in k = G {}` is no call.
-func TestEmptyBodyParameterBodyStatesNothing(t *testing.T) {
+// A body parameter's empty body is written back as one: `in k {}` and `in k;` each come back as
+// written from a graph without source text. After a value the braces are the parameter's body
+// too: `in k = G {}` is no call.
+func TestEmptyBodyParameterBodyIsKept(t *testing.T) {
 	model := func(parameter string) string {
 		return "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 			"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
 			"    action def A {\n        attribute x : ScalarValues::Integer;\n" +
 			"        assign x := F({ " + parameter + " k });\n    }\n}\n"
 	}
-	for _, parameter := range []string{"in k", "in k = G", "in k = x"} {
-		t.Run(parameter, func(t *testing.T) {
-			graph := func(src string) []byte {
-				turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
-				if err != nil {
-					t.Fatalf("to turtle: %v\n%s", err, src)
+	graph := func(t *testing.T, src string) []byte {
+		turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+		if err != nil {
+			t.Fatalf("to turtle: %v\n%s", err, src)
+		}
+		return withoutLayout(t, turtle)
+	}
+	for _, parameter := range []string{"in k", "in k = G", "in k = x", "in k : ScalarValues::Integer"} {
+		for _, end := range []string{" {}", ";"} {
+			t.Run(parameter+end, func(t *testing.T) {
+				src := model(parameter + end)
+				stated := graph(t, src)
+				if n := strings.Count(string(stated), "a sysml:InvocationExpression"); n != 1 {
+					t.Fatalf("the graph states %d invocations, want the one of F:\n%s", n, stated)
 				}
-				return withoutLayout(t, turtle)
-			}
-			plain := model(parameter + ";")
-			stated, want := graph(model(parameter+" {}")), graph(plain)
-			if lost, gained := tripleSetDiff(t, want, stated); len(lost)+len(gained) > 0 {
-				t.Fatalf("the empty body states another graph\n--- lost ---\n%s\n--- gained ---\n%s", lost, gained)
-			}
-			if n := strings.Count(string(stated), "a sysml:InvocationExpression"); n != 1 {
-				t.Fatalf("the graph states %d invocations, want the one of F:\n%s", n, stated)
-			}
-			elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
+				elements, err := convert.Convert("m.ttl", stated, convert.FormatTurtle, convert.FormatAPIJSON)
+				if err != nil {
+					t.Fatalf("to the API element form: %v", err)
+				}
+				for _, route := range []struct {
+					name   string
+					data   []byte
+					format convert.Format
+				}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
+					back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
+					if err != nil {
+						t.Fatalf("%s back to notation: %v", route.name, err)
+					}
+					if string(back) != src {
+						t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, src)
+					}
+					if lost, gained := tripleSetDiff(t, stated, graph(t, string(back))); len(lost)+len(gained) > 0 {
+						t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Release 0.13.0 accepted a name invoked with a bare body (`assign x := F { in i; i };`,
+// `attribute z = F { in i; i };`). The graph it wrote reads back as `F({ in i; i })`, the form
+// that parses today, with its stored source text and without.
+func TestLegacyBareBodyCallGraphIsWrittenInParentheses(t *testing.T) {
+	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_bare_body_call.ttl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stored := range []string{`assign x := F { in i; i };`, `attribute z = F { in i; i };`} {
+		if !strings.Contains(string(legacy), stored) {
+			t.Fatalf("the legacy fixture no longer stores %s", stored)
+		}
+	}
+	for name, graph := range map[string][]byte{"with source text": legacy, "without source text": withoutSourceText(t, legacy)} {
+		t.Run(name, func(t *testing.T) {
+			back, err := convert.Convert("legacy.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
 			if err != nil {
-				t.Fatalf("to the API element form: %v", err)
+				t.Fatalf("legacy graph refused: %v", err)
 			}
-			for _, route := range []struct {
-				name   string
-				data   []byte
-				format convert.Format
-			}{{"m.ttl", stated, convert.FormatTurtle}, {"m.json", elements, convert.FormatAPIJSON}} {
-				back, err := convert.Convert(route.name, route.data, route.format, convert.FormatSysML)
-				if err != nil {
-					t.Fatalf("%s back to notation: %v", route.name, err)
+			for _, want := range []string{"assign x := F({ in i; i });", "attribute z = F({ in i; i });"} {
+				if !strings.Contains(string(back), want) {
+					t.Errorf("got\n%s\nwant %s", back, want)
 				}
-				if string(back) != plain {
-					t.Errorf("%s: got\n%s\nwant\n%s", route.name, back, plain)
-				}
-				if lost, gained := tripleSetDiff(t, stated, graph(string(back))); len(lost)+len(gained) > 0 {
-					t.Errorf("%s: the notation written back states another graph\n--- lost ---\n%s\n--- gained ---\n%s", route.name, lost, gained)
-				}
+			}
+			if strings.Contains(string(back), "F { in") {
+				t.Errorf("a bare body call is written:\n%s", back)
+			}
+			if _, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle); err != nil {
+				t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
 			}
 		})
 	}
+	// A graph stating the value as the old spelling's text, which no release wrote, is refused
+	// rather than copied into notation that does not parse.
+	value := "    sysml:value expr:P__A___401_pvalue ;\n    json:ownedRelationship"
+	stripped := string(withoutSourceText(t, legacy))
+	if strings.Count(stripped, value) != 1 {
+		t.Fatal("the legacy fixture no longer states the assignment's value once")
+	}
+	text := strings.Replace(stripped, value, "    sysx:assignedValue \"F { in i; i }\" ;\n    json:ownedRelationship", 1)
+	if back, err := convert.Convert("legacy.ttl", []byte(text), convert.FormatTurtle, convert.FormatSysML); err == nil {
+		t.Fatalf("a value stated as unparseable text is written:\n%s", back)
+	}
+
 }

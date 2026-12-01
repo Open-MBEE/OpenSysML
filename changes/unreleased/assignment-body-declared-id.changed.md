@@ -41,7 +41,8 @@
   was accepted before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
   `attribute z = f({ in k = g {}; k });` parsed and are now refused; drop the `;`, or write
   `g({})` for a call. A parameter's body no longer needs the `;` (`{ in k {} k }`,
-  `{ in k = y { in a; } k }`), and what it declares is written back from RDF, which was refused.
+  `{ in k = y { in a; } k }`), and what it declares is written back from RDF, which was refused; an empty body
+  (`in k {}`) is written back as one.
   A definition named as a value in a body written as an argument (`f({ in k = g; k })`,
   `f({ in k = g {} k })`, `f({ in k; g })`, `f({ attribute a = g; a })`) is reported
   `Must be a valid feature`, as the pilot reports it and as it already was outside an argument;
