@@ -130,7 +130,8 @@ notation of every document the batch reached, each under the name the parse gave
 model of one document, that one. (`EditResult.Content`, the sole-document notation the contract
 answered first, was deprecated in 0.9.0 and removed in 0.12.0.) The operations name elements declared
 in the model's first document; `ApplyDocumentEdits` names another. A rename or cascade delete
-follows its references into the model's other documents, every touched document is re-parsed
+follows its references into the model's other documents, a rename the names the links of a
+document's prose body write as well, every touched document is re-parsed
 and re-analysed together, and either all of them are answered or the refusal — an `*EditError`
 whose `Referrers` name each referrer with its document — carries none. The client sets the
 request's `accept_documents`, which is what lets a model of several documents be edited: a
