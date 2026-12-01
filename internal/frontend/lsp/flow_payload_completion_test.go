@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Where a flow's payload names the feature it subsets, redefines or references, completion offers
+// Where a flow's payload names what it is typed by, subsets, redefines or references, completion offers
 // the features the flow inherits, `payload` among them, whether or not a sibling flow parses.
 func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 	const head = "package M { item def Fuel; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n"
@@ -15,6 +15,7 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 	}{
 		{"beside a sibling redefining flow", "flow f1 of q redefines payload : Fuel from a.o to b.i;\n flow f2 of :>> }", "f2 of :>> ", true},
 		{"beside a sibling flow redefining payload itself", "flow q redefines payload : Fuel;\n flow of :>> }", " of :>> ", true},
+		{"payload typing beside a sibling redefining flow", "flow f1 of q redefines payload : Fuel from a.o to b.i;\n flow f2 of p : }", "f2 of p : ", true},
 		{"with no sibling", "flow f2 of :>> }", "of :>> ", true},
 		{"before the ends", "flow f2 of :>> from a.o to b.i; }", "of :>> ", true},
 		{"named payload", "flow f2 of p :>> ; }", "of p :>> ", true},
@@ -28,12 +29,12 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 		{"unnamed flow before its end", "flow of :>> ; }", "of :>> ", true},
 		{"at the end of the target a named payload redefines", "flow f2 of p :>> payload : Fuel from a.o to b.i; }", ":>> payload", true},
 		{"after the target a named payload redefines", "flow f2 of p :>> payload, ; }", "payload, ", true},
-		{"payload typing", "flow f2 of p : }", "of p : ", false},
+		{"payload typing", "flow f2 of p : }", "of p : ", true},
 		{"flow's own redefinition", "flow f2 :>> }", "f2 :>> ", false},
 		{"after the ends", "flow f2 of p :>> payload from }", "from ", false},
 		{"another usage", "item x :>> }", "x :>> ", false},
 		{"partial name", "flow f2 of :>> pay }", ":>> pay", true},
-		{"second type", "flow f2 of p : Fuel, ; }", "Fuel, ", false},
+		{"second type", "flow f2 of p : Fuel, ; }", "Fuel, ", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := head + " " + tc.body + " }\n"

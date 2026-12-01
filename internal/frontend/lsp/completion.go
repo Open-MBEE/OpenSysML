@@ -75,7 +75,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 				}
 			}
 		}
-		// A flow's payload specializes a feature the flow has, inherited ones (`payload`) included.
+		// A flow's payload is typed by or specializes a feature the flow has, inherited ones (`payload`) included.
 		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadSpecializationPositionAt(doc.Content, offset) {
 			for _, sym := range s.ws.MembersOfDeclaring(scope, flow.Owner()) {
 				c.addSymbol(s, sym)
@@ -520,7 +520,7 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 }
 
 // payloadSpecializationPositionAt reports whether offset sits where a payload after `of` names
-// the feature it subsets, redefines or references: after `of`, before the flow's ends and body.
+// the feature it is typed by, subsets, redefines or references: before the flow's ends and body.
 func payloadSpecializationPositionAt(content []byte, offset int) bool {
 	if offset > len(content) {
 		offset = len(content)
@@ -542,7 +542,7 @@ func payloadSpecializationPositionAt(content []byte, offset int) bool {
 			afterOf, inList, atTarget = true, false, false
 		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
 			afterOf = false
-		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
+		case t.Kind == lexer.Colon, t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
 			t.Kind == lexer.Keyword && (t.KeywordID == "subsets" || t.KeywordID == "redefines" ||
 				t.KeywordID == "references" || t.KeywordID == "crosses"):
 			inList, atTarget = true, true
