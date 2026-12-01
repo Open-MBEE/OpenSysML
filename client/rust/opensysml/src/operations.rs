@@ -78,6 +78,10 @@ pub struct SourcesOptions {
     /// names the documents whose results may differ from it. Empty asks for nothing. Needs the
     /// `parse_sources_affected` capability.
     pub base_model_hash: String,
+    /// Whether the service keeps the model; `false` answers a transient parse.
+    /// `None` keeps it; needs `parse_sources_keep`. This version's request cannot
+    /// carry it, so a stated value is refused as [`Error::InvalidRequest`].
+    pub keep: Option<bool>,
 }
 
 /// How to run an action or state machine.
@@ -320,6 +324,12 @@ impl Connection {
         documents: &[SourceDocument],
         options: &SourcesOptions,
     ) -> Result<Model, Error> {
+        if let Some(keep) = options.keep {
+            // Sending the request without it would keep the model the caller asked not to.
+            return Err(Error::InvalidRequest(format!(
+                "keep={keep} cannot be stated: this client's ParseSources request has no keep field"
+            )));
+        }
         let encoded = documents_to_wire(documents)?;
         let mut capabilities = vec![CAPABILITY_PARSE_SOURCES];
         if documents.iter().any(SourceDocument::has_language) {

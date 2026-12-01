@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // extensionModel uses notation the pinned grammars do not admit, in the two
@@ -93,5 +95,42 @@ func TestDefaultModeIsUnchangedOverTheExamples(t *testing.T) {
 				t.Errorf("%s: diagnostic %d differs: %+v vs %+v", rel, i, want[i], got[i])
 			}
 		}
+	}
+}
+
+// A document held as its record stores one mode's diagnostics; switching the
+// mode hydrates it, so the new mode is answered from its tree both ways.
+func TestSetConformanceModeHydratesRecordedDocuments(t *testing.T) {
+	for _, from := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+		to := diag.ConformanceModeOf(!from.IsStrict())
+		t.Run(from.String()+" to "+to.String(), func(t *testing.T) {
+			cache, err := libs.NewCacheIn(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			inputs := []Input{{Name: "a.sysml", Content: []byte(extensionModel), Version: 1}}
+			cold := NewWorkspace(WithRecordCache(cache), WithConformanceMode(from))
+			cold.OpenAll(inputs)
+			cold.DiagnosticsAll([]string{"a.sysml"})
+
+			ws := NewWorkspace(WithRecordCache(cache), WithConformanceMode(from))
+			ws.OpenAll(inputs)
+			if !ws.Recorded("a.sysml") {
+				t.Fatal("a.sysml is not recorded on a warm cache: the fixture is vacuous")
+			}
+			ws.SetConformanceMode(to)
+			if ws.ConformanceMode() != to || ws.Recorded("a.sysml") {
+				t.Fatalf("mode = %v, recorded = %v", ws.ConformanceMode(), ws.Recorded("a.sysml"))
+			}
+			fresh := NewWorkspace(WithConformanceMode(to))
+			fresh.OpenAll(inputs)
+			got, want := messagesOf(ws.Diagnostics("a.sysml")), messagesOf(fresh.Diagnostics("a.sysml"))
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("diagnostics after the switch %v, a fresh %v workspace %v", got, to, want)
+			}
+			if errs := conformanceSeverities(ws, "a.sysml")[diag.SeverityError]; (errs != 0) != to.IsStrict() {
+				t.Fatalf("%d errors under %v", errs, to)
+			}
+		})
 	}
 }
