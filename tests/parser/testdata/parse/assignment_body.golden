@@ -53,4 +53,6 @@
                 (Usage kind="action" name="write" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))
           (*ast.AssignmentActionNode)
           (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
           (*ast.AssignmentActionNode))))))

@@ -474,14 +474,12 @@ func (p *Parser) parseBase() ast.Node {
 		if p.at(lexer.LParen) {
 			return setBase(p.parseInvocationTail(start, nil, qn))
 		}
-		// Handle body expression invocations: `forAll { in i; expr }`
-		// Only if LBrace followed by 'in' keyword (body expression parameter)
-		if p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
-			if bodyExpr, ok := p.bodyArgument(); ok {
-				inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{bodyExpr}, BareArgument: true}
-				inv.NodeSpan = p.spanFrom(start)
-				return setBase(inv)
-			}
+		// A body expression invocation, `forAll { in i; expr }`: a '{' followed by `in`,
+		// except in an assignment's value, where no name is invoked with a body.
+		if !p.assignmentValue && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
+			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{p.parseBodyExpr(p.peek().Span.Offset)}, BareArgument: true}
+			inv.NodeSpan = p.spanFrom(start)
+			return setBase(inv)
 		}
 		fr := &ast.FeatureReference{Name: qn}
 		fr.NodeSpan = p.spanFrom(start)
@@ -501,7 +499,6 @@ func (p *Parser) parseBase() ast.Node {
 // parseParenOrSequence parses `( )` (the null expression), `( expr )`, or
 // `( expr, expr, ... )`.
 func (p *Parser) parseParenOrSequence(start int) ast.Node {
-	defer p.setNodeBodyAhead(false)()
 	p.advance() // (
 
 	// Check for cast expression: (as Type) or (as Type[mult])
@@ -544,7 +541,6 @@ func (p *Parser) parseParenOrSequence(start int) ast.Node {
 // close: one expression, or a comma-separated sequence of them (`1, 3`), as
 // one node.
 func (p *Parser) parseSequenceExpr(close lexer.Kind) ast.Node {
-	defer p.setNodeBodyAhead(false)()
 	start := p.peek().Span.Offset
 	elems := p.parseSequenceElements(close)
 	if len(elems) == 1 {
@@ -586,7 +582,6 @@ func (p *Parser) parseConstructor(start int) ast.Node {
 // parseArgList parses `( )`, positional `( a, b )`, or named `( n=a, m=b )`.
 // Returns positional args and named args (one slice empty).
 func (p *Parser) parseArgList() ([]ast.Node, []ast.NamedArg) {
-	defer p.setNodeBodyAhead(false)()
 	p.expect(lexer.LParen, "expected '('")
 	var pos []ast.Node
 	var named []ast.NamedArg
@@ -667,71 +662,10 @@ func (p *Parser) atBodyExprMember() bool {
 	return false
 }
 
-// bodyArgument parses the body a name is invoked with. Where the '{' may instead open an action
-// node's body, it is an argument when the value goes on after it or it ends in a result expression.
-func (p *Parser) bodyArgument() (ast.Node, bool) {
-	if p.nodeBodyAhead && !p.bodyIsArgument() {
-		return nil, false
-	}
-	return p.parseBodyExpr(p.peek().Span.Offset), true
-}
-
-// bodyIsArgument reports whether the braced body ahead is an invocation's: the value goes on
-// after it, or what follows its last top-level ';' or member '}' reads as a result expression.
-func (p *Parser) bodyIsArgument() bool {
-	afterSemicolon, afterBrace, end := 1, 0, -1
-	for n, depth := 1, 1; end < 0; n++ {
-		switch p.peekN(n).Kind {
-		case lexer.EOF:
-			return false
-		case lexer.LBrace:
-			depth++
-		case lexer.RBrace:
-			switch depth--; depth {
-			case 0:
-				end = n
-			case 1:
-				afterBrace = n + 1
-			}
-		case lexer.Semicolon:
-			if depth == 1 {
-				afterSemicolon = n + 1
-			}
-		}
-	}
-	switch next := p.peekN(end + 1); {
-	case next.Kind == lexer.Semicolon, next.Kind == lexer.RParen, next.Kind == lexer.Comma, next.Kind == lexer.RBracket,
-		next.Kind == lexer.Keyword && next.KeywordID == "else":
-		return true
-	}
-	return p.exprEndsAt(afterSemicolon, end) || afterBrace > afterSemicolon && p.exprEndsAt(afterBrace, end)
-}
-
-// exprEndsAt reports whether the tokens from start up to end ahead read as one expression. It is a
-// trial: the parser is left where it was.
-func (p *Parser) exprEndsAt(start, end int) bool {
-	if start == end {
-		return false
-	}
-	// `doc /* … */` is the body's documentation; read as an expression, `doc` would be a name.
-	if first := p.peekN(start); first.Kind == lexer.Keyword && (first.KeywordID == "doc" || first.KeywordID == "comment") {
-		return false
-	}
-	cp := p.checkpoint()
-	defer p.release()
-	defer p.restore(cp)
-	defer func(ahead bool) { p.nodeBodyAhead = ahead }(p.nodeBodyAhead)
-	p.nodeBodyAhead = false
-	p.pos += start
-	p.ParseExpression()
-	return p.pos == cp.pos+end && len(p.Diagnostics) == cp.diagnosticLen
-}
-
 // parseBodyExpr parses `{ [doc] (in param ;)* (member)* resultExpr }`.
 func (p *Parser) parseBodyExpr(start int) ast.Node {
 	p.advance() // {
 	defer p.pushBodyContext(bodyOther)()
-	defer p.setNodeBodyAhead(false)()
 	b := &ast.BodyExpr{}
 
 	// A body may open with documentation, a member of the body like its features.
