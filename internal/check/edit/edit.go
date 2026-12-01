@@ -182,6 +182,9 @@ type Operation struct {
 	// Rendering names the view, or the pseudo-view (`#<kind>` or `#<kind>:<fqn>`) of the
 	// edited document, that swimlane was moved in, for a Layout written inline, without View.
 	Rendering string
+	// ImportedFrom names the view an inline Layout, Route or Style was read from the drawing of:
+	// one that view's body already states about Target is rewritten instead, as it is what the view draws.
+	ImportedFrom string
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -201,6 +204,12 @@ func (op Operation) InLane(within ...string) Operation {
 // MovedIn names the view or pseudo-view the swimlane an inline Layout operation moved is drawn in.
 func (op Operation) MovedIn(rendering string) Operation {
 	op.Rendering = rendering
+	return op
+}
+
+// ReadFrom names the view an inline annotation operation was read from the drawing of.
+func (op Operation) ReadFrom(view string) Operation {
+	op.ImportedFrom = view
 	return op
 }
 

@@ -218,6 +218,7 @@ func (g *treeGraph) drawAssociation(node *Node, site treeSite, line association)
 		edge.FromLabel, edge.ToLabel = labels[1], labels[0]
 	}
 	g.add(edge, def)
+	g.out.drawn.noteEdgeView(def, g.out.drawn.NestedView(node.ID))
 	for i := range g.out.Notes {
 		if n := &g.out.Notes[i]; n.Anchor == node.ID {
 			n.Anchor, n.EdgeFrom, n.EdgeTo = "", edge.From, edge.To
@@ -277,7 +278,7 @@ type association struct {
 func (g *treeGraph) drawAssociationDot(node *Node, site treeSite, line association) {
 	def := site.sym
 	node.Kind, node.Compartments, node.Children, node.Type, node.Typings = connectionDefDotKind, nil, nil, "", nil
-	if route := g.r.unsteeredRoute(site.view, def, g.out); len(route) > 0 {
+	if route := g.r.dotRoute(site.view, def, g.out); len(route) > 0 {
 		g.out.Notices = append(g.out.Notices, fmt.Sprintf("connection def %s states a route; its %d ends are drawn as a dot and segments, which the route does not steer",
 			localName(def), len(line.ends)))
 	}

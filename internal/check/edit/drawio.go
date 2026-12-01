@@ -10,7 +10,8 @@ import (
 
 // DrawioOperations turns the edits an import of a draw.io file found into the
 // operations writing them: each annotation stated in the body of the imported
-// view — inline on the element with inline set — and, whatever the scope, inline
+// view, or of the view nested in it that drew the element — inline on the element
+// with inline set — and, whatever the scope, inline
 // on an element no qualified name reaches, as a view's body cannot name it. A
 // moved note or picture rewrites the annotation that drew it.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
@@ -23,24 +24,34 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 	ops := make([]Operation, 0, len(imp.Edits))
 	for _, e := range imp.Edits {
 		viewName := imp.View
-		if e.In != "" {
-			viewName = e.In
+		if e.View != "" {
+			// A nested view reads the annotations of its own body, so that body is the one written.
+			viewName = e.View
 		}
-		drawnIn := viewName
 		if inline && !inView[e.Layout] || e.FQN == "" {
 			viewName = ""
+		}
+		// An inline edit of what the view states for itself rewrites the view's own.
+		read := func(op Operation) Operation {
+			if viewName != "" || e.FQN == "" {
+				return op
+			}
+			if e.View != "" {
+				return op.ReadFrom(e.View)
+			}
+			return op.ReadFrom(imp.View)
 		}
 		var op Operation
 		switch e.Kind {
 		case view.DrawioEditLayout:
-			op = drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)
+			op = read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...))
 			if viewName == "" {
-				op = op.MovedIn(drawnIn)
+				op = op.MovedIn(imp.View)
 			}
 		case view.DrawioEditRoute:
-			op = drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))
+			op = read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route)))
 		case view.DrawioEditStyle:
-			op = drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))
+			op = read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style)))
 		case view.DrawioEditCanvas:
 			op = SetCanvas(imp.View, e.Canvas)
 		case view.DrawioEditNote:

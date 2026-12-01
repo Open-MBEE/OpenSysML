@@ -211,6 +211,7 @@ func (r *Renderer) declaredDress(view, elem *symbols.Symbol, decl ast.Node, node
 // only), nil when none does; a Layout that does not read as geometry is noticed.
 func (r *Renderer) geometryOf(view, elem *symbols.Symbol, out *Rendering) *Geometry {
 	out.drawn.note(elem, false)
+	out.drawn.noteIn(view, elem, false)
 	site, ok := r.model.LayoutOf(view, elem)
 	if !ok {
 		return nil
@@ -231,6 +232,7 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 	}
 	if member, ok := r.model.LookupMember(owner, name); ok {
 		out.drawn.noteMember(owner, member)
+		out.drawn.noteMemberIn(view, owner, member)
 	}
 	out.drawn.noteInherited(owner, name)
 	site, ok := r.model.MemberLayoutOf(view, owner, name)
@@ -284,11 +286,18 @@ func (r *Renderer) routeOf(view, elem *symbols.Symbol, out *Rendering) []Point {
 // trip refuses to reroute it instead of writing a Route nothing follows.
 func (r *Renderer) unsteeredRoute(view, elem *symbols.Symbol, out *Rendering) []Point {
 	out.drawn.note(elem, true)
+	out.drawn.noteIn(view, elem, true)
 	site, ok := r.model.RouteOf(view, elem)
 	if !ok {
 		return nil
 	}
 	return r.routePoints(site, elem, out)
+}
+
+// dotRoute is unsteeredRoute for elem drawn in view as an n-ary dot, which an edit refuses to route.
+func (r *Renderer) dotRoute(view, elem *symbols.Symbol, out *Rendering) []Point {
+	out.drawn.noteDot(view, elem)
+	return r.unsteeredRoute(view, elem, out)
 }
 
 // specializationRouteOf is the waypoints the edge drawn from elem to general,

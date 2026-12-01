@@ -68,12 +68,12 @@ type DrawioEdit struct {
 	// Note or Picture — was declared.
 	FQN    string
 	Origin Origin
+	// View is the view nested in the imported one that drew the cell's element, which reads
+	// the annotations of that view's body; "" for an element the imported view drew itself.
+	View string
 	// Within are the qualified names of the nodes a swimlane's cell is drawn in, outermost
 	// first, on the Layout of its performer: which of the performer's lanes the edit was read from.
 	Within []string
-	// In is the qualified name of the nested view the cell's node is drawn in, which resolves its
-	// Layout and Style and so states them; "" for a node of the imported view itself.
-	In string
 	// Edge is set for an edit on an edge: the ends it joins and its kind.
 	Edge *DrawioEdgeKey
 	// Index is a note's or picture's position in the rendering's list.
@@ -187,6 +187,27 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	m.canvas()
 	m.resolveRenames()
 	return out, nil
+}
+
+// nestedView names the view nested in the imported one that drew a baseline cell's node, what is
+// drawn on it or the node an edge leaves; a relationship the rendered view exposes is its own to draw.
+func (m *drawioMatcher) nestedView(base *DrawioCell, origin Origin) string {
+	if base.Edge {
+		if m.drawn != nil && m.drawn.exposedEdges[origin] {
+			return ""
+		}
+		if drew, ok := m.drawn.EdgeView(origin); ok {
+			return drew // an association line reads the view that drew its def, not the one that drew its ends
+		}
+		base = m.base.Cell(base.Source)
+	}
+	for hops := 0; base != nil && hops < len(m.base.Cells); hops++ {
+		if view := m.drawn.NestedView(base.ID); view != "" {
+			return view
+		}
+		base = m.base.Cell(base.Parent)
+	}
+	return ""
 }
 
 // crowdedStill is what the baseline says of flows drawn over another's placed swimlane, when
@@ -483,7 +504,7 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 	if performer, name, ok := m.placedLane(base.ID); ok {
 		// Its label and colours are the performer's own, drawn elsewhere too: only its place is read.
 		if layout := m.layoutDiff(cell, base); layout != nil {
-			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: performer, Within: m.laneHolders(performer), Layout: layout})
+			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: performer, View: m.nestedView(base, performer), Within: m.laneHolders(performer), Layout: layout})
 		}
 		return
 	}
@@ -491,7 +512,7 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 	if !isPort && base.FQN == "" && cell.FQN == "" && !origin.Located() {
 		return // a section of a node's box (a loop body), standing for no declaration
 	}
-	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin, In: m.nestedViewOf(base)}
+	edit := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.targetName(cell, base), Origin: origin, View: m.nestedView(base, origin)}
 	if isPort {
 		owner, size := m.base.Cell(base.Parent), DrawioBox{}
 		if owner != nil {
@@ -872,7 +893,7 @@ type layoutTarget struct {
 
 // layoutTargetOf is the target of the Layout edit e.
 func layoutTargetOf(e DrawioEdit) layoutTarget {
-	return layoutTarget{name: e.FQN, within: strings.Join(e.Within, "\x00"), in: e.In, origin: e.Origin}
+	return layoutTarget{name: e.FQN, within: strings.Join(e.Within, "\x00"), in: e.View, origin: e.Origin}
 }
 
 // lanePlaced reports whether a Layout places a swimlane of the rendering.
@@ -937,18 +958,7 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if node.Geometry != nil {
 		layout.Hidden = node.Geometry.Hidden
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, Within: within, In: m.nestedViewOf(base), Layout: layout})
-}
-
-// nestedViewOf is the qualified name of the nearest nested view the baseline cell is drawn
-// under, "" for a cell the imported view draws itself.
-func (m *drawioMatcher) nestedViewOf(base *DrawioCell) string {
-	for frame := m.base.Cell(m.frameOf(base)); frame != nil; frame = m.base.Cell(m.frameOf(frame)) {
-		if node := m.nodes[frame.ID]; node != nil && node.nested && frame.FQN != "" {
-			return frame.FQN
-		}
-	}
-	return ""
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout})
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at
@@ -985,7 +995,7 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		return
 	}
 	edge := m.norm.Edges[i]
-	out := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.w.siteName(edge.Origin), Origin: edge.Origin, Edge: &key}
+	out := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.w.siteName(edge.Origin), Origin: edge.Origin, View: m.nestedView(base, edge.Origin), Edge: &key}
 	// A rendering built without a record of what it draws leaves the refusal
 	// of an edge no Route steers to the edit applying the import.
 	steered := m.drawn == nil || m.drawn.Steers(edge.Origin, edge.Kind)
@@ -1064,7 +1074,7 @@ func (m *drawioMatcher) diffNote(cell, base *DrawioCell) {
 		m.out.Notices = append(m.out.Notices, fmt.Sprintf("note %s (%s) was emptied; a Note with no text is not a Note, so the note is left as it was", cell.ID, strconv.Quote(firstLine(base.Value))))
 		return
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditNote, Cell: cell.ID, Label: text, Origin: note.Origin, Index: i,
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditNote, Cell: cell.ID, Label: text, Origin: note.Origin, View: m.nestedView(base, note.Origin), Index: i,
 		Note: &semantics.Note{Text: text, X: box.X, Y: box.Y, Width: box.Width, Height: box.Height, HasSize: true}})
 }
 
@@ -1089,7 +1099,7 @@ func (m *drawioMatcher) diffPicture(cell, base *DrawioCell) {
 	if !changed && sameBox(box, boxOf(base)) && cell.Value == base.Value {
 		return
 	}
-	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditPicture, Cell: cell.ID, Label: cell.Value, Origin: picture.Origin, Index: i,
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditPicture, Cell: cell.ID, Label: cell.Value, Origin: picture.Origin, View: m.nestedView(base, picture.Origin), Index: i,
 		Picture: &semantics.Picture{Location: location, X: box.X, Y: box.Y, Width: box.Width, Height: box.Height, Alt: cell.Value, Above: picture.Above}})
 }
 

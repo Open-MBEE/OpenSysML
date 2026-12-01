@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -41,12 +43,10 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		return nil, err
 	}
 	r, sem := m.resolver()
+	op = m.inStatingView(i, op, sem)
 	target, err := m.layoutTargets(i, op, sem)
 	if err != nil {
 		return nil, err
-	}
-	if stating := m.statingRendering(op, sem, target); stating != nil {
-		target.view, op.View = stating, op.Rendering
 	}
 	in, err := m.layoutDocument(i, op, target)
 	if err != nil {
@@ -57,6 +57,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err := m.checkLane(i, op, renderer, target); err != nil {
 		return nil, err
 	}
+	if bindings != nil {
+		if err := m.checkSteered(i, op, renderer, target); err != nil {
+			return nil, err
+		}
+	}
 	if site == nil {
 		if err := m.checkPlaceable(i, op, renderer, sem, target); err != nil {
 			return nil, err
@@ -64,7 +69,13 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		site = in.layoutSite(sem, target, op.Annotation)
 	}
 	var splices []splice
+	shared := in.sharedAboutRefs(r, sem, site, target)
 	switch {
+	case shared != nil:
+		splices = in.dropAboutRefs(site, shared)
+		if bindings != nil {
+			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
+		}
 	case bindings == nil:
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
@@ -80,23 +91,35 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	return m.addressed(splices, i, op, in), nil
 }
 
-// statingRendering is the view an inline operation was moved in when its body already states
-// the annotation about the element: the view reads its own first, so the operation rewrites that one.
-func (m Model) statingRendering(op Operation, sem *semantics.Model, target layoutTarget) *symbols.Symbol {
-	if op.Rendering == "" || target.view != nil || target.site != nil || target.owner != nil {
-		return nil
+// inStatingView turns an inline operation read from a view's drawing into one on that view
+// when its body states the annotation about the element: the view draws its own, not the inline one.
+func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operation {
+	if op.View != "" || op.ImportedFrom == "" || annotationDeclared(op) {
+		return op
 	}
-	rendering, err := m.viewNamed(0, op.Rendering, "", "")
-	if err != nil || rendering == nil {
-		return nil
+	target, err := m.layoutElement(i, op, sem)
+	if err != nil {
+		return op
+	}
+	viewSym, err := m.viewNamed(i, op.ImportedFrom, "", "")
+	if err != nil {
+		return op
 	}
 	for _, site := range sem.LayoutSitesOf(target.sym) {
-		if site.TypeFQN == op.Annotation && site.General == nil && site.View != nil && site.View.Decl == rendering.Decl &&
-			!sem.MemberLayoutInherited(site, target.sym) {
-			return rendering
+		if site.TypeFQN != op.Annotation || site.General != nil || site.View == nil || site.View.Decl != viewSym.Decl {
+			continue
 		}
+		if target.owner != nil {
+			// One stated through the declaring owner places every inheritor's: the view is given this owner's own.
+			via := sem.MemberLayoutOwner(site, target.sym)
+			if declaring := target.sym.Owner(); via == nil || via.Decl != target.owner.Decl && (declaring == nil || via.Decl != declaring.Decl) {
+				continue
+			}
+		}
+		op.View = op.ImportedFrom
+		return op
 	}
-	return nil
+	return op
 }
 
 // layoutTarget is what a layout operation annotates: the element, the view whose
@@ -535,7 +558,7 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	} else {
 		placed = wantNode && drawn.Node(sym) || wantEdge && drawn.Edge(sym)
 	}
-	if placed {
+	if placed || m.placedNested(renderer, viewSym, target.owner, sym, wantNode, wantEdge) {
 		return nil
 	}
 	// A view draws what it exposes and, under those nodes, their members: a
@@ -547,6 +570,41 @@ func (m Model) checkPlaceable(i int, op Operation, renderer *view.Renderer, sem 
 	}
 	return &Error{Failure: FailureNotDrawn, OperationIndex: i,
 		Message: fmt.Sprintf("the rendering of %s does not draw %s as %s", op.View, m.label(op), role)}
+}
+
+// checkSteered refuses a Route stated in a view that draws its element as an n-ary dot with a
+// segment to each end: no rendering follows such a Route, so writing one would move no line.
+func (m Model) checkSteered(i int, op Operation, renderer *view.Renderer, target layoutTarget) error {
+	if op.Annotation != semantics.RouteFQN || target.view == nil {
+		return nil
+	}
+	for drawing := target.view; drawing != nil && semantics.IsView(drawing); drawing = drawing.Owner() {
+		if drawn, err := renderer.DrawnIn(drawing); err == nil && drawn.Dot(target.view, target.sym) {
+			return &Error{Failure: FailureNotDrawn, OperationIndex: i,
+				Message: fmt.Sprintf("%s draws %s as a dot with a segment to each of its ends, which no Route steers",
+					op.View, m.label(op))}
+		}
+	}
+	return nil
+}
+
+// placedNested reports whether a view enclosing viewSym draws sym, as a node or an edge, reading
+// viewSym's body: a nested view is drawn in the kind of the view it is nested in.
+func (m Model) placedNested(renderer *view.Renderer, viewSym, owner, sym *symbols.Symbol, wantNode, wantEdge bool) bool {
+	for outer := viewSym.Owner(); outer != nil && semantics.IsView(outer); outer = outer.Owner() {
+		drawn, err := renderer.DrawnIn(outer)
+		if err != nil {
+			continue
+		}
+		if owner != nil {
+			if drawn.MemberNodeIn(viewSym, owner, sym) {
+				return true
+			}
+		} else if wantNode && drawn.NodeIn(viewSym, sym) || wantEdge && drawn.EdgeIn(viewSym, sym) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkLane refuses a Layout about a performer with several swimlanes in the rendering it
@@ -720,6 +778,135 @@ func (m Model) insertAnnotation(typeFQN string, bindings []MetadataValue, target
 	return splice{span: ins.span, text: ins.text}
 }
 
+// sharedAboutRefs are the names site's `about` clause gives target when it also names
+// another element, which a rewrite in place would move too; nil when it names none.
+func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) []*ast.QualifiedName {
+	if site == nil || !site.About || target.site != nil {
+		return nil
+	}
+	var naming []*ast.QualifiedName
+	others := false
+	for _, qn := range symbols.MetadataAboutRefs(site.Node) {
+		sym, ok := r.ResolveQualified(site.Scope, qn)
+		switch {
+		case !ok || sym == nil:
+		case sym.Decl == target.sym.Decl && m.aboutOwnerIs(r, sem, site, qn, sym, target.owner):
+			naming = append(naming, qn)
+		default:
+			others = true
+		}
+	}
+	if !others {
+		return nil
+	}
+	return naming
+}
+
+// aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by
+// the rule MemberLayoutOwner resolves by; with a nil owner, as no member another owner inherits.
+func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member, owner *symbols.Symbol) bool {
+	named := &semantics.LayoutSite{About: true, Scope: site.Scope}
+	if n := len(qn.Parts); n > 1 {
+		named.Via, _ = r.PartSymbol(qn, n-2)
+	}
+	via := sem.MemberLayoutOwner(named, member)
+	if owner != nil {
+		return via != nil && via.Decl == owner.Decl
+	}
+	declaring := member.Owner()
+	return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)
+}
+
+// dropAboutRefs removes the names dropped from site's `about` clause, each with the comma
+// separating it from the names kept; a comment between the names is left where it is.
+func (m Model) dropAboutRefs(site *semantics.LayoutSite, dropped []*ast.QualifiedName) []splice {
+	refs := symbols.MetadataAboutRefs(site.Node)
+	content := m.Source.Bytes()
+	blank := func(at int) bool { return at >= 0 && at < len(content) && (content[at] == ' ' || content[at] == '\t') }
+	var out []splice
+	keptBefore := false
+	for j, qn := range refs {
+		if !slices.Contains(dropped, qn) {
+			keptBefore = true
+			continue
+		}
+		start, end := qn.Span().Offset, m.tokenSpan(qn.Span()).End()
+		if keptBefore {
+			if comma, ok := m.commaBetween(m.tokenSpan(refs[j-1].Span()).End(), start); ok {
+				out = append(out, splice{span: comma})
+			}
+			for blank(start - 1) {
+				start--
+			}
+		} else if comma, ok := m.commaBetween(end, refs[j+1].Span().Offset); ok {
+			after := comma.End()
+			for blank(after) {
+				after++
+			}
+			out = append(out, splice{span: source.Span{Offset: comma.Offset, Len: after - comma.Offset}})
+		}
+		out = append(out, splice{span: source.Span{Offset: start, Len: end - start}})
+	}
+	return out
+}
+
+// commaBetween is the span of the last comma token of [from, to).
+func (m Model) commaBetween(from, to int) (source.Span, bool) {
+	tokens := m.tokenData().tokens
+	for k := sort.Search(len(tokens), func(k int) bool { return tokens[k].Span.Offset >= to }) - 1; k >= 0 && tokens[k].Span.Offset >= from; k-- {
+		if tokens[k].Kind == lexer.Comma {
+			return tokens[k].Span, true
+		}
+	}
+	return source.Span{}, false
+}
+
+// splitAnnotation restates site, unnamed, about the element alone under each of its names, with
+// bindings written into the copy's body, on the line after site, so it applies where site does.
+func (m Model) splitAnnotation(site *semantics.LayoutSite, names []*ast.QualifiedName, bindings []MetadataValue, features []string) splice {
+	content := m.Source.Bytes()
+	body := writeBindings(bindings)
+	if lbrace, rbrace := m.bodyBraces(site.Node.Span()); rbrace.Len > 0 {
+		edits := m.updateAnnotation(site, bindings, features)
+		slices.SortStableFunc(edits, func(a, b splice) int { return b.span.Offset - a.span.Offset })
+		body = string(content[lbrace.Offset:rbrace.End()])
+		for _, e := range edits {
+			at := e.span.Offset - lbrace.Offset
+			body = body[:at] + e.text + body[at+e.span.Len:]
+		}
+	}
+	typed := site.TypeFQN
+	if qn := annotationType(site.Node); qn != nil {
+		span := m.tokenSpan(qn.Span())
+		typed = string(content[span.Offset:span.End()])
+		if qn.Global && !strings.HasPrefix(typed, "$") {
+			typed = "$::" + typed
+		}
+	}
+	about := make([]string, len(names))
+	for k, name := range names {
+		about[k] = string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])
+	}
+	ins := m.memberInsertionAfter(site.Node, "metadata "+typed+" about "+strings.Join(about, ", ")+" "+body)
+	return splice{span: ins.span, text: ins.text}
+}
+
+// annotationType is the type an annotation is written with, nil when it names none.
+func annotationType(node ast.Node) *ast.QualifiedName {
+	switch d := node.(type) {
+	case *ast.PrefixMetadata:
+		return d.Type
+	case *ast.Usage:
+		for _, rel := range d.Relationships {
+			if rel != nil && rel.Kind == ast.RelTyping {
+				qn, _ := rel.Target.(*ast.QualifiedName)
+				return qn
+			}
+		}
+	}
+	return nil
+}
+
 // writeBindings spells an annotation body on one line.
 func writeBindings(bindings []MetadataValue) string {
 	parts := make([]string, len(bindings))
@@ -799,6 +986,15 @@ func (m Model) bindingSpan(member *ast.Usage) source.Span {
 func (m Model) bindingInsertion(node ast.Node, after *ast.Usage, bindings []MetadataValue) splice {
 	content := m.Source.Bytes()
 	lbrace, rbrace := m.bodyBraces(node.Span())
+	if rbrace.Len == 0 {
+		// `metadata Layout about a;` has no body to bind in: one takes the place of its ';'.
+		tokens := m.tokenData().tokens
+		for k := len(tokens) - 1; k >= 0; k-- {
+			if tok := tokens[k]; tok.Kind == lexer.Semicolon && tok.Span.Offset >= node.Span().Offset && tok.Span.End() <= node.Span().End() {
+				return splice{span: tok.Span, text: " " + writeBindings(bindings)}
+			}
+		}
+	}
 	at := lbrace.End()
 	if after != nil {
 		at = m.tokenSpan(after.Span()).End()
