@@ -67,3 +67,31 @@ func TestApplyModelEditThroughACaseOfAStatementRepeatingIt(t *testing.T) {
 		t.Fatalf("result = %+v, want the drag applied", out)
 	}
 }
+
+// A statement about one case's role and the role an unrelated case declares under the same
+// name is about two nodes: an edit through either, the declaring case included, is refused.
+func TestApplyModelEditThroughOneCaseOfAStatementAboutAnotherCasesOwnRole(t *testing.T) {
+	model := strings.Replace(caseRoleModel(), "\tview trips", "\tuse case def Other {\n\t\tsubject s;\n\t\tactor driver;\n\t}\n\tview trips", 1)
+	model = strings.Replace(model, "expose Leaf;", "expose Leaf; expose Other;", 1)
+	for _, about := range []string{"Trip::driver, Other::driver", "Base::driver, Other::driver", "Other::driver, Base::driver"} {
+		first, second, _ := strings.Cut(about, ", ")
+		for _, through := range []string{strings.TrimSuffix(first, "::driver"), strings.TrimSuffix(second, "::driver")} {
+			for _, kind := range []string{"Layout", "Route"} {
+				t.Run(kind+" through "+through+" about "+about, func(t *testing.T) {
+					stated := "\t\tmetadata DiagramLayout::Layout about " + about + " { x = 10; y = 5; }\n" +
+						"\t\tmetadata DiagramLayout::Route about " + about + " { points = (10, 5, 10, 9); }\n"
+					s, docURI := renderServer(t, "trips.sysml", strings.Replace(model, "\t}\n}\n", stated+"\t}\n}\n", 1))
+					drawn := render(t, s, docURI, "Trips::trips")
+					op := dragTo(caseRoles(drawn, "driver")[through], "Trips::trips", 50)
+					if kind == "Route" {
+						op = steerTo(caseRoleEdges(drawn, "driver")[through], "Trips::trips", 50)
+					}
+					out := applyModelEdit(t, s, docURI, drawn.Version, op)
+					if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
+						t.Fatalf("result = %+v, want the edit refused as shared-annotation", out)
+					}
+				})
+			}
+		}
+	}
+}

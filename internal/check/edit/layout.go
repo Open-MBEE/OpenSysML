@@ -155,8 +155,9 @@ func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target
 	if owner == nil {
 		owner = target.sym.Owner()
 	}
-	// Through the declaring owner a statement about unrelated elements is rewritten whole, as ever.
-	shared, mine := target.owner != nil, 0
+	// Through the declaring owner a statement about unrelated elements is rewritten whole, as
+	// ever, but for a case's role: each case draws its own, so another target is another node.
+	shared, mine := target.owner != nil || view.EdgePerOwner(target.sym), 0
 	for _, other := range sem.LayoutSitesOf(target.sym) {
 		if other.Node != site.Node || other.TypeFQN != site.TypeFQN {
 			continue

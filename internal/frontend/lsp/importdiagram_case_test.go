@@ -251,3 +251,31 @@ func TestImportDiagramInlineOverTheViewsOwnStatement(t *testing.T) {
 		})
 	}
 }
+
+// A moved note about two cases' roles is imported whole: the import edits it by its own
+// declaration, through no one case.
+func TestImportDiagramMovesANoteAboutTwoCasesRoles(t *testing.T) {
+	const note = `metadata DiagramLayout::Note about Trip::driver, Commute::driver { text = "drives"; x = 10; y = 5; }`
+	src := strings.Replace(caseRoleModel(), "\t}\n}\n", "\t\t"+note+"\n\t}\n}\n", 1)
+	s, docURI := renderServer(t, "trips.sysml", src)
+	doc := protocol.TextDocumentIdentifier{URI: docURI}
+	exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cell := regexp.MustCompile(`<mxCell id="([^"]+)"[^>]*value="drives"`).FindStringSubmatch(exported.Artifact)
+	if cell == nil {
+		t.Fatalf("no note cell in:\n%s", exported.Artifact)
+	}
+	moved := regexp.MustCompile(`(?s)(<mxCell id="`+cell[1]+`".*?<mxGeometry x=")[^"]*`).ReplaceAllString(exported.Artifact, "${1}777")
+	out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Content: moved})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Edit == nil || len(out.Refused) != 0 {
+		t.Fatalf("result = %+v, want the note moved", out)
+	}
+	if applied := applyWorkspaceEdit(t, src, out.Edit, docURI); !strings.Contains(applied, "x = 777") {
+		t.Fatalf("want the note at 777 in:\n%s", applied)
+	}
+}
