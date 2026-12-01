@@ -416,3 +416,24 @@ func TestDrawioInlineImportRemovesAnOutlineWithTheStyleNamingTheMemberTwice(t *t
 		t.Errorf("a Style still outlines the valve:\n%s", res.Content)
 	}
 }
+
+// TestDrawioImportRefusesAnOutlineRemovalAPackageStyleRestores removes the outline colour a view states for
+// one tank's valve where a Style outside the view outlines every tank's: neither import leaves it outlined.
+func TestDrawioImportRefusesAnOutlineRemovalAPackageStyleRestores(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n" + twoTanks + "\tmetadata Style about Tank::valve { line = \"#0000FF\"; }\n" +
+		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Style about Plant::tank2::valve { line = \"#FF0000\"; }\n\t}\n}\n"
+	reset := func(cell string) string { return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "") }
+	for _, tc := range []struct {
+		inline bool
+		want   string
+	}{{true, "edit them alike"}, {false, "stated outside P::v"}} {
+		m, rendering, options := drawioModel(t, src, "P::v")
+		res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", tc.inline, func(n int) bool { return n == 1 }, reset)
+		if err == nil {
+			t.Fatalf("inline %v: the outline was removed for the Style outside the view to restore:\n%s", tc.inline, res.Content)
+		}
+		if !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("inline %v: refused with %v", tc.inline, err)
+		}
+	}
+}
