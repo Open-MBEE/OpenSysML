@@ -54,12 +54,13 @@ func (r boxReader) read(path string) []string {
 // subsetters, hold the same values in every read order, with a write before any read or after any first one.
 func TestRuntimeRobustnessSubsettingMatrix(t *testing.T) {
 	for _, tc := range subsettingmatrix.Cases() {
-		t.Run(tc.Name, func(t *testing.T) {
+		// One test over the whole table: the suite counters read only tables declared in the test.
+		func() {
 			for _, order := range tc.Orders() {
 				for _, readsBeforeWrite := range tc.ReadsBeforeWrite() {
 					ctx, box, err := instantiateWithLibraries(t, subsettingmatrix.Model(tc.Body), "test::Box")
 					if err != nil {
-						t.Fatalf("instantiate: %v", err)
+						t.Fatalf("%s: instantiate: %v", tc.Name, err)
 					}
 					r := boxReader{t, ctx, box}
 					held := map[string][]string{}
@@ -70,21 +71,21 @@ func TestRuntimeRobustnessSubsettingMatrix(t *testing.T) {
 						from, name := r.holder(tc.Write.From)
 						value, err := from.GetFeatureValue(ctx, name)
 						if err != nil {
-							t.Fatalf("read %s: %v", tc.Write.From, err)
+							t.Fatalf("%s: read %s: %v", tc.Name, tc.Write.From, err)
 						}
 						to, name := r.holder(tc.Write.To)
 						if err := to.SetFeatureValue(ctx, name, value.HeldValue()); err != nil {
-							t.Fatalf("write %s: %v", tc.Write.To, err)
+							t.Fatalf("%s: write %s: %v", tc.Name, tc.Write.To, err)
 						}
 					}
 					for _, path := range order {
 						held[path] = r.read(path)
 					}
 					if diff := tc.Mismatch(held); diff != "" {
-						t.Errorf("read order %v, write after %d reads: %s", order, readsBeforeWrite, diff)
+						t.Errorf("%s: read order %v, write after %d reads: %s", tc.Name, order, readsBeforeWrite, diff)
 					}
 				}
 			}
-		})
+		}()
 	}
 }

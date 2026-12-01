@@ -69,20 +69,21 @@ func (o matrixObject) read(path string) []string {
 func TestGRPCRobustnessSubsettingMatrix(t *testing.T) {
 	srv := mustNewService(t, 100)
 	for _, tc := range subsettingmatrix.Cases() {
-		t.Run(tc.Name, func(t *testing.T) {
+		// One test over the whole table: the suite counters read only tables declared in the test.
+		func() {
 			parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: subsettingmatrix.Model(tc.Body)}})
 			if err != nil {
-				t.Fatalf("ParseFile: %v", err)
+				t.Fatalf("%s: ParseFile: %v", tc.Name, err)
 			}
 			for _, order := range tc.Orders() {
 				for _, readsBeforeWrite := range tc.ReadsBeforeWrite() {
 					ss, err := srv.OpenSession(parsed.ModelHash)
 					if err != nil {
-						t.Fatalf("OpenSession: %v", err)
+						t.Fatalf("%s: OpenSession: %v", tc.Name, err)
 					}
 					box, err := ss.Instantiate("test::Box")
 					if err != nil {
-						t.Fatalf("Instantiate: %v", err)
+						t.Fatalf("%s: Instantiate: %v", tc.Name, err)
 					}
 					o := matrixObject{t, ss, box}
 					held := map[string][]string{}
@@ -92,7 +93,7 @@ func TestGRPCRobustnessSubsettingMatrix(t *testing.T) {
 					if tc.Write != nil {
 						to, name := o.holder(tc.Write.To)
 						if err := ss.SetFeatureValue(to, name, o.value(tc.Write.From).Value); err != nil {
-							t.Fatalf("write %s: %v", tc.Write.To, err)
+							t.Fatalf("%s: write %s: %v", tc.Name, tc.Write.To, err)
 						}
 					}
 					for _, path := range order {
@@ -100,10 +101,10 @@ func TestGRPCRobustnessSubsettingMatrix(t *testing.T) {
 					}
 					ss.Close()
 					if diff := tc.Known().Mismatch(held); diff != "" {
-						t.Errorf("read order %v, write after %d reads: %s", order, readsBeforeWrite, diff)
+						t.Errorf("%s: read order %v, write after %d reads: %s", tc.Name, order, readsBeforeWrite, diff)
 					}
 				}
 			}
-		})
+		}()
 	}
 }
