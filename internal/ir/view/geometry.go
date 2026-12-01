@@ -489,9 +489,12 @@ func (r *Renderer) canvasOf(view *symbols.Symbol, out *Rendering) *Canvas {
 	return &Canvas{Unit: site.Canvas.Unit, Width: site.Canvas.Width, Height: site.Canvas.Height, HasSize: site.Canvas.HasSize}
 }
 
-// noteLayoutProblems reports, once, the bindings of a DiagramLayout annotation
+// noteLayoutProblems records that the rendering read site and reports, once, the bindings of it
 // that could not be read as geometry, so the annotation is not silently dropped.
 func (r *Renderer) noteLayoutProblems(site *semantics.LayoutSite, elem *symbols.Symbol, out *Rendering) {
+	if out.drawn != nil && (site.TypeFQN == semantics.LayoutFQN || site.TypeFQN == semantics.StyleFQN) {
+		out.drawn.applied[site.Node] = true
+	}
 	for _, problem := range site.Problems {
 		notice := fmt.Sprintf("%s annotation of %s %s is not applied: %s",
 			symbols.LastSegment(site.TypeFQN), declKind(elem), r.notationName(elem), problem.Message)

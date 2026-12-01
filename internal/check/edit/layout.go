@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -91,6 +92,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("one %s is about %s and %d more; edit %s in a view, or the statement by the declared name of what it is about",
 						layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op))}
+			}
+			if winner := m.drawnByAnother(renderer, sem, site, target); winner != nil {
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
+						m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))}
 			}
 			target.site = site
 		}
@@ -218,6 +224,55 @@ func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *s
 		return nil
 	}
 	return site
+}
+
+// drawnByAnother is the annotation of site's type a view reads for target's element where no
+// view reads site, one a usage path names: an edit of site then changes no rendering. Nil otherwise.
+func (m Model) drawnByAnother(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) *semantics.LayoutSite {
+	if target.owner == nil {
+		return nil
+	}
+	var views []*symbols.Symbol
+	m.Index.Registered(func(_ string, syms []*symbols.Symbol) {
+		for _, sym := range syms {
+			if _, usage := sym.Decl.(*ast.Usage); usage && semantics.IsView(sym) && !m.Index.IsLibraryDocument(sym.DocName) && !slices.Contains(views, sym) {
+				views = append(views, sym)
+			}
+		}
+	})
+	slices.SortFunc(views, func(a, b *symbols.Symbol) int {
+		return cmp.Or(strings.Compare(a.DocName, b.DocName), cmp.Compare(a.DeclSpan.Offset, b.DeclSpan.Offset))
+	})
+	var winner *semantics.LayoutSite
+	for _, viewSym := range views {
+		// The whole rendering, not what it draws alone: only that reads every Style.
+		rendering, err := renderer.Render(viewSym)
+		if err != nil {
+			continue
+		}
+		drawn := rendering.Drawn()
+		if drawn.Applied(site.Node) {
+			return nil
+		}
+		for _, other := range sem.LayoutSitesOf(target.sym) {
+			if winner == nil && other.TypeFQN == site.TypeFQN && drawn.Applied(other.Node) {
+				winner = other
+			}
+		}
+	}
+	return winner
+}
+
+// aboutText names an annotation by what it is about, as written.
+func aboutText(site *semantics.LayoutSite) string {
+	var names []string
+	for _, qn := range symbols.MetadataAboutRefs(site.Node) {
+		names = append(names, qn.Text())
+	}
+	if len(names) == 0 {
+		return "the element it is stated in"
+	}
+	return strings.Join(names, ", ")
 }
 
 // statedByUsagePath are the annotations of type typeFQN the document states outside a view about

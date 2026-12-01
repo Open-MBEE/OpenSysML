@@ -233,3 +233,31 @@ func TestClearingTheOneNodeBesideAPlacedOneLeavesItUndrawn(t *testing.T) {
 		t.Errorf("with no Layout stated the valve is drawn %v, want it placed automatically", drawn)
 	}
 }
+
+// TestAnEditByUsagePathNamingNoViewEditsTheStatementAViewDrawsBy pins the two twins of an edit by
+// a usage path naming no view: where some view draws the usage's node by its statement the edit
+// is taken and that view changes, and where every view draws it by another it is refused.
+func TestAnEditByUsagePathNamingNoViewEditsTheStatementAViewDrawsBy(t *testing.T) {
+	stated := "\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n"
+	for _, c := range []struct{ name, view, drawn string }{
+		{"each usage drawn", "expose Plant::**;", "[100 340]"},
+		{"one node drawn by the other statement", "expose Plant::tank2::valve;", ""},
+	} {
+		src := usageChainHead + undrawnTanks + stated + "\tview v : GeneralView { " + c.view + " }\n}\n"
+		for _, layout := range []*semantics.Layout{{X: 340, Y: 200}, nil} {
+			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout("P::Plant::tank2::valve", "", layout)})
+			switch {
+			case c.drawn == "" && (err == nil || !strings.Contains(err.Error(), "the one about Plant::tank1::valve draws it")):
+				t.Errorf("%s, set %v: got %v, want the edit refused naming the statement that draws the node", c.name, layout != nil, err)
+			case c.drawn == "":
+			case err != nil:
+				t.Errorf("%s, set %v: %v", c.name, layout != nil, err)
+			default:
+				was, now := fmt.Sprint(valvesDrawn(t, src, "P::v")), fmt.Sprint(valvesDrawn(t, string(res.Content), "P::v"))
+				if was == now || layout != nil && now != c.drawn {
+					t.Errorf("%s, set %v: the valves are drawn %s, were %s, after:\n%s", c.name, layout != nil, now, was, res.Content)
+				}
+			}
+		}
+	}
+}

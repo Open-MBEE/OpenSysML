@@ -22,6 +22,7 @@ type Drawn struct {
 	edgeViews    map[Origin]string              // origin of an association line -> qualified name of the nested view that drew it, "" for the rendered view
 	readIn       map[drawnIn]bool               // what each view of the rendering, the rendered one or one nested in it, drew
 	membersIn    map[drawnMemberIn]bool         // the members each of those views drew as an owner's
+	applied      map[ast.Node]bool              // the Layout and Style annotations the rendering read for what it drew
 	dots         map[drawnIn]bool               // what each of those views drew as an n-ary dot and its segments
 }
 
@@ -55,7 +56,7 @@ func (d *Drawn) MemberNode(owner, sym *symbols.Symbol) bool {
 func newDrawn() *Drawn {
 	return &Drawn{nodes: map[ast.Node]bool{}, edges: map[ast.Node]bool{}, steered: map[Origin]bool{}, lanes: map[Origin][]DrawnLane{}, generalEdged: map[Origin]bool{},
 		inherited: map[Origin]map[string]bool{}, members: map[ast.Node]map[ast.Node]bool{}, generals: map[ast.Node]map[ast.Node]bool{}, nestedIn: map[string]string{}, exposedEdges: map[Origin]bool{},
-		edgeViews: map[Origin]string{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}, membersIn: map[drawnMemberIn]bool{}}
+		edgeViews: map[Origin]string{}, applied: map[ast.Node]bool{}, readIn: map[drawnIn]bool{}, dots: map[drawnIn]bool{}, membersIn: map[drawnMemberIn]bool{}}
 }
 
 // Steers reports whether a plain Route about the element declared at origin
@@ -186,6 +187,12 @@ func (d *Drawn) noteMemberIn(view, owner, member *symbols.Symbol) {
 // of owner's reading its own body: what a Layout in its body naming sym as owner's positions.
 func (d *Drawn) MemberNodeIn(view, owner, sym *symbols.Symbol) bool {
 	return d != nil && view != nil && owner != nil && sym != nil && d.membersIn[drawnMemberIn{view.Decl, owner.Decl, sym.Decl}]
+}
+
+// Applied reports whether the rendering read annotation, a Layout or a Style, for a node or an
+// edge it drew: one it did not read changes nothing of the rendering when edited.
+func (d *Drawn) Applied(annotation ast.Node) bool {
+	return d != nil && d.applied[annotation]
 }
 
 // noteDot records that view drew elem as an n-ary dot with a segment to each end.

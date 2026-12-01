@@ -382,7 +382,10 @@ An edit naming no view has no view to split a statement for, so it edits a state
 view whole. By the declared name, a set rewrites the statement naming it and a clear removes
 that statement, or, where none names it, every statement about a usage of it by path. By a
 usage path, an edit of a statement that is about anything else as well is refused, and is to be
-made in a view or by the declared name.
+made in a view or by the declared name. An edit by a usage path of its own statement is taken
+where some view of the workspace draws the node by that statement, and refused where every view
+draws it by another, which the error names (`no view draws P::Plant::tank2::valve by this
+Layout: the one about Plant::tank1::valve draws it`): it would change the file and no rendering.
 
 ### Validation (a constraint-tier pass)
 
