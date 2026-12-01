@@ -129,6 +129,25 @@ func TestGRPCElementPropertiesInheritThroughSemanticMetadataBaseType(t *testing.
 			t.Errorf("%s symbol members = %v, want %v", tc.id, got, tc.inherited)
 		}
 	}
+	// A metadata definition annotated by its own subtype is not what the baseType types.
+	const binding = "Probe::Looped::baseType"
+	for _, tc := range []struct {
+		id                 string
+		inherited, feature []string
+	}{
+		{"Probe::Looped", nil, []string{binding}},
+		{"Probe::LoopedSub", []string{binding}, []string{binding}},
+	} {
+		if got := named(elementPropertyIDs(t, srv, parsed.ModelHash, tc.id, "inheritedFeature")); !slices.Equal(got, tc.inherited) {
+			t.Errorf("%s.inheritedFeature = %v, want %v", tc.id, got, tc.inherited)
+		}
+		if got := named(elementPropertyIDs(t, srv, parsed.ModelHash, tc.id, "feature")); !slices.Equal(got, tc.feature) {
+			t.Errorf("%s.feature = %v, want %v", tc.id, got, tc.feature)
+		}
+		if got := named(memberIDs(t, srv, parsed.ModelHash, tc.id)); !slices.Equal(got, tc.feature) {
+			t.Errorf("%s symbol members = %v, want %v", tc.id, got, tc.feature)
+		}
+	}
 	marked := elementPropertyIDs(t, srv, parsed.ModelHash, "Probe::Marked", "inheritedFeature")
 	explicit := elementPropertyIDs(t, srv, parsed.ModelHash, "Probe::Explicit", "inheritedFeature")
 	if !slices.Equal(marked, explicit) {

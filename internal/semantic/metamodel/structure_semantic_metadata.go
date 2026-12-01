@@ -189,9 +189,13 @@ func (e *Evaluator) structureSemanticBaseType(
 }
 
 // structureMetadataSupertypes lists what a metadata type in the structure specializes by
-// clause and through its own semantic metadata. It is read apart from the type's general
-// types, which are being derived when an annotation of the type leads back to it.
+// clause and through its own semantic metadata. A type whose bases are being answered
+// specializes nothing yet, as in the semantic model, so its annotation by a subtype implies none.
 func (e *Evaluator) structureMetadataSupertypes(typ Element, walk *semanticMetadataWalk) ([]Element, bool) {
+	if depth, answering := walk.active[e.structureFeatureKey(typ)]; answering {
+		walk.cut = min(walk.cut, depth)
+		return nil, true
+	}
 	stated, ok := e.structureSpecializedGeneralTypes(typ)
 	if !ok {
 		return nil, false

@@ -234,7 +234,7 @@ func TestAPIJSONSemanticMetadataBaseTypeIsInheritedFrom(t *testing.T) {
 	if got := referenceIDs(t, elements["Probe__subsetting"], "inheritedFeature"); !slices.Contains(got, "Probe__baseUsage__viaUsage") {
 		t.Errorf("subsetting.inheritedFeature lacks baseUsage's viaUsage (%d entries)", len(got))
 	}
-	for _, unaffected := range []string{"Probe__Plain", "Probe__usageOfDefinition"} {
+	for _, unaffected := range []string{"Probe__Plain", "Probe__usageOfDefinition", "Probe__Looped", "Probe__LoopedSub"} {
 		if got := referenceIDs(t, elements[unaffected], "inheritedFeature"); slices.Contains(got, "Probe__Base__child") {
 			t.Errorf("%s.inheritedFeature lists Base's child, which no baseType of its kind gives it", unaffected)
 		}
