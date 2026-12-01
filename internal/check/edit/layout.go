@@ -165,6 +165,12 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))}
 		}
 	}
+	var beside []*semantics.LayoutSite
+	if bindings != nil && lone != nil {
+		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 {
+			features = setFeatures(lone, beside, bindings)
+		}
+	}
 	var splices []splice
 	shared, _ := in.sharedAboutRefs(r, sem, site, target)
 	if drawnBy != nil && len(drawnBy) < len(symbols.MetadataAboutRefs(site.Node)) {
@@ -222,7 +228,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	if bindings != nil && lone != nil {
-		more, err := m.setBeside(i, op, renderer, r, sem, lone, target, bindings)
+		more, err := m.setBeside(i, op, r, beside, target, bindings, features)
 		if err != nil {
 			return nil, err
 		}
@@ -354,17 +360,10 @@ func (m Model) statedByUsagePath(r *resolve.Resolver, sem *semantics.Model, sym 
 	return out
 }
 
-// setBeside gives the other annotations stated where site is about the one node of target what
-// site now states: each feature site bound or binds, leaving the ones only the other states.
-func (m Model) setBeside(i int, op Operation, renderer *view.Renderer, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget, bindings []MetadataValue) ([]splice, error) {
-	var features []string
-	for _, b := range site.Bindings {
-		features = append(features, b.Feature)
-	}
-	for _, b := range bindings {
-		features = append(features, b.Feature)
-	}
-	var splices []splice
+// besideSites are the other annotations stated where site is about the one node of target, one
+// for each statement, less those outside a view that another view draws a node of each usage by.
+func (m Model) besideSites(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) []*semantics.LayoutSite {
+	var out []*semantics.LayoutSite
 	seen := []ast.Node{site.Node}
 	for _, other := range sem.LayoutSitesOf(target.sym) {
 		if slices.Contains(seen, other.Node) || other.TypeFQN != site.TypeFQN || other.General != nil ||
@@ -376,6 +375,34 @@ func (m Model) setBeside(i int, op Operation, renderer *view.Renderer, r *resolv
 			// One a view draws a node of each usage by places those nodes, not this one alone.
 			continue
 		}
+		out = append(out, other)
+	}
+	return out
+}
+
+// setFeatures are the features a set of the one node rewrites in site and each of beside: those
+// the edit binds and those every one of them binds, leaving what only some state where it is.
+func setFeatures(site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
+	var features []string
+	for _, b := range bindings {
+		features = append(features, b.Feature)
+	}
+	binds := func(of *semantics.LayoutSite, feature string) bool {
+		return slices.ContainsFunc(of.Bindings, func(b semantics.MetadataBinding) bool { return b.Feature == feature })
+	}
+	for _, b := range site.Bindings {
+		if !slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool { return !binds(other, b.Feature) }) {
+			features = append(features, b.Feature)
+		}
+	}
+	return features
+}
+
+// setBeside gives each of beside, the other annotations about the one node of target, what the
+// edit states: the features it rewrites in them all, leaving the ones only some of them state.
+func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, beside []*semantics.LayoutSite, target layoutTarget, bindings []MetadataValue, features []string) ([]splice, error) {
+	var splices []splice
+	for _, other := range beside {
 		in, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
 		if err != nil {
 			return nil, err

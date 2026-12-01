@@ -146,12 +146,15 @@ func TestClearingTheStyleOfTheOneNodeAViewDrawsLeavesNoneDrawingIt(t *testing.T)
 // TestSettingTheOneNodeAViewDrawsRewritesEveryStatementAboutIt pins that a node two statements
 // name by two paths is set in both, by either name and in either order, keeping what one alone states.
 func TestSettingTheOneNodeAViewDrawsRewritesEveryStatementAboutIt(t *testing.T) {
-	for _, order := range [][2]string{{"tank1", "tank2"}, {"tank2", "tank1"}} {
+	for _, order := range [][4]string{
+		{"tank1", "tank2", "fill = \"#00FF00\"; ", "fill = \"#0000FF\"; bold = true; "}, {"tank2", "tank1", "fill = \"#00FF00\"; ", "fill = \"#0000FF\"; bold = true; "},
+		{"tank1", "tank2", "bold = true; ", "fill = \"#00FF00\"; "}, {"tank1", "tank2", "fill = \"#00FF00\"; ", "bold = true; "},
+	} {
 		src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
 			"\t\tmetadata Layout about Plant::" + order[0] + "::valve { x = 300; y = 200; }\n" +
 			"\t\tmetadata Layout about Plant::" + order[1] + "::valve { x = 500; y = 200; }\n" +
-			"\t\tmetadata Style about Plant::" + order[0] + "::valve { fill = \"#00FF00\"; }\n" +
-			"\t\tmetadata Style about Plant::" + order[1] + "::valve { fill = \"#0000FF\"; bold = true; }\n\t}\n}\n"
+			"\t\tmetadata Style about Plant::" + order[0] + "::valve { " + order[2] + "}\n" +
+			"\t\tmetadata Style about Plant::" + order[1] + "::valve { " + order[3] + "}\n\t}\n}\n"
 		for _, target := range []string{"P::Plant::tank1::valve", "P::Plant::tank2::valve", "P::Tank::valve"} {
 			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{
 				SetLayout(target, "P::v", &semantics.Layout{X: 340, Y: 200}),

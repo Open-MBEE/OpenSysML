@@ -371,8 +371,9 @@ document states it, rather than adding a second one in the member's body.
 A view that exposes usages of one member by path (`expose Plant::tank1::valve; expose
 Plant::tank2::valve;`) draws them as one node, and every site about the member, by either path
 or its declared name, is about that node. An edit naming the view by any of those names rewrites
-or clears each of them: two statements are both set, keeping what the edit does not state (the
-other's `bold`), and a statement naming another element as well keeps that element's part, what
+or clears each of them: two statements are both set, in what the edit states and what both
+state, keeping what only one of them states (a `bold`, whichever is written first), and a
+statement naming another element as well keeps that element's part, what
 it alone states of the valve going with the valve's names into a statement of their own. An
 inline edit leaves a statement outside the view that another view draws a node of each usage by
 (`expose Plant::**;`): that statement places that view's nodes. So
