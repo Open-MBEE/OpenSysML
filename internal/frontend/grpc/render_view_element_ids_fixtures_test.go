@@ -28,7 +28,7 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 	srv := mustNewService(t, 4)
 	t.Cleanup(srv.Close)
 	var checked int
-	failures, examples := map[string]int{}, map[string]string{}
+	counts, failures, examples := map[string]int{}, map[string]int{}, map[string]string{}
 	fail := func(what, example string) {
 		if failures[what]++; failures[what] == 1 {
 			examples[what] = example
@@ -64,13 +64,10 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 				}
 			}
 		}
-		for _, v := range views {
-			rendered, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{ModelHash: parsed.ModelHash, View: v, Ports: "full"})
-			if err != nil {
-				continue
-			}
+		checkRendering := func(v string, rendered *pb.RenderViewResponse) {
 			check := func(what, id string) {
 				checked++
+				counts[what]++
 				if id == "" {
 					fail(what+": no element id", name+" "+v)
 					return
@@ -92,9 +89,26 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 				check("edge "+edge.Kind, edge.ElementId)
 			}
 		}
+		for _, v := range views {
+			requests := []*pb.RenderViewRequest{
+				{ModelHash: parsed.ModelHash, View: v, Ports: "full"},
+				{ModelHash: parsed.ModelHash, View: v, Ports: "full", Show: []string{"all"}, Compartments: "most"},
+				{ModelHash: parsed.ModelHash, View: v, Compartments: "ports"},
+			}
+			for _, request := range requests {
+				rendered, err := srv.RenderView(context.Background(), request)
+				if err != nil {
+					continue
+				}
+				checkRendering(v, rendered)
+			}
+		}
 	}
 	for _, what := range slices.Sorted(maps.Keys(failures)) {
 		t.Errorf("%d x %s, e.g. %s", failures[what], what, examples[what])
+	}
+	for _, what := range slices.Sorted(maps.Keys(counts)) {
+		t.Logf("%d x %s", counts[what], what)
 	}
 	if checked == 0 {
 		t.Fatal("no rendered element was checked")

@@ -34,4 +34,8 @@ package QuotedNames {
 		expose Plant;
 		expose Lib::*;
 	}
+	view members : GeneralView {
+		expose Uses::**;
+		expose Plant::**;
+	}
 }
