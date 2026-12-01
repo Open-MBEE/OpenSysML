@@ -803,7 +803,10 @@ func namesDecl(qn *ast.QualifiedName, decl ast.Node) bool {
 		case *ast.Definition:
 			name = d.Ident.Name
 		case *ast.Usage:
-			name, _ = ast.EffectiveName(d)
+			// A name borrowed from a redefinition is the redefined feature's, not one decl declares.
+			if d.Ident.Declared() {
+				name, _ = d.Ident.DeclaredName()
+			}
 		case *ast.CrossFeatureMember:
 			name = d.Ident.Name
 		case *ast.SubjectMember:

@@ -5013,6 +5013,22 @@ func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
 	return false
 }
 
+// atFlowEndKeyword reports whether the cursor is at the `from` or `to` that opens a flow's
+// ends: both are reserved, so neither names a payload or its type unless quoted.
+func (p *Parser) atFlowEndKeyword() bool {
+	return (p.atKeyword("from") || p.atKeyword("to")) && p.peekN(1).Kind != lexer.ColonColon
+}
+
+// parsePayloadType reads the type a payload states alone (`of T`), which the reserved
+// `from` and `to` do not spell: they are reported and left to the ends.
+func (p *Parser) parsePayloadType() ast.Node {
+	if p.atFlowEndKeyword() {
+		p.error(p.peek().Span, fmt.Sprintf("expected the payload's type before `%s`", p.peek().KeywordID))
+		return nil
+	}
+	return p.parseRelationshipTarget() // a feature chain as well as a qualified name
+}
+
 // parsePayloadSpecializations reads the feature specializations of a declared payload at the
 // cursor, and no other clause of a feature (SysML.xtext PayloadFeatureSpecializationPart).
 func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
@@ -5021,7 +5037,7 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 		kind, _ := p.relationshipClauseKind(true)
 		typedBy := p.typedBySpan(clauseTok)
 		for more := true; more; more = p.accept2(lexer.Comma) {
-			if (p.atKeyword("from") || p.atKeyword("to")) && p.peekN(1).Kind != lexer.ColonColon {
+			if p.atFlowEndKeyword() {
 				// The ends follow where a target is missing: `from` and `to` are left to open them.
 				p.error(p.peek().Span, fmt.Sprintf("expected the target of `%s` before `%s`", relationshipClauseSpelling(kind, false), p.peek().KeywordID))
 				break
@@ -5118,10 +5134,10 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			// `of [1] Publish` — the multiplicity may precede the typing
 			// (SysML.xtext:1306).
 			fe.PayloadMultiplicity = p.parseMultiplicity()
-			fe.Payload = p.parseRelationshipTarget()
+			fe.Payload = p.parsePayloadType()
 		} else {
 			// Simple reference
-			fe.Payload = p.parseRelationshipTarget() // Allow feature chains, not just qualified names
+			fe.Payload = p.parsePayloadType()
 			// `of Publish[1]` — an OwnedFeatureTyping may be followed by an
 			// OwnedMultiplicity (SysML.xtext:1305).
 			if p.at(lexer.LBracket) {

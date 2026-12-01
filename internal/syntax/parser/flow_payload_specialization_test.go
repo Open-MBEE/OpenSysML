@@ -135,7 +135,7 @@ func TestFlowPayloadRejection(t *testing.T) {
 
 // A payload clause whose target is missing leaves `from` to open the ends, so both stay in the tree.
 func TestFlowPayloadMissingTargetKeepsTheEnds(t *testing.T) {
-	for _, decl := range []string{"of p :", "of p :>>", "of p defined by", "of : Fuel :>", "of p : Fuel,"} {
+	for _, decl := range []string{"of p :", "of p :>>", "of p defined by", "of : Fuel :>", "of p : Fuel,", "of", "of [1]"} {
 		t.Run(decl, func(t *testing.T) {
 			src := "package Repro { item def Fuel; part def P { action a { out o : Fuel; } action b { in i : Fuel; } " +
 				"flow f " + decl + " from a.o to b.i; } }"

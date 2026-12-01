@@ -1917,7 +1917,12 @@ A flow's `of` clause is a `sysml:PayloadFeature` the flow owns through a
 is that feature, named `p`, so `m.p` reaches it; `of T` and `of T[1]` state
 only its `FeatureTyping` and multiplicity, and the feature takes the flow's next
 position as its name (`…::@0` in a flow with no body members). Read back, the
-feature is written after `of`, not in the flow's body. The 202407 metamodel
+feature is written after `of`, not in the flow's body: a type alone as `of T`, and
+any other payload as the declaration it is, named or not, with its specializations
+in the order it owns them, its multiplicity where it is placed, `ordered` and
+`nonunique`, and its value (`of redefines payload : T`, `of p subsets q : T[1]`,
+`of [1] redefines payload`). A payload stating no typing, no other specialization
+and no value has no declaration to be written as and is refused. The 202407 metamodel
 named the metaclass `ItemFeature`. A graph written before this states the payload as the
 expression `sysx:payload` and still reads back with it; a flow stating both, or
 a `PayloadFeature` owned by anything but a flow, is refused.

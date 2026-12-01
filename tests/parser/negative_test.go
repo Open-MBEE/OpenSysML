@@ -284,6 +284,13 @@ func TestNegative(t *testing.T) {
 		{"flow_payload_typing_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : from from a to b; }"},
 		{"flow_payload_typing_list_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : A, from from a to b; }"},
 		{"flow_payload_typing_reads_to", "item def 'to'; part def C { part a; part b; flow f of p : to from a to b; }"},
+		// A payload stating only its type does not take the reserved `from` or `to` as that type.
+		{"flow_payload_type_reads_from", "item def 'from'; part def C { part a; part b; flow f of from from a to b; }"},
+		{"flow_payload_type_reads_to", "item def 'to'; part def C { part a; part b; flow f of to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_to", "item def 'to'; part def C { part a; part b; flow f of [1] to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_from", "item def 'from'; part def C { part a; part b; flow f of [1] from from a to b; }"},
+		{"message_payload_type_reads_to", "item def 'to'; part def C { part a; part b; message m of to from a to b; }"},
+		{"message_payload_type_reads_from", "item def 'from'; part def C { part a; part b; message m of from from a to b; }"},
 		{"nary_connect_unclosed", "part def C { part a; part b; connection conn connect (a, b; }"},
 		{"nary_connect_trailing_comma", "part def C { part a; part b; connection conn connect (a, b, ); }"},
 		{"nary_connect_empty", "part def C { connection conn connect (); }"},

@@ -438,41 +438,33 @@ func (d *decoder) payloadText(el *element) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(words) == 0 {
-		rest, err := d.relationshipWords(payload, "", ast.RelTyping)
-		if err != nil {
-			return "", err
-		}
-		if _, valued := d.stringOf(payload, rdf.SysML+pValue); len(typed) != 1 || len(rest) > 0 || valued || flags != "" {
-			return "", &UnsupportedError{
-				What: fmt.Sprintf("the payload <%s>", payload.iri),
-				Note: "a payload with no name is written by its one type alone (SysML-textual-bnf PayloadFeature), so one that states anything else has no notation",
-			}
-		}
-		// `of : Fuel` declares the payload and `of Fuel` only types it; the name does not tell them apart.
-		if d.boolOf(payload, rdf.OpenSysML+xDeclaredPayload) {
-			if _, leads := d.multiplicityPlacement(payload); leads {
-				return mult + " : " + typed[0], nil
-			}
-			return ": " + typed[0] + mult, nil
-		}
+	rest, err := d.relationshipWords(payload, "", ast.RelTyping)
+	if err != nil {
+		return "", err
+	}
+	_, valued := d.stringOf(payload, rdf.SysML+pValue)
+	// `of : Fuel` declares the payload and `of Fuel` only types it; the name does not tell them apart.
+	if len(words) == 0 && len(typed) == 1 && len(rest) == 0 && !valued && flags == "" &&
+		!d.boolOf(payload, rdf.OpenSysML+xDeclaredPayload) {
 		return typed[0] + mult, nil
 	}
-	// A named payload is written `p : T`, the one declared form the notation
-	// reads back as a declaration: `of p` alone, or `of p[1]`, reads as a
-	// payload typed by p (SysML-textual-bnf PayloadFeature).
-	if rest, err := d.relationshipWords(payload, "", ast.RelTyping); err != nil {
-		return "", err
-	} else if len(typed) != 1 || len(rest) > 0 {
+	// `of p` alone, or `of p[1]`, reads as a payload typed by p, and `of` alone as no payload
+	// (SysML-textual-bnf PayloadFeature), so a declaration states a specialization or a value.
+	if len(typed) == 0 && len(rest) == 0 && !valued {
 		return "", &UnsupportedError{
 			What: fmt.Sprintf("the payload <%s>", payload.iri),
-			Note: "a named payload is written `of <name> : <type>`, so one stating no single typing, or another specialization, has no notation that reads back as it",
+			Note: "it states no typing, no other specialization and no value, and a payload written after `of` is declared by one of them",
 		}
 	}
 	mult += flags
-	if _, leads := d.multiplicityPlacement(payload); leads {
-		// `of p[*] ordered : Fuel`: the multiplicity part was written ahead of the typing.
-		words[len(words)-1] += mult
+	// A multiplicity part written ahead of the specializations follows the name (`of p[*] ordered : Fuel`)
+	// or opens the declaration (`of [1] : Fuel`), as does one with no typing to follow.
+	if placed, leads := d.multiplicityPlacement(payload); mult != "" && (leads || !placed && len(typed) == 0) {
+		if len(words) == 0 {
+			words = append(words, mult)
+		} else {
+			words[len(words)-1] += mult
+		}
 		mult = ""
 	}
 	relationships, err := d.relationshipWords(payload, mult)
@@ -480,7 +472,8 @@ func (d *decoder) payloadText(el *element) (string, error) {
 		return "", err
 	}
 	words = append(words, relationships...)
-	if value, ok := d.stringOf(payload, rdf.SysML+pValue); ok {
+	if valued {
+		value, _ := d.stringOf(payload, rdf.SysML+pValue)
 		words = append(words, d.valueOperator(payload), value)
 	}
 	return strings.Join(words, " "), nil
