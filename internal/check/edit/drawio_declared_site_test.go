@@ -254,3 +254,17 @@ func TestDrawioInlineImportMovesAMemberTheViewPlacesThroughAReExport(t *testing.
 		t.Errorf("drawn at %v; the view was not given a Layout about the usage's valve:\n%s", at, got)
 	}
 }
+
+// TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt clears the Style of a seat as declared where one
+// statement is about it, through a re-export, and about the seat of one tank's valve: that one keeps it.
+func TestClearingADeclaredStyleLeavesTheUsageNamedBesideIt(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve { part seat; } }\n" + twoTanks + "\tpackage B { public import Tank::*; }\n" +
+		"\tmetadata Style about B::valve::seat, Plant::tank2::valve::seat { fill = \"#00FF00\"; }\n\tview v : GeneralView { expose Plant::**; }\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Tank::valve::seat", "", nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); !strings.Contains(got, "metadata Style about Plant::tank2::valve::seat { fill = \"#00FF00\"; }") {
+		t.Errorf("the seat of tank2's valve did not keep the Style:\n%s", got)
+	}
+}
