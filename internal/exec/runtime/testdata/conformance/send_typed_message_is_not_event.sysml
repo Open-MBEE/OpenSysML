@@ -38,7 +38,7 @@ package SendTypedMessageIsNotEvent {
 	part def Unit {
 		port p : ~PingPort;
 		item alert : Ping;
-		attribute accepted : Integer = 0;
+		attribute tally : Integer = 0;
 
 		exhibit state duty {
 			entry; then standingBy;
@@ -47,7 +47,7 @@ package SendTypedMessageIsNotEvent {
 
 			state working {
 				entry action count {
-					assign accepted := accepted + 1;
+					assign tally := tally + 1;
 				}
 			}
 

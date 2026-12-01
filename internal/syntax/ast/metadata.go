@@ -54,17 +54,32 @@ func DeclaredMetadata(node Node) (prefixes []*PrefixMetadata, body []Node, ok bo
 	}
 }
 
+// ActionNodeStatement is the statement an action usage is written as (`action a assign x := y;`,
+// SysML v2 §8.2.2.17 ActionNode), whatever comments are written before it; nil for any other usage.
+func ActionNodeStatement(u *Usage) Node {
+	if u.Kind != UsageAction || !u.IsActionNode {
+		return nil
+	}
+	var statement Node
+	for _, member := range u.Members {
+		if m, ok := member.(*Membership); ok {
+			member = m.Member
+		}
+		if _, ok := member.(*Comment); ok {
+			continue
+		}
+		if statement != nil {
+			return nil
+		}
+		statement = member
+	}
+	return statement
+}
+
 // UsageBodyMembers is the body a usage declares: its members, or those of the send or assignment
 // statement an action node is written as (`action a assign x := y { … }`), whose body is the node's.
 func UsageBodyMembers(u *Usage) []Node {
-	if u.Kind != UsageAction || !u.IsActionNode || len(u.Members) != 1 {
-		return u.Members
-	}
-	statement := u.Members[0]
-	if m, ok := statement.(*Membership); ok {
-		statement = m.Member
-	}
-	switch s := statement.(type) {
+	switch s := ActionNodeStatement(u).(type) {
 	case *SendStatement:
 		return s.Members
 	case *AssignmentActionNode:

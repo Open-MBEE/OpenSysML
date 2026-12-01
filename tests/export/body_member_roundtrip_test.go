@@ -67,3 +67,53 @@ func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
 	}
 	sourceTextFreeRoundTrip(t, src)
 }
+
+// An assignment's value invoked with a body, and an assignment's own body, are told apart again in
+// the notation written from the graph alone: it converts, and to the same graph.
+func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
+	const call = "F { in i : ScalarValues::Integer; i }"
+	for _, statement := range []string{
+		"assign x := (" + call + ");",
+		"assign x := " + call + ";",
+		"assign x := if c ? " + call + " else 0;",
+		"assign x := if c ? (" + call + ") else 0;",
+		"assign x := if c ? 0 else " + call + ";",
+		"assign x := F { in i : ScalarValues::Integer; };",
+		"assign x := (F { in i : ScalarValues::Integer; });",
+		"assign x := if x > 0 ? F { in i : ScalarValues::Integer; } else 0;",
+		"assign x := if x > 0 ? (F { in i : ScalarValues::Integer; }) else 0;",
+		"assign x := if c ? " + call + " else " + call + " {\n            in p;\n            doc /* note */\n        }",
+		"assign x := " + call + " { in p; doc /* note */ }",
+		"assign x := x { in p; doc /* note */ }",
+		"assign x := x { in p; action a { action b; } }",
+		"assign x := x { in p; assign x := x { in q; doc /* note */ } }",
+		"action n assign x := x { in p; doc /* note */ }",
+		"action n /* note */ send m to t { in m : P; }",
+		"action n /* a */ /* b */ send m to t { in m : P; }",
+		"action n // note\n            send m to t { in m : P; }",
+		"action n /* note */ assign x := x { in p; doc /* note */ }",
+		"action n /* note */ assign x := " + call + ";",
+	} {
+		t.Run(statement, func(t *testing.T) {
+			src := "package R {\n    part def P;\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
+				"    action def A {\n        in part t : P;\n        attribute x : ScalarValues::Integer;\n" +
+				"        attribute c : ScalarValues::Boolean;\n        " + statement + "\n    }\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			stripped := withoutLayout(t, turtle)
+			back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+			}
+			if got := withoutLayout(t, again); string(got) != string(stripped) {
+				t.Errorf("the graph of the notation written back differs:\n%s\nwant\n%s\nfrom\n%s", got, stripped, back)
+			}
+		})
+	}
+}

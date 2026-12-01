@@ -120,7 +120,8 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 	// the inline storage a multi-part name leaves behind (see symbols' tests).
 	if err := graphcmp.Equal(fresh, decoded, graphcmp.SkipFields(
 		"memberCache.generation", "libraryIdentityMemo.gen", "memberCache.children",
-		"memberCache.byName", "memberCache.shortNamed", "QualifiedName.part0",
+		"memberCache.byName", "memberCache.shortNamed", "memberCache.namedBoth", "memberCache.candidates", "memberCache.pastIndex",
+		"QualifiedName.part0",
 	)); err != nil {
 		t.Errorf("decoded index differs from a fresh load: %v", err)
 	}
@@ -145,7 +146,7 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 
 // snapshotKindDigest pins the SymbolKind and PseudostateKind numbering the snapshot
 // stream persists under snapshotFormatVersion; a kind added or moved renumbers the ones after it.
-const snapshotKindDigest = "353315b86d8560a4"
+const snapshotKindDigest = "02efbba6cac02d3f"
 
 func TestSnapshotFormatVersionPinsSymbolKinds(t *testing.T) {
 	var b strings.Builder

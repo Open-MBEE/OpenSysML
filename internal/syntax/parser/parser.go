@@ -30,7 +30,7 @@ type Parser struct {
 	// element of a collection-valued feature (see parseEndIndex).
 	indexedEnds bool
 	// nodeBodyAhead is set while an action node's value parses at its top level, where a '{' after a
-	// name opens the node's body (`assign y := x { in item s; }`), not a body the name is invoked with.
+	// name may open the node's body (`assign y := x { in item s; }`) rather than a body the name is invoked with.
 	nodeBodyAhead bool
 	triv          []ast.Trivia // trivia pending attachment to the next node
 	// trivLog logs every trivia appended to triv while a checkpoint is open,

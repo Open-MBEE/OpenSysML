@@ -150,10 +150,7 @@ func (c *sendActionChecker) walkSubactions(scope *symbols.Scope, actions []ast.N
 // subactionSend returns the send an action node is written as (`action s send …`);
 // a send inside a braced body is the body's own member, not the subaction.
 func subactionSend(usage *ast.Usage) *ast.SendStatement {
-	if usage.Kind != ast.UsageAction || !usage.IsActionNode || len(usage.Members) != 1 {
-		return nil
-	}
-	send, _ := kit.UnwrapMembership(usage.Members[0]).(*ast.SendStatement)
+	send, _ := ast.ActionNodeStatement(usage).(*ast.SendStatement)
 	return send
 }
 

@@ -580,6 +580,22 @@ func TestControlNodeInAssignmentBody(t *testing.T) {
 }`, controlNodeWant{behavior.CodeForkIncomingSuccessions, 6, "fork f has 2 incoming successions"})
 }
 
+// An action written as an assignment or a send is checked once: the statement's body is the
+// usage's own, so a fork with two incoming successions in it is one error.
+func TestControlNodeInNamedStatementBodyIsCheckedOnce(t *testing.T) {
+	wantControlNodeErrors(t, `package P {
+	part def T;
+	part def S;
+	action def A {
+		in part t : T;
+		attribute x : ScalarValues::Integer;
+		action n assign x := 2 { action a; action b; action c; fork f; first a then f; first b then f; first f then c; }
+		action s send new S() to t { action a; action b; action c; fork f; first a then f; first b then f; first f then c; }
+	}
+}`, controlNodeWant{behavior.CodeForkIncomingSuccessions, 7, "fork f has 2 incoming successions"},
+		controlNodeWant{behavior.CodeForkIncomingSuccessions, 8, "fork f has 2 incoming successions"})
+}
+
 // A constraint stated through a nested body (`require constraint { … }`,
 // `assert constraint { … }`) owns the control nodes written in it just as a
 // constraint declared with a body does, and it is not an action either.
