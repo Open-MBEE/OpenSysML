@@ -2871,6 +2871,9 @@ func (m *migration) portPayload(p *sysmlv1.Element, kw, typ string, t *sysmlv1.E
 		return "occurrence"
 	case tc == catPartDef, tc == catItemDef:
 		return "item"
+	case tc == catActor:
+		// An actor is written as a part usage, which a port's own kind does not take.
+		return "part"
 	}
 	return ""
 }
@@ -3007,10 +3010,10 @@ func (m *migration) portPayloadLine(p *sysmlv1.Element, payload, typ string, t *
 		// An undirected item in a port must still not be composite.
 		payload = "ref item"
 	}
-	if payload == "occurrence" {
-		payload = "ref occurrence"
+	if payload == "occurrence" || payload == "part" {
+		payload = "ref " + payload
 	}
-	return dir + payload + " " + writeName(m.nameFor(p)) + " : " + typ + ";",
+	return dir + payload + " " + writeName(m.nameFor(p)) + m.typing(t) + typ + ";",
 		"a port typed by a " + t.Type + " is written as a port holding one directed " + payload
 }
 
