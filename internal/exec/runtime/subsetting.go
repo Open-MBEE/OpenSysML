@@ -1316,8 +1316,8 @@ func (ctx *Context) boundToValue(inst *Instance, name string) bool {
 	return false
 }
 
-// endHoldsNothing reports a binding end that is an optional feature of holder, whole, that neither states nor
-// was given a value and that no feature subsetting it populates.
+// endHoldsNothing reports a binding end that is an optional feature of holder, whole, that neither states, makes
+// nor was given a value and that no feature subsetting it populates.
 func (ctx *Context) endHoldsNothing(holder *Instance, end lower.BindingEnd) bool {
 	if !wholeFeatureEnd(end) {
 		return false
@@ -1326,7 +1326,8 @@ func (ctx *Context) endHoldsNothing(holder *Instance, end lower.BindingEnd) bool
 	if fv == nil || fv.Feature == nil || fewestOf(fv.Feature.Multiplicity) > 0 || fv.Feature.statesValue() {
 		return false
 	}
-	if fv.Written || fv.BindingDerived || ctx.populatedBelow(holder, end.Path) {
+	if fv.Written || fv.BindingDerived || ctx.populatedBelow(holder, end.Path) ||
+		ctx.holdsData(fv.Feature) || ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) {
 		return false
 	}
 	return !fv.Materialized
