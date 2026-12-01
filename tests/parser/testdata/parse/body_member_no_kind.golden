@@ -67,6 +67,37 @@
                   (LiteralInteger value="1")))
               (FeatureReference name="a")))))
       (Membership visibility="default"
+        (Usage kind="attribute" name="typedDefault" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (InvocationExpr type="F"
+            (BodyExpr
+              (Membership visibility="default"
+                (Usage kind="attribute" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false default=true
+                  (Relationship kind="typing" target=ScalarValues::Integer
+                    (*ast.QualifiedName))
+                  (LiteralInteger value="1")))
+              (FeatureReference name="a")))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="typedSubsetting" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (InvocationExpr type="F"
+            (BodyExpr
+              (Membership visibility="default"
+                (Usage kind="attribute" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=ScalarValues::Integer
+                    (*ast.QualifiedName))
+                  (Relationship kind="subsets" target=y
+                    (*ast.QualifiedName))))
+              (FeatureReference name="a")))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="ordering" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (InvocationExpr type="F"
+            (BodyExpr
+              (Membership visibility="default"
+                (Usage kind="attribute" name="a" ref=false direction="none" composite=false derived=false ordered=true nonunique=true
+                  (Multiplicity range=true
+                    (LiteralInteger value="1")
+                    (LiteralInfinity))))
+              (FeatureReference name="a")))))
+      (Membership visibility="default"
         (Usage kind="attribute" name="shorthand" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
           (InvocationExpr type="collect"
             (FeatureReference name="xs")

@@ -7,7 +7,7 @@ import (
 )
 
 // A body declares a feature with no kind keyword wherever a name is followed by what no result
-// continues with; `a : T;` alone stays the shorthand parameter. The pilot parses each row so.
+// continues with; `a : T;` opening the body stays the shorthand parameter. The pilot parses each row so.
 func TestBodyMemberWithNoKind(t *testing.T) {
 	for _, tc := range []struct {
 		value string
@@ -29,6 +29,35 @@ func TestBodyMemberWithNoKind(t *testing.T) {
 		{"F({ a : ScalarValues::Integer { } a })", 1},
 		{"F({ a : ScalarValues::Integer = 1; a })", 1},
 		{"F({ a [1] { } a })", 1},
+		{"F({ a : ScalarValues::Integer default 1; a })", 1},
+		{"F({ a : ScalarValues::Integer := 1; a })", 1},
+		{"F({ a : ScalarValues::Integer :> y; a })", 1},
+		{"F({ a : ScalarValues::Integer :>> y; a })", 1},
+		{"F({ a : ScalarValues::Integer ::> y; a })", 1},
+		{"F({ a : ScalarValues::Integer subsets y; a })", 1},
+		{"F({ a : ScalarValues::Integer redefines y; a })", 1},
+		{"F({ a : ScalarValues::Integer references y; a })", 1},
+		{"F({ a : ScalarValues::Integer, ScalarValues::Real; 1 })", 1},
+		{"F({ a : ScalarValues::Integer ordered; a })", 1},
+		{"F({ a : ScalarValues::Integer[1..*] nonunique ordered; a })", 1},
+		{"F({ a : ScalarValues::Integer default 1 { } a })", 1},
+		{"F({ a ordered; a })", 1},
+		{"F({ a nonunique; a })", 1},
+		{"F({ a [1..*] ordered; a })", 1},
+		{"F({ a [1..*] nonunique; a })", 1},
+		{"F({ a [1..*] ordered nonunique = 1; a })", 1},
+		{"F({ a ordered { attribute q = 1; } 1 })", 1},
+		{"F({ a : ScalarValues::Integer[1]; a })", 0},
+		{"F({ a : ScalarValues::Integer; b : ScalarValues::Integer; a + b })", 1},
+		{"F({ a : ScalarValues::Integer; b : ScalarValues::Integer[1]; c : ScalarValues::Integer; a })", 2},
+		{"F({ a = 1; b : ScalarValues::Integer; b })", 2},
+		{"F({ in k; a : ScalarValues::Integer; a })", 1},
+		{"F({ attribute q; a : ScalarValues::Integer; a })", 2},
+		{"F({ a : ScalarValues::Integer; b : ScalarValues::Integer; })", 1},
+		{"F({ a : ScalarValues::Integer; b : ScalarValues::Integer })", -1},
+		{"F({ a ordered })", -1},
+		{"F({ a : ScalarValues::Integer ordered })", -1},
+		{"F({ a : ScalarValues::Integer default = 1; a })", 1},
 		{"F({ a [1]; a })", 1},
 		{"F({ a [1] = 1; a })", 1},
 		{"F({ a { } })", 1},
