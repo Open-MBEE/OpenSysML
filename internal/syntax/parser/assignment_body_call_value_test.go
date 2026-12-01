@@ -156,22 +156,32 @@ func TestNameIsNotInvokedWithBareBody(t *testing.T) {
 			})
 		})
 	}
-	// The assignment's own value still ends at braces, in a body's result as elsewhere:
-	// the pilot reads `G { … }` there as a member named G, not a call.
-	for _, value := range []string{
-		"F({ in k; " + call + " })",
-		"F({ G { in a = 1; } })",
-		"F({ in k; G { in a = 1; } })",
-		"F({ G { in a = 1; }.i + 1 })",
-		"if x > 0 ? F({ G { in a = 1; } }) else 0",
-		"if x > 0 ? { G { in a = 1; } } else 0",
+	// In a body's result `G { … }` is a member named G with no kind, as the pilot reads it, so it
+	// parses where the body may end there and is refused where a result must follow.
+	for _, tc := range []struct {
+		value   string
+		refused bool
+	}{
+		{"F({ in k; " + call + " })", true},
+		{"F({ G { in a = 1; }.i + 1 })", true},
+		{"F({ G { in a = 1; } })", false},
+		{"F({ in k; G { in a = 1; } })", false},
+		{"F({ G { in a = 1; } 1 })", false},
+		{"if x > 0 ? F({ G { in a = 1; } }) else 0", false},
+		{"if x > 0 ? { G { in a = 1; } } else 0", false},
 	} {
 		for _, head := range []string{"assign", "action n assign"} {
-			p := newParser("package K {\n action def D {\n  attribute x;\n  " + head + " x := " + value + ";\n }\n}")
-			p.ParseFile()
-			if len(p.Diagnostics) == 0 {
-				t.Errorf("%s x := %s: got no diagnostic for a bare body call in a body's result", head, value)
+			p := newParser("package K {\n action def D {\n  attribute x;\n  " + head + " x := " + tc.value + ";\n }\n}")
+			file := p.ParseFile()
+			if refused := len(p.Diagnostics) != 0; refused != tc.refused {
+				t.Errorf("%s x := %s: got diagnostics %v, want refused %v", head, tc.value, p.Diagnostics, tc.refused)
 			}
+			ast.Inspect(file, func(n ast.Node) bool {
+				if inv, ok := n.(*ast.InvocationExpr); ok && inv.BareArgument && inv.Operand == nil {
+					t.Errorf("%s x := %s: %s is invoked with a bare body", head, tc.value, inv.Type.Text())
+				}
+				return true
+			})
 		}
 	}
 }

@@ -35,6 +35,17 @@ func TestW11ABoundValueTypesAttribute(t *testing.T) {
 		{"reference usage", "ref a = c;", 0},
 		{"part bound to a part", "part pp = prt;", 0},
 		{"body parameter", "assign x := F({ in k = c; k });", 0},
+		{"directed in", "in attribute a = c;", 0},
+		{"directed out", "out attribute a = prt;", 0},
+		{"directed inout", "inout attribute a = c;", 0},
+		{"reference to a part", "ref r = prt; attribute a = r;", 1},
+		{"reference to a calculation", "ref r = c; attribute a = r;", 1},
+		{"reference to a reference to a part", "ref r1 = prt; ref r2 = r1; attribute a = r2;", 1},
+		{"reference to an attribute", "ref r = y; attribute a = r;", 0},
+		{"reference with a default value", "ref r default prt; attribute a = r;", 0},
+		{"reference to an invocation", "ref r = c(); attribute a = r;", 0},
+		{"directed feature bound to a part", "in r = prt; attribute a = r;", 0},
+		{"chain through a reference to an attribute", "ref r = prt; attribute a = r.pa;", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := `package P {
