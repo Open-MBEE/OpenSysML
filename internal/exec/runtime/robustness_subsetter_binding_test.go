@@ -629,6 +629,50 @@ func TestRuntimeRobustnessSubsetterBindingOfAnEmptySubsetter(t *testing.T) {
 	}
 }
 
+// A `default` holds where the only feature below it is an optional one that states nothing and makes no
+// object; where that one makes an object, by its body or for a required feature below it, the defaulted
+// feature holds that object and the default's stays apart, whichever is read first.
+func TestRuntimeRobustnessDefaultAboveAnOptionalSubsetter(t *testing.T) {
+	for _, tc := range []struct {
+		name, w, s string
+		defaulted  bool
+	}{
+		{"empty optional below an optional", "[0..1]", "part s : Node [0..1] :> w;", true},
+		{"empty optional below a required", "", "part s : Node [0..1] :> w;", true},
+		{"empty collection below an optional", "[0..1]", "part s : Node [*] :> w;", true},
+		{"body below an optional", "[0..1]", "part s : Node [0..1] :> w { attribute :>> n = 1; }", false},
+		{"body below a required", "", "part s : Node [0..1] :> w { attribute :>> n = 1; }", false},
+		{"required below the optional", "[0..1]", "part s : Node [0..1] :> w; part r : Node :> s;", false},
+	} {
+		src := "package test { private import ScalarValues::*; part def Node { attribute n : Integer; } part def Box { part z : Node; part w : Node " +
+			tc.w + " default z; " + tc.s + " } }"
+		for _, order := range readOrders([]string{"w", "s", "z"}) {
+			ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
+			if err != nil {
+				t.Fatalf("%s: instantiate: %v", tc.name, err)
+			}
+			held := map[string][]Value{}
+			for _, name := range order {
+				fv, err := inst.GetFeatureValue(ctx, name)
+				if err != nil {
+					t.Fatalf("%s, read order %v: %s: %v", tc.name, order, name, err)
+				}
+				held[name] = elementsOf(fv.HeldValue())
+			}
+			if len(held["z"]) != 1 || len(held["w"]) != 1 {
+				t.Errorf("%s, read order %v: holds %v, want one object in w and in z", tc.name, order, held)
+				continue
+			}
+			if tc.defaulted && (len(held["s"]) != 0 || !ctx.equalValues(held["w"][0], held["z"][0])) {
+				t.Errorf("%s, read order %v: holds %v, want w to hold z and s nothing", tc.name, order, held)
+			}
+			if !tc.defaulted && (len(held["s"]) != 1 || !ctx.equalValues(held["w"][0], held["s"][0]) || ctx.equalValues(held["w"][0], held["z"][0])) {
+				t.Errorf("%s, read order %v: holds %v, want w to hold the object of s, apart from z", tc.name, order, held)
+			}
+		}
+	}
+}
+
 // A binding of a subsetter to a name its owner does not declare is the binding's typed error, never a
 // panic: on the subsetter, and on the feature that holds the subsetter's one value.
 func TestRuntimeRobustnessSubsetterBoundToAMissingFeature(t *testing.T) {

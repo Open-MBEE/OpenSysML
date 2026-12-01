@@ -1345,6 +1345,16 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	// A `default` applies only where nothing else populates the feature: the members subsetting it do
 	// (KerML 1.1 §7.4.11), and one holding many values holds theirs beside its own.
 	if ctx.valueBinds(fv.Feature) && ctx.defaultYields(inst, fv.Feature) {
+		// Where only an optional feature below makes an object, the feature holds that one.
+		if !ctx.populatedBelow(inst, name) {
+			contributed, err := ctx.subsettingContributions(inst, name)
+			if err != nil {
+				return nil, err
+			}
+			if len(contributed) > 0 {
+				return inst.holdContributed(ctx, fv, name, contributed)
+			}
+		}
 		return inst.materializeUnvalued(ctx, fv, name, open)
 	}
 	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() && !fv.Feature.defaultsToOne() {

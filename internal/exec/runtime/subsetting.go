@@ -1343,8 +1343,10 @@ func (ctx *Context) defaultYields(inst *Instance, feat *EffectiveFeature) bool {
 	}
 	yields := false
 	for _, bound := range ctx.boundConnectorsOf(inst, feat.Name) {
-		_, err := ctx.eachSubsetterOf(inst, bound, false, func(_ *Instance, sub *EffectiveFeature) error {
-			yields = yields || sub.DefaultValue != nil || !ctx.holdsData(sub)
+		_, err := ctx.eachSubsetterOf(inst, bound, false, func(holder *Instance, sub *EffectiveFeature) error {
+			// An optional subsetter populates it only with an object its body or a feature below it asks for.
+			makes := ctx.valueHolder(holder, sub) != nil || ctx.bodyBindsAFeature(sub) || ctx.populatedBelow(holder, sub.Name)
+			yields = yields || sub.DefaultValue != nil || !ctx.holdsData(sub) && makes
 			return nil
 		}, func([]Value) {})
 		if err != nil {
