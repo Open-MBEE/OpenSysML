@@ -849,7 +849,10 @@ jobs:
             printf '%s' "The snapshot is published twice: as \`$VERSION\`, which is kept for $RETENTION_DAYS days,"
             printf '%s' " and as the moving alias \`$TAG\`, which the next night's snapshot replaces. It is never"
             printf '%s' " the \`latest\` release; Homebrew and the Windows installer follow the stable line only."
-            if [[ -f dist/wasm/sysml-wasm.wasm ]]; then
+            if [[ -f dist/wasm/sysml-wasm.wasm.br ]]; then
+              printf '%s' " The \`sysml-wasm.wasm\` module, the browser REPL \`sysml-prod.wasm.gz\`, their"
+              printf '%s' " Brotli forms and the matching \`wasm_exec.js\` are available in its assets."
+            elif [[ -f dist/wasm/sysml-wasm.wasm ]]; then
               printf '%s' " The \`sysml-wasm.wasm\` module, the browser REPL \`sysml-prod.wasm.gz\` and the"
               printf '%s' " matching \`wasm_exec.js\` are available in its assets."
             fi
@@ -948,6 +951,15 @@ jobs:
               dist/wasm/sysml-wasm.wasm.sha256
               dist/wasm/sysml-prod.wasm.gz.sha256
               dist/wasm/wasm_exec.js.sha256
+            )
+          fi
+          # A green commit whose build script predates the Brotli forms publishes without them.
+          if [[ -f dist/wasm/sysml-wasm.wasm.br ]]; then
+            assets+=(
+              dist/wasm/sysml-wasm.wasm.br
+              dist/wasm/sysml-prod.wasm.br
+              dist/wasm/sysml-wasm.wasm.br.sha256
+              dist/wasm/sysml-prod.wasm.br.sha256
             )
           fi
           if [[ "$CAMEO" == true ]]; then
