@@ -261,7 +261,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 			}
 			continue
 		}
-		if canFold && walk.fold.omits(sym, member) {
+		if canFold && walk.fold.omits(out.ownersTo(sym), member) {
 			skipped = true
 			continue
 		}

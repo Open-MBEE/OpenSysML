@@ -437,6 +437,30 @@ func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, b
 	return exact, true
 }
 
+// PlacesUnder reports whether site, about target, names member on its way to target, and if so
+// whether it is about member as drawn under owners or about something nested in that node.
+func (m *Model) PlacesUnder(site *LayoutSite, target *symbols.Symbol, owners []*symbols.Symbol, member *symbols.Symbol) (named, placed bool) {
+	path := append(slices.Clone(site.Through), target)
+	for k, step := range path {
+		if !sameElement(step, member) {
+			continue
+		}
+		if k == 0 || len(owners) == 0 {
+			return true, true
+		}
+		named = true
+		if sameElement(path[k-1], owners[len(owners)-1]) {
+			_, placed = m.NamedThrough(&LayoutSite{Through: path[:k]}, owners)
+		} else {
+			placed = sameElement(member.Owner(), path[k-1])
+		}
+		if placed {
+			return true, true
+		}
+	}
+	return named, false
+}
+
 // MemberLayoutOwner is the namespace a Layout site positions member as a member
 // of, by the rule MemberLayoutOf resolves by: the namespace a qualified `about`
 // names it through, the referent of an unqualified one, else the declaring
