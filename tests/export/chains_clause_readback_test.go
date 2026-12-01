@@ -216,6 +216,17 @@ func TestChainsClauseIsSpelledFromItsLinksFromInterchange(t *testing.T) {
 `,
 			want: "c chains P::x.inner;",
 		},
+		"a shadowed first link ahead of an undeclared one": {
+			src: `package K {
+    package P { classifier A { feature inner; } feature x : A; }
+    classifier C {
+        feature x;
+        feature c chains P::x.missing;
+    }
+}
+`,
+			want: "c chains P::x.missing;",
+		},
 		"a later clause naming its link by qualified name": {
 			src: `package K {
     classifier F { feature a; }

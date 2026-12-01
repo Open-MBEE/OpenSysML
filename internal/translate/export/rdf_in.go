@@ -4557,7 +4557,14 @@ func (d *decoder) chainsNames(el *element) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(links) == 0 || slices.ContainsFunc(links, func(link rdf.Term) bool { return !link.IsIRI() || d.byIRI[link.Value] == nil }) {
+	// A link the writer could not resolve is a literal holding its name; the links before it are
+	// still spelled by what they reach, so a nearer feature of the same name takes none of them.
+	if len(links) == 0 || !links[0].IsIRI() || slices.ContainsFunc(links, func(link rdf.Term) bool {
+		if _, named := source.QualifiedNameSegments(link.Value); !link.IsIRI() {
+			return !named
+		}
+		return d.byIRI[link.Value] == nil
+	}) {
 		return d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelChains])
 	}
 	parts, err := d.segmentsText(links, el)
