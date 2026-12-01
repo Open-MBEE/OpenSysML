@@ -309,17 +309,17 @@ func TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView(t *testing.T
 	}
 }
 
-// TestClearingADeclaredStyleLeavesTheOneAViewStatesAboutAUsage clears a valve's Style as declared where the
-// view states one only about one tank's valve and a pump: no Style is the declaration's to clear.
-func TestClearingADeclaredStyleLeavesTheOneAViewStatesAboutAUsage(t *testing.T) {
+// TestClearingADeclaredStyleKeepsTheOtherElementAViewStatesItWith clears a valve's Style as declared where
+// the view states one about one tank's valve and a pump: the valve's name leaves it, as the statement alone would go.
+func TestClearingADeclaredStyleKeepsTheOtherElementAViewStatesItWith(t *testing.T) {
 	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part tank2 : Tank; part pump; }\n" +
 		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Style about Plant::tank2::valve, Plant::pump { fill = \"#00FF00\"; }\n\t}\n}\n"
 	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Tank::valve", "P::v", nil)})
-	if err == nil {
-		t.Fatalf("a Style about one usage was cleared as the declaration's:\n%s", res.Content)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "carries no Style") {
-		t.Errorf("refused with %v", err)
+	if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, "metadata Style about Plant::pump { fill = \"#00FF00\"; }") {
+		t.Errorf("the pump did not keep the Style alone:\n%s", got)
 	}
 }
 
@@ -512,6 +512,33 @@ func TestSetByDeclaredNameSplitsTheStatementAViewShares(t *testing.T) {
 		}
 		if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, pump) {
 			t.Errorf("%s about %s: the valve's name alone was not cleared:\n%s", c.name, c.about, got)
+		}
+	}
+}
+
+// TestAStatementNamingOneNodeTwiceIsEditedWhole sets and clears a valve the view draws once and places by
+// both its declared name and its usage path in one statement: by either name, the whole statement is edited.
+func TestAStatementNamingOneNodeTwiceIsEditedWhole(t *testing.T) {
+	for _, about := range []string{"Tank::valve, Plant::tank::valve", "Plant::tank::valve, Tank::valve"} {
+		for _, target := range []string{"P::Tank::valve", "P::Plant::tank::valve"} {
+			src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part pump; }\n" +
+				"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::pump;\n" +
+				"\t\tmetadata Layout about " + about + " { x = 300; y = 200; }\n\t}\n}\n"
+			m := loadContent(t, "model.sysml", src)
+			res, err := Apply(m, []Operation{SetLayout(target, "P::v", &semantics.Layout{X: 340, Y: 200})})
+			if err != nil {
+				t.Fatalf("%s set by %s: %v", about, target, err)
+			}
+			if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, "about "+about+" { x = 340;") {
+				t.Errorf("%s set by %s: the statement was not rewritten whole:\n%s", about, target, got)
+			}
+			res, err = Apply(m, []Operation{SetLayout(target, "P::v", nil)})
+			if err != nil {
+				t.Fatalf("%s cleared by %s: %v", about, target, err)
+			}
+			if got := string(res.Content); strings.Contains(got, "metadata") {
+				t.Errorf("%s cleared by %s: the statement was not removed whole:\n%s", about, target, got)
+			}
 		}
 	}
 }
