@@ -822,6 +822,21 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 	return out
 }
 
+// MembersOf returns the members visible on sym as seen from scope, the ones it inherits
+// included, so that completion offers a declaration the features it may redefine.
+func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
+	if scope == nil || sym == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+	})
+	return out
+}
+
 // ShortNameOf is the short name sym is referable by: the declared one, or the
 // one a feature declaring no name takes from its naming feature.
 func (w *Workspace) ShortNameOf(sym *symbols.Symbol) string {

@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bytes"
 	"context"
 
 	"go.lsp.dev/protocol"
@@ -72,6 +73,12 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 					}
 					return c.list(), nil
 				}
+			}
+		}
+		// A flow's payload specializes a feature the flow has, inherited ones (`payload`) included.
+		if flow := flowAt(doc.Content, scope, offset); flow != nil && payloadSpecializationPositionAt(doc.Content, offset) {
+			for _, sym := range s.ws.MembersOf(scope, flow.Owner()) {
+				c.addSymbol(s, sym)
 			}
 		}
 		for ; scope != nil; scope = scope.Parent() {
@@ -480,4 +487,64 @@ func valuePositionAt(content []byte, offset int) bool {
 		}
 	}
 	return false
+}
+
+// flowAt returns the scope of the flow or message whose declaration offset sits in: scope itself, or
+// its child still being written, which ends before offset with only blanks between.
+func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
+	isFlow := func(sc *symbols.Scope) bool {
+		u, ok := sc.Node().(*ast.Usage)
+		return ok && u.Kind == ast.UsageFlow
+	}
+	if isFlow(scope) {
+		return scope
+	}
+	for _, child := range scope.Children() {
+		if !isFlow(child) {
+			continue
+		}
+		if end := child.Node().Span().End(); end <= offset && offset <= len(content) &&
+			len(bytes.TrimSpace(content[end:offset])) == 0 {
+			return child
+		}
+	}
+	return nil
+}
+
+// payloadSpecializationPositionAt reports whether offset sits where a payload after `of` names
+// the feature it subsets, redefines or references: after `of`, before the flow's ends and body.
+func payloadSpecializationPositionAt(content []byte, offset int) bool {
+	if offset > len(content) {
+		offset = len(content)
+	}
+	// The partial name being typed is the client's to filter on.
+	for offset > 0 && source.IsIdentCont(content[offset-1]) {
+		offset--
+	}
+	start := offset
+	for start > 0 && content[start-1] != ';' && content[start-1] != '{' && content[start-1] != '}' {
+		start--
+	}
+	afterOf, inList, atTarget := false, false, false
+	lx := lexer.New(source.New("", content[start:offset]))
+	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
+		switch {
+		case t.IsTrivia():
+		case t.Kind == lexer.Keyword && t.KeywordID == "of":
+			afterOf, inList, atTarget = true, false, false
+		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
+			afterOf = false
+		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
+			t.Kind == lexer.Keyword && (t.KeywordID == "subsets" || t.KeywordID == "redefines" ||
+				t.KeywordID == "references" || t.KeywordID == "crosses"):
+			inList, atTarget = true, true
+		case t.Kind == lexer.Comma:
+			atTarget = inList
+		case t.Kind == lexer.Identifier, t.Kind == lexer.UnrestrictedName, t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
+			atTarget = false
+		default:
+			inList, atTarget = false, false
+		}
+	}
+	return afterOf && atTarget
 }
