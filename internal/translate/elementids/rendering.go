@@ -23,9 +23,6 @@ func (b *Book) Renderer(left func(doc string) bool) view.ElementIDs {
 }
 
 func (r *rendering) ElementID(sym *symbols.Symbol) string {
-	if sym == nil || !r.book.index.Library(sym) && r.left != nil && r.left(sym.DocName) {
-		return ""
-	}
 	return r.read(func() *symbols.Symbol { return sym })
 }
 
@@ -53,12 +50,13 @@ func (r *rendering) LoopBodyID(loop ast.Node) string {
 	return r.read(func() *symbols.Symbol { return r.book.ids.LoopBody(loop) })
 }
 
-// read is the address of the element find names, found and read under the book's lock.
+// read is the address of the element find names, found and read under the book's lock; none for
+// an element of a document the model is read without, which no lookup would read back.
 func (r *rendering) read(find func() *symbols.Symbol) string {
 	r.book.mu.Lock()
 	defer r.book.mu.Unlock()
 	sym := find()
-	if sym == nil {
+	if sym == nil || !r.book.library(sym) && r.left != nil && r.left(sym.DocName) {
 		return ""
 	}
 	return r.book.Address(sym, 0)
