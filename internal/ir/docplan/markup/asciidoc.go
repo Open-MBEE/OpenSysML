@@ -570,10 +570,10 @@ func linkOpensAt(kind, before string) bool {
 		(strings.HasSuffix(name, ",") || strings.HasSuffix(name, macro))
 }
 
-// inLinkTarget reports whether before ends inside the target of a web link or a link
-// macro, which runs to the next blank: a cross reference's opening there is its text.
+// inLinkTarget reports whether before ends inside the target of a web link or a link macro, which
+// a blank or a bracket ends: a cross reference's opening there is its text.
 func inLinkTarget(before string) bool {
-	word := before[strings.LastIndexAny(before, " \t\n")+1:]
+	word := before[strings.LastIndexAny(before, " \t\n[]")+1:]
 	return strings.Contains(word, "://") || strings.HasPrefix(word, "link:") || strings.HasPrefix(word, "mailto:")
 }
 

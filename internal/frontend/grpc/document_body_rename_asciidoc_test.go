@@ -109,6 +109,9 @@ func TestApplyEditsRenameFollowsAnAsciiDocLinkWhoseTargetIsNotAtItsOpening(t *te
 		"https://x.org/ref[target=mass] and sysml:ref[target=mass]", "https://x.org/ref[mass] and sysml:ref[mass]",
 		"https://x.org/value[mass] and sysml:value[mass]", "link:ref[mass] and sysml:ref[mass]", "link:https://x.org/ref[mass] and sysml:ref[mass]", "mailto:ref[mass] and sysml:ref[mass]",
 		"https://x.org/xref:mass[it] and xref:mass[it]", "link:xref:mass[it] and xref:mass[it]", "mailto:xref:mass[it] and xref:mass[it]",
+		// A link written against the bracket that closes a web link or a link macro is one.
+		"https://x.org/a[it]<<mass>>", "https://x.org/a[it]xref:mass[it]", "link:x[it]<<mass,it>>", "link:x[it]xref:mass[it]",
+		"mailto:x@y.org[it]<<mass>>", "https://x.org/a]<<mass>>", "https://x.org/a[it]sysml:ref[mass]", "link:x[it]sysml:value[mass]",
 		// A passthrough's copy of the link is text, left as written.
 		`pass:[sysml:ref[mass\]] and sysml:ref[mass]`, `pass:q[sysml:ref[mass\]] and sysml:ref[mass]`, "++sysml:ref[mass]++ and sysml:ref[mass]",
 		"$$sysml:ref[mass]$$ and sysml:ref[mass]", "+++sysml:ref[mass]+++ and sysml:ref[mass]", "pass:[<<mass>>] and <<mass>>",

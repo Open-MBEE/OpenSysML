@@ -593,6 +593,7 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 		"this\n// sysml:ref[%[1]s]\nand sysml:ref[%[1]s]", "this\n// <<%[1]s>>\nand <<%[1]s>>", "&#115;ysml:ref[%[1]s] and sysml:ref[%[1]s]", "sysml:ref&#91;%[1]s] and sysml:ref[%[1]s]",
 		"https://x.org/ref[target=%[1]s] and sysml:ref[target=%[1]s]", "https://x.org/value[%[1]s] and sysml:value[%[1]s]", "link:ref[%[1]s] and sysml:ref[%[1]s]",
 		"https://x.org/xref:%[1]s[it] and xref:%[1]s[it]", "link:xref:%[1]s[it] and xref:%[1]s[it]", "mailto:xref:%[1]s[it] and xref:%[1]s[it]",
+		"https://x.org/a[it]<<%[1]s>>", "link:x[it]xref:%[1]s[it]", "mailto:x@y.org[it]<<%[1]s,it>>", "https://x.org/a]<<%[1]s>>", "https://x.org/a[it]sysml:ref[%[1]s]",
 		`pass:[sysml:ref[%[1]s\]] and sysml:ref[%[1]s]`, "++sysml:ref[%[1]s]++ and sysml:ref[%[1]s]", "$$sysml:ref[%[1]s]$$ and sysml:ref[%[1]s]",
 		`\sysml:ref[%[1]s] and sysml:ref[%[1]s]`,
 	}
@@ -657,6 +658,39 @@ func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
 		}
 	}
 	t.Logf("%d links placed, %d tables not read", placed, unread)
+}
+
+// TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink writes two references to one name against
+// the bracket closing a web link, one spelled with a character reference: each is placed where it is written.
+func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	for body, targets := range map[string][]string{
+		"See https://x.org/a[it]<<pkg::'a&gt;b'>> and <<pkg::'a>b'>> now.\n":                      {"pkg::'a&gt;b'", "pkg::'a>b'"},
+		"See link:x[it]xref:pkg::'a&gt;b'[it] and xref:pkg::'a>b'[it] now.\n":                     {"pkg::'a&gt;b'", "pkg::'a>b'"},
+		"See mailto:x@y.org[it]<<pkg::'a>b',it>> and https://x.org/a[it]<<pkg::'a&gt;b'>> now.\n": {"pkg::'a>b'", "pkg::'a&gt;b'"},
+	} {
+		blocks, err := AsciiDoc{}.Parse(context.Background(), body)
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("%q: %d blocks, %v", body, len(blocks), err)
+		}
+		var written, want []string
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunRef {
+				written = append(written, fmt.Sprintf("%d:%s", run.Written.Start, body[run.Written.Start:run.Written.Stop]))
+			}
+		}
+		for _, target := range targets {
+			want = append(want, fmt.Sprintf("%d:%s", strings.Index(body, target), target))
+		}
+		if !slices.Equal(written, want) {
+			t.Errorf("%q: links written at %v, want %v", body, written, want)
+		}
+	}
 }
 
 // TestAsciiDocInstalledConverterRefusesAMacroInsideATarget runs a cross reference a web
