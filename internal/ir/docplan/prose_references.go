@@ -220,20 +220,31 @@ func (p *proseLinks) add(link ProseReference, ref resolve.Reference, parts []sou
 	p.refs = append(p.refs, link)
 }
 
-// AsciiDocTargets is the targets the model links of an AsciiDoc body read, given the
-// comment that writes the body.
-func AsciiDocTargets(ctx context.Context, comment string) ([]string, error) {
-	body, _ := source.CommentBodyOffsets(comment)
+// AsciiDocTarget is the target a model link of an AsciiDoc body reads and where the
+// comment writes it; At is negative for a target the body does not write as it is read.
+type AsciiDocTarget struct {
+	Target string
+	At     int
+}
+
+// AsciiDocTargets is the model links an AsciiDoc body reads, given the comment that writes it.
+func AsciiDocTargets(ctx context.Context, comment string) ([]AsciiDocTarget, error) {
+	body, offsets := source.CommentBodyOffsets(comment)
 	blocks, err := markup.AsciiDoc{}.Parse(ctx, body)
 	if err != nil {
 		return nil, err
 	}
-	var targets []string
+	var targets []AsciiDocTarget
 	gather := func(runs []markup.Run) {
 		for _, run := range runs {
-			if run.Kind == markup.RunRef || run.Kind == markup.RunValue {
-				targets = append(targets, strings.TrimSpace(run.Destination))
+			if run.Kind != markup.RunRef && run.Kind != markup.RunValue {
+				continue
 			}
+			at := -1
+			if run.Written.Stop > run.Written.Start && run.Written.Start < len(offsets) {
+				at = offsets[run.Written.Start]
+			}
+			targets = append(targets, AsciiDocTarget{Target: strings.TrimSpace(run.Destination), At: at})
 		}
 	}
 	for _, block := range blocks {

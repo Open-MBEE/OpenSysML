@@ -87,8 +87,8 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 	return out, nil
 }
 
-// asciiDocReadsBack refuses a rename an AsciiDoc link would not follow: the converter
-// reads quotes, commas, brackets and substituted characters of a target by the link's form.
+// asciiDocReadsBack refuses a rename an AsciiDoc link would not follow: the converter must
+// read the renamed target where the rewritten body writes that link, whatever its other links read.
 func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, splices []splice) error {
 	ctx := m.Analysis.Context
 	if ctx == nil {
@@ -96,7 +96,7 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 	}
 	text := m.currentText()
 	checked := map[proseDestination]bool{}
-	bodies := map[proseDestination][]string{}
+	links := map[proseDestination][]occurrence{}
 	var order []proseDestination
 	for _, occ := range occurrences {
 		if occ.link == nil || occ.link.Markdown || checked[destinationOf(occ)] {
@@ -104,13 +104,17 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 		}
 		checked[destinationOf(occ)] = true
 		body := proseDestination{doc: occ.doc, offset: occ.link.Body.Offset}
-		if _, ok := bodies[body]; !ok {
+		if _, ok := links[body]; !ok {
 			order = append(order, body)
 		}
-		bodies[body] = append(bodies[body], strings.TrimSpace(renamedText(op.NewName, occ, occurrences)))
+		links[body] = append(links[body], occ)
 	}
 	for _, body := range order {
 		comment := text(body.doc, bodyOf(occurrences, body))
+		before, err := docplan.AsciiDocTargets(ctx, comment)
+		if err != nil {
+			return m.asciiDocUnread(ctx, i, op, body.doc, err)
+		}
 		inBody := make([]splice, 0, len(splices))
 		for _, sp := range splices {
 			at := sp.span.Offset - body.offset
@@ -124,20 +128,51 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 			comment = comment[:at] + sp.text + comment[at+sp.span.Len:]
 		}
 		read, err := docplan.AsciiDocTargets(ctx, comment)
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if err != nil || len(read) != len(before) {
+			return m.asciiDocUnread(ctx, i, op, body.doc, err)
 		}
-		for _, want := range bodies[body] {
-			at := slices.Index(read, want)
-			if err != nil || at < 0 {
-				return &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
-					"a prose body in %s links %s, and its AsciiDoc link would not read %s as its target",
-					body.doc, op.Target, want)}
+		for _, occ := range links[body] {
+			// The link is the same one of the body's links before and after, by its place among them.
+			was := occ.link.Destination.Offset - body.offset
+			nth := slices.IndexFunc(before, func(t docplan.AsciiDocTarget) bool { return t.At == was })
+			want := strings.TrimSpace(renamedText(op.NewName, occ, occurrences))
+			start, stop := rewrittenSpan(occ.link.Destination, inBody)
+			if nth < 0 || read[nth].Target != want || read[nth].At < start-body.offset || read[nth].At >= stop-body.offset {
+				return m.asciiDocUnread(ctx, i, op, body.doc, nil)
 			}
-			read = slices.Delete(read, at, at+1)
 		}
 	}
 	return nil
+}
+
+// asciiDocUnread is the refusal of a rename whose rewritten AsciiDoc body does not read
+// its links as the rename wrote them, or the context's error when the conversion was stopped.
+func (m Model) asciiDocUnread(ctx context.Context, i int, op Operation, doc string, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	reason := ""
+	if err != nil {
+		reason = fmt.Sprintf(" (%v)", err)
+	}
+	return &Error{OperationIndex: i, Failure: FailureRenameReferenced, Message: fmt.Sprintf(
+		"a prose body in %s links %s, and its AsciiDoc link would not read the renamed target%s", doc, op.Target, reason)}
+}
+
+// rewrittenSpan is where span lies once splices are applied: a splice before it moves
+// it, one inside it or covering it resizes it.
+func rewrittenSpan(span source.Span, splices []splice) (start, stop int) {
+	start, stop = span.Offset, span.Offset+span.Len
+	for _, sp := range splices {
+		delta := len(sp.text) - sp.span.Len
+		switch end := sp.span.Offset + sp.span.Len; {
+		case end <= span.Offset && sp.span.Offset < span.Offset:
+			start, stop = start+delta, stop+delta
+		case sp.span.Offset >= span.Offset && end <= span.Offset+span.Len:
+			stop += delta
+		}
+	}
+	return start, stop
 }
 
 // bodyOf is the comment of the prose body that body names.

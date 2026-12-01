@@ -498,25 +498,26 @@ func TestAsciiDocTargetIsFoundAfterABracketedURL(t *testing.T) {
 	}
 }
 
-// TestAsciiDocTargetIsReadAsWritten pins that a model link's target loses the
-// converter's special-character substitution and is placed where the body writes it.
+// TestAsciiDocTargetIsReadAsWritten pins that a model link's target is the body's spelling:
+// the converter answers `&gt;` both for a `>` and for a reference the body writes itself.
 func TestAsciiDocTargetIsReadAsWritten(t *testing.T) {
-	body := "See <<Demo::'a>b&c',m>> now\n"
-	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
-		`{"kind":"text","style":"plain","text":"See "},` +
-		`{"kind":"xref","target":"Demo::'a&gt;b&amp;c'","text":"m"},` +
-		`{"kind":"text","style":"plain","text":" now"}]}]}`
-	blocks, err := decodeAsciiDoc(body, []byte(answer))
-	if err != nil || len(blocks) != 1 {
-		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
-	}
-	for _, run := range blocks[0].Runs {
-		if run.Kind == RunText {
-			continue
+	for _, written := range []string{"Demo::'a>b&c'", "Demo::'a&gt;b&amp;c'", "Demo::'a&gt;b&c'", "Demo::'a>b&amp;c'"} {
+		body := "See <<" + written + ",m>> now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See "},` +
+			`{"kind":"xref","target":"Demo::'a&gt;b&amp;c'","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
 		}
-		want := "Demo::'a>b&c'"
-		if run.Destination != want || body[run.Written.Start:run.Written.Stop] != want {
-			t.Errorf("target %q written at %v, want %q where the body writes it", run.Destination, run.Written, want)
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunText {
+				continue
+			}
+			if run.Destination != written || body[run.Written.Start:run.Written.Stop] != written {
+				t.Errorf("target %q written at %v, want %q where the body writes it", run.Destination, run.Written, written)
+			}
 		}
 	}
 }

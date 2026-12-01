@@ -443,9 +443,59 @@ func (m *asciiDocMapper) cellText(cell asciiDocCell, span Span) (string, error) 
 	return strings.TrimSpace(b.String()), nil
 }
 
-// asciiDocWritten undoes the converter's special-character substitution, which a
-// target that names a model element is given back with.
-var asciiDocWritten = strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&")
+// asciiDocEntities are the references the converter's special-character substitution writes;
+// it leaves one the body already writes alone, so a target's reference stands for either.
+var asciiDocEntities = [...]struct{ entity, char string }{{"&lt;", "<"}, {"&gt;", ">"}, {"&amp;", "&"}}
+
+// asWritten is target as the body spells it in from: each reference of the converter read
+// as the reference or its character, whichever the body writes; the characters where it writes neither.
+func asWritten(from, target string) string {
+	target = strings.TrimSpace(target)
+	if !strings.Contains(target, "&") {
+		return target
+	}
+	for start := range from {
+		if spelled, ok := spelledAt(from[start:], target); ok {
+			return spelled
+		}
+	}
+	decoded := target
+	for _, e := range asciiDocEntities {
+		decoded = strings.ReplaceAll(decoded, e.entity, e.char)
+	}
+	return decoded
+}
+
+// spelledAt reads target at the start of from, a reference matching itself or its character.
+func spelledAt(from, target string) (string, bool) {
+	at := 0
+	for target != "" {
+		step := ""
+		for _, e := range asciiDocEntities {
+			if !strings.HasPrefix(target, e.entity) {
+				continue
+			}
+			if strings.HasPrefix(from[at:], e.entity) {
+				step = e.entity
+			} else if strings.HasPrefix(from[at:], e.char) {
+				step = e.char
+			}
+			target = target[len(e.entity):]
+			if step == "" {
+				return "", false
+			}
+			break
+		}
+		if step == "" {
+			if at >= len(from) || from[at] != target[0] {
+				return "", false
+			}
+			step, target = target[:1], target[1:]
+		}
+		at += len(step)
+	}
+	return from[:at], true
+}
 
 // runs maps a block's inline runs, placing each at its first occurrence in
 // the block's source after the one before, else over the whole block.
@@ -454,7 +504,7 @@ func (m *asciiDocMapper) runs(runs []asciiDocRun, span Span, style Style) ([]Run
 	cursor := span.Start
 	for _, run := range runs {
 		if run.Kind == "ref" || run.Kind == "value" || run.Kind == "xref" {
-			run.Target = asciiDocWritten.Replace(run.Target)
+			run.Target = asWritten(m.body[min(cursor, span.Stop):span.Stop], run.Target)
 		}
 		at := m.locate(run, span, &cursor)
 		switch run.Kind {
