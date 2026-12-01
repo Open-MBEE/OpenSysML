@@ -145,6 +145,39 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		}
 	})
 
+	// A send over a package's connection brings its peer into being, which performs its own
+	// behavior as the peer inside a part does; a part that sends nothing starts no peer.
+	t.Run("a_send_starts_the_peer_it_reaches_as_inside_a_part", func(t *testing.T) {
+		const sendingBack = `part back : Receiver {
+			perform action reply { first start; then action p send new Ping() via inp; then done; }
+		}`
+		const link = `part operator : Operator; interface link connect operator.outp to back.inp;`
+		for _, c := range []struct {
+			name, body, target string
+			heard              int64
+		}{
+			{"in_a_package", sendingBack + link + `}`, "test::back", 1},
+			{"in_a_part", `part holder {` + sendingBack + link + `} }`, "test::holder", 1},
+			{"in_a_package_sending_nothing", `part back : Receiver;` + link + `}`, "test::back", 0},
+		} {
+			t.Run(c.name, func(t *testing.T) {
+				ctx, _, err := instantiateWithLibraries(t, namespaceEndpointHead+c.body, c.target)
+				if err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				var heard int64
+				for _, inst := range ctx.instances {
+					if inst.FeatureValues["m"] != nil {
+						heard += heardBy(t, ctx, inst, "m")
+					}
+				}
+				if heard != c.heard {
+					t.Errorf("heard = %d, want %d: only the peer's own send is heard", heard, c.heard)
+				}
+			})
+		}
+	})
+
 	// References subsetting each other are refused as the cycle they are, not walked forever.
 	t.Run("references_subsetting_each_other_are_refused", func(t *testing.T) {
 		src := namespaceEndpointHead + `
