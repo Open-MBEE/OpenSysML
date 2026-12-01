@@ -252,24 +252,28 @@ func (l labeller) multiplicity(node *Node) string {
 	return l.nested[node.ID].multiplicity
 }
 
-// kindKeyword is the kind a node's keyword line names. A nested referential usage, which no
-// hollow diamond is drawn to say, is `ref` before its kind keyword and after its modifiers:
-// «ref part», «abstract ref part».
+// kindKeyword is the kind a node's keyword line names. A nested referential usage of a kind
+// that could be composite, which no hollow diamond is drawn to say, is `ref` before its kind
+// keyword and after its modifiers: «ref part», «abstract ref part».
 func (l labeller) kindKeyword(node *Node) string {
 	keyword := ast.NotationKeyword(node.Kind)
-	if !l.nested[node.ID].reference || referentialKind(keyword) {
+	if !l.nested[node.ID].reference || !composableKind(keyword) {
 		return node.Kind
 	}
 	return strings.TrimSuffix(node.Kind, keyword) + "ref " + keyword
 }
 
-// referentialKind reports a kind keyword that settles its usage's membership alone: an
-// attribute, an enumeration usage, an end or a bare variant is always referential, a port usage
-// wherever it is not nested in a port, and a `ref` says so already.
-func referentialKind(keyword string) bool {
+// composableKind reports a kind keyword whose usage is composite unless it is declared `ref`,
+// so that only a `ref` tells the two apart. Every other kind settles its membership alone: an
+// attribute, a port, an end, a subject, a performed action or a succession is referential by
+// what it is, and its keyword says so.
+func composableKind(keyword string) bool {
 	first, _, _ := strings.Cut(keyword, " ")
 	switch first {
-	case "attribute", "enum", "port", "end", "variant", "ref":
+	case "part", "item", "occurrence", "individual", "snapshot", "timeslice",
+		"action", "state", "calc", "constraint", "requirement", "concern",
+		"case", "analysis", "verification", "use", "view", "viewpoint", "rendering",
+		"connection", "interface", "allocation", "flow", "message", "metadata":
 		return true
 	}
 	return false

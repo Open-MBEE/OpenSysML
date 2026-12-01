@@ -12,7 +12,7 @@ import {
   type RenderPort,
   type RenderPoint,
   type Range,
-  type RenderResult, type RenderFrame, SWIMLANE_KIND } from "../protocol";
+  type RenderResult, type RenderFrame, STDLIB_SCHEME, SWIMLANE_KIND } from "../protocol";
 import type { AutoLayout } from "./autolayout";
 import {
   GAP,
@@ -30,6 +30,7 @@ import {
   CLEARANCE,
   compactRoute,
   MIN_JOG,
+  NUDGING,
   type AvoidPort,
   type AvoidShape,
 } from "./avoid";
@@ -793,18 +794,24 @@ function declares(edge: RenderEdge, member: RenderNode): boolean {
 
 /** FeatureMembership is what the diamond of a nested usage's membership edge says of the usage. */
 export interface FeatureMembership {
-  /** The usage is referential: the edge's diamond is hollow. */
+  /** The model's own usage is referential: the edge's diamond is hollow. A library's says nothing. */
   reference: boolean;
   /** The usage's multiplicity as written, `[4]`; "" for none, or none shown. */
   multiplicity: string;
 }
 
 /**
- * REFERENTIAL_KINDS are the kind keywords that settle a usage's membership alone: an attribute, an
- * enumeration usage, an end or a bare variant is always referential, a port usage wherever it is
- * not nested in a port, and a `ref` says so already (`referentialKind` in internal/ir/view).
+ * COMPOSABLE_KINDS are the kind keywords whose usage is composite unless it is declared `ref`, so
+ * that only a `ref` tells the two apart. Every other kind settles its membership alone: an
+ * attribute, a port, an end, a subject, a performed action or a succession is referential by what
+ * it is (`composableKind` in internal/ir/view).
  */
-const REFERENTIAL_KINDS: ReadonlySet<string> = new Set(["attribute", "enum", "port", "end", "variant", "ref"]);
+const COMPOSABLE_KINDS: ReadonlySet<string> = new Set([
+  "part", "item", "occurrence", "individual", "snapshot", "timeslice",
+  "action", "state", "calc", "constraint", "requirement", "concern",
+  "case", "analysis", "verification", "use", "view", "viewpoint", "rendering",
+  "connection", "interface", "allocation", "flow", "message", "metadata",
+]);
 
 /** KIND_MODIFIERS precede a kind keyword (`NotationKeyword` in internal/syntax/ast). */
 const KIND_MODIFIERS: ReadonlySet<string> = new Set(["abstract", "variation", "variant"]);
@@ -830,9 +837,9 @@ function notationWords(kind: string): string[] {
 }
 
 /**
- * kindKeyword is the kind a node's keyword line names. A nested referential usage, which no hollow
- * diamond is drawn to say, is `ref` before its kind keyword and after its modifiers: «ref part»,
- * «abstract ref part».
+ * kindKeyword is the kind a node's keyword line names. A nested referential usage of a kind that
+ * could be composite, which no hollow diamond is drawn to say, is `ref` before its kind keyword
+ * and after its modifiers: «ref part», «abstract ref part».
  */
 function kindKeyword(kind: string, membership?: FeatureMembership): string {
   const words = notationWords(kind);
@@ -840,7 +847,7 @@ function kindKeyword(kind: string, membership?: FeatureMembership): string {
   while (modifiers < words.length - 1 && (KIND_MODIFIERS.has(words[modifiers]) || words[modifiers].startsWith("#"))) {
     modifiers++;
   }
-  if (membership?.reference !== true || REFERENTIAL_KINDS.has(words[modifiers])) {
+  if (membership?.reference !== true || !COMPOSABLE_KINDS.has(words[modifiers])) {
     return kind;
   }
   return [...words.slice(0, modifiers), "ref", ...words.slice(modifiers)].join(" ");
@@ -861,7 +868,8 @@ export function featureMemberships(result: RenderResult): Map<string, FeatureMem
       member?.parent === edge.from &&
       declares(edge, member)
     ) {
-      memberships.set(member.id, { reference: edge.kind === "reference", multiplicity: edge.label });
+      const library = member.origin?.uri.startsWith(`${STDLIB_SCHEME}:`) === true;
+      memberships.set(member.id, { reference: edge.kind === "reference" && !library, multiplicity: edge.label });
     }
   }
   return memberships;
@@ -942,6 +950,11 @@ function encloses(container: PlacedNode, entry: PlacedNode): boolean {
     drawnUnder(container).length > 0 &&
     within(entry.box, container.box)
   );
+}
+
+// laneShift is how far the nth edge at one place stands off the first: 0, a lane right, a lane left, two right.
+function laneShift(n: number): number {
+  return (n % 2 === 1 ? 1 : -1) * Math.ceil(n / 2) * NUDGING;
 }
 
 // scopeOf is the innermost box both ends of an edge are drawn inside — one of the ends
@@ -2135,8 +2148,8 @@ function sameBox(a: Box | undefined, b: Box): boolean {
 
 // autoRoute is the auto layout's route for an edge, usable only where neither end
 // is placed: an end the model or a gesture moved is where the route was computed.
-// One that runs through the header of a container an end lies inside is not used:
-// the router takes the edge out of the container below its header.
+// One that runs through the header of a container an end lies inside is the router's
+// to better: it takes the edge out of the container below its header.
 function autoRoute(
   stated: RenderPoint[] | undefined,
   index: number,
@@ -2364,6 +2377,8 @@ function rerouteAroundBoxes(
     const header = scope ? headerBox(scope) : undefined;
     const headerPins = new Map<number, string>();
     const headerPorts: AvoidPort[] = [];
+    // Edges of the scope at one member share no pin: each gets its own, a lane apart.
+    const atMember = new Map<string, number>();
     for (const index of group) {
       const edge = edges[index].edge;
       const ends = [endOf(edge.from).node, endOf(edge.to).node];
@@ -2376,11 +2391,13 @@ function rerouteAroundBoxes(
       const member = header && ends.includes(scope!.node.id) ? placed.get(ends.find((end) => end !== scope!.node.id)!) : undefined;
       if (header && member) {
         const id = `${scope!.node.id}/${index}`;
+        const taken = atMember.get(member.node.id) ?? 0;
+        atMember.set(member.node.id, taken + 1);
         headerPins.set(index, id);
         headerPorts.push({
           id,
           side: "south",
-          offset: Math.max(0, Math.min(1, (center(member.box).x - header.x) / header.width)),
+          offset: Math.max(0, Math.min(1, (center(member.box).x + laneShift(taken) - header.x) / header.width)),
           flush: true,
         });
       }
@@ -2446,14 +2463,32 @@ function rerouteAroundBoxes(
   for (const [exemptKey, group] of unscoped) {
     routeGroup(exemptOf(exemptKey), undefined, group);
   }
-  // An edge the router found no way for keeps the auto layout's route, header or no header.
+  // The router's route replaces the auto layout's only where it is the better one: clear of
+  // the headers, and over no more boxes. Elsewhere the edge keeps the auto layout's route.
+  const over = (points: RenderPoint[], ends: RenderEdge): number => {
+    let count = 0;
+    for (const [id, box] of leaves) {
+      if (id !== ends.from && id !== ends.to && points.some((point, i) => i > 0 && segmentEnters(points[i - 1], point, box))) {
+        count++;
+      }
+    }
+    return count;
+  };
   for (const index of indices) {
     const edge = edges[index];
-    const laid = edge.rerouted
-      ? undefined
-      : laidRoute(undefined, index, auto, placed.get(edge.edge.from), placed.get(edge.edge.to));
-    if (laid !== undefined) {
-      edges[index] = { ...edge, points: laid, route: laid.slice(1, -1), label: labelPoint(laid, edge.edge.label, headers) };
+    const [source, target] = [placed.get(edge.edge.from), placed.get(edge.edge.to)];
+    const laid = laidRoute(undefined, index, auto, source, target);
+    if (
+      laid !== undefined &&
+      (!edge.rerouted || throughHeader(edge.points, source, target) || over(edge.points, edge.edge) > over(laid, edge.edge))
+    ) {
+      edges[index] = {
+        ...edge,
+        points: laid,
+        route: laid.slice(1, -1),
+        label: labelPoint(laid, edge.edge.label, headers),
+        rerouted: false,
+      };
     }
   }
 }

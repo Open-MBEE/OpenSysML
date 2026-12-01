@@ -3,6 +3,8 @@ package view
 import (
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 const nestedLabelModel = `package Probe {
@@ -80,6 +82,94 @@ func TestMixedNestedUsageLabelIsPlainWhereTheEdgeIsDrawn(t *testing.T) {
 	for form, drawing := range map[string]string{"text": rendering.Text(), "PlantUML": plantuml} {
 		if strings.Contains(drawing, "«ref part»") || strings.Contains(drawing, "wheels[4]") {
 			t.Errorf("%s repeats the membership on the label beside its edge:\n%s", form, drawing)
+		}
+	}
+}
+
+// A usage of a kind that is referential by what it is takes no `ref`: its keyword says so. The
+// `ref part` beside them does.
+func TestMixedNestedReferentialKindTakesNoRef(t *testing.T) {
+	const model = `package Probe {
+	private import Views::*;
+	private import OpenSysMLRenderings::*;
+	part def Car {
+		ref part twin;
+		attribute mass;
+		port plug;
+		perform action drive;
+		exhibit state modes;
+	}
+	view nested {
+		expose Probe::**;
+		render asMixedDiagram;
+	}
+}`
+	rendering := renderSource(t, "Probe::nested", model)
+	dot, err := rendering.Write(FormDot)
+	if err != nil {
+		t.Fatalf("write dot: %v", err)
+	}
+	referential := map[string]bool{}
+	nodes := rendering.nodeTree().nodes
+	for id, membership := range rendering.nestedFeatures() {
+		if membership.reference {
+			referential[ast.NotationKeyword(nodes[id].Kind)] = true
+		}
+	}
+	for _, kind := range []string{"part", "attribute", "port", "perform action", "exhibit state"} {
+		if !referential[kind] {
+			t.Errorf("the rendering nests no referential %q; nested referential kinds: %v", kind, referential)
+		}
+	}
+	// Nor does a usage the standard library declares, whatever it says of itself: `ref view self`.
+	library := 0
+	for _, edge := range rendering.Edges {
+		if node := nodes[edge.To]; edge.libraryMember && edge.Kind == EdgeReference && node.Name == "self" && nestedMembership(edge, rendering.nodeTree()) {
+			library++
+		}
+	}
+	if library == 0 {
+		t.Error("the rendering nests no library `self` by a reference membership")
+	}
+	for form, drawing := range map[string]string{"DOT": dot, "Mermaid": rendering.Mermaid()} {
+		if n := strings.Count(drawing, "ref "); n != 1 || !strings.Contains(drawing, "«ref part»") {
+			t.Errorf("%s writes %d `ref` keyword(s), want only «ref part» on twin:\n%s", form, n, drawing)
+		}
+	}
+}
+
+// The keyword of a nested referential usage takes `ref` only where its kind could be composite.
+func TestNestedReferenceKeyword(t *testing.T) {
+	for kind, want := range map[string]string{
+		"part":                 "ref part",
+		"item":                 "ref item",
+		"occurrence":           "ref occurrence",
+		"action":               "ref action",
+		"state":                "ref state",
+		"view":                 "ref view",
+		"abstract part":        "abstract ref part",
+		"#'Safety Level' part": "#'Safety Level' ref part",
+		"attribute":            "attribute",
+		"enum":                 "enum",
+		"port":                 "port",
+		"end part":             "end part",
+		"variant":              "variant",
+		"subject":              "subject",
+		"actor":                "actor",
+		"stakeholder":          "stakeholder",
+		"perform":              "perform",
+		"perform action":       "perform action",
+		"exhibit":              "exhibit",
+		"exhibit state":        "exhibit state",
+		"succession":           "succession",
+		"succession usage":     "succession usage",
+		"reference usage":      "reference usage",
+		"cross feature":        "cross feature",
+	} {
+		node := &Node{ID: "n", Kind: kind}
+		l := labeller{nested: map[string]featureMembership{"n": {reference: true}}}
+		if got := l.kindKeyword(node); got != want {
+			t.Errorf("kindKeyword(%q) = %q, want %q", kind, got, want)
 		}
 	}
 }

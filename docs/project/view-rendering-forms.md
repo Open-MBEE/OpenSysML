@@ -456,9 +456,11 @@ itself and follows DOT and Mermaid: it draws no edge for the own membership of a
 its owner's box, or pinned on its border, and its Relations list does not count one; a member the
 model places outside its owner's box keeps the edge. What the undrawn edge of a nested usage said, the
 usage's label says in all three (`Rendering.nestedFeatures`, `featureMemberships` in the panel): a
-referential usage is `ref` before its kind keyword and after its modifiers, `«ref part»`,
-`«abstract ref part»`, unless the kind settles it alone (an attribute, an enumeration usage, an end,
-a bare variant, a port), and the multiplicity follows the name, `wheels[4] : Wheel`, when
+referential usage of a kind that could be composite (a part, an item, an occurrence, an action and
+the like) is `ref` before its kind keyword and after its modifiers, `«ref part»`,
+`«abstract ref part»`; a kind that settles it alone takes none (an attribute, a port, an end, a
+subject, a `perform`, an `exhibit`, a succession), nor does a feature the standard library declares,
+and the multiplicity follows the name, `wheels[4] : Wheel`, when
 multiplicities are shown. The forms that draw the edge keep its diamond and end label and the plain
 node label. Only the member's own membership is left out (`nestedMembership`:
 declared where the member's node was); a relationship stated about a nested member, such as

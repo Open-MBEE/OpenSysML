@@ -4356,6 +4356,50 @@ test("a nested usage's label carries what its undrawn membership edge said", () 
   assert.deepEqual([...featureMemberships(result).keys()], ["wheels", "driver", "spare", "mass", "plug", "a", "sedan", "pilot"]);
 });
 
+test("a nested usage the standard library declares takes no `ref`, and the model's own does", () => {
+  const library = { ...origin, uri: "sysml-stdlib:/Systems%20Library/Views.sysml" };
+  const result: RenderResult = {
+    ...rendering(
+      [
+        node("view", "View", { kind: "view def" }),
+        node("self", "self", { parent: "view", kind: "view", origin: library }),
+        node("subviews", "subviews", { parent: "view", kind: "abstract view", origin: library }),
+        node("own", "own", { parent: "view", kind: "view" }),
+      ],
+      [],
+      { kind: "mixed" },
+    ),
+    shown: ["keywords"],
+    edges: [membership("view", "self", "reference"), membership("view", "subviews", "reference"), membership("view", "own", "reference")],
+  };
+  const layout = layoutCanvas(result);
+  assert.deepEqual(layout.nodes.get("self")!.lines, ["«view»", "self"]);
+  assert.deepEqual(layout.nodes.get("subviews")!.lines, ["«abstract view»", "subviews"]);
+  assert.deepEqual(layout.nodes.get("own")!.lines, ["«ref view»", "own"]);
+});
+
+// A twin per kind that is referential by what it is: its keyword says so, and takes no `ref`.
+for (const kind of [
+  "attribute", "enum", "port", "end part", "variant", "subject", "actor", "stakeholder",
+  "perform", "perform action", "exhibit", "exhibit state", "succession", "succession usage",
+  "reference usage", "cross feature",
+]) {
+  test(`a nested referential ${kind} takes no \`ref\`, and a part beside it does`, () => {
+    const result: RenderResult = {
+      ...rendering(
+        [node("car", "Car"), node("it", "it", { parent: "car", kind }), node("twin", "twin", { parent: "car", kind: "part" })],
+        [],
+        { kind: "mixed" },
+      ),
+      shown: ["keywords"],
+      edges: [membership("car", "it", "reference"), membership("car", "twin", "reference")],
+    };
+    const layout = layoutCanvas(result);
+    assert.deepEqual(layout.nodes.get("it")!.lines, [`«${kind}»`, "it"]);
+    assert.deepEqual(layout.nodes.get("twin")!.lines, ["«ref part»", "twin"]);
+  });
+}
+
 test("layoutCanvas draws no edge for the own membership of a member drawn inside its owner", async () => {
   await loadAvoid(WASM);
   const edges = [

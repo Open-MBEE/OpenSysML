@@ -155,7 +155,7 @@ func nestedMembership(edge Edge, tree nodeTree) bool {
 
 // featureMembership is what the diamond of a nested usage's membership edge says of the usage.
 type featureMembership struct {
-	reference    bool   // the usage is referential: the diamond is hollow
+	reference    bool   // the model's own usage is referential: the diamond is hollow
 	multiplicity string // the usage's multiplicity as written, `[4]`; "" for none, or none shown
 }
 
@@ -168,7 +168,7 @@ func (r *Rendering) nestedFeatures() map[string]featureMembership {
 	tree, nested := r.nodeTree(), map[string]featureMembership{}
 	for _, edge := range r.Edges {
 		if (edge.Kind == EdgeComposition || edge.Kind == EdgeReference) && nestedMembership(edge, tree) {
-			nested[edge.To] = featureMembership{reference: edge.Kind == EdgeReference, multiplicity: edge.ToLabel}
+			nested[edge.To] = featureMembership{reference: edge.Kind == EdgeReference && !edge.libraryMember, multiplicity: edge.ToLabel}
 		}
 	}
 	return nested
@@ -491,6 +491,7 @@ func (r *Renderer) memberEdge(member *symbols.Symbol, edge *Edge) {
 		return
 	}
 	edge.Kind, edge.ToLabel = r.membershipKind(member), r.usageMultiplicity(member)
+	edge.libraryMember = r.resolver != nil && r.resolver.Index().IsLibraryDocument(member.DocName)
 }
 
 // membershipKind is the edge a usage's feature membership is drawn as: a
