@@ -1,0 +1,120 @@
+package edit
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+)
+
+const tankLayouts = "\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n"
+
+// An inline drag of the one node a view draws leaves the statement another view places a usage's
+// own node by: that view's other valve stays where it was.
+func TestAnInlineDragOfAMergedNodeLeavesAStatementAnotherViewDrawsAUsageBy(t *testing.T) {
+	body := undrawnTanks + tankLayouts + "\tview v : GeneralView { expose Plant::tank2::valve; }\n\tview u : GeneralView { expose Plant::**; }\n"
+	_, got, err := drawioDrag(t, body, "P::Tank::valve", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, u := valvesDrawn(t, got, "P::v"), valvesDrawn(t, got, "P::u"); fmt.Sprint(v, u) != "[140] [140 300]" {
+		t.Errorf("v draws the valve at %v and u at %v, want 140 and 140, 300:\n%s", v, u, got)
+	}
+}
+
+// A second statement naming the one node by two of its paths is rewritten once, in a view and inline.
+func TestAMergedNodeIsSetBesideAStatementNamingItTwice(t *testing.T) {
+	stated := "metadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve { x = 300; y = 200; }\n"
+	src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank2::valve;\n\t" + stated + "\t}\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout("P::Plant::tank2::valve", "P::v", &semantics.Layout{X: 340, Y: 200})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); fmt.Sprint(valvesDrawn(t, got, "P::v")) != "[340]" || strings.Count(got, "x = 340") != 2 {
+		t.Errorf("set in the view wrote:\n%s", got)
+	}
+	_, got, err := drawioDrag(t, undrawnTanks+"\t"+stated+"\tview v : GeneralView { expose Plant::tank2::valve; }\n", "P::Tank::valve", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(valvesDrawn(t, got, "P::v")) != "[140]" || strings.Count(got, "x = 140") != 2 {
+		t.Errorf("the inline drag wrote:\n%s", got)
+	}
+}
+
+// A statement a view reads for the motor alone is not read for the valve it names too: the edit
+// by a usage's path follows the views drawing the valve by it, and is refused where none does.
+func TestAStatementReadForAnotherElementIsNotReadForTheUsage(t *testing.T) {
+	head := usageChainHead + undrawnTanks + "\tpart motor;\n\tmetadata Layout about Plant::tank1::valve, Plant::tank2::valve, motor { x = 300; y = 200; }\n" +
+		"\tview a : GeneralView { expose Plant::tank2::valve; expose motor;\n\t\tmetadata Layout about Plant::tank2::valve { x = 50; y = 50; }\n\t}\n"
+	op := []Operation{SetLayout("P::Plant::tank2::valve", "", &semantics.Layout{X: 340, Y: 200})}
+	src := head + "\tview u : GeneralView { expose Plant::**; }\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(res.Content); fmt.Sprint(valvesDrawn(t, got, "P::a"), valvesDrawn(t, got, "P::u")) != "[50] [300 340]" {
+		t.Errorf("a and u draw the valves at %v and %v, want 50 and 300, 340:\n%s", valvesDrawn(t, got, "P::a"), valvesDrawn(t, got, "P::u"), got)
+	}
+	if _, err := Apply(loadContent(t, "model.sysml", head+"}\n"), op); err == nil || !strings.Contains(err.Error(), "the one about Plant::tank2::valve draws it") {
+		t.Errorf("with the motor's view alone the edit gives %v, want it refused naming the view's own Layout", err)
+	}
+}
+
+// A declared-name clear naming no view removes what other documents state of the usages by path
+// too, and is refused where one of them cannot be rewritten.
+func TestClearingADeclaredLayoutRemovesTheUsagesStatementsInOtherDocuments(t *testing.T) {
+	src := usageChainHead + undrawnTanks + "\tmetadata Layout about Plant::tank1::valve { x = 100; y = 200; }\n}\n"
+	others := map[string]string{"other.sysml": "package Q {\n\tprivate import P::*;\n\tprivate import DiagramLayout::*;\n\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; }\n}\n"}
+	op := []Operation{SetLayout("P::Tank::valve", "", nil)}
+	res, err := Apply(loadEditableWorkspace(t, "model.sysml", src, others), op)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Others) != 1 || strings.Contains(string(res.Content)+string(res.Others[0].Content), "metadata Layout") {
+		t.Errorf("the clear left a Layout:\n%s\n%+v", res.Content, res.Others)
+	}
+	if _, err := Apply(loadWorkspace(t, "model.sysml", src, others), op); err == nil || !strings.Contains(err.Error(), "cannot rewrite that document") {
+		t.Errorf("with other.sysml not writable the clear gives %v, want it refused", err)
+	}
+}
+
+// A usage is cleared by its path from a statement naming the member through another definition
+// inheriting it too, which does not place the usage's node; one through its own type refuses.
+func TestClearingAUsageBesideAnotherDefinitionsMemberIsTaken(t *testing.T) {
+	for about, refused := range map[string]bool{"Plant::tank2::valve, BigTank::valve": false, "Plant::tank2::valve, Tank::valve": true} {
+		src := usageChainHead + undrawnTanks + "\tpart def BigTank :> Tank;\n\tmetadata Layout about " + about + " { x = 300; y = 200; }\n" +
+			"\tview u : GeneralView { expose Plant::**; }\n}\n"
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetLayout("P::Plant::tank2::valve", "", nil)})
+		if refused {
+			if err == nil || !strings.Contains(err.Error(), "as declared too") {
+				t.Errorf("about %s: the clear gives %v, want it refused", about, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("about %s: %v", about, err)
+		}
+		if got := string(res.Content); !strings.Contains(got, "metadata Layout about BigTank::valve { x = 300; y = 200; }") || strings.Contains(fmt.Sprint(valvesDrawn(t, got, "P::u")), "300") {
+			t.Errorf("about %s: the clear wrote, u drawing the valves at %v:\n%s", about, valvesDrawn(t, got, "P::u"), got)
+		}
+	}
+}
+
+// A second Style of the one node that is about a motor too keeps the motor's, and what it alone
+// states of the node goes with the node's names into a statement of their own.
+func TestAMergedNodesStyleBesideAMotorKeepsWhatItAloneStates(t *testing.T) {
+	src := usageChainHead + undrawnTanks + "\tpart motor;\n\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve; expose motor;\n" +
+		"\t\tmetadata Style about Plant::tank1::valve { fill = \"#ff0000\"; }\n\t\tmetadata Style about Plant::tank2::valve, motor { fill = \"#00ff00\"; bold = true; }\n\t}\n}\n"
+	res, err := Apply(loadContent(t, "model.sysml", src), []Operation{SetStyle("P::Plant::tank2::valve", "P::v", &semantics.Style{Fill: "#123456"})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(res.Content)
+	for _, want := range []string{"about Plant::tank1::valve { fill = \"#123456\"; }", "about motor { fill = \"#00ff00\"; bold = true; }", "about Plant::tank2::valve { fill = \"#123456\"; bold = true; }"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the edit wrote no %q:\n%s", want, got)
+		}
+	}
+}

@@ -86,7 +86,11 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		if site == nil && target.owner == nil && bindings == nil {
 			// Cleared as declared, the element loses what is stated of its usages by path.
 			byPath = in.statedByUsagePath(r, sem, target.sym, op.Annotation)
-			site = first(byPath)
+			if site = first(byPath); site != nil {
+				if in, err = m.editable(i, op, symbols.DocNameOf(site.Scope)); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if site != nil && site.About {
 			refs := symbols.MetadataAboutRefs(site.Node)
@@ -108,8 +112,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			case target.owner != nil && len(refs) > 1 && lone != nil && len(all) < len(refs):
 				// A view draws the element as one node by the statement: each name it gives it is edited.
 				drawnBy = all
-			case target.owner != nil && len(refs) > 1 && lone == nil && bindings == nil && slices.ContainsFunc(sem.LayoutSitesOf(target.sym), func(other *semantics.LayoutSite) bool {
-				return other.Node == site.Node && !sem.AboutUsage(other, target.sym)
+			case target.owner != nil && len(refs) > 1 && lone == nil && bindings == nil && slices.ContainsFunc(in.fallbackSites(sem, target, site), func(other *semantics.LayoutSite) bool {
+				return other.Node == site.Node
 			}):
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("the %s about %s is about %s as declared too, and would still draw %s; clear it by the declared name, or %s in a view",
@@ -184,12 +188,17 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	default:
 		splices = in.updateAnnotation(site, bindings, features)
 	}
-	for _, other := range byPath {
-		if other != site {
-			splices = append(splices, in.clearAnnotation(other, target.sym))
-		}
-	}
 	splices = m.addressed(splices, i, op, in)
+	for _, other := range byPath {
+		if other == site {
+			continue
+		}
+		stated, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
+		if err != nil {
+			return nil, err
+		}
+		splices = append(splices, m.addressed([]splice{stated.clearAnnotation(other, target.sym)}, i, op, stated)...)
+	}
 	if bindings == nil && target.sole {
 		cleared := []ast.Node{site.Node}
 		for _, other := range in.fallbackSites(sem, target, site) {
@@ -205,7 +214,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	if bindings != nil && lone != nil {
-		more, err := m.setBeside(i, op, r, sem, lone, target, bindings)
+		more, err := m.setBeside(i, op, renderer, r, sem, lone, target, bindings)
 		if err != nil {
 			return nil, err
 		}
@@ -251,6 +260,11 @@ func (m Model) readBy(renderer *view.Renderer, sem *semantics.Model, site *seman
 	if target.owner == nil {
 		return nil, nil, nil
 	}
+	return m.readers(renderer, sem, site, target)
+}
+
+// readers is readBy for target whatever name the operation gives it.
+func (m Model) readers(renderer *view.Renderer, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) (lone, each *symbols.Symbol, winner *semantics.LayoutSite) {
 	var views []*symbols.Symbol
 	m.Index.Registered(func(_ string, syms []*symbols.Symbol) {
 		for _, sym := range syms {
@@ -269,7 +283,7 @@ func (m Model) readBy(renderer *view.Renderer, sem *semantics.Model, site *seman
 			continue
 		}
 		drawn := rendering.Drawn()
-		if drawn.Applied(site.Node) {
+		if slices.ContainsFunc(sem.LayoutSitesOf(target.sym), func(of *semantics.LayoutSite) bool { return of.Node == site.Node && drawn.Applied(of) }) {
 			switch one := renderer.LoneNodeOf(viewSym, target.sym); {
 			case one && lone == nil:
 				lone = viewSym
@@ -278,7 +292,7 @@ func (m Model) readBy(renderer *view.Renderer, sem *semantics.Model, site *seman
 			}
 		}
 		for _, other := range sem.LayoutSitesOf(target.sym) {
-			if winner == nil && other.TypeFQN == site.TypeFQN && other.Node != site.Node && drawn.Applied(other.Node) {
+			if winner == nil && other.TypeFQN == site.TypeFQN && other.Node != site.Node && drawn.Applied(other) {
 				winner = other
 			}
 		}
@@ -301,25 +315,40 @@ func aboutText(site *semantics.LayoutSite) string {
 	return strings.Join(names, ", ")
 }
 
-// statedByUsagePath are the annotations of type typeFQN the document states outside a view about
-// sym by the path of a usage inheriting it, one for each statement.
+// editable is the model of the document named, which a statement the edit rewrites is in; one
+// without writable source refuses the edit.
+func (m Model) editable(i int, op Operation, docName string) (Model, error) {
+	in, ok := m.inDocument(docName)
+	if !ok {
+		return Model{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+			Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
+				layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+	}
+	return in, nil
+}
+
+// statedByUsagePath are the annotations of type typeFQN the workspace states outside a view about
+// sym by the path of a usage inheriting it, one for each statement, the document's own first.
 func (m Model) statedByUsagePath(r *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, typeFQN string) []*semantics.LayoutSite {
 	var out []*semantics.LayoutSite
 	for _, site := range sem.LayoutSitesOf(sym) {
 		if site.TypeFQN != typeFQN || !site.About || site.View != nil || site.General != nil {
 			continue
 		}
-		if sem.AboutUsage(site, sym) && symbols.DocNameOf(site.Scope) == m.Source.Name() && len(m.namesOf(r, site, sym)) > 0 &&
+		if sem.AboutUsage(site, sym) && len(m.namesOf(r, site, sym)) > 0 &&
 			!slices.ContainsFunc(out, func(seen *semantics.LayoutSite) bool { return seen.Node == site.Node }) {
 			out = append(out, site)
 		}
 	}
+	slices.SortStableFunc(out, func(a, b *semantics.LayoutSite) int {
+		return cmp.Compare(boolInt(symbols.DocNameOf(a.Scope) != m.Source.Name()), boolInt(symbols.DocNameOf(b.Scope) != m.Source.Name()))
+	})
 	return out
 }
 
 // setBeside gives the other annotations stated where site is about the one node of target what
 // site now states: each feature site bound or binds, leaving the ones only the other states.
-func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget, bindings []MetadataValue) ([]splice, error) {
+func (m Model) setBeside(i int, op Operation, renderer *view.Renderer, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget, bindings []MetadataValue) ([]splice, error) {
 	var features []string
 	for _, b := range site.Bindings {
 		features = append(features, b.Feature)
@@ -328,21 +357,28 @@ func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, sem *semantic
 		features = append(features, b.Feature)
 	}
 	var splices []splice
+	seen := []ast.Node{site.Node}
 	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if other == site || other.Node == site.Node || other.TypeFQN != site.TypeFQN || other.General != nil ||
+		if slices.Contains(seen, other.Node) || other.TypeFQN != site.TypeFQN || other.General != nil ||
 			(other.View == nil) != (site.View == nil) || other.View != nil && other.View.Decl != site.View.Decl {
 			continue
 		}
-		docName := symbols.DocNameOf(other.Scope)
-		in, ok := m.inDocument(docName)
-		if !ok {
-			return nil, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
-				Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
-					layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+		seen = append(seen, other.Node)
+		if _, each, _ := m.readers(renderer, sem, other, target); other.View == nil && each != nil {
+			// One a view draws a node of each usage by places those nodes, not this one alone.
+			continue
+		}
+		in, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
+		if err != nil {
+			return nil, err
 		}
 		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
-			// One about another element too keeps that element's; the node is left to the others.
-			splices = append(splices, m.addressed(in.dropAboutRefs(other, all), i, op, in)...)
+			// One about another element too keeps that element's, and what it alone states of the node.
+			split := in.dropAboutRefs(other, all)
+			if slices.ContainsFunc(other.Bindings, func(b semantics.MetadataBinding) bool { return !slices.Contains(features, b.Feature) }) {
+				split = append(split, in.splitAnnotation(other, all, bindings, features))
+			}
+			splices = append(splices, m.addressed(split, i, op, in)...)
 		} else {
 			splices = append(splices, m.addressed(in.updateAnnotation(other, bindings, features), i, op, in)...)
 		}
@@ -373,12 +409,9 @@ func (m Model) clearedNext(i int, op Operation, r *resolve.Resolver, sem *semant
 			}
 			continue
 		}
-		docName := symbols.DocNameOf(other.Scope)
-		in, ok := m.inDocument(docName)
-		if !ok {
-			return nil, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
-				Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
-					layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+		in, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
+		if err != nil {
+			return nil, err
 		}
 		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
 			splices = append(splices, m.addressed(in.dropAboutRefs(other, all), i, op, in)...)

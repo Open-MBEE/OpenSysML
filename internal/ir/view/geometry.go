@@ -493,7 +493,7 @@ func (r *Renderer) canvasOf(view *symbols.Symbol, out *Rendering) *Canvas {
 // that could not be read as geometry, so the annotation is not silently dropped.
 func (r *Renderer) noteLayoutProblems(site *semantics.LayoutSite, elem *symbols.Symbol, out *Rendering) {
 	if out.drawn != nil && (site.TypeFQN == semantics.LayoutFQN || site.TypeFQN == semantics.StyleFQN) {
-		out.drawn.applied[site.Node] = true
+		out.drawn.applied[site] = true
 	}
 	for _, problem := range site.Problems {
 		notice := fmt.Sprintf("%s annotation of %s %s is not applied: %s",
