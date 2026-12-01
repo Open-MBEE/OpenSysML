@@ -41,6 +41,9 @@
   before, in an attribute's value too: `attribute z = f({ in k {}; k });` and
   `attribute z = f({ in k = g {}; k });` parsed and are now refused; drop the `;`, or write
   `g({})` for a call. A parameter's empty body no longer needs the `;` (`{ in k {} k }`).
+  Braces after a name in a body parameter's value are the parameter's body whatever they hold, as
+  the pilot reads them: `{ in k = y { in a; } k }` was refused and parses, and `{ in k = g { in a; }; k }`,
+  read as a call before, is refused like the empty form; write `g({ in a; })`, which RDF now writes too.
   A definition named as a value in a body written as an argument (`f({ in k = g; k })`,
   `f({ in k = g {} k })`, `f({ in k; g })`) is reported `Must be a valid feature`, as the pilot
   reports it and as it already was outside an argument; a feature there is unaffected.

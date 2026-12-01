@@ -187,24 +187,26 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 	}
 }
 
-// In a body within an assignment's value, a parameter's value is its own and keeps a bare body
-// call; the body's result is the assignment's value, where the call is written `G({ … })`.
+// In a body within an assignment's value, a parameter's value and the body's result write a body
+// call `G({ … })`, and a declaration's own value keeps a bare one.
 func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 	emptyBody := regexp.MustCompile(`(?m)^(expr:\S*_pin0_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	bareResult := regexp.MustCompile(`(?m)^(expr:\S*_presult_pin0_om\n    a sysml:ParameterMembership ;\n)`)
+	// Braces after a name in a parameter's value are the parameter's own body, not the name's.
+	privateValueBody := func(t *testing.T, graph []byte) []byte {
+		if !emptyBody.Match(graph) {
+			t.Fatalf("the graph states no argument of the parameter value's invocation:\n%s", graph)
+		}
+		return emptyBody.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
+	}
 	for _, tc := range []struct {
 		name, value string
 		// stated is the graph a converter reads, made from the one the notation states.
 		stated func(t *testing.T, graph []byte) []byte
 	}{
-		{"parameter value", "F({ in k = G { in i : ScalarValues::Integer; i }; k })", func(_ *testing.T, graph []byte) []byte { return graph }},
-		{"empty body in a parameter value", "F({ in k = G({}); k })", func(t *testing.T, graph []byte) []byte {
-			if !emptyBody.Match(graph) {
-				t.Fatalf("the graph states no argument of the parameter value's invocation:\n%s", graph)
-			}
-			// Without a leading `in` the braces after a name are not read as its body.
-			return emptyBody.ReplaceAll(graph, []byte("$1    sysml:visibility \"private\" ;\n"))
-		}},
+		{"parameter value", "F({ in k = G({ in i : ScalarValues::Integer; i }); k })", privateValueBody},
+		{"empty body in a parameter value", "F({ in k = G({}); k })", privateValueBody},
+		{"parameter body after a value", "F({ in k = x { doc /* d */ } k })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute value", "F({ attribute a = G { in i : ScalarValues::Integer; i }; })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"attribute in result", "F({ in k; attribute a = G { in i : ScalarValues::Integer; i }; a })", func(_ *testing.T, graph []byte) []byte { return graph }},
 		{"result", "F({ in k; G({ in i : ScalarValues::Integer; i }) })", func(t *testing.T, graph []byte) []byte {

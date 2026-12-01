@@ -29,8 +29,8 @@ type Parser struct {
 	// connector, binding or flow parse: an OpenSysML extension selecting one
 	// element of a collection-valued feature (see parseEndIndex).
 	indexedEnds bool
-	// assignmentValue is set while an assignment's value parses: a '{' after a name there opens the
-	// assignment's body (`assign y := x { in item s; }`), so no name in the value is invoked with a body.
+	// assignmentValue is set while an assignment's or a body parameter's value parses: a '{' after a name
+	// there opens the declaration's body (`assign y := x { in item s; }`), not a body the name is invoked with.
 	assignmentValue bool
 	triv            []ast.Trivia // trivia pending attachment to the next node
 	// trivLog logs every trivia appended to triv while a checkpoint is open,

@@ -474,8 +474,8 @@ func (p *Parser) parseBase() ast.Node {
 		if p.at(lexer.LParen) {
 			return setBase(p.parseInvocationTail(start, nil, qn))
 		}
-		// A body expression invocation, `forAll { in i; expr }`: a '{' followed by `in`,
-		// except in an assignment's value, where no name is invoked with a body.
+		// A body expression invocation, `forAll { in i; expr }`: a '{' followed by `in`, except in
+		// an assignment's or a body parameter's value, where no name is invoked with a body.
 		if !p.assignmentValue && p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
 			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{p.parseBodyExpr(p.peek().Span.Offset)}, BareArgument: true}
 			inv.NodeSpan = p.spanFrom(start)
@@ -771,9 +771,9 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				paramRels = append(paramRels, p.parseRelationshipsInto(declFeature, &seen)...)
 			}
 			if _, ok := p.accept(lexer.Eq); ok {
-				// The parameter's value is its own, not the assignment's the body may stand in.
+				// A '{' after a name in the parameter's value opens the parameter's own body.
 				within := p.assignmentValue
-				p.assignmentValue = false
+				p.assignmentValue = true
 				paramValue = p.ParseExpression()
 				p.assignmentValue = within
 			}

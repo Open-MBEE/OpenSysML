@@ -1954,7 +1954,10 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 		if !ok {
 			continue
 		}
+		// Braces after a name in the parameter's value would be read as the parameter's own body.
+		d.assignedValue = property == pValue
 		text, err := d.expressionOperand(object, in, positionBinding(property))
+		d.assignedValue = false
 		if err != nil {
 			return "", err
 		}
