@@ -171,10 +171,10 @@ type Renderer struct {
 	included []*symbols.Symbol
 	// performers caches, by performed action, the elements performing it.
 	performers map[symbols.ElementKey][]*symbols.Symbol
-	// positional caches, per document, the positional identities of unnamed
-	// declarations, used for the durable id of anonymous connectors.
+	// positional caches, per document, the positional identities of its
+	// declarations, used for the durable id of those no qualified name tells apart.
 	positionalMu sync.Mutex
-	positional   map[string]map[*symbols.Symbol]string
+	positional   map[string]map[ast.Node]string
 	// laneHolders caches, by performer, the actions whose nodes it performs.
 	laneHolders map[symbols.ElementKey]map[symbols.ElementKey]bool
 }
@@ -355,7 +355,7 @@ func (k EdgeKind) String() string {
 type Node struct {
 	// ID identifies the node within its rendering, and is what an edge names.
 	ID string
-	// ElementID is the declared element's EffectiveID, stable across renderings.
+	// ElementID is the declared element's durable id (identityOf), stable across renderings.
 	// Unlike ID it is not local to this rendering; empty when none is declared.
 	ElementID string
 	// Kind is what the notation calls the element — "part def", "state",

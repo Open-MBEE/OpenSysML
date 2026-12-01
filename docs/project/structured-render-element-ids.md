@@ -41,11 +41,19 @@ has the model and resolver, and stores it on the view model:
 - `internal/ir/view/element_ids.go` factors the origin-to-identity lookup out
   of `Renderer.Sites` into `Renderer.identityOf`, and
   `Renderer.resolveElementIDs` fills every node, compartment row, port and edge
-  after a rendering is built, memoized by origin. An unnamed declaration the
-  index names only by its owner falls back to the positional identity the
-  element form gives it, so unnamed relationships under one owner no longer
-  share an id; because `Sites` reads the same lookup, the written `{id}` anchor
-  carries that id too.
+  after a rendering is built, memoized by origin. A declaration the element
+  form identifies by a position takes that positional identity, so the id is
+  the element form's `@id` and `GetElementProperties` reads the element back by
+  it: an unnamed relationship, a member of an unnamed body (a loop's or a
+  conditional's, a state's `entry`, `do` and `exit` actions), and a usage a
+  statement declares under another element's name (`require x;`, `assume x;`,
+  `perform x;`, `first start;`). The id derived from the qualified name stops
+  at the nearest name the index knows, so it named none of them: two members
+  of one name under two bodies shared it, and no lookup resolved it. An element
+  with neither a name nor a position, one its owner's declaration implies (the
+  subject of a `satisfy`, the end of a succession), carries no id rather than
+  its owner's name. Because `Sites` reads the same lookup, the written `{id}`
+  anchor carries the same value.
 - `view.Node`, `view.Port`, `view.Edge`, `view.NodeData` and `view.EdgeData`
   carry `ElementID`. The written forms do not read the new field; they keep
   using the same identity through `Sites`. Their bytes move only where an
@@ -115,6 +123,8 @@ or option; their files are byte-identical to the baseline.
 |---|---|
 | A structured render of a fixture with ports and edges | `internal/frontend/grpc/render_view_element_ids_test.go` `TestRenderViewCarriesDurableElementIDs` renders `RenderViewDemo::connections` from `conformance/fixtures/views.sysml` with full ports: three nodes, three ports, one edge |
 | Every node, port and edge carries the same effective id the identity route uses | the same test compares each field with `identity.Of` on the declaration at the wire span and, for the inherited ports, on the defining port usages; `internal/ir/view/element_ids_test.go` `TestRenderedElementsCarryTheLinkIdentity` compares every field with `Renderer.Sites(...).ID` and with what `{id}` fills |
+| The id is the element form's, under every kind of owner | `internal/frontend/grpc/render_view_element_id_owners_test.go` `TestRenderedElementIDsUnderEveryOwnerKind` states the id of a node under a named owner, loop and conditional bodies, a state's `entry`, `do` and `exit`, and the `require`, `assume` and `perform` usages, and reads each back with `GetElementProperties`; `render_view_element_ids_fixtures_test.go` `TestRenderedElementIDsAreTheElementFormIDs` holds every id rendered from every fixture under `internal/ir/view/testdata` to the element form's and reads it back |
+| One id names one declaration | `internal/ir/view/element_ids_unique_test.go` `TestRenderedElementIDsNameOneDeclaration` renders every view and every kind over every fixture and fails when one id is of two declarations |
 | A canvas reveal lands by that id | `TestRenderedElementsCarryTheLinkIdentity` writes the D2 form with `{id}` links and asserts an anchor filled from each node's `elementId`; `internal/frontend/lsp/render_element_ids_test.go` `TestRenderCarriesDurableElementIDs` asserts the field on the LSP JSON the VS Code canvas consumes |
 | A Go fixture asserts the field | `client/opensysml/render_view_internal_test.go` `TestRenderedViewFromProtoPreservesFieldsAndPresence` |
 | Written-form goldens stay byte-identical | `internal/ir/view/render_test.go` `TestGoldenRenderings` and the existing `*.golden` suites run unchanged; `internal/ir/view/links_test.go` `TestWriteWithNoSitesIsByteIdentical` still holds |

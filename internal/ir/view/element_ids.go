@@ -8,8 +8,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// identityOf reads the declared element's EffectiveID, falling back to the
-// positional identity of an unnamed declaration the index names by its owner.
+// identityOf reads the declared element's EffectiveID, or the positional identity of a
+// declaration whose derived id is not its own: one with no name, or under an unnamed owner.
 func (r *Renderer) identityOf(origin Origin) (name, id string) {
 	if r == nil || !origin.Located() || r.model == nil || r.resolver == nil {
 		return "", ""
@@ -29,64 +29,51 @@ func (r *Renderer) identityOf(origin Origin) (name, id string) {
 	if sym.Named() {
 		name = source.QualifiedNameOf(symbols.NameChain(sym))
 	}
-	var info *identity.Info
-	if found, ok := identity.Of(r.model, r.resolver, sym); ok {
-		info = found
+	info, ok := identity.Of(r.model, r.resolver, sym)
+	if ok {
 		id = info.EffectiveID
 	}
-	if ownerNamedOnly(index, sym, info) {
-		// The derived id names every unnamed member of one owner alike; use the
-		// declaration's position so a property lookup resolves the id.
+	if !ok || info.Source == identity.SourceDerived {
+		// The derived id stops at the nearest name the index knows, which a sibling or a member of
+		// another unnamed body can share; the position is the declaration's own and is what a lookup resolves.
 		if positional := r.positionalOf(origin.Doc, sym); positional != "" {
 			id = identity.DerivedElementID(positional)
+		} else if !sym.Named() && (!ok || info.FQN == index.GetFQN(sym)) {
+			// An element its owner's declaration implies (a satisfied subject, a succession's end)
+			// has neither a name nor a position: the owner's name is not an id of its own.
+			id = ""
 		}
 	}
 	return name, id
 }
 
-// ownerNamedOnly reports whether sym has no name of its own that the identity
-// builder derived. Such a symbol's EffectiveID falls back to the index's name,
-// which ends at its owner and so names every unnamed member underneath it alike.
-func ownerNamedOnly(index *symbols.Index, sym *symbols.Symbol, info *identity.Info) bool {
-	if sym == nil || sym.Named() || index == nil {
-		return false
-	}
-	if info == nil {
-		return true
-	}
-	return info.Source == identity.SourceDerived && info.FQN == index.GetFQN(sym)
-}
-
-// positionalOf names sym by its position in doc, the way the element form does.
-// It derives the document at most once and keeps the result for every origin in it.
+// positionalOf names sym by its position in doc, the way the element form does; empty for a
+// declaration named without a position. It names the document at most once.
 func (r *Renderer) positionalOf(doc string, sym *symbols.Symbol) string {
-	if r == nil || sym == nil || doc == "" || r.resolver == nil || r.text == nil {
-		return ""
-	}
-	index := r.resolver.Index()
-	if index == nil {
+	if r == nil || sym == nil || sym.Decl == nil || doc == "" || r.resolver == nil || r.text == nil {
 		return ""
 	}
 	r.positionalMu.Lock()
 	defer r.positionalMu.Unlock()
-	bySym, ok := r.positional[doc]
+	names, ok := r.positional[doc]
 	if !ok {
-		bySym = r.derivePositional(doc)
+		names = r.derivePositional(doc)
 		if r.positional == nil {
-			r.positional = make(map[string]map[*symbols.Symbol]string)
+			r.positional = make(map[string]map[ast.Node]string)
 		}
-		r.positional[doc] = bySym
+		r.positional[doc] = names
 	}
-	return bySym[sym]
+	return names[sym.Decl]
 }
 
-// derivePositional derives the positional identities of one document from the
-// tree the index holds and the notation the renderer reads, using the resolver
-// and model this renderer already has. Re-resolving the document here would
-// change what later renderings of the same model draw, breaking drawn-query
-// parity; PositionalIdentitiesResolved derives names without that side effect.
-func (r *Renderer) derivePositional(doc string) map[*symbols.Symbol]string {
+// derivePositional names the declarations of one document that the element form identifies by
+// a position, from the tree the index holds and the notation the renderer reads. It resolves
+// nothing: resolving the document here would change what later renderings of the model draw.
+func (r *Renderer) derivePositional(doc string) map[ast.Node]string {
 	index := r.resolver.Index()
+	if index == nil {
+		return nil
+	}
 	scope := index.DocumentRoot(doc)
 	if scope == nil {
 		return nil
@@ -96,9 +83,17 @@ func (r *Renderer) derivePositional(doc string) map[*symbols.Symbol]string {
 		return nil
 	}
 	file := source.New(doc, []byte(r.text(doc, root.Span())))
-	bySym, _ := naming.PositionalIdentitiesResolved(index, []naming.Document{{File: file, Root: root, Scope: scope}},
-		r.resolver, r.model, func(sym *symbols.Symbol) bool { return index.QualifiedIdentity(sym) != "" })
-	return bySym
+	names, err := naming.Build(file, root, r.model, identity.Build(r.model, r.resolver, scope))
+	if err != nil {
+		return nil
+	}
+	positional := make(map[ast.Node]string)
+	for decl, name := range names.FQN {
+		if naming.IsPositionalIdentity(name) {
+			positional[decl] = name
+		}
+	}
+	return positional
 }
 
 // walkNodes visits every node of a rendering once, roots, compartment rows and

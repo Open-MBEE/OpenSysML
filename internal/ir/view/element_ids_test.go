@@ -138,9 +138,11 @@ func TestAnonymousConnectorsHaveDistinctElementIDs(t *testing.T) {
 	}
 	scope := index.DocumentRoot(doc)
 	byName := make(map[string]*symbols.Symbol)
-	for sym, name := range renderer.derivePositional(doc) {
-		byName[name] = sym
-	}
+	scope.WalkDeclarations(func(sym *symbols.Symbol) {
+		if name := renderer.positionalOf(doc, sym); name != "" {
+			byName[name] = sym
+		}
+	})
 
 	seen := make(map[string]bool)
 	var edges int
