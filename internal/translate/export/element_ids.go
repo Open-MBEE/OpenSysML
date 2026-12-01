@@ -197,7 +197,7 @@ func (ids *ElementIDs) recordDeclaration(e *encoder, node ast.Node, parents map[
 	ids.registerHeadChains(e, subject, chainTargets(e.writtenHeadClauses(node, parents[node], parents)))
 	for key, id := range e.writtenRelationships(node, parents[node], subject, parents) {
 		ids.relationshipByNode[key] = id
-		ids.relationshipBySpan[spanKey{e.file.Name(), key.Span()}] = id
+		ids.relationshipBySpan[spanKey{e.file.Name(), ClauseSpan(key)}] = id
 	}
 }
 
@@ -319,7 +319,7 @@ func (ids *ElementIDs) recordLoopVariable(e *encoder, loop *ast.WhileLoopActionN
 	e.clauseRelationshipIDs(variable, false, loop.VariableRelationships, head)
 	for key, id := range head {
 		ids.relationshipByNode[key] = id
-		ids.relationshipBySpan[spanKey{e.file.Name(), key.Span()}] = id
+		ids.relationshipBySpan[spanKey{e.file.Name(), ClauseSpan(key)}] = id
 	}
 }
 
@@ -1215,7 +1215,7 @@ func (ids *ElementIDs) RelationshipOf(doc string, node ast.Node) (string, bool) 
 	if id, ok := ids.relationshipByNode[node]; ok {
 		return id, true
 	}
-	id, ok := ids.relationshipBySpan[spanKey{doc, node.Span()}]
+	id, ok := ids.relationshipBySpan[spanKey{doc, ClauseSpan(node)}]
 	return id, ok
 }
 
@@ -1655,4 +1655,15 @@ func aboutClauses(about []*ast.QualifiedName) []*ast.Relationship {
 		clauses = append(clauses, &ast.Relationship{Kind: ast.RelAnnotates, Target: name})
 	}
 	return clauses
+}
+
+// ClauseSpan is the span a relationship's notation is keyed by: the clause's own, or its
+// target's for a clause a declaration states without one (`subject s : T` writes the typing
+// as the subject's type).
+func ClauseSpan(clause ast.Node) source.Span {
+	span := clause.Span()
+	if rel, ok := clause.(*ast.Relationship); ok && span.Len == 0 && rel.Target != nil {
+		return rel.Target.Span()
+	}
+	return span
 }

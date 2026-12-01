@@ -71,7 +71,8 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		}
 	}
 	id := req.ElementId
-	if ok && sym.Named() {
+	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
+		// An alias's name reads as the element it names; its own id is the Membership's.
 		id = reader.model.Index.GetFQN(sym)
 	}
 	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))

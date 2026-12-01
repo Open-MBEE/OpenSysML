@@ -26,21 +26,24 @@ const LibraryElementIndexName = "stdlib.elementids"
 
 const (
 	libraryElementIndexMagic   = "OSYSMLEID"
-	libraryElementIndexVersion = 1
+	libraryElementIndexVersion = 2
 	uuidSize                   = 16
-	// An element record is an id and the number of its document; a relationship record
-	// is the document's number, the span its notation is written at, and its id.
+	// An element record is an id and the number of its document; a relationship or declaration
+	// record is the document's number, the span its notation is written at, and its id.
 	libraryElementRecord      = uuidSize + 2
 	libraryRelationshipRecord = 2 + 4 + 4 + uuidSize
+	libraryDeclarationRecord  = libraryRelationshipRecord
 )
 
 // libraryElementIndex names, for the library it was generated from, the document writing each
-// element id no catalog derives, and the id of each relationship a declaration's notation writes.
+// element id no catalog derives, the id of each relationship a declaration's notation writes,
+// and the id of each declaration among those elements.
 type libraryElementIndex struct {
 	documents     []string
 	numbers       map[string]uint16
 	elements      []byte
 	relationships []byte
+	declarations  []byte
 }
 
 // BuildLibraryElementIndex converts every document of src and returns the index of the
@@ -54,6 +57,7 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 	}
 	elements := make([][]byte, len(documents))
 	relationships := make([][]byte, len(documents))
+	declarations := make([][]byte, len(documents))
 	failures := make([]error, len(documents))
 	next := make(chan int)
 	var workers sync.WaitGroup
@@ -61,7 +65,7 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 		workers.Go(func() {
 			for number := range next {
 				if failures[number] = ctx.Err(); failures[number] == nil {
-					elements[number], relationships[number], failures[number] = index.documentIndexRecords(documents[number], uint16(number)) // #nosec G115 -- the count was held to 1<<16 above
+					elements[number], relationships[number], declarations[number], failures[number] = index.documentIndexRecords(documents[number], uint16(number)) // #nosec G115 -- the count was held to 1<<16 above
 				}
 			}
 		})
@@ -85,8 +89,13 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 	for _, table := range []struct {
 		records [][]byte
 		size    int
-	}{{elements, libraryElementRecord}, {relationships, libraryRelationshipRecord}} {
-		sorted, err := sortedRecords(bytes.Join(table.records, nil), table.size)
+		key     int
+	}{
+		{elements, libraryElementRecord, uuidSize},
+		{relationships, libraryRelationshipRecord, libraryRelationshipRecord - uuidSize},
+		{declarations, libraryDeclarationRecord, libraryDeclarationRecord - uuidSize},
+	} {
+		sorted, err := sortedRecords(bytes.Join(table.records, nil), table.size, table.key)
 		if err != nil {
 			return nil, err
 		}
@@ -97,34 +106,37 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 }
 
 // documentIndexRecords is the records of one library document: an element record for each id
-// its form writes that elementDocument does not place, and one for each written relationship.
-func (index *libraryIndex) documentIndexRecords(doc string, number uint16) (elements, relationships []byte, err error) {
+// its form writes that elementDocument does not place, one for each written relationship,
+// and one for each declaration among those elements.
+func (index *libraryIndex) documentIndexRecords(doc string, number uint16) (elements, relationships, declarations []byte, err error) {
 	form, err := index.documentElementForm(doc)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
+	unplaced := map[string]bool{}
 	for _, element := range form.Elements() {
 		if _, _, placed := index.elementDocument(element.ID); placed {
 			continue
 		}
+		unplaced[element.ID] = true
 		id, ok := uuidBytes(element.ID)
 		if !ok {
-			return nil, nil, fmt.Errorf("library document %s writes %s %q, which is no UUID and no catalog places", doc, element.Metaclass, element.ID)
+			return nil, nil, nil, fmt.Errorf("library document %s writes %s %q, which is no UUID and no catalog places", doc, element.Metaclass, element.ID)
 		}
 		elements = append(elements, id[:]...)
 		elements = binary.BigEndian.AppendUint16(elements, number)
 	}
 	file, root, err := index.parsedDocument(doc)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	res, encoders, err := modelEncodersOf([]ModelDocument{{File: file, Root: root}}, IDUUID)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", doc, err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", doc, err)
 	}
 	ids, err := identityIDsOf(res, encoders, []bool{false})
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", doc, err)
+		return nil, nil, nil, fmt.Errorf("%s: %w", doc, err)
 	}
 	for key, written := range ids.relationshipBySpan {
 		id, ok := uuidBytes(written)
@@ -134,10 +146,19 @@ func (index *libraryIndex) documentIndexRecords(doc string, number uint16) (elem
 		relationships = append(relationships, relationshipKey(number, key.span)...)
 		relationships = append(relationships, id[:]...)
 	}
-	return elements, relationships, nil
+	for key, written := range ids.bySpan {
+		id, ok := uuidBytes(written)
+		if !ok || key.doc != doc || !unplaced[written] {
+			continue
+		}
+		declarations = append(declarations, relationshipKey(number, key.span)...)
+		declarations = append(declarations, id[:]...)
+	}
+	return elements, relationships, declarations, nil
 }
 
-// relationshipKey keys a relationship record by its document's number and its notation's span.
+// relationshipKey keys a relationship or declaration record by its document's number and its
+// notation's span.
 func relationshipKey(number uint16, span source.Span) []byte {
 	key := binary.BigEndian.AppendUint16(nil, number)
 	// #nosec G115 -- a library file is far smaller than 2^32 bytes
@@ -159,13 +180,9 @@ func (index *libraryIndex) parsedDocument(doc string) (*source.SourceFile, *ast.
 	return file, root, nil
 }
 
-// sortedRecords orders fixed-size records by their bytes, refusing two that share a key:
-// an id two documents write, or a span two relationships are written at.
-func sortedRecords(records []byte, size int) ([]byte, error) {
-	keySize := uuidSize
-	if size == libraryRelationshipRecord {
-		keySize = size - uuidSize
-	}
+// sortedRecords orders fixed-size records by their bytes, refusing two that share their first
+// keySize bytes: an id two documents write, or a span two relationships or declarations share.
+func sortedRecords(records []byte, size, keySize int) ([]byte, error) {
 	chunks := slices.Collect(slices.Chunk(records, size))
 	slices.SortFunc(chunks, bytes.Compare)
 	chunks = slices.CompactFunc(chunks, bytes.Equal)
@@ -234,7 +251,7 @@ func decodeLibraryElementIndex(data []byte, src libs.Source) (*libraryElementInd
 	for _, table := range []struct {
 		records *[]byte
 		size    uint64
-	}{{&index.elements, libraryElementRecord}, {&index.relationships, libraryRelationshipRecord}} {
+	}{{&index.elements, libraryElementRecord}, {&index.relationships, libraryRelationshipRecord}, {&index.declarations, libraryDeclarationRecord}} {
 		count, ok := uvarint()
 		if !ok || count > uint64(len(rest))/table.size {
 			return nil, errLibraryElementIndex
@@ -290,6 +307,24 @@ func (index *libraryElementIndex) relationship(doc string, span source.Span) (st
 	return uuidString(record[len(key):]), true
 }
 
+// declaration is the id of the element doc's notation declares at span, among those no
+// catalog derives.
+func (index *libraryElementIndex) declaration(doc string, span source.Span) (string, bool) {
+	if index == nil {
+		return "", false
+	}
+	number, ok := index.numbers[doc]
+	if !ok {
+		return "", false
+	}
+	key := relationshipKey(number, span)
+	record, found := findRecord(index.declarations, libraryDeclarationRecord, key)
+	if !found {
+		return "", false
+	}
+	return uuidString(record[len(key):]), true
+}
+
 // findRecord is the record of the sorted fixed-size records that opens with key.
 func findRecord(records []byte, size int, key []byte) ([]byte, bool) {
 	at, found := sort.Find(len(records)/size, func(i int) int {
@@ -319,4 +354,10 @@ func uuidString(id []byte) string {
 // relationship its notation states at span; none where the index names no such relationship.
 func LibraryRelationshipID(doc string, span source.Span) (string, bool) {
 	return sharedLibraryIndex().elementIndex().relationship(doc, span)
+}
+
+// LibraryDeclarationID is the id the library document doc's own form writes for the element its
+// notation declares at span, when no catalog derives it; none where the index names no such one.
+func LibraryDeclarationID(doc string, span source.Span) (string, bool) {
+	return sharedLibraryIndex().elementIndex().declaration(doc, span)
 }

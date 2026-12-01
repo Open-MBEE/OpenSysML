@@ -83,13 +83,9 @@ func (b *Book) Address(sym *symbols.Symbol, depth int) string {
 		return id
 	}
 	id := ""
-	if b.index.Library(sym) {
+	if b.library(sym) {
 		// The id the library document's own form reads the element back by.
-		if id, _ = b.structure.ElementIdentity(b.structure.ElementFor(sym)); id == "" {
-			if id = libraryRelationshipID(sym); id == "" {
-				id = b.libraryElementID(sym)
-			}
-		}
+		id = b.libraryAddress(sym)
 	} else if id, _ = b.ids.Of(sym); id == "" && b.fallback != nil {
 		id = b.fallback(sym)
 	}
@@ -101,6 +97,12 @@ func (b *Book) Address(sym *symbols.Symbol, depth int) string {
 		b.bySymbol[id] = sym
 	}
 	return id
+}
+
+// library reports a symbol a bundled library document declares. The index tiers only the named
+// symbols a library name reaches, so one inside an annotation's body is told by its document.
+func (b *Book) library(sym *symbols.Symbol) bool {
+	return b.index.Library(sym) || b.index.IsLibraryDocument(sym.DocName)
 }
 
 func (b *Book) pathAddress(sym *symbols.Symbol, depth int) string {
@@ -139,15 +141,49 @@ func (b *Book) stepAddress(from metamodel.Element, siblings []metamodel.Element,
 	return ""
 }
 
+// libraryAddress is the id the library document's own form reads sym back by.
+func (b *Book) libraryAddress(sym *symbols.Symbol) string {
+	if id := libraryDeclarationID(sym); id != "" {
+		return id
+	}
+	if id, _ := b.structure.ElementIdentity(b.structure.ElementFor(sym)); id != "" {
+		return id
+	}
+	if id := libraryRelationshipID(sym); id != "" {
+		return id
+	}
+	return b.libraryElementID(sym)
+}
+
+// libraryDeclarationID is the id the library document's form mints for the element sym's
+// notation declares where no name of the library reaches it: an alias's membership, the subject
+// a `by` clause declares, a feature an annotation's body binds. None for any other symbol, and
+// none in a binary whose library the generated index does not cover.
+func libraryDeclarationID(sym *symbols.Symbol) string {
+	if sym.Decl == nil || sym.Implicit != nil || sym.Expr != nil {
+		return ""
+	}
+	id, _ := export.LibraryDeclarationID(sym.DocName, sym.Decl.Span())
+	return id
+}
+
 // libraryRelationshipID is the id the library document's form writes for the relationship sym
 // reflects, one its owner's declaration states; none for any other symbol, and none in a
 // binary whose library the generated index does not cover.
 func libraryRelationshipID(sym *symbols.Symbol) string {
-	if sym.Implicit == nil || sym.Implicit.Form != symbols.ImplicitWritten || sym.Implicit.Node == nil {
+	if sym.Implicit == nil {
 		return ""
 	}
-	id, _ := export.LibraryRelationshipID(sym.DocName, sym.Implicit.Node.Span())
-	return id
+	switch {
+	case sym.Implicit.Form == symbols.ImplicitWritten && sym.Implicit.Node != nil:
+		id, _ := export.LibraryRelationshipID(sym.DocName, export.ClauseSpan(sym.Implicit.Node))
+		return id
+	case sym.Implicit.Form == symbols.ImplicitImport && sym.Implicit.Decl != nil:
+		// An import is the element its declaration writes.
+		id, _ := export.LibraryDeclarationID(sym.DocName, sym.Implicit.Decl.Span())
+		return id
+	}
+	return ""
 }
 
 // libraryElementID is the id the library document's form writes for sym when no identity names
