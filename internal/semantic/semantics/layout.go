@@ -488,6 +488,18 @@ func (m *Model) PlacesUnder(site *LayoutSite, target *symbols.Symbol, owners []*
 	return named, false
 }
 
+// NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
+// the next: it is then about the member drawn under this chain alone, not every chain's.
+func (m *Model) NamesUsage(site *LayoutSite, owners []*symbols.Symbol) bool {
+	n, ok := m.NamedThrough(site, owners)
+	for j := 0; ok && j < len(owners)-1; j++ {
+		if !sameElement(owners[j+1].Owner(), owners[j]) {
+			return n >= len(owners)-1-j
+		}
+	}
+	return ok
+}
+
 // MemberLayoutOwner is the namespace a Layout site positions member as a member
 // of, by the rule MemberLayoutOf resolves by: the namespace a qualified `about`
 // names it through, the referent of an unqualified one, else the declaring

@@ -148,6 +148,9 @@ func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutS
 	if via == nil || via.Decl != target.owner.Decl {
 		return false
 	}
+	if !target.alike {
+		return sem.NamesUsage(site, target.owners)
+	}
 	_, ok := sem.NamedThrough(site, target.owners)
 	return ok
 }
@@ -243,7 +246,10 @@ type layoutTarget struct {
 	sym, view, owner *symbols.Symbol
 	// owners are the elements a member reached through owner is drawn under, outermost first, owner last.
 	owners []*symbols.Symbol
-	about  string
+	// alike marks an operation read from a drawing, which edits every node drawn of the member:
+	// an annotation about every usage's may be the one it rewrites.
+	alike bool
+	about string
 	// site is the annotation itself when the operation declares it, as a
 	// setNote or setPicture may: it is rewritten whatever else the element carries.
 	site *semantics.LayoutSite
@@ -611,7 +617,7 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 		owners = append(owners, member)
 	}
 	n := len(owners) - 1
-	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target}, nil
+	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, alike: op.ImportedFrom != "" || len(op.Copies) > 0}, nil
 }
 
 // memberAnnotation reports whether an annotation of type fqn may be stated about
