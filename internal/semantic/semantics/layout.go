@@ -503,7 +503,12 @@ func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
 // AboutDeclared reports whether site is about sym as declared, wherever it is drawn: it names sym
 // through no namespace that inherits the one named after it.
 func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
-	return !m.inheritsAlong(append(slices.Clone(site.Through), sym))
+	path := slices.Clone(site.Through)
+	if via := m.MemberLayoutOwner(site, sym); len(path) == 0 && via != nil {
+		// An unqualified `about` names the member through the body that states it.
+		path = append(path, via)
+	}
+	return !m.inheritsAlong(append(path, sym))
 }
 
 // inheritsAlong reports whether a namespace of path inherits the one named after it.
