@@ -123,7 +123,8 @@ func (e *performances) nodeViolation(perf *actionFrame) error {
 }
 
 // movedViolation judges the state one token move left: the nested performances still
-// under way and the action's own, but for an action a check judges by its properties.
+// under way and the action's own, but for an action a check judges by its properties
+// and a calculation's flow, whose case reports its assertions as verdicts.
 func (e *ActionExecutor) movedViolation() error {
 	seen := make(map[*actionFrame]bool)
 	for _, t := range e.tokens {
@@ -135,7 +136,7 @@ func (e *ActionExecutor) movedViolation() error {
 		}
 	}
 	_, own := e.owner.(*ActionExecutor)
-	if own && e.ctx.scheduling().oneMove() {
+	if _, hosted := e.owner.(*stateStmtHost); (!own && !hosted) || (own && e.ctx.scheduling().oneMove()) {
 		return nil
 	}
 	for _, a := range e.AssertedConstraints() {
