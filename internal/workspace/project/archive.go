@@ -603,6 +603,11 @@ func (a *Archive) memberBytes() int64 {
 // openCached returns the archive at path, read once until it changes on disk
 // or is evicted as the least recently read of a cache past its byte bound.
 func openCached(path string) (*Archive, error) {
+	return openCachedWithin(path, maxCachedArchiveBytes)
+}
+
+// openCachedWithin is openCached with the cache's byte bound as budget.
+func openCachedWithin(path string, budget int64) (*Archive, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, &ArchiveError{Path: path, Err: err}
@@ -629,7 +634,7 @@ func openCached(path string) (*Archive, error) {
 	entry := cachedArchive{archive: a, size: info.Size(), modTime: info.ModTime(), bytes: a.memberBytes(), used: archives.tick}
 	archives.open[path] = entry
 	archives.bytes += entry.bytes
-	evictArchives(path, maxCachedArchiveBytes)
+	evictArchives(path, budget)
 	return a, nil
 }
 
