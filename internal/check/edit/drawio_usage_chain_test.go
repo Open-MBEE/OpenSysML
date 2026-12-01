@@ -268,3 +268,62 @@ func TestDrawioInlineImportRefusalNamesTheNodesDragged(t *testing.T) {
 		})
 	}
 }
+
+// TestDrawioInlineImportRewritesTheLayoutAboutTheDeclaration moves, inline, the one node drawn of an
+// inherited valve that a Layout outside every view places through its declaring owner.
+func TestDrawioInlineImportRewritesTheLayoutAboutTheDeclaration(t *testing.T) {
+	_, got, err := drawioDrag(t, "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; }\n"+
+		"\tmetadata Layout about Tank::valve { x = 300; y = 200; }\n\tview v : GeneralView { expose Plant::**; }\n", "P::Tank::valve", 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "about Tank::valve { x = 340; y = 200; }") {
+		t.Errorf("the Layout about the valve as declared was not the one rewritten:\n%s", got)
+	}
+}
+
+// TestDrawioImportRenamesAPartOfAnInheritedContainer renames, on both nodes drawn of it, a part declared
+// by a valve two tanks inherit: the rename reaches its one declaration.
+func TestDrawioImportRenamesAPartOfAnInheritedContainer(t *testing.T) {
+	m, rendering, options := drawioModel(t, usageChainHead+"\tpart def Tank { part valve { part seat; } }\n"+twoTanks+
+		"\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	var seats []*view.DrawioCell
+	for i := range exported.Cells {
+		if cell := &exported.Cells[i]; cell.FQN == "P::Tank::valve::seat" {
+			seats = append(seats, cell)
+		}
+	}
+	if len(seats) != 2 {
+		t.Fatalf("the export draws %d seats, want one per tank", len(seats))
+	}
+	edited := document
+	for _, seat := range seats {
+		edited = drawioRelabel(t, edited, seat.ID, func(label string) string { return strings.Replace(label, "seat", "gasket", 1) })
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, false))
+	if err != nil {
+		t.Fatalf("apply %+v, notices %q: %v", imp.Edits, imp.Notices, err)
+	}
+	if !strings.Contains(string(res.Content), "part valve { part gasket; }") {
+		t.Errorf("the seat was not renamed where it is declared:\n%s", res.Content)
+	}
+}
+
+// TestDrawioImportMovesAMemberOfTheDefinitionNotCollapsed collapses, by a Layout naming it through one
+// of two definitions, the seat of the valve both inherit: the ring in the other's seat is still placed.
+func TestDrawioImportMovesAMemberOfTheDefinitionNotCollapsed(t *testing.T) {
+	at, got, err := drawioDrag(t, "\tpart def Seat { part ring; }\n\tpart def Valve { part seat : Seat; }\n\tpart def Base { part valve : Valve; }\n"+
+		"\tpart def A :> Base;\n\tpart def B :> Base;\n\tpart def Plant { part a : A; part b : B; }\n"+
+		"\tmetadata Layout about Plant { x = 0; y = 0; }\n\tmetadata Layout about Plant::a { x = 20; y = 100; }\n\tmetadata Layout about Plant::b { x = 300; y = 100; }\n"+
+		"\tmetadata Layout about Plant::a::valve { x = 20; y = 200; }\n\tmetadata Layout about Plant::b::valve { x = 300; y = 200; }\n"+
+		"\tmetadata Layout about A::valve::seat { x = 20; y = 300; collapsed = true; }\n\tmetadata Layout about B::valve::seat { x = 300; y = 300; }\n"+
+		"\tmetadata Layout about B::valve::seat::ring { x = 300; y = 400; }\n\tview v : GeneralView { expose Plant::**; }\n", "P::Seat::ring", 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(at) != 1 || !strings.Contains(got, "about P::Plant::b::valve::seat::ring { x = 340; y = 400; }") {
+		t.Errorf("drawn at x=%v, the view was not given a Layout about the ring under b:\n%s", at, got)
+	}
+}
