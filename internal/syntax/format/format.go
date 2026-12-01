@@ -92,6 +92,7 @@ type formatter struct {
 	prev        lexer.Token
 	started     bool
 	lastCode    lexer.Kind // last non-comment token: what a line break interrupts
+	lastKeyword string     // its KeywordID, when it is a keyword
 	openComment bool       // the last token is a comment the lexer never saw closed
 
 	// Statement layout: the kind of every `{` in order, the ones still open,
@@ -186,7 +187,7 @@ func (f *formatter) emit(tok lexer.Token) {
 	if !isComment(tok.Kind) {
 		// A trailing comment interrupts nothing, so the token before it is
 		// still what the next line continues.
-		f.lastCode = tok.Kind
+		f.lastCode, f.lastKeyword = tok.Kind, tok.KeywordID
 	}
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
 		// A multi-line note, block comment or string literal is emitted
@@ -255,7 +256,12 @@ func (f *formatter) continues(tok lexer.Token) bool {
 		// begins: `:>> x = 1;` redefines at the body's own level.
 		return false
 	}
-	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind]
+	if f.prev.Kind == lexer.RegularComment {
+		// The body of a doc, comment or rep element ends that element.
+		return false
+	}
+	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind] ||
+		clauseKeywords[f.lastKeyword] || clauseKeywords[tok.KeywordID]
 }
 
 func isComment(k lexer.Kind) bool {
@@ -287,6 +293,18 @@ var incompleteBefore = kindSet(infix, []lexer.Kind{
 // continuesAfter are the tokens that cannot start a statement, so a line
 // beginning with one continues the line above.
 var continuesAfter = kindSet(infix)
+
+// clauseKeywords join two clauses or operands as an infix token does, many of
+// them the spelled-out form of one (`subsets` for `:>`, `and` for `&`), so
+// a line break on either side of one falls inside a phrase.
+var clauseKeywords = map[string]bool{
+	"from": true, "to": true, "of": true, "via": true, "about": true,
+	"typed": true, "defined": true, "by": true,
+	"subsets": true, "redefines": true, "references": true, "crosses": true,
+	"specializes": true, "conjugates": true, "chains": true,
+	"and": true, "or": true, "xor": true, "implies": true,
+	"istype": true, "hastype": true, "as": true, "meta": true,
+}
 
 func kindSet(groups ...[]lexer.Kind) map[lexer.Kind]bool {
 	set := map[lexer.Kind]bool{}

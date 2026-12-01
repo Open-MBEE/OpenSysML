@@ -17,4 +17,21 @@ package Q {
         attribute diameter;
     }
     comment about Wheel /* and so does this one */
+    part def Hub {
+        doc /* a doc body ends its element before a redefinition */
+        :>> mass = 1;
+        redefines diameter = 2;
+    }
+    // a clause keyword continues a statement as its symbol does
+    part rim
+        subsets parts;
+    dependency
+        from
+        a,
+        b
+        to c;
+    comment
+        about Hub /* broken before about */
+    attribute ok = true
+        and false;
 }
