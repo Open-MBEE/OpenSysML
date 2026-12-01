@@ -1910,6 +1910,7 @@ func (d *decoder) expressionBodyText(node rdf.Term, in *element) (string, error)
 // bodyParameterText rebuilds one `in` parameter of an expression body. A
 // parameter a graph states as a bare name literal is that name alone.
 func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error) {
+	defer d.writingDeclaration()()
 	if !param.IsIRI() {
 		return "in " + nameText(param.Value) + ";", nil
 	}
@@ -2015,6 +2016,7 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 // bodyMemberText writes one declaration of an expression body from its structure,
 // as a member of a namespace is written: its head, then the body it declares.
 func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
+	defer d.writingDeclaration()()
 	// A graph may state an edge from a body member back to the expression that owns it.
 	if d.openBodyMembers[member.Value] {
 		return "", &UnsupportedError{
@@ -2180,6 +2182,14 @@ func (d *decoder) writingAssignedValue(el *element, predicate string) func() {
 	was := d.assignedValue
 	d.assignedValue = was || predicate == rdf.OpenSysML+xAssignedValue ||
 		predicate == rdf.SysML+pValue && d.metaclass(rdf.IRI(el.iri)) == mAssignment
+	return func() { d.assignedValue = was }
+}
+
+// writingDeclaration ends the assignment's value while a declaration in a body within it is
+// written, whose own value is not the assignment's, and returns the call ending that.
+func (d *decoder) writingDeclaration() func() {
+	was := d.assignedValue
+	d.assignedValue = false
 	return func() { d.assignedValue = was }
 }
 

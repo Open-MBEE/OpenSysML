@@ -3036,6 +3036,9 @@ func (p *Parser) parseTypeFeatureMember(start int, vis ast.Visibility, trivia []
 // carry their own visibility and are returned directly; other declarations are
 // wrapped in a Membership. Mirrors parseMember.
 func (p *Parser) parseBodyMember() ast.Node {
+	// A member declared within an assignment's value is not that value: its own value follows its own rule.
+	defer func(within bool) { p.assignmentValue = within }(p.assignmentValue)
+	p.assignmentValue = false
 	start := p.peek().Span.Offset
 	trivia := p.takeTrivia()
 	visTok := p.peek()
