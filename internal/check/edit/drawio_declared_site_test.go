@@ -437,3 +437,22 @@ func TestDrawioImportRefusesAnOutlineRemovalAPackageStyleRestores(t *testing.T) 
 		}
 	}
 }
+
+// TestDrawioImportRewritesTheLayoutAViewStatesForAnExposedUsage drags a valve a view exposes by its usage
+// path and places by that path: either import rewrites the view's Layout and adds none beside it.
+func TestDrawioImportRewritesTheLayoutAViewStatesForAnExposedUsage(t *testing.T) {
+	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank : Tank; part motor; }\n" +
+		"\tview v : GeneralView { expose Plant::tank::valve; expose Plant::motor;\n" +
+		"\t\tmetadata Layout about Plant::tank::valve { x = 300; y = 200; }\n\t}\n}\n"
+	for _, inline := range []bool{true, false} {
+		m, rendering, options := drawioModel(t, src, "P::v")
+		res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", inline, func(int) bool { return true },
+			func(c string) string { return drawioShift(c, "x", 40) })
+		if err != nil {
+			t.Fatalf("inline %v: %v", inline, err)
+		}
+		if got := string(res.Content); strings.Count(got, "metadata") != 1 || !strings.Contains(got, "about Plant::tank::valve { x = 340;") {
+			t.Errorf("inline %v: the view's Layout is not the one rewritten:\n%s", inline, got)
+		}
+	}
+}
