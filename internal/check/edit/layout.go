@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"reflect"
@@ -43,6 +44,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
+	if bindings == nil && op.repeats {
+		return nil, nil
+	}
 	r, sem := m.resolver()
 	op = m.inStatingView(i, op, sem)
 	target, err := m.layoutTargets(i, op, sem)
@@ -78,8 +82,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
 		}
 	case bindings == nil:
-		if site == nil && op.repeats {
-			return nil, nil
+		if site == nil {
+			site = in.statedForAll(i, op, sem, target)
 		}
 		if site == nil {
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
@@ -141,6 +145,21 @@ func placedAsDeclared(sem *semantics.Model, sym *symbols.Symbol) bool {
 		via := sem.MemberLayoutOwner(site, sym)
 		return (via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)) && sem.AboutDeclared(site, sym)
 	})
+}
+
+// statedForAll is the annotation the view states about the member as declared, every node's drawn of
+// it, which a drawing's operation clears when the view states none about the node alone.
+func (m Model) statedForAll(i int, op Operation, sem *semantics.Model, target layoutTarget) *semantics.LayoutSite {
+	if bindings, err := m.layoutBindings(i, op); !op.Drawn || target.view == nil || err != nil || bindings != nil {
+		return nil
+	}
+	for _, site := range sem.LayoutSitesOf(target.sym) {
+		if site.TypeFQN == op.Annotation && site.General == nil && site.View != nil && site.View.Decl == target.view.Decl &&
+			symbols.DocNameOf(site.Scope) == m.Source.Name() && sem.AboutDeclared(site, target.sym) {
+			return site
+		}
+	}
+	return nil
 }
 
 // inlineSiteThrough reports whether an annotation outside every view is stated about the
@@ -208,7 +227,7 @@ func (m Model) checkCopies(ops []Operation) error {
 		op = m.inStatingView(i, op, sem)
 		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
 			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
-				if site := in.layoutSite(sem, target, op.Annotation); site != nil {
+				if site := cmp.Or(in.layoutSite(sem, target, op.Annotation), in.statedForAll(i, op, sem, target)); site != nil {
 					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
 				}
 			}

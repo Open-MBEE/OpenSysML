@@ -177,3 +177,21 @@ func TestInlineEditsOfADeclaredAnnotationReachIt(t *testing.T) {
 		t.Errorf("got %v, want the refusal to name the usage that inherits the valve", err)
 	}
 }
+
+// TestDrawioImportClearsTheStyleTheViewStatesAboutEveryUsage removes the fill of the nodes drawn of
+// an inherited valve whose Style the view states about the valve as declared: all of them, or none.
+func TestDrawioImportClearsTheStyleTheViewStatesAboutEveryUsage(t *testing.T) {
+	for _, edit := range []string{"drawio uncolour inline, all", "drawio uncolour view-body, all"} {
+		for _, through := range []string{"valve", "valve::seat"} {
+			_, after, wrote, err := auditCell(t, "in the view", edit, through, 2)
+			if err != nil || strings.Join(after, " ") != "300 300" || !strings.HasPrefix(wrote, "-metadata Style about Tank::"+through) {
+				t.Errorf("%s of %s got %v, drawn %v after writing %s; want the view's Style removed", edit, through, err, after, wrote)
+			}
+		}
+	}
+	_, _, _, err := auditCell(t, "in the view", "drawio uncolour view-body, one", "valve", 2)
+	var refusal *Error
+	if !errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "P::Plant::tank1::valve and P::Plant::tank2::valve") {
+		t.Errorf("got %v, want one of two refused naming both usages", err)
+	}
+}

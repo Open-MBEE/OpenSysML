@@ -490,8 +490,8 @@ drawio recolour view-body, one     drawn 300#FFCC00; +metadata DiagramLayout::St
 drawio recolour view-body, all     drawn 300#FFCC00; +metadata DiagramLayout::Style about P::Plant::tank1::valve::seat { fill = "#FFCC00"; }
 drawio uncolour inline, one        drawn 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 drawio uncolour inline, all        drawn 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
-drawio uncolour view-body, one     REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
-drawio uncolour view-body, all     REFUSED P::Plant::tank1::valve::seat carries no Style in P::v to clear
+drawio uncolour view-body, one     drawn 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
+drawio uncolour view-body, all     drawn 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 drawio rename, one                 drawn 300#00FF00; +part def Tank { part valve { part seat2 {}} } +metadata Layout about Tank::valve::seat2 { x = 300; y = 200; } +metadata Style about Tank::valve::seat2 { fill = "#00FF00"; } -part def Tank { part valve { part seat {}} } -metadata Layout about Tank::valve::seat { x = 300; y = 200; } -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 setLayout declared inline          drawn 300#00FF00; +part def Tank { part valve { part seat { +@DiagramLayout::Layout { x = 340; y = 200; } +}} } -part def Tank { part valve { part seat {}} }
 clearLayout declared inline        REFUSED P::Tank::valve::seat carries no Layout to clear
@@ -520,7 +520,7 @@ drawio recolour inline, all        drawn 300#FFCC00 300#FFCC00; +metadata Style 
 drawio recolour view-body, one     REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
 drawio recolour view-body, all     drawn 300#FFCC00 300#FFCC00; +metadata Style about Tank::valve::seat { fill = "#FFCC00"; } -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 drawio uncolour inline, one        REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
-drawio uncolour inline, all        REFUSED P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat are a member their owners inherit, declared elsewhere; state a Style about each in the body of a view
+drawio uncolour inline, all        drawn 300 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 drawio uncolour view-body, one     REFUSED one Style in P::v is about P::Plant::tank1::valve::seat and P::Plant::tank2::valve::seat; edit them alike
 drawio uncolour view-body, all     drawn 300 300; -metadata Style about Tank::valve::seat { fill = "#00FF00"; }
 drawio rename, one                 REFUSED no edit operations requested

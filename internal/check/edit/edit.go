@@ -200,6 +200,8 @@ type Operation struct {
 	Copies []view.DrawioCopy
 	// Dragged marks an operation read from a node the drawing's file moved, not one pinned with it.
 	Dragged bool
+	// Drawn marks an operation read from a drawing, inline or not: it edits the node as the view draws it.
+	Drawn bool
 	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
 	// clearing what that one cleared is no failure.
 	repeats bool
