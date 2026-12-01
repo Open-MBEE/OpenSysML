@@ -84,7 +84,7 @@ func replacedReport(sn snippet, redeclared map[string]bool, newTop map[string]as
 		}
 		// The whole snippet goes, so every name it declared is superseded — the
 		// re-declared ones by the new text, the rest by being dropped with it.
-		rep.gone = append(rep.gone, name)
+		rep.gone = append(rep.gone, nsmerge.PathSegment(name))
 		if redeclared[name] {
 			if rep.decl == "" {
 				rep.decl = desc

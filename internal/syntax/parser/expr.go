@@ -265,6 +265,22 @@ func (p *Parser) atUnaryExprStart() bool {
 	return p.atExprStart() || p.atPrefixOperator()
 }
 
+// atDeclarationAfterDot reports whether the keyword after a `.` begins the next
+// declaration rather than naming a member: a name or `def` follows it, which
+// nothing after a feature chain is. The chain is then one still being written.
+func (p *Parser) atDeclarationAfterDot() bool {
+	if !p.at(lexer.Keyword) {
+		return false
+	}
+	switch next := p.peekN(1); next.Kind {
+	case lexer.Identifier, lexer.UnrestrictedName:
+		return true
+	case lexer.Keyword:
+		return next.KeywordID == "def"
+	}
+	return false
+}
+
 // parsePostfixes applies zero or more postfix operators to expr.
 func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 	for {
@@ -291,7 +307,12 @@ func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 				}
 			}
 			// Use relaxed parsing to allow keywords as feature names (e.g., oSP.exit, state.entry)
-			member := p.parseQualifiedNameRelaxed()
+			var member *ast.QualifiedName
+			if p.atDeclarationAfterDot() {
+				p.error(p.peek().Span, "expected a name after '.'")
+			} else {
+				member = p.parseQualifiedNameRelaxed()
+			}
 			fc := &ast.FeatureChainExpr{Operand: expr, Member: member}
 			fc.NodeSpan = p.spanFrom(start)
 			expr = fc
