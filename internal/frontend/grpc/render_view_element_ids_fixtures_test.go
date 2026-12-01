@@ -14,9 +14,10 @@ import (
 )
 
 // TestRenderedElementIDsAreTheElementFormIDs renders every view of every view fixture, and each
-// fixture's top-level elements in every kind, and holds each element id a node or an edge carries
-// to the id the API element form writes for the declaration drawn, which GetElementProperties
-// reads back by that id. An element with no id of its own in a rendering carries none.
+// fixture's top-level elements in every kind, and holds the element id of each node and edge drawn
+// for a declaration to the id the API element form writes for it, which GetElementProperties reads
+// back by that id: a named or positional declaration's, and those minted under the declaration
+// that implies the element (a satisfied subject, a connector's end).
 func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 	paths, err := filepath.Glob(filepath.Join("..", "..", "ir", "view", "testdata", "*.sysml"))
 	if err != nil || len(paths) == 0 {
@@ -62,7 +63,7 @@ func TestRenderedElementIDsAreTheElementFormIDs(t *testing.T) {
 			}
 			check := func(what string, origin *pb.Span, id string) {
 				t.Helper()
-				if origin == nil || origin.File == "" || id == "" {
+				if origin == nil || origin.File == "" {
 					return
 				}
 				sf := cached.document(origin.File)

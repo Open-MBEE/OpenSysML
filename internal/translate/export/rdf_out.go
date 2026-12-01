@@ -2506,7 +2506,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		if end == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		name := ""
 		keyword := ""
 		declared, named := end.DeclaredName()
@@ -2538,7 +2538,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		}
 		feature, element := ast.EndSelection(target)
 		memberName, memberNamed := e.endMemberName(e.ids.declSym[n], i)
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: fmt.Sprintf("end%d", i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
+		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: rdf.ConnectorEndPosition(i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
 			return err
 		}
 	}
@@ -2548,7 +2548,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 // messageEnd emits one end of a `message` (SysML.xtext MessageEventMember) and states a
 // plain-named end as the message's related feature; a chain is not, as no end owns it.
 func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error {
-	slot := fmt.Sprintf("end%d", index)
+	slot := rdf.ConnectorEndPosition(index)
 	feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression

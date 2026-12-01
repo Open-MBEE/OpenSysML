@@ -42,11 +42,15 @@ const elementIDOwners = `package Owners {
 		succession first again then sweep;
 		succession first sweep then choose;
 	}
+	action def Acquire {
+		action position;
+		succession 'start to position' first start then position;
+	}
 	state def Burner {
 		state running {
 			entry action ignite;
-			do action : Settle;
-			exit action : Settle;
+			do action : Settle; // do
+			exit action : Settle; // exit
 		}
 		state idle {
 			entry action ignite; // idle
@@ -60,13 +64,18 @@ const elementIDOwners = `package Owners {
 	part plant : Plant {
 		perform Monitor::named;
 	}
+	requirement def Safe;
+	requirement safe : Safe;
+	satisfy requirement kept : Safe by plant;
+	satisfy safe by plant; // unnamed
 }`
 
 // TestRenderedElementIDsUnderEveryOwnerKind pins the element id of a node under each kind of owner
 // to the id the API element form writes, which GetElementProperties reads the element back by: an
 // owner with a name, the unnamed body of a loop or a conditional, a state's entry, do and exit
 // actions, and the usages `require x;`, `assume x;` and `perform x;` declare under the name of x. Members of
-// one name under two unnamed owners have ids of their own.
+// one name under two unnamed owners have ids of their own, and an element its owner's declaration
+// implies (a succession's end, a satisfied subject) has the id minted under its owner's.
 func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 	srv := mustNewService(t, 4)
 	t.Cleanup(srv.Close)
@@ -84,11 +93,12 @@ func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 			if origin == nil || id == "" {
 				return
 			}
-			line := strings.TrimSpace(strings.Split(elementIDOwners, "\n")[origin.StartLine-1])
-			if other, ok := ids[line]; ok && other != id {
-				t.Errorf("%q has the element ids %q and %q", line, other, id)
+			// A declaration is told by the text from where it starts to the end of its line.
+			at := strings.Split(elementIDOwners, "\n")[origin.StartLine-1][origin.StartCol-1:]
+			if other, ok := ids[at]; ok && other != id {
+				t.Errorf("%q has the element ids %q and %q", at, other, id)
 			}
-			ids[line] = id
+			ids[at] = id
 		}
 		for _, node := range rendered.Nodes {
 			record(node.Origin, node.ElementId)
@@ -105,13 +115,16 @@ func TestRenderedElementIDsUnderEveryOwnerKind(t *testing.T) {
 		{"a for loop's body", "action step;", "Owners__Monitor__sweep___400__step"},
 		{"a conditional's then body", "action raise;", "Owners__Monitor__choose___400___400__raise"},
 		{"a conditional's else body", "action lower;", "Owners__Monitor__choose___400___401__lower"},
-		{"a state's entry", "entry action ignite;", "Owners__Burner__running___400__ignite"},
-		{"another state's entry, an action of the same name", "entry action ignite; // idle", "Owners__Burner__idle___400__ignite"},
-		{"a state's do", "do action : Settle;", "Owners__Burner__running___401__doAction"},
-		{"a state's exit", "exit action : Settle;", "Owners__Burner__running___402__exitAction"},
+		{"a state's entry", "action ignite;", "Owners__Burner__running___400__ignite"},
+		{"another state's entry, an action of the same name", "action ignite; // idle", "Owners__Burner__idle___400__ignite"},
+		{"a state's do", "action : Settle; // do", "Owners__Burner__running___401__doAction"},
+		{"a state's exit", "action : Settle; // exit", "Owners__Burner__running___402__exitAction"},
 		{"a required constraint", "require bounded;", "Owners__LevelReq___401"},
 		{"an assumed constraint", "assume tight;", "Owners__LevelReq___402"},
 		{"a performed action", "perform Monitor::named;", "Owners__plant__named"},
+		{"a named succession, its first end", "start then position;", "Owners__Acquire__start_20to_20position_pend0"},
+		{"a named satisfy usage, its subject", "plant;", "Owners__kept_subject"},
+		{"an unnamed satisfy usage, its subject", "plant; // unnamed", "Owners___4014_subject"},
 	} {
 		got, ok := ids[c.declaration]
 		if !ok {

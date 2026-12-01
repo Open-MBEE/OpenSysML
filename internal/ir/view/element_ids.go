@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -8,8 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// identityOf reads the declared element's EffectiveID, or the positional identity of a
-// declaration whose derived id is not its own: one with no name, or under an unnamed owner.
+// identityOf reads the qualified name and the element id (elementIDOf) of the declaration at origin.
 func (r *Renderer) identityOf(origin Origin) (name, id string) {
 	if r == nil || !origin.Located() || r.model == nil || r.resolver == nil {
 		return "", ""
@@ -29,22 +30,53 @@ func (r *Renderer) identityOf(origin Origin) (name, id string) {
 	if sym.Named() {
 		name = source.QualifiedNameOf(symbols.NameChain(sym))
 	}
+	return name, r.elementIDOf(index, origin.Doc, sym)
+}
+
+// elementIDOf is the id the element form writes for sym, declared in doc: its EffectiveID, the
+// positional identity where the derived id is not its own, or the id minted under its owner's
+// for an element the owner's declaration implies; empty where the form's id is not known here.
+func (r *Renderer) elementIDOf(index *symbols.Index, doc string, sym *symbols.Symbol) string {
 	info, ok := identity.Of(r.model, r.resolver, sym)
-	if ok {
-		id = info.EffectiveID
+	if ok && info.Source != identity.SourceDerived {
+		return info.EffectiveID
 	}
-	if !ok || info.Source == identity.SourceDerived {
-		// The derived id stops at the nearest name the index knows, which a sibling or a member of
-		// another unnamed body can share; the position is the declaration's own and is what a lookup resolves.
-		if positional := r.positionalOf(origin.Doc, sym); positional != "" {
-			id = identity.DerivedElementID(positional)
-		} else if !sym.Named() && (!ok || info.FQN == index.GetFQN(sym)) {
-			// An element its owner's declaration implies (a satisfied subject, a succession's end)
-			// has neither a name nor a position: the owner's name is not an id of its own.
-			id = ""
+	// The derived id stops at the nearest name the index knows, which a sibling or a member of
+	// another unnamed body can share; the position is the declaration's own and is what a lookup resolves.
+	if positional := r.positionalOf(doc, sym); positional != "" {
+		return identity.DerivedElementID(positional)
+	}
+	if ok && (sym.Named() || info.FQN != index.GetFQN(sym)) {
+		return info.EffectiveID
+	}
+	if !ok && sym.Kind == symbols.SymbolAlias && index.QualifiedIdentity(sym) != "" {
+		// An alias is no element; the form writes its membership under the alias's name.
+		return identity.DerivedElementID(index.QualifiedIdentity(sym))
+	}
+	// With neither a name nor a position the owner's name is not an id of its own.
+	owner := sym.Owner()
+	if owner == nil || sym.Named() {
+		return ""
+	}
+	usage, ok := owner.Decl.(*ast.Usage)
+	if !ok {
+		return ""
+	}
+	switch decl := sym.Decl.(type) {
+	case *ast.ConnectorEnd:
+		if at := slices.Index(usage.ConnectorEnds, decl); at >= 0 && decl.AttachedTarget() != nil {
+			if connector := r.elementIDOf(index, doc, owner); connector != "" {
+				return identity.ConnectorEndID(connector, at)
+			}
+		}
+	case *ast.Relationship:
+		if usage.Kind == ast.UsageSatisfy && decl.Kind == ast.RelSubject && decl.Target != nil {
+			if satisfy := r.elementIDOf(index, doc, owner); satisfy != "" {
+				return identity.SatisfySubjectID(satisfy)
+			}
 		}
 	}
-	return name, id
+	return ""
 }
 
 // positionalOf names sym by its position in doc, the way the element form does; empty for a

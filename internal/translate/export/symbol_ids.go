@@ -230,7 +230,7 @@ func (s *SymbolIDs) impliedPartID(sym *symbols.Symbol) (id string, ok, settled b
 		// A `then` succession's or a flow's end is minted under its edge at end0/end1 (recordSuccessionEnds,
 		// recordFlowEnds); a transition's succession's under the transition at succession.end0/end1.
 		implied, _ := symbols.ImpliedDeclOf(sym)
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		if symbols.ImpliedTransitionSuccessionEnd(sym) {
 			slot = "succession." + slot
 		}
@@ -517,7 +517,7 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's transitionLink is minted off the transition too (transitionLinkMember).
 		return s.partID(owner, "transitionlink")
 	case symbols.ExpressionConnectorEnd:
-		return s.partID(owner, fmt.Sprintf("end%d", sym.Expr.Index))
+		return s.partID(owner, rdf.ConnectorEndPosition(sym.Expr.Index))
 	case symbols.ExpressionBound:
 		// A range's bound is minted off the feature declaring the range, or off a
 		// multiplicity declaration's own id (multiplicityBound).

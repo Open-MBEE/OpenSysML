@@ -225,6 +225,18 @@ func DerivedElementID(qualifiedName string) string {
 	return rdf.EncodeElementID(qualifiedName)
 }
 
+// SatisfySubjectID is the element id the conversion mints for the subject parameter a `by`
+// clause declares, under the id of its satisfy usage.
+func SatisfySubjectID(satisfy string) string {
+	return rdf.SubjectParameterID(satisfy)
+}
+
+// ConnectorEndID is the element id the conversion mints for the end at index of a
+// connector's head, under the id of the connector.
+func ConnectorEndID(connector string, index int) string {
+	return rdf.ConnectorEndID(connector, index)
+}
+
 // Root is the outermost declaration enclosing sym, sym itself at a root; a
 // ProjectRef written there binds sym's whole document subtree.
 func Root(sym *symbols.Symbol) *symbols.Symbol {
