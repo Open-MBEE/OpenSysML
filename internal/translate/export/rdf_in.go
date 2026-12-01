@@ -127,6 +127,21 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkImpliedIncluded(graph); err != nil {
+		return nil, err
+	}
+	if includesImplied(graph) {
+		// The notation has no form for an implied relationship: the model is read as written without them.
+		if err := dropIncludedImplied(graph); err != nil {
+			return nil, err
+		}
+		if warn != nil {
+			warn(ImpliedOmittedNotice)
+		}
+		if metaclasses, err = checkTypes(graph); err != nil {
+			return nil, err
+		}
+	}
 	statedNames := map[string]bool{}
 	for _, subject := range graph.Subjects() {
 		if hasAddress(graph, subject) {

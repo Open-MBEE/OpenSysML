@@ -268,7 +268,17 @@ func ToRDF(file *source.SourceFile, root *ast.RootNamespace) (*rdf.Graph, error)
 
 // ToRDFWith is ToRDF with the id form the caller asks for.
 func ToRDFWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	e, err := encodeDocument(file, root, "", form)
+	return toRDF(file, root, form, false)
+}
+
+// ToRDFIncludingImplied is ToRDFWith of the model with its implied relationships included (KerML 8.3.2.1):
+// each is an element stating isImplied, and every element states isImpliedIncluded.
+func ToRDFIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
+	return toRDF(file, root, form, true)
+}
+
+func toRDF(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +289,16 @@ func ToRDFWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*
 // ElementGraphWith is ToRDFWith for a graph only the element form is written from: it
 // leaves the library members only a completed property references to that writer.
 func ElementGraphWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	e, err := encodeDocument(file, root, "", form)
+	return elementGraph(file, root, form, false)
+}
+
+// ElementGraphIncludingImplied is ElementGraphWith of the model with its implied relationships included.
+func ElementGraphIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
+	return elementGraph(file, root, form, true)
+}
+
+func elementGraph(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -351,14 +370,29 @@ func (m *modelEncoders) declaringEncoder(node ast.Node) *encoder {
 // the documents apart. A Referenced document's elements are left out; its
 // declarations' ids are still checked against those the written documents mint.
 func ModelToRDFWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	out, _, _, err := modelToRDF(documents, form)
+	out, _, _, err := modelToRDF(documents, form, false)
+	return out, err
+}
+
+// ModelToRDFIncludingImplied is ModelToRDFWith of the model with its implied relationships included.
+func ModelToRDFIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
+	out, _, _, err := modelToRDF(documents, form, true)
 	return out, err
 }
 
 // ModelElementGraphWith is ModelToRDFWith for a graph only the element form is written
 // from: it leaves the library members only a completed property references to that writer.
 func ModelElementGraphWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	_, encoders, err := modelEncodersOf(documents, form)
+	return modelElementGraph(documents, form, false)
+}
+
+// ModelElementGraphIncludingImplied is ModelElementGraphWith of the model with its implied relationships included.
+func ModelElementGraphIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
+	return modelElementGraph(documents, form, true)
+}
+
+func modelElementGraph(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, error) {
+	_, encoders, err := modelEncodersIncluding(documents, form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -377,8 +411,8 @@ func addLinkedLibraryStubs(_ context.Context, graph *rdf.Graph) error {
 // modelToRDF is ModelToRDFWith, also returning the resolver the model was
 // analyzed with and each document's encoder, whose identity tables are the
 // ones the graph's ids were minted from.
-func modelToRDF(documents []ModelDocument, form IDForm) (*rdf.Graph, *resolve.Resolver, []*encoder, error) {
-	res, encoders, err := modelEncodersOf(documents, form)
+func modelToRDF(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, *resolve.Resolver, []*encoder, error) {
+	res, encoders, err := modelEncodersIncluding(documents, form, implied)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -431,8 +465,17 @@ func encodeModelDocuments(ctx context.Context, documents []ModelDocument, encode
 // modelEncodersOf analyzes the model and makes each document's encoder with
 // its identity tables settled: what every id is minted from, before any writing.
 func modelEncodersOf(documents []ModelDocument, form IDForm) (*resolve.Resolver, []*encoder, error) {
+	return modelEncodersIncluding(documents, form, false)
+}
+
+// modelEncodersIncluding is modelEncodersOf, the model including its implied relationships when implied.
+func modelEncodersIncluding(documents []ModelDocument, form IDForm, implied bool) (*resolve.Resolver, []*encoder, error) {
 	res, model := analyzeModel(documents)
-	return modelEncodersOver(documents, form, res, model)
+	res, encoders, err := modelEncodersOver(documents, form, res, model)
+	if err == nil && implied {
+		includeImplied(res, model, encoders)
+	}
+	return res, encoders, err
 }
 
 func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Resolver, model *semantics.Model) (*resolve.Resolver, []*encoder, error) {
@@ -554,13 +597,16 @@ func (e *encoder) declaredSubjects() []mintedSubject {
 
 // encodeDocument converts a parsed document, returning the encoder that holds
 // the graph and where in file each element was written; library is as for analyzeDocument.
-func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
+func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm, implied bool) (*encoder, error) {
 	if file == nil || root == nil {
 		return nil, &UnsupportedError{What: "an empty document", Note: "nothing to convert"}
 	}
 	e, err := newEncoder(file, root, library, form)
 	if err != nil {
 		return nil, err
+	}
+	if implied {
+		includeImplied(e.res, e.ids.model, []*encoder{e})
 	}
 	if err := e.encodeDocument(root); err != nil {
 		return nil, err
@@ -597,6 +643,7 @@ func (e *encoder) encodeDocument(root *ast.RootNamespace) error {
 	}
 	e.importedMemberships()
 	e.materializeNormative()
+	e.writeImplied()
 	if e.idErr != nil {
 		return e.idErr
 	}
@@ -702,6 +749,8 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 }
 
 type encoder struct {
+	// implied is set when the conversion includes the model's implied relationships (writeImplied).
+	implied *impliedInclusion
 	// sysmlTerms are the SysML vocabulary terms the document's triples have used, by name.
 	sysmlTerms map[string]rdf.Term
 	// libraryRefs are the standard library elements the document links to, by
@@ -3096,6 +3145,11 @@ func (e *encoder) symbolTerm(target *symbols.Symbol) rdf.Term {
 	}
 	// The member's own identity already claims a library target's qualified
 	// name, which linked refuses to repeat; name its IRI as a reference does.
+	return e.fixedTerm(target)
+}
+
+// fixedTerm is the subject of an element whose id its library's scheme fixes, or the zero term.
+func (e *encoder) fixedTerm(target *symbols.Symbol) rdf.Term {
 	info, ok := identity.Of(e.ids.model, e.res, target)
 	if !ok || !info.Fixed() {
 		return rdf.Term{}

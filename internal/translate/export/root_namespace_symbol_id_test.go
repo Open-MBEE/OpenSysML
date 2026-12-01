@@ -20,7 +20,7 @@ func TestSymbolRootNamespaceIDFollowsTheFirstWrittenElement(t *testing.T) {
 	} {
 		sf := source.New("root.sysml", []byte(text))
 		root := parser.New(sf).ParseFile()
-		graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName)
+		graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName, false)
 		if err != nil {
 			t.Fatal(err)
 		}

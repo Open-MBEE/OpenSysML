@@ -67,6 +67,10 @@ type identityFacts struct {
 	pkg     map[string]string
 	pkgOf   map[string]string
 	localOf map[string]string
+	// iriOf is the subject IRI each id of localOf is the local name of, built on first need (canonicalID).
+	// indexed is how many subjects localOf held when iriOf was built.
+	iriOf   map[string]string
+	indexed int
 	// multiplicities holds, by owner subject IRI, the ids the library fixes for the
 	// MultiplicityRange a library feature declares; catalog places it, built on first need.
 	multiplicities map[string]elementIdentity
