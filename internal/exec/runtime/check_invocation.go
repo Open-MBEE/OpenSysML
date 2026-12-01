@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // Invocation is what one check searches: the behaviors started on one clock, in
@@ -128,16 +129,17 @@ func (inv *Invocation) Performers() []*Instance {
 	return selves
 }
 
-// StatePerformers lists the distinct objects the started state machines perform on,
-// in start order.
-func (inv *Invocation) StatePerformers() []*Instance {
-	var selves []*Instance
-	for _, exec := range inv.States {
-		if exec.self != nil && !slices.Contains(selves, exec.self) {
-			selves = append(selves, exec.self)
+// Holds reports whether a requirement or constraint holds in every started behavior,
+// each reading it against what its own performance and performing object hold now.
+func (inv *Invocation) Holds(sym *symbols.Symbol, scope *symbols.Scope) (bool, error) {
+	for _, exec := range inv.asserting() {
+		if holds, err := exec.Holds(sym, scope); err != nil && !errors.Is(err, ErrViolated) {
+			return false, err
+		} else if !holds {
+			return false, nil
 		}
 	}
-	return selves
+	return true, nil
 }
 
 // performer is an object a started behavior performs on, spelled as the surface named it.

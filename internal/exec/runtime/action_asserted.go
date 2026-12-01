@@ -13,37 +13,166 @@ import (
 // AssertedConstraints are the constraints the action asserts of its own performance, each
 // holding at every state it reaches; one a succession orders is a step of the flow instead.
 func (e *ActionExecutor) AssertedConstraints() []Asserted {
-	if e.assertedKnown {
-		return e.asserted
-	}
-	e.assertedKnown = true
-	owners := []*symbols.Symbol{e.action}
-	if e.performed != nil && e.performed != e.action {
-		owners = append(owners, e.performed)
-	}
-	seen := make(map[*symbols.Symbol]bool)
-	for _, owner := range owners {
-		for _, a := range e.ctx.AssertionsOf(owner, nil) {
-			if a.Kind == AssertionConstraint && !seen[a.Symbol] && !slices.Contains(e.graph.Nodes, ast.Node(a.usage)) {
-				seen[a.Symbol] = true
-				e.asserted = append(e.asserted, a)
-			}
-		}
+	if !e.assertedKnown {
+		e.assertedKnown = true
+		e.asserted = e.ctx.assertedBy(e.graph.Nodes, e.action, e.performed)
 	}
 	return e.asserted
 }
 
-// assertedViolation is the violation of the first asserted constraint false at the
-// state the performance is in; one that cannot be evaluated there is not one.
-func (e *ActionExecutor) assertedViolation() error {
-	for _, a := range e.AssertedConstraints() {
-		_, err := e.Holds(a.Symbol, a.Scope)
-		var violation *ViolationError
-		if errors.As(err, &violation) {
+// AssertedConstraints are the constraints the machine asserts of its own performance,
+// each holding at every state it reaches.
+func (e *StateExecutor) AssertedConstraints() []Asserted {
+	if !e.assertedKnown {
+		e.assertedKnown = true
+		e.asserted = e.ctx.assertedBy(nil, e.stateMachine)
+	}
+	return e.asserted
+}
+
+// assertedBy lists the constraints the behaviors assert, inherited ones first, less
+// those among the flow's steps.
+func (ctx *Context) assertedBy(steps []ast.Node, behaviors ...*symbols.Symbol) []Asserted {
+	var asserted []Asserted
+	seen := make(map[*symbols.Symbol]bool)
+	for _, behavior := range behaviors {
+		for _, a := range ctx.AssertionsOf(behavior, nil) {
+			if a.Kind == AssertionConstraint && !seen[a.Symbol] && !slices.Contains(steps, ast.Node(a.usage)) {
+				seen[a.Symbol] = true
+				asserted = append(asserted, a)
+			}
+		}
+	}
+	return asserted
+}
+
+// asserting is a behavior under way that asserts constraints of its own performance.
+type asserting interface {
+	AssertedConstraints() []Asserted
+	Holds(sym *symbols.Symbol, scope *symbols.Scope) (bool, error)
+	behaviorName() string
+}
+
+func (e *ActionExecutor) behaviorName() string { return e.ctx.QualifiedName(e.action) }
+
+func (e *StateExecutor) behaviorName() string { return e.ctx.QualifiedName(e.stateMachine) }
+
+// violationOf keeps err when it is an asserted constraint found false: one that
+// cannot be evaluated at a state is not violated there.
+func violationOf(err error) error {
+	var violation *ViolationError
+	if errors.As(err, &violation) {
+		return err
+	}
+	return nil
+}
+
+// assertedViolation is the violation of the first constraint exec asserts of its own
+// performance that is false at the state it is in.
+func assertedViolation(exec asserting) error {
+	for _, a := range exec.AssertedConstraints() {
+		if _, err := exec.Holds(a.Symbol, a.Scope); violationOf(err) != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// nodeAsserted lists the constraints the action node perf performs asserts of that
+// performance, less those among the steps of its own flow.
+func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
+	if perf == nil || perf.parent == nil || perf.body || perf.node == nil {
+		return nil
+	}
+	if asserted, known := e.asserted[perf.node]; known {
+		return asserted
+	}
+	var steps []ast.Node
+	if perf.graph != nil {
+		steps = perf.graph.Nodes
+	}
+	asserted := e.ctx.assertedBy(steps, memberSymbol(perf.parent.scope, perf.node))
+	if e.asserted == nil {
+		e.asserted = make(map[ast.Node][]Asserted)
+	}
+	e.asserted[perf.node] = asserted
+	return asserted
+}
+
+// nodeViolation is the violation of the first constraint perf's node asserts that
+// is false of what the performance holds now.
+func (e *performances) nodeViolation(perf *actionFrame) error {
+	for _, a := range e.nodeAsserted(perf) {
+		if _, err := e.ctx.holdsIn(a.Symbol, a.Scope, e.self, perf.lexicalFrames()); violationOf(err) != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// movedViolation judges the state one token move left: the nested performances still
+// under way, and under a sweep, which a check does not judge, the action's own.
+func (e *ActionExecutor) movedViolation() error {
+	seen := make(map[*actionFrame]bool)
+	for _, t := range e.tokens {
+		for perf := t.frame; perf != nil && perf != e.root && !seen[perf]; perf = perf.parent {
+			seen[perf] = true
+			if err := e.nodeViolation(perf); err != nil {
+				return err
+			}
+		}
+	}
+	if e.ctx.scheduling().oneMove() {
+		return nil
+	}
+	for _, a := range e.AssertedConstraints() {
+		if _, err := e.holds(a.Symbol, a.Scope); violationOf(err) != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stateViolation is the violation of the first constraint an active state asserts
+// that is false of what the machine and the states around it hold now.
+func (e *StateExecutor) stateViolation() error {
+	for _, state := range e.activeStates() {
+		asserted, known := e.stateAsserted[state]
+		if !known {
+			if scope := e.graph.StateScopes[state]; scope != nil {
+				asserted = e.ctx.assertedBy(nil, scope.Owner())
+			}
+			if e.stateAsserted == nil {
+				e.stateAsserted = make(map[*ast.StateNode][]Asserted)
+			}
+			e.stateAsserted[state] = asserted
+		}
+		for _, a := range asserted {
+			frames := append([]frame{e.dataFrame()}, e.attrFramesFor(state)...)
+			if _, err := e.ctx.holdsIn(a.Symbol, a.Scope, e.self, frames); violationOf(err) != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// startedViolation judges the state the machine's start left: under a sweep the
+// machine's own asserted constraints too, which a check judges as properties.
+func (e *StateExecutor) startedViolation() error {
+	if e.ctx.scheduling().oneMove() {
+		return e.stateViolation()
+	}
+	return e.settledViolation()
+}
+
+// settledViolation judges the state a unit of the machine's work left: the machine's
+// own asserted constraints, then those of its active states.
+func (e *StateExecutor) settledViolation() error {
+	if err := assertedViolation(e); err != nil {
+		return err
+	}
+	return e.stateViolation()
 }
 
 // AssertedNames names each asserted constraint as written, numbering those alike.
@@ -59,25 +188,58 @@ func AssertedNames(asserted []Asserted) []string {
 	return names
 }
 
-// assertedProperties are the constraints the invocation's actions assert of their
+// assertedProperties are the constraints the invocation's behaviors assert of their
 // own performances, as properties of a check; one that cannot be evaluated holds.
 func assertedProperties(inv *Invocation) []CheckProperty {
-	var props []CheckProperty
-	for _, exec := range inv.Actions {
-		asserted := exec.AssertedConstraints()
-		for i, name := range AssertedNames(asserted) {
-			a := asserted[i]
-			props = append(props, CheckProperty{Name: name, Holds: func(*Context, *Invocation) (bool, error) {
-				holds, err := exec.Holds(a.Symbol, a.Scope)
-				var violation *ViolationError
-				if err != nil && !errors.As(err, &violation) {
-					return true, nil
-				}
-				return holds, nil
-			}})
+	var all []Asserted
+	var owners []asserting
+	for _, exec := range inv.asserting() {
+		for _, a := range exec.AssertedConstraints() {
+			all, owners = append(all, a), append(owners, exec)
 		}
 	}
+	props := make([]CheckProperty, len(all))
+	for i, name := range inv.assertedNames(all, owners) {
+		a, exec := all[i], owners[i]
+		props[i] = CheckProperty{Name: name, Holds: func(*Context, *Invocation) (bool, error) {
+			holds, err := exec.Holds(a.Symbol, a.Scope)
+			if err != nil && violationOf(err) == nil {
+				return true, nil
+			}
+			return holds, nil
+		}}
+	}
 	return props
+}
+
+// assertedNames names each asserted constraint as written, one that several of the
+// started behaviors assert alike also by the behavior asserting it.
+func (inv *Invocation) assertedNames(asserted []Asserted, owners []asserting) []string {
+	by := make(map[string][]asserting)
+	for i, a := range asserted {
+		if !slices.Contains(by[a.Text], owners[i]) {
+			by[a.Text] = append(by[a.Text], owners[i])
+		}
+	}
+	qualified := make([]Asserted, len(asserted))
+	for i, a := range asserted {
+		if qualified[i] = a; len(by[a.Text]) > 1 {
+			qualified[i].Text = a.Text + " of " + owners[i].behaviorName()
+		}
+	}
+	return AssertedNames(qualified)
+}
+
+// asserting lists the started behaviors, actions first.
+func (inv *Invocation) asserting() []asserting {
+	execs := make([]asserting, 0, len(inv.Actions)+len(inv.States))
+	for _, exec := range inv.Actions {
+		execs = append(execs, exec)
+	}
+	for _, exec := range inv.States {
+		execs = append(execs, exec)
+	}
+	return execs
 }
 
 // propertyNames lists the names of props, in order.

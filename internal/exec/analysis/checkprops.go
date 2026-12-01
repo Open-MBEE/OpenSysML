@@ -79,30 +79,17 @@ func DeclaringScope(sym *symbols.Symbol, root *symbols.Scope) *symbols.Scope {
 	return root
 }
 
-// checkProperty holds when the condition holds in every started action, read against
-// what its performance holds now, and of every object a started state machine performs on.
+// checkProperty holds when the condition holds in every started behavior, read against
+// what its performance holds now; of no object when the invocation started nothing.
 func checkProperty(name string, sym *symbols.Symbol, check ConditionCheck, scope *symbols.Scope) runtime.CheckProperty {
 	return runtime.CheckProperty{Name: name, Holds: func(ctx *runtime.Context, inv *runtime.Invocation) (bool, error) {
-		for _, exec := range inv.Actions {
-			if holds, err := exec.Holds(sym, scope); err != nil && !errors.Is(err, runtime.ErrViolated) {
-				return false, err
-			} else if !holds {
-				return false, nil
-			}
+		if len(inv.Actions) > 0 || len(inv.States) > 0 {
+			return inv.Holds(sym, scope)
 		}
-		performers := inv.StatePerformers()
-		if len(inv.Actions) == 0 && len(performers) == 0 {
-			performers = []*runtime.Instance{nil}
+		result, err := check(ctx, sym, scope, nil)
+		if err != nil && !errors.Is(err, runtime.ErrViolated) {
+			return false, err
 		}
-		for _, self := range performers {
-			result, err := check(ctx, sym, scope, self)
-			if err != nil && !errors.Is(err, runtime.ErrViolated) {
-				return false, err
-			}
-			if !result.Holds {
-				return false, nil
-			}
-		}
-		return true, nil
+		return result.Holds, nil
 	}}
 }

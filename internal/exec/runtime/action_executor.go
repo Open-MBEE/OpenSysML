@@ -498,6 +498,24 @@ func (e *ActionExecutor) holdVisible(held map[*symbols.Symbol]bool, attr lower.A
 // Returns an error if a deadlock unrelated to accepts is detected (no progress
 // made and nothing is waiting for a message).
 func (e *ActionExecutor) Step() error {
+	if e.state == StateRunning || e.state == StateWaiting || e.state == StateSuspended {
+		if err := assertedViolation(e); err != nil {
+			e.endPausedBodies()
+			return err
+		}
+	}
+	if err := e.step(); err != nil {
+		return err
+	}
+	if err := assertedViolation(e); err != nil {
+		e.endPausedBodies()
+		return err
+	}
+	return nil
+}
+
+// step is Step less the constraints the action asserts, which a check judges as properties.
+func (e *ActionExecutor) step() error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
 
@@ -874,10 +892,6 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 	var progress dueProgress
 	wait := bodyWait{held: e}
 	for e.state == StateRunning || e.state == StateWaiting {
-		if err := e.assertedViolation(); err != nil {
-			e.endPausedBodies()
-			return err
-		}
 		// Tokens parked on the clock alone: advancing it is what moves them; a run
 		// performing this action for a body pauses that body instead.
 		if e.state == StateWaiting && e.waitsOnClock(nil) && !e.canProceed(nil) {
@@ -932,7 +946,7 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 		e.endPausedBodies()
 		return err
 	}
-	return e.assertedViolation()
+	return nil
 }
 
 // pauseAfterMove pauses the body performing this action after one token move where
@@ -2587,6 +2601,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		did, err := e.stepTokenNoting(i, order)
 		schedule.Acted(id, did)
 		acted = acted || did
+		if err == nil && did {
+			err = e.movedViolation()
+		}
 		if err != nil {
 			return acted, err
 		}
@@ -2598,6 +2615,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		if i := e.tokenIndex(id); i >= 0 {
 			did, err := e.stepTokenNoting(i, order)
 			acted = acted || did
+			if err == nil && did {
+				err = e.movedViolation()
+			}
 			if err != nil {
 				return acted, err
 			}
