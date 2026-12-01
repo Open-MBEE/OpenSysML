@@ -386,10 +386,10 @@ make build-wasm-js LSP_WASM_TAGS=   # the full WebAssembly language server
 ```
 
 Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: the lean core is
-36,024,203 raw bytes, 7,570,303 bytes gzipped with gzip `-9`, and 5,598,699 bytes with Brotli
-`-q 11`; the full module built without the tag is 55,290,671 raw, 11,313,629 gzipped and
-8,231,569 Brotli. The wasm gate embeds the library snapshot it generates for the run and
-measures 36,024,195 raw / 7,639,241 gzipped for the lean core.
+36,414,569 raw bytes, 7,642,383 bytes gzipped with gzip `-9`, and 5,675,433 bytes with Brotli
+`-q 11`; the full module built without the tag is 55,677,770 raw, 11,383,984 gzipped and
+8,274,391 Brotli. The wasm gate embeds the library snapshot it generates for the run and
+measures 36,414,514 raw / 7,713,524 gzipped for the lean core.
 
 ## What works
 

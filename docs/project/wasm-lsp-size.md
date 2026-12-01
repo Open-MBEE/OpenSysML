@@ -8,27 +8,26 @@ feature for a smaller module.
 ## Measurements
 
 The numbers below are `js/wasm` modules built with `-trimpath -s -w` and the library snapshot
-the wasm gate generates for its run. The `all=-l` rows compile every package without inlining;
-the module-only row compiles the module's own packages. The "before" and `sysml-wasm` figures
-are the gate build; the language-server rows are the Makefile build with version stamps. The
-"before" figures are the same build at the commit the work started from.
+the wasm gate generates for its run. The `all=-l` rows compile every package without inlining.
+The "before" and `sysml-wasm` figures are the gate build at the pull request's base
+(`7aee2b6327`); the language-server rows are the Makefile build with version stamps.
 
 | Build | Raw bytes | gzip `-9` bytes |
 |---|---:|---:|
-| `sysml-lsp` before | 65,181,717 | 13,982,534 |
-| `sysml-lsp` full, module-only no-inline | 55,693,393 | 11,936,867 |
-| `sysml-lsp` full, all=-l (`LSP_WASM_TAGS=`) | 55,290,671 | 11,313,629 (8,231,569 Brotli) |
-| `sysml-lsp` lean core (what the tree builds) | 36,024,203 | 7,570,303 (5,598,699 Brotli) |
-| `sysml-wasm` before | 51,974,011 | 11,981,194 |
-| `sysml-wasm` after | 47,525,567 | 11,937,897 |
+| `sysml-lsp` before | 65,637,429 | 14,089,762 |
+| `sysml-lsp` full, all=-l (`LSP_WASM_TAGS=`) | 55,677,770 | 11,383,984 (8,274,391 Brotli) |
+| `sysml-lsp` lean core (what the tree builds) | 36,414,569 | 7,642,383 (5,675,433 Brotli) |
+| `sysml-wasm` before | 52,418,928 | 11,979,683 |
+| `sysml-wasm` after | 47,974,491 | 12,039,527 |
 
-The module-only full build is 14.6% smaller raw and gzipped before the lean split; the current
-all=-l full build is 15.2% smaller raw and 19.1% gzipped. The lean module the tree now builds
-is 44.7% smaller raw and 45.9% smaller gzipped than the starting module, and its Brotli form is
-5.6 MB. The data segment falls from 24.8 MB to 21.3 MB. The native `sysml` and `sysml-lsp`
-binaries keep their size and startup time: the snapshot is compressed only on WebAssembly,
-because compressing it for every build added about 20 ms to each native start, close to the
-parse time the snapshot exists to avoid.
+The current all=-l full build is 15.2% smaller raw and 19.2% gzipped than the base. The lean
+module the tree now builds is 44.5% smaller raw and 45.8% smaller gzipped, and its Brotli form
+is 5.7 MB. The combined module loses 8.5% raw bytes from the snapshot compression; its gzipped
+size is essentially unchanged (it rises 0.5%), because the outer gzip already compressed the
+snapshot and the base has later upstream code. The data segment falls from 24.8 MB to 21.3 MB.
+The native `sysml` and `sysml-lsp` binaries keep their size and startup time: the snapshot is
+compressed only on WebAssembly, because compressing it for every build added about 20 ms to
+each native start, close to the parse time the snapshot exists to avoid.
 
 ## What moved
 
