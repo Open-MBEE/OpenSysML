@@ -198,6 +198,8 @@ type Operation struct {
 	// Copies are the nodes the drawing an operation was read from draws of Target's element,
 	// when more than one: those one annotation is about are edited alike or not at all.
 	Copies []view.DrawioCopy
+	// Dragged marks an operation read from a node the drawing's file moved, not one pinned with it.
+	Dragged bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -706,6 +708,9 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.tokens = new(modelTokenCache)
 	ops = append([]Operation(nil), ops...)
 	if err := m.checkCopies(ops); err != nil {
+		return nil, nil, err
+	}
+	if err := m.checkDragged(ops); err != nil {
 		return nil, nil, err
 	}
 	if !needsSequential(ops) {

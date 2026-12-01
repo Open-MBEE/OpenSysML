@@ -249,3 +249,22 @@ func TestLayoutAboutOneUsagesMemberLeavesTheOthersUnplaced(t *testing.T) {
 		t.Errorf("the seats are placed as %v, want tank2's alone", placed)
 	}
 }
+
+// TestDrawioInlineImportRefusalNamesTheNodesDragged moves, inline, one of two nodes of a nested member
+// no Layout places: the refusal names the two dragged member's usages, not the nodes pinned with them.
+func TestDrawioInlineImportRefusalNamesTheNodesDragged(t *testing.T) {
+	for _, c := range []struct{ name, defs, leaf, through string }{
+		{"one", "\tpart def Tank { part valve; }\n", "P::Tank::valve", "valve"},
+		{"two", "\tpart def Valve { part seat; }\n\tpart def Tank { part valve : Valve; }\n", "P::Valve::seat", "valve::seat"},
+		{"three", "\tpart def Seat { part ring; }\n\tpart def Valve { part seat : Seat; }\n\tpart def Tank { part valve : Valve; }\n", "P::Seat::ring", "valve::seat::ring"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, got, err := drawioDrag(t, c.defs+twoTanks+"\tview v : GeneralView { expose Plant::**; }\n", c.leaf, 1, true)
+			var refusal *Error
+			want := "P::Plant::tank1::" + c.through + " and P::Plant::tank2::" + c.through + " are a member"
+			if !errors.As(err, &refusal) || refusal.Failure != FailureReferencedElsewhere || !strings.Contains(refusal.Message, want) || strings.Contains(refusal.Message, "in its body") {
+				t.Fatalf("got %v, want a refusal saying %q:\n%s", err, want, got)
+			}
+		})
+	}
+}

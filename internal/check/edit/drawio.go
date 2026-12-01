@@ -53,7 +53,9 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		default:
 			continue
 		}
-		ops = append(ops, op.DrawnWith(drawnIn(e.Copies, imp.View)))
+		op = op.DrawnWith(drawnIn(e.Copies, imp.View))
+		op.Dragged = e.Moved
+		ops = append(ops, op)
 	}
 	return ops
 }

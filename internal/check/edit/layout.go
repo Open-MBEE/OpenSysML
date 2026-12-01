@@ -233,6 +233,25 @@ func (m Model) checkCopies(ops []Operation) error {
 	return nil
 }
 
+// checkDragged refuses first the inline operation of a node the file moved that no body takes, so
+// the refusal names the node dragged rather than one pinned with it.
+func (m Model) checkDragged(ops []Operation) error {
+	var sem *semantics.Model
+	for i, op := range ops {
+		if !op.Dragged || op.ImportedFrom == "" {
+			continue
+		}
+		if sem == nil {
+			_, sem = m.resolver()
+		}
+		var refusal *Error
+		if _, err := m.layoutTargets(i, m.inStatingView(i, op, sem), sem); errors.As(err, &refusal) && refusal.Failure == FailureReferencedElsewhere {
+			return err
+		}
+	}
+	return nil
+}
+
 // as is op about another node drawn of its element, in the body of the view that drew that node.
 func (op Operation) as(c view.DrawioCopy) Operation {
 	op.Target, op.Declared = c.FQN, c.Declared

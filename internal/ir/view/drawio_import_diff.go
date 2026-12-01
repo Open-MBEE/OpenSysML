@@ -78,6 +78,9 @@ type DrawioEdit struct {
 	// Copies are the nodes the baseline draws of the edited node's element, this one among them,
 	// when it draws more than one: one annotation may be about several of them.
 	Copies []DrawioCopy
+	// Moved marks a Layout of a node the file shows elsewhere than the baseline drew it, not one
+	// only pinned where it was because a node about it moved.
+	Moved bool
 	// View is the view nested in the imported one that drew the cell's element, which reads
 	// the annotations of that view's body; "" for an element the imported view drew itself.
 	View string
@@ -546,7 +549,7 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: a port is drawn on its owner's border; its position in the file is not imported", cell.FQN))
 		}
 	} else if layout := m.layoutDiff(cell, base); layout != nil {
-		edit.Kind, edit.Layout = DrawioEditLayout, layout
+		edit.Kind, edit.Layout, edit.Moved = DrawioEditLayout, layout, true
 		m.out.Edits = append(m.out.Edits, edit)
 	}
 	if cell.Label != base.Label {
@@ -993,7 +996,7 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if node.Geometry != nil {
 		layout.Hidden = node.Geometry.Hidden
 	}
-	edit := DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout}
+	edit := DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout, Moved: !m.leftAlone(cell, base)}
 	if within == nil {
 		edit.Copies = m.copies(base)
 	}
