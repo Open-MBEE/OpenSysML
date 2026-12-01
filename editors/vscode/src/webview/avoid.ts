@@ -104,10 +104,19 @@ export function avoidRoutes(
     }
     const refs = new Map<string, ShapePins>();
     let nextPortClass = PIN_CLASS + 1;
+    const peers = new Map<string, Set<string>>();
+    for (const edge of usable) {
+      peers.set(edge.from, (peers.get(edge.from) ?? new Set()).add(edge.to));
+      peers.set(edge.to, (peers.get(edge.to) ?? new Set()).add(edge.from));
+    }
     for (const [id, shape] of shapes) {
+      // A pin within the clearance of a shape this one has no edge to has no way out but through it.
+      const walls = [...shapes]
+        .filter(([other]) => other !== id && peers.get(id)?.has(other) !== true)
+        .map(([, other]) => routingObstacle(other).routing);
       refs.set(
         id,
-        addShape(api, router, shape, (counts.get(id) ?? 0) <= EXCLUSIVE_PIN_LIMIT, () => nextPortClass++),
+        addShape(api, router, shape, (counts.get(id) ?? 0) <= EXCLUSIVE_PIN_LIMIT, () => nextPortClass++, walls),
       );
     }
     if (bounds) {
@@ -690,6 +699,10 @@ export function routingPinPositions(shapeData: AvoidShape): RoutingPinPosition[]
   return [...uncovered, ...namedPins];
 }
 
+function strictlyInside(point: RenderPoint, box: Box): boolean {
+  return point.x > box.x && point.x < box.x + box.width && point.y > box.y && point.y < box.y + box.height;
+}
+
 // addShape is a box as a routing obstacle, with twelve proportional pins spread
 // over its sides for connectors to attach at.
 function addShape(
@@ -698,6 +711,7 @@ function addShape(
   shapeData: AvoidShape,
   exclusive: boolean,
   allocatePortClass: () => number,
+  walls: Box[],
 ): ShapePins {
   const routingBox = shapeRoutingBox(shapeData);
   const center = new api.Point(routingBox.x + routingBox.width / 2, routingBox.y + routingBox.height / 2);
@@ -717,7 +731,15 @@ function addShape(
     west: api.ConnDirLeft,
   };
   const ports = new Map<string, number>();
-  for (const pinPosition of routingPinPositions(shapeData)) {
+  const pins = routingPinPositions(shapeData);
+  const walled = (pin: RoutingPinPosition): boolean =>
+    pin.id === undefined &&
+    walls.some((wall) =>
+      strictlyInside({ x: routingBox.x + pin.x * routingBox.width, y: routingBox.y + pin.y * routingBox.height }, wall),
+    );
+  const open = pins.filter((pin) => !walled(pin));
+  // A shape walled in on every side keeps its pins: the router has to attach somewhere.
+  for (const pinPosition of open.some((pin) => pin.id === undefined) ? open : pins) {
     const named = pinPosition.id !== undefined;
     const classId = named ? allocatePortClass() : PIN_CLASS;
     const pin = new api.ShapeConnectionPin(

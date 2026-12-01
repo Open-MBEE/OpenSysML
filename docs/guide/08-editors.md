@@ -131,7 +131,9 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   until <kbd>Esc</kbd> or a click on empty canvas. The toolbar's **Relations** list names the
   relationship kinds the diagram draws, with a count of each (and, while a node is selected, how
   many are at it), and hides or shows each kind for that panel alone; the setting
-  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. None of this
+  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. A member drawn
+  inside its owner's box has no edge to the owner, since the nesting already shows the membership,
+  and the list does not count one. None of this
   touches the model or the exports.
 - **Behavior while editing.** A keystroke that leaves the model unparseable dims the last valid
   diagram and reports the error in the status line beneath it; the panel is never blanked.

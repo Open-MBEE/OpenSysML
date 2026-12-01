@@ -451,7 +451,10 @@ The edges come in the nodes' order, an owner's before its members' own. Each is 
 draws from the container's border; DOT and Mermaid write nothing for it, since Graphviz cannot clip
 an edge at a cluster holding its other end and a flowchart has no edge from a subgraph's border,
 both running it from an invisible anchor inside the container instead — the nesting is the drawing
-of the membership there, as it was. Only the member's own membership is left out (`nestedMembership`:
+of the membership there, as it was. The VS Code diagram panel draws the rendering's nodes and edges
+itself and follows DOT and Mermaid: it draws no edge for the own membership of a member drawn inside
+its owner's box, or pinned on its border, and its Relations list does not count one; a member the
+model places outside its owner's box keeps the edge. Only the member's own membership is left out (`nestedMembership`:
 declared where the member's node was); a relationship stated about a nested member, such as
 `require inner;` beside `constraint inner`, keeps its edge in every form. A member a view exposes
 apart from its owner is a separate node in every form, and the edge is drawn to it. A `Route` about a nested usage steers its membership

@@ -11,6 +11,7 @@ import {
   type RenderNode,
   type RenderPort,
   type RenderPoint,
+  type Range,
   type RenderResult, type RenderFrame, SWIMLANE_KIND } from "../protocol";
 import type { AutoLayout } from "./autolayout";
 import {
@@ -749,8 +750,55 @@ function descends(entry: PlacedNode, of: PlacedNode): boolean {
   return false;
 }
 
-// memberEdgeOwners is the nodes a drawn edge joins to one of their own members: a mixed
-// rendering's owner → member membership edges meet the owner at its header line.
+// MEMBERSHIP_KINDS are the edge kinds a membership is drawn as (`membershipEdge` in internal/ir/view).
+const MEMBERSHIP_KINDS: ReadonlySet<string> = new Set([
+  "composition",
+  "reference",
+  "containment",
+  "require",
+  "assume",
+  "assert",
+  "frame",
+  "event",
+  "portion",
+]);
+
+// ownMembership reports the own membership of a node nested directly under the edge's source —
+// declared where the node was — not a relationship stated about it (`nestedMembership` in internal/ir/view).
+function ownMembership(edge: RenderEdge, placed: ReadonlyMap<string, PlacedNode>): boolean {
+  const owner = placed.get(edge.from);
+  const member = placed.get(edge.to);
+  if (!owner || !member || member.parent !== owner || !MEMBERSHIP_KINDS.has(edge.kind)) {
+    return false;
+  }
+  const declared = member.node.origin;
+  return (
+    edge.origin === undefined ||
+    (declared !== undefined && edge.origin.uri === declared.uri && sameRange(edge.origin.range, declared.range))
+  );
+}
+
+function sameRange(a: Range, b: Range): boolean {
+  return (
+    a.start.line === b.start.line &&
+    a.start.character === b.start.character &&
+    a.end.line === b.end.line &&
+    a.end.character === b.end.character
+  );
+}
+
+// nested reports a membership the nesting already draws: the own membership of a member drawn
+// inside its owner's box, or pinned on its border. No membership is drawn twice, so it gets no edge.
+function nested(placed: ReadonlyMap<string, PlacedNode>, edge: RenderEdge): boolean {
+  if (!ownMembership(edge, placed)) {
+    return false;
+  }
+  const member = placed.get(edge.to)!;
+  return member.snapped !== undefined || within(member.box, placed.get(edge.from)!.box);
+}
+
+// memberEdgeOwners is the nodes a drawn edge joins to one of their own members: a relationship
+// stated about a nested member meets the owner at its header line.
 function memberEdgeOwners(
   edges: RenderEdge[],
   placed: Map<string, PlacedNode>,
@@ -760,7 +808,7 @@ function memberEdgeOwners(
   for (const edge of edges) {
     const from = placed.get(edge.from);
     const to = placed.get(edge.to);
-    if (from && to && from !== to && hiddenKinds?.has(edge.kind) !== true) {
+    if (from && to && from !== to && hiddenKinds?.has(edge.kind) !== true && !ownMembership(edge, placed)) {
       if (descends(to, from)) {
         owners.add(from.node.id);
       } else if (descends(from, to)) {
@@ -1896,9 +1944,9 @@ function statedRoute(
 
 // routeEdge is an edge's polyline: from the border of its source, through the
 // route's waypoints, to the border of its target; a self-loop swings out to the right.
-// folded is whether an end of the edge is not drawn: the edge is then not drawn, whatever kinds the panel shows.
+// folded is whether an end of the edge is not drawn, or the nesting draws it: the edge is then not drawn, whatever kinds the panel shows.
 function folded(placed: ReadonlyMap<string, PlacedNode>, edge: RenderEdge): boolean {
-  return undrawn(placed.get(edge.from)) || undrawn(placed.get(edge.to));
+  return undrawn(placed.get(edge.from)) || undrawn(placed.get(edge.to)) || nested(placed, edge);
 }
 
 // undrawn reports a node the canvas leaves out: one clipped by a stated size.
