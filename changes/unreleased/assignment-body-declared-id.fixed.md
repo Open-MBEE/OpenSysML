@@ -32,6 +32,9 @@
   A member an expression's body declares (`f({ attribute a = 1; })`) is written back from RDF inside
   that body only: without stored text it was repeated as a member of the declaration holding the
   expression, or the conversion was refused.
+  The relationship elements of such a member are checked as a plain member's are. A body stated as a
+  name's bare argument that does not begin with `in` (`g {}`) is written `g({})` from RDF: the braces
+  were written after the name, where they are not read as its body, so the call was lost.
   A succession between the members of a bare assignment's or send's body is accepted, a comment between an action's name and the `send` or assignment it is written as
   no longer hides the statement's parameters, a control node in such an action's body is reported
   once, and the library snapshot format is bumped for the assignment's body.
