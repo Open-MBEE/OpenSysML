@@ -137,7 +137,7 @@ func TestAssignmentBodyForms(t *testing.T) {
 			}
 		})
 	}
-	// An attribute's value is outside the assignment notation and keeps the bare body call.
+	// An attribute's value names no body call either: the braces are the attribute's own body.
 	for _, statement := range []string{
 		"attribute y : ScalarValues::Integer = " + bare + ";",
 		"attribute y : ScalarValues::Integer = if c ? " + bare + " else 0;",
@@ -145,8 +145,8 @@ func TestAssignmentBodyForms(t *testing.T) {
 		t.Run("attribute: "+statement, func(t *testing.T) {
 			p := parser.New(source.New("t.sysml", []byte(model(statement))))
 			p.ParseFile()
-			if len(p.Diagnostics) != 0 {
-				t.Errorf("%s\ngot syntax errors %v, want none", statement, p.Diagnostics)
+			if len(p.Diagnostics) == 0 {
+				t.Errorf("%s\ngot no syntax error, want the body call refused", statement)
 			}
 		})
 	}
