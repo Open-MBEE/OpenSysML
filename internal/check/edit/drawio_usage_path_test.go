@@ -302,3 +302,33 @@ func TestDrawioInlineImportMovesTheValveALayoutNamesByQuotedNames(t *testing.T) 
 		t.Errorf("the Layout about the big tank's valve was not rewritten:\n%s", res.Content)
 	}
 }
+
+// TestDrawioInlineImportMovesTheNodeANestedViewPlacesApart moves, inline, an inherited valve whose
+// other node a nested view draws by a Layout of its own: the two are placed apart, so the move is taken.
+func TestDrawioInlineImportMovesTheNodeANestedViewPlacesApart(t *testing.T) {
+	nested := "metadata Layout about Plant::tank::valve { x = 120; y = 90; }"
+	model := "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n" +
+		"\tpart def Tank { part valve { metadata Layout { x = 300; y = 200; } } }\n\tpart def Plant { part tank : Tank; }\n" +
+		"\tview v : GeneralView { expose Plant::**; view n : GeneralView { expose Plant::**; " + nested + " } }\n}\n"
+	m, rendering, options := drawioModel(t, model, "P::v")
+	document, exported := drawioExport(t, rendering, options)
+	var valves []*view.DrawioCell
+	for i := range exported.Cells {
+		if cell := &exported.Cells[i]; cell.FQN == "P::Tank::valve" {
+			valves = append(valves, cell)
+		}
+	}
+	outer := drawioFirst(exported, func(cell *view.DrawioCell) bool { return cell.FQN == "P::Tank::valve" && cell.Geometry.X == 300 })
+	if len(valves) != 2 || outer == nil {
+		t.Fatalf("the export draws %d valves, want the view's at x=300 and the nested view's", len(valves))
+	}
+	edited := drawioMutate(t, document, outer.ID, func(cell string) string { return drawioShift(cell, "x", 40) })
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := Apply(m, DrawioOperations(imp, true))
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if got := string(res.Content); !strings.Contains(got, "part valve { metadata Layout { x = 340; y = 200; } }") || !strings.Contains(got, nested) {
+		t.Errorf("the Layout in the valve's body was not the one rewritten:\n%s", got)
+	}
+}

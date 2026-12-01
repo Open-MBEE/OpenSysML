@@ -55,8 +55,9 @@ func (k DrawioEditKind) String() string {
 	return "Layout"
 }
 
-// DrawioCopy is one node drawn of an element drawn more than once, named as DrawioEdit names its own.
-type DrawioCopy struct{ FQN, Declared string }
+// DrawioCopy is one node drawn of an element drawn more than once, named as DrawioEdit names its
+// own, with the nested view that drew it.
+type DrawioCopy struct{ FQN, Declared, View string }
 
 // DrawioEdit is one change read back from an edited draw.io file: the
 // annotation to write for an element, located by its qualified name and
@@ -1034,7 +1035,7 @@ func (m *drawioMatcher) copies(base *DrawioCell) []DrawioCopy {
 			continue
 		}
 		name := m.targetName(other, other)
-		out = append(out, DrawioCopy{FQN: name, Declared: m.declaredName(other, other, name)})
+		out = append(out, DrawioCopy{FQN: name, Declared: m.declaredName(other, other, name), View: m.nestedView(other, Origin{})})
 	}
 	if len(out) < 2 {
 		return nil

@@ -194,9 +194,14 @@ func (m Model) checkCopies(ops []Operation) error {
 	return nil
 }
 
-// as is op about another node drawn of its element.
+// as is op about another node drawn of its element, in the body of the view that drew that node.
 func (op Operation) as(c view.DrawioCopy) Operation {
 	op.Target, op.Declared = c.FQN, c.Declared
+	if op.ImportedFrom != "" {
+		op.ImportedFrom = c.View
+	} else if op.View != "" {
+		op.View = c.View
+	}
 	return op
 }
 

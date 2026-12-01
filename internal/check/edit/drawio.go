@@ -3,6 +3,7 @@ package edit
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
@@ -52,9 +53,20 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		default:
 			continue
 		}
-		ops = append(ops, op.DrawnWith(e.Copies))
+		ops = append(ops, op.DrawnWith(drawnIn(e.Copies, imp.View)))
 	}
 	return ops
+}
+
+// drawnIn names the imported view on the copies no view nested in it drew.
+func drawnIn(copies []view.DrawioCopy, imported string) []view.DrawioCopy {
+	out := slices.Clone(copies)
+	for i := range out {
+		if out[i].View == "" {
+			out[i].View = imported
+		}
+	}
+	return out
 }
 
 // drawioTargeted is the operation naming the element when the import knows its
