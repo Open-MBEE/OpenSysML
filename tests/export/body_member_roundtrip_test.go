@@ -131,6 +131,8 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 		"F({ in i : ScalarValues::Integer; }) + 1",
 		"F({ in i : ScalarValues::Integer; }) * 2",
 		"F({ in i : ScalarValues::Integer; }) ?? 0",
+		"F({ in i : ScalarValues::Integer; }) == 1",
+		"F({ in i : ScalarValues::Integer; }).g",
 		"(F({ in i : ScalarValues::Integer; })) + 1",
 		"if c ? (F({ in i : ScalarValues::Integer; })) else 0",
 		"if c ? 0 else F({ in i : ScalarValues::Integer; })",
