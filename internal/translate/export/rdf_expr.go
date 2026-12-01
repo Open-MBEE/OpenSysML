@@ -600,6 +600,10 @@ func (e *encoder) bodyParameter(subject, base rdf.Term, owner string, body *ast.
 	if err := e.expression(node, e.sysml(pValue), pValue, owner, param.Value); err != nil {
 		return err
 	}
+	if param.HasBody && len(param.Members) == 0 {
+		// Members state a body; an empty one is stated, so `in k {}` is written back as it was.
+		e.graph.Add(node, e.sysx(xHasBody), rdf.Bool(true))
+	}
 	return e.bodyDeclarations(node, node, owner, nil, nil, param.Members)
 }
 
@@ -1991,6 +1995,9 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 		return "", err
 	}
 	if len(members) == 0 {
+		if d.boolOf(el, rdf.OpenSysML+xHasBody) {
+			return head + " {}", nil
+		}
 		return head + ";", nil
 	}
 	return head + " { " + strings.Join(members, " ") + " }", nil
