@@ -79,7 +79,17 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	var drawnBy []*ast.QualifiedName
-	if named, others := in.sharedAboutRefs(r, sem, site, target); others && site.View != nil &&
+	lone := in.loneNodeSite(i, op, renderer, sem, target)
+	if lone != nil {
+		// The one node a view draws of the element as no owner's is drawn by the first annotation
+		// naming the element, whatever the path: that one is edited, for every name it gives it.
+		site, target.owner, target.owners = lone, nil, nil
+		if all := in.namesOf(r, site, target.sym); len(all) == len(symbols.MetadataAboutRefs(site.Node)) {
+			target.site = site
+		} else {
+			drawnBy = all
+		}
+	} else if named, others := in.sharedAboutRefs(r, sem, site, target); others && site.View != nil &&
 		len(in.namesOf(r, site, target.sym)) == len(symbols.MetadataAboutRefs(site.Node)) && renderer.NodesOf(site.View, target.sym) == 1 {
 		// Every name of the statement is the one node's the view draws of the element: it is edited whole.
 		target.site = site
@@ -145,6 +155,72 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				return nil, err
 			}
 			splices = append(splices, more...)
+		}
+	}
+	if bindings == nil && lone != nil {
+		more, err := m.clearedNext(i, op, r, sem, lone, target)
+		if err != nil {
+			return nil, err
+		}
+		splices = append(splices, more...)
+	}
+	return splices, nil
+}
+
+// loneNodeSite is the annotation drawing the node of target in the view the operation edits the
+// drawing of, when that view draws one node of the element as no owner's and the edit may rewrite it.
+func (m Model) loneNodeSite(i int, op Operation, renderer *view.Renderer, sem *semantics.Model, target layoutTarget) *semantics.LayoutSite {
+	if target.site != nil || op.Annotation != semantics.LayoutFQN && op.Annotation != semantics.StyleFQN {
+		return nil
+	}
+	viewSym := target.view
+	if viewSym == nil && op.ImportedFrom != "" {
+		viewSym, _ = m.viewNamed(i, op.ImportedFrom, "", "")
+	}
+	if viewSym == nil || !renderer.LoneNodeOf(viewSym, target.sym) {
+		return nil
+	}
+	site, ok := sem.LayoutOf(viewSym, target.sym)
+	if op.Annotation == semantics.StyleFQN {
+		site, ok = sem.StyleOf(viewSym, target.sym)
+	}
+	if !ok || site.General != nil || (site.View == nil) != (target.view == nil) || symbols.DocNameOf(site.Scope) != m.Source.Name() {
+		return nil
+	}
+	return site
+}
+
+// clearedNext clears the element of target from each annotation that would draw its one node
+// once site, cleared, is gone: those stated where site is that the renderer reads after it.
+func (m Model) clearedNext(i int, op Operation, r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, target layoutTarget) ([]splice, error) {
+	var splices []splice
+	for _, other := range sem.LayoutSitesOf(target.sym) {
+		if other == site || other.Node == site.Node || other.TypeFQN != site.TypeFQN || other.General != nil ||
+			site.TypeFQN == semantics.StyleFQN && !restates(other.Style, site.Style) {
+			continue
+		}
+		if other.View != nil && (site.View == nil || other.View.Decl != site.View.Decl) {
+			continue
+		}
+		if other.View == nil && site.View != nil {
+			if op.Drawn && op.ImportedFrom == "" {
+				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
+					Message: fmt.Sprintf("%s is drawn next by a %s stated outside %s; clear it with an inline import",
+						m.label(op), layoutTypeName(op.Annotation), op.View)}
+			}
+			continue
+		}
+		docName := symbols.DocNameOf(other.Scope)
+		in, ok := m.inDocument(docName)
+		if !ok {
+			return nil, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+				Message: fmt.Sprintf("a %s of %s is stated in %s; this edit cannot rewrite that document",
+					layoutTypeName(op.Annotation), m.label(op), docLabel(docName))}
+		}
+		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
+			splices = append(splices, m.addressed(in.dropAboutRefs(other, all), i, op, in)...)
+		} else {
+			splices = append(splices, m.addressed([]splice{in.clearAnnotation(other, target.sym)}, i, op, in)...)
 		}
 	}
 	return splices, nil

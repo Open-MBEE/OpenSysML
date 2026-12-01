@@ -224,6 +224,7 @@ func (r *Renderer) geometryUnder(view, owner, elem *symbols.Symbol, out *Renderi
 	}
 	out.drawn.note(elem, false)
 	out.drawn.noteIn(view, elem, false)
+	out.noteOwned(elem)
 	site, ok := r.model.LayoutThrough(view, out.ownersTo(owner), elem)
 	return r.siteGeometry(site, ok, elem, out)
 }
@@ -444,6 +445,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 	if owner == nil {
 		return r.styleOf(view, member, out)
 	}
+	out.noteOwned(member)
 	site, ok := r.model.StyleThrough(view, out.ownersTo(owner), member)
 	if r.inherits(owner, member) {
 		site, ok = r.model.MemberStyleThrough(view, out.ownersTo(owner), member.Name)
@@ -518,6 +520,18 @@ func documentScope(sym *symbols.Symbol) *symbols.Scope {
 func (out *Rendering) under(sym *symbols.Symbol) func() {
 	out.owners = append(out.owners, sym)
 	return func() { out.owners = out.owners[:len(out.owners)-1] }
+}
+
+// noteOwned records that elem is drawn as a member of the node it nests in, which an
+// annotation naming it through another owner is not about.
+func (out *Rendering) noteOwned(elem *symbols.Symbol) {
+	if elem == nil || elem.Decl == nil {
+		return
+	}
+	if out.owned == nil {
+		out.owned = map[ast.Node]bool{}
+	}
+	out.owned[elem.Decl] = true
 }
 
 // ownersTo is the elements a member of owner is drawn nested in, outermost first and owner

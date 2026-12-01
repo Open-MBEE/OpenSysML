@@ -313,6 +313,23 @@ func (r *Renderer) NodesOf(view, sym *symbols.Symbol) int {
 	return n
 }
 
+// LoneNodeOf reports whether view draws one node of sym and draws it as no owner's in particular:
+// every annotation naming sym, through whatever path, is then about that node.
+func (r *Renderer) LoneNodeOf(view, sym *symbols.Symbol) bool {
+	drawn := newDrawn()
+	rendering, err := r.render(view, drawn, true)
+	if err != nil || rendering == nil || sym == nil {
+		return false
+	}
+	n, origin := 0, declared(sym.Origin())
+	for _, node := range drawioNodes(rendering.Roots) {
+		if declared(node.Origin) == origin {
+			n++
+		}
+	}
+	return n == 1 && !rendering.owned[sym.Decl] && len(drawn.members[sym.Decl]) == 0
+}
+
 // DrawnExposed renders elements in the kind asked for, as RenderExposed does for a
 // pseudo-view, and reports what the rendering draws: what an inline Layout applies to there.
 func (r *Renderer) DrawnExposed(exposed []*symbols.Symbol, kind Kind) (*Drawn, error) {

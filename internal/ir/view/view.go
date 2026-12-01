@@ -556,6 +556,8 @@ type Edge struct {
 type Rendering struct {
 	// owners are the elements whose nodes the walk is drawing in, outermost first.
 	owners []*symbols.Symbol
+	// owned are the declarations of the elements drawn as members of the node they nest in.
+	owned map[ast.Node]bool
 	// View is the rendered view, by qualified name as the notation writes it.
 	View string
 	// Kind is the rendering produced.
