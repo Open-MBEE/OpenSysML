@@ -21,7 +21,7 @@ func TestRuntimeRobustnessSubsettedPool(t *testing.T) {
 	t.Run("a value is drawn no more times than each subsetted feature holds it", testSubsettedOccurrencesOfEach)
 	t.Run("a subsetted feature valued by its subsetter reads in either order", testSubsettedValuedBySubsetter)
 	t.Run("a value that reads its subsetter to pick another object holds it in either order", testSubsettedValuePicksAnother)
-	t.Run("a data subsetter named by the value it subsets holds its own value in either order", testSubsettedValueNamesDataSubsetter)
+	t.Run("a value naming a data subsetter of its feature reports the cycle", testSubsettedValueNamesDataSubsetter)
 	t.Run("a subsetter named by a value draws again once that value is rewritten", testSubsettedValuedBySubsetterRewritten)
 	t.Run("a subsetter named by a value stays among its values when another of them is rewritten", testSubsettedValuedBySubsetterMemberRewritten)
 	t.Run("a subsetter draws again once the value naming it turns to a branch that does not", testSubsettedValueTurnsFromSubsetter)
@@ -261,29 +261,22 @@ func testSubsettedValuedBySubsetter(t *testing.T) {
 	}
 }
 
-// testSubsettedValueNamesDataSubsetter reads a feature valued by a data subsetter, which draws nothing from the
-// value naming it: it holds its own value, which that feature holds after its 1, in either order and on every read.
+// testSubsettedValueNamesDataSubsetter reads a feature valued by a data subsetter, whose value is among those
+// the feature holds: read first the feature reports the cycle, on every read, and the subsetter holds its first value.
 func testSubsettedValueNamesDataSubsetter(t *testing.T) {
-	for _, order := range readOrders([]string{"vals", "pick"}) {
-		idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-names-data-subsetter>", parseAndBuild(t, subsettedValuedBySubsetter))
-		inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
-		if err != nil {
-			t.Fatalf("instantiate: %v", err)
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<subsetted-value-names-data-subsetter>", parseAndBuild(t, subsettedValuedBySubsetter))
+	inst, err := ctx.Instantiate(oneSymbol(t, idx, "P::Holder"))
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	for read := range 2 {
+		if _, err := inst.GetFeatureValue(ctx, "vals"); !errors.Is(err, ErrCyclicFeatureValue) {
+			t.Fatalf("read %d: vals = %v, want ErrCyclicFeatureValue", read, err)
 		}
-		for read := range 3 {
-			held := map[string][]Value{}
-			for _, name := range order {
-				fv, err := inst.GetFeatureValue(ctx, name)
-				if err != nil {
-					t.Fatalf("read order %v, read %d: %s: %v", order, read, name, err)
-				}
-				held[name] = elementsOf(fv.HeldValue())
-			}
-			vals, pick := held["vals"], held["pick"]
-			if len(vals) != 2 || len(pick) != 1 || !ctx.equalValues(vals[0], integerValue(1)) || !ctx.equalValues(vals[1], pick[0]) || ctx.equalValues(pick[0], integerValue(1)) {
-				t.Errorf("read order %v, read %d: vals = %v, pick = %v; want vals to hold 1 and pick's own value", order, read, vals, pick)
-			}
-		}
+	}
+	fv, err := inst.GetFeatureValue(ctx, "pick")
+	if err != nil || !ctx.equalValues(fv.HeldValue(), integerValue(1)) {
+		t.Errorf("pick = %v (%v), want 1, the first value vals holds", fv, err)
 	}
 }
 

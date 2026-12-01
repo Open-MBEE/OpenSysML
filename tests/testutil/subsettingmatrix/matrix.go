@@ -18,9 +18,6 @@ type Case struct {
 	// Want maps each feature under test, by its path, to the elements it holds: a path names the object that
 	// node or single-valued feature holds, anything else is the element as written.
 	Want map[string][]string
-	// Unknown are the features under test the model gives no known value: the prompt, which reads the model
-	// alone, prints each undetermined, where an object holds a value made for it.
-	Unknown []string
 	// Write, when set, assigns the object of path From to path To, before any read and after each first read.
 	Write *Write
 }
@@ -31,18 +28,6 @@ type Write struct{ To, From string }
 // Model is the source declaring a Box with body, and the usage `test::b` of it.
 func Model(body string) string {
 	return "package test { private import ScalarValues::*; part def Node; part def A; part def B; part def Box { " + body + " } part b : Box; }"
-}
-
-// Known is c without the features the model gives no known value.
-func (c Case) Known() Case {
-	known := c
-	known.Want = map[string][]string{}
-	for path, want := range c.Want {
-		if !slices.Contains(c.Unknown, path) {
-			known.Want[path] = want
-		}
-	}
-	return known
 }
 
 // Paths lists the paths of c in a fixed order: the features under test, then the nodes.

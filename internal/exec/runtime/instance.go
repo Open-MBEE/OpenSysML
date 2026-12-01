@@ -1931,11 +1931,6 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 			return nil
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
-		// A value the model leaves undetermined is no other value: nothing read of it disagrees.
-		unknown := func(value Value) bool { return value.Undetermined() != nil }
-		if unknown(again) || unknown(fv.HeldValue()) || slices.ContainsFunc(stated, unknown) || slices.ContainsFunc(held, unknown) {
-			continue
-		}
 		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
 			return !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) })
 		}) {

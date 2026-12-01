@@ -1119,8 +1119,8 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if err != nil {
 		return false, err
 	}
-	// What fv made or held for a subsetted feature's value read meanwhile is what it draws first.
-	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && (ctx.holdsData(fv.Feature) || ctx.makesOwnObjects(fv.Feature, composite)) {
+	// The objects fv made for a subsetted feature's value read meanwhile are the ones it draws first.
+	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
 		own := ctx.valuesAlsoIn(pool, made)
 		pool = append(own, ctx.valuesNotIn(pool, own)...)
 		// An optional one, which draws none, keeps the object it made where the subsetted feature holds it.
@@ -1200,8 +1200,9 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			if ctx.collectingSubsets[subKey] || ctx.readingSubsetted[subKey] || ctx.drawingSubsetters[subKey] {
 				continue
 			}
-			// A subsetted feature whose value reads fv is derived with fv holding what it holds without it.
-			if ctx.derivingFeatureValues[subKey] {
+			// A subsetted feature whose value reads fv is derived with fv holding what it holds without it;
+			// a data fv, whose value is among those it reads, is a cycle.
+			if ctx.derivingFeatureValues[subKey] && !ctx.holdsData(fv.Feature) {
 				return nil, false, &subsetterFirstError{subsetted: subFV, subsettedIn: slot.holder, subsettedName: sub, holder: inst, subsetter: fv.Feature.Name}
 			}
 			// One a required feature below populates holds that feature's objects, which the value then reads.
@@ -1215,11 +1216,6 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			// A subsetted feature refused on its reads is refused here as there, though it holds a value.
 			refused := &FeatureValueError{Err: err, Instance: slot.holder, Feature: sub}
 			return nil, false, fmt.Errorf("subsetted feature %s of %s: %w", sub, fv.Feature.Name, refused)
-		}
-		// A subsetted feature the model leaves undetermined names no value fv must be among.
-		if subFV.HeldValue().Undetermined() != nil {
-			ctx.listRead(subFV, fv)
-			continue
 		}
 		held, err := ctx.HeldElements(subFV.HeldValue())
 		if err != nil {
