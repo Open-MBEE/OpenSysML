@@ -24,8 +24,40 @@ type targetLookup struct {
 	targets map[namedIn]lookedUp
 	// spare holds the emptied sets of finished walks, for the next ones.
 	spare []map[string]bool
-	// stated memoizes statedNames.
-	stated map[statedAt]*statedNames
+	// stated memoizes statedNames, and imports the imports stated through a namespace:
+	// neither moves with a re-export, so the readings of one expansion share them.
+	stated  map[statedAt]*statedNames
+	imports map[string][]statedImport
+	// binds memoizes mayBind, renames whether a recursive import is of a renamed
+	// namespace, and left what leftBy answered with nothing pending passed over.
+	binds   map[bindingOf]bool
+	renames map[*statedNames]bool
+	left    map[namedIn]bool
+	// members memoizes membersUnlessFiltered on the same condition.
+	members map[memberOf]membersRead
+	// surfaces memoizes surfaces, and distinct distinctImports.
+	surfaces map[namedIn]bool
+	distinct map[string][]distinctImport
+	// read memoizes readTargets.
+	read map[string][]readTarget
+}
+
+// memberOf is a name read in the namespace under fqn, from inside it or through an import.
+type memberOf struct {
+	fqn, name string
+	inside    bool
+}
+
+// membersRead is one answer of membersUnlessFiltered.
+type membersRead struct {
+	members, filtered []string
+	known             bool
+}
+
+// bindingOf is a name that the imports of stated may bind.
+type bindingOf struct {
+	stated *statedNames
+	name   string
 }
 
 // statedAt is the namespace under fqn, read from inside it or from outside.
@@ -82,6 +114,8 @@ func (look *targetLookup) enter(key namedIn) (leave func() (passed uint64, frame
 		return nil, alreadyPending
 	}
 	if len(look.frames) == lookupDepth {
+		// What is cut short here holds only while the innermost frame is pending.
+		look.passed |= 1 << (lookupDepth - 1)
 		return nil, tooDeep
 	}
 	if look.pending == nil {
@@ -127,8 +161,8 @@ func (idx *Index) leftBrings(fqn, name string, look *targetLookup) bool {
 	if !idx.leavesToLookup(fqn, look) {
 		return false
 	}
-	for _, imp := range idx.imports(fqn) {
-		if !idx.leftBy(fqn, imp.target, look) || !idx.surfacesBeside(fqn, imp.target, name) {
+	for _, imp := range idx.distinctImports(fqn, look) {
+		if !idx.surfacesBeside(fqn, imp.target, name, look) || !idx.leftBy(fqn, imp.target, look) {
 			continue
 		}
 		targets, known := idx.lookupTargets(fqn, imp.target, ofWildcardImport, false, nil, look)
@@ -167,11 +201,26 @@ func (idx *Index) boundBeside(importer, target, fqn, name string, look *targetLo
 //
 // It does when the target's first segment is name itself, is declared on the way out
 // or names a top-level element; not when only an import binds it, or an alias beside it.
-func (idx *Index) surfacesBeside(fqn, target, name string) bool {
+func (idx *Index) surfacesBeside(fqn, target, name string, look *targetLookup) bool {
 	first, _, _ := strings.Cut(target, "::")
 	if first == name {
 		return true
 	}
+	at := namedIn{fqn, first}
+	surfaces, ok := look.surfaces[at]
+	if !ok {
+		surfaces = idx.surfaces(fqn, first)
+		if look.surfaces == nil {
+			look.surfaces = map[namedIn]bool{}
+		}
+		look.surfaces[at] = surfaces
+	}
+	return surfaces
+}
+
+// surfaces reports whether first, the first segment of an import stated under fqn, is
+// declared on the way out or names a top-level element (see surfacesBeside).
+func (idx *Index) surfaces(fqn, first string) bool {
 	for prefix := fqn; prefix != ""; prefix = prefix[:max(lastSeparator(prefix), 0)] {
 		key := prefix + "::" + first
 		idx.readName(key)
@@ -259,6 +308,29 @@ func (idx *Index) membersByLookup(fqn, name string, inside bool, pending *ast.Im
 // beside the elements those imports would bring that then decide what name names:
 // whether one satisfies its filter is the semantic model's to answer.
 func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *ast.Import, look *targetLookup) (members, filtered []string, known bool) {
+	if pending != nil {
+		return idx.seekMembers(fqn, name, inside, pending, look)
+	}
+	at := memberOf{fqn, name, inside}
+	if kept, ok := look.members[at]; ok {
+		return kept.members, kept.filtered, kept.known
+	}
+	outer := look.passed
+	look.passed = 0
+	members, filtered, known = idx.seekMembers(fqn, name, inside, nil, look)
+	// An answer that passed over what is pending holds only while it is.
+	if look.passed == 0 {
+		if look.members == nil {
+			look.members = map[memberOf]membersRead{}
+		}
+		look.members[at] = membersRead{members, filtered, known}
+	}
+	look.passed |= outer
+	return members, filtered, known
+}
+
+// seekMembers answers membersUnlessFiltered against the index as it stands.
+func (idx *Index) seekMembers(fqn, name string, inside bool, pending *ast.Import, look *targetLookup) (members, filtered []string, known bool) {
 	key := name
 	if fqn != "" {
 		key = fqn + "::" + name
@@ -286,14 +358,13 @@ func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *
 			return nil, nil, false
 		case entered:
 			defer leave()
-			stated, resolved := idx.imports(fqn), idx.lastTargets.at(fqn)
-			for i, imp := range stated {
-				if look.passes(namedIn{fqn, ofWildcardImport + imp.target}) || !idx.surfacesBeside(fqn, imp.target, name) {
+			for _, imp := range idx.distinctImports(fqn, look) {
+				if look.passes(namedIn{fqn, ofWildcardImport + imp.target}) || !idx.surfacesBeside(fqn, imp.target, name, look) {
 					continue
 				}
 				var targets []string
-				if i < len(resolved) && resolved[i].fqn != "" && !idx.leftBy(fqn, imp.target, look) {
-					targets = []string{resolved[i].fqn}
+				if imp.resolved != "" && !idx.leftBy(fqn, imp.target, look) {
+					targets = []string{imp.resolved}
 				} else if targets, known = idx.lookupTargets(fqn, imp.target, ofWildcardImport, false, nil, look); !known {
 					return nil, nil, false
 				}
@@ -304,7 +375,7 @@ func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *
 					}
 					switch {
 					case len(brought) == 0:
-					case idx.gated(fqn, imp):
+					case imp.gated:
 						filtered, seen = union(filtered, brought), seen || inside || !imp.private
 					default:
 						members, visible = union(members, brought), visible || inside || !imp.private
@@ -324,6 +395,39 @@ func (idx *Index) membersUnlessFiltered(fqn, name string, inside bool, pending *
 		return nil, nil, true
 	}
 	return members, filtered, true
+}
+
+// distinctImport is what a member lookup reads of the wildcard imports stated through
+// a namespace: the first of those stating one target the same way.
+type distinctImport struct {
+	target, resolved string
+	private, gated   bool
+}
+
+// distinctImports lists the wildcard imports stated through the namespace under fqn
+// with the targets the index resolved them to, each once: many documents may state one.
+func (idx *Index) distinctImports(fqn string, look *targetLookup) []distinctImport {
+	if distinct, ok := look.distinct[fqn]; ok {
+		return distinct
+	}
+	var distinct []distinctImport
+	listed := map[distinctImport]bool{}
+	resolved := idx.lastTargets.at(fqn)
+	for i, imp := range idx.importsIn(fqn, look) {
+		one := distinctImport{target: imp.target, private: imp.private, gated: idx.gated(fqn, imp)}
+		if i < len(resolved) {
+			one.resolved = resolved[i].fqn
+		}
+		if !listed[one] {
+			listed[one] = true
+			distinct = append(distinct, one)
+		}
+	}
+	if look.distinct == nil {
+		look.distinct = map[string][]distinctImport{}
+	}
+	look.distinct[fqn] = distinct
+	return distinct
 }
 
 // gated reports whether a condition restricts what imp brings into the namespace under
@@ -359,6 +463,9 @@ func (idx *Index) boundByLookup(fqn, key, name string, inside bool, pending *ast
 		}
 		bound, known = idx.lookupTargets(fqn, al.For.Text(), ofAlias, al.For.Global, nil, look)
 		return bound, nil, true, false, true, known
+	}
+	if !idx.mayBind(idx.statedNames(fqn, true, look), name, look) {
+		return nil, nil, false, false, false, true
 	}
 	reexported = idx.reexported.at(fqn)
 	for _, sym := range idx.fqn.at(fqn) {
@@ -427,6 +534,18 @@ func (idx *Index) mayName(imp *ast.Import, name string) bool {
 // namedUnder reports whether an element registered under name may lie below one a
 // path ending in last names: below a namespace called last, or last is an alias or a short name.
 func (idx *Index) namedUnder(last, name string) bool {
+	if idx.renamed(last) {
+		return true
+	}
+	idx.readSegment(name)
+	return idx.anySegmentName(name, func(member string) bool {
+		return strings.HasPrefix(member, last+"::") || strings.Contains(member, "::"+last+"::")
+	})
+}
+
+// renamed reports whether last may name a namespace by another name than its own: it
+// is an alias or a short name.
+func (idx *Index) renamed(last string) bool {
 	idx.readSegment(last)
 	idx.readName(last)
 	renames := func(fqn string) bool {
@@ -434,13 +553,7 @@ func (idx *Index) namedUnder(last, name string) bool {
 			return sym.Kind == SymbolAlias || MemberName(sym) != last
 		})
 	}
-	if idx.anySegmentName(last, renames) || renames(last) {
-		return true
-	}
-	idx.readSegment(name)
-	return idx.anySegmentName(name, func(member string) bool {
-		return strings.HasPrefix(member, last+"::") || strings.Contains(member, "::"+last+"::")
-	})
+	return idx.anySegmentName(last, renames) || renames(last)
 }
 
 // namedBoth reports whether one registered element carries a and b as its name and its
