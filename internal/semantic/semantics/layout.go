@@ -2,6 +2,7 @@ package semantics
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -167,6 +168,9 @@ type LayoutSite struct {
 	// Via is the namespace an `about` clause named the element through, when
 	// qualified: `about Acquire::start` positions the start Acquire inherits.
 	Via *symbols.Symbol
+	// Through is every namespace that qualified name passes, outermost first and Via last:
+	// `about Plant::tank1::valve::seat` is about the seat of tank1's valve, not tank2's.
+	Through []*symbols.Symbol
 	// General is the element a Route names with `ref :>> general : G;`: the
 	// Route steers the edge drawn from the annotated element to G for its
 	// specialization, not an edge the element declares itself. Nil otherwise.
@@ -239,7 +243,7 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 		if !IsLayoutFQN(fqn) {
 			continue
 		}
-		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via}
+		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via, Through: a.through}
 		if a.about || fqn == NoteFQN {
 			site.View = enclosingView(a.scope)
 		}
@@ -347,8 +351,13 @@ func (m *Model) MemberStyleOf(view, owner *symbols.Symbol, name string) (*Layout
 // view: those naming the member as owner's, as MemberLayoutOf resolves them,
 // then the declaring owner's; every one applying in view applies, as NotesOf.
 func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*LayoutSite {
+	return m.MemberNotesThrough(view, []*symbols.Symbol{owner}, name)
+}
+
+// MemberNotesThrough is MemberNotesOf for the member drawn under owners, as MemberLayoutThrough.
+func (m *Model) MemberNotesThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) []*LayoutSite {
 	var out []*LayoutSite
-	for _, site := range m.memberSitesOf(owner, name, NoteFQN) {
+	for _, site := range m.memberSitesThrough(owners, name, NoteFQN) {
 		if site.InView(view) {
 			out = append(out, site)
 		}
@@ -378,6 +387,55 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 		}
 	}
 	return append(owners, inherited...)
+}
+
+// MemberLayoutThrough is MemberLayoutOf for the member drawn under owners, the nodes it is drawn
+// in outermost first: a Layout naming it through another usage of one of them is not about it.
+func (m *Model) MemberLayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, LayoutFQN))
+}
+
+// MemberStyleThrough resolves a Style as MemberLayoutThrough resolves a Layout.
+func (m *Model) MemberStyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, StyleFQN))
+}
+
+// memberSitesThrough is memberSitesOf the last of owners, less the sites naming the member
+// through another chain of owners, those naming more of this chain first.
+func (m *Model) memberSitesThrough(owners []*symbols.Symbol, name, typeFQN string) []*LayoutSite {
+	if len(owners) == 0 {
+		return nil
+	}
+	var out []*LayoutSite
+	named := map[*LayoutSite]int{}
+	for _, site := range m.memberSitesOf(owners[len(owners)-1], name, typeFQN) {
+		if n, ok := m.NamedThrough(site, owners); ok {
+			named[site] = n
+			out = append(out, site)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b *LayoutSite) int { return named[b] - named[a] })
+	return out
+}
+
+// NamedThrough reports whether site, about a member of the last of owners, names it through
+// that chain of owners or through the declaring owner one of them inherits from, and how many
+// of the chain it names above the last.
+func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, bool) {
+	path := site.Through
+	if len(path) == 0 || len(owners) == 0 || !sameElement(path[len(path)-1], owners[len(owners)-1]) {
+		return 0, true
+	}
+	exact := 0
+	for i, j := len(path)-2, len(owners)-2; i >= 0 && j >= 0; i, j = i-1, j-1 {
+		if sameElement(path[i], owners[j]) {
+			exact++
+			continue
+		}
+		// Above the owner declaring the member below it, the name only locates that owner.
+		return exact, sameElement(owners[j+1].Owner(), path[i])
+	}
+	return exact, true
 }
 
 // MemberLayoutOwner is the namespace a Layout site positions member as a member

@@ -554,6 +554,8 @@ type Edge struct {
 // Rendering is what a view or run renders to. It is a value, not a live view of
 // the model: nothing in it points back into the AST.
 type Rendering struct {
+	// owners are the elements whose nodes the walk is drawing in, outermost first.
+	owners []*symbols.Symbol
 	// View is the rendered view, by qualified name as the notation writes it.
 	View string
 	// Kind is the rendering produced.

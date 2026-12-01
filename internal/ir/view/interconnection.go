@@ -256,6 +256,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	}
 	w.nodes[sym] = append(w.nodes[sym], node)
 	w.sites = append(w.sites, drawnSite{sym: sym, at: edgeEnd{node: node}})
+	defer w.out.under(sym)()
 	w.pinPorts(node, sym)
 	w.pinParameters(node, sym)
 	r.notesOf(w.view, sym, node.ID, w.out)

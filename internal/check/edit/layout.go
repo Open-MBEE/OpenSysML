@@ -110,7 +110,7 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		if target.owner != nil {
 			// One stated through the declaring owner places every inheritor's: the view is given this owner's own.
 			via := sem.MemberLayoutOwner(site, target.sym)
-			if declaring := target.sym.Owner(); via == nil || via.Decl != target.owner.Decl && (declaring == nil || via.Decl != declaring.Decl) {
+			if declaring := target.sym.Owner(); via == nil || !target.through(sem, site) && (declaring == nil || via.Decl != declaring.Decl) {
 				continue
 			}
 		}
@@ -129,30 +129,54 @@ func (m Model) inlineSiteThrough(sem *semantics.Model, target layoutTarget, type
 	if target.owner == nil {
 		return nil
 	}
+	var found *semantics.LayoutSite
+	most := -1
 	for _, site := range sem.LayoutSitesOf(target.sym) {
-		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil {
+		if site.TypeFQN != typeFQN || site.General != nil || site.View != nil || !target.through(sem, site) {
 			continue
 		}
-		if via := sem.MemberLayoutOwner(site, target.sym); via != nil && via.Decl == target.owner.Decl {
-			return site
+		if n, _ := sem.NamedThrough(site, target.owners); n > most {
+			found, most = site, n
 		}
 	}
-	return nil
+	return found
+}
+
+// through reports whether site names the inherited member target through the owners it is drawn under.
+func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutSite) bool {
+	via := sem.MemberLayoutOwner(site, target.sym)
+	if via == nil || via.Decl != target.owner.Decl {
+		return false
+	}
+	_, ok := sem.NamedThrough(site, target.owners)
+	return ok
 }
 
 // checkCopies refuses operations read from a drawing that edit apart the nodes drawn of one element
 // that one annotation is about, or only some of those the annotation in the element's body is about.
 func (m Model) checkCopies(ops []Operation) error {
 	var sem *semantics.Model
-	written := func(i int, op Operation) [3]string {
+	// An annotation already stated is the one written, whichever of the nodes it is about is named.
+	type annotation struct {
+		typeFQN, view, target string
+		site                  *semantics.LayoutSite
+	}
+	written := func(i int, op Operation) annotation {
 		if sem == nil {
 			_, sem = m.resolver()
 		}
 		op = m.inStatingView(i, op, sem)
-		return [3]string{op.Annotation, op.View, op.Target}
+		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
+			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
+				if site := in.layoutSite(sem, target, op.Annotation); site != nil {
+					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
+				}
+			}
+		}
+		return annotation{typeFQN: op.Annotation, view: op.View, target: op.Target}
 	}
-	var keys [][3]string
-	edits, copies := map[[3]string][]int{}, map[[3]string][]string{}
+	var keys []annotation
+	edits, copies := map[annotation][]int{}, map[annotation][]string{}
 	for i, op := range ops {
 		if len(op.Copies) == 0 || op.Target == "" {
 			continue
@@ -172,15 +196,16 @@ func (m Model) checkCopies(ops []Operation) error {
 	for _, key := range keys {
 		names, at := copies[key], edits[key]
 		apart := slices.IndexFunc(at, func(i int) bool { return !sameAnnotationValue(ops[at[0]], ops[i]) })
-		op, what := ops[at[max(apart, 0)]], layoutTypeName(key[0])
-		// Only the annotation in a member's body is about nodes no name tells apart from the one edited.
-		inBody := key[1] == "" && key[2] == op.Declared
-		if len(names) < 2 || apart < 0 && (!inBody || len(at) >= len(names)) {
+		op, what := ops[at[max(apart, 0)]], layoutTypeName(key.typeFQN)
+		// The annotation in a member's body is about every node of it; so is one naming no usage of them.
+		inBody := key.view == "" && key.target == op.Declared && key.site == nil || key.site != nil && !key.site.About
+		told := names[0] != names[len(names)-1]
+		if len(names) < 2 || apart < 0 && (!inBody && !told || len(at) >= len(names)) {
 			continue
 		}
 		if names[0] == names[len(names)-1] {
 			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
-				Message: fmt.Sprintf("%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key[1]))}
+				Message: fmt.Sprintf("%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key.view))}
 		}
 		both := strings.Join(slices.Compact(names), " and ")
 		if inBody {
@@ -189,7 +214,7 @@ func (m Model) checkCopies(ops []Operation) error {
 					both, op.Declared, what, what)}
 		}
 		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
-			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key[1]), both)}
+			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
 	}
 	return nil
 }
@@ -216,7 +241,9 @@ func sameAnnotationValue(a, b Operation) bool {
 // name as the operation wrote it, which the `about` clause repeats.
 type layoutTarget struct {
 	sym, view, owner *symbols.Symbol
-	about            string
+	// owners are the elements a member reached through owner is drawn under, outermost first, owner last.
+	owners []*symbols.Symbol
+	about  string
 	// site is the annotation itself when the operation declares it, as a
 	// setNote or setPicture may: it is rewritten whatever else the element carries.
 	site *semantics.LayoutSite
@@ -566,15 +593,25 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 	if !ok || len(names) < 2 {
 		return layoutTarget{}, err
 	}
-	owner, ownerErr := m.declaredOnceIn(i, source.QualifiedNameOf(names[:len(names)-1]), op.DeclarationDoc)
-	if ownerErr != nil {
+	// The owner may be inherited in turn: the longest name declared, then the members drawn under it.
+	var owners []*symbols.Symbol
+	for n := len(names) - 1; n > 0 && owners == nil; n-- {
+		if declared, declaredErr := m.declaredOnceIn(i, source.QualifiedNameOf(names[:n]), op.DeclarationDoc); declaredErr == nil {
+			owners = []*symbols.Symbol{declared}
+		}
+	}
+	if owners == nil {
 		return layoutTarget{}, err
 	}
-	member, ok := sem.LookupMember(owner, names[len(names)-1])
-	if !ok {
-		return layoutTarget{}, err
+	for _, name := range names[len(symbols.NameChain(owners[0])):] {
+		member, ok := sem.LookupMember(owners[len(owners)-1], name)
+		if !ok {
+			return layoutTarget{}, err
+		}
+		owners = append(owners, member)
 	}
-	return layoutTarget{sym: member, owner: owner, about: op.Target}, nil
+	n := len(owners) - 1
+	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target}, nil
 }
 
 // memberAnnotation reports whether an annotation of type fqn may be stated about
@@ -830,14 +867,22 @@ func (m Model) exposes(sem *semantics.Model, viewSym, sym *symbols.Symbol) bool 
 // naming a general steers a specialization edge, which no operation edits.
 func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN string) *semantics.LayoutSite {
 	sym, viewSym := target.sym, target.view
+	var found *semantics.LayoutSite
+	most := -1
 	for _, site := range sem.LayoutSitesOf(sym) {
 		if site.TypeFQN != typeFQN || site.General != nil || symbols.DocNameOf(site.Scope) != m.Source.Name() {
 			continue
 		}
 		if target.owner != nil {
-			if via := sem.MemberLayoutOwner(site, sym); via == nil || via.Decl != target.owner.Decl {
+			// Of those naming the member through its owners, the one naming the most of them is its own.
+			n, _ := sem.NamedThrough(site, target.owners)
+			if !target.through(sem, site) || n <= most {
 				continue
 			}
+			if viewSym == nil && site.View == nil || viewSym != nil && site.View != nil && site.View.Decl == viewSym.Decl {
+				found, most = site, n
+			}
+			continue
 		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil {
 			// One stated about the member through an owner inheriting it places that owner's alone.
 			if via := sem.MemberLayoutOwner(site, sym); via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) {
@@ -851,7 +896,7 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			return site
 		}
 	}
-	return nil
+	return found
 }
 
 // insertAnnotation is the insertion of a new annotation of type typeFQN: inline
@@ -883,7 +928,7 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 		sym, ok := r.ResolveQualified(site.Scope, qn)
 		switch {
 		case !ok || sym == nil:
-		case sym.Decl == target.sym.Decl && m.aboutOwnerIs(r, sem, site, qn, sym, target.owner):
+		case sym.Decl == target.sym.Decl && m.aboutOwnerIs(r, sem, site, qn, sym, target):
 			naming = append(naming, qn)
 		default:
 			others = true
@@ -897,14 +942,19 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 
 // aboutOwnerIs reports whether the `about` name qn positions member as a member of owner, by
 // the rule MemberLayoutOwner resolves by; with a nil owner, as no member another owner inherits.
-func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member, owner *symbols.Symbol) bool {
+func (m Model) aboutOwnerIs(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, qn *ast.QualifiedName, member *symbols.Symbol, target layoutTarget) bool {
 	named := &semantics.LayoutSite{About: true, Scope: site.Scope}
 	if n := len(qn.Parts); n > 1 {
 		named.Via, _ = r.PartSymbol(qn, n-2)
+		for i := 0; i < n-1 && named.Via != nil; i++ {
+			if part, ok := r.PartSymbol(qn, i); ok && part != nil {
+				named.Through = append(named.Through, part)
+			}
+		}
 	}
 	via := sem.MemberLayoutOwner(named, member)
-	if owner != nil {
-		return via != nil && via.Decl == owner.Decl
+	if target.owner != nil {
+		return target.through(sem, named)
 	}
 	declaring := member.Owner()
 	return via == nil || declaring == nil || via.Decl == declaring.Decl || !sem.Conforms(via, declaring)

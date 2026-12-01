@@ -235,6 +235,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 	}
 	recursive, added := r.enter(walk.path, sym)
 	defer leave(walk.path, added)
+	defer out.under(sym)()
 	if recursive != nil {
 		node.Detail = detailWith(node.Detail, recursionNote(recursive))
 	}

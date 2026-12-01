@@ -224,51 +224,92 @@ func TestLayoutStatedThroughAReExport(t *testing.T) {
 	}
 }
 
-// TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces is the refusal for a member two levels under
-// the usages, whose two nodes carry one name: wherever the Layout is stated, they move alike or not at all.
-func TestDrawioImportRefusesToMoveApartTheSeatsOneLayoutPlaces(t *testing.T) {
-	for _, c := range []struct {
-		name, seat, layouts string
-		inline              bool
-		want                string
-	}{
-		{"body", "part seat { metadata Layout { x = 300; y = 200; } }", "", true, "metadata Layout { x = 340; y = 200; }"},
-		{"package", "part seat;", "\tmetadata Layout about Plant::tank1::valve::seat { x = 300; y = 200; }\n", true, "about Plant::tank1::valve::seat { x = 340; y = 200; }"},
-		{"view", "part seat { metadata Layout { x = 300; y = 200; } }", "", false, "about P::Tank::valve::seat { x = 340; y = 200; }"},
+// TestDrawioImportOfAMemberInheritedThroughSeveralUsages moves the nodes of a member two and three levels
+// under two usages: each is named by its whole usage path, and one Layout about both moves them alike or not at all.
+func TestDrawioImportOfAMemberInheritedThroughSeveralUsages(t *testing.T) {
+	type move struct{ first, second float64 }
+	single, apart, together := move{0, 40}, move{40, 80}, move{40, 40}
+	for _, deep := range []struct{ name, defs, leaf, through string }{
+		{"two", "\tpart def Valve { part seat%s }\n", "P::Valve::seat", "valve::seat"},
+		{"three", "\tpart def Seat { part ring%s }\n\tpart def Valve { part seat : Seat; }\n", "P::Seat::ring", "valve::seat::ring"},
 	} {
-		for _, second := range []float64{80, 0, 40} {
-			t.Run(fmt.Sprintf("%s/second=%v", c.name, second), func(t *testing.T) {
+		tank1, tank2 := "P::Plant::tank1::"+deep.through, "P::Plant::tank2::"+deep.through
+		at := " { x = 300; y = 200; }"
+		for _, c := range []struct {
+			name, body, pkg, inView string
+			inline                  bool
+			moved                   move
+			// refused names both usages; else want is each text the result states once.
+			refused bool
+			want    []string
+		}{
+			{name: "body/inline/single", body: " { metadata Layout" + at + " }", inline: true, moved: single, refused: true},
+			{name: "body/inline/apart", body: " { metadata Layout" + at + " }", inline: true, moved: apart, refused: true},
+			{name: "body/inline/together", body: " { metadata Layout" + at + " }", inline: true, moved: together, want: []string{"metadata Layout { x = 340; y = 200; }"}},
+			{name: "body/view/single", body: " { metadata Layout" + at + " }", moved: single, want: []string{"metadata Layout" + at, "::" + deep.through + " { x = 340; y = 200; }"}},
+			{name: "body/view/apart", body: " { metadata Layout" + at + " }", moved: apart, want: []string{"::" + deep.through + " { x = 340; y = 200; }", "::" + deep.through + " { x = 380; y = 200; }"}},
+			{name: "shared/inline/single", body: ";", pkg: "Tank::" + deep.through + at, inline: true, moved: single, refused: true},
+			{name: "shared/inline/apart", body: ";", pkg: "Tank::" + deep.through + at, inline: true, moved: apart, refused: true},
+			{name: "shared/inline/together", body: ";", pkg: "Tank::" + deep.through + at, inline: true, moved: together, want: []string{"about Tank::" + deep.through + " { x = 340; y = 200; }"}},
+			{name: "shared/view/single", body: ";", pkg: "Tank::" + deep.through + at, moved: single, want: []string{"about Tank::" + deep.through + at, "::" + deep.through + " { x = 340; y = 200; }"}},
+			{name: "sharedInView/inline/single", body: ";", inView: "Tank::" + deep.through + at, inline: true, moved: single, refused: true},
+			{name: "sharedInView/view/single", body: ";", inView: "Tank::" + deep.through + at, moved: single, refused: true},
+			{name: "sharedInView/view/apart", body: ";", inView: "Tank::" + deep.through + at, moved: apart, refused: true},
+			{name: "sharedInView/view/together", body: ";", inView: "Tank::" + deep.through + at, moved: together, want: []string{"about Tank::" + deep.through + " { x = 340; y = 200; }"}},
+			{name: "perUsage/inline/single", body: ";", pkg: "Plant::tank1::" + deep.through + " { x = 100; y = 100; }\n\tmetadata Layout about Plant::tank2::" + deep.through + at,
+				inline: true, moved: single, want: []string{"about Plant::tank1::" + deep.through + " { x = 100; y = 100; }", "about Plant::tank2::" + deep.through + " { x = 340; y = 200; }"}},
+			{name: "perUsage/inline/apart", body: ";", pkg: "Plant::tank1::" + deep.through + " { x = 100; y = 100; }\n\tmetadata Layout about Plant::tank2::" + deep.through + at,
+				inline: true, moved: apart, want: []string{"about Plant::tank1::" + deep.through + " { x = 140; y = 100; }", "about Plant::tank2::" + deep.through + " { x = 380; y = 200; }"}},
+			{name: "perUsage/view/single", body: ";", pkg: "Plant::tank1::" + deep.through + " { x = 100; y = 100; }\n\tmetadata Layout about Plant::tank2::" + deep.through + at,
+				moved: single, want: []string{"about Plant::tank1::" + deep.through + " { x = 100; y = 100; }", "about Plant::tank2::" + deep.through + at, "about " + tank2 + " { x = 340; y = 200; }"}},
+		} {
+			t.Run(deep.name+"/"+c.name, func(t *testing.T) {
+				var pkg, inView string
+				if c.pkg != "" {
+					pkg = "\tmetadata Layout about " + c.pkg + "\n"
+				}
+				if c.inView != "" {
+					inView = " metadata Layout about " + c.inView
+				}
 				m, rendering, options := drawioModel(t, "package P {\n\tprivate import StandardViewDefinitions::*;\n\tprivate import DiagramLayout::*;\n"+
-					"\tpart def Valve { "+c.seat+" }\n\tpart def Tank { part valve : Valve; }\n"+
-					"\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n"+c.layouts+"\tview v : GeneralView { expose Plant::**; }\n}\n", "P::v")
+					fmt.Sprintf(deep.defs, c.body)+"\tpart def Tank { part valve : Valve; }\n\tpart def Plant { part tank1 : Tank; part tank2 : Tank; }\n"+
+					pkg+"\tview v : GeneralView { expose Plant::**;"+inView+" }\n}\n", "P::v")
 				document, exported := drawioExport(t, rendering, options)
-				var seats []*view.DrawioCell
+				var cells []*view.DrawioCell
 				drawioFirst(exported, func(cell *view.DrawioCell) bool {
-					if cell.FQN == "P::Valve::seat" {
-						seats = append(seats, cell)
+					if cell.FQN == deep.leaf {
+						cells = append(cells, cell)
 					}
 					return false
 				})
-				if len(seats) != 2 {
-					t.Fatalf("the export draws %d nodes for the seat two tanks' valves inherit, want 2", len(seats))
+				if len(cells) != 2 {
+					t.Fatalf("the export draws %d nodes of %s, want one per tank", len(cells), deep.leaf)
 				}
-				edited := drawioMutate(t, document, seats[0].ID, func(cell string) string { return drawioShift(cell, "x", 40) })
-				if second == 0 && c.name != "body" {
-					t.Skip("one seat moved alone is refused where the Layout in its body places both")
+				if perUsage := strings.HasPrefix(c.name, "perUsage"); perUsage != (cells[0].Geometry.X == 100) || cells[1].Geometry.X != 300 {
+					t.Fatalf("the nodes are drawn at x=%v and x=%v, want each where its Layout places it", cells[0].Geometry.X, cells[1].Geometry.X)
 				}
-				if second != 0 {
-					edited = drawioMutate(t, edited, seats[1].ID, func(cell string) string { return drawioShift(cell, "x", second) })
+				edited := document
+				for i, by := range []float64{c.moved.first, c.moved.second} {
+					if by != 0 {
+						edited = drawioMutate(t, edited, cells[i].ID, func(cell string) string { return drawioShift(cell, "x", by) })
+					}
 				}
 				_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
 				res, err := Apply(m, DrawioOperations(imp, c.inline))
 				var refusal *Error
-				switch {
-				case second != 40 && (!errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, "2 nodes drawn are each P::Tank::valve::seat")):
-					t.Errorf("moving one seat from the other: %v, want a refusal naming them", err)
-				case second == 40 && err != nil:
-					t.Errorf("moving the seats together: %v", err)
-				case second == 40 && strings.Count(string(res.Content), c.want) != 1:
-					t.Errorf("want %q once in:\n%s", c.want, res.Content)
+				if c.refused {
+					if !errors.As(err, &refusal) || refusal.Failure != FailureOverlappingEdits || !strings.Contains(refusal.Message, tank1+" and "+tank2) {
+						t.Fatalf("got %v, want a refusal naming %s and %s", err, tank1, tank2)
+					}
+					return
+				}
+				if err != nil {
+					t.Fatalf("apply: %v", err)
+				}
+				for _, want := range c.want {
+					if strings.Count(string(res.Content), want) != 1 {
+						t.Errorf("want %q once in:\n%s", want, res.Content)
+					}
 				}
 			})
 		}

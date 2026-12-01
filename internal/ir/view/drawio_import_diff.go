@@ -1008,6 +1008,9 @@ func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 		return m.heldName(cell, base, name)
 	}
 	if owner, isPort := m.originOf(parent.ID); !isPort && m.drawn.Inherits(owner, name) {
+		if node := m.nodes[parent.ID]; node != nil {
+			return m.usagePath(node) + "::" + name
+		}
 		return parent.FQN + "::" + name
 	}
 	return cell.FQN
@@ -1020,10 +1023,25 @@ func (m *drawioMatcher) heldName(cell, base *DrawioCell, name string) string {
 	if m.nodes[base.ID] == nil || holder == nil || holder.Kind == swimlaneKind || m.base.Cell(holder.ID) != nil || !m.drawn.Inherits(holder.Origin, name) {
 		return cell.FQN
 	}
-	if owner := m.w.siteName(holder.Origin); owner != "" {
+	if owner := m.usagePath(holder); owner != "" {
 		return owner + "::" + name
 	}
 	return cell.FQN
+}
+
+// usagePath names node as an annotation about it does: by its own name, or, where the node it is
+// drawn in inherits it, through that node, itself so named, since each inheritor draws its own.
+func (m *drawioMatcher) usagePath(node *Node) string {
+	own := m.w.siteName(node.Origin)
+	holder := m.holders[node.ID]
+	if own == "" || holder == nil || holder.Kind == swimlaneKind {
+		return own
+	}
+	name := symbols.LastSegment(own)
+	if owner := m.usagePath(holder); owner != "" && m.drawn.Inherits(holder.Origin, name) {
+		return owner + "::" + name
+	}
+	return own
 }
 
 // copies names every node the baseline draws of base's element, nil when base's is the only one.

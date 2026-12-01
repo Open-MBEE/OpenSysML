@@ -235,7 +235,7 @@ func (r *Renderer) memberGeometryOf(view, owner *symbols.Symbol, name string, ou
 		out.drawn.noteMemberIn(view, owner, member)
 	}
 	out.drawn.noteInherited(owner, nameText(name)) // as a drawn cell spells it
-	site, ok := r.model.MemberLayoutOf(view, owner, name)
+	site, ok := r.model.MemberLayoutThrough(view, out.ownersTo(owner), name)
 	if !ok {
 		return nil
 	}
@@ -253,7 +253,7 @@ func (r *Renderer) memberDress(view, owner *symbols.Symbol, name string, node *N
 	if owner == nil {
 		return
 	}
-	if site, ok := r.model.MemberStyleOf(view, owner, name); ok {
+	if site, ok := r.model.MemberStyleThrough(view, out.ownersTo(owner), name); ok {
 		r.noteLayoutProblems(site, owner, out)
 		if s := site.Style; s != nil {
 			node.Style = &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
@@ -266,7 +266,7 @@ func (r *Renderer) memberDress(view, owner *symbols.Symbol, name string, node *N
 // view, anchored to anchor: those naming it as owner's, and the declaring
 // owner's — not one naming it as another inheriting owner's.
 func (r *Renderer) memberNotesOf(view, owner *symbols.Symbol, name, anchor string, out *Rendering) {
-	for _, site := range r.model.MemberNotesOf(view, owner, name) {
+	for _, site := range r.model.MemberNotesThrough(view, out.ownersTo(owner), name) {
 		r.noteLayoutProblems(site, owner, out)
 		if n := site.Note; n != nil {
 			out.Notes = append(out.Notes, Note{Text: n.Text, Anchor: anchor, X: n.X, Y: n.Y, Width: n.Width, Height: n.Height, HasSize: n.HasSize, Origin: site.Origin()})
@@ -428,7 +428,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 	if !r.inherits(owner, member) {
 		return r.styleOf(view, member, out)
 	}
-	site, ok := r.model.MemberStyleOf(view, owner, member.Name)
+	site, ok := r.model.MemberStyleThrough(view, out.ownersTo(owner), member.Name)
 	if !ok {
 		return nil
 	}
@@ -493,4 +493,19 @@ func documentScope(sym *symbols.Symbol) *symbols.Scope {
 		scope = scope.Parent()
 	}
 	return scope
+}
+
+// under notes that the walk draws what follows nested in sym's node, until the returned call.
+func (out *Rendering) under(sym *symbols.Symbol) func() {
+	out.owners = append(out.owners, sym)
+	return func() { out.owners = out.owners[:len(out.owners)-1] }
+}
+
+// ownersTo is the elements a member of owner is drawn nested in, outermost first and owner
+// last: the nodes the walk is under when it is drawing in owner's, else owner alone.
+func (out *Rendering) ownersTo(owner *symbols.Symbol) []*symbols.Symbol {
+	if n := len(out.owners); n > 0 && out.owners[n-1] == owner {
+		return out.owners
+	}
+	return []*symbols.Symbol{owner}
 }
