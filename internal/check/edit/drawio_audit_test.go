@@ -101,6 +101,9 @@ type auditShape struct {
 	own bool
 	// beside is another element the shape's annotations are about, drawn after "|" with the node.
 	beside string
+	// undrawn marks a shape whose P::v draws the last usage alone and whose P::w, read after
+	// "| w", draws the first: it takes two usages.
+	undrawn bool
 }
 
 const auditBoth = " { x = 300; y = 200; }\n"
@@ -209,11 +212,52 @@ func auditShapes() []auditShape {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
 				"\tview v : GeneralView { expose " + usage + "; expose pump;\n\t" + strings.ReplaceAll(auditAbout(usage+", pump"), "\n\t", "\n\t\t") + "\t}\n", ""
 		}},
+		{name: "one usage drawn, each usage's own", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, auditAbout("Plant::tank1::"+through)+auditAbout(fmt.Sprintf("Plant::tank%d::%s", usages, through)), "")
+		}},
+		{name: "one usage drawn, every usage's and its own", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, auditAbout("Tank::"+through)+auditAbout(fmt.Sprintf("Plant::tank%d::%s", usages, through)), "")
+		}},
+		{name: "one usage drawn, every usage's and its own in one statement", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, auditAbout(fmt.Sprintf("Tank::%s, Plant::tank%d::%s", through, usages, through)), "")
+		}},
+		{name: "one usage drawn, both usages in one statement", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, auditAbout(fmt.Sprintf("Plant::tank1::%s, Plant::tank%d::%s", through, usages, through)), "")
+		}},
+		{name: "one usage drawn, both usages in one statement, in the view", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, "", auditAbout(fmt.Sprintf("Plant::tank1::%s, Plant::tank%d::%s", through, usages, through)))
+		}},
+		{name: "one usage drawn, the other usage's, in the view", undrawn: true, model: func(through string, usages int) (string, string) {
+			return auditUndrawn(through, usages, "", auditAbout("Plant::tank1::"+through))
+		}},
+		{name: "both usages drawn as one node, shared with a part, in the view", undrawn: true, beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditMerged(through, usages, fmt.Sprintf("Plant::tank1::%s, Plant::tank%d::%s, pump", through, usages, through))
+		}},
+		{name: "both usages drawn as one node, the edited one named first, in the view", undrawn: true, beside: "P::pump", model: func(through string, usages int) (string, string) {
+			return auditMerged(through, usages, fmt.Sprintf("Plant::tank%d::%s, Plant::tank1::%s, pump", usages, through, through))
+		}},
 		{name: "in the view", model: func(through string, usages int) (string, string) {
 			return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") +
 				"\tview v : GeneralView { expose Plant::**;\n\t" + strings.ReplaceAll(auditAbout("Tank::"+through), "\n\t", "\n\t\t") + "\t}\n", ""
 		}},
 	}
+}
+
+// auditUndrawn is a model whose P::v exposes the last usage of the node alone and whose P::w exposes
+// the first, with the annotations stated in the package and in P::v.
+func auditUndrawn(through string, usages int, inPackage, inView string) (string, string) {
+	return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + inPackage +
+		fmt.Sprintf("\tview v : GeneralView { expose Plant::tank%d::%s;\n\t", usages, through) + strings.ReplaceAll(inView, "\n\t", "\n\t\t") + "\t}\n" +
+		"\tview w : GeneralView { expose Plant::tank1::" + through + "; }\n", ""
+}
+
+// auditMerged is a model whose P::v exposes both usages of the node by path, drawing them as one
+// node beside a pump, and states one annotation about the names in about.
+func auditMerged(through string, usages int, about string) (string, string) {
+	return auditDefs("part def Tank", through, "") + auditPlant(usages, "Tank") + "\tpart pump;\n" +
+		fmt.Sprintf("\tview v : GeneralView { expose Plant::tank1::%s; expose Plant::tank%d::%s; expose pump;\n\t", through, usages, through) +
+		strings.ReplaceAll(auditAbout(about), "\n\t", "\n\t\t") + "\t}\n" +
+		"\tview w : GeneralView { expose Plant::tank1::" + through + "; }\n", ""
 }
 
 // auditEdit is one edit of the audit: operations stated directly, or a change of the exported cells.
@@ -284,7 +328,13 @@ func auditEdits() []auditEdit {
 // auditDrawn reads where the model draws the node's cells and how each is filled.
 func auditDrawn(t *testing.T, m Model, leaf, beside string) (string, []string, []string, *view.Rendering, view.Options) {
 	t.Helper()
-	_, rendering, options := drawioModelOf(t, m, "P::v")
+	return auditDrawnIn(t, m, "P::v", leaf, beside)
+}
+
+// auditDrawnIn is auditDrawn for the view named.
+func auditDrawnIn(t *testing.T, m Model, viewName, leaf, beside string) (string, []string, []string, *view.Rendering, view.Options) {
+	t.Helper()
+	_, rendering, options := drawioModelOf(t, m, viewName)
 	document, exported := drawioExport(t, rendering, options)
 	var ids, at, with []string
 	for i := range exported.Cells {
@@ -339,6 +389,14 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 	}
 	m := load(src, other)
 	document, ids, before, rendering, options := auditDrawn(t, m, declared, shape.beside)
+	also := func(m Model, leaf string, drawn []string) []string {
+		if !shape.undrawn {
+			return drawn
+		}
+		_, _, in, _, _ := auditDrawnIn(t, m, "P::w", leaf, "")
+		return append(append(drawn, "| w"), in...)
+	}
+	before = also(m, declared, before)
 	var ops []Operation
 	if e.ops != nil {
 		ops = e.ops(declared, usage)
@@ -368,7 +426,9 @@ func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usage
 	if strings.HasPrefix(e.name, "drawio rename") {
 		leaf += "2"
 	}
-	_, _, after, _, _ = auditDrawn(t, load(string(res.Content), otherAfter), leaf, shape.beside)
+	edited := load(string(res.Content), otherAfter)
+	_, _, after, _, _ = auditDrawn(t, edited, leaf, shape.beside)
+	after = also(edited, leaf, after)
 	return before, after, strings.TrimSpace(wrote), nil
 }
 
@@ -383,7 +443,7 @@ func TestLayoutAndStyleEditAudit(t *testing.T) {
 			t.Run(key, func(t *testing.T) {
 				var got strings.Builder
 				for _, shape := range auditShapes() {
-					if shape.own && usages == 2 {
+					if shape.own && usages == 2 || shape.undrawn && usages == 1 {
 						continue
 					}
 					header := false
