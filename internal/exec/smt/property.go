@@ -169,7 +169,7 @@ func (e *Encoding) condition(ctx *runtime.Context, sym *symbols.Symbol, scope *s
 	if err != nil {
 		return 0, nil, err
 	}
-	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name); err != nil {
+	if err := e.adopt(translator, expr, kind.String()+" "+sym.Name, boundParameters(ctx, sym)); err != nil {
 		return 0, nil, err
 	}
 	return kind, expr, nil
@@ -181,19 +181,53 @@ func (e *Encoding) Consistency() *solve.Query {
 	return e.query(solve.BoolTerm(true), "an initial state under the assumptions")
 }
 
+// boundParameters are the features of a condition's own that a binding values
+// (`in v = n` on a constraint usage), which read what the binding names.
+func boundParameters(ctx *runtime.Context, sym *symbols.Symbol) map[*symbols.Symbol]runtime.EffectiveFeature {
+	bound := make(map[*symbols.Symbol]runtime.EffectiveFeature)
+	for _, f := range ctx.FeaturesOf(sym) {
+		if f.Symbol != nil && f.DefaultValueID != 0 && f.Binds() {
+			bound[f.Symbol] = f
+		}
+	}
+	return bound
+}
+
 // adopt rewrites a property's reads to the encoding's features and declares the
-// sorts it ranges over, refusing a read of a feature no state carries.
-func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string) error {
+// sorts it ranges over: a bound parameter reads its binding, and a read of a
+// feature no state carries is refused.
+func (e *Encoding) adopt(translator *solve.Translator, expr *solve.Expression, within string, bound map[*symbols.Symbol]runtime.EffectiveFeature) error {
 	label := nodeLabel(initialOf(e.Flow.Graph))
 	var refused error
-	visit := func(v *solve.Var) *solve.Term {
+	refuse := func(v *solve.Var) {
+		if refused == nil {
+			refused = &UnsupportedError{Node: label, Construct: within,
+				Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+		}
+	}
+	reading := make(map[*symbols.Symbol]bool)
+	var visit func(v *solve.Var) *solve.Term
+	visit = func(v *solve.Var) *solve.Term {
 		held := e.resolve(v)
 		if _, ok := e.features[held.Name]; !ok {
-			if refused == nil {
-				refused = &UnsupportedError{Node: label, Construct: within,
-					Reason: "it reads " + v.Name + ", a feature the action does not carry; objects and their features are encoded by a later stage"}
+			f, binds := bound[v.Symbol]
+			if !binds || reading[v.Symbol] {
+				refuse(v)
+				return nil
 			}
-			return nil
+			value, err := translator.Expression(e.ctx.ExprEntry(f.DefaultValueID), f.DefaultScope(), within)
+			if err != nil {
+				if refused == nil {
+					refused = refusal(label, within, err)
+				}
+				return nil
+			}
+			reading[v.Symbol] = true
+			defer delete(reading, v.Symbol)
+			for _, d := range value.Defined {
+				expr.Defined = append(expr.Defined, solve.Substitute(d, visit))
+			}
+			return solve.Substitute(value.Term, visit)
 		}
 		if held == v {
 			return nil
