@@ -392,6 +392,13 @@ shows:
 | some draw one node, some a node for each usage | refused, naming the statement and the two views: neither a rewrite nor a split is right for both. Edit in a view |
 | none; a view draws the node by another statement | refused, naming that statement (`no view draws P::Plant::tank2::valve by this Layout: the one about Plant::tank1::valve draws it`) |
 
+The first row in the editor's panel, for `metadata Layout about Plant::tank1::valve,
+Plant::tank2::valve { x = 300; y = 200; }` beside `view v { expose Plant::tank2::valve; }` and
+`view w { expose Plant::tank1::valve; }`, edited by `Plant::tank2::valve` to `x = 340` with no
+view: both views draw their one valve 40 to the right.
+
+![Views v and w before and after the edit: the valve moves from x 300 to x 340 in both](images/layout-edit-merged-node.png)
+
 In a view drawing a node for each usage, clearing one usage's `Layout` beside another placed
 usage leaves that node without a position, as above. What then shows depends on the form, and
 no form drops the node silently:
