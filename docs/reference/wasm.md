@@ -27,7 +27,13 @@ information a native build carries:
 bin/wasm/wasip1/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/wasm_exec.js      # the runtime a browser page includes
+bin/wasm/{js,wasip1}/sysml-lsp.wasm.br   # the lean language server, Brotli-compressed
 ```
+
+`build-wasm` writes the language server's Brotli form beside its module; `build-release-wasm`
+and `docs-engine-assets` write Brotli forms of the modules they ship. A server that serves
+`Content-Encoding: br` should prefer them, because Brotli is about a quarter smaller than gzip
+for these modules.
 
 `wasm_exec.js` is the library, not a runner: a page loads it with a `<script>` tag, and Node
 runs these modules with `$(go env GOROOT)/lib/wasm/wasm_exec_node.js`, which loads its own copy
@@ -359,21 +365,29 @@ package, since a module runs only under the `wasm_exec.js` of the Go toolchain t
 
 ## The language server
 
-`sysml-lsp` runs at `-stdio` on both targets with the whole language server protocol. Its
-module is built the way the browser REPL's is — without inlining the module's own packages —
-and it writes LSP messages through the protocol library's reflection encoder instead of its
-generated append encoders, which about 15% of the gzipped size pays for with about 13% of the
-analysis speed. The PDF backend, the repository-sync package and the Graphviz process launcher
-are not linked: a WebAssembly build starts no process, and a language server never pushes a
-branch. The native `sysml-lsp` keeps the generated encoders and every backend.
+`sysml-lsp` runs at `-stdio` on both targets. The WebAssembly module is the **lean core**: it
+serves every standard LSP method and `opensysml/relatedElements`, and leaves the diagram,
+document, debug, model-edit and import-diagram extensions to the native binary. A client that
+needs those on a page uses the combined `sysml-wasm` module, which already serves
+`RenderView`, `RenderDocument`, `ExecuteAction` and `ExecuteState`.
 
-On WebAssembly the embedded standard-library snapshot is compressed and inflated once at
-startup, so the raw module carries about 1.2 MB of it rather than the 5.5 MB index stream; the gzipped
-download is unchanged by that compression, since the outer gzip already compressed it.
+The lean module is compiled with `-tags sysml_lsp_core`, writes LSP messages through the
+protocol library's reflection encoder instead of its generated append encoders, and compiles
+every package without inlining. The PDF backend, repository-sync package, Graphviz process
+launcher and execution/document stack are not linked, and the WebAssembly build inflates the
+gzipped library snapshot once at startup. The native `sysml-lsp` keeps the full feature set,
+the generated encoders and the plain snapshot.
 
-Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: 55,693,393 raw
-bytes and 11,936,867 bytes gzipped with gzip `-9` (the wasm gate embeds the library snapshot
-it generates for the run).
+Build the full WebAssembly module instead with an empty tag override:
+
+```bash
+make build-wasm-js LSP_WASM_TAGS=   # the full WebAssembly language server
+```
+
+Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: the lean core is
+36,024,195 raw bytes, 7,639,240 bytes gzipped with gzip `-9`, and 5,598,699 bytes with Brotli
+`-q 11`; the full module built without the tag is 55,693,393 raw and 11,936,867 gzipped. The
+wasm gate embeds the library snapshot it generates for the run.
 
 ## What works
 
@@ -382,7 +396,8 @@ Everything that is the language implementation rather than the host around it:
 - `-validate`, `-e`/`-eval`, `-query`, `-convert`, `-render` and every document form but PDF,
   `-engines`, and the rest of [the CLI](cli.md);
 - the [prompt](../guide/04-repl.md), reading a line at a time from whatever the host wires up;
-- `sysml-lsp -stdio`, the whole language server protocol over standard input and output;
+- `sysml-lsp -stdio`, the standard language server protocol and `opensysml/relatedElements`
+  (the native binary adds the diagram, document, debug, model-edit and import-diagram methods);
 - `sysml-grpc -transport stdio`, the service over the same framing, with its JSON-RPC bodies.
 
 ## What does not
