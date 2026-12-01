@@ -457,9 +457,7 @@ func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, b
 			exact++
 			continue
 		}
-		// A namespace that does not inherit the member below it only locates it; its declaring owner does too.
-		declaring := owners[j+1].Owner()
-		return exact, sameElement(declaring, path[i]) || !m.Conforms(path[i], declaring)
+		return exact, m.locates(path[i], owners[j], owners[j+1])
 	}
 	return exact, true
 }
@@ -479,13 +477,20 @@ func (m *Model) PlacesUnder(site *LayoutSite, target *symbols.Symbol, owners []*
 		if sameElement(path[k-1], owners[len(owners)-1]) {
 			_, placed = m.NamedThrough(&LayoutSite{Through: path[:k]}, owners)
 		} else {
-			placed = sameElement(member.Owner(), path[k-1])
+			placed = m.locates(path[k-1], owners[len(owners)-1], member)
 		}
 		if placed {
 			return true, true
 		}
 	}
 	return named, false
+}
+
+// locates reports whether namespace, named in an `about` above member where member is drawn in
+// usage, only locates member: it declares it, does not inherit it, or is a type of usage.
+func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
+	declaring := member.Owner()
+	return sameElement(declaring, namespace) || !m.Conforms(namespace, declaring) || !namespace.IsFeature() && m.Conforms(usage, namespace)
 }
 
 // NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
