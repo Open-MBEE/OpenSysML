@@ -555,7 +555,7 @@ func (e concernEvaluator) EvaluateConcern(concern, element *symbols.Symbol) (boo
 // the object the session holds for that element, else one the report materializes
 // in a runtime of its own, so a report leaves the session holding nothing new.
 func (e concernEvaluator) viewSubject(element *symbols.Symbol) (*runtime.Context, *runtime.Instance, error) {
-	name := e.session.viewElementFQN(element)
+	name := heldName(element, e.session.viewElementFQN(element))
 	if inst, ok := e.session.instances[name]; ok {
 		return e.ctx, inst, nil
 	}
@@ -635,9 +635,10 @@ func (s *Session) viewElementLine(sym *symbols.Symbol) string {
 	return fmt.Sprintf("%s (%s)", s.viewElementName(sym), sym.Notation())
 }
 
-// viewElementName names an element as the notation writes it, for reporting.
+// viewElementName names an element as the notation writes it, for reporting: a
+// name holding `::` is quoted whole, so it does not read as the path it spells.
 func (s *Session) viewElementName(sym *symbols.Symbol) string {
-	return notationName(s.viewElementFQN(sym))
+	return source.QualifiedNameOf(heldSegments(heldName(sym, s.viewElementFQN(sym))))
 }
 
 // viewElementFQN is an element's qualified name as the index spells it, which is

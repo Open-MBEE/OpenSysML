@@ -536,6 +536,9 @@ by hand. A security update Dependabot opens outside the weekly schedule follows 
 The one dependency it leaves alone is `editors/vscode`'s `@types/vscode`, pinned at the
 extension's `engines.vscode` floor because `vsce package` refuses a newer typing: raise the two
 together, and `tests/hygiene` fails when the typing exceeds the floor or the ignore rule is gone.
+`editors/vscode`'s `libavoid-js` gets patch updates only: its 0.5 changes the router API the
+diagram's edge routing is written against and generates JavaScript at load, which the webview's
+content security policy refuses, so that minor is taken by hand together with the routing adapter.
 The npm entry updates with `versioning-strategy: increase-if-necessary`, so a `package.json`
 requirement is rewritten only when the new version falls outside it: the exact pins of
 `client/node`, `editors/vscode`, `editors/syson/frontend` and `scripts/asciidoc` still move with
