@@ -1189,6 +1189,13 @@ func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.Chain != nil {
 		return m.kermlMetaclass("Feature")
 	}
+	// An element held for an implied relationship: its connector, or a Feature.
+	if sym.Inclusion != nil {
+		if sym.Inclusion.Role == symbols.InclusionBindingConnector {
+			return m.kermlMetaclass("BindingConnector")
+		}
+		return m.kermlMetaclass("Feature")
+	}
 	// A relationship written as notation is classified by the metaclass its
 	// kind and owner's classification select.
 	if sym.Implicit != nil {
@@ -1375,7 +1382,7 @@ func declaredMetaclassName(sym *symbols.Symbol) string {
 	case *ast.IfBranchNode:
 		return "ActionUsage"
 	case *ast.WhileLoopActionNode:
-		if sym.Kind == symbols.SymbolReferenceUsage {
+		if IsLoopVariable(sym) {
 			// The loop variable shares the loop's node (SysML 8.3.16.7 loopVariable).
 			return "ReferenceUsage"
 		}
@@ -1884,6 +1891,12 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 			return nil, false
 		}
 		var out []*symbols.Symbol
+		if m.includesImplied {
+			// A feature the derivation says nothing of answers as by default.
+			if out = m.includedFeaturingTypes(sym); len(out) != 0 || sym.Inclusion != nil {
+				return out, true
+			}
+		}
 		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
 			out = append(out, m.variantFeaturingTypes(sym, owner)...)
 		}
@@ -1928,6 +1941,10 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		if !m.reflectiveMetaclassConforms(sym, metaclass) {
 			return nil, false
+		}
+		if held, _, ok := m.ImpliedBinding(sym); ok {
+			// An implied binding connector owns the two ends held for it.
+			return held[:], true
 		}
 		// An end with no symbol of its own holds its position as a nil entry.
 		var ends []*symbols.Symbol
@@ -1983,6 +2000,9 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		return out, true
 	case "owner":
+		if sym.Inclusion != nil {
+			return []*symbols.Symbol{sym.Inclusion.Owner}, true
+		}
 		if parts := m.namedTriggerPayloadParts(sym); parts != nil {
 			return []*symbols.Symbol{parts.accepter}, true
 		}
@@ -1994,24 +2014,25 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		return nil, true
 	case "ownedMember":
-		return m.owningMembershipMembers(sym), true
+		return m.withHeldMembers(sym, m.owningMembershipMembers(sym), false), true
 	case "multiplicity":
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false
 		}
 		return m.withDefaultMultiplicityMember(sym, m.multiplicityMembersOf(sym)), true
 	case "ownedElement":
-		return m.ownedElementsOf(sym), true
+		return m.withHeldMembers(sym, m.ownedElementsOf(sym), false), true
 	case "member":
-		return m.withDefaultMultiplicityMember(sym, leadWithPrefixMetadata(sym, append(m.nodeParameters(sym), m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym)))))...))), true
+		members := m.withDefaultMultiplicityMember(sym, leadWithPrefixMetadata(sym, m.leadWithNodeParameters(sym, m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym))))))))
+		return m.withHeldMembers(sym, members, false), true
 	case "feature":
 		features := m.nodeParameters(sym)
 		for _, member := range m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, m.membersIncludingAnonymous(sym))))) {
-			if (member.IsFeature() || isExpressionSymbol(member)) && m.ownedThroughFeatureMembership(m.ownerOf(member), member) {
+			if (member.IsFeature() || isExpressionSymbol(member)) && !slices.Contains(features, member) && m.ownedThroughFeatureMembership(m.ownerOf(member), member) {
 				features = append(features, member)
 			}
 		}
-		return features, true
+		return m.withHeldMembers(sym, features, true), true
 	case "documentation":
 		return m.documentationSymbols(sym), true
 	case "relatedFeature", "sourceFeature", "targetFeature":
@@ -2052,13 +2073,17 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		return []*symbols.Symbol{}, true
 	case "ownedFeature":
 		features := append([]*symbols.Symbol(nil), m.expressionOwnedParts(sym)...)
-		features = append(features, m.sendParameters(sym)...)
+		for _, param := range m.nodeParameters(sym) {
+			if !slices.Contains(features, param) {
+				features = append(features, param)
+			}
+		}
 		for _, member := range m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, ownedMembersOf(sym))))) {
-			if (member.IsFeature() || isExpressionSymbol(member)) && m.ownedThroughFeatureMembership(sym, member) {
+			if (member.IsFeature() || isExpressionSymbol(member)) && !slices.Contains(features, member) && m.ownedThroughFeatureMembership(sym, member) {
 				features = append(features, member)
 			}
 		}
-		return features, true
+		return m.withHeldMembers(sym, features, true), true
 	case "type":
 		if !sym.IsFeature() {
 			return nil, false
@@ -2100,6 +2125,10 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 	case "ownedFeatureChaining":
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
+		}
+		if m.impliedChainingFeatures(sym) != nil {
+			// A held chain owns the implied relationships of a feature beside its chainings.
+			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}
 		if m.reflectiveMetaclassConforms(sym, "Feature") {
 			return []*symbols.Symbol{}, true, true
@@ -2412,8 +2441,8 @@ func (m *Model) ownedElementsOf(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	members = append(members, m.expressionOwnedElements(sym)...)
 	members = append(members, m.constructorResultFeatures(sym)...)
-	members = append(members, m.nodeParameters(sym)...)
-	members = leadWithPrefixMetadata(sym, append(members, m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, ownedMembersOf(sym)))))...))
+	members = append(members, m.accessFeatures(sym)...)
+	members = leadWithPrefixMetadata(sym, append(members, m.leadWithNodeParameters(sym, m.withSynthesizedMembers(sym, m.withFlowEndFeature(sym, m.withConstraintResult(sym, m.withTransitionParts(sym, ownedMembersOf(sym))))))...))
 	seen := make(map[*symbols.Symbol]bool, len(members))
 	for _, member := range members {
 		seen[member] = true
@@ -2508,6 +2537,9 @@ func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []
 // references, by end position, nil for an end referencing none; relatedFeature
 // is these without the nils, and a library record keeps them by position.
 func (m *Model) ConnectorRelatedFeaturesByEnd(sym *symbols.Symbol) []*symbols.Symbol {
+	if _, related, ok := m.ImpliedBinding(sym); ok {
+		return related[:]
+	}
 	if m == nil || sym == nil || !m.reflectiveMetaclassConforms(sym, "Connector") {
 		return nil
 	}
@@ -2774,6 +2806,22 @@ func (m *Model) owningMembershipMembers(sym *symbols.Symbol) []*symbols.Symbol {
 	return members
 }
 
+// leadWithNodeParameters are the parameters the accept, send or control action sym owns, then
+// members without those parameters: one the action declares, as an accept's payload, stands once.
+func (m *Model) leadWithNodeParameters(sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
+	params := m.nodeParameters(sym)
+	if len(params) == 0 {
+		return members
+	}
+	out := slices.Clone(params)
+	for _, member := range members {
+		if !slices.Contains(params, member) {
+			out = append(out, member)
+		}
+	}
+	return out
+}
+
 func ownedMembersOf(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym.Scope == nil {
 		return nil
@@ -2824,10 +2872,14 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		case symbols.ExpressionResult:
 			return ast.DirOut, true
-		case symbols.ExpressionPayload, symbols.ExpressionTransitionLinkParameter:
+		case symbols.ExpressionPayload, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
 			return ast.DirIn, true
 		}
 		return ast.DirNone, true
+	}
+	if isWrittenLoopBody(sym) {
+		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
+		return ast.DirIn, true
 	}
 	if sym != nil && sym.Recorded() {
 		if !sym.IsFeature() {
@@ -2925,7 +2977,7 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 		}
 	}
 	if feature == "kind" && isExpressionSymbol(sym) && sym.Expr.Role != symbols.ExpressionChangeWrapper {
-		if kind := triggerKind(sym.Decl); kind != "" {
+		if kind := TriggerKind(sym.Decl); kind != "" {
 			return m.enumLiteralValue(m.sysmlMetaclass("TriggerKind"), kind)
 		}
 	}
@@ -2938,6 +2990,10 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 	}
 	switch feature {
 	case "isImplied":
+		if sym.Inclusion != nil && sym.Inclusion.Role == symbols.InclusionBindingConnector {
+			// A binding connector held for an implied relationship is itself the implied relationship.
+			return boolValue(true), true
+		}
 		if _, ok := sym.RelationshipDecl(); ok || sym.Kind == symbols.SymbolAlias ||
 			m.reflectiveMetaclassConforms(sym, "Relationship") {
 			return boolValue(false), true
@@ -2946,8 +3002,8 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 		// No notation sets Element::aliasIds (KerML 1.1 §8.3.2.1): every element has none.
 		return emptyValue(), true
 	case "isImpliedIncluded":
-		// Element::isImpliedIncluded is false: implied relationships are not included here.
-		return boolValue(false), true
+		// Element::isImpliedIncluded: every element's implied relationships are included, or none's.
+		return boolValue(m.includesImplied), true
 	case "reqId":
 		// RequirementDefinition/Usage::reqId redefines declaredShortName (SysML.sysml).
 		if m.reflectiveMetaclassConforms(sym, "RequirementDefinition") ||
@@ -2977,15 +3033,22 @@ func (m *Model) reflectiveFeatureValue(sym *symbols.Symbol, feature string) (sym
 		if !named {
 			return emptyValue(), true
 		}
-		if sym.Named() {
+		// A `for` loop's variable is declared in the loop's body, where the index spells it bare.
+		owner := ownerSymbol(sym)
+		if IsLoopVariable(sym) {
+			owner = m.ownerOf(sym)
+		} else if sym.Named() {
 			return stringIfPresent(m.fqnOf(sym), true), true
 		}
-		// A derived name qualifies under the owner's qualified name, which the index does not spell.
-		owner, ok := m.reflectiveFeatureValue(ownerSymbol(sym), "qualifiedName")
-		if !ok || owner.Kind != symbols.FilterValueString || owner.Str == "" {
+		if owner == nil {
 			return emptyValue(), true
 		}
-		return stringOrEmpty(owner.Str + "::" + name), true
+		// A derived name qualifies under the owner's qualified name, which the index does not spell.
+		qualifier, ok := m.reflectiveFeatureValue(owner, "qualifiedName")
+		if !ok || qualifier.Kind != symbols.FilterValueString || qualifier.Str == "" {
+			return emptyValue(), true
+		}
+		return stringOrEmpty(qualifier.Str + "::" + name), true
 	case "direction":
 		direction, ok := m.flowEndFeatureDirection(sym)
 		if !ok {
@@ -3162,7 +3225,8 @@ func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (s
 	switch feature {
 	case "isEnd":
 		_, impliedEnd := symbols.ImpliedConnectorEndIndex(sym)
-		return boolValue(flags.isEnd || impliedEnd), true
+		heldEnd := sym.Inclusion != nil && sym.Inclusion.Role == symbols.InclusionConnectorEnd
+		return boolValue(flags.isEnd || impliedEnd || heldEnd), true
 	case "isPortion":
 		return boolValue(flags.isPortion), true
 	case "isConstant":
@@ -3294,6 +3358,35 @@ func reflectiveMessageFlowUsage(sym *symbols.Symbol) bool {
 	}
 	kind, ok := sym.UsageKind()
 	return ok && kind == ast.UsageFlow && sym.Keyword() == "message"
+}
+
+// includedFeaturingTypes are sym's featuring types with the implied TypeFeaturings included: its declared ones,
+// then those DerivedFeaturingTypes derives, a chain's first chaining feature's in their own order.
+func (m *Model) includedFeaturingTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	add := func(target *symbols.Symbol) {
+		if target != nil && !containsElement(out, target) {
+			out = append(out, target)
+		}
+	}
+	// The derivation holds a declared Base::Anything as no type, so the declared ones are read here.
+	for _, declared := range m.FeaturingTypes(sym) {
+		if m.reflectiveMetaclassConforms(declared, "Type") {
+			add(declared)
+		}
+	}
+	for _, featuring := range m.ImpliedTypeFeaturings(sym) {
+		add(m.featuringElement(featuring))
+	}
+	if chaining := m.ChainingFeatures(sym); len(chaining) > 0 {
+		for _, target := range m.includedFeaturingTypes(chaining[0]) {
+			add(target)
+		}
+	}
+	for _, featuring := range m.DerivedFeaturingTypes(sym) {
+		add(m.featuringElement(featuring))
+	}
+	return out
 }
 
 // variantFeaturingTypes are the featuringTypes a feature takes from its owner:

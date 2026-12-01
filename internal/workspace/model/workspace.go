@@ -286,22 +286,16 @@ func (w *Workspace) ConformanceMode() diag.ConformanceMode {
 // changing its setting, a REPL user asking the strict question — and drops the
 // cached diagnostics, which answered the other question. A document held as
 // its interface record stores the diagnostics of the mode it was recorded
-// under and cannot answer another without its tree: while the workspace holds
-// one, the mode stays and a symbols.NeedsHydration naming it is returned.
-func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) error {
+// under, so each is hydrated first: its tree answers the new mode.
+func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.analysis.Conformance == mode {
-		return nil
+		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(w.docs)) {
-		if w.docs[name].Recorded() {
-			return &symbols.NeedsHydration{Doc: name, Question: "diagnostics under conformance mode " + mode.String()}
-		}
-	}
+	w.hydrateAllLocked()
 	w.analysis.Conformance = mode
 	w.invalidateAllLocked()
-	return nil
 }
 
 // DisabledLints reports the codes of the lints this workspace leaves out of its
@@ -381,9 +375,9 @@ func (w *Workspace) Open(name string, content []byte, version int) {
 // buffer is parsed as kind for as long as it is open.
 func (w *Workspace) OpenWithKind(name string, content []byte, version int, kind source.Kind) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	w.kinds[name] = kind
-	w.mu.Unlock()
-	w.setOpenBuffer(name, content, version)
+	w.setOpenBufferLocked(name, content, version)
 }
 
 // setOpenBuffer records a copy of an open buffer and reindexes it, unless the
@@ -392,6 +386,11 @@ func (w *Workspace) OpenWithKind(name string, content []byte, version int, kind 
 func (w *Workspace) setOpenBuffer(name string, content []byte, version int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.setOpenBufferLocked(name, content, version)
+}
+
+// setOpenBufferLocked is setOpenBuffer for a caller that holds the write lock.
+func (w *Workspace) setOpenBufferLocked(name string, content []byte, version int) {
 	w.open[name] = true
 	held := w.docs[name]
 	sameKind := held != nil && (w.kinds[name] == source.KindUnknown || w.kinds[name] == held.Kind())
@@ -412,26 +411,56 @@ func (w *Workspace) Update(name string, content []byte, version int) {
 	w.setOpenBuffer(name, content, version)
 }
 
+// Parsed is one document OpenParsedAll installs: a tree parsed elsewhere over
+// Content, of Kind. A nil Root has the text parsed instead.
+type Parsed struct {
+	Name          string
+	Content       []byte
+	Version       int
+	Kind          source.Kind
+	Root          *ast.RootNamespace
+	ParseDiags    []parser.Diagnostic
+	ParseWarnings []parser.Diagnostic
+}
+
 // OpenParsed installs a tree parsed elsewhere as an open buffer over content,
 // without parsing it again; the caller supplies the tree of these bytes and kind.
 func (w *Workspace) OpenParsed(name string, content []byte, version int, kind source.Kind,
 	root *ast.RootNamespace, parseDiags, parseWarnings []parser.Diagnostic) {
-	if root == nil {
-		// No tree to install: parse the text rather than index an empty scope.
-		sf := newDocumentSource(name, content, kind)
-		p := parser.New(sf)
-		root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+	w.OpenParsedAll([]Parsed{{Name: name, Content: content, Version: version, Kind: kind,
+		Root: root, ParseDiags: parseDiags, ParseWarnings: parseWarnings}})
+}
+
+// OpenParsedAll is OpenParsed over the documents as one batch: added to the index
+// in order, wildcard imports expanded once. Same result as opening them one by one.
+func (w *Workspace) OpenParsedAll(parsed []Parsed) {
+	if len(parsed) == 0 {
+		return
+	}
+	docs, kinds := make([]*Document, len(parsed)), make([]source.Kind, len(parsed))
+	for i, in := range parsed {
+		root, parseDiags, parseWarnings, kind := in.Root, in.ParseDiags, in.ParseWarnings, in.Kind
+		if root == nil {
+			// No tree to install: parse the text rather than index an empty scope.
+			sf := newDocumentSource(in.Name, in.Content, kind)
+			p := parser.New(sf)
+			root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+		}
+		docs[i], kinds[i] = newParsedDocument(in.Name, in.Content, in.Version, kind, root, parseDiags, parseWarnings), kind
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.open[name] = true
-	w.kinds[name] = kind
-	doc := newParsedDocument(name, content, version, kind, root, parseDiags, parseWarnings)
-	w.docs[name] = doc
-	w.changes[name]++
-	w.installLocked(doc)
+	names := make([]string, len(docs))
+	for i, doc := range docs {
+		names[i] = doc.Name
+		w.open[doc.Name] = true
+		w.kinds[doc.Name] = kinds[i]
+		w.docs[doc.Name] = doc
+		w.changes[doc.Name]++
+		w.installLocked(doc)
+	}
 	w.index.ExpandWildcardImports()
-	w.invalidateLocked(name)
+	w.invalidateLocked(names...)
 }
 
 // SetOnDisk records a copy of the bytes a file holds on disk. If the document is
@@ -711,14 +740,20 @@ func (w *Workspace) diagnosticsLocked(name string, doc *Document) []diag.Diagnos
 	if doc.Recorded() {
 		return doc.recorded.diagnostics
 	}
-	w.settleGathersLocked()
-	if cached, ok := w.diagCache[name]; ok {
-		return cached
+	for {
+		w.settleGathersLocked()
+		if cached, ok := w.diagCache[name]; ok {
+			return cached
+		}
+		diags, _, trees := w.analyze(name, doc, nil)
+		// What the analysis read of a record's missing tree is short: analyze over the trees.
+		if trees && w.hydrateAllLocked() {
+			continue
+		}
+		w.diagCache[name] = diags
+		w.stampLocked(name)
+		return diags
 	}
-	diags, _ := w.analyze(name, doc, nil)
-	w.diagCache[name] = diags
-	w.stampLocked(name)
-	return diags
 }
 
 // stampLocked gives name's fresh analysis a number of its own. Caller holds the write lock.
@@ -746,12 +781,13 @@ func (w *Workspace) AnalysisStamp(name string) uint64 {
 // batch, else in a context of its own, reading the index, the analysis options
 // and the batch only, so documents can be analyzed at once; the reads returned
 // are that context's (the shared one's are the resolver's, see ReadsOf).
-func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) ([]diag.Diagnostic, *resolve.Reads) {
+func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	parseDiags := parser.AsDiagnostics(doc.ParseDiagnostics, doc.ParseWarnings)
 	if batch != nil {
 		return passes.AnalyzeInBatch(name, doc.Kind(), doc.AST, parseDiags, w.index, w.analysis, batch)
 	}
-	return passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked()), nil
+	diags, trees = passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked())
+	return diags, nil, trees
 }
 
 // LookupQualified resolves a fully-qualified name against the global index under
@@ -867,11 +903,36 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
-		members = append(members, resolver.AdmittedChildrenOf(scope, fqn, children)...)
+		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
+			for _, read := range w.readBelow(resolver, scope, sym, child) {
+				if !slices.Contains(members, read) {
+					members = append(members, read)
+				}
+			}
+		}
+		// Where a filter decides an import's target the index registers no child,
+		// and name lookup tells what each name it may bring is read as.
+		for _, left := range resolver.LeftToLookupIn(scope, sym) {
+			if !slices.Contains(members, left) {
+				members = append(members, left)
+			}
+		}
 	}
 	// A feature `featured by` a type sym conforms to, visible in scope through an
 	// import (StateActivity::isActive), is read as sym's member, so it is offered.
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
+}
+
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
+// sym a model namespace of the library's name with members of its own under that name, then those.
+func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
+	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
+		return []*symbols.Symbol{child}
+	}
+	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
+		return read
+	}
+	return []*symbols.Symbol{child}
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made

@@ -263,6 +263,7 @@ var Unserved = map[string]string{
 	"metamodel-table":     "no RPC answers the pinned metamodel's table as JSON",
 	"portable":            "MigrateRequest has no portable field",
 	"keep-line-breaks":    "ConvertRequest has no keep-line-breaks field",
+	"interchange":         "ConvertRequest has no interchange field",
 	"render-all":          "no RPC renders every declared view",
 	"render-overlay":      "RenderViewRequest has no overlay field",
 	"list":                noListing,
@@ -283,6 +284,7 @@ var Unserved = map[string]string{
 	"html-math":           noHTMLStyling,
 	"html-mermaid":        noHTMLStyling,
 	"trace":               "ExecuteActionRequest has no trace field",
+	"check-trace":         "no RPC checks an observed trace against a model",
 	"render-run":          "no RPC renders a recorded run as a timeline or sequence",
 	"render-limit":        "no RPC renders a recorded run as a timeline or sequence",
 }

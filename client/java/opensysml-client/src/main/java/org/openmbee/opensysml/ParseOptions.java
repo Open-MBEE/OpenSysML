@@ -46,6 +46,18 @@ public record ParseOptions(
   }
 
   /**
+   * Options that leave {@code keep} unstated, so the service keeps the model.
+   *
+   * @param language the notation
+   * @param strictConformance whether to judge conformance strictly
+   * @param baseModelHash the base model's hash, when the affected documents are wanted
+   */
+  public ParseOptions(
+      Language language, boolean strictConformance, Optional<String> baseModelHash) {
+    this(language, strictConformance, baseModelHash, Optional.empty());
+  }
+
+  /**
    * Options for the notation, judged as asked, with no base model.
    *
    * @param language the notation

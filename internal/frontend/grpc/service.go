@@ -11,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -540,6 +541,8 @@ func Capabilities() []string {
 type Service struct {
 	pb.UnimplementedSysMLServiceServer
 	cache *Cache
+	// fileRoot confines the files a request names (ConfineFilesTo); nil reads any path.
+	fileRoot *fileRoot
 	// libIndexes hands each model an overlay over the one standard library index
 	// the service holds: the library does not depend on the model, so no model
 	// pays for loading it, and no model keeps a copy of it.
@@ -582,6 +585,14 @@ type serviceOptions struct {
 	unavailable []string
 	serve       []string
 	records     *libs.Cache
+	fileRoot    string
+	confined    bool
+}
+
+// ConfineFilesTo has the service read a file a request names by path only under dir,
+// symbolic links followed; without it the service reads any path its privileges reach.
+func ConfineFilesTo(dir string) Option {
+	return func(o *serviceOptions) { o.fileRoot, o.confined = dir, true }
 }
 
 // WithRecordCache has the service restore parsed trees and analysis from cache
@@ -675,7 +686,16 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 	if len(options.serve) == 0 {
 		availability.withhold(CapabilityEnginesExternal)
 	}
+	var confinedTo *fileRoot
+	if options.confined {
+		root, err := newFileRoot(options.fileRoot)
+		if err != nil {
+			return nil, err
+		}
+		confinedTo = root
+	}
 	return &Service{
+		fileRoot:       confinedTo,
 		cache:          cache,
 		libIndexes:     newLibraryBase(buildLibraryIndex),
 		lineages:       newLineages(maxLineages),
@@ -890,7 +910,7 @@ func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.
 	case *pb.ParseFileRequest_Content:
 		input, err = inlineInput("<content>", req.Language, src.Content)
 	case *pb.ParseFileRequest_FilePath:
-		input, err = fileInput(src.FilePath)
+		input, err = s.fileInput(src.FilePath)
 	default:
 		return nil, statusError(connect.CodeInvalidArgument, "source must be file_path or content")
 	}
@@ -997,7 +1017,7 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 		}
 		return inlineInput(name, doc.Language, src.Content)
 	case *pb.SourceDocument_FilePath:
-		return fileInput(src.FilePath)
+		return s.fileInput(src.FilePath)
 	default:
 		return sourceInput{}, statusErrorf(connect.CodeInvalidArgument,
 			"document %d must carry file_path or content", position)
@@ -1019,14 +1039,33 @@ func inlineInput(name, language, content string) (sourceInput, error) {
 	return sourceInput{name: name, language: language, content: content, kind: kind}, nil
 }
 
-// fileInput reads a document from the path the client named.
-func fileInput(path string) (sourceInput, error) {
-	// #nosec G304 -- the client names the model file it wants parsed; reading
-	// arbitrary paths is the service's purpose, and it runs with the caller's
-	// own privileges.
+// readNamedFile reads the file a request names by path: any path when the service
+// is not confined, and otherwise only one under the root it is confined to.
+func (s *Service) readNamedFile(path string) ([]byte, error) {
+	if s.fileRoot != nil {
+		return s.fileRoot.read(path)
+	}
+	// #nosec G304 -- reading the file the client names is the point of an unconfined service.
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return sourceInput{}, statusErrorf(connect.CodeNotFound, "file not found: %v", err)
+		return nil, statusErrorf(connect.CodeNotFound, msgFileNotFound, err)
+	}
+	return data, nil
+}
+
+// namedFilePath is the path readNamedFile reads for path, for what opens the file again.
+func (s *Service) namedFilePath(path string) string {
+	if s.fileRoot != nil {
+		return s.fileRoot.path(path)
+	}
+	return path
+}
+
+// fileInput reads a document from the path the client named.
+func (s *Service) fileInput(path string) (sourceInput, error) {
+	data, err := s.readNamedFile(path)
+	if err != nil {
+		return sourceInput{}, err
 	}
 	var warnings []string
 	text, converted, err := convert.ModelSource(path, data, func(message string) {
@@ -1162,7 +1201,12 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil}
+		// The documents' text goes with the batch: a document's prose bodies are
+		// planned from it, and without it every such body is an error.
+		batch := &passes.Batch{
+			Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+			Source: documentSourceText(documents, library),
+		}
 		passes.PrepareBatch(idx, batch)
 		if _, ok := s.analysisFromRecord(modelHash, idx, documents); !ok {
 			reads := make(map[string]*resolve.Reads, len(documents))
@@ -1171,7 +1215,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 					return "", nil, err
 				}
 				var runReads *resolve.Reads
-				doc.Unfiltered, runReads = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
+				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
 					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
 				reads[inputs[i].name] = runReads
 			}
@@ -1461,6 +1505,10 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Lookup symbol
 	syms := cached.LookupSymbol(req.SymbolId)
 	if len(syms) == 0 {
@@ -1476,19 +1524,35 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	defer held.lock(ctx)()
 	runtimeCtx := held.rt
 
+	// A caller that goes away raises the runtime's interrupt, so no further object is made.
+	var gone atomic.Bool
+	defer context.AfterFunc(ctx, func() { gone.Store(true) })()
+	runtimeCtx.SetInterrupt(&gone)
+	defer runtimeCtx.SetInterrupt(nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Serializing the graph materializes the objects under the root, so it is
 	// part of the creation: past the held-objects bound, none of them stays.
 	var graph protoconv.InstanceGraph
-	inst, err := runtimeCtx.InstantiateRead(sym, func(inst *runtime.Instance) error {
+	inst, err := runtimeCtx.InstantiateWhole(sym, func(inst *runtime.Instance) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		graph = s.instanceGraphToProto(runtimeCtx, inst, cached)
 		for _, err := range graph.Errors {
 			if errors.Is(err, runtime.ErrInstanceLimitExceeded) {
 				return err
 			}
 		}
-		return nil
+		// A context done by now fails the read, which abandons the objects just made.
+		return ctx.Err()
 	})
 	if err != nil {
+		if stopped := ctx.Err(); stopped != nil {
+			return nil, stopped
+		}
 		if status := held.exhausted(err); status != nil {
 			return nil, status
 		}

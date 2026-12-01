@@ -1232,6 +1232,9 @@ class PublicTypesTest {
       ParseOptions transientParse = ParseOptions.defaults().withKeep(false);
       assertEquals(Optional.of(false), transientParse.keep());
       assertEquals(Optional.empty(), ParseOptions.defaults().keep());
+      ParseOptions threeArguments = new ParseOptions(Language.SYSML, true, Optional.of("base-hash"));
+      assertEquals(Optional.of("base-hash"), threeArguments.baseModelHash());
+      assertEquals(Optional.empty(), threeArguments.keep());
       List<SourceDocument> documents = List.of(SourceDocument.inline("a.sysml", "package A;"));
       CapabilityException refused =
           assertThrows(CapabilityException.class, () -> limited.parseSources(documents, transientParse));

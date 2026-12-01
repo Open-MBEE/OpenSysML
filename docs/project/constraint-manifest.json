@@ -13544,10 +13544,22 @@
       "note": "Audits the elements a model classifies with the MOSA extension library against that method's openness rules, beyond KerML and SysML."
     },
     {
+      "file": "internal/check/passes/hdbk1009.go",
+      "pass": "HDBK1009Pass",
+      "basis": "extension",
+      "note": "Audits the elements a model classifies with the HDBK1009 extension library against the relationships of the NASA-HDBK-1009A metamodel, beyond KerML and SysML."
+    },
+    {
       "file": "internal/check/passes/npr7123.go",
       "pass": "NPR7123Pass",
       "basis": "extension",
       "note": "Audits the elements a model classifies with the NPR7123 extension library against what NASA NPR 7123.1D states of them, beyond KerML and SysML."
+    },
+    {
+      "file": "internal/check/passes/npr7150.go",
+      "pass": "NPR7150Pass",
+      "basis": "extension",
+      "note": "Audits the elements a model classifies with the NPR7150 extension library against what NASA NPR 7150.2D states of them, beyond KerML and SysML."
     },
     {
       "file": "internal/check/passes/oosem_method.go",

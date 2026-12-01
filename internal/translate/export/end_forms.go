@@ -966,6 +966,11 @@ func (d *decoder) segmentsText(segments []rdf.Term, in *element) ([]string, erro
 			operand = ""
 			continue
 		}
+		if local, ok := d.bodyLocalName(segment); ok {
+			parts = append(parts, nameText(local))
+			operand = local
+			continue
+		}
 		target, name, err := d.namedMember(segment)
 		if err != nil {
 			return nil, err
@@ -1348,7 +1353,7 @@ func (d *decoder) inferredEndForm(el *element) string {
 		return formEquals
 	case usageMetaclass[ast.UsageSuccession]:
 		return formFirstThen
-	case usageMetaclass[ast.UsageFlow]:
+	case usageMetaclass[ast.UsageFlow], mSuccessionFlowUsage:
 		return formFromTo
 	case usageMetaclass[ast.UsageConnection],
 		usageMetaclass[ast.UsageInterface],

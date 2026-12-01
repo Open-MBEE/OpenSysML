@@ -6,13 +6,45 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
 
-// replGzipBudget bounds the gzipped RE (-tags sysml_re) js sysml the CLI page downloads for its in-browser REPL, as the gate links and
-// `make build-release-wasm` ships it (-trimpath, stripped, library snapshot embedded): 16,412,637 bytes under go1.27.4 on 2026-11-17 at develop 65d6c25003.
-const replGzipBudget = 16500000
+// replGzipBudget bounds the gzipped browser REPL build the CLI page downloads, as linkBrowserREPL links and `make build-release-wasm`
+// ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,211,114 bytes under go1.27.4 on 2026-11-29 at develop c4a5a0bfc3.
+const replGzipBudget = 14800000
+
+// replGcflagsRecipe is the Makefile's definition of the compiler flags its browser REPL builds pass.
+var replGcflagsRecipe = regexp.MustCompile(`(?m)^REPL_WASM_GCFLAGS := (-gcflags=\S+)$`)
+
+// linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
+// Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
+func linkBrowserREPL(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	m := replGcflagsRecipe.FindSubmatch(raw)
+	if m == nil {
+		t.Fatalf("the Makefile defines no REPL_WASM_GCFLAGS matching %s", replGcflagsRecipe)
+	}
+	builds := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if !strings.Contains(line, "-trimpath -tags sysml_re") {
+			continue
+		}
+		builds++
+		if !strings.Contains(line, "$(REPL_WASM_GCFLAGS)") {
+			t.Errorf("a browser REPL recipe builds without $(REPL_WASM_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		}
+	}
+	if builds == 0 {
+		t.Error("no Makefile recipe builds the browser REPL; the pattern no longer matches it")
+	}
+	return link(t, wasmTarget{name: "js", goos: "js"}, "sysml", "sysml_re", string(m[1]))
+}
 
 // TestBrowserREPLWalkthroughs runs every walkthrough the CLI page offers
 // (docs/assets/repl-walkthroughs.json) through the page's own host,
@@ -20,8 +52,7 @@ const replGzipBudget = 16500000
 // and requires each step's output to say what the step's narration promises.
 func TestBrowserREPLWalkthroughs(t *testing.T) {
 	requireNode(t)
-	js := wasmTarget{name: "js", goos: "js"}
-	bin := link(t, js, "sysml", "sysml_re")
+	bin := linkBrowserREPL(t)
 	assets := filepath.Join("..", "..", "docs", "assets")
 	toursFile := filepath.Join(assets, "repl-walkthroughs.json")
 	raw, err := os.ReadFile(toursFile)

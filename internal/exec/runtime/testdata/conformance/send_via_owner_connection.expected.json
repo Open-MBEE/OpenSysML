@@ -13,7 +13,7 @@
       "finalState": "working",
       "stateVisits": ["standingBy", "working"],
       "slots": {
-        "accepted": {"type": "Integer", "value": 1},
+        "tally": {"type": "Integer", "value": 1},
         "lastCode": {"type": "Integer", "value": 7}
       }
     }

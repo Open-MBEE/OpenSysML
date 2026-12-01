@@ -96,11 +96,11 @@ client that accepts parse options refuses `keep` on its one-document calls.
 | Capability | `parse_sources_keep`, advertised by `GetServerInfo` |
 | Go service | `CapabilityParseSourcesKeep`; `Service.ParseSources`; `Service.parseModelKeeping(..., keep bool)` with `keep=false` PEEKS a named base through `Cache.Peek` without promoting it and never inserts into the parsed-model LRU |
 | Go client | `Client.ParseDocuments(..., WithKeep(bool))`; `CapabilityParseSourcesKeep`; `WithKeep` on `ParseFile`/`ParseSource` is an `INVALID_ARGUMENT` |
-| Python client | `Connection.parse_sources(..., keep=True)` and the module-level `opensysml.parse_sources(..., keep=True)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
+| Python client | `Connection.parse_sources(..., keep=None)` and the module-level `opensysml.parse_sources(..., keep=None)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | Node client | `ParseSourcesOptions.keep?: boolean`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | Java client | `ParseOptions.withKeep(boolean)` and `ParseOptions.keep()`; `Capabilities.PARSE_SOURCES_KEEP` |
 | Rust client | `SourcesOptions::keep: Option<bool>`; `CAPABILITY_PARSE_SOURCES_KEEP` |
-| Julia client | `parse_sources(conn, documents; keep=true)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
+| Julia client | `parse_sources(conn, documents; keep=nothing)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | MATLAB client | `parseSources(conn, documents, 'keep', false)`; `capabilities().parseSourcesKeep` |
 | MCP `parse` tool | input `keep: false`; `CapabilityTools` maps `parse_sources_keep` to `parse` |
 

@@ -673,7 +673,7 @@ Specification: KerML 1.0 validateElementFilterMembershipIsModelLevelEvaluable an
 
 **warning** · Typing · an element filter OpenSysML does not evaluate
 
-The filter condition is well formed but uses a form OpenSysML's model-level evaluator does not implement yet, so every candidate is kept as if the filter were absent. Rewrite the condition with metadata tests and comparisons the evaluator covers, or expect the unfiltered members.
+The filter condition is well formed but uses a form OpenSysML's model-level evaluator does not implement yet, or nests its operators more than 256 deep, so every candidate is kept as if the filter were absent. Rewrite the condition with metadata tests and comparisons the evaluator covers, or expect the unfiltered members.
 
 #### `flow-def-end-not-usage`
 
@@ -2011,6 +2011,13 @@ A transition's `accept when <name>` or `when <name>` trigger names something no 
 
 | Code | Severity | Summary |
 |------|----------|---------|
+| [`hdbk1009-expectation-not-traced`](#hdbk1009-expectation-not-traced) | warning | a stakeholder expectation statement, need, goal or objective with no trace |
+| [`hdbk1009-measure-not-refining`](#hdbk1009-measure-not-refining) | warning | a measure of effectiveness refining no objective, or a measure of performance refining no requirement |
+| [`hdbk1009-objective-not-validated`](#hdbk1009-objective-not-validated) | warning | an objective no validation requirement satisfies, or a validation requirement satisfying no objective |
+| [`hdbk1009-requirement-not-derived`](#hdbk1009-requirement-not-derived) | warning | a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it |
+| [`hdbk1009-requirement-not-verified`](#hdbk1009-requirement-not-verified) | warning | a technical requirement no verification verifies |
+| [`hdbk1009-vv-requirement-missing-method`](#hdbk1009-vv-requirement-missing-method) | warning | a verification or validation requirement stating no method |
+| [`hdbk1009-vv-requirement-not-refined`](#hdbk1009-vv-requirement-not-refined) | warning | a verification or validation requirement no V&V case refines |
 | [`mosa-boundary-not-designated`](#mosa-boundary-not-designated) | warning | a connection between major components that is no modular system interface |
 | [`mosa-component-no-data-rights`](#mosa-component-no-data-rights) | warning | a major system component recording no data rights |
 | [`mosa-interface-no-control`](#mosa-interface-no-control) | warning | a modular system interface naming no interface control authority |
@@ -2022,11 +2029,72 @@ A transition's `accept when <name>` or `when <name>` trigger names something no 
 | [`npr7123-review-missing-entrance-or-success-criteria`](#npr7123-review-missing-entrance-or-success-criteria) | warning | a life-cycle review stating no entrance criteria or no success criteria |
 | [`npr7123-review-missing-minimum-product`](#npr7123-review-missing-minimum-product) | warning | a section 5.2.2.2 minimum product absent from its review or below the required maturity |
 | [`npr7123-semp-missing-process`](#npr7123-semp-missing-process) | warning | a SEMP not addressing all 17 common technical processes |
+| [`npr7150-class-e-safety-critical`](#npr7150-class-e-safety-critical) | warning | a Class E system marked safety-critical |
+| [`npr7150-mapping-matrix-missing-requirement`](#npr7150-mapping-matrix-missing-requirement) | warning | a Requirements Mapping Matrix whose document has no mapping entry for a requirement invoked for its class |
+| [`npr7150-mapping-missing-justification`](#npr7150-mapping-missing-justification) | warning | a mapping entry marked tailored or not applicable with no justification |
+| [`npr7150-safety-critical-requirement-not-applicable`](#npr7150-safety-critical-requirement-not-applicable) | warning | a safety-critical software requirement mapped not applicable beside safety-critical software |
+| [`npr7150-software-missing-classification`](#npr7150-software-missing-classification) | warning | a system containing software, or a Requirements Mapping Matrix, stating no software class |
 | [`oosem-logical-component-not-allocated`](#oosem-logical-component-not-allocated) | warning | a logical component allocated to nothing |
 | [`oosem-requirement-not-derived`](#oosem-requirement-not-derived) | warning | a requirement derived from no higher-level requirement |
 | [`oosem-requirement-not-satisfied`](#oosem-requirement-not-satisfied) | warning | a requirement nothing satisfies |
 | [`oosem-use-case-subject`](#oosem-use-case-subject) | warning | a use case whose subject is untyped |
 | [`self-check-rule`](#self-check-rule) | error | a model's own rule failing for one of its elements |
+
+#### `hdbk1009-expectation-not-traced`
+
+**warning** · Method rules · a stakeholder expectation statement, need, goal or objective with no trace
+
+Figure 7-1 of NASA-HDBK-1009A traces each stakeholder expectation statement to its stakeholders and each need, goal and objective to the expectation statements. The rule fires once the model declares stakeholders or expectation statements. Add a `dependency` from the element to the stakeholder or expectation statement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-measure-not-refining`
+
+**warning** · Method rules · a measure of effectiveness refining no objective, or a measure of performance refining no requirement
+
+Figure 7-1 of NASA-HDBK-1009A has measures of effectiveness refine the objectives and measures of performance refine the system/subsystem requirements. The rule fires once the model declares the refined level. Add a `#refinement dependency` from the measure to what it refines.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-objective-not-validated`
+
+**warning** · Method rules · an objective no validation requirement satisfies, or a validation requirement satisfying no objective
+
+Figure 7-2 of NASA-HDBK-1009A has the validation requirements satisfy the objectives. The rule fires once the model declares both. State `satisfy <objective> by <validation requirement>;`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-derived`
+
+**warning** · Method rules · a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it
+
+Figure 7-1 of NASA-HDBK-1009A derives goals from needs, objectives from goals, system requirements from objectives, subsystem and component requirements from system or subsystem requirements, and measures of performance from measures of effectiveness. The rule fires once the model declares the level above. Subsystem requirements with no system requirement above them answer to each other: among several, one that neither derives from another nor is another's origin is reported. Add a `#derivation connection` with the element at a `#derive` end and its origin at an `#original` end.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-verified`
+
+**warning** · Method rules · a technical requirement no verification verifies
+
+Figure 7-2 of NASA-HDBK-1009A has the verification requirements verify the requirements; in SysML v2 the `verify` is stated in the objective of a verification case. The rule fires once the model declares verification requirements. Name the requirement in a `verify` in the objective of a V&V case.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-missing-method`
+
+**warning** · Method rules · a verification or validation requirement stating no method
+
+The verification and validation matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each verification and validation requirement. Give the requirement a `verifyMethod`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-not-refined`
+
+**warning** · Method rules · a verification or validation requirement no V&V case refines
+
+Figure 7-2 of NASA-HDBK-1009A has each V&V case refine a verification or validation requirement. The rule fires once the model declares V&V cases. Add a `#refinement dependency` from the V&V case to the requirement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
 
 #### `mosa-boundary-not-designated`
 
@@ -2115,6 +2183,46 @@ Specification: NPR7123 extension library (NASA NPR 7123.1D)
 NPR 7123.1D section 6.2.3 (SE-58) has the SEMP define how each of the 17 common technical processes, as tailored, is applied, so a `SEMP` usage expects one nested usage per process definition of the library. Nest the missing processes (`#technicalPlanning action plan;`) with their `tailoring`.
 
 Specification: NPR7123 extension library (NASA NPR 7123.1D)
+
+#### `npr7150-class-e-safety-critical`
+
+**warning** · Method rules · a Class E system marked safety-critical
+
+NPR 7150.2D Appendix D states that Class E software cannot be safety-critical software: software classified as safety-critical has to be classified as Class D or higher. Raise the `softwareClass` of the `SoftwareSystem`, or correct its `safetyCritical` determination.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-mapping-matrix-missing-requirement`
+
+**warning** · Method rules · a Requirements Mapping Matrix whose document has no mapping entry for a requirement invoked for its class
+
+Appendix C of NPR 7150.2D has each requirement marked 'X' for the project's software classification addressed in the Requirements Mapping Matrix, so a `RequirementsMappingMatrix` usage expects its document to hold a `@RequirementMapping`-annotated usage of each definition in `NPR7150::SWERequirements` that Table 2 marks for one of the matrix's classes. Add the missing entries, marking each fully compliant, tailored or not applicable.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-mapping-missing-justification`
+
+**warning** · Method rules · a mapping entry marked tailored or not applicable with no justification
+
+NPR 7150.2D Appendix C has a requirement that is tailored out of the Requirements Mapping Matrix carry its justification, and section 2.2.5 asks a request for relief for its rationale. Give the `@RequirementMapping` annotation a `justification`.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-safety-critical-requirement-not-applicable`
+
+**warning** · Method rules · a safety-critical software requirement mapped not applicable beside safety-critical software
+
+NPR 7150.2D sections 3.7.2 to 3.7.5 (SWE-023, SWE-134, SWE-219, SWE-220) apply to a project that has safety-critical software, so a document stating a `SoftwareSystem` with `safetyCritical = true` is not expected to map one of them `notApplicable`. Map the requirement as complied with, or as tailored with the Technical Authority's approval.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-software-missing-classification`
+
+**warning** · Method rules · a system containing software, or a Requirements Mapping Matrix, stating no software class
+
+NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, and Appendix C invokes each requirement by that class, so a `SoftwareSystem` usage and a `RequirementsMappingMatrix` usage are expected to state a `softwareClass`. State it on the usage or on its definition (`:>> softwareClass = SoftwareClass::C;`).
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
 
 #### `oosem-logical-component-not-allocated`
 

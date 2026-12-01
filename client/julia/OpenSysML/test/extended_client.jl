@@ -329,9 +329,10 @@ end
     conn = external(address)
     try
         parse_sources(conn, [("a.sysml", "package A;")]; keep=false)
+        parse_sources(conn, [("a.sysml", "package A;")]; keep=true)
         parse_sources(conn, [("a.sysml", "package A;")])
         parses = [request for request in requests if request.method == "ParseSources"]
-        @test [get(request.body, "keep", nothing) for request in parses] == [false, nothing]
+        @test [get(request.body, "keep", nothing) for request in parses] == [false, true, nothing]
     finally
         close(conn)
         close(server)
@@ -339,8 +340,10 @@ end
     server, requests, address = recording_service(["parse_sources"]; handler=handler)
     conn = external(address)
     try
-        @test_throws MissingCapabilityError parse_sources(conn, [("a.sysml", "package A;")];
-                                                          keep=false)
+        for keep in (false, true)
+            @test_throws MissingCapabilityError parse_sources(conn, [("a.sysml", "package A;")];
+                                                              keep=keep)
+        end
         @test all(request -> request.method != "ParseSources", requests)
     finally
         close(conn)

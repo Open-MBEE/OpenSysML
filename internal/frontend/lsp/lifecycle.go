@@ -14,7 +14,7 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 	s.setFolders(initializeFolders(params))
 	if params != nil {
 		options := decodeSettings(params.InitializationOptions)
-		s.applyConformanceSettings(ctx, options)
+		s.applyConformanceSettings(options)
 		s.applyLintSettings(ctx, options)
 		s.applyLibraryRootsSetting(options)
 		s.applyFormatSettings(options)
@@ -181,6 +181,22 @@ func (s *Server) ExitCode() int {
 		return 1
 	}
 	return 0
+}
+
+// endedByExit keeps a message read before exit, and still waiting its turn, from
+// being served after it: the session is over once exit is read.
+func (s *Server) endedByExit(inner jsonrpc2.Handler) jsonrpc2.Handler {
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		select {
+		case <-s.exited:
+			if req.IsCall() {
+				return nil, jsonrpc2.ErrInvalidRequest
+			}
+			return nil, nil
+		default:
+			return inner(ctx, req)
+		}
+	}
 }
 
 // shutdownRequested reports whether a shutdown request has been served.

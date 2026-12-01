@@ -122,6 +122,7 @@ var (
 	libraryReferencesPath       string
 	includeLibraryStubs         bool
 	inheritedMembers            bool
+	interchangeForm             bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
 	stdlibModel                 bool
@@ -371,6 +372,12 @@ func runCLI() int {
 	if debugMode && quietMode {
 		fmt.Fprintln(os.Stderr, "sysml: -debug and -quiet are mutually exclusive")
 		return 2
+	}
+
+	// Conformance is a standalone check: do not let an unrelated mode
+	// take precedence and leave the observations unchecked.
+	if flagGiven(checkTraceFlag) {
+		return conformCLI(flag.CommandLine, modelChecks)
 	}
 
 	stopProfiling, err := startProfiling()
@@ -674,8 +681,8 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -convert and -migrate are mutually exclusive: a SysML v1 model is migrated, a v2 model or an RDF graph converted; ask for one per run")
 		return 2
 	}
-	if (flagGiven("library-references") || includeLibraryStubs || inheritedMembers) && convertFormat == "" {
-		fmt.Fprintln(os.Stderr, "sysml: -library-references, -include-library-stubs and -inherited-members require -convert api-json")
+	if (flagGiven("library-references") || includeLibraryStubs || inheritedMembers || interchangeForm) && convertFormat == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -library-references, -include-library-stubs, -inherited-members and -interchange require -convert api-json")
 		return 2
 	}
 	if keepLineBreaks && convertFormat == "" {
@@ -1108,11 +1115,7 @@ func newSession() *repl.Session {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		os.Exit(2)
 	}
-	if err := sess.SetConformanceMode(diag.ConformanceModeOf(strictMode)); err != nil {
-		// Unreachable: a session that has loaded nothing holds no recorded document.
-		fmt.Fprintln(os.Stderr, errPrefix, err)
-		os.Exit(2)
-	}
+	sess.SetConformanceMode(diag.ConformanceModeOf(strictMode))
 	if err := sess.SetDisabledLints(disabledLints); err != nil {
 		// Unreachable: the codes were validated as the flag was parsed.
 		fmt.Fprintln(os.Stderr, errPrefix, err)

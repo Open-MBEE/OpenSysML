@@ -76,6 +76,7 @@ jobs:
       python: ${{ steps.areas.outputs.python }}
       java: ${{ steps.areas.outputs.java }}
       rust: ${{ steps.areas.outputs.rust }}
+      dotnet: ${{ steps.areas.outputs.dotnet }}
       julia: ${{ steps.areas.outputs.julia }}
       matlab: ${{ steps.areas.outputs.matlab }}
       vscode: ${{ steps.areas.outputs.vscode }}
@@ -190,12 +191,7 @@ jobs:
       # than `go run` keeps buf's own module tree out of the checksum-database path.
       - name: Install buf
         if: contains(matrix.shard, 'rest')
-        run: |
-          curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/buf \
-            https://github.com/bufbuild/buf/releases/download/v1.57.2/buf-Linux-x86_64
-          echo "644e6fa4a62afc2b0d425d3ac9538d2f512947c0f2e82fc95c41a5eab6729414  /tmp/buf" | sha256sum --check --strict
-          sudo install -m 0755 /tmp/buf /usr/local/bin/buf
-          buf --version
+        run: scripts/ci-install-buf.sh
 
       # Without this check the committed Go stubs can drift from the schema.
       # `git add -N` puts a regenerated file the commit had deleted into the diff.
@@ -254,8 +250,8 @@ jobs:
     name: Go static and integrity checks
     needs: changes
     if: needs.changes.outputs.go == 'true'
-    # The quick tier runs the download-free checks (gofmt, vet, the prod build, the library snapshot, grpc
-    # imports, proto lint and breaking); the lint and every corpus and solver gate run under queue and full.
+    # The quick tier runs the cheap checks (gofmt, vet, the prod build, the lint, whose two tools come from the Go
+    # proxy, the library snapshot, grpc imports, proto lint and breaking); corpus and solver gates wait for queue and full.
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -372,14 +368,17 @@ jobs:
           go test -count=1 -tags sysml_re ./cmd/sysml -run TestREBuild
 
       - name: Run static analysis (staticcheck + gosec)
-        if: needs.changes.outputs.tier != 'quick'
         run: make lint
 
       - name: Check grpc-go stays out of production code
         run: ./scripts/check-grpc-imports.sh
 
+      # The release binary: `go run buf@version` resolves buf's module graph against sum.golang.org on every run.
+      - name: Install buf
+        run: scripts/ci-install-buf.sh
+
       - name: Lint the protobuf schema
-        run: make proto-lint
+        run: make proto-lint BUF=buf
 
       # Wire compatibility against the merge base with the base branch (never a merge group's base_sha, the entry
       # ahead), not its tip, or a field added there since reads as deleted; a dispatch compares with its first parent.
@@ -392,7 +391,7 @@ jobs:
           if [ -z "$BASE_REF" ]; then
             git fetch --no-tags --quiet --depth=2 origin "$HEAD_SHA"
             echo "comparing against the first parent, $(git rev-parse --short HEAD^1)"
-            make proto-breaking BUF_BREAKING_REF=HEAD^1
+            make proto-breaking BUF=buf BUF_BREAKING_REF=HEAD^1
             exit 0
           fi
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
@@ -402,7 +401,7 @@ jobs:
           fi
           baseline=$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")
           echo "comparing against $(git rev-parse --short "$baseline")"
-          make proto-breaking BUF_BREAKING_REF="$baseline"
+          make proto-breaking BUF=buf BUF_BREAKING_REF="$baseline"
 
       # Race shards skip tests gated here; keep Makefile RACE_SHARD_SKIP and RACE_SHARD_TOOLS_SKIP in sync.
       # Re-run the corpus gate on its own so its verdict is legible in the log
@@ -970,6 +969,7 @@ jobs:
       needs.changes.outputs.python == 'true' ||
       needs.changes.outputs.java == 'true' ||
       needs.changes.outputs.rust == 'true' ||
+      needs.changes.outputs.dotnet == 'true' ||
       needs.changes.outputs.julia == 'true' ||
       needs.changes.outputs.matlab == 'true' ||
       needs.changes.outputs.mdk == 'true' ||
@@ -1049,6 +1049,8 @@ jobs:
       - mdk-plugin
       - conformance-pkg
       - docs
+      - dotnet-test
+      - dotnet-native
       - java-test
       - julia-client
       - matlab-client
@@ -1080,6 +1082,8 @@ jobs:
           MDK_PLUGIN_RESULT: ${{ needs.mdk-plugin.result }}
           CONFORMANCE_PKG_RESULT: ${{ needs.conformance-pkg.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
+          DOTNET_TEST_RESULT: ${{ needs.dotnet-test.result }}
+          DOTNET_NATIVE_RESULT: ${{ needs.dotnet-native.result }}
           JAVA_TEST_RESULT: ${{ needs.java-test.result }}
           JULIA_CLIENT_RESULT: ${{ needs.julia-client.result }}
           MATLAB_CLIENT_RESULT: ${{ needs.matlab-client.result }}
@@ -1106,6 +1110,8 @@ jobs:
              ! ok "$MDK_PLUGIN_RESULT" ||
              ! ok "$CONFORMANCE_PKG_RESULT" ||
              ! ok "$DOCS_RESULT" ||
+             ! ok "$DOTNET_TEST_RESULT" ||
+             ! ok "$DOTNET_NATIVE_RESULT" ||
              ! ok "$JAVA_TEST_RESULT" ||
              ! ok "$JULIA_CLIENT_RESULT" ||
              ! ok "$MATLAB_CLIENT_RESULT" ||
@@ -1130,6 +1136,8 @@ jobs:
             echo "mdk-plugin=$MDK_PLUGIN_RESULT"
             echo "conformance-pkg=$CONFORMANCE_PKG_RESULT"
             echo "docs=$DOCS_RESULT"
+            echo "dotnet-test=$DOTNET_TEST_RESULT"
+            echo "dotnet-native=$DOTNET_NATIVE_RESULT"
             echo "java-test=$JAVA_TEST_RESULT"
             echo "julia-client=$JULIA_CLIENT_RESULT"
             echo "matlab-client=$MATLAB_CLIENT_RESULT"
@@ -1421,9 +1429,14 @@ jobs:
           make audit-java JAVA_PROJECT_DIRS=editors/mdk
 
   emacs-package:
-    name: Emacs package
+    name: Emacs package (${{ matrix.client }})
     needs: changes
     if: needs.changes.outputs.emacs == 'true'
+    # Each client runs alone, so the package is checked to load without the other.
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [lsp-mode, eglot]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -1432,6 +1445,7 @@ jobs:
       # The suites drive a live sysml-lsp: requiring it turns "binary absent"
       # into a failure instead of a skip.
       OPENSYSML_REQUIRE_EMACS_LSP: "1"
+      EMACS_CLIENT: ${{ matrix.client }}
     steps:
       - name: Check out repository
         id: checkout
@@ -1458,7 +1472,8 @@ jobs:
         with:
           extra_nix_config: experimental-features = nix-command
 
-      # Emacs 29.1 is the oldest the package supports.
+      # Emacs 29.1 is the oldest the package supports; deps.el installs the
+      # Eglot from GNU ELPA that sysml-eglot needs on it.
       - name: Set up Emacs
         uses: purcell/setup-emacs@c851e5408f2d2f657fa80375bbe3fb35029aa488 # v6.0
         with:
@@ -1732,12 +1747,7 @@ jobs:
 
       # Pinned by digest, as cvc5 is above, so a substituted asset is not run.
       - name: Install buf
-        run: |
-          curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/buf \
-            https://github.com/bufbuild/buf/releases/download/v1.57.2/buf-Linux-x86_64
-          echo "644e6fa4a62afc2b0d425d3ac9538d2f512947c0f2e82fc95c41a5eab6729414  /tmp/buf" | sha256sum --check --strict
-          sudo install -m 0755 /tmp/buf /usr/local/bin/buf
-          buf --version
+        run: scripts/ci-install-buf.sh
 
       # Committed stubs must be what buf generates, or the checked-in client and
       # the schema can drift apart silently.
@@ -1890,12 +1900,7 @@ jobs:
 
       # Pinned by digest, so a substituted asset is not run.
       - name: Install buf
-        run: |
-          curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/buf \
-            https://github.com/bufbuild/buf/releases/download/v1.57.2/buf-Linux-x86_64
-          echo "644e6fa4a62afc2b0d425d3ac9538d2f512947c0f2e82fc95c41a5eab6729414  /tmp/buf" | sha256sum --check --strict
-          sudo install -m 0755 /tmp/buf /usr/local/bin/buf
-          buf --version
+        run: scripts/ci-install-buf.sh
 
       # Pinned to the version recorded in the committed stubs (GRPC_GENERATED_VERSION),
       # so a newer release cannot fail the check below.
@@ -1996,12 +2001,7 @@ jobs:
       # The digest pins the generator binary so a substituted release cannot
       # change the committed Rust artifacts.
       - name: Install buf
-        run: |
-          curl -fsSL --proto '=https' --proto-redir '=https' -o /tmp/buf \
-            https://github.com/bufbuild/buf/releases/download/v1.57.2/buf-Linux-x86_64
-          echo "644e6fa4a62afc2b0d425d3ac9538d2f512947c0f2e82fc95c41a5eab6729414  /tmp/buf" | sha256sum --check --strict
-          chmod +x /tmp/buf
-          /tmp/buf --version
+        run: scripts/ci-install-buf.sh /tmp/buf
 
       - name: Verify Rust generated artifacts
         run: |
@@ -2013,6 +2013,212 @@ jobs:
         with:
           name: conformance-report-rust
           path: bin/conformance-report-rust.json
+
+  # The .NET client on Linux, against the service the build job made. The SDK is
+  # installed alone in its own directory, so root global.json can select nothing
+  # else and CI builds with the exact pin.
+  dotnet-test:
+    name: .NET client tests
+    needs: [changes, build]
+    if: needs.changes.outputs.dotnet == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - name: Check out repository
+        id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 3
+        continue-on-error: true
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out repository again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 3
+
+      - name: Install the .NET SDK root global.json pins
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+
+      - name: Show the SDK and runtime
+        run: |
+          dotnet --version
+          dotnet --list-runtimes
+
+      - name: Install buf
+        run: scripts/ci-install-buf.sh
+
+      # Committed stubs must be what buf generates, or the checked-in client and
+      # the schema can drift apart silently.
+      - name: Verify the committed C# stubs are current
+        run: |
+          make proto-csharp BUF=buf
+          git add -N client/dotnet/src/OpenMBEE.OpenSysML/Wire
+          git diff --exit-code client/dotnet/src/OpenMBEE.OpenSysML/Wire
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: binaries
+          path: bin
+
+      # The artifact is a zip, which does not carry the executable bit.
+      - name: Install the sysml-grpc binary
+        run: chmod +x bin/sysml-grpc
+
+      # The verdict-notes test asks the service a solver-backed question; the
+      # solver is an external process the service finds on PATH.
+      - name: Install Z3
+        timeout-minutes: 10
+        uses: ./.github/actions/apt-install
+        with:
+          packages: z3
+          verify: z3 --version
+
+      # A test that needs the service, a solver or Python fails rather than skips without it;
+      # the interop tests hold the shared cache's lock against the Python client's calls with
+      # the runner's Python.
+      - name: Run .NET client tests
+        env:
+          OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
+          OPENSYSML_REQUIRE_SERVICE: "1"
+          OPENSYSML_REQUIRE_INTEROP: "1"
+          OPENSYSML_REQUIRE_SMT: "1"
+        run: make dotnet-test
+
+      # The reference runner is Go, which this job otherwise does not need.
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Every protocol and the withheld configuration, through the public API, against the
+      # downloaded binary, beside the reference runner; a skip expected-skips.json does not
+      # list fails it.
+      - name: Compare the .NET conformance run with the reference runner
+        run: make conformance-dotnet-check
+
+      - name: Upload .NET client reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-reports
+          path: |
+            bin/dotnet/
+            bin/conformance-dotnet-check/
+          if-no-files-found: ignore
+
+  # The .NET client's private-service lifecycle on the platforms the Linux job does
+  # not stand for: the whole suite, with the orphan, load-context, race and shared
+  # cache lock interop tests, against a sysml-grpc built natively here. A missing
+  # service or Python fails rather than skips, and the minimum test
+  # count is the Makefile's, so no platform passes by running less. Windows checks
+  # out with LF endings, as the client's files are.
+  dotnet-native:
+    name: .NET client tests (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.dotnet == 'true' && needs.changes.outputs.tier == 'full'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      # No solver is installed on these runners, so the one solver-backed test skips
+      # here; the Linux job installs z3 and requires its answer.
+      OPENSYSML_REQUIRE_SMT: "0"
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Check out repository
+        id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 3
+        continue-on-error: true
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out repository again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        timeout-minutes: 3
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build sysml-grpc natively
+        run: |
+          exe=""
+          if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
+          mkdir -p bin
+          CGO_ENABLED=0 go build -ldflags "-s -w -X main.Version=${{ github.event_name == 'merge_group' && 'merge-queue' || format('pr-{0}', github.event.pull_request.number) }} -X main.Commit=$(git rev-parse --short HEAD)" \
+            -o "bin/sysml-grpc$exe" ./cmd/sysml-grpc
+          binary="$PWD/bin/sysml-grpc$exe"
+          if [ "$RUNNER_OS" = Windows ]; then binary=$(cygpath -w "$binary"); fi
+          "$binary" -version
+          echo "OPENSYSML_GRPC_BINARY=$binary" >> "$GITHUB_ENV"
+
+      # The interop tests hold the shared cache's lock against the Python client's
+      # calls, natively here too.
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install the .NET SDK root global.json pins
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          global-json-file: global.json
+
+      - name: Show the SDK and runtime
+        run: |
+          dotnet --version
+          dotnet --list-runtimes
+
+      - name: Restore and build the .NET client
+        run: |
+          dotnet restore client/dotnet/OpenSysML.slnx --locked-mode
+          dotnet build client/dotnet/OpenSysML.slnx -c Release --no-restore -warnaserror
+
+      - name: Run .NET client tests
+        env:
+          OPENSYSML_REQUIRE_SERVICE: "1"
+          OPENSYSML_REQUIRE_INTEROP: "1"
+        run: |
+          minimum=$(sed -n 's/^DOTNET_MIN_TESTS := //p' Makefile)
+          test -n "$minimum"
+          dotnet test --solution client/dotnet/OpenSysML.slnx -c Release --no-build \
+            --minimum-expected-tests "$minimum" \
+            --results-directory "$PWD/bin/dotnet/test" --report-xunit-junit
+
+      - name: Upload .NET client reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dotnet-reports-${{ matrix.os }}
+          path: bin/dotnet/
+          if-no-files-found: ignore
 
   # Mirrors the CircleCI julia-client job: Pkg.test on the two supported Julia
   # versions plus the conformance suite, against the binary the build job made.

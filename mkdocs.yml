@@ -2,7 +2,7 @@
 # GitHub, and MkDocs is only the renderer. The landing page is the exception: it
 # frames docs/README.md with a hero that only makes sense on a web page.
 site_name: OpenSysML MDK
-site_description: The OpenSysML Runtime Environment and Development Kit — a SysML v2 and KerML implementation in Go with a language server, REPL, execution runtime, and Go, Python, Node, Java, Rust, Julia and MATLAB clients
+site_description: The OpenSysML Runtime Environment and Development Kit — a SysML v2 and KerML implementation in Go with a language server, REPL, execution runtime, and Go, Python, Node, Java, Rust, .NET, Julia and MATLAB clients
 site_url: https://runtime.opensysml.org/
 repo_url: https://github.com/Open-MBEE/OpenSysML
 repo_name: Open-MBEE/OpenSysML
@@ -106,6 +106,14 @@ not_in_nav: |
   project/bitwise-complement.md
   project/constraint-body-steps.md
   project/constraint-body-metadata-equations.md
+  project/case-bound-subject-query.md
+  project/integration-provenance-followup.md
+  project/query-metadata-surfaces.md
+  project/fmi-evaluation-sessions.md
+  project/fmi-series-outputs.md
+  project/nonkeeping-parse.md
+  project/persistent-parse-cache.md
+  project/strict-redefinition-validation.md
   project/exception-handlers.md
   project/pilot-differential.md
   project/api-json-differential.md
@@ -222,6 +230,8 @@ exclude_docs: |
   project/oosem-library.md
   project/mosa-library.md
   project/npr7123-library.md
+  project/hdbk1009-library.md
+  project/npr7150-library.md
   project/statemachines-library.md
   project/extension-libraries.md
 
@@ -245,6 +255,7 @@ nav:
       - Node: clients/node.md
       - Java: clients/java.md
       - Rust: clients/rust.md
+      - .NET: clients/dotnet.md
       - Julia: clients/julia.md
       - MATLAB: clients/matlab.md
   - Community: community.md
@@ -312,6 +323,7 @@ nav:
       - Node API: reference/node-api.md
       - Java API: reference/java-api.md
       - Rust API: reference/rust-api.md
+      - .NET API: reference/dotnet-api.md
       - Julia API: reference/julia-api.md
       - MATLAB API: reference/matlab-api.md
       - Service transports: reference/service-transports.md

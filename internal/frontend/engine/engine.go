@@ -526,6 +526,10 @@ type sourceInput struct {
 // engine is deliberately narrower: only the parser's own diagnostics are
 // reported (the validation passes do not run), and roots is not populated.
 func (e *Engine) parseSources(_ context.Context, req *JParseSourcesRequest) ([]byte, error) {
+	if req.Keep != nil {
+		// Answering would keep a model the caller may have asked not to keep.
+		return nil, statusErrorf(codeUnimplemented, "capability %q is unavailable", "parse_sources_keep")
+	}
 	if len(req.Documents) == 0 {
 		return nil, statusError(codeInvalidArgument, "documents must name at least one document")
 	}

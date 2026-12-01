@@ -3,6 +3,7 @@ package export_test
 import (
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -305,6 +306,32 @@ func TestIndexedConnectionKeepsTheReferencedFeatureOnTargetFeature(t *testing.T)
 	}
 	if !strings.Contains(string(back), "connect p#(1) to q#(2);") {
 		t.Errorf("the API JSON should read back with both indexed ends\n%s", back)
+	}
+}
+
+// A graph from another writer may name the defined end feature itself on a
+// derived connector property; it reads back as the same indexed connection.
+func TestIndexedConnectionReadsADerivedPropertyNamingItsEndFeature(t *testing.T) {
+	const src = `part def C { port p[3]; port q; connect p#(1) to q; }`
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	end := regexp.MustCompile(`sysml:connectorEnd (expr:[^ ,;]+)`).FindStringSubmatch(string(turtle))
+	if end == nil {
+		t.Fatalf("no connectorEnd triple\n%s", turtle)
+	}
+	foreign := strings.Replace(string(turtle), "sysml:sourceFeature elmt:C__p ;",
+		"sysml:sourceFeature "+end[1]+" ;", 1)
+	if foreign == string(turtle) {
+		t.Fatalf("the sourceFeature triple was not found\n%s", turtle)
+	}
+	back, err := convert.Convert("m.ttl", []byte(foreign), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("a sourceFeature naming the defined end was refused: %v", err)
+	}
+	if !strings.Contains(string(back), "connect p#(1) to q;") {
+		t.Errorf("the indexed connection should read back\n%s", back)
 	}
 }
 

@@ -218,6 +218,9 @@ type Options struct {
 	// ProjectionGraph is the full model the projection selects against when the
 	// written graph is document-filtered.
 	ProjectionGraph *rdf.Graph
+	// Interchange has the API JSON output hold each element as the normative SysML.json
+	// describes it (export.APIJSONOptions.Interchange).
+	Interchange bool
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
@@ -517,8 +520,8 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 	case to == FormatAPIJSON:
 		return export.WriteAPIJSONTo(out, graph, export.APIJSONOptions{
 			IncludeLibraryStubs: opts.IncludeLibraryStubs, LibraryReferences: opts.LibraryReferences,
-			InheritedMembers: opts.InheritedMembers, Projection: opts.Projection,
-			ProjectionGraph: opts.ProjectionGraph,
+			InheritedMembers: opts.InheritedMembers, Interchange: opts.Interchange,
+			Projection: opts.Projection, ProjectionGraph: opts.ProjectionGraph,
 		})
 	default:
 		return &NotWritableError{Format: to}

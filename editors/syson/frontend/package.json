@@ -1,6 +1,6 @@
 {
   "name": "@openmbee/syson-mdk",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "private": false,
   "type": "module",
   "main": "dist/syson-mdk.cjs.js",
@@ -51,7 +51,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "typescript": "5.9.3",
-    "vite": "8.3.8",
+    "vite": "8.4.0",
     "vitest": "4.1.12"
   },
   "scripts": {
