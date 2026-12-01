@@ -77,7 +77,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		// A declaration is no candidate for what it itself subsets, redefines or references.
 		flow := flowAt(doc.Content, scope, offset)
-		specializing, payload := declarationTargetAt(doc.Content, offset)
+		specializing, redefining, payload := declarationTargetAt(doc.Content, offset)
 		switch {
 		case !specializing:
 		case flow != nil && payload:
@@ -88,8 +88,8 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		switch {
 		case flow != nil && payload && specializing:
-			// A flow's payload may name any feature the flow has, one of the payload's own name included.
-			for _, sym := range s.ws.MembersOfRedefinable(scope, flow.Owner(), c.declaring) {
+			// A redefinition names what the flow inherits; a subsetting, a feature the flow still has.
+			for _, sym := range s.ws.MembersOfSpecializable(scope, flow.Owner(), c.declaring, redefining) {
 				c.addSymbol(s, sym)
 			}
 		case flow != nil && payload:
@@ -99,6 +99,9 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			}
 		}
 		for ; scope != nil; scope = scope.Parent() {
+			if scope == flow && payload && redefining {
+				continue // a feature of the flow is none its payload may redefine
+			}
 			for _, sym := range scope.Members() {
 				c.addSymbol(s, sym)
 			}
@@ -539,8 +542,8 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 }
 
 // declarationTargetAt reports whether offset sits where the declaration being written names what it
-// subsets, redefines or references, and whether it names that, or its type, for the payload after a flow's `of`.
-func declarationTargetAt(content []byte, offset int) (specializing, payload bool) {
+// specializes, whether by a redefinition, and whether it names that, or its type, for a flow's payload.
+func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload bool) {
 	offset = nameStart(content, offset)
 	afterOf, inList, target := false, false, false
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
@@ -559,13 +562,14 @@ func declarationTargetAt(content []byte, offset int) (specializing, payload bool
 			afterOf, inList, target = false, false, false
 		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":
 			// A value follows: the names in it are not what the declaration specializes.
-			return false, false
+			return false, false, false
 		case t.Kind == lexer.Colon:
-			inList, target, specializing = true, true, false
+			inList, target, specializing, redefining = true, true, false, false
 		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
 			t.Kind == lexer.Keyword && (t.KeywordID == "subsets" || t.KeywordID == "redefines" ||
 				t.KeywordID == "references" || t.KeywordID == "crosses"):
 			inList, target, specializing = true, true, true
+			redefining = t.Kind == lexer.ColonGtGt || t.Kind == lexer.Keyword && t.KeywordID == "redefines"
 		case t.Kind == lexer.Comma:
 			target = inList
 		case t.Kind == lexer.Identifier, t.Kind == lexer.UnrestrictedName:
@@ -574,7 +578,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, payload bool
 			inList, target = false, false
 		}
 	}
-	return target && specializing, target && afterOf
+	return target && specializing, target && redefining, target && afterOf
 }
 
 // declaringAt returns the element being written in the statement offset is in: the member of one of
@@ -609,10 +613,15 @@ func nameStart(content []byte, offset int) int {
 	return offset
 }
 
-// statementStart returns where the statement offset is in begins: after the last `;`, `{` or `}`.
+// statementStart returns where the statement offset is in begins: after the last `;`, `{` or `}` token,
+// one inside a comment or a quoted name being none.
 func statementStart(content []byte, offset int) int {
-	for offset > 0 && content[offset-1] != ';' && content[offset-1] != '{' && content[offset-1] != '}' {
-		offset--
+	start := 0
+	lx := lexer.New(source.New("", content[:min(offset, len(content))]))
+	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
+		if t.Kind == lexer.Semicolon || t.Kind == lexer.LBrace || t.Kind == lexer.RBrace {
+			start = t.Span.End()
+		}
 	}
-	return offset
+	return start
 }

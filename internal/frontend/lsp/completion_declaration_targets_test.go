@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
 // At the target of each specialization spelling, in each kind of scope, a usage is not offered to
@@ -80,8 +82,15 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 					if _, ok := items[form.self]; ok && form.self != "" {
 						t.Errorf("%s is offered to itself", form.self)
 					}
+					// A feature the flow's body redefines is one a redefinition may name and a subsetting may not.
+					hidden := strings.Contains(form.rest, ":>> payload") && op != ":>>" && op != "redefines"
 					for _, want := range []string{"payload", "a", "after", form.flow} {
-						if _, ok := items[want]; !ok && want != "" {
+						_, ok := items[want]
+						switch {
+						case want == "payload" && hidden && ok:
+							t.Errorf("payload is offered, which the flow no longer has")
+						case want == "payload" && hidden, want == "", ok:
+						default:
 							t.Errorf("%s is not offered", want)
 						}
 					}
@@ -89,4 +98,63 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 			}
 		}
 	}
+}
+
+// At a payload's targets a name is offered exactly when writing it there resolves: per spelling, for a
+// flow whose body or supertype redefines or subsets `payload`, that inherits it twice, or that is typed.
+func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
+	const open = "package M { item def Fuel; flow def Carry { item cargo; }\n" +
+		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n"
+	shapes := []struct{ name, before, flow, rest string }{
+		{"plain", "", "flow f", " from a.o to b.i;"},
+		{"no ends", "", "flow f", ";"},
+		{"body redefines", "", "flow f", " from a.o to b.i { item z :>> payload; }"},
+		{"body subsets", "", "flow f", " from a.o to b.i { item z :> payload; }"},
+		{"supertype redefines", "flow g of c2 :>> payload from a.o to b.i;\n", "flow f :> g", " from a.o to b.i;"},
+		{"inherited twice", "flow g of c2 :>> payload from a.o to b.i; flow h from a.o to b.i;\n", "flow f :> g, h", " from a.o to b.i;"},
+		{"typed", "", "flow f : Carry", " from a.o to b.i;"},
+		{"unnamed flow", "", "flow", " from a.o to b.i;"},
+		{"message", "", "message f", " from a to b;"},
+	}
+	for _, sh := range shapes {
+		for _, op := range []string{":>", "subsets", ":>>", "redefines", "::>", "references"} {
+			for _, pl := range []struct{ name, self, text string }{
+				{"named", "x", " of x " + op + " "},
+				{"unnamed", "", " of " + op + " "},
+				{"named payload", "payload", " of payload " + op + " "},
+				{"second target", "x", " of x " + op + " sib, "},
+				{"after a redefinition", "x", " of x :>> payload " + op + " "},
+				{"after a multiplicity", "x", " of x [1] " + op + " "},
+			} {
+				t.Run(strings.Join([]string{sh.name, op, pl.name}, "/"), func(t *testing.T) {
+					decl := sh.flow + pl.text
+					src := open + sh.before + decl + sh.rest + "\n item after; } }\n"
+					items := completionAt(t, src, decl)
+					for _, name := range []string{"payload", "c2", "z", "cargo", "f", "g", "h", "a", "sib", "after"} {
+						// A reference subsetting does not find `payload` through a flow definition typing the flow.
+						if name == pl.self || name == "payload" && sh.name == "typed" && (op == "::>" || op == "references") {
+							continue
+						}
+						_, offered := items[name]
+						if resolves := resolvesAfter(src, decl, name); offered != resolves {
+							t.Errorf("%s offered = %t, resolves = %t", name, offered, resolves)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// resolvesAfter reports whether name, written in src after marker, names an element there.
+func resolvesAfter(src, marker, name string) bool {
+	at := strings.Index(src, marker) + len(marker)
+	ws := model.NewWorkspace()
+	ws.Open("/tmp/resolves.sysml", []byte(src[:at]+name+src[at:]), 1)
+	for _, d := range ws.Diagnostics("/tmp/resolves.sysml") {
+		if d.Code == "unresolved" && d.Span.Offset <= at+len(name) && at <= d.Span.End() {
+			return false
+		}
+	}
+	return true
 }

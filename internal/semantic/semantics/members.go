@@ -37,10 +37,10 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
-// MembersOfRedefinable returns the members of sym a declaration being written in it may name as
-// what it redefines or subsets: itself absent, and no redefinition in sym masking what it inherits.
-func (m *Model) MembersOfRedefinable(sym, declaring *symbols.Symbol) []*symbols.Symbol {
-	return m.membersOf(sym, memberViewRedefinable, declaring)
+// MembersOfSubsettable returns what declaring, being written in sym, may subset: sym's members,
+// declaring absent and what it redefines masked as by any other feature of sym.
+func (m *Model) MembersOfSubsettable(sym, declaring *symbols.Symbol) []*symbols.Symbol {
+	return m.membersOf(sym, memberViewSubsettable, declaring)
 }
 
 // memberView selects which of a type's members MembersOf reports.
@@ -55,13 +55,13 @@ const (
 	// memberViewDeclaring is the view a declaration being written in the type
 	// has: itself absent, and the mask it causes suspended.
 	memberViewDeclaring
-	// memberViewRedefinable is the declaring view with no redefinition mask at all.
-	memberViewRedefinable
+	// memberViewSubsettable is the effective view with the declaration being written absent.
+	memberViewSubsettable
 )
 
 // pending reports whether the view leaves the declaration being written out of its owner's members.
 func (v memberView) pending() bool {
-	return v == memberViewDeclaring || v == memberViewRedefinable
+	return v == memberViewDeclaring || v == memberViewSubsettable
 }
 
 // memberKey keys a memoized members answer: the declaring view is asked per

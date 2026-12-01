@@ -836,9 +836,9 @@ func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symb
 	return out
 }
 
-// MembersOfRedefinable returns the members of sym that declaring, being written in it, may name as what it
-// redefines or subsets, as seen from scope. A nil declaring stands for every redefinition in sym.
-func (w *Workspace) MembersOfRedefinable(scope *symbols.Scope, sym, declaring *symbols.Symbol) []*symbols.Symbol {
+// MembersOfSpecializable returns what declaring, being written in sym, may name from scope as what it
+// redefines (a member of one of sym's supertypes, KerML 8.3.3.3.6) or else subsets (one sym has, declaring apart).
+func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring *symbols.Symbol, redefining bool) []*symbols.Symbol {
 	if scope == nil || sym == nil {
 		return nil
 	}
@@ -846,7 +846,13 @@ func (w *Workspace) MembersOfRedefinable(scope *symbols.Scope, sym, declaring *s
 	defer w.mu.Unlock()
 	var out []*symbols.Symbol
 	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
-		out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfRedefinable(sym, declaring))
+		if !redefining {
+			out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring))
+			return
+		}
+		for _, general := range sem.DirectSupertypes(sym) {
+			out = append(out, w.memberSymbolsLocked(resolver, sem, scope, general)...)
+		}
 	})
 	return out
 }

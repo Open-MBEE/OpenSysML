@@ -531,7 +531,7 @@ func (m *Model) namedThrough(sym, target *symbols.Symbol) bool {
 // viewMask returns the elements sym does not inherit under the given view.
 func (m *Model) viewMask(sym *symbols.Symbol, view memberView, declaring *symbols.Symbol) map[*symbols.Symbol]bool {
 	switch {
-	case view == memberViewUnmasked, view == memberViewRedefinable:
+	case view == memberViewUnmasked:
 		return nil
 	case view == memberViewDeclaring && declaring == nil:
 		return m.redefinitionMask(sym, false)
