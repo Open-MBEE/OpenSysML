@@ -58,6 +58,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	path := filepath.Join(*dir, export.LibraryElementIndexName)
 	if *check {
+		// #nosec G304 -- the index sits in the directory named on the command line.
 		committed, err := os.ReadFile(path)
 		if err != nil {
 			fmt.Fprintln(stderr, logPrefix, err)
@@ -70,7 +71,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%s is current (%d bytes)\n", path, len(data))
 		return 0
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		fmt.Fprintln(stderr, logPrefix, err)
 		return 1
 	}

@@ -29,7 +29,7 @@ func openRendered(index *symbols.Index, docs []view.ElementIDDocument, text view
 	resolver.SetModel(model)
 	documents := make([]elementids.Document, 0, len(docs))
 	for _, doc := range docs {
-		documents = append(documents, elementids.Document{File: doc.File, Root: doc.Root, ParseDiags: doc.ParseDiags})
+		documents = append(documents, elementids.Document{File: doc.File, Root: doc.Root, Unreadable: doc.Unreadable})
 	}
 	model.SetSourceText(text)
 	opened := elementids.Open(new(sync.Mutex), index, resolver, model, documents, nil)

@@ -436,7 +436,10 @@ func (s *Session) renderedElementIDs(idx *symbols.Index) view.ElementIDs {
 	documents := make([]view.ElementIDDocument, len(docs))
 	for i, doc := range docs {
 		roots[i] = doc.AST
-		documents[i] = view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST, ParseDiags: doc.ParseDiagnostics}
+		documents[i] = view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST}
+		if syntax := parser.SyntaxErrorOf(documents[i].File.Name(), documents[i].File, doc.ParseDiagnostics); syntax != nil {
+			documents[i].Unreadable = syntax
+		}
 	}
 	if opened := s.renderedIDs; opened.index != idx || !slices.Equal(opened.docs, docs) || !slices.Equal(opened.roots, roots) {
 		s.renderedIDs = sessionRenderedIDs{index: idx, docs: docs, roots: roots, ids: view.OpenElementIDs(idx, documents, s.sessionSourceText())}

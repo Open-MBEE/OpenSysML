@@ -8,6 +8,7 @@ import (
 
 	"go.lsp.dev/protocol"
 
+	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // the element ids sysml-lsp links
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 

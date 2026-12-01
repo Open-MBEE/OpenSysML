@@ -3,7 +3,6 @@ package view
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -29,9 +28,10 @@ type ElementIDs interface {
 
 // ElementIDDocument is one document of the model a table of element ids is opened over, as parsed.
 type ElementIDDocument struct {
-	File       *source.SourceFile
-	Root       *ast.RootNamespace
-	ParseDiags []parser.Diagnostic
+	File *source.SourceFile
+	Root *ast.RootNamespace
+	// Unreadable is why the parser could not read the document whole, nil when it could.
+	Unreadable error
 }
 
 // ElementIDSource opens the table of the model docs make over index, reading through a semantic

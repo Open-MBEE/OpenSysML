@@ -166,7 +166,7 @@ func (m *CachedModel) elementReader() *elementReader {
 		documents := make([]elementids.Document, 0, len(m.Documents))
 		for _, doc := range m.Documents {
 			if doc != nil {
-				documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, ParseDiags: doc.ParseDiags})
+				documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
 			}
 		}
 		// The book walks the model's ownership through the semantic model, which memoizes

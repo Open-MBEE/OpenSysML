@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
-	_ "embed" // the generated index of the bundled library's element ids
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
@@ -24,9 +23,6 @@ import (
 // LibraryElementIndexName is the generated file BuildLibraryElementIndex's bytes are
 // committed as, beside this package (`make stdlib-element-ids`); never edited by hand.
 const LibraryElementIndexName = "stdlib.elementids"
-
-//go:embed stdlib.elementids
-var bundledLibraryElementIndex []byte
 
 const (
 	libraryElementIndexMagic   = "OSYSMLEID"
@@ -65,7 +61,7 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 		workers.Go(func() {
 			for number := range next {
 				if failures[number] = ctx.Err(); failures[number] == nil {
-					elements[number], relationships[number], failures[number] = index.documentIndexRecords(documents[number], uint16(number))
+					elements[number], relationships[number], failures[number] = index.documentIndexRecords(documents[number], uint16(number)) // #nosec G115 -- the count was held to 1<<16 above
 				}
 			}
 		})
@@ -94,7 +90,7 @@ func BuildLibraryElementIndex(ctx context.Context, src libs.Source) ([]byte, err
 		if err != nil {
 			return nil, err
 		}
-		out = binary.AppendUvarint(out, uint64(len(sorted)/table.size))
+		out = binary.AppendUvarint(out, uint64(len(sorted)/table.size)) // #nosec G115 -- a count is never negative
 		out = append(out, sorted...)
 	}
 	return out, nil
@@ -144,8 +140,8 @@ func (index *libraryIndex) documentIndexRecords(doc string, number uint16) (elem
 // relationshipKey keys a relationship record by its document's number and its notation's span.
 func relationshipKey(number uint16, span source.Span) []byte {
 	key := binary.BigEndian.AppendUint16(nil, number)
-	key = binary.BigEndian.AppendUint32(key, uint32(span.Offset))
-	return binary.BigEndian.AppendUint32(key, uint32(span.Len))
+	// #nosec G115 -- a library file is far smaller than 2^32 bytes
+	return binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(key, uint32(span.Offset)), uint32(span.Len))
 }
 
 // parsedDocument reads and parses one document of the index's library.
@@ -223,7 +219,7 @@ func decodeLibraryElementIndex(data []byte, src libs.Source) (*libraryElementInd
 	}
 	index := &libraryElementIndex{numbers: map[string]uint16{}}
 	count, ok := uvarint()
-	if !ok {
+	if !ok || count > 1<<16 {
 		return nil, errLibraryElementIndex
 	}
 	for range count {
@@ -231,7 +227,7 @@ func decodeLibraryElementIndex(data []byte, src libs.Source) (*libraryElementInd
 		if !ok || size > uint64(len(rest)) {
 			return nil, errLibraryElementIndex
 		}
-		index.numbers[string(rest[:size])] = uint16(len(index.documents))
+		index.numbers[string(rest[:size])] = uint16(len(index.documents)) // #nosec G115 -- the count was held to 1<<16 above
 		index.documents = append(index.documents, string(rest[:size]))
 		rest = rest[size:]
 	}

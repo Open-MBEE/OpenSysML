@@ -2630,7 +2630,9 @@ relationships, implied features, memberships, literals and multiplicities) are r
 an index generated from the bundled library and built into the service. A service built over a
 library other than the one the index was generated from reads no such id from it: the lookup
 answers `element not found` for them and a library relationship edge carries no `elementId`,
-never an id of another library's element.
+never an id of another library's element. A WebAssembly build of a command that links the
+converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
+answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
 `minimal` `ports` value includes only ports used by rendered connections; `full` includes every
 declared port. The service advertises this method as

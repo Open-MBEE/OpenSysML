@@ -287,6 +287,16 @@ func TestCombinedWireParity(t *testing.T) {
 				if err != nil {
 					return nil, err
 				}
+				// The module links no converter, so its rendering carries no element id.
+				for _, node := range response.GetNodes() {
+					node.ElementId = ""
+					for _, port := range node.GetPorts() {
+						port.ElementId = ""
+					}
+				}
+				for _, edge := range response.GetEdges() {
+					edge.ElementId = ""
+				}
 				return mustMarshal(t, response), nil
 			},
 		},

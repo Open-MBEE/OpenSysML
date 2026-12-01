@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
@@ -413,7 +414,11 @@ func (w *Workspace) elementIDsLocked() view.ElementIDs {
 	docs := make([]view.ElementIDDocument, 0, len(names))
 	for _, name := range names {
 		doc := w.docs[name]
-		docs = append(docs, view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST, ParseDiags: doc.ParseDiagnostics})
+		entry := view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST}
+		if syntax := parser.SyntaxErrorOf(name, entry.File, doc.ParseDiagnostics); syntax != nil {
+			entry.Unreadable = syntax
+		}
+		docs = append(docs, entry)
 	}
 	w.elementIDs, w.elementIDsGen, w.elementIDsKnown = view.OpenElementIDs(w.index, docs, w.sourceText()), w.generation, true
 	return w.elementIDs

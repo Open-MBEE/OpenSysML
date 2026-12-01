@@ -16,9 +16,21 @@ import (
 
 // Document is one document of the model a book addresses, as it was parsed.
 type Document struct {
-	File       *source.SourceFile
-	Root       *ast.RootNamespace
-	ParseDiags []parser.Diagnostic
+	File *source.SourceFile
+	Root *ast.RootNamespace
+	// Unreadable is why the parser could not read the document whole, nil when it could.
+	Unreadable error
+}
+
+// Unreadable is the reason a document parsed with diags could not be read whole, nil when it was.
+func Unreadable(file *source.SourceFile, diags []parser.Diagnostic) error {
+	if file == nil {
+		return nil
+	}
+	if syntax := convert.SyntaxErrorOf(file.Name(), file, diags); syntax != nil {
+		return syntax
+	}
+	return nil
 }
 
 // Model is a book with what it was made over.
@@ -44,8 +56,8 @@ func Open(mu sync.Locker, index *symbols.Index, resolver *resolve.Resolver, sem 
 		if doc.File == nil || doc.Root == nil {
 			continue
 		}
-		if syntax := convert.SyntaxErrorOf(doc.File.Name(), doc.File, doc.ParseDiags); syntax != nil {
-			unreadable[doc.File.Name()] = syntax
+		if doc.Unreadable != nil {
+			unreadable[doc.File.Name()] = doc.Unreadable
 		}
 		written = append(written, export.ModelDocument{File: doc.File, Root: doc.Root})
 	}
