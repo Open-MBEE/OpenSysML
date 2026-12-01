@@ -495,7 +495,7 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.Kind.ReferenceSubsettingSpecializes() {
 		return true
 	}
-	// A state's `entry`, `do` or `exit` action is a perform action usage, an event occurrence (SysML 8.3.17.6).
+	// A state's `entry`, `do` or `exit` action is a perform action usage, referential (SysML 8.3.17.14).
 	if usage.IsStateAction() {
 		return false
 	}
