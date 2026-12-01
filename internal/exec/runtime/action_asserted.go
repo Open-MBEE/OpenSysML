@@ -123,14 +123,36 @@ func (e *performances) nodeViolation(perf *actionFrame) error {
 	return nil
 }
 
+// ownBindingConflict reports a binding between two features of the performance's own
+// action whose ends both hold values and hold unequal ones.
+func (perf *actionFrame) ownBindingConflict(ctx *Context) error {
+	if perf.graph == nil {
+		return nil
+	}
+	for _, binding := range perf.graph.OwnBindings {
+		left, heldLeft := perf.data[perf.key(binding.Ends[0])]
+		right, heldRight := perf.data[perf.key(binding.Ends[1])]
+		if heldLeft && heldRight && !ctx.equalValues(left, right) {
+			return &bindingConflictError{Left: binding.Ends[0], Right: binding.Ends[1], LeftValue: left, RightValue: right}
+		}
+	}
+	return nil
+}
+
 // movedViolation judges the state one token move left: the nested performances still
 // under way and the action's own, but for an action a check judges by its properties
 // and a calculation's flow, whose case reports its assertions as verdicts.
 func (e *ActionExecutor) movedViolation() error {
+	if err := e.root.ownBindingConflict(e.ctx); err != nil {
+		return err
+	}
 	seen := make(map[*actionFrame]bool)
 	for _, t := range e.tokens {
 		for perf := t.frame; perf != nil && perf != e.root && !seen[perf]; perf = perf.parent {
 			seen[perf] = true
+			if err := perf.ownBindingConflict(e.ctx); err != nil {
+				return err
+			}
 			if err := e.nodeViolation(perf); err != nil {
 				return err
 			}

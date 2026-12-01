@@ -84,6 +84,10 @@ type ActionGraph struct {
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
 
+	// OwnBindings are the bindings between two features of the action itself
+	// (`bind a = b;`), which hold the two equal throughout a performance.
+	OwnBindings []OwnBinding
+
 	// ValueBindings are the bindings a node's pins state by their values naming a
 	// feature (`in b = bread;`, `in t = heat.t;`, `out x :>> x = y;`), one per pin,
 	// in node then declaration order, with the other end resolved as a Binding's
@@ -1540,6 +1544,7 @@ func (l *actionEdgeLowerer) usage(n *ast.Usage) error {
 			return err
 		}
 		l.graph.Bindings = append(l.graph.Bindings, bindings...)
+		l.graph.OwnBindings = append(l.graph.OwnBindings, ownBindings(nodes, n, l.scope)...)
 	case ast.UsageSuccession:
 		return l.successionUsage(n)
 	case ast.UsageMetadata:
@@ -1628,6 +1633,7 @@ func lowerInheritedPinConnections(graph *ActionGraph, bodies []*symbols.Scope) e
 				}
 				graph.recordDeclaredIn(u, body)
 				graph.Bindings = append(graph.Bindings, bindings...)
+				graph.OwnBindings = append(graph.OwnBindings, ownBindings(nodes, u, body)...)
 			case ast.UsageFlow:
 				if u.FlowEnds == nil {
 					continue
@@ -1838,6 +1844,29 @@ func lowerPinBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope 
 		out = append(out, withBindingExprs(binding, graph.Exprs))
 	}
 	return out, nil
+}
+
+// OwnBinding is a binding between two features of the action it is written in,
+// each end the plain name of one.
+type OwnBinding struct {
+	Ends [2]string
+}
+
+// ownBindings lowers a binding whose ends each name one feature and no node.
+func ownBindings(nodes nodeLookup, u *ast.Usage, scope *symbols.Scope) []OwnBinding {
+	binding, ok := lowerBinding(u, scope)
+	if !ok {
+		return nil
+	}
+	var own OwnBinding
+	for i, end := range binding.Ends {
+		segments := endSegments(end.Expr)
+		if end.Index != nil || len(segments) != 1 || nodes(segments[0]) != nil {
+			return nil
+		}
+		own.Ends[i] = segments[0]
+	}
+	return []OwnBinding{own}
 }
 
 // pinPath resolves a binding end to the node nodes resolves it to, the nodes it

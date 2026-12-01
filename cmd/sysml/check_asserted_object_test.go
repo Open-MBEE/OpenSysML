@@ -1,0 +1,196 @@
+package main
+
+import (
+	"testing"
+)
+
+// What the performing object holds beyond plain values: a binding connector between two
+// attributes, a redefinition of one as derived or constant, a machine that reacts to a write.
+const assertedObjectModel = `package Ob {
+    private import ScalarValues::*;
+    part def Bound {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = b;
+        action same { assert constraint ok { a < 3 } first start; then action w { assign b := 0; } then done; }
+        action far { assert constraint ok { a < 3 } first start; then action w { assign b := 9; } then done; }
+        action back { assert constraint ok { b < 3 } first start; then action w { assign a := 9; } then done; }
+        action read {
+            attribute c : Integer := 0;
+            first start; then action w { assign b := 2; } then action r { assign c := a; } then done;
+        }
+        action forked {
+            assert constraint ok { a < 3 }
+            first start; then fork f;
+            then x; then y;
+            action x { assign b := 9; } then j;
+            action y { assign a := 9; } then j;
+            join j; then done;
+        }
+    }
+    part bound : Bound;
+    part def Base {
+        attribute n : Integer := 1;
+        attribute d : Integer;
+        attribute k : Integer;
+        attribute lim : Integer;
+        action keep { assert constraint ok { n < lim } first start; then action w { assign n := 2; } then done; }
+        action derive { first start; then action w { assign d := 5; } then done; }
+        action fix { first start; then action w { assign k := 5; } then done; }
+    }
+    part def Narrow :> Base {
+        derived attribute :>> d = n * 2;
+        constant attribute :>> k = 4;
+        attribute :>> lim := 3;
+    }
+    part narrow : Narrow;
+    part def Raised :> Base { attribute :>> lim := 2; }
+    part raised : Raised;
+    part def Kept {
+        attribute n : Integer := 0;
+        attribute t : Integer := 0;
+        exhibit state m {
+            entry; then a;
+            state a { assert constraint small { n < 3 } }
+            transition first a accept when t == 1 do action { assign n := 1; } then a;
+        }
+        action poke { first start; then action x { assign t := 1; } then done; }
+    }
+    part kept : Kept;
+    part def Broken {
+        attribute n : Integer := 0;
+        attribute t : Integer := 0;
+        exhibit state m {
+            entry; then a;
+            state a { assert constraint small { n < 3 } }
+            transition first a accept when t == 1 do action { assign n := 9; } then a;
+        }
+        action poke { first start; then action x { assign t := 1; } then done; }
+    }
+    part broken : Broken;
+    part def Quiet {
+        attribute n : Integer := 0;
+        attribute t : Integer := 0;
+        exhibit state m {
+            entry; then a;
+            state a { assert constraint small { n < 3 } }
+            state b;
+            transition first a accept when t == 5 then b;
+        }
+        action low { first start; then action x { assign n := 2; } then done; }
+        action high { first start; then action x { assign n := 9; } then done; }
+    }
+    part quiet : Quiet;
+    part def Raced {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        attribute k : Integer := 0;
+        bind a = b;
+        action race {
+            assert constraint ok { k == 0 or a < 3 }
+            first start; then fork f;
+            then x; then y;
+            action x { first start; then action x1 { assign b := 9; } then action x2 { assign b := 0; } then done; } then j;
+            action y { first start; then action y1 { assign k := 1; } then action y2 { assign k := 0; } then done; } then j;
+            join j; then done;
+        }
+    }
+    part raced : Raced;
+    action def Held {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = b;
+        assert constraint ok { a < 3 }
+        first start; then action w { assign b := 0; } then done;
+    }
+    action def Parted {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = b;
+        assert constraint ok { a < 3 }
+        first start; then action w { assign b := 9; } then done;
+    }
+    action def Unasserted {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = b;
+        first start; then action w { assign b := 2; } then done;
+    }
+    action def Inner {
+        first start;
+        then action o {
+            attribute a : Integer := 0;
+            attribute b : Integer := 0;
+            bind a = b;
+            first start; then action w { assign a := 4; } then done;
+        }
+        then done;
+    }
+}
+`
+
+// The search and the solver agree on a behavior of an object, or the solver refuses it:
+// nothing the search refutes is proved.
+func TestSolverProvesNothingTheSearchRefutesOfAnObject(t *testing.T) {
+	binary := buildCLI(t)
+	needsSolver(t)
+	const proved, refuted, refused = "standing: holds (proved", "standing: violated", "standing: not covered"
+	rows := []struct {
+		part, action string
+		searched     int
+		solved       int
+		standing     []string
+	}{
+		{"bound", "Bound::same", 0, 2, []string{refused, "a binding connector of the performing object ends at it"}},
+		{"bound", "Bound::far", 1, 2, []string{refused, "a binding connector of the performing object ends at it"}},
+		{"bound", "Bound::back", 1, 2, []string{refused, "a binding connector of the performing object ends at it"}},
+		{"bound", "Bound::read", 1, 2, []string{refused, "a binding connector of the performing object ends at it"}},
+		{"bound", "Bound::forked", 1, 2, []string{refused, "a binding connector of the performing object ends at it"}},
+		{"narrow", "Base::keep", 0, 0, []string{proved}},
+		{"raised", "Base::keep", 1, 1, []string{refuted}},
+		{"narrow", "Base::derive", 1, 2, []string{refused, "the run refuses the write"}},
+		{"narrow", "Base::fix", 1, 2, []string{refused, "the run refuses the write"}},
+		{"kept", "Kept::poke", 0, 2, []string{refused, "the encoding does not carry the machine's transitions"}},
+		{"broken", "Broken::poke", 1, 2, []string{refused, "the encoding does not carry the machine's transitions"}},
+		{"quiet", "Quiet::low", 0, 0, []string{proved}},
+		{"quiet", "Quiet::high", 1, 1, []string{refuted}},
+		{"raced", "Raced::race", 1, 2, []string{refused}},
+	}
+	for _, row := range rows {
+		start := []string{"-instantiate", "Ob::" + row.part, "-action", "Ob::" + row.action + " " + row.part}
+		wantReport(t, check(t, binary, assertedObjectModel, append([]string{"-engine", "check"}, start...)...), row.searched)
+		solved := check(t, binary, assertedObjectModel, append([]string{"-engine", "smt", "-check-timeout", solverTimeout}, start...)...)
+		wantReport(t, solved, row.solved, row.standing...)
+	}
+}
+
+// A binding between two features of an action holds them equal throughout a performance:
+// the run and the search fail the move that parts them, and the solver refuses the action.
+func TestBindingBetweenAnActionsOwnFeaturesIsHeld(t *testing.T) {
+	binary := buildCLI(t)
+	needsSolver(t)
+	const refused = "a binding connector between two features of the action is not encoded"
+	rows := []struct {
+		action           string
+		ran, searched    int
+		conflict         string
+		solved           int
+		solvedSubstrings []string
+	}{
+		{"Held", 0, 0, "", 2, []string{"standing: not covered", refused}},
+		{"Parted", 2, 1, "binding conflict: a = 0, b = 9", 2, []string{"standing: not covered", refused}},
+		{"Unasserted", 2, 1, "binding conflict: a = 0, b = 2", 2, []string{"standing: not covered", refused}},
+		{"Inner", 2, 1, "binding conflict: a = 4, b = 0", 2, []string{"standing: not covered", refused}},
+	}
+	for _, row := range rows {
+		start := []string{"-action", "Ob::" + row.action}
+		var conflict []string
+		if row.conflict != "" {
+			conflict = []string{row.conflict}
+		}
+		wantReport(t, check(t, binary, assertedObjectModel, start...), row.ran, conflict...)
+		wantReport(t, check(t, binary, assertedObjectModel, append([]string{"-engine", "check"}, start...)...), row.searched, conflict...)
+		solved := check(t, binary, assertedObjectModel, append([]string{"-engine", "smt", "-check-timeout", solverTimeout}, start...)...)
+		wantReport(t, solved, row.solved, row.solvedSubstrings...)
+	}
+}
