@@ -493,6 +493,44 @@ func TestAPIJSONProjectionByBodyAnnotationTypes(t *testing.T) {
 	}
 }
 
+// A body annotation is reached from its owner through the membership that owns it,
+// which is the only path once derived properties such as owner are omitted.
+func TestAPIJSONProjectionCarriesBodyAnnotationMemberships(t *testing.T) {
+	graph := graphOfNotation(t, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`)
+	for name, annotation := range map[string]string{"Documentation": "P__Vehicle___400", "Facet": "P__Vehicle___401"} {
+		out, err := WriteAPIJSONWithOptions(graph, APIJSONOptions{Projection: &APIJSONProjection{AnnotationTypes: []string{name}}})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONWithOptions: %v", err)
+		}
+		projected := splitAPIJSONElements(t, out)
+		ids := map[string]bool{}
+		for _, element := range projected {
+			ids[elementField(t, element, "@id")] = true
+		}
+		owning := projectionRefs(t, elementByID(t, projected, annotation), "owningRelationship")
+		if len(owning) != 1 {
+			t.Fatalf("projection by %q: %s states owningRelationship %v, want one", name, annotation, owning)
+		}
+		if !ids[owning[0]] {
+			t.Errorf("projection by %q did not emit %s, the membership owning %s", name, owning[0], annotation)
+		}
+		reached := false
+		for _, relationship := range projectionRefs(t, elementByID(t, projected, "P__Vehicle"), "ownedRelationship") {
+			reached = reached || relationship == owning[0]
+		}
+		if !reached {
+			t.Errorf("projection by %q: P__Vehicle does not own %s", name, owning[0])
+		}
+	}
+}
+
 func TestAPIJSONProjectionByAnnotationMetaclass(t *testing.T) {
 	graph := projectionGraph(t)
 	whole := projectionWhole(t, graph)

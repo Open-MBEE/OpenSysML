@@ -123,6 +123,10 @@ func newAPIJSONProjectionIndex(graph *rdf.Graph, writer *apiJSONElementWriter, p
 			for _, owner := range graph.ObjectsView(subject, rdf.SysML+pOwner) {
 				annotationTypes.add(name, owner)
 			}
+			// The membership is how the owner reaches the member once owner, a derived property, is omitted.
+			for _, membership := range graph.ObjectsView(subject, rdf.SysML+pOwningRelationship) {
+				annotationTypes.add(name, membership)
+			}
 			apiJSONAddAnnotationBinding(graph, annotationTypes, name, subject)
 		}
 	}
