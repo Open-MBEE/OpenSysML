@@ -146,7 +146,16 @@ name point is on, the same way: it asks the server for the buffer's Run and
 Evaluate lenses, so it offers exactly the elements lsp-mode shows one on. Away
 from such a name, or with a prefix argument, it reads the element from the
 minibuffer by its qualified name. `sysml` is looked for beside the server, then in
-the project's `bin/` if you allowed its build, then on `exec-path`. Bind it if you like:
+the project's `bin/` if you allowed its build, then on `exec-path`.
+
+With either client, a model opened over TRAMP is run on its own host: the server and
+`sysml` are looked for there, `sysml-lsp-server-path` names a file of that host, and
+the command is given the host's own file names. They are looked for as `sysml-lsp` and
+`sysml` there, without the `.exe` of an Emacs on Windows. With Eglot, `sysml` is looked
+for beside a server entered at the `C-u M-x eglot` prompt, which may be a `~/...` or
+`~account/...` name of that host.
+
+Bind `sysml-eglot-run-element` if you like:
 
 ```elisp
 (with-eval-after-load 'sysml-eglot
@@ -221,7 +230,7 @@ renderings the REPL's `%view` prints and the VS Code diagram panel shows:
 | `RET` | Visit the element's declaration |
 | `n` / `p` | Next / previous element |
 | `v` | Pick another view |
-| `t` | Toggle the server's plain-text rendering |
+| `t` | Toggle the server's text rendering, its element tree highlighted as SysML |
 | `i` | Draw it as a picture with `mmdc` |
 | `g` | Render again |
 | `q` | Quit the window |

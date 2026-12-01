@@ -251,6 +251,16 @@ type Model struct {
 	rootNamespaces map[string]*symbols.Symbol
 }
 
+// A reader of the index alone asks name lookup for a name the index left to it, with
+// a model to judge the filters that decide it.
+func init() {
+	symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		resolver := resolve.New(idx)
+		NewModel(resolver)
+		return resolver.LeftToLookup
+	})
+}
+
 // NewModel creates a semantic model backed by the given name resolver. The
 // resolver must already be associated with the index whose symbols will be
 // queried. The model attaches itself to the resolver so name resolution sees

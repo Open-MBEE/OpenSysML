@@ -35,8 +35,7 @@ const settingsSection = "sysml"
 
 // applyConformanceSettings switches the workspace's conformance mode to what a
 // settings payload asks for, and reports whether the mode changed: a payload
-// without the setting leaves the mode alone rather than resetting it, and a
-// workspace that cannot answer the new mode says why to the client.
+// without the setting leaves the mode alone rather than resetting it.
 // decodeSettings reads a settings payload as the generic JSON the readers walk;
 // nothing, when it is absent or malformed.
 func decodeSettings(raw protocol.LSPAny) any {
@@ -47,17 +46,12 @@ func decodeSettings(raw protocol.LSPAny) any {
 	return payload
 }
 
-func (s *Server) applyConformanceSettings(ctx context.Context, payload any) bool {
+func (s *Server) applyConformanceSettings(payload any) bool {
 	strict, ok := strictConformanceSetting(payload)
 	if !ok {
 		return false
 	}
-	if err := s.ws.SetConformanceMode(diag.ConformanceModeOf(strict)); err != nil {
-		if s.client != nil {
-			_ = s.client.ShowMessage(ctx, &protocol.ShowMessageParams{Type: protocol.MessageTypeError, Message: err.Error()})
-		}
-		return false
-	}
+	s.ws.SetConformanceMode(diag.ConformanceModeOf(strict))
 	return true
 }
 
@@ -86,7 +80,7 @@ func (s *Server) DidChangeConfiguration(ctx context.Context, params *protocol.Di
 	settings := decodeSettings(params.Settings)
 	s.applyFormatSettings(settings)
 	s.applyHoverSettings(settings)
-	modeChanged := s.applyConformanceSettings(ctx, settings)
+	modeChanged := s.applyConformanceSettings(settings)
 	lintsChanged := s.applyLintSettings(ctx, settings)
 	if s.applyLibraryRootsSetting(settings) {
 		// The walk republishes the open documents, whose imports may now resolve.

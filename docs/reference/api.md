@@ -28,7 +28,10 @@ intended shape. `ParseFile` and `ParseSource` each parse one document; `ParseFil
 `ParseDocuments` parse several as one model, each keeping its own name, so an import between them
 resolves and a diagnostic locates itself in the file it came from. `ParseDocuments` given
 `WithBaseModel(previous)` fills the model's `Affected` with the documents whose results may differ
-from the base model's, under the `parse_sources_affected` capability.
+from the base model's, under the `parse_sources_affected` capability. `WithKeep(false)` answers a
+transient parse — a derived union read for its results — without evicting or promoting a model the
+caller holds, under the `parse_sources_keep` capability; its answer is otherwise the one a kept
+parse gives.
 
 `ExecuteAction`, `ExecuteState` and `RunAnalysis` answer one run, under the scheduling policy
 `WithSchedule`/`Schedule` names (`declared`, `reverse`, `seed:<n>`), on the object
@@ -127,7 +130,8 @@ notation of every document the batch reached, each under the name the parse gave
 model of one document, that one. (`EditResult.Content`, the sole-document notation the contract
 answered first, was deprecated in 0.9.0 and removed in 0.12.0.) The operations name elements declared
 in the model's first document; `ApplyDocumentEdits` names another. A rename or cascade delete
-follows its references into the model's other documents, every touched document is re-parsed
+follows its references into the model's other documents, a rename the names the links of a
+document's prose body write as well, every touched document is re-parsed
 and re-analysed together, and either all of them are answered or the refusal — an `*EditError`
 whose `Referrers` name each referrer with its document — carries none. The client sets the
 request's `accept_documents`, which is what lets a model of several documents be edited: a

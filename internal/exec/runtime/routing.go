@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // errUnroutableSend is returned when a `send … via p` reaches no end able to
@@ -688,7 +689,14 @@ func (ctx *Context) pathSymbol(scope *symbols.Scope, segments []string) (*symbol
 	if scope == nil || ctx.model.resolver == nil || len(segments) == 0 || segments[0] == "" {
 		return nil, false
 	}
-	sym, ok := ctx.lookupName(scope, segments[0])
+	// A namespace may qualify the first (`P::alpha.inPort`): that is a path, not one name.
+	var sym *symbols.Symbol
+	var ok bool
+	if names, parsed := source.QualifiedNameSegments(segments[0]); parsed && len(names) > 1 {
+		sym, ok = ctx.resolveQualified(scope, ast.QualifiedNameOf(names...))
+	} else {
+		sym, ok = ctx.lookupName(scope, segments[0])
+	}
 	for _, segment := range segments[1:] {
 		if !ok || sym == nil {
 			return nil, false
