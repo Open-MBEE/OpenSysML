@@ -335,6 +335,8 @@ func (d *JSourceDocument) UnmarshalJSON(data []byte) error {
 type JParseSourcesRequest struct {
 	Documents         []*JSourceDocument `json:"documents,omitempty"`
 	StrictConformance bool               `json:"strictConformance,omitempty"`
+	// Keep is refused when stated: sysml-engine keeps every model it parses.
+	Keep *bool `json:"keep,omitempty"`
 }
 
 type JParseSourcesResponse struct {
