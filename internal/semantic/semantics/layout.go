@@ -431,8 +431,9 @@ func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, b
 			exact++
 			continue
 		}
-		// Above the owner declaring the member below it, the name only locates that owner.
-		return exact, sameElement(owners[j+1].Owner(), path[i])
+		// A namespace that does not inherit the member below it only locates it; its declaring owner does too.
+		declaring := owners[j+1].Owner()
+		return exact, sameElement(declaring, path[i]) || !m.Conforms(path[i], declaring)
 	}
 	return exact, true
 }
