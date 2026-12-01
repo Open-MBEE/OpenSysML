@@ -480,11 +480,10 @@ func (s *Session) planOwner(p *freshPlan, sym *symbols.Symbol, fqn string) {
 	if !isNestedCase(sym) {
 		return
 	}
-	segments := strings.Split(fqn, "::")
-	if len(segments) < 2 {
+	ownerFQN, ok := heldOwner(fqn)
+	if !ok {
 		return
 	}
-	ownerFQN := strings.Join(segments[:len(segments)-1], "::")
 	if held, _ := s.owningInstance(fqn); held == nil {
 		return
 	}

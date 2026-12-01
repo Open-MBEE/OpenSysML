@@ -35,7 +35,8 @@ func (s *Session) qualifiedNamesOf(idx *symbols.Index, name string, admit func(f
 	var cands []candidate
 	add := func(fqn string) {
 		sym := idx.Declaring(fqn)
-		if sym == nil || !admit(fqn) {
+		// The name is the declaration's own: `widget` ends `'a::widget'` only as text.
+		if sym == nil || !symbols.Spells(sym, name) || !admit(fqn) {
 			return
 		}
 		cands = append(cands, candidate{
