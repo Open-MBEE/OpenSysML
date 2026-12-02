@@ -170,8 +170,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if bindings != nil && lone != nil {
 		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 && op.Drawn {
 			// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
-			features = in.lessWrittenFalse(features, lone, beside, bindings)
 			besideFeatures = setFeatures(features, lone, nil, bindings)
+			features = in.lessWrittenFalse(features, lone, beside, bindings)
 		} else if len(beside) > 0 {
 			features = setFeatures(features, lone, beside, bindings)
 			besideFeatures = features
@@ -234,7 +234,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 	}
 	if bindings != nil && lone != nil {
-		more, err := m.setBeside(i, op, r, beside, target, bindings, besideFeatures)
+		more, err := m.setBeside(i, op, r, lone, beside, target, bindings, besideFeatures)
 		if err != nil {
 			return nil, err
 		}
@@ -402,8 +402,8 @@ func setFeatures(known []string, site *semantics.LayoutSite, beside []*semantics
 	return features
 }
 
-// lessWrittenFalse is known less the features site binds `false` where one of beside binds none
-// and the drawing states none: a drawing shows no such switch, so it is left as written.
+// lessWrittenFalse is known less the features site binds `false` where one of beside, the other
+// statements, binds none and the drawing states none: a drawing shows no such switch.
 func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
 	content := m.Source.Bytes()
 	return slices.DeleteFunc(slices.Clone(known), func(feature string) bool {
@@ -423,12 +423,16 @@ func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, besi
 
 // setBeside gives each of beside, the other annotations about the one node of target, what the
 // edit states: the features it rewrites in them all, leaving the ones only some of them state.
-func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, beside []*semantics.LayoutSite, target layoutTarget, bindings []MetadataValue, features []string) ([]splice, error) {
+func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, site *semantics.LayoutSite, beside []*semantics.LayoutSite, target layoutTarget, bindings []MetadataValue, all []string) ([]splice, error) {
 	var splices []splice
-	for _, other := range beside {
+	for k, other := range beside {
 		in, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
 		if err != nil {
 			return nil, err
+		}
+		features := all
+		if op.Drawn {
+			features = in.lessWrittenFalse(all, other, append(slices.Concat(beside[:k], beside[k+1:]), site), bindings)
 		}
 		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
 			// One about another element too keeps that element's, and what it alone states of the node.

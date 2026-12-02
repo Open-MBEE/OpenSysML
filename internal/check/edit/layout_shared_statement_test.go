@@ -203,3 +203,24 @@ func TestAMergedNodesWrittenFalseIsKeptWhereOnlyOneStatementStatesIt(t *testing.
 		}
 	}
 }
+
+// A drawing recoloured leaves the `bold = false` of the statement drawing its node, and removes
+// the `bold = true` another states, which the drawing does not show, in either order of the two.
+func TestADrawingOfAMergedNodeRemovesTheBoldItDoesNotShow(t *testing.T) {
+	for _, stated := range [][3]string{{"bold = false; ", "bold = true; ", ""}, {"bold = false; ", "", "bold = true; "}} {
+		src := usageChainHead + undrawnTanks + "\tpart def Yard { part tank3 : Tank; }\n" +
+			"\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve; expose Yard::tank3::valve;\n" +
+			"\t\tmetadata Style about Plant::tank1::valve { fill = \"#00FF00\"; " + stated[0] + "}\n" +
+			"\t\tmetadata Style about Plant::tank2::valve { fill = \"#00FF00\"; " + stated[1] + "}\n" +
+			"\t\tmetadata Style about Yard::tank3::valve { fill = \"#00FF00\"; " + stated[2] + "}\n\t}\n}\n"
+		op := SetStyle("P::Plant::tank2::valve", "P::v", &semantics.Style{Fill: "#FFCC00"})
+		op.Drawn = true
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(res.Content); strings.Count(got, "bold = false;") != 1 || strings.Contains(got, "bold = true;") || strings.Count(got, "fill = \"#FFCC00\";") != 3 {
+			t.Errorf("stated %q: the drawing wrote:\n%s", stated, got)
+		}
+	}
+}
