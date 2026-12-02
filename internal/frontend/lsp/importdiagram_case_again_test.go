@@ -143,10 +143,10 @@ func TestImportDiagramRecolorsARoleAndResetsItsSpecializationsBesideTheElements(
 	}
 }
 
-// TestImportDiagramRecolorsARoleApartInTwoNestedViews recolors a case's role in one nested view and
-// a specialization's, styled on its own, in another: each view's Style is its own, so both are written.
-func TestImportDiagramRecolorsARoleApartInTwoNestedViews(t *testing.T) {
-	const src = `package Trips {
+// TestImportDiagramRecolorsAMemberApartInTwoNestedViews recolors a member in one view and its inheritor's,
+// styled on its own, in a view nested beside it: each view's Style is its own, so both are written.
+func TestImportDiagramRecolorsAMemberApartInTwoNestedViews(t *testing.T) {
+	const cases = `package Trips {
 	private import OpenSysMLRenderings::*;
 	private import DiagramLayout::*;
 	use case def Base {
@@ -177,34 +177,64 @@ func TestImportDiagramRecolorsARoleApartInTwoNestedViews(t *testing.T) {
 	}
 }
 `
-	s, docURI := renderServer(t, "trips.sysml", src)
-	doc := protocol.TextDocumentIdentifier{URI: docURI}
-	exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::v", Form: "drawio"})
-	if err != nil {
-		t.Fatal(err)
+	const parts = `package Trips {
+	private import DiagramLayout::*;
+	part def Base {
+		part valve { @DiagramLayout::Style { fill = "#B3D9FF"; } }
 	}
-	edited := exported.Artifact
-	for _, recolor := range []struct{ was, id, now string }{{"#B3D9FF", "n4", "#FF0000"}, {"#C0C0C0", "n14", "#00FF00"}} {
-		node := regexp.MustCompile(`(<object id="` + recolor.id + `"[^>]*>\s*<mxCell style="[^"]*fillColor=)` + recolor.was + `;`)
-		if !node.MatchString(edited) {
-			t.Fatalf("no driver %s filled %s in the export:\n%s", recolor.id, recolor.was, edited)
+	part def Trip :> Base;
+	view v : StandardViewDefinitions::GeneralView {
+		expose Base::**; expose Trip::**;
+		view n : StandardViewDefinitions::GeneralView {
+			expose Trip::**;
+			metadata Style about Trip::valve { fill = "#C0C0C0"; }
 		}
-		edited = node.ReplaceAllString(edited, "${1}"+recolor.now+";")
 	}
-	out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, View: "Trips::v", Content: edited})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Edit == nil {
-		t.Fatalf("import = %+v, want both recolors written", out)
-	}
-	applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
-	want := strings.NewReplacer(`about Base::driver { fill = "#B3D9FF"; }
+}
+`
+	for _, c := range []struct {
+		name, src     string
+		first, second string
+		inline        bool
+		want          *strings.Replacer
+	}{
+		{"two case views, in the views", cases, "n4", "n14", false, strings.NewReplacer(`about Base::driver { fill = "#B3D9FF"; }
 		}
 		view o`, `about Base::driver { fill = "#FF0000"; }
 		}
-		view o`, "#C0C0C0", "#00FF00").Replace(src)
-	if applied != want {
-		t.Errorf("import wrote:\n%s\nwant:\n%s", applied, want)
+		view o`, "#C0C0C0", "#00FF00")},
+		{"a declaration's Style and a nested view's, beside the elements", parts, "n1", "n6", true,
+			strings.NewReplacer("#B3D9FF", "#FF0000", "#C0C0C0", "#00FF00")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", c.src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::v", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := exported.Artifact
+			for _, recolor := range []struct{ was, id, now string }{{"#B3D9FF", c.first, "#FF0000"}, {"#C0C0C0", c.second, "#00FF00"}} {
+				node := regexp.MustCompile(`(<object id="` + recolor.id + `"[^>]*>\s*<mxCell style="[^"]*fillColor=)` + recolor.was + `;`)
+				if !node.MatchString(edited) {
+					t.Fatalf("no node %s filled %s in the export:\n%s", recolor.id, recolor.was, edited)
+				}
+				edited = node.ReplaceAllString(edited, "${1}"+recolor.now+";")
+			}
+			params := &ImportDiagramParams{TextDocument: doc, View: "Trips::v", Content: edited}
+			if c.inline {
+				params = &ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited}
+			}
+			out, err := s.ImportDiagram(params)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil {
+				t.Fatalf("import = %+v, want both recolors written", out)
+			}
+			if applied, want := applyWorkspaceEdit(t, c.src, out.Edit, docURI), c.want.Replace(c.src); applied != want {
+				t.Errorf("import wrote:\n%s\nwant:\n%s", applied, want)
+			}
+		})
 	}
 }
