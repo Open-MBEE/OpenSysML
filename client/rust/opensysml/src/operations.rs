@@ -7,14 +7,14 @@ use crate::capabilities::{
     CAPABILITY_COMPARE_RESULTS, CAPABILITY_COMPLEX_VALUES, CAPABILITY_CONVERT,
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS, CAPABILITY_CONVERT_COMPACT, CAPABILITY_CONVERT_DOCUMENTS,
     CAPABILITY_CONVERT_INHERITED_MEMBERS, CAPABILITY_CONVERT_LIBRARY_STUBS,
-    CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES, CAPABILITY_ENGINES,
-    CAPABILITY_ENUM_VALUES, CAPABILITY_EXPORT_GRAPHS, CAPABILITY_FUNCTION_VALUES,
-    CAPABILITY_IMPORT_DATA, CAPABILITY_INFINITY_VALUE, CAPABILITY_INLINE_DOCUMENT_QUERY,
-    CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS, CAPABILITY_METAOBJECT_VALUES,
-    CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY, CAPABILITY_PARSE_SOURCES,
-    CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PERFORMER, CAPABILITY_QUERY,
-    CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
-    CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
+    CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
+    CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES, CAPABILITY_EXPORT_GRAPHS,
+    CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA, CAPABILITY_INFINITY_VALUE,
+    CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
+    CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY,
+    CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED, CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_PERFORMER, CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES,
+    CAPABILITY_RECORD_RUN, CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
     CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
     CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
@@ -79,8 +79,7 @@ pub struct SourcesOptions {
     /// `parse_sources_affected` capability.
     pub base_model_hash: String,
     /// Whether the service keeps the model; `false` answers a transient parse.
-    /// `None` keeps it; needs `parse_sources_keep`. This version's request cannot
-    /// carry it, so a stated value is refused as [`Error::InvalidRequest`].
+    /// `None` keeps it; needs `parse_sources_keep`.
     pub keep: Option<bool>,
 }
 
@@ -324,12 +323,6 @@ impl Connection {
         documents: &[SourceDocument],
         options: &SourcesOptions,
     ) -> Result<Model, Error> {
-        if let Some(keep) = options.keep {
-            // Sending the request without it would keep the model the caller asked not to.
-            return Err(Error::InvalidRequest(format!(
-                "keep={keep} cannot be stated: this client's ParseSources request has no keep field"
-            )));
-        }
         let encoded = documents_to_wire(documents)?;
         let mut capabilities = vec![CAPABILITY_PARSE_SOURCES];
         if documents.iter().any(SourceDocument::has_language) {
@@ -341,6 +334,9 @@ impl Connection {
         if !options.base_model_hash.is_empty() {
             capabilities.push(CAPABILITY_PARSE_SOURCES_AFFECTED);
         }
+        if options.keep.is_some() {
+            capabilities.push(CAPABILITY_PARSE_SOURCES_KEEP);
+        }
         self.require_all(&capabilities)?;
         let response: wire::ParseSourcesResponse = self.gated_rpc(
             "ParseSources",
@@ -348,6 +344,7 @@ impl Connection {
                 documents: encoded,
                 strict_conformance: options.strict_conformance,
                 base_model_hash: options.base_model_hash.clone(),
+                keep: options.keep,
             },
             &capabilities,
         )?;
@@ -408,6 +405,9 @@ impl Connection {
         }
         if options.include_check_diagnostics {
             required.push(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS);
+        }
+        if options.projection.as_ref().is_some_and(|p| !p.is_empty()) {
+            required.push(CAPABILITY_CONVERT_PROJECTION);
         }
         self.require_all(&required)?;
         let response =

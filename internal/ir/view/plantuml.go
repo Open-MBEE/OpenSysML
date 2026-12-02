@@ -414,7 +414,7 @@ func (w *plantumlWriter) writeCaseMixedNode(node *Node, depth int, mixed bool) {
 	case node.Kind == "subject":
 		fmt.Fprintf(&w.b, "%srectangle %s as %s%s\n", indent, label, node.ID, w.decoration(node))
 	case node.Kind == "objective":
-		if url, ok := w.links.URL(node.Origin); ok {
+		if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 			note := strings.ReplaceAll(w.plantumlLabel(node), `\n`, "\n")
 			fmt.Fprintf(&w.b, "%snote as %s%s\n", indent, node.ID, w.noteDecoration(node))
 			for _, line := range strings.Split(note, "\n") {
@@ -492,7 +492,7 @@ func (w *plantumlWriter) writeStateNode(node *Node, depth int, starts map[string
 	}
 	for _, child := range node.Children {
 		for _, edge := range starts[child.ID] {
-			w.writeArrow(indent+"  ", "[*]", edge.To, plantumlArrow(edge.Kind), edge.Label, Origin{}, false)
+			w.writeArrow(indent+"  ", "[*]", edge.To, plantumlArrow(edge.Kind), edge.Label, Origin{}, "", false)
 		}
 	}
 	fmt.Fprintf(&w.b, "%s}\n", indent)
@@ -566,9 +566,9 @@ func (w *plantumlWriter) writeEdge(edge Edge) {
 }
 
 // writeArrow writes one arrow statement between two aliases.
-func (w *plantumlWriter) writeArrow(indent, from, to, arrow, label string, origin Origin, sequence bool) {
+func (w *plantumlWriter) writeArrow(indent, from, to, arrow, label string, origin Origin, elementID string, sequence bool) {
 	link := ""
-	if url, ok := w.links.URL(origin); ok {
+	if url, ok := w.links.URL(origin, elementID); ok {
 		link = " [[" + url + "]]"
 	}
 	if label == "" {
@@ -601,7 +601,7 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 	if edge.ToLabel != "" {
 		to = plantumlQuote(plantumlEdgeText(w.kind, edge.ToLabel)) + " " + to
 	}
-	w.writeArrow("", from, to, arrow, edge.Label, edge.Origin, sequence)
+	w.writeArrow("", from, to, arrow, edge.Label, edge.Origin, edge.ElementID, sequence)
 }
 
 // plantumlEdgeText preserves case and mixed relationship guillemets in labels.
@@ -681,7 +681,7 @@ func (w *plantumlWriter) decoration(node *Node) string {
 		// PlantUML draws a pseudostate only when its stereotype stands alone.
 		fmt.Fprintf(&out, " <<%s>>", pseudostate)
 		if _, unlinked := plantumlUnlinkedPseudostates[pseudostate]; !unlinked || (w.kind != KindState && w.kind != KindAction) {
-			if url, ok := w.links.URL(node.Origin); ok {
+			if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 				fmt.Fprintf(&out, " [[%s]]", url)
 			}
 		}
@@ -693,7 +693,7 @@ func (w *plantumlWriter) decoration(node *Node) string {
 	if shape := plantumlShapeStereotype(node); shape != "" && shape != node.Kind {
 		fmt.Fprintf(&out, " <<%s>>", shape)
 	}
-	if url, ok := w.links.URL(node.Origin); ok {
+	if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 		fmt.Fprintf(&out, " [[%s]]", url)
 	}
 	switch {

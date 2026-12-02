@@ -71,7 +71,7 @@ func (ctx *Context) bindVariation(feat *EffectiveFeature, selection Value, owner
 		return Value{}, fmt.Errorf("%w: %s is not a variant of %s (%s)",
 			errNotAVariant, variant.Name, name, ctx.variantSummary(feat.Symbol))
 	}
-	ctx.selectVariant(variantSelection{owner: owner, variation: name}, variant.Name)
+	ctx.selectVariant(variantSelection{owner: owner, variation: ctx.model.semantics.VariationPointOwning(variant)}, variant.Name)
 	return ctx.variantValue(feat.Symbol, variant, owner)
 }
 

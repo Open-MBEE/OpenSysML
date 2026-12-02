@@ -658,7 +658,9 @@ public sealed class ModelQueryDocsTests
         Assert.Equal(new ViewGeometry(300, 40, 120, 60.5, hasSize: true, collapsed: true, unplaced: false), loop.Geometry);
         Assert.Equal(new ViewStyle("#FFE8BD", "#333333", "#000000", "Arial", 11, bold: true, italic: true), loop.Style);
         Assert.Equal((true, "Pump", "pump : Pump", true, "n1"), (pump.NameSynthesized, pump.Type, pump.Text, pump.StandIn, pump.Parent));
-        Assert.Equal([new ViewPort("n2.0", "outlet", "FluidPort", "out", inherited: false), new ViewPort("n2.1", "vent", string.Empty, string.Empty, inherited: true)], pump.Ports);
+        Assert.Equal([new ViewPort("n2.0", "outlet", "FluidPort", "out", inherited: false, "Plant__Pump__outlet"), new ViewPort("n2.1", "vent", string.Empty, string.Empty, inherited: true, string.Empty)], pump.Ports);
+        Assert.Equal(("Plant__Loop", "rectangle"), (loop.ElementId, loop.Shape));
+        Assert.Equal((string.Empty, string.Empty), (pump.ElementId, pump.Shape));
         Assert.Equal(new SourceSpan("lib.sysml", 0, 0, 0, 0), pump.Origin);
         Assert.Equal(new ViewGeometry(0, 0, 0, 0, hasSize: false, collapsed: true, unplaced: true), pump.Geometry);
         Assert.Null(pump.Style);
@@ -668,6 +670,7 @@ public sealed class ModelQueryDocsTests
         Assert.Equal([new ViewPoint(400, 70), new ViewPoint(0.5, 120.25)], supply.Route);
         Assert.Equal(new ViewStyle(string.Empty, "#0000FF", string.Empty, string.Empty, 0, bold: false, italic: false), supply.Style);
         Assert.Equal(new SourceSpan("views.sysml", 20, 3, 21, 9), supply.Origin);
+        Assert.Equal(("Plant__Loop__supply", string.Empty), (supply.ElementId, view.Edges[1].ElementId));
         Assert.Equal((null, null), (view.Edges[1].Origin, view.Edges[1].Style));
         Assert.Empty(view.Edges[1].Route);
         Assert.Equal(["name", "type"], view.Columns);

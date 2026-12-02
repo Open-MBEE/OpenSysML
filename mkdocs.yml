@@ -106,16 +106,21 @@ not_in_nav: |
   project/bitwise-complement.md
   project/constraint-body-steps.md
   project/constraint-body-metadata-equations.md
+  project/api-json-projection.md
   project/case-bound-subject-query.md
   project/integration-provenance-followup.md
   project/query-metadata-surfaces.md
   project/fmi-evaluation-sessions.md
   project/fmi-series-outputs.md
+  project/nonkeeping-parse.md
   project/persistent-parse-cache.md
   project/strict-redefinition-validation.md
+  project/structured-render-element-ids.md
+  project/structured-render-node-shape.md
   project/exception-handlers.md
   project/pilot-differential.md
   project/api-json-differential.md
+  project/wasm-lsp-size.md
   project/spec-pilot-gap-register.md
   project/library-and-prefix-sweep.md
   project/roadmap.md

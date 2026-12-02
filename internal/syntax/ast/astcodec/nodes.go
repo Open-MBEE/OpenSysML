@@ -665,6 +665,8 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.base(&n.NodeBase)
 		e.node(n.Target)
 		e.node(n.Value)
+		e.nodes(n.Members)
+		e.w.Bool(n.HasBody)
 	case *ast.AssumeMember:
 		e.base(&n.NodeBase)
 		e.prefixes(n.Prefixes)
@@ -1182,6 +1184,8 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		d.base(&n.NodeBase)
 		n.Target = d.node()
 		n.Value = d.node()
+		n.Members = d.nodes()
+		n.HasBody = d.r.Bool()
 	case *ast.AssumeMember:
 		d.base(&n.NodeBase)
 		n.Prefixes = d.prefixes()

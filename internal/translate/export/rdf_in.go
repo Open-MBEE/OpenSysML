@@ -76,6 +76,9 @@ type element struct {
 	// against the collapsed property it restates, but never written, since the
 	// notation states the collapsed form.
 	implied bool
+	// inExpression marks a member an expression body declares: the expression
+	// writes it, so it is no member of the declaration holding the expression.
+	inExpression bool
 	// expressions holds the notation of each expression-valued property, keyed
 	// by predicate, resolved from the expression graph the property points at.
 	expressions map[string]string
@@ -126,6 +129,21 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	metaclasses, err := checkTypes(graph)
 	if err != nil {
 		return nil, err
+	}
+	if err := checkImpliedIncluded(graph); err != nil {
+		return nil, err
+	}
+	if includesImplied(graph) {
+		// The notation has no form for an implied relationship: the model is read as written without them.
+		if err := dropIncludedImplied(graph); err != nil {
+			return nil, err
+		}
+		if warn != nil {
+			warn(ImpliedOmittedNotice)
+		}
+		if metaclasses, err = checkTypes(graph); err != nil {
+			return nil, err
+		}
 	}
 	statedNames := map[string]bool{}
 	for _, subject := range graph.Subjects() {
@@ -959,6 +977,14 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 			return nil, err
 		}
 		el.implied = implied
+		el.inExpression = mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
+		if !el.implied && !el.inExpression && mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(parent.iri)) {
+			// The expression writes its member's head and body members only.
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("the element <%s>", el.iri),
+				Note: "a member of an expression's body owns it, and it restates nothing that member's notation writes, so it would be dropped; " + rdfLimitationsNote,
+			}
+		}
 	}
 	return roots, nil
 }
@@ -2021,15 +2047,9 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
 	annotations := d.identityAnnotations(el)
-	if el.metaclass == mAssignment {
-		// An assignment takes no body: the body it is a member of states its identity.
-		if err := d.identityStatedByOwner(el, "assignment"); err != nil {
-			return err
-		}
-		annotations = nil
-	}
 	if d.aboutWritten[el] {
-		// A send's body would hold the annotation at the position its payload has.
+		// The body the node is a member of states its identity: a send's own
+		// body would hold the annotation at the position its payload has.
 		annotations = nil
 	}
 	about, err := d.memberNodeAnnotations(children)
@@ -2141,15 +2161,15 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 }
 
 // bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
-var bodilessNodes = map[string]string{mAssignment: "assignment", mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
+var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
-// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named send, `about` it,
-// for the head of the body the members are in: between two members it would end their `then` chain.
+// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named assignment or
+// send, `about` it, for the head of the body the members are in: between two members it would end their `then` chain.
 func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -4309,7 +4329,7 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	var out []*element
 	for _, child := range el.children {
 		headEnd := child.metaclass == mFlowEnd && d.headEnd(child, el)
-		if child != cross && child != payload && !headEnd && !child.implied && d.metadataSigil(child) != "#" {
+		if child != cross && child != payload && !headEnd && !child.implied && !child.inExpression && d.metadataSigil(child) != "#" {
 			out = append(out, child)
 		}
 	}
@@ -5005,7 +5025,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.
-	if !el.implied {
+	if !el.implied && !el.inExpression {
 		d.wanted.references[key] = wantedReference{
 			qualified: spelled,
 			written:   written,

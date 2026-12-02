@@ -59,6 +59,10 @@ const structureDifferentialExpectation = "testdata/structure_differential_expect
 var updateStructureDifferential = flag.Bool("update-structure-differential", false,
 	"re-record testdata/structure_differential_expected.txt from this run")
 
+// structureDifferentialIncludesImplied has the sweep compare the model and the output with implied
+// relationships included. That agreement is measured, not yet gated.
+var structureDifferentialIncludesImplied = os.Getenv("OPENSYSML_STRUCTURE_DIFFERENTIAL_INCLUDE_IMPLIED") != ""
+
 // structureDifferentialRoot is the root a corpus file belongs to: the most
 // specific downloaded corpus root, else the committed examples or fixtures.
 func structureDifferentialRoot(path string) string {
@@ -239,9 +243,9 @@ func TestSymbolStructureMatchesGraphStructure(t *testing.T) {
 		}
 		t.Logf("%s absent; skipping its root", root.name)
 	}
-	if filter != "" {
-		for name, total := range totals {
-			t.Logf("filtered run, not checked against the expectation:\n%s", total.record(name))
+	if filter != "" || structureDifferentialIncludesImplied {
+		for _, name := range slices.Sorted(maps.Keys(totals)) {
+			t.Logf("filtered or implied-including run, not checked against the expectation:\n%s", totals[name].record(name))
 		}
 		return
 	}
@@ -425,7 +429,7 @@ func differentialOf(path string, data []byte) (*structureDifferential, bool) {
 		return nil, false
 	}
 	docs := []ModelDocument{{File: sf, Root: root}}
-	graph, res, encoders, err := modelToRDF(docs, IDQualifiedName)
+	graph, res, encoders, err := modelToRDF(docs, IDQualifiedName, structureDifferentialIncludesImplied)
 	if err != nil || len(encoders) == 0 {
 		return nil, false
 	}
