@@ -768,7 +768,8 @@ func (m Model) checkCopies(ops []Operation) error {
 			if m.followsDefinition(i, op, copied, sem) {
 				// A specialization's node follows the statement: another value for it needs a statement of its own.
 				if own := written(i, copied).site; (own == nil || own == key.site) && slices.IndexFunc(ops, func(other Operation) bool {
-					return other.Annotation == op.Annotation && other.Target == copied.Target && !sameAnnotationValue(other, op)
+					return other.Annotation == op.Annotation && other.Target == copied.Target && other.View == copied.View &&
+						other.ImportedFrom == copied.ImportedFrom && !sameAnnotationValue(other, op)
 				}) >= 0 {
 					copies[key], unalike[key] = append(copies[key], c.FQN), true
 				}
