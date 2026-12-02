@@ -69,7 +69,9 @@ func loadSources(t *testing.T, names []string, contents [][]byte) (*Renderer, *s
 		}
 		return sf.Text(span)
 	}
-	return NewRenderer(sem, resolver, text), idx
+	renderer := NewRenderer(sem, resolver, text)
+	UseDeclarationIDs(renderer)
+	return renderer, idx
 }
 
 // lookup is the symbol a fixture declares under fqn.

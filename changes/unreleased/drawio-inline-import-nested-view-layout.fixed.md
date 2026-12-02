@@ -1,0 +1,1 @@
+- **An inline draw.io import of a node a nested view draws rewrites that view's annotation.** Moving a node drawn by a view nested in the imported one, when both views state a `Layout` about it, rewrote the outer view's `Layout`, which the nested view does not read, so the node stayed where it was. The annotation the nested view states is now the one rewritten.
