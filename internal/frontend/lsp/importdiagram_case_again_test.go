@@ -109,33 +109,37 @@ func TestImportDiagramRecolorsACasesRoleAndItsSpecializationsApart(t *testing.T)
 	}
 }
 
-// A draw.io file recoloring a role by the Style in its declaration and resetting the color of
-// the role a specializing case inherits: the one Style is about both, so nothing is written.
+// A draw.io file recoloring a role colored by the Style in its declaration and resetting the color
+// of the copy another case draws of it, in either order: the one Style is about both, so nothing is written.
 func TestImportDiagramRecolorsARoleAndResetsItsSpecializationsBesideTheElements(t *testing.T) {
 	src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"),
 		"actor driver;", "actor driver { @DiagramLayout::Style { fill = \"#B3D9FF\"; line = \"#236FA1\"; } }", 1)
-	s, docURI := renderServer(t, "trips.sysml", src)
-	doc := protocol.TextDocumentIdentifier{URI: docURI}
-	drawn := render(t, s, docURI, "Trips::trips")
-	exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	edited := exported.Artifact
-	for through, fill := range map[string]string{"Base": "fillColor=#00FF00;", "Trip": ""} {
-		id := regexp.QuoteMeta(caseRoles(drawn, "driver")[through].ID)
-		node := regexp.MustCompile(`(<object id="` + id + `"[^>]*>\s*<mxCell style="[^"]*)fillColor=#B3D9FF;`)
-		if !node.MatchString(edited) {
-			t.Fatalf("no node of %s's driver filled #B3D9FF in the export:\n%s", through, edited)
-		}
-		edited = node.ReplaceAllString(edited, "${1}"+fill)
-	}
-	out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Edit != nil || len(out.Refused) != 1 || !strings.Contains(out.Refused[0].Message, "edit them alike") {
-		t.Fatalf("import = %+v, want it refused with nothing written", out)
+	for _, c := range []struct{ recolored, reset string }{{"Base", "Trip"}, {"Trip", "Base"}} {
+		t.Run(c.recolored+" recolored, "+c.reset+" reset", func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := exported.Artifact
+			for through, fill := range map[string]string{c.recolored: "fillColor=#00FF00;", c.reset: ""} {
+				id := regexp.QuoteMeta(caseRoles(drawn, "driver")[through].ID)
+				node := regexp.MustCompile(`(<object id="` + id + `"[^>]*>\s*<mxCell style="[^"]*)fillColor=#B3D9FF;`)
+				if !node.MatchString(edited) {
+					t.Fatalf("no node of %s's driver filled #B3D9FF in the export:\n%s", through, edited)
+				}
+				edited = node.ReplaceAllString(edited, "${1}"+fill)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit != nil || len(out.Refused) != 1 || !strings.Contains(out.Refused[0].Message, "edit them alike") {
+				t.Fatalf("import = %+v, want it refused with nothing written", out)
+			}
+		})
 	}
 }
 
