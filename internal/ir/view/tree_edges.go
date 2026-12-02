@@ -384,7 +384,8 @@ func (g *treeGraph) edgesOf(node *Node, site treeSite) {
 		}
 		if to := g.node(target); to != nil && to != node && !g.nested(node, to) {
 			g.add(Edge{From: node.ID, To: to.ID, Kind: kind, Label: label, Origin: nodeOrigin(sym.DocName, rel),
-				Route: g.r.specializationRouteOf(site.view, sym, target, g.out)}, nil)
+				ElementID: g.r.structuralID(sym, rel, kind, target),
+				Route:     g.r.specializationRouteOf(site.view, sym, target, g.out)}, nil)
 		}
 	}
 	if semantics.IsView(sym) {
@@ -445,7 +446,8 @@ func (g *treeGraph) exposeEdges(node *Node, view *symbols.Symbol) {
 		if to == nil || to == node || g.nested(node, to) {
 			continue
 		}
-		g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeExpose, Label: exposeLabel(imp), Origin: nodeOrigin(view.DocName, imp)}, nil)
+		g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeExpose, Label: exposeLabel(imp), Origin: nodeOrigin(view.DocName, imp),
+			ElementID: g.r.importID(view, imp)}, nil)
 	}
 }
 

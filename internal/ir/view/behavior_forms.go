@@ -7,6 +7,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // The kinds of the action nodes §8.2.3.17 gives a figure of their own: the
@@ -174,9 +175,9 @@ func (r *Renderer) compoundCompartments(graph *lower.ActionGraph, node program.N
 	var compartments []Compartment
 	defer func() { numberRows(ids, compartments) }()
 	var bodies []compoundBody
-	expression := func(name string, expr lower.Extent) {
-		if expr.Written {
-			compartments = append(compartments, Compartment{Name: name, Rows: statementRows(r.extentText(doc, expr))})
+	expression := func(name string, at lower.Extent, expr ast.Node) {
+		if at.Written {
+			compartments = append(compartments, Compartment{Name: name, Rows: statementRows(r.extentText(doc, at), r.expressionID(expr))})
 		}
 	}
 	section := func(kind string, block *lower.Block) {
@@ -194,19 +195,19 @@ func (r *Renderer) compoundCompartments(graph *lower.ActionGraph, node program.N
 		switch {
 		case stmt.For():
 			if iteration := r.iterationText(doc, stmt); iteration != "" {
-				compartments = append(compartments, Compartment{Name: "for iterator", Rows: statementRows(iteration)})
+				compartments = append(compartments, Compartment{Name: "for iterator", Rows: statementRows(iteration, r.elementID(stmt.VariableSymbol))})
 			}
 			section(loopBodyKind, &stmt.Body)
 		case stmt.PostTested():
 			section(loopBodyKind, &stmt.Body)
-			expression("until condition", stmt.ConditionAt())
+			expression("until condition", stmt.ConditionAt(), stmt.Condition)
 		default:
-			expression("while condition", stmt.ConditionAt())
+			expression("while condition", stmt.ConditionAt(), stmt.Condition)
 			section(loopBodyKind, &stmt.Body)
-			expression("until condition", stmt.UntilAt())
+			expression("until condition", stmt.UntilAt(), stmt.Until)
 		}
 	case lower.If:
-		expression("if condition", stmt.ConditionAt())
+		expression("if condition", stmt.ConditionAt(), stmt.Condition)
 		section(thenBodyKind, &stmt.Then)
 		section(elseBodyKind, stmt.Else)
 	}
@@ -239,7 +240,7 @@ func numberRows(ids *nodeIDs, compartments []Compartment) {
 func (r *Renderer) resultCompartments(calc *symbols.Symbol, ids *nodeIDs) []Compartment {
 	var rows []*Node
 	for _, expr := range semantics.OwnedResultExpressions(calc) {
-		rows = append(rows, statementRows(r.nodeText(calc.DocName, expr.Node))...)
+		rows = append(rows, statementRows(r.nodeText(calc.DocName, expr.Node), r.expressionID(expr.Node))...)
 	}
 	if len(rows) == 0 {
 		return nil
@@ -249,12 +250,12 @@ func (r *Renderer) resultCompartments(calc *symbols.Symbol, ids *nodeIDs) []Comp
 	return compartments
 }
 
-// statementRows is the one row of a compartment holding an expression.
-func statementRows(text string) []*Node {
+// statementRows is the one row of a compartment holding an expression, the element of id.
+func statementRows(text, id string) []*Node {
 	if text == "" {
 		return nil
 	}
-	return []*Node{{Kind: statementRowKind, Text: text}}
+	return []*Node{{Kind: statementRowKind, Text: text, ElementID: id}}
 }
 
 // statementListRows lists a body of statements as compartment rows, each as
@@ -269,9 +270,9 @@ const statementIndent = "  "
 
 func (r *Renderer) indentedStatementRows(doc string, statements []lower.Statement, indent string) []*Node {
 	var rows []*Node
-	row := func(text string) {
+	row := func(text, id string) {
 		if text != "" {
-			rows = append(rows, &Node{Kind: statementRowKind, Text: indent + text})
+			rows = append(rows, &Node{Kind: statementRowKind, Text: indent + text, ElementID: id})
 		}
 	}
 	body := func(block *lower.Block) {
@@ -285,30 +286,60 @@ func (r *Renderer) indentedStatementRows(doc string, statements []lower.Statemen
 			rows = append(rows, r.indentedStatementRows(doc, stmt.Steps(), indent)...)
 		case lower.Loop:
 			if stmt.PostTested() {
-				row("loop")
+				row("loop", r.declarationID(stmt.Node))
 				body(&stmt.Body)
 				if at := stmt.ConditionAt(); at.Written { // a `loop { }` written without `until` has none
-					row(joinNonEmpty("until", r.extentText(doc, at)))
+					row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.Condition))
 				}
 				continue
 			}
-			row(r.statementText(doc, stmt))
+			row(r.statementText(doc, stmt), r.declarationID(stmt.Node))
 			body(&stmt.Body)
 			if at := stmt.UntilAt(); at.Written {
-				row(joinNonEmpty("until", r.extentText(doc, at)))
+				row(joinNonEmpty("until", r.extentText(doc, at)), r.expressionID(stmt.Until))
 			}
 		case lower.If:
-			row(r.statementText(doc, stmt))
+			row(r.statementText(doc, stmt), r.declarationID(stmt.Node))
 			body(&stmt.Then)
 			if stmt.Else != nil {
-				row("else")
+				row("else", r.declarationID(stmt.Else.Node))
 				body(stmt.Else)
 			}
 		default:
-			row(r.statementText(doc, statement))
+			row(r.statementText(doc, statement), r.statementID(statement))
 		}
 	}
 	return rows
+}
+
+// statementID is the id of the element a statement listed as a row is: the action or declaration it
+// writes, a `return` by the expression it yields.
+func (r *Renderer) statementID(statement lower.Statement) string {
+	switch stmt := statement.(type) {
+	case lower.Send:
+		return r.declarationID(stmt.Node)
+	case lower.Assign:
+		return r.declarationID(stmt.Node)
+	case lower.Effect:
+		return r.declarationID(stmt.Node)
+	case lower.Declare:
+		return r.declarationID(stmt.Node)
+	case lower.DeclareUsage:
+		if stmt.Node == nil {
+			return ""
+		}
+		return r.declarationID(stmt.Node)
+	case lower.Unsupported:
+		return r.declarationID(stmt.Node)
+	case lower.Assert:
+		if stmt.Node == nil {
+			return ""
+		}
+		return r.declarationID(stmt.Node)
+	case lower.Return:
+		return r.expressionID(stmt.Value)
+	}
+	return ""
 }
 
 // statementText writes one statement's head as the notation does: a loop or

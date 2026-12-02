@@ -106,8 +106,8 @@ func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
 			if err := protojson.Unmarshal(body, &got); err != nil {
 				t.Fatalf("decode engine RenderView as protojson: %v\n%s", err, body)
 			}
-			if !proto.Equal(want, &got) {
-				t.Errorf("engine RenderView JSON differs from the gRPC answer:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
+			if !proto.Equal(withoutElementIDs(want), &got) {
+				t.Errorf("engine RenderView JSON differs from the gRPC answer beyond its element ids:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
 			}
 		})
 	}

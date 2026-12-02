@@ -16,7 +16,7 @@ use normalize::normalize;
 use opensysml::{
     wire, AnalysisOptions, Connection, ConvertOptions, ConvertSource, DocumentForm, DocumentValue,
     EditError, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language, Layout,
-    Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Query,
+    Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection, Query,
     RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
     Status, SweepOptions, SweepRange, SymbolOptions, Value as SysmlValue, VerifyOptions,
 };
@@ -668,6 +668,11 @@ impl Runner {
             omit_derived: request.omit_derived,
             keep_derived: request.keep_derived,
             include_check_diagnostics: request.include_check_diagnostics,
+            projection: request.projection.map(|projection| Projection {
+                qualified_names: projection.qualified_names,
+                metaclasses: projection.metaclasses,
+                annotation_types: projection.annotation_types,
+            }),
         };
         match self
             .connection

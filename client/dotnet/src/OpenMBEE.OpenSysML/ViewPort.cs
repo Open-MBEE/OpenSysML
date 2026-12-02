@@ -11,18 +11,21 @@ public sealed record ViewPort
     /// <param name="type">The port's declared type, as the notation writes it; empty when untyped.</param>
     /// <param name="direction">The port's direction, as the service spells it.</param>
     /// <param name="inherited">Whether the node's owner has the port from its type rather than declares it.</param>
+    /// <param name="elementId">The id the model's written forms give the feature; empty when no element declares the port.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    internal ViewPort(string id, string name, string type, string direction, bool inherited)
+    internal ViewPort(string id, string name, string type, string direction, bool inherited, string elementId)
     {
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(type);
         ArgumentNullException.ThrowIfNull(direction);
+        ArgumentNullException.ThrowIfNull(elementId);
         Id = id;
         Name = name;
         Type = type;
         Direction = direction;
         Inherited = inherited;
+        ElementId = elementId;
     }
 
     /// <summary>The port's id within the rendering, which <see cref="ViewEdge.FromPort"/> and <see cref="ViewEdge.ToPort"/> name.</summary>
@@ -42,4 +45,10 @@ public sealed record ViewPort
     /// <c>^</c> before the name. <see cref="Name"/> stays the bare name.
     /// </summary>
     public bool Inherited { get; }
+
+    /// <summary>
+    /// The id the model's written forms give the feature, which stays the same across renderings where <see cref="Id"/>
+    /// does not; empty when no element declares the port.
+    /// </summary>
+    public string ElementId { get; }
 }

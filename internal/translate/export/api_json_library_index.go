@@ -30,6 +30,9 @@ type libraryIndex struct {
 	// the element form of each of its documents a reader asked for.
 	source libs.Source
 	forms  sync.Map // document name -> *libraryDocumentForm
+	// elements is the generated index of the ids the catalogs derive none of; nil for
+	// a library the index was not generated from, whose ids it leaves unnamed.
+	elements func() *libraryElementIndex
 }
 
 // stubMetaclass is libraryStubMetaclass for sym under the index's lock.
@@ -66,12 +69,24 @@ var (
 func sharedLibraryIndex() *libraryIndex {
 	sharedLibraryIndexOnce.Do(func() {
 		base, source := libs.SharedLibrary()
-		resolver := resolve.New(base)
-		model := semantics.NewModel(resolver)
-		catalog := identity.LibraryCatalogWithOpenSysML(base)
-		sharedLibraryIndexV = &libraryIndex{model: model, resolver: resolver, catalog: catalog, anonymous: identity.AnonymousMemberIndex(model, catalog), source: source}
+		sharedLibraryIndexV = newLibraryIndex(base, source, bundledLibraryElementIndex)
 	})
 	return sharedLibraryIndexV
+}
+
+// newLibraryIndex reads the frozen library base holds, whose text source serves, with
+// the element index generated for it: one generated from other files names none of its ids.
+func newLibraryIndex(base *symbols.Index, source libs.Source, generated []byte) *libraryIndex {
+	resolver := resolve.New(base)
+	model := semantics.NewModel(resolver)
+	catalog := identity.LibraryCatalogWithOpenSysML(base)
+	return &libraryIndex{
+		model: model, resolver: resolver, catalog: catalog, anonymous: identity.AnonymousMemberIndex(model, catalog), source: source,
+		elements: sync.OnceValue(func() *libraryElementIndex {
+			index, _ := decodeLibraryElementIndex(generated, source)
+			return index
+		}),
+	}
 }
 
 // addReferencedLibraryStubs states, for every library element the graph or a
