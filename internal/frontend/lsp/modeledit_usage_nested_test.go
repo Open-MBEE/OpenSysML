@@ -18,6 +18,7 @@ const nestedUsages = `package NestedQA {
  view pumps : InterconnectionView {
   expose Station::**;
   metadata Layout about Station::intake::rotor, Station::outlet::rotor { x = 40; y = 90; }
+  metadata Layout about Station::intake::seal, Station::outlet::seal { x = 40; y = 160; }
   metadata Style about Station::intake::seal, Station::outlet::seal { fill = "#B3D9FF"; line = "#236FA1"; }
  }
 }
@@ -68,7 +69,7 @@ func TestApplyModelEditDragsEachUsagesMemberOfAStatementAboutTwo(t *testing.T) {
 	}
 	out = applyModelEdit(t, s, docURI, again.Version, dragTo(rotors["outlet"], "NestedQA::pumps", 300))
 	applied, again = redraw(t, s, docURI, applied, out, 3, "NestedQA::pumps")
-	if strings.Count(applied, "Layout about") != 2 || !regexp.MustCompile(`metadata Layout about Station::outlet::rotor \{ x = 300; y = \d+; \}`).MatchString(applied) {
+	if strings.Count(applied, "Layout about") != 3 || !regexp.MustCompile(`metadata Layout about Station::outlet::rotor \{ x = 300; y = \d+; \}`).MatchString(applied) {
 		t.Errorf("want outlet's own Layout rewritten in place:\n%s", applied)
 	}
 	if rotors = membersDrawn(again, "rotor"); placedX(rotors["intake"]) != 120 || placedX(rotors["outlet"]) != 300 {
@@ -78,17 +79,14 @@ func TestApplyModelEditDragsEachUsagesMemberOfAStatementAboutTwo(t *testing.T) {
 
 // A draw.io import recoloring one usage's member of a Style about two splits its name out of the
 // view's statement, beside the elements as in the view: the view states it, so its statement is what is drawn.
-// The seals are given a position, as the file of a positioned rendering draws no node without one.
 func TestImportDiagramRecolorsOneUsagesMemberOfAStatementAboutTwo(t *testing.T) {
-	src := strings.Replace(nestedUsages, "  metadata Style about",
-		"  metadata Layout about Station::intake::seal, Station::outlet::seal { x = 40; y = 150; }\n  metadata Style about", 1)
 	for _, inline := range []bool{false, true} {
 		name := "in the view"
 		if inline {
 			name = "beside the elements"
 		}
 		t.Run(name, func(t *testing.T) {
-			s, docURI := renderServer(t, "nested.sysml", src)
+			s, docURI := renderServer(t, "nested.sysml", nestedUsages)
 			doc := protocol.TextDocumentIdentifier{URI: docURI}
 			drawn := render(t, s, docURI, "NestedQA::pumps")
 			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "NestedQA::pumps", Form: "drawio"})
@@ -108,7 +106,7 @@ func TestImportDiagramRecolorsOneUsagesMemberOfAStatementAboutTwo(t *testing.T) 
 			if out.Edit == nil || len(out.Refused) != 0 {
 				t.Fatalf("import = %+v, want it written", out)
 			}
-			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			applied := applyWorkspaceEdit(t, nestedUsages, out.Edit, docURI)
 			for _, want := range []string{
 				`metadata Style about Station::outlet::seal { fill = "#B3D9FF"; line = "#236FA1"; }`,
 				`Style about Station::intake::seal { fill = "#00FF00"; line = "#236FA1"; }`,
