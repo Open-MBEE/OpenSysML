@@ -200,7 +200,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		shared = drawnBy
 	}
 	switch {
-	case bindings == nil && (takesGenerals(sem, target, op.Annotation) || takesDeclared(sem, target, op)):
+	case bindings == nil && (op.generalStated || takesGenerals(sem, target, op.Annotation) || takesDeclared(sem, target, op)):
 		// The general's Route or Style, or the declared member's, is the other owners' too, so the owner's own states nothing.
 		switch {
 		case site == nil:
@@ -765,16 +765,19 @@ func (m Model) checkCopies(ops []Operation) error {
 		keys = append(keys, key)
 		for _, c := range op.Copies {
 			copied := op.as(c)
-			if m.followsDefinition(i, op, copied, sem) {
+			at := slices.IndexFunc(ops, func(other Operation) bool {
+				return other.Annotation == op.Annotation && other.Target == copied.Target && other.View == copied.View &&
+					other.ImportedFrom == copied.ImportedFrom && !sameAnnotationValue(other, op)
+			})
+			own := written(i, copied)
+			switch follows := m.followsDefinition(i, op, copied, sem); {
+			case follows && at >= 0 && (own.site == nil || own.site == key.site):
 				// A specialization's node follows the statement: another value for it needs a statement of its own.
-				if own := written(i, copied).site; (own == nil || own == key.site) && slices.IndexFunc(ops, func(other Operation) bool {
-					return other.Annotation == op.Annotation && other.Target == copied.Target && other.View == copied.View &&
-						other.ImportedFrom == copied.ImportedFrom && !sameAnnotationValue(other, op)
-				}) >= 0 {
-					copies[key], unalike[key] = append(copies[key], c.FQN), true
-				}
-			} else if written(i, copied) == key {
+				copies[key], unalike[key] = append(copies[key], c.FQN), true
+			case !follows && own == key:
 				copies[key] = append(copies[key], c.FQN)
+			case at >= 0 && own.site != nil:
+				ops[at].generalStated = op.Route != nil || op.Style != nil
 			}
 		}
 		sort.Strings(copies[key])

@@ -209,6 +209,9 @@ type Operation struct {
 	// clearedBeside marks an operation whose request also edits the annotation that is about its node
 	// beside the one it writes.
 	clearedBeside bool
+	// generalStated marks a clear of a specialization's own Route or Style whose request states its
+	// general's: the node would follow that one, so its own is emptied whatever the operations' order.
+	generalStated bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout

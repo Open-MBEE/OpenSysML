@@ -238,3 +238,72 @@ func TestImportDiagramRecolorsAMemberApartInTwoNestedViews(t *testing.T) {
 		})
 	}
 }
+
+// TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother clears the Style one nested view
+// states of a specialization's role and recolors the role in another: the cleared node stays cleared.
+func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testing.T) {
+	const src = `package Trips {
+	private import OpenSysMLRenderings::*;
+	private import DiagramLayout::*;
+	use case def Base {
+		subject s;
+		actor driver;
+	}
+	use case def Trip :> Base;
+	part def Site;
+	view v : StandardViewDefinitions::GeneralView {
+		expose Site;
+		view n : CaseView {
+			expose Base; expose Trip;
+			metadata Layout about Base { x = 300; y = 400; }
+			metadata Layout about Trip { x = 600; y = 400; }
+			metadata Layout about Base::driver { x = 1; y = 400; }
+			metadata Layout about Trip::driver { x = 1; y = 500; }
+			metadata Style about Trip::driver { fill = "#C0C0C0"; }
+		}
+		view o : CaseView {
+			expose Base; expose Trip;
+			metadata Layout about Base { x = 300; y = 800; }
+			metadata Layout about Trip { x = 600; y = 800; }
+			metadata Layout about Base::driver { x = 1; y = 800; }
+			metadata Layout about Trip::driver { x = 1; y = 900; }
+		}
+	}
+}
+`
+	const cleared = "n7"
+	for _, c := range []struct{ name, recolored, written string }{
+		{"its general's", "n11", "actor driver {\n\t\t\t@DiagramLayout::Style { fill = \"#00FF00\"; }\n\t\t}"},
+		{"its own", "n14", "use case def Trip :> Base {\n\t\tmetadata DiagramLayout::Style about driver { fill = \"#00FF00\"; }\n\t}"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::v", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := exported.Artifact
+			for id, edit := range map[string][2]string{cleared: {"fillColor=#C0C0C0;", ""}, c.recolored: {"", "fillColor=#00FF00;"}} {
+				node := regexp.MustCompile(`(<object id="` + id + `"[^>]*>\s*<mxCell style="[^"]*)` + edit[0])
+				if !node.MatchString(edited) {
+					t.Fatalf("no driver %s to edit in the export:\n%s", id, edited)
+				}
+				edited = node.ReplaceAllString(edited, "${1}"+edit[1])
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil {
+				t.Fatalf("import = %+v, want the clear and the recolor written", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			for _, want := range []string{"metadata Style about Trip::driver { }", c.written} {
+				if !strings.Contains(applied, want) {
+					t.Errorf("import wrote no %q:\n%s", want, applied)
+				}
+			}
+		})
+	}
+}
