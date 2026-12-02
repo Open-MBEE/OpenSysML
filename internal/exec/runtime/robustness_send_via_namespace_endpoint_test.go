@@ -67,6 +67,11 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		part operator : Operator; part second : Operator;
 		ref part sources : Operator [2] = (operator, second);
 		interface link connect sources.outp to system.inp; }`, "test::operator", 1},
+		{"a_sending_reference_bound_to_a_feature_chain", `part system : Receiver; part operator : Operator;
+		part def Relay { ref part sender : Operator; }
+		part relay : Relay { ref part redefines sender = operator; }
+		ref part source : Operator; bind source = relay.sender;
+		interface link connect source.outp to system.inp; }`, "test::operator", 1},
 		{"ends_in_a_nested_package", `package Inner { part system : Receiver; part operator : Operator; }
 		interface link connect Inner::operator.outp to Inner::system.inp; }`, "test::Inner::operator", 1},
 		{"a_connection_in_a_nested_package", `part system : Receiver;

@@ -371,6 +371,10 @@ func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol, seen map[*sym
 	seen[lead] = true
 	sources := slices.Clone(ctx.namespaceSubsetters()[lead])
 	if class, _ := ctx.namespaceClassMember(lead); class != nil {
+		// A binding end that names no usage may hold any object: only evaluating it tells.
+		if slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == nil }) {
+			return true
+		}
 		sources = append(sources, class.members...)
 	}
 	if decl, ok := lead.Decl.(*ast.Usage); ok && decl.Value != nil {
