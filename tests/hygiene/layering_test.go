@@ -100,6 +100,7 @@ var packageLayer = map[string]string{
 	"internal/exec/objref":              "exec",
 
 	"internal/translate/rdf":               "translate",
+	"internal/translate/rdf/ecore":         "translate",
 	"internal/translate/rdf/ontology":      "translate",
 	"internal/translate/convert":           "translate",
 	"internal/translate/export":            "translate",
