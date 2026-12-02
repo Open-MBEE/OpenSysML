@@ -129,8 +129,10 @@ const annotationsMemberPathAliasFixture = `
 private import DocumentQueries::*;
 private import ScalarValues::*;
 metadata def Tag { attribute label : String; }
+metadata def Meta { attribute 'x.@annotations' : String; }
 part other { @Tag { label = "other"; } }
 part host {
+	@Meta { 'x.@annotations' = "metadata"; }
 	part quoted {
 		attribute '@annotations' : String = "feature";
 		@Tag { label = "built-in"; }
@@ -143,6 +145,7 @@ calc def Aliases :> Query {
 		properties = ("quoted.@annotations", "quoted.'@annotations'", "bound.annotations", "bound.@annotations"),
 		columns = (
 			Column(name = "named", path = "quoted.@annotations"),
+			Column(name = "metadata", path = "Meta::x.@annotations"),
 			Column(name = "namedBound", path = "bound.@annotations")))
 }
 calc def OwnRow :> Query {
@@ -171,6 +174,7 @@ func TestQueryMemberPathBuiltinAliasIsExplicit(t *testing.T) {
 	for column, want := range map[string][][]string{
 		"quoted.@annotations":   builtin,
 		"named":                 builtin,
+		"metadata":              {{"metadata"}},
 		"quoted.'@annotations'": {{"feature"}},
 		"bound.annotations":     empty,
 		"bound.@annotations":    empty,

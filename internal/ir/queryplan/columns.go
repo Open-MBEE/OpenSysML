@@ -166,8 +166,9 @@ func (c *compiler) validColumnPath(path string) bool {
 	}
 	// A member path may end in the "@" spelling of a built-in, as a projected property may.
 	if prefix, _, ok := query.SplitBuiltinAlias(path); ok && prefix != "" {
-		_, member := source.MemberPathSegments(prefix)
-		return member
+		if _, member := source.MemberPathSegments(prefix); member {
+			return true
+		}
 	}
 	metadataSegments, feature, ok := source.MetadataPathSegments(path)
 	if !ok {
