@@ -469,6 +469,10 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "receiverArgument":
 			return e.structureActionArgument(element, "receiverArgument", 2)
 		}
+	case "AssignmentActionUsage":
+		if name == "referent" {
+			return e.structureAssignmentReferent(element)
+		}
 	case "SendActionUsage":
 		switch name {
 		case "payloadArgument":
@@ -5056,6 +5060,11 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	if kind == source.KindKerML {
 		return impliedBases, true
 	}
+	// A control action subsets the feature of its form in place of Actions::actions (SysML v2
+	// 8.3.17 check*ActionUsageSpecialization): a while without `until` inherits untilTest.
+	if base := semantics.ControlBaseFQN(e.structureControlForm(element)); base != "" {
+		impliedBases = []string{base}
+	}
 	nested, ok := e.structureNestedSubsettingFQN(element)
 	if !ok {
 		return nil, false
@@ -5064,6 +5073,30 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 		impliedBases = append(impliedBases, nested)
 	}
 	return impliedBases, true
+}
+
+// structureControlForm is the control form the element's metaclass states; a conditional has an
+// else when it owns a third parameter (SysML v2 8.3.17.10 deriveIfActionUsageElseAction).
+func (e *Evaluator) structureControlForm(element Element) semantics.ControlForm {
+	metaclass, known := e.options.Structure.Metaclass(element)
+	if !known {
+		return semantics.ControlNone
+	}
+	switch metaclass {
+	case "AssignmentActionUsage":
+		return semantics.ControlAssignment
+	case "WhileLoopActionUsage":
+		return semantics.ControlWhileLoop
+	case "ForLoopActionUsage":
+		return semantics.ControlForLoop
+	case "IfActionUsage":
+		parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+		if handled && ok && len(parameters.Values) > 2 {
+			return semantics.ControlIfThenElse
+		}
+		return semantics.ControlIfThen
+	}
+	return semantics.ControlNone
 }
 
 // structureSpecializedGeneralTypes lists the types the element's owned specializations name as general.
@@ -5156,6 +5189,7 @@ func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool)
 		Metaclass: metaclass, OwnerMetaclass: ownerMetaclass,
 		MembershipMetaclass: membershipMetaclass, MembershipKind: membershipKind,
 		Composite: composite.Boolean, Portion: portion,
+		Control: e.structureControlForm(element),
 	}
 	if value, known := e.options.Structure.Attribute(owningType.Element, "isParallel"); known && value.Kind == BooleanValue {
 		nested.OwnerParallel = value.Boolean
@@ -7291,6 +7325,21 @@ func (e *Evaluator) structureLoopVariable(element Element) (Value, bool, bool) {
 		return nullValue(), true, true
 	}
 	return first, true, true
+}
+
+// structureAssignmentReferent derives AssignmentActionUsage::referent: the feature the assignment
+// names after its target, else null (SysML 8.3.17.5 deriveAssignmentActionUsageReferent).
+func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	referent := e.model.AssignmentReferent(sym)
+	if referent == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(referent)), true, true
 }
 
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {

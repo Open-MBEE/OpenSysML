@@ -312,8 +312,29 @@ func (m *Model) accessRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		return out
 	}
 	add(m.symbolByFQN(assignmentAccessedFeatureFQN))
-	add(m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent))
+	add(m.assignedFeature(parts))
 	return out
+}
+
+// assignedFeature is the feature the assignment with parts names after its target, read where the
+// target is written; nil for another control action or while the name is unresolved.
+func (m *Model) assignedFeature(parts *controlParts) *symbols.Symbol {
+	if parts == nil || parts.startingAt == nil {
+		return nil
+	}
+	return m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent)
+}
+
+// AssignmentReferent is the feature the assignment action sym names after its target (SysML v2
+// 8.3.17.5 deriveAssignmentActionUsageReferent); nil for another symbol or an unresolved name.
+func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
+	if m == nil || sym == nil {
+		return nil
+	}
+	if _, ok := statementOf(sym).(*ast.AssignmentActionNode); !ok {
+		return nil
+	}
+	return m.assignedFeature(m.controlPartsOf(sym))
 }
 
 // loopBody is the action usage a loop's body is (SysML.xtext ActionBodyParameter), a parameter
