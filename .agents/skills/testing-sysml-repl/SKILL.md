@@ -5973,7 +5973,7 @@ allocations, so the memstats line tells you which one ran without any debug flag
 |---|---|---|
 | snapshot | `make build-sysml`, or `OPENSYSML_LIBRARY_PATH=<byte-identical copy of internal/workspace/libs/stdlib>` | 13–17 ms, ~67k allocations |
 | parse fallback | `OPENSYSML_LIBRARY_PATH=<copy with one comment appended to any .kerml>` | ~70 ms warm / ~220 ms cold cache, ~455k allocations |
-| no snapshot embedded | `rm internal/workspace/libs/stdlib.snapshot internal/workspace/libs/snapshot_embedded.go && go build -o /tmp/sysml ./cmd/sysml` (what `go install` ships) | the fallback numbers and no WARN from `sysml`; `sysml-grpc -log-level debug` logs `no stdlib snapshot embedded` |
+| no snapshot embedded | `rm internal/workspace/libs/stdlib.snapshot* internal/workspace/libs/snapshot_embedded_*.go && go build -o /tmp/sysml ./cmd/sysml` (what `go install` ships) | the fallback numbers and no WARN from `sysml`; `sysml-grpc -log-level debug` logs `no stdlib snapshot embedded` |
 | structurally corrupt blob | truncate `internal/workspace/libs/stdlib.snapshot`, then `go build` (not `make`, which regenerates it) | `WARN stdlib snapshot unreadable … pack: corrupt stream`, then the fallback numbers |
 
 - The unmodified-copy case is the one that catches a digest computed over the *path* instead of

@@ -600,6 +600,10 @@ func (e *encoder) bodyParameter(subject, base rdf.Term, owner string, body *ast.
 	if err := e.expression(node, e.sysml(pValue), pValue, owner, param.Value); err != nil {
 		return err
 	}
+	if param.HasBody && len(param.Members) == 0 {
+		// Members state a body; an empty one is stated, so `in k {}` is written back as it was.
+		e.graph.Add(node, e.sysx(xHasBody), rdf.Bool(true))
+	}
 	return e.bodyDeclarations(node, node, owner, nil, nil, param.Members)
 }
 
@@ -1309,6 +1313,10 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		// A `for` loop's variable is the feature its head declares, not an expression.
 		return nil
 	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
+		return nil
+	}
 	if !d.isExpressionNode(triple.Object) {
 		return nil
 	}
@@ -1357,7 +1365,6 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if transition := d.triggerTransition(el); transition != nil {
 		written = transition
 	}
-	defer d.writingAssignedValue(el, triple.Predicate.Value)()
 	text, err := d.expressionOperand(triple.Object, written, positionBinding(strings.TrimPrefix(triple.Predicate.Value, rdf.SysML)))
 	if err != nil {
 		return err
@@ -1955,7 +1962,6 @@ func (d *decoder) expressionBodyText(node rdf.Term, in *element) (string, error)
 // bodyParameterText rebuilds one `in` parameter of an expression body. A
 // parameter a graph states as a bare name literal is that name alone.
 func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error) {
-	defer d.writingDeclaration()()
 	if !param.IsIRI() {
 		return "in " + nameText(param.Value) + ";", nil
 	}
@@ -2014,6 +2020,9 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 		return "", err
 	}
 	if len(members) == 0 {
+		if d.boolOf(el, rdf.OpenSysML+xHasBody) {
+			return head + " {}", nil
+		}
 		return head + ";", nil
 	}
 	return head + " { " + strings.Join(members, " ") + " }", nil
@@ -2062,7 +2071,6 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 // bodyMemberText writes one declaration of an expression body from its structure,
 // as a member of a namespace is written: its head, then the body it declares.
 func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
-	defer d.writingDeclaration()()
 	// A graph may state an edge from a body member back to the expression that owns it.
 	if d.openBodyMembers[member.Value] {
 		return "", &UnsupportedError{
@@ -2133,9 +2141,7 @@ func (d *decoder) localElement(node rdf.Term, in *element) (*element, error) {
 			if !d.isExpressionNode(object) {
 				continue
 			}
-			restore := d.writingAssignedValue(el, predicate)
 			text, err := d.expressionOperand(object, in, positionBinding(strings.TrimPrefix(predicate, rdf.SysML)))
-			restore()
 			if err != nil {
 				return nil, err
 			}
@@ -2222,23 +2228,6 @@ func indexText(index operand) string {
 	return index.text
 }
 
-// writingAssignedValue marks the expression under predicate as an assignment's value while it
-// is written, and returns the call ending that.
-func (d *decoder) writingAssignedValue(el *element, predicate string) func() {
-	was := d.assignedValue
-	d.assignedValue = was || predicate == rdf.OpenSysML+xAssignedValue ||
-		predicate == rdf.SysML+pValue && d.metaclass(rdf.IRI(el.iri)) == mAssignment
-	return func() { d.assignedValue = was }
-}
-
-// writingDeclaration ends the assignment's value while a declaration in a body within it is
-// written, whose own value is not the assignment's, and returns the call ending that.
-func (d *decoder) writingDeclaration() func() {
-	was := d.assignedValue
-	d.assignedValue = false
-	return func() { d.assignedValue = was }
-}
-
 func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 	terms, normative, err := d.expressionOperandTerms(node)
 	if err != nil {
@@ -2269,9 +2258,9 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" && (hasReceiver || !d.assignedValue) {
-		// `xs->forAll {…}`, `F {…}`: the one operand written without parentheses is private.
-		// An assignment's value writes `F({…})`, its braces after a name being its own body.
+	if hasFunction && hasReceiver && len(terms) == 1 && terms[0].private && terms[0].name == "" {
+		// `xs->forAll {…}`, `xs->reduce '+'`: the one operand written without parentheses is private. With no receiver
+		// `F({…})` is written: braces after a name are its declaration's body, not the name's.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {
