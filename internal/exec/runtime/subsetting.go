@@ -570,6 +570,11 @@ func (ctx *Context) subsettedNames(sym, owner *symbols.Symbol) []string {
 		names = append(names, ctx.relatedFeatureNames(redefined, owner, ast.RelSubsets)...)
 		names = append(names, ctx.metadataSubsettingNames(redefined, owner)...)
 	}
+	// What an unnamed restatement of sym subsets holds the value they share.
+	for _, restated := range ctx.unnamedRestatements(owner, sym) {
+		names = append(names, ctx.relatedFeatureNames(restated, owner, ast.RelSubsets)...)
+		names = append(names, ctx.implicitSubsettingNames(restated, owner)...)
+	}
 	// A nested usage also subsets the feature of its owner its kind nests under
 	// (SysML v2 §8.3): a part in an item one of its `subparts`.
 	names = append(names, ctx.implicitSubsettingNames(sym, owner)...)

@@ -202,3 +202,12 @@ func TestWithBaseModelSnapshotsTheHash(t *testing.T) {
 		t.Fatalf("base = %q, want the hash the option was made with", o.base)
 	}
 }
+
+// Implied relationships are refused the same way without element_properties_implied, since a
+// service without it would ignore the field and answer the model without them.
+func TestImpliedElementPropertiesAreNotAskedWithoutTheCapability(t *testing.T) {
+	old := &oldCaller{t: t, capabilities: []string{CapabilityElementProperties}}
+	c := &client{caller: old}
+	_, err := c.ElementPropertiesIncludingImplied(context.Background(), &Model{Hash: "h"}, "P::Machine::t", "succession")
+	wantMissingCapability(t, "ElementProperties", err, CapabilityElementPropertiesImplied)
+}

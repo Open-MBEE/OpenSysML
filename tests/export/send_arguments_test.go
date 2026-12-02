@@ -278,3 +278,70 @@ func TestSendBodyRedefinedParametersRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// TestSendBodyUnnamedMembersTakeTheirOwnElementIDs: an unnamed member of a send's body is identified
+// after the argument parameters the send's head owns, so no two elements share an id and the graph
+// reads back, with its source text and without (SysML.xtext SendNode, ActionBody).
+func TestSendBodyUnnamedMembersTakeTheirOwnElementIDs(t *testing.T) {
+	for name, statement := range map[string]string{
+		"documentation":           "action s send new Sig() to p { doc /* d */ }",
+		"unnamed action":          "action s send new Sig() to p { action; }",
+		"typed send":              "action s : T send new Sig() to p { doc /* d */ }",
+		"payload alone":           "action s send new Sig() { doc /* d */ }",
+		"via and to":              "action s send new Sig() via q to p { doc /* d */ action; }",
+		"unnamed send":            "send new Sig() to p { doc /* d */ }",
+		"prefix metadata":         "#M action s send new Sig() to p { doc /* d */ }",
+		"named after the unnamed": "action s send new Sig() to p { doc /* d */ action inner; }",
+		"body parameter":          "action s send new Sig() to p { doc /* d */ action; in x; }",
+		"nested unnamed":          "send new Sig() to p { action { doc /* d */ } }",
+		"state entry":             "state sm { entry send new Sig() to p { doc /* d */ } state idle; }",
+		"transition effect":       "state sm { state idle; transition first idle do send new Sig() to p { doc /* d */ action; } then idle; }",
+	} {
+		t.Run(name, func(t *testing.T) {
+			src := "package P {\n\tattribute def Sig;\n\taction def T;\n\tpart def Q;\n\tmetadata def M;\n\taction def A {\n\t\tref part p : Q;\n\t\tref part q : Q;\n\t\t" + statement + "\n\t}\n}\n"
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := normalizeNotation(src)
+			for form, graph := range map[string][]byte{"with text": turtle, "graph only": withoutTriples(t, turtle, "sysx:sourceText")} {
+				back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+				if err != nil {
+					t.Fatalf("%s: %v", form, err)
+				}
+				if got := normalizeNotation(string(back)); got != want {
+					t.Errorf("%s: round trip changed the model:\n%s\nwant:\n%s", form, got, want)
+					continue
+				}
+				again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("%s: second export: %v", form, err)
+				}
+				first, second := structuralTriples(t, turtle), structuralTriples(t, again)
+				for _, triple := range diffTriples(first, second) {
+					t.Errorf("%s: the second hop lost %s %s %s", form, triple.Subject.Value, triple.Predicate.Value, triple.Object.Value)
+				}
+				for _, triple := range diffTriples(second, first) {
+					t.Errorf("%s: the second hop added %s %s %s", form, triple.Subject.Value, triple.Predicate.Value, triple.Object.Value)
+				}
+			}
+			// The api-json form lists each element once: a shared id would fold two into one entry.
+			out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var elements []map[string]any
+			if err := json.Unmarshal(out, &elements); err != nil {
+				t.Fatal(err)
+			}
+			seen := map[string]bool{}
+			for _, el := range elements {
+				id := el["@id"].(string)
+				if seen[id] {
+					t.Errorf("api-json states the element id %s twice", id)
+				}
+				seen[id] = true
+			}
+		})
+	}
+}

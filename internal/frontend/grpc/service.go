@@ -414,6 +414,10 @@ const CapabilityRenderNodeShape = "render_node_shape"
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
 
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
+
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
 var capabilities = []string{
@@ -489,6 +493,7 @@ var capabilities = []string{
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
 	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
 }
 
 type capabilityAvailability struct {
