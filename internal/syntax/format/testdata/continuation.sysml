@@ -30,6 +30,17 @@ from
 a,
 b
 to c;
+// operands broken under a clause keyword sit one level deeper than it
+#IdentifiedIn dependency
+from
+'ON3.1',
+'ON3.2'
+to S3;
+part hub
+subsets parts,
+wheels
+redefines mass; part rim2
+: Rim;
 comment
 about Hub /* broken before about */
 attribute ok = true

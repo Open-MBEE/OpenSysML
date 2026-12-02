@@ -95,6 +95,10 @@ type formatter struct {
 	lastKeyword string     // its KeywordID, when it is a keyword
 	openComment bool       // the last token is a comment the lexer never saw closed
 
+	// inClauseLine: the statement's last line that began with a clause keyword
+	// is the clause still being continued.
+	inClauseLine bool
+
 	// annotating: the statement being read is a doc, comment or rep element.
 	// bodyEnded: the last token, notes aside, is such an element's body.
 	annotating, bodyEnded bool
@@ -172,7 +176,7 @@ func (f *formatter) emit(tok lexer.Token) {
 	f.pendingNL, f.pendingWS = 0, false
 
 	if f.atLineStart {
-		f.writeIndent(f.continues(tok))
+		f.writeIndent(f.continuationLevel(tok))
 	}
 	text := f.text(tok)
 	if !keepsLineEndings(tok.Kind) {
@@ -192,6 +196,10 @@ func (f *formatter) emit(tok lexer.Token) {
 		// A trailing comment interrupts nothing, so the token before it is
 		// still what the next line continues.
 		f.lastCode, f.lastKeyword = tok.Kind, tok.KeywordID
+	}
+	switch tok.Kind {
+	case lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		f.inClauseLine = false
 	}
 	f.trackAnnotation(tok)
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
@@ -266,6 +274,24 @@ func (f *formatter) continues(tok lexer.Token) bool {
 	}
 	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind] ||
 		clauseKeywords[f.lastKeyword] || clauseKeywords[tok.KeywordID]
+}
+
+// continuationLevel is how many levels deeper than its statement the line tok
+// begins is indented: one for a continuation, two for one inside a clause whose
+// keyword began a line above, so the clause's operands sit under its keyword.
+func (f *formatter) continuationLevel(tok lexer.Token) int {
+	if !f.continues(tok) {
+		f.inClauseLine = false
+		return 0
+	}
+	if clauseKeywords[tok.KeywordID] {
+		f.inClauseLine = true
+		return 1
+	}
+	if f.inClauseLine {
+		return 2
+	}
+	return 1
 }
 
 // trackAnnotation records whether tok ends a doc, comment or rep element with
@@ -349,11 +375,8 @@ func kindSet(groups ...[]lexer.Kind) map[lexer.Kind]bool {
 	return set
 }
 
-func (f *formatter) writeIndent(continuation bool) {
-	depth := f.depth
-	if continuation {
-		depth++
-	}
+func (f *formatter) writeIndent(levels int) {
+	depth := f.depth + levels
 	if f.opts.UseTabs {
 		f.buf.WriteString(strings.Repeat("\t", depth))
 		return
