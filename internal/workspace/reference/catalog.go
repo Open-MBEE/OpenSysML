@@ -30,9 +30,8 @@ func NewCatalog(remote *Remote) *Catalog {
 	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}}
 }
 
-// CatalogFromEnvironment is the catalog the environment asks for: the bundled
-// release alone, or with RemoteEnvVar set the releases that can be fetched
-// too, cached under the user's cache directory when there is one.
+// CatalogFromEnvironment is the bundled release alone, or with RemoteEnvVar
+// set the fetched ones too, cached under the user's cache directory.
 func CatalogFromEnvironment() *Catalog {
 	switch strings.ToLower(envvar.Lookup(RemoteEnvVar)) {
 	case "1", "true":

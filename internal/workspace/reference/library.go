@@ -168,9 +168,8 @@ func firstLine(text string) string {
 	return text[:cut] + "…"
 }
 
-// Declarations are the library declarations the qualified name names, by the
-// declared or the short name of its last segment; several when a name is
-// declared more than once.
+// Declarations are the library declarations a qualified name names, by the
+// declared or short name of its last segment; several when declared twice.
 func (s *Set) Declarations(segments []string) ([]Declaration, error) {
 	d, err := s.load()
 	if err != nil {

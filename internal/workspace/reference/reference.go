@@ -1,7 +1,5 @@
-// Package reference answers lookups against one release of the OMG SysML v2 and
-// KerML material: the metamodel's classes and properties and the standard
-// library's declarations, each with the release it was read from and where the
-// answer's source lies upstream.
+// Package reference looks up one OMG SysML v2 release's metamodel and standard
+// library, each answer with the release it was read from and its upstream source.
 package reference
 
 import (

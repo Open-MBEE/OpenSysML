@@ -38,9 +38,8 @@ func (e *NotFoundError) Error() string {
 	return fmt.Sprintf("%s names no metamodel element and no standard library declaration in release %s", e.Name, e.Release)
 }
 
-// Lookup answers what a name names in the release: a metaclass or an
-// enumeration by its name alone or qualified by SysML or KerML, a metamodel
-// property as Class::property, and the library declarations of that qualified name.
+// Lookup answers what a name names in the release: a metaclass or enumeration,
+// a metamodel property as Class::property, and the library declarations.
 func (s *Set) Lookup(name string) (Answer, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -98,9 +97,8 @@ type Results struct {
 	Unread  []string `json:"unread,omitempty"`
 }
 
-// Search finds the metamodel classes and enumerations and the library
-// declarations whose name contains query, ignoring case: exact names first,
-// then names starting with it, then the rest, each by qualified name.
+// Search finds the metamodel types and library declarations whose name contains
+// query, ignoring case: exact names first, then prefixes, then the rest.
 func (s *Set) Search(query string, limit int) (Results, error) {
 	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {

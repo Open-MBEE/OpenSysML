@@ -113,9 +113,8 @@ func (s *Set) ancestors(name string) []string {
 	return out
 }
 
-// Property finds the property a class has under name: its own, else the one
-// the nearest superclass declares. Superclasses at one distance are read in
-// name order, so the answer does not depend on the metamodel's listing.
+// Property finds the property a class has under name: its own, else the nearest
+// superclass's, superclasses at one distance read in name order.
 func (s *Set) Property(class, name string) (Property, bool) {
 	if _, ok := s.classes[class]; !ok {
 		return Property{}, false
