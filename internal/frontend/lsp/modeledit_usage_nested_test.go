@@ -124,3 +124,65 @@ func TestImportDiagramRecolorsOneUsagesMemberOfAStatementAboutTwo(t *testing.T) 
 		})
 	}
 }
+
+// A part declared in a part a usage inherits is drawn once under each such usage, and so is what
+// it inherits in turn: each is placed through the usage it is drawn under, and a drag of one
+// splits its name out of the Layout about both.
+func TestApplyModelEditDragsAMemberDeclaredInAnInheritedPart(t *testing.T) {
+	const src = `package ChainQA {
+ private import StandardViewDefinitions::*;
+ private import DiagramLayout::*;
+ part def Pump { part rotor; }
+ part def Station { part intake { part drive : Pump; } }
+ part def Plant { part s1 : Station; part s2 : Station; }
+ view plant : InterconnectionView {
+  expose Plant::**;
+  metadata Layout about Plant::s1::intake::drive, Plant::s2::intake::drive { x = 40; y = 90; }
+  metadata Layout about Plant::s1::intake::drive::rotor, Plant::s2::intake::drive::rotor { x = 30; y = 60; }
+ }
+}
+`
+	under := func(r *RenderResult, member string) map[string]RenderNode {
+		byID, out := map[string]RenderNode{}, map[string]RenderNode{}
+		for _, n := range r.Nodes {
+			byID[n.ID] = n
+		}
+		for _, n := range r.Nodes {
+			if n.Name != member {
+				continue
+			}
+			top := n
+			for byID[top.Parent].Name != "" && top.Name != "s1" && top.Name != "s2" {
+				top = byID[top.Parent]
+			}
+			out[top.Name] = n
+		}
+		return out
+	}
+	s, docURI := renderServer(t, "chain.sysml", src)
+	drawn := render(t, s, docURI, "ChainQA::plant")
+	for member, path := range map[string]string{"drive": "::intake::drive", "rotor": "::intake::drive::rotor"} {
+		for station, n := range under(drawn, member) {
+			if want := "ChainQA::Plant::" + station + path; n.PlacedAs == nil || n.PlacedAs.Target != want {
+				t.Fatalf("%s's %s is placed as %+v, want as %s", station, member, n.PlacedAs, want)
+			}
+		}
+	}
+	version, content := 2, src
+	for _, moved := range [][2]string{
+		{"drive", "metadata Layout about Plant::s2::intake::drive { x = 40; y = 90; }"},
+		{"rotor", "metadata Layout about Plant::s2::intake::drive::rotor { x = 30; y = 60; }"},
+	} {
+		member, kept := moved[0], moved[1]
+		before := placedX(under(drawn, member)["s2"])
+		out := applyModelEdit(t, s, docURI, drawn.Version, dragTo(under(drawn, member)["s1"], "ChainQA::plant", 120))
+		content, drawn = redraw(t, s, docURI, content, out, version, "ChainQA::plant")
+		version++
+		if !strings.Contains(content, kept) {
+			t.Errorf("want %q kept in:\n%s", kept, content)
+		}
+		if got := under(drawn, member); placedX(got["s1"]) != 120 || placedX(got["s2"]) != before {
+			t.Errorf("the %ss are at x = %v and %v, want s1's at 120 and s2's kept at %v", member, placedX(got["s1"]), placedX(got["s2"]), before)
+		}
+	}
+}

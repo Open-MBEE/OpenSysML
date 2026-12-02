@@ -580,6 +580,8 @@ type heldNode struct {
 	sym    *symbols.Symbol
 	path   string
 	origin *RenderOrigin
+	// through is set for a node placed by another name than its declaration's.
+	through bool
 }
 
 // renderNodes converts the rendering's nodes into out, each coloured as fills
@@ -634,14 +636,14 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
 				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
-				if held := holders[node.Parent]; n.PlacedAs == nil && held.sym != nil && !held.sym.Kind.IsDefinition() &&
-					sym.Owner() != nil && sym.Owner().Decl != held.sym.Decl {
-					// A member drawn in a usage inheriting it is placed as that usage's, not as every usage's.
+				if held := holders[node.Parent]; n.PlacedAs == nil && held.sym != nil && sym.Owner() != nil &&
+					(held.through || !held.sym.Kind.IsDefinition() && sym.Owner().Decl != held.sym.Decl) {
+					// A member drawn in a usage inheriting it, or in one placed so, is that usage's, not every usage's.
 					n.PlacedAs = &RenderMember{Target: held.path + "::" + source.QualifiedNameOf([]string{sym.Name}), Origin: held.origin}
 				}
 				holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
 				if n.PlacedAs != nil {
-					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin}
+					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin, through: true}
 				}
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
