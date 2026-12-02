@@ -445,10 +445,8 @@ func TestW9CInheritedNameLibraryBaseFixtures(t *testing.T) {
 	}
 }
 
-// A usage subsetting an inherited library feature inherits that feature's own
-// members too: a redefinition naming them is silent, one naming only the
-// typing definition's namesake still conflicts, and an unredefined name reached
-// from both is a diamond unless the two differ by metaclass (KerML 8.3.2.4.3).
+// A usage subsetting an inherited library feature inherits its members too: a name
+// reached from both is a diamond unless the two differ by metaclass (KerML 8.3.2.4.3).
 func TestW9CMembersInheritedThroughLibraryFeature(t *testing.T) {
 	src := `package Test {
 	private import ShapeItems::*;
