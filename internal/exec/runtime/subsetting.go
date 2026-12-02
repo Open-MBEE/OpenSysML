@@ -1461,7 +1461,8 @@ func (ctx *Context) holdsWrite(inst *Instance, name string, seen map[string]bool
 	seen[name] = true
 	// A feature written empty holds nothing of the features below it.
 	if fv := inst.FeatureValues[name]; fv != nil && fv.Written {
-		return len(elementsOf(fv.HeldValue())) > 0
+		held := fv.HeldValue()
+		return elementCount(&held) > 0
 	}
 	for _, feat := range ctx.boundSubsettingFeaturesOf(inst, name) {
 		if ctx.holdsWrite(inst, feat.Name, seen) {

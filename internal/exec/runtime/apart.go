@@ -58,6 +58,13 @@ func (ctx *Context) namesPartsApart(inst *Instance, name string, seen map[string
 	}
 	if fv.Feature.Scalar() && !fv.Feature.MultiplicityDefaulted && !ctx.unrelatedBelow(inst, fv.Feature) {
 		first, second := ctx.partsNamedBelow(inst, fv.Feature)
+		// One naming a feature of more values than it holds is refused by its count, as its own read refuses it.
+		if count := ctx.namesMany(inst, second); count > 0 {
+			if why := inst.FeatureValues[second].Feature.Multiplicity.CountViolation(count); why != "" {
+				return &namedManyError{in: inst, feature: second,
+					error: fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, second, ErrMultiplicityViolation, why)}
+			}
+		}
 		if second != "" && first == name {
 			return fmt.Errorf("feature value %s.%s: %w: %s states %s, which is no value of %s",
 				inst.Type.Name, second, ErrSubsettingViolation, second, ctx.partNamed(inst, second), name)
@@ -68,6 +75,34 @@ func (ctx *Context) namesPartsApart(inst *Instance, name string, seen map[string
 		}
 	}
 	return nil
+}
+
+// namedManyError is the count refusal of a feature naming one of more values than it holds, the same from every read.
+type namedManyError struct {
+	error
+	in      *Instance
+	feature string
+}
+
+func (e *namedManyError) Unwrap() error { return e.error }
+
+// namesMany is the most values a feature the named one of inst states or is bound whole to must hold, 0 for none of many.
+func (ctx *Context) namesMany(inst *Instance, name string) int64 {
+	fv := inst.FeatureValues[name]
+	if fv == nil || fv.Feature == nil {
+		return 0
+	}
+	named := ctx.boundSiblings(inst, name)
+	if stated := ctx.statedSibling(inst, fv.Feature); stated != "" {
+		named = append(named, stated)
+	}
+	var count int64
+	for _, other := range named {
+		if held := inst.FeatureValues[other]; held != nil && held.Feature != nil && !held.Feature.Scalar() {
+			count = max(count, fewestOf(held.Feature.Multiplicity))
+		}
+	}
+	return count
 }
 
 // partsNamedBelow names the first two features, top or ones below it, that state or are bound to different

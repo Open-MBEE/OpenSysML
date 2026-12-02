@@ -885,7 +885,7 @@ func (ctx *Context) ownEndpointValue(loc bindingLocation) (Value, bool, error) {
 // wholeBindingCounts checks the value a whole binding identifies its ends with against the cross
 // multiplicity of each end and the number of links the connector declares, one per value.
 func (ctx *Context) wholeBindingCounts(binding lower.Binding, val Value) error {
-	count := int64(len(elementsOf(val)))
+	count := elementCount(&val)
 	for end := range binding.Ends {
 		if cross, stated := ctx.endCross(binding, end); stated && unlinkable(cross) && count > 0 {
 			return ctx.bindingEndCrossError(binding, end, cross)
@@ -1800,7 +1800,7 @@ func bindingValueText(val Value) string {
 // endHoldsNothingOfItsOwn reports a binding end that is one optional feature, whole, read as empty because
 // nothing gave it an object.
 func (ctx *Context) endHoldsNothingOfItsOwn(endpoint bindingEndpoint, value Value) bool {
-	if endpoint.expr != nil || len(endpoint.locations) != 1 || len(elementsOf(value)) != 0 {
+	if endpoint.expr != nil || len(endpoint.locations) != 1 || elementCount(&value) != 0 {
 		return false
 	}
 	loc := endpoint.locations[0]

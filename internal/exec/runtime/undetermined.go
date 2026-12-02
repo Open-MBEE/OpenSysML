@@ -730,8 +730,7 @@ func (ctx *Context) boundToUnset(inst *Instance, fv *FeatureValue) (Value, bool)
 			ctx.CompositeTypeOf(other.Feature) != nil || ctx.holdsData(other.Feature) {
 			continue
 		}
-		// Asked last, of a bound feature alone: listing what a large collection holds is charged.
-		if len(elementsOf(fv.HeldValue())) != 0 {
+		if held := fv.HeldValue(); elementCount(&held) != 0 {
 			break
 		}
 		return unsetFeatureValue(bound, other.Feature.Multiplicity, other.Feature.Symbol), true
