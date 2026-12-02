@@ -531,7 +531,15 @@ func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, er
 			}
 		}
 		for _, member := range class.members {
-			if member = ctx.declaredSymbol(member); member == lead || isReferenceUsage(member) {
+			if member = ctx.declaredSymbol(member); member == lead {
+				continue
+			}
+			if isReferenceUsage(member) {
+				// A reference member whose type cannot hold top fails the binding, as reading it does.
+				if chain != "" && slices.ContainsFunc(ctx.declaredTypes(member), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
+					return false, fmt.Errorf("%w: %s holds instance(%d), which %s, typed another way, cannot hold",
+						errBindingConflict, chain, top.ID, SymbolText(member))
+				}
 				continue
 			}
 			// An optional part with no object of its own takes the class's value: it supplies none.

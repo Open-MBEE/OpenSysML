@@ -543,5 +543,6 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *test
 				t.Errorf("read %s: %v, want a binding conflict", name, err)
 			}
 		}
+		namespaceChainHeard(t, idx, ctx, 0)
 	})
 }
