@@ -2807,7 +2807,8 @@ func (ctx *Context) statesNone(inst *Instance, feat *EffectiveFeature) bool {
 		return false
 	}
 	// A part stating or bound to data holds that data, open as the data is.
-	return len(elementsOf(fv.HeldValue())) == 0 || ctx.holdsOnlyOpen(fv)
+	held := fv.HeldValue()
+	return elementCount(&held) == 0 || ctx.holdsOnlyOpen(fv)
 }
 
 // settledLeader is leadingSubsetter once each subsetter stating a value ahead of it is read, as one stating none leads nothing.
