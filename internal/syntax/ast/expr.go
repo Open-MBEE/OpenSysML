@@ -196,6 +196,7 @@ type BodyParam struct {
 	Value        Node           // optional default value (e.g., in x = expr)
 	IsReference  bool           // true if 'ref' modifier present
 	Members      []Node         // optional body members (e.g., in x { doc ... })
+	HasBody      bool           // true if written with a body, an empty one too (in x {})
 	// Relationships are the specializations the parameter declares other than
 	// its typing, which Type carries: `in p :> ISQ::mass` subsets a feature
 	// rather than naming a type.

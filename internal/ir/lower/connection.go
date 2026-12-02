@@ -34,12 +34,13 @@ const (
 // is where those paths resolve, which is what routing asks to learn the
 // direction an end's flow features carry.
 type Connection struct {
-	Ends      []ConnectionEnd // port path beside the indexed end's selector
-	Name      string          // name of the usage, by which routing asks its owner what connectors it holds (KerML §7.4.12); empty when anonymous
-	Variation string          // variation point the connection is a variant of, empty when it is not
-	Variant   string          // name of the variant declaring it, empty when it is not one
-	Owner     ConnectionOwner // what declares it, whose selection governs a variant's connection
-	Scope     *symbols.Scope  // scope the end paths resolve in, nil when unknown
+	Ends          []ConnectionEnd // port path beside the indexed end's selector
+	Name          string          // name of the usage, by which routing asks its owner what connectors it holds (KerML §7.4.12); empty when anonymous
+	Variation     string          // variation point the connection is a variant of, empty when it is not
+	Variant       string          // name of the variant declaring it, empty when it is not one
+	VariationDecl *symbols.Symbol // declaration of that variation point, which a selection is matched against
+	Owner         ConnectionOwner // what declares it, whose selection governs a variant's connection
+	Scope         *symbols.Scope  // scope the end paths resolve in, nil when unknown
 }
 
 // ConnectionEnd is a lowered end's routing Path, its Index selecting one
@@ -134,7 +135,7 @@ func lowerConnection(u *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) 
 // connector declare, each tagged with the variation and variant it came from so
 // routing can honor the selection.
 func lowerVariantConnections(variation *ast.Usage, owner ConnectionOwner, scope *symbols.Scope) []Connection {
-	name := variation.Ident.Name
+	name, decl := variation.Ident.Name, scope.MemberDeclaring(variation)
 	var out []Connection
 	for _, member := range variation.Members {
 		u, isUsage := unwrapMembership(member).(*ast.Usage)
@@ -145,7 +146,7 @@ func lowerVariantConnections(variation *ast.Usage, owner ConnectionOwner, scope 
 		if !ok {
 			continue
 		}
-		conn.Variation, conn.Variant = name, u.Ident.Name
+		conn.Variation, conn.Variant, conn.VariationDecl = name, u.Ident.Name, decl
 		out = append(out, conn)
 	}
 	return out

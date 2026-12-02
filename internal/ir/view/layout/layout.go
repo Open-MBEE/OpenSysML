@@ -4,11 +4,10 @@
 package layout
 
 import (
-	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
-	"os/exec"
 	"strconv"
 	"strings"
 )
@@ -51,23 +50,29 @@ type Box struct {
 // draw.io forms position with.
 const Points = 72.0
 
-// Place lays g out with the dot at path and returns a box for every node,
-// containers included, in pixels from the drawing's top-left corner.
-func Place(path string, g Graph) (map[string]Box, error) {
-	source := g.dot()
-	cmd := exec.Command(path, "-Tjson0")
-	cmd.Stdin = strings.NewReader(source)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return nil, &Error{Path: path, Err: err, Stderr: strings.TrimSpace(stderr.String())}
-	}
-	boxes, err := parse(stdout.Bytes(), g.containers())
-	if err != nil {
-		return nil, &Error{Path: path, Err: err, Stderr: strings.TrimSpace(stderr.String())}
-	}
-	return boxes, nil
+// EnvVar names the dot executable to lay out with, ahead of the one on PATH.
+const EnvVar = "OPENSYSML_DOT"
+
+// Tool is the Graphviz executable the layered layout runs.
+const Tool = "dot"
+
+// NotFoundError is a dot that is nowhere to be found: not at the override,
+// when one is set, else not on PATH.
+type NotFoundError struct {
+	// Override is what EnvVar named, empty when it names nothing.
+	Override string
 }
+
+func (e *NotFoundError) Error() string {
+	if e.Override != "" {
+		return fmt.Sprintf("no Graphviz %s at %s=%s", Tool, EnvVar, e.Override)
+	}
+	return fmt.Sprintf("no Graphviz %s on PATH; install Graphviz or set %s", Tool, EnvVar)
+}
+
+// ErrUnavailable is why no layout runs on a host that starts no process:
+// every Go WebAssembly target.
+var ErrUnavailable = errors.New("a WebAssembly build cannot start external processes")
 
 // Error is a dot run that failed: the process, or its answer.
 type Error struct {

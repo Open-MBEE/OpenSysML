@@ -129,9 +129,8 @@ type Context struct {
 	// selected it, so repeated reads of one selection read the same object.
 	variantObjects map[variantObject]int64
 
-	// selectedVariants records, per owner and variation name, the variant bound
-	// to it in this run. Routing consults it: a connection a `variant interface`
-	// declares joins its ends only where that variant is the one selected.
+	// selectedVariants records, per owner and variation declaration, the variant bound to it
+	// in this run; routing realizes a `variant interface`'s connection only where it is selected.
 	selectedVariants map[variantSelection]string
 
 	// materializingConnectors holds the connectors whose ends are being attached,
@@ -441,11 +440,11 @@ type featureOfType struct {
 	feature, owner *symbols.Symbol
 }
 
-// variantSelection identifies a variation point of one object: two objects of a
-// type each select their own variant of the same variation.
+// variantSelection identifies a variation point of one object, by the declaration
+// owning its variants: same-named variations are distinct, and so are two objects' selections.
 type variantSelection struct {
 	owner     int64
-	variation string
+	variation *symbols.Symbol
 }
 
 // connectorRef identifies one connector being materialized in the context of
