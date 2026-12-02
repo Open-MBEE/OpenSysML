@@ -104,6 +104,8 @@ type ActionExecutor struct {
 	// moved is set once a token acted — a failed step included — or the body wrote a
 	// feature, and cleared when the start that attached the execution to its object settles.
 	moved bool
+	// conflict is the binding conflict a move left: the run has failed and stays so.
+	conflict error
 	// awaiting is the subflow whose parked tokens a run waits on the clock for,
 	// nil for the action's own.
 	awaiting *actionFrame
@@ -521,6 +523,10 @@ func (e *ActionExecutor) step() error {
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
+	}
+
+	if e.conflict != nil {
+		return e.conflict
 	}
 
 	if e.state.Ended() {

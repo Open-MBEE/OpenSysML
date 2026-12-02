@@ -48,6 +48,7 @@ type imagedAction struct {
 	pauses            int64
 	steps, stepsSpent int64
 	inRun, moved      bool
+	conflict          error
 	awaiting          int
 	breakpoints       map[string]bool
 	breakpointNodes   []NodeBreakpoint
@@ -209,7 +210,7 @@ func (t *imaging) actionExecutor(e *ActionExecutor) (*imagedAction, error) {
 		graph: e.graph, state: e.state, nextTokenID: e.nextTokenID,
 		nextRepetitionID: e.nextRepetitionID, stepCount: e.stepCount,
 		sweep: e.sweep, sweeps: e.sweeps, pausedAt: e.pausedAt, released: e.released,
-		pauses: e.pauses, steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, moved: e.moved,
+		pauses: e.pauses, steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, moved: e.moved, conflict: e.conflict,
 		awaiting:         at(e.awaiting),
 		breakpoints:      maps.Clone(e.breakpoints),
 		breakpointNodes:  cloneBreakpoints(e.breakpointNodes),
@@ -672,7 +673,7 @@ func (m *materializing) actionExecutor(e *ActionExecutor, img *imagedAction) err
 	e.state, e.nextTokenID, e.nextRepetitionID, e.stepCount, e.sweep, e.sweeps =
 		img.state, img.nextTokenID, img.nextRepetitionID, img.stepCount, img.sweep, img.sweeps
 	e.pausedAt, e.released, e.pauses = img.pausedAt, img.released, img.pauses
-	e.steps, e.stepsSpent, e.inRun, e.moved = img.steps, img.stepsSpent, img.inRun, img.moved
+	e.steps, e.stepsSpent, e.inRun, e.moved, e.conflict = img.steps, img.stepsSpent, img.inRun, img.moved, img.conflict
 	e.awaiting = frameAt(img.awaiting)
 	e.breakpoints = maps.Clone(img.breakpoints)
 	if e.breakpoints == nil {

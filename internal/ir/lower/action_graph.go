@@ -1862,8 +1862,8 @@ func ownBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope *symb
 	}
 	own := OwnBinding{Binding: binding}
 	for i, end := range binding.Ends {
-		name, in := ownEndName(end.Expr, scope, graph.generals)
-		if end.Index != nil || name == "" || nodes(name) != nil {
+		name, in := ownEndName(graph, end.Expr, scope)
+		if end.Index != nil || name == "" || namesNode(nodes, scope, in, name) {
 			return nil
 		}
 		own.Ends[i], own.In[i] = name, in
@@ -1871,9 +1871,19 @@ func ownBindings(graph *ActionGraph, nodes nodeLookup, u *ast.Usage, scope *symb
 	return []OwnBinding{own}
 }
 
+// namesNode reports whether name, read in the scope in, is a node: one of the graph
+// for the scope the binding is written in, else one the general in declares.
+func namesNode(nodes nodeLookup, scope, in *symbols.Scope, name string) bool {
+	if in == scope {
+		return nodes(name) != nil
+	}
+	_, isNode := resolve.ActionNodeOfBody(in, name)
+	return isNode
+}
+
 // ownEndName is the feature of scope's action a binding end names, and the scope that
 // declares it: scope for a plain name, else the action or general qualifying it.
-func ownEndName(end ast.Node, scope *symbols.Scope, generals []*symbols.Scope) (string, *symbols.Scope) {
+func ownEndName(graph *ActionGraph, end ast.Node, scope *symbols.Scope) (string, *symbols.Scope) {
 	if ref, ok := end.(*ast.FeatureReference); ok {
 		end = ref.Name
 	}
@@ -1885,12 +1895,34 @@ func ownEndName(end ast.Node, scope *symbols.Scope, generals []*symbols.Scope) (
 	if len(name.Parts) == 1 {
 		return last, scope
 	}
-	for _, in := range append([]*symbols.Scope{scope}, generals...) {
-		if qualifiedBy(in, name.Parts[:len(name.Parts)-1]) {
+	qualifier := name.Parts[:len(name.Parts)-1]
+	owner := qualifyingAction(graph.resolver, scope, qualifier)
+	for _, in := range append([]*symbols.Scope{scope}, graph.generals...) {
+		if owner != nil && in.Owner() == owner || owner == nil && qualifiedBy(in, qualifier) {
 			return last, in
 		}
 	}
 	return "", nil
+}
+
+// qualifyingAction is the declaration the qualifier of a binding end resolves to in
+// scope, through any alias; nil where there is no resolver or it names nothing.
+func qualifyingAction(resolver *resolve.Resolver, scope *symbols.Scope, qualifier []ast.NameSegment) *symbols.Symbol {
+	if resolver == nil {
+		return nil
+	}
+	segments := make([]string, len(qualifier))
+	for i, part := range qualifier {
+		segments[i] = part.Text
+	}
+	sym, ok := resolver.ResolveSegments(scope, segments...)
+	if !ok || sym == nil {
+		return nil
+	}
+	if target, aliased := resolver.ResolveAliasTarget(sym); aliased && target != nil {
+		return target
+	}
+	return sym
 }
 
 // qualifiedBy reports whether the qualifier names scope's owner, outward from it.

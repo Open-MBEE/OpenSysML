@@ -203,6 +203,48 @@ const assertedObjectModel = `package Ob {
         bind c = Plain::b;
         first start; then action w { assign b := 9; } then done;
     }
+    alias P for Plain;
+    action def Aliased :> Plain {
+        attribute c : Integer := 0;
+        bind c = P::b;
+        first start; then action w { assign b := 9; } then done;
+    }
+    action def Stepped :> Plain {
+        attribute c : Integer := 0;
+        bind c = Plain::b;
+        first start; then action b { assign c := 9; } then done;
+    }
+    action def Product {
+        attribute n : Integer := 0;
+        attribute m : Integer := 1;
+        attribute b : Integer = n * m;
+    }
+    action def HiddenDerived :> Product {
+        attribute b : Integer := 0;
+        bind b = Product::b;
+        first start;
+        then fork f;
+        then x;
+        then y;
+        action x { assign m := 0; }
+        action y { assign n := 1; }
+    }
+    action def Open {
+        attribute a : Integer := 0;
+        attribute b : Integer;
+    }
+    action def Redefined :> Open {
+        attribute n : Integer := 0;
+        attribute m : Integer := 1;
+        attribute :>> b = n * m;
+        bind a = Open::b;
+        first start;
+        then fork f;
+        then x;
+        then y;
+        action x { assign m := 0; }
+        action y { assign n := 1; }
+    }
 }
 `
 
@@ -273,6 +315,12 @@ func TestBindingBetweenAnActionsOwnFeaturesIsHeld(t *testing.T) {
 		{"HiddenParted", 2, 1, "binding conflict: a = 6, b = 0", 2, []string{"standing: not covered", refused}},
 		// An end qualified by a general names the feature the action inherits.
 		{"Inherited", 2, 1, "binding conflict: c = 0, b = 9", 2, []string{"standing: not covered", refused}},
+		// So does one qualified by an alias of the general, and one a same-named step hides.
+		{"Aliased", 2, 1, "binding conflict: c = 0, b = 9", 2, []string{"standing: not covered", refused}},
+		{"Stepped", 2, 1, "binding conflict: c = 9, b = 0", 2, []string{"standing: not covered", refused}},
+		// Branches writing what a hidden or a redefining derived end reads are ordered too.
+		{"HiddenDerived", 2, 1, "binding conflict: b = 0, b = 1", 2, []string{"standing: not covered", refused}},
+		{"Redefined", 2, 1, "binding conflict: a = 0, b = 1", 2, []string{"standing: not covered", refused}},
 	}
 	for _, row := range rows {
 		start := []string{"-action", "Ob::" + row.action}

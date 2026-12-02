@@ -418,12 +418,15 @@ func (c *checker) watchOwnBindings(graph *lower.ActionGraph, seen map[*lower.Act
 			continue
 		}
 		for i, end := range binding.Ends {
-			sym, found := c.ctx.model.resolvedName(binding.In[i], end, nil)
-			if !found || sym == nil {
-				c.unordered = true
-				return
+			// The flow's own scope names what redefines the end, In what a same name hides.
+			for _, in := range []*symbols.Scope{binding.In[i], graph.Scope} {
+				sym, found := c.ctx.model.resolvedName(in, end, nil)
+				if !found || sym == nil {
+					c.unordered = true
+					return
+				}
+				c.watchFeature(sym)
 			}
-			c.watchFeature(sym)
 		}
 	}
 	for _, sub := range graph.Subflows {
@@ -438,11 +441,14 @@ func (c *checker) watchOwnBindings(graph *lower.ActionGraph, seen map[*lower.Act
 // watchFeature watches the feature and, where its value is bound to an expression,
 // every feature that expression reads.
 func (c *checker) watchFeature(sym *symbols.Symbol) {
-	at := lower.Place{Sym: sym, Name: sym.Name}
-	if slices.ContainsFunc(c.watched, at.Conflicts) {
+	if c.watchedFeatures[sym] {
 		return
 	}
-	c.watched = append(c.watched, at)
+	if c.watchedFeatures == nil {
+		c.watchedFeatures = make(map[*symbols.Symbol]bool)
+	}
+	c.watchedFeatures[sym] = true
+	c.watched = append(c.watched, lower.Place{Sym: sym, Name: sym.Name})
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok || usage.Value == nil || usage.ValueIsInitial {
 		return

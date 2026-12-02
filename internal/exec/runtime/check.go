@@ -462,6 +462,8 @@ type checker struct {
 	// reduction may order by them, nothing else of the invocation asserting.
 	watched   []lower.Place
 	watchable bool
+	// watchedFeatures are the features a held binding had watched, each once.
+	watchedFeatures map[*symbols.Symbol]bool
 	// unordered is set where a flow binds features the search cannot name: no two
 	// moves then commute.
 	unordered bool
