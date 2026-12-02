@@ -466,9 +466,8 @@ func (c *w9cConflictChecker) referenceSubsettings(sym *symbols.Symbol) []*symbol
 	return out
 }
 
-// surviving are the candidates one name still reaches, each feature once: a
-// feature another candidate redefines is not inherited, so it conflicts with
-// nothing and makes no pair of the features that hide it.
+// surviving are the candidates one name still reaches, each feature once: one
+// another candidate redefines is not inherited, so it pairs with nothing.
 func (c *w9cConflictChecker) surviving(cands []w9cCandidate) []w9cCandidate {
 	seen := map[*symbols.Symbol]bool{}
 	out := make([]w9cCandidate, 0, len(cands))

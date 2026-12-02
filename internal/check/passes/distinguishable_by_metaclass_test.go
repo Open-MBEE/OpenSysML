@@ -129,10 +129,8 @@ func TestConformingLibraryDiamondStillWarns(t *testing.T) {
 	}
 }
 
-// A feature the surviving candidates redefine is not inherited, so it pairs
-// with neither: Occurrence::self, a KerML Feature reached through the Life an
-// individual definition specializes, leaves the Action/Part diamond as clean
-// as it is without `individual`.
+// Occurrence::self, reached through the Life an individual definition specializes,
+// is redefined by Action::self and Part::self, so it pairs with neither.
 func TestRedefinedLibraryFeatureIsNoMetaclassPartner(t *testing.T) {
 	for _, tc := range []metaclassCase{
 		{"a.sysml", "package P {\n\taction def A;\n\tpart p : A;\n}", nil},
