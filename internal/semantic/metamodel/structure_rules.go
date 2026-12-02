@@ -6251,6 +6251,12 @@ func (e *Evaluator) structureUnavailableTyping(element Element) (Reason, bool) {
 }
 
 func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
+	if element.Symbol == nil {
+		// A library feature the structure only names is typed by the semantic model, through its symbol.
+		if base, library := e.structureLibraryBase(element); library {
+			element = base
+		}
+	}
 	key := structureElementKey(element, e.options.Structure)
 	if visiting[key] {
 		return sequence(), true, true
@@ -6547,6 +6553,21 @@ func (e *Evaluator) featureTypeConforms(specific, general Element) (bool, bool) 
 		supertypes, ok := e.structureOwnedSupertypes(candidate)
 		if !ok {
 			return false, false
+		}
+		if e.model != nil && e.resolver != nil && e.resolver.Index() != nil {
+			// A type conforms to the library types it specializes by implication and by its kind.
+			implied, ok := e.structureImpliedBaseFQNs(candidate)
+			if !ok {
+				return false, false
+			}
+			if metaclass, known := e.options.Structure.Metaclass(candidate); known {
+				implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
+			}
+			for _, fqn := range implied {
+				for _, base := range e.resolver.Index().LookupQualified(fqn) {
+					queue = append(queue, ElementOf(base))
+				}
+			}
 		}
 		queue = append(queue, supertypes...)
 	}
