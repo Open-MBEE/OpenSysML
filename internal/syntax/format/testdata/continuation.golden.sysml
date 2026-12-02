@@ -34,4 +34,16 @@ package Q {
         about Hub /* broken before about */
     attribute ok = true
         and false;
+    part def Rim {
+        doc /* a note after the body does not hide it */ // note
+        redefines mass = 1;
+    }
+    // a comment inside a statement does not end it
+    attribute total = a /* first term */
+        + b /* second term */
+        + c;
+    part p : A, /* the frame */
+        B;
+    part q /* the wheel */
+        : A;
 }

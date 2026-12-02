@@ -95,6 +95,10 @@ type formatter struct {
 	lastKeyword string     // its KeywordID, when it is a keyword
 	openComment bool       // the last token is a comment the lexer never saw closed
 
+	// annotating: the statement being read is a doc, comment or rep element.
+	// bodyEnded: the last token, notes aside, is such an element's body.
+	annotating, bodyEnded bool
+
 	// Statement layout: the kind of every `{` in order, the ones still open,
 	// and the line break the last code token asked for before the next.
 	braces []braceKind
@@ -189,6 +193,7 @@ func (f *formatter) emit(tok lexer.Token) {
 		// still what the next line continues.
 		f.lastCode, f.lastKeyword = tok.Kind, tok.KeywordID
 	}
+	f.trackAnnotation(tok)
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
 		// A multi-line note, block comment or string literal is emitted
 		// verbatim; the tokens after it start from wherever it ended.
@@ -256,13 +261,30 @@ func (f *formatter) continues(tok lexer.Token) bool {
 		// begins: `:>> x = 1;` redefines at the body's own level.
 		return false
 	}
-	if f.prev.Kind == lexer.RegularComment {
-		// The body of a doc, comment or rep element ends that element.
+	if f.bodyEnded {
 		return false
 	}
 	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind] ||
 		clauseKeywords[f.lastKeyword] || clauseKeywords[tok.KeywordID]
 }
+
+// trackAnnotation records whether tok ends a doc, comment or rep element with
+// its body. A `/* */` anywhere else, as inside an expression, ends nothing.
+func (f *formatter) trackAnnotation(tok lexer.Token) {
+	switch tok.Kind {
+	case lexer.SLNote, lexer.MLNote:
+	case lexer.RegularComment:
+		f.bodyEnded, f.annotating = f.annotating, false
+	case lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		f.bodyEnded, f.annotating = false, false
+	default:
+		f.bodyEnded = false
+		f.annotating = f.annotating || annotationKeywords[tok.KeywordID]
+	}
+}
+
+// annotationKeywords open an element whose `/* */` body ends it.
+var annotationKeywords = map[string]bool{"doc": true, "comment": true, "rep": true, "language": true}
 
 func isComment(k lexer.Kind) bool {
 	switch k {
