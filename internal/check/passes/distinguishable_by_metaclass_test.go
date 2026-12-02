@@ -137,6 +137,9 @@ func TestRedefinedLibraryFeatureIsNoMetaclassPartner(t *testing.T) {
 		{"a.sysml", "package P {\n\tindividual action def A;\n\tpart p : A;\n}", nil},
 		{"a.sysml", "package P {\n\taction def A;\n\tindividual part def B;\n\tpart q : B, A;\n}", nil},
 		{"a.sysml", "package P {\n\tindividual action def A;\n\tpart p : A {\n\t\tpart self;\n\t}\n}", nil},
+		// A base's distinguishable namesake does not hide the library feature from a conforming one.
+		{"a.sysml", "package P {\n\tstate def S { attribute start; }\n\tstate def T :> S { state start; }\n}\n",
+			[]string{"3: Duplicate of inherited member name 'start' from StateAction"}},
 		// Conforming survivors still warn beside the hidden feature.
 		{"a.sysml", "package P {\n\tindividual part def B;\n\tport def Q;\n\tpart q : B, Q;\n}",
 			[]string{"4: Duplicate of inherited member name 'self' from Part, Port"}},
