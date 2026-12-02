@@ -46,6 +46,8 @@ type annotation struct {
 	// via is the namespace an `about` clause named the element through
 	// (`about Acquire::start` names start via Acquire); nil for an unqualified one.
 	via *symbols.Symbol
+	// through is every namespace that name passes, outermost first, via last.
+	through []*symbols.Symbol
 	// recorded marks an annotation read from an interface record: it has no
 	// node, its document being held without its tree.
 	recorded bool
@@ -805,7 +807,7 @@ func (m *Model) indexRecordedAboutUsage(sym *symbols.Symbol) {
 // the target was named by.
 func (m *Model) indexAbout(a annotation, targets []aboutTarget) {
 	for _, target := range targets {
-		a.via = target.via
+		a.via, a.through = target.via, target.through
 		if _, known := m.aboutAnnots[target.sym]; !known {
 			m.aboutOrder = append(m.aboutOrder, target.sym)
 		}
@@ -847,6 +849,8 @@ func (u aboutUsages) of(sym *symbols.Symbol) []*symbols.Symbol {
 // for a recorded clause, whose site reads no layout).
 type aboutTarget struct {
 	sym, via *symbols.Symbol
+	// through is every namespace the qualified name passes, outermost first, via last.
+	through []*symbols.Symbol
 }
 
 // annotatedElements resolves the elements a metadata usage's `about` clause
@@ -859,10 +863,16 @@ func (m *Model) annotatedElements(scope *symbols.Scope, decl ast.Node) []aboutTa
 			continue
 		}
 		var via *symbols.Symbol
+		var through []*symbols.Symbol
 		if n := len(qn.Parts); n > 1 {
 			via, _ = m.resolver.PartSymbol(qn, n-2)
+			for i := 0; i < n-1 && via != nil; i++ {
+				if part, ok := m.resolver.PartSymbol(qn, i); ok && part != nil {
+					through = append(through, part)
+				}
+			}
 		}
-		out = append(out, aboutTarget{sym: target, via: via})
+		out = append(out, aboutTarget{sym: target, via: via, through: through})
 	}
 	return out
 }
