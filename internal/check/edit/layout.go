@@ -1254,15 +1254,16 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 	}
 	if op.View == "" {
 		if target.owner != nil && m.inlineSiteThrough(sem, target, op.Annotation) == nil {
+			// A definition's body is its own and its specializations'; a usage's is shared with the other nodes drawn of the member.
+			if names := copyNames(op); len(names) > 1 && !target.throughDefinition() {
+				return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+					Message: fmt.Sprintf("%s are a member their owners inherit, declared elsewhere; state a %s about each in the body of a view",
+						strings.Join(names, " and "), layoutTypeName(op.Annotation))}
+			}
 			if len(target.owners) == 1 {
 				// Stated in the body of the owner inheriting the member, which is that owner's alone, by the member's own name.
 				target.about = source.QualifiedNameOf([]string{target.sym.Name})
 				return target, nil
-			}
-			if names := copyNames(op); len(names) > 1 {
-				return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
-					Message: fmt.Sprintf("%s are a member their owners inherit, declared elsewhere; state a %s about each in the body of a view",
-						strings.Join(names, " and "), layoutTypeName(op.Annotation))}
 			}
 			// A body an owner inherits in turn is every such owner's: nothing stated in it is this one's alone.
 			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
