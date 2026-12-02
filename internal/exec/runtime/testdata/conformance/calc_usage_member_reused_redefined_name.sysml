@@ -3,6 +3,8 @@
 // the one that name denotes in it: read through a calc, analysis or verification
 // usage, the name answers the new feature's value and the redefining feature keeps
 // its own, as on a part. A redefinition that keeps the name answers its own value.
+// The body the usage inherits runs with the redefining feature's value too, whether
+// a usage or a specializing definition redefines the attribute, under either name.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -23,6 +25,23 @@ package test {
 		subject n : Integer;
 		attribute tol : Integer default = 1;
 		return r : Integer = n;
+	}
+	calc def Scaled {
+		attribute tol : Integer default = 1;
+		attribute twice : Integer = tol * 2;
+		return r : Integer = tol * 10;
+	}
+	calc def Tighter :> Scaled { attribute :>> tol default = 2; }
+	calc def Renamed :> Scaled { attribute tight :>> tol = 2; }
+	verification def Within {
+		subject n : Integer;
+		attribute tol : Integer default = 1;
+		return verdict : VerdictKind = PassIf(n > tol);
+	}
+	analysis def Margin {
+		subject n : Integer;
+		attribute tol : Integer default = 1;
+		return r : Integer = n * tol;
 	}
 
 	part def Base {
@@ -48,6 +67,17 @@ package test {
 		}
 		calc :>> kept : Compute { attribute :>> tol = 2; }
 
+		attribute k : Integer default = 6;
+		calc plain : Scaled;
+		calc same : Scaled { attribute :>> tol = k; }
+		calc other : Scaled { attribute tight :>> tol = k + 1; attribute tol : Integer = 5; }
+		calc tighter : Tighter;
+		calc tightest : Tighter { attribute :>> tol = 4; }
+		calc renamed : Renamed;
+		verification within : Within { subject n = 2; attribute :>> tol = 2; }
+		verification inside : Within { subject n = 2; }
+		analysis margin : Margin { subject n = 3; attribute lim :>> tol = 4; }
+
 		attribute checkTol : Integer = check.tol;
 		attribute checkTight : Integer = check.tight;
 		attribute checkGear : Integer = check.gear.id;
@@ -57,6 +87,21 @@ package test {
 		attribute studyTol : Integer = study.tol;
 		attribute studyTight : Integer = study.tight;
 		attribute keptTol : Integer = kept.tol;
+
+		attribute plainResult : Integer = plain.r;
+		attribute sameResult : Integer = same.r;
+		attribute sameLocal : Integer = same.twice;
+		attribute sameTol : Integer = same.tol;
+		attribute otherResult : Integer = other.r;
+		attribute otherTol : Integer = other.tol;
+		attribute otherTight : Integer = other.tight;
+		attribute tighterResult : Integer = tighter.r;
+		attribute tightestResult : Integer = tightest.r;
+		attribute renamedResult : Integer = renamed.r;
+		attribute invokedResult : Integer = Tighter();
+		attribute withinVerdict = within.verdict;
+		attribute insideVerdict = inside.verdict;
+		attribute marginResult : Integer = margin.r;
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;

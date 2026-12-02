@@ -60,6 +60,11 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 			return verdict : VerdictKind = PassIf(n > 0);
 		}
 		verification reused : Toleranced { subject n = 3; attribute tight :>> tol; attribute tol : Integer; }
+		calc def Scaled {
+			attribute tol : Integer default = 1;
+			return r : Integer = tol * 10;
+		}
+		calc unvalued : Scaled { attribute tight :>> tol; attribute tol : Integer = 5; }
 		verification valued : Toleranced { subject n = 3; attribute tight :>> tol = 2; attribute tol : Integer = 5; }
 	}`
 	ctx, idx := libraryShapeContext(t, src)
@@ -206,6 +211,9 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 			"test::valued.tol":     "5",
 			"test::valued.tight":   "2",
 			"test::valued.verdict": "[VerdictKind::pass]",
+			"test::unvalued.r":     "[10]",
+			"test::unvalued.tight": "1",
+			"test::unvalued.tol":   "5",
 		} {
 			if got := FormatValue(mustEvalIn(t, ctx, root, expr)); got != want {
 				t.Errorf("%s = %s, want %s", expr, got, want)

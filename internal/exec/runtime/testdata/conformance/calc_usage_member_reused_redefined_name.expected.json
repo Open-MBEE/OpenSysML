@@ -11,6 +11,20 @@
     "computeTight": {"type": "Integer", "value": 2},
     "studyTol": {"type": "Integer", "value": 5},
     "studyTight": {"type": "Integer", "value": 2},
-    "keptTol": {"type": "Integer", "value": 2}
+    "keptTol": {"type": "Integer", "value": 2},
+    "plainResult": {"type": "Integer", "value": 10},
+    "sameResult": {"type": "Integer", "value": 60},
+    "sameLocal": {"type": "Integer", "value": 12},
+    "sameTol": {"type": "Integer", "value": 6},
+    "otherResult": {"type": "Integer", "value": 70},
+    "otherTol": {"type": "Integer", "value": 5},
+    "otherTight": {"type": "Integer", "value": 7},
+    "tighterResult": {"type": "Integer", "value": 20},
+    "tightestResult": {"type": "Integer", "value": 40},
+    "renamedResult": {"type": "Integer", "value": 20},
+    "invokedResult": {"type": "Integer", "value": 20},
+    "withinVerdict": {"type": "EnumLiteral", "value": "VerdictKind::fail"},
+    "insideVerdict": {"type": "EnumLiteral", "value": "VerdictKind::pass"},
+    "marginResult": {"type": "Integer", "value": 12}
   }
 }
