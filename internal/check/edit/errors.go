@@ -72,9 +72,6 @@ const (
 	FailureNotDrawn
 	// FailureNotAnnotated is a clearing of an annotation that is not there.
 	FailureNotAnnotated
-	// FailureSharedAnnotation is a layout through one owner of a statement about other
-	// elements too, which rewriting or removing would change as well.
-	FailureSharedAnnotation
 )
 
 var failureNames = map[Failure]string{
@@ -101,7 +98,6 @@ var failureNames = map[Failure]string{
 	FailureNotExposed:          "not-exposed",
 	FailureNotDrawn:            "not-drawn",
 	FailureNotAnnotated:        "not-annotated",
-	FailureSharedAnnotation:    "shared-annotation",
 }
 
 // String returns the lowercase name of the failure, or "unknown".

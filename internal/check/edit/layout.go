@@ -54,8 +54,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		return nil, err
 	}
 	renderer := view.NewRenderer(sem, r, nil)
-	if m.statedInRendering(i, op, sem, renderer, target) {
-		op.View = op.Rendering
+	if read := op.readIn(); m.statedInRendering(i, op, read, sem, renderer, target) {
+		op.View = read
 		if target, err = m.layoutTargets(i, op, sem); err != nil {
 			return nil, err
 		}
@@ -78,11 +78,6 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			return nil, err
 		}
 		site = in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target))
-		if site != nil {
-			if err := in.checkSoleTarget(i, op, sem, target, site); err != nil {
-				return nil, err
-			}
-		}
 	}
 	if site == nil {
 		// What the view states about the member as declared is edited as the declared member's.
@@ -663,6 +658,12 @@ func (target layoutTarget) nearness(sem *semantics.Model, site *semantics.Layout
 	return n
 }
 
+// throughDefinition reports whether target names a member through a definition inheriting it,
+// whose statement about the member its specializations follow and no usage of another shares.
+func (target layoutTarget) throughDefinition() bool {
+	return target.owner != nil && len(target.owners) == 1 && target.owner.Kind.IsDefinition()
+}
+
 // inheriting is the innermost owner target is drawn under that inherits what is drawn in it.
 func (target layoutTarget) inheriting() *symbols.Symbol {
 	inner := target.sym
@@ -825,7 +826,7 @@ func sameAnnotationValue(a, b Operation) bool {
 // takesGenerals reports whether target's owner follows, stating none of its own for the
 // member, a Route or Style a general states: what an emptied one of its own stands in for.
 func takesGenerals(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
-	if target.owner == nil {
+	if !target.throughDefinition() {
 		return false
 	}
 	var site *semantics.LayoutSite
@@ -844,13 +845,22 @@ func statesAny(site *semantics.LayoutSite) bool {
 	return site.Route != nil && len(site.Route.Points) > 0 || site.Style != nil && !site.Style.Empty()
 }
 
+// readIn is the view whose body an inline operation's element was drawn by: the nested one a
+// drawing was imported from, else the rendering the operation names.
+func (op Operation) readIn() string {
+	if op.ImportedFrom != "" {
+		return op.ImportedFrom
+	}
+	return op.Rendering
+}
+
 // statedInRendering reports whether the view an inline operation was read from states in its
 // own body the annotation it draws the target by: one written beside the element would change nothing there.
-func (m Model) statedInRendering(i int, op Operation, sem *semantics.Model, renderer *view.Renderer, target layoutTarget) bool {
-	if op.View != "" || op.Rendering == "" || strings.HasPrefix(op.Rendering, "#") || op.Target == "" || target.sym == nil {
+func (m Model) statedInRendering(i int, op Operation, read string, sem *semantics.Model, renderer *view.Renderer, target layoutTarget) bool {
+	if op.View != "" || read == "" || strings.HasPrefix(read, "#") || op.Target == "" || target.sym == nil {
 		return false
 	}
-	viewSym, err := m.viewNamed(i, op.Rendering, "", "")
+	viewSym, err := m.viewNamed(i, read, "", "")
 	if err != nil || viewSym == nil {
 		return false
 	}
@@ -873,53 +883,6 @@ func (m Model) statedInRendering(i int, op Operation, sem *semantics.Model, rend
 		site, ok = sem.MemberStyleOf(viewSym, target.owner, target.sym.Name)
 	}
 	return ok && site.View != nil && site.View.Decl == viewSym.Decl
-}
-
-// checkSoleTarget refuses an edit of a member through one owner of a statement that names it
-// as other owners' too: rewriting or removing it would move those, and no edit splits one.
-func (m Model) checkSoleTarget(i int, op Operation, sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite) error {
-	names := aboutNames(site.Node)
-	if !site.About || len(names) < 2 {
-		return nil
-	}
-	owner := target.owner
-	if owner == nil {
-		owner = target.sym.Owner()
-	}
-	// Through the declaring owner a statement about unrelated elements is rewritten whole, as
-	// ever, but for a case's role: each case draws its own, so another target is another node.
-	shared, mine := target.owner != nil || view.EdgePerOwner(target.sym), 0
-	for _, other := range sem.LayoutSitesOf(target.sym) {
-		if other.Node != site.Node || other.TypeFQN != site.TypeFQN {
-			continue
-		}
-		if via := sem.MemberLayoutOwner(other, target.sym); via != nil && owner != nil && via.Decl != owner.Decl {
-			shared = true
-		} else {
-			mine++
-		}
-	}
-	if !shared || mine >= len(names) {
-		return nil
-	}
-	own := target.sym.Name
-	if owner != nil {
-		own = notationName(owner) + "::" + source.QualifiedNameOf([]string{target.sym.Name})
-	}
-	// The statement names the target as often as it resolves to it; the rest are other targets.
-	others := slices.Clone(names)
-	for _, same := range []func(string) bool{
-		func(name string) bool { return name == target.about || name == own },
-		func(name string) bool { return strings.HasSuffix(own, "::"+name) },
-	} {
-		for at := slices.IndexFunc(others, same); at >= 0 && mine > 0; at = slices.IndexFunc(others, same) {
-			others, mine = slices.Delete(others, at, at+1), mine-1
-		}
-	}
-	pos := m.Source.Lines().PosAt(site.Node.Span().Offset)
-	return &Error{Failure: FailureSharedAnnotation, OperationIndex: i,
-		Message: fmt.Sprintf("the %s at %d:%d of %s is about %s as well as %s; rewriting or removing it would change those too, so state one about %s alone",
-			layoutTypeName(op.Annotation), pos.Line, pos.Col, docLabel(m.Source.Name()), strings.Join(others, ", "), m.label(op), m.label(op))}
 }
 
 // aboutNames are the names the `about` clause of an annotating declaration lists, as written.
@@ -1268,14 +1231,20 @@ func (m Model) layoutTargets(i int, op Operation, sem *semantics.Model) (layoutT
 	}
 	if op.View == "" {
 		if target.owner != nil && m.inlineSiteThrough(sem, target, op.Annotation) == nil {
+			if len(target.owners) == 1 {
+				// Stated in the body of the owner inheriting the member, which is that owner's alone, by the member's own name.
+				target.about = source.QualifiedNameOf([]string{target.sym.Name})
+				return target, nil
+			}
 			if names := copyNames(op); len(names) > 1 {
 				return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
 					Message: fmt.Sprintf("%s are a member their owners inherit, declared elsewhere; state a %s about each in the body of a view",
 						strings.Join(names, " and "), layoutTypeName(op.Annotation))}
 			}
-			// Stated in the body of the owner inheriting the member, by the member's own name.
-			target.about = source.QualifiedNameOf([]string{target.sym.Name})
-			return target, nil
+			// A body an owner inherits in turn is every such owner's: nothing stated in it is this one's alone.
+			return layoutTarget{}, &Error{Failure: FailureReferencedElsewhere, OperationIndex: i,
+				Message: fmt.Sprintf("%s is a member %s inherits, declared elsewhere; state the %s about it in the body of a view",
+					op.Target, notationName(target.inheriting()), layoutTypeName(op.Annotation))}
 		}
 		if !inlineAnnotationAdmitted(target.sym) {
 			return layoutTarget{}, &Error{Failure: FailureNotNamed, OperationIndex: i,
@@ -1675,8 +1644,8 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			// One stated about the member through an owner inheriting it places that owner's alone.
 			continue
 		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl &&
-			(typeFQN != semantics.RouteFQN || edgePerOwner()) {
-			// One naming sym as an inheriting owner's is that owner's node's, not this one's:
+			via.Kind.IsDefinition() && sem.Conforms(via, sym.Owner()) && (typeFQN != semantics.RouteFQN || edgePerOwner()) {
+			// One naming sym as an inheriting definition's is that definition's node's, not this one's:
 			// a Route only where the view draws sym's edge once per owner.
 			continue
 		}

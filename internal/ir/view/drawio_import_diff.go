@@ -1056,13 +1056,13 @@ func (m *drawioMatcher) targetName(cell, base *DrawioCell) string {
 	if cell.FQN == "" {
 		return cell.FQN
 	}
-	if node := m.nodes[base.ID]; node != nil {
-		// A member drawn outside the owner inheriting it, a case's role, is named as that owner's.
-		if owner := m.w.siteName(node.InheritedBy); owner != "" {
-			return owner + "::" + name
-		}
-	}
 	if parent == nil || parent.FQN == "" || !parent.Vertex {
+		if node := m.nodes[base.ID]; node != nil {
+			// A member drawn outside the owner inheriting it, a case's role, is named as that owner's.
+			if owner := m.w.siteName(node.InheritedBy); owner != "" {
+				return owner + "::" + name
+			}
+		}
 		return m.heldName(cell, base, name)
 	}
 	if owner, isPort := m.originOf(parent.ID); !isPort && m.drawn.Inherits(owner, name) {
