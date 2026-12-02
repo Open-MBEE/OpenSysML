@@ -174,6 +174,10 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 	// The binding is made whole or not at all: a value refused after constructing
 	// objects leaves none of them, nor their behaviors, behind.
 	commit, rollback := ec.ctx.beginJournal()
+	construction := &heldConstruction{usage: sym, outer: ec.ctx.heldConstruction}
+	construction.expr, _ = value.(*ast.ConstructorExpr)
+	ec.ctx.heldConstruction = construction
+	defer func() { ec.ctx.heldConstruction = construction.outer }()
 	val, err := ec.evaluateDeclared(sym, value)
 	if err != nil {
 		rollback()
@@ -181,8 +185,26 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 		return Value{}, err
 	}
 	ec.ctx.bindNamespace(sym, val)
+	if construction.object != nil {
+		if err := ec.ctx.startClassifierBehaviors(construction.object, len(ec.ctx.created)); err != nil {
+			ec.ctx.unbindNamespace(sym)
+			rollback()
+			return Value{}, err
+		}
+	}
 	commit()
 	return val, nil
+}
+
+// heldConstruction is a namespace usage, or a feature of holder, whose value is a constructor
+// expression, and the object that made: it starts as it is taken for the value, not as it is made.
+type heldConstruction struct {
+	usage   *symbols.Symbol
+	holder  *Instance
+	feature string
+	expr    *ast.ConstructorExpr
+	object  *Instance
+	outer   *heldConstruction
 }
 
 // evaluateDeclared evaluates a declaration's value anew, answering to its declared type.

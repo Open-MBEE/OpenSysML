@@ -424,6 +424,9 @@ type Context struct {
 	// namespaceChainReads holds the classes whose chain ends are being evaluated:
 	// such a read of a member of the same class is a cyclic dependency.
 	namespaceChainReads map[*namespaceClass]bool
+	// heldConstruction is the constructor value a namespace usage or a feature is taking,
+	// innermost first: the object it makes starts once it is held, not as it is made.
+	heldConstruction *heldConstruction
 	// namespaceCollecting holds the namespace usages whose subsetting usages are
 	// being read, so two subsetting each other are reported as a cycle.
 	namespaceCollecting map[*symbols.Symbol]bool

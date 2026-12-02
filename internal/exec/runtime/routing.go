@@ -215,12 +215,23 @@ func (ctx *Context) ownerDeliveries(
 	sendingPaths := []string{send.Target}
 	targetSyms := []*symbols.Symbol{send.TargetSym}
 	child := ctx.viaPortHolder(self, send)
-	for ; child != nil && child.owner != nil; child = child.owner {
-		if child.ownerFeature == "" {
-			break
+	for child != nil {
+		// An object a feature's constructor value made is joined as that feature's value.
+		owner, feature := ctx.constructionHolder(child)
+		var referred []string
+		var referredSyms []*symbols.Symbol
+		if owner == nil {
+			if child.owner == nil || child.ownerFeature == "" {
+				break
+			}
+			owner, feature = child.owner, child.ownerFeature
+			var err error
+			if referred, referredSyms, err = ctx.referredPortPaths(owner, child, sendingPaths, targetSyms); err != nil {
+				return nil, mismatch, err
+			}
 		}
-		owner := child.owner
-		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
+		sendingPaths, targetSyms = ctx.heldPortPaths(owner, feature, sendingPaths, targetSyms)
+		sendingPaths, targetSyms = append(sendingPaths, referred...), append(targetSyms, referredSyms...)
 		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
 		conns := ctx.realizedConnections(nil, ctx.connectionsOf(owner), owner, func(conn lower.Connection) bool {
 			return ctx.joinsAnyTarget(conn, sendingPaths, targetSyms)
@@ -228,15 +239,16 @@ func (ctx *Context) ownerDeliveries(
 		if err := scan(owner, conns, sendingPaths, targetSyms); err != nil {
 			return nil, mismatch, err
 		}
+		child = owner
 	}
 	// An object no other holds that a package's usage stands for is joined by the
 	// connections packages declare, whose ends name that usage however they spell it.
-	if namespaceHeld(child) {
+	if usages := ctx.namespaceUsagesOf(child); len(usages) > 0 {
 		// No object owns them: a variant's is realized by the selection made without one, and
 		// none is read for the connector it holds, so an optional one routes (#2792).
 		unread := func(lower.Connection) bool { return false }
 		for _, conn := range ctx.realizedConnections(nil, ctx.namespaceConnections(), nil, unread) {
-			paths, syms, err := ctx.namespaceSendingPaths(conn, child, sendingPaths, targetSyms)
+			paths, syms, err := ctx.namespaceSendingPaths(conn, child, usages, sendingPaths, targetSyms)
 			if err != nil {
 				return nil, mismatch, err
 			}
@@ -251,6 +263,29 @@ func (ctx *Context) ownerDeliveries(
 	return out, mismatch, nil
 }
 
+// constructionHolder is the object and feature whose constructor value made the ownerless
+// object top and still holds it, or is taking it for its value now; nil where none does.
+func (ctx *Context) constructionHolder(top *Instance) (*Instance, string) {
+	if top.owner != nil {
+		return nil, ""
+	}
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if held.object == top && held.holder != nil {
+			return held.holder, held.feature
+		}
+	}
+	if holder := top.constructedFor; holder != nil {
+		if fv := holder.FeatureValues[top.constructedFeature]; fv != nil && fv.Materialized {
+			for _, v := range heldElements(fv.HeldValue()) {
+				if v.Kind == ValInstance && v.Instance == top.ID {
+					return holder, top.constructedFeature
+				}
+			}
+		}
+	}
+	return nil, ""
+}
+
 // namespaceHeld reports whether the object top stands for a usage a package or
 // namespace declares, rather than being held by another object or of no usage.
 func namespaceHeld(top *Instance) bool {
@@ -261,6 +296,34 @@ func namespaceHeld(top *Instance) bool {
 		return false
 	}
 	return top.Type.OwnerScope != nil && namespaceScope(top.Type.OwnerScope)
+}
+
+// namespaceUsagesOf is the usages of a package the object top stands for: the one it was
+// made for, or the references whose value constructed it when it is of no usage.
+func (ctx *Context) namespaceUsagesOf(top *Instance) []*symbols.Symbol {
+	if namespaceHeld(top) {
+		return []*symbols.Symbol{ctx.declaredSymbol(top.Type)}
+	}
+	if top == nil || top.owner != nil {
+		return nil
+	}
+	var usages []*symbols.Symbol
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if held.object == top && held.usage != nil {
+			usages = append(usages, held.usage)
+		}
+	}
+	for sym, val := range ctx.namespaceBindings {
+		if slices.Contains(usages, sym) {
+			continue
+		}
+		if decl, ok := sym.Decl.(*ast.Usage); ok && val.Kind == ValInstance && val.Instance == top.ID {
+			if _, constructed := decl.Value.(*ast.ConstructorExpr); constructed {
+				usages = append(usages, sym)
+			}
+		}
+	}
+	return usages
 }
 
 // namespaceConnections returns the lowered connections every package or namespace declares
@@ -324,13 +387,12 @@ func (ctx *Context) namespaceEndAddresses(scope *symbols.Scope, segments []strin
 }
 
 // namespaceSendingPaths is the ends of a package's connection, as written, that name a
-// port of top known by one of paths: led by top's usage, or by a usage it supplies.
+// port of top known by one of paths: led by one of top's usages, or by a usage one supplies.
 func (ctx *Context) namespaceSendingPaths(
-	conn lower.Connection, top *Instance, paths []string, targets []*symbols.Symbol,
+	conn lower.Connection, top *Instance, usages []*symbols.Symbol, paths []string, targets []*symbols.Symbol,
 ) ([]string, []*symbols.Symbol, error) {
 	var outPaths []string
 	var outTargets []*symbols.Symbol
-	usage := ctx.declaredSymbol(top.Type)
 	for _, end := range conn.Ends {
 		lead, rest, ok := ctx.namespaceEndLead(conn.Scope, strings.Split(end.Path, "."))
 		if !ok || slices.Contains(outPaths, end.Path) {
@@ -340,12 +402,14 @@ func (ctx *Context) namespaceSendingPaths(
 		if i < 0 {
 			continue
 		}
-		if lead != usage {
+		if !slices.Contains(usages, lead) {
 			// Only a usage the model has top's usage supply is asked for its objects, which starts them.
-			if !ctx.namespaceSupplies(lead, usage, map[*symbols.Symbol]bool{}) {
+			if !slices.ContainsFunc(usages, func(usage *symbols.Symbol) bool {
+				return ctx.namespaceSupplies(lead, usage, map[*symbols.Symbol]bool{})
+			}) {
 				continue
 			}
-			if holds, err := ctx.namespaceLeadHolds(lead, top); err != nil {
+			if holds, err := ctx.namespaceLeadHolds(lead, usages, top); err != nil {
 				return nil, nil, err
 			} else if !holds {
 				continue
@@ -358,21 +422,43 @@ func (ctx *Context) namespaceSendingPaths(
 }
 
 // namespaceLeadHolds reports whether lead holds top. A collection still taking in its
-// subsetters, one of which started top, is asked through them rather than read again.
-func (ctx *Context) namespaceLeadHolds(lead *symbols.Symbol, top *Instance) (bool, error) {
-	if lead == ctx.declaredSymbol(top.Type) {
+// subsetters, one of which started top, is asked through them rather than read again;
+// so is any lead while the usage constructing top is still taking its value.
+func (ctx *Context) namespaceLeadHolds(lead *symbols.Symbol, usages []*symbols.Symbol, top *Instance) (bool, error) {
+	return ctx.namespaceLeadHoldsVia(lead, usages, top, ctx.constructionPending(top), map[*symbols.Symbol]bool{})
+}
+
+func (ctx *Context) namespaceLeadHoldsVia(
+	lead *symbols.Symbol, usages []*symbols.Symbol, top *Instance, pending bool, seen map[*symbols.Symbol]bool,
+) (bool, error) {
+	if slices.Contains(usages, lead) {
 		return true, nil
 	}
-	if !ctx.namespaceCollecting[lead] {
+	if seen[lead] {
+		return false, nil
+	}
+	seen[lead] = true
+	if !pending && !ctx.namespaceCollecting[lead] {
 		held, err := ctx.namespaceLeadObjects(lead)
 		return slices.Contains(held, top), err
 	}
 	for _, sub := range ctx.namespaceSubsetters()[lead] {
-		if holds, err := ctx.namespaceLeadHolds(sub, top); err != nil || holds {
+		if holds, err := ctx.namespaceLeadHoldsVia(sub, usages, top, pending, seen); err != nil || holds {
 			return holds, err
 		}
 	}
 	return false, nil
+}
+
+// constructionPending reports whether top is the object a usage's value constructed
+// that the usage is not yet bound to: reading that usage now would be a cyclic read.
+func (ctx *Context) constructionPending(top *Instance) bool {
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if _, bound := ctx.namespaceBindings[held.usage]; held.object == top && held.usage != nil && !bound {
+			return true
+		}
+	}
+	return false
 }
 
 // namespaceSupplies reports whether the model has usage supply objects to lead: by
@@ -433,6 +519,37 @@ func (ctx *Context) heldPortPaths(owner *Instance, feature string, paths []strin
 		}
 	}
 	return outPaths, outTargets
+}
+
+// referredPortPaths is the paths a port of held is known by from owner through owner's
+// references holding held: only one leading a connection end over that port is read.
+func (ctx *Context) referredPortPaths(
+	owner, held *Instance, paths []string, targets []*symbols.Symbol,
+) ([]string, []*symbols.Symbol, error) {
+	var outPaths []string
+	var outTargets []*symbols.Symbol
+	for _, conn := range ctx.connectionsOf(owner) {
+		for _, end := range conn.Ends {
+			lead, rest, nested := strings.Cut(end.Path, ".")
+			i := slices.Index(paths, rest)
+			if !nested || i < 0 || lead == held.ownerFeature || slices.Contains(outPaths, end.Path) {
+				continue
+			}
+			fv := owner.FeatureValues[lead]
+			if fv == nil || fv.Feature == nil || !isReferenceUsage(fv.Feature.Symbol) {
+				continue
+			}
+			objects, err := ctx.fvObjects(owner, lead)
+			if err != nil {
+				return nil, nil, err
+			}
+			if slices.Contains(objects, held) {
+				outPaths = append(outPaths, end.Path)
+				outTargets = append(outTargets, targets[i])
+			}
+		}
+	}
+	return outPaths, outTargets, nil
 }
 
 // joinsAnyTarget reports whether a connection has an end naming one of the

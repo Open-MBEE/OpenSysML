@@ -57,9 +57,6 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		{"a_sending_reference_bound_by_value", `part system : Receiver; part operator : Operator;
 		ref part source : Operator = operator;
 		interface link connect source.outp to system.inp; }`, "test::operator", 1},
-		{"a_sending_reference_holding_a_constructed_object", `part system : Receiver;
-		ref part source : Operator = new Operator();
-		interface link connect source.outp to system.inp; }`, "test::source", 1},
 		{"a_sending_collection_the_sender_subsets", `part system : Receiver;
 		part operators : Operator [0..2]; part operator : Operator :> operators;
 		interface link connect operators.outp to system.inp; }`, "test::operator", 1},
@@ -131,6 +128,39 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 			if ids := ctx.occurrences[oneSymbol(t, idx, name)]; len(ids) != 0 {
 				t.Errorf("occurrences[%s] = %v, want none: the send does not concern it", name, ids)
 			}
+		}
+	})
+
+	// An object a reference's value constructs starts once the reference holds it, so its
+	// send is routed over a connection led by that reference or by a usage it supplies.
+	t.Run("a_constructed_object_sends_through_the_reference_holding_it", func(t *testing.T) {
+		for name, body := range map[string]string{
+			"its_own_reference": `ref part source : Operator = new Operator();
+		interface link connect source.outp to system.inp; }`,
+			"a_collection_it_subsets": `ref part sources : Operator [0..2];
+		ref part source : Operator :> sources = new Operator();
+		interface link connect sources.outp to system.inp; }`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				file := parseAndBuild(t, namespaceEndpointHead+"part system : Receiver;\n"+body)
+				idx, _, ctx := buildRuntime(t, "<test>", file)
+				held, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source"))
+				if err != nil || len(held) != 1 {
+					t.Fatalf("read source = %v, %v, want the constructed object", held, err)
+				}
+				for _, b := range ctx.objectBehaviors {
+					if b.Err != nil {
+						t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
+					}
+				}
+				system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+				if err != nil {
+					t.Fatalf("read system: %v", err)
+				}
+				if got := heardBy(t, ctx, system, "m"); got != 1 {
+					t.Errorf("system heard %d, want 1", got)
+				}
+			})
 		}
 	})
 
