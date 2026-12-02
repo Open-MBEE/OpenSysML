@@ -1099,15 +1099,15 @@
       },
       "properties": {
         "presentEqual": 2494605,
-        "presentDifferent": 179516,
+        "presentDifferent": 179480,
         "oursMissing": 199607,
         "pilotMissing": 94372,
         "absentBoth": 2696891,
-        "indeterminate": 80906,
+        "indeterminate": 80942,
         "pilotNondeterministic": 590
       },
       "rows": 11892,
-      "unkeyedReferences": 210934,
+      "unkeyedReferences": 210956,
       "extensionProperties": 316896,
       "duplicateElements": {
         "ours": 613,
@@ -1359,11 +1359,11 @@
         },
         "properties": {
           "presentEqual": 929586,
-          "presentDifferent": 66972,
+          "presentDifferent": 66936,
           "oursMissing": 67033,
           "pilotMissing": 33451,
           "absentBoth": 1032317,
-          "indeterminate": 41065,
+          "indeterminate": 41101,
           "pilotNondeterministic": 187
         },
         "duplicateElements": {

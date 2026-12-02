@@ -495,7 +495,7 @@ OwningMembership::ownedMemberFeature	9	symbol-16
 OwningMembership::owningType	9	symbol-45
 Package::filterCondition	25	symbol-45
 ParameterMembership::ownedMemberFeature	16	symbol-16
-ParameterMembership::ownedMemberName	3614	symbol-85
+ParameterMembership::ownedMemberName	3708	symbol-85
 PartDefinition::ownedFlow	11	symbol-45
 PartDefinition::ownedInterface	3	symbol-45
 PartDefinition::ownedRequirement	1	symbol-45
@@ -551,7 +551,7 @@ ReferenceUsage::inheritedFeature	37	symbol-51
 ReferenceUsage::inheritedMembership	37	symbol-51
 ReferenceUsage::member	37	symbol-51
 ReferenceUsage::membership	37	symbol-51
-ReferenceUsage::name	1044	symbol-47
+ReferenceUsage::name	1138	symbol-47
 ReferenceUsage::owningDefinition	1	symbol-45
 ReferenceUsage::owningFeatureMembership	3	symbol-45
 ReferenceUsage::owningType	3	symbol-45
