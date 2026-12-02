@@ -1485,8 +1485,8 @@ Relationship::isImplied	pilot-examples	23615	23615	0	0	24172	24172	0	0	0
 Relationship::isImplied	pilot-validation	8222	8222	0	0	8355	8355	0	0	0
 Relationship::isImplied	kerml-examples	5196	5196	0	0	5465	5465	0	0	0
 Relationship::isImplied	spec-examples	7022	7022	0	0	8570	8570	0	0	0
-Relationship::isImplied	testdata	1509	1509	0	0	1664	1664	0	0	0
-Relationship::isImplied	examples	34473	34473	0	0	35714	35714	0	0	0
+Relationship::isImplied	testdata	1528	1528	0	0	1684	1684	0	0	0
+Relationship::isImplied	examples	35335	35335	0	0	36608	36608	0	0	0
 Relationship::isImplied	probes	26	26	0	0	30	30	0	0	0
 Relationship::isImplied	manual-examples	5378	5378	0	0	5620	5620	0	0	0
 Relationship::ownedRelatedElement	training	6726	4643	2083	0	6990	4990	2000	0	0

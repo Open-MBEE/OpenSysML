@@ -1269,7 +1269,7 @@
       "codes": [],
       "passes": [],
       "status": "deliberate",
-      "rationale": "the textual notation has no form for an implied relationship, so no textual model violates the rule and no diagnostic reports it; the model holds it as derived truth instead: with implied relationships included (`sysml -convert ttl -include-implied`, or `api-json`) `writeImplied` states `isImplied` on each and `isImpliedIncluded` on every element, a missing one failing the conversion rather than leaving a partial set, reflection answers both the same way (`Relationship::isImplied`, `Element::isImpliedIncluded`), and without the option neither is true of any element. A graph read back is checked: `checkImpliedIncluded` refuses an element that owns a relationship stating `isImplied` without stating `isImpliedIncluded`"
+      "rationale": "the textual notation has no form for an implied relationship, so no textual model violates the rule and no diagnostic reports it; the model holds it as derived truth instead: with implied relationships included (`sysml -convert ttl -include-implied`, or `api-json`) `writeImplied` states `isImplied` on each and `isImpliedIncluded` on every element, a missing one failing the conversion rather than leaving a partial set, reflection answers both the same way (`Relationship::isImplied`, `Element::isImpliedIncluded`), and without the option neither is true of any element. A graph converted to the notation is checked, one converted between Turtle and API JSON is not: `checkImpliedIncluded` refuses an element that owns a relationship stating `isImplied` without stating `isImpliedIncluded`"
     },
     {
       "name": "validateEndFeatureMembershpIsEnd",

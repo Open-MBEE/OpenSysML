@@ -2781,11 +2781,14 @@ textual notation has no form for an implied relationship, and one written as
 `:>` would read back as authored, so the implied relationships and the elements
 held for them are left out and a notice says so. `-convert sysml
 -include-implied` gives the same notice. Converting the result again with the
-option reproduces the included output. A graph in which an element owns a
-relationship stating `isImplied` without stating `isImpliedIncluded` is refused
-(`validateElementIsImpliedIncluded`, KerML 8.3.2.1.2).
+option reproduces the included output. Converting to the notation a graph in
+which an element owns a relationship stating `isImplied` without stating
+`isImpliedIncluded` is refused (`validateElementIsImpliedIncluded`, KerML
+8.3.2.1.2); a conversion between Turtle and API JSON does not check it and
+writes such a graph as it stands.
 
-`-interchange` refuses the option. Its document leaves out the `sysx:` keys, the
+`-interchange` refuses the option, and a graph written with it (Turtle or API
+JSON converted again). Its document leaves out the `sysx:` keys, the
 marker of this mapping among them, so it would read back as an external writer's
 element form with the implied relationships kept as authored. How such a
 document is to be read is a later step.
