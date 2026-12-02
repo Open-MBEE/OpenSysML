@@ -118,6 +118,13 @@ func TestFlowPayloadRejection(t *testing.T) {
 		{"reserved_from_in_a_typing_list", "of p : Fuel, from", "before `from`"},
 		{"reserved_to_as_typing", "of p : to", "before `to`"},
 		{"reserved_to_as_redefinition", "of p :>> to", "before `to`"},
+		{"reserved_word_as_typing", "of p : part", "`part` is a reserved word"},
+		{"reserved_word_as_keyword_typing", "of p defined by part", "`part` is a reserved word"},
+		{"reserved_word_as_subsetting", "of p :> item", "`item` is a reserved word"},
+		{"reserved_word_as_redefinition", "of :>> part", "`part` is a reserved word"},
+		{"reserved_word_in_a_typing_list", "of p : Fuel, part", "`part` is a reserved word"},
+		{"reserved_word_in_a_qualified_typing", "of p : Repro::part", "`part` is a reserved word"},
+		{"reserved_word_in_a_chain", "of p :> a.part", "`part` is a reserved word"},
 		{"featuring_after_keyword_typing", "of p defined by Fuel featured by P", "after declaration"},
 		{"featuring_after_typing", "of p : Fuel featured by P", "after declaration"},
 		{"chaining_after_subsetting", "of p :> payload chains a.o", "after declaration"},
@@ -220,5 +227,16 @@ func TestFlowPayloadBracedDefaultValue(t *testing.T) {
 				t.Errorf("payload declaration = %+v, want declared with a default value: %t", decl, declared)
 			}
 		})
+	}
+}
+
+// A reserved word written as an unrestricted name is a payload's target like any other name.
+func TestFlowPayloadTargetTakesAQuotedReservedWord(t *testing.T) {
+	for _, decl := range []string{"of p : 'part'", "of p : Repro::'part'", "of p :> a.'part'"} {
+		src := "package Repro { item def 'part'; part def P { action a { out o; } action b { in i; } " +
+			"flow f " + decl + " from a.o to b.i; } }"
+		if _, diags := parseFeatureFix(t, "quoted.sysml", src); len(diags) != 0 {
+			t.Errorf("%s: diagnostics = %v", decl, diags)
+		}
 	}
 }

@@ -5085,9 +5085,30 @@ func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
 				p.error(p.peek().Span, fmt.Sprintf("expected the target of `%s` before `%s`", relationshipClauseSpelling(kind, false), p.peek().KeywordID))
 				break
 			}
+			p.reportReservedWordInTarget()
 			r := p.parseRelationshipClauseTarget(kind)
 			r.TypedBy, typedBy = typedBy, source.Span{}
 			u.Relationships = append(u.Relationships, r)
+		}
+	}
+}
+
+// reportReservedWordInTarget reports the first unquoted reserved word among the names of the target
+// at the cursor, which names an element only as an unrestricted name (KerML 8.2.2.3); it consumes nothing.
+func (p *Parser) reportReservedWordInTarget() {
+	i := 0
+	if p.at(lexer.Tilde) {
+		i++
+	}
+	for ; ; i += 2 {
+		t := p.peekN(i)
+		if t.Kind == lexer.Keyword && p.reservedWord(t.KeywordID) {
+			p.error(t.Span, fmt.Sprintf("`%s` is a reserved word and names nothing here: write it as an unrestricted name (`'%s'`)", t.KeywordID, t.KeywordID))
+			return
+		}
+		if next := p.peekN(i + 1).Kind; t.Kind != lexer.Identifier && t.Kind != lexer.UnrestrictedName ||
+			next != lexer.ColonColon && next != lexer.Dot {
+			return
 		}
 	}
 }
