@@ -7,10 +7,6 @@ release is described in [docs/project/releasing.md](docs/project/releasing.md).
 
 ## Unreleased
 
-### Added
-
-- `GetElementPropertiesRequest.include_implied` (capability `element_properties_implied`; `includeImplied` over JSON and MCP, `ElementPropertiesIncludingImplied` in the Go client, `element_properties(include_implied=True)` in the Python client) reads the model with its implied relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every element states `isImpliedIncluded` and owns the relationships the semantic constraints imply, so the unwritten source end of a `then` succession, a guarded succession or a transition's succession has the `ownedReferenceSubsetting` to the feature before it (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`). Unset, the answers are unchanged: no element owns an implied relationship.
-
 ## 0.13.0 — 2026-11-24
 
 ### Added
