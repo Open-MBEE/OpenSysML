@@ -117,6 +117,8 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 	})
 	for _, class := range out.classes {
 		sort.SliceStable(class.members, func(i, j int) bool { return declaredBefore(class.members[i], class.members[j]) })
+		// A member's own value is read before a chain, whichever binding is declared first.
+		sort.SliceStable(class.sources, func(i, j int) bool { return class.sources[i].usage != nil && class.sources[j].usage == nil })
 		for _, member := range class.members {
 			if member.Decl != nil {
 				out.memberDecls[member.Decl] = member

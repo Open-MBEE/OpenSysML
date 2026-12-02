@@ -542,7 +542,14 @@ func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, er
 			if isReferenceUsage(member) {
 				continue
 			}
-			// An optional part with no object of its own takes the class's value: it supplies none.
+			// A part with no value of its own takes the class's value: it supplies none.
+			valued := slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == member })
+			if val, bound := ctx.namespaceBindings[member]; bound {
+				if held := ctx.liveInstances(boundPrefixObjects(val)); valued && !slices.Contains(held, top) {
+					differs(SymbolText(member), held)
+				}
+				continue
+			}
 			if len(ctx.liveInstances(ctx.occurrences[member])) != 0 || !admitsNone(ctx.featureMultiplicity(member, ctx.findOwnerType(member))) {
 				names(member)
 			}
