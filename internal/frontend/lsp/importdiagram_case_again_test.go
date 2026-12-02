@@ -63,3 +63,48 @@ func TestImportDiagramOfARecoloredRoleAgainWritesNothing(t *testing.T) {
 		}
 	}
 }
+
+// A draw.io file recoloring a case's role and the role of a case specializing it, each with a
+// Style of its own, differently: each Style is rewritten, as neither node follows the other's.
+func TestImportDiagramRecolorsACasesRoleAndItsSpecializationsApart(t *testing.T) {
+	for _, inline := range []bool{false, true} {
+		name := "in the view"
+		if inline {
+			name = "beside the elements"
+		}
+		t.Run(name, func(t *testing.T) {
+			src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"), "\t}\n}\n",
+				"\t\tmetadata DiagramLayout::Style about Base::driver { fill = \"#B3D9FF\"; }\n"+
+					"\t\tmetadata DiagramLayout::Style about Trip::driver { fill = \"#FFCC00\"; }\n\t}\n}\n", 1)
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := exported.Artifact
+			for through, colors := range map[string][2]string{"Base": {"#B3D9FF", "#00FF00"}, "Trip": {"#FFCC00", "#FF0000"}} {
+				id := regexp.QuoteMeta(caseRoles(drawn, "driver")[through].ID)
+				node := regexp.MustCompile(`(<object id="` + id + `"[^>]*>\s*<mxCell style="[^"]*)fillColor=` + colors[0] + `;`)
+				if !node.MatchString(edited) {
+					t.Fatalf("no node of %s's driver filled %s in the export:\n%s", through, colors[0], edited)
+				}
+				edited = node.ReplaceAllString(edited, "${1}fillColor="+colors[1]+";")
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: inline, Content: edited})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || len(out.Refused) != 0 {
+				t.Fatalf("import = %+v, want both Styles rewritten", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			for _, want := range []string{`Style about Base::driver { fill = "#00FF00"; }`, `Style about Trip::driver { fill = "#FF0000"; }`} {
+				if !strings.Contains(applied, want) {
+					t.Errorf("want %q in:\n%s", want, applied)
+				}
+			}
+		})
+	}
+}

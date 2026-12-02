@@ -762,10 +762,10 @@ func (m Model) checkCopies(ops []Operation) error {
 		for _, c := range op.Copies {
 			copied := op.as(c)
 			if m.followsDefinition(i, op, copied, sem) {
-				// A specialization's node follows the statement unless the drawing gives it another value of its own.
-				if slices.ContainsFunc(ops, func(other Operation) bool {
+				// A specialization's node follows the statement: another value for it needs a statement of its own.
+				if slices.IndexFunc(ops, func(other Operation) bool {
 					return other.Annotation == op.Annotation && other.Target == copied.Target && !sameAnnotationValue(other, op)
-				}) {
+				}) >= 0 && written(i, copied).site == nil {
 					copies[key], unalike[key] = append(copies[key], c.FQN), true
 				}
 			} else if written(i, copied) == key {
