@@ -334,7 +334,7 @@ func (s *Server) judgeUsageTarget(c *completionItems, content []byte, scope *sym
 	var accepted func(syms []*symbols.Symbol, chained, qualified bool) []*symbols.Symbol
 	accepted = func(syms []*symbols.Symbol, chained, qualified bool) []*symbols.Symbol {
 		// After a qualifier, the next is offered for the names it leads to: one with none is a dead end.
-		return slices.DeleteFunc(s.ws.SpecializableBy(scope, owner, declaring, redefining, chained, offset, syms), func(sym *symbols.Symbol) bool {
+		return slices.DeleteFunc(s.ws.SpecializableBy(scope, owner, declaring, redefining, chained, qualified, offset, syms), func(sym *symbols.Symbol) bool {
 			step := s.ws.AliasTarget(sym)
 			if step.IsFeature() || !qualified {
 				return false

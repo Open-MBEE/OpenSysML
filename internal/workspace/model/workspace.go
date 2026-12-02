@@ -957,7 +957,7 @@ func (w *Workspace) ImportedInto(scope *symbols.Scope) []*symbols.Symbol {
 // no name) may subset or, redefining, redefine in owner with no error; what is no feature is kept.
 // Chained, the features end a feature chain, by which a subsetting reaches what declaring does not access itself;
 // the target declaring writes at the offset at is the one being replaced.
-func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining, chained bool, at int, features []*symbols.Symbol) []*symbols.Symbol {
+func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining, chained, qualified bool, at int, features []*symbols.Symbol) []*symbols.Symbol {
 	if scope == nil {
 		return features
 	}
@@ -992,7 +992,7 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 			}
 			// Strict conformance has a redefinition name a member of its declaring type.
 			if feature.IsFeature() && redefining && !chained &&
-				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, symbols.LastSegment(named.Name)) {
+				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, symbols.LastSegment(named.Name), qualified) {
 				continue
 			}
 			out = append(out, named)
