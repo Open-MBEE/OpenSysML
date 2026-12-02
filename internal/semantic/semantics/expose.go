@@ -95,6 +95,15 @@ func (m *Model) ViewExposureConditions(view *symbols.Symbol) []symbols.ElementFi
 	return m.resolver.ViewExposureConditions(view)
 }
 
+// ViewExposureFilters returns the conditions of ViewExposureConditions apart:
+// the filters of the view bodies, and the filter clause of each expose.
+func (m *Model) ViewExposureFilters(view *symbols.Symbol) (conditions, exposes []symbols.ElementFilter) {
+	if view == nil || !IsView(view) || m.resolver == nil {
+		return nil, nil
+	}
+	return m.resolver.ViewExposureFilters(view)
+}
+
 // IsView reports whether sym is a view usage or a view definition. Only the
 // usage owns Expose relationships; the definition states filters its usages inherit.
 func IsView(sym *symbols.Symbol) bool {

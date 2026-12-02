@@ -158,7 +158,7 @@ type Renderer struct {
 	// depth, when set, overrides the depth every view states (SetDepth).
 	depth int
 	// filters caches each view's filter conditions for its walks.
-	filters map[*symbols.Symbol][]symbols.ElementFilter
+	filters map[*symbols.Symbol]walkFilter
 	// queryMembers reuses effective members across drawn-set queries of one model.
 	queryMembers           map[*symbols.Symbol][]*symbols.Symbol
 	queryGraph             *treeQueryGraph

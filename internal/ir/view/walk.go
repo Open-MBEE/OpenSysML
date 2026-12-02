@@ -2,6 +2,7 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -51,7 +52,7 @@ func (r *Renderer) statedDepth(view *symbols.Symbol) int {
 func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 	members := r.effectiveMembers(sym)
 	filters := r.walkFilters(view)
-	if len(filters) == 0 {
+	if filters.none() {
 		return members
 	}
 	kept := members[:0:0]
@@ -63,31 +64,43 @@ func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 	return kept
 }
 
+// walkFilter is a view's filter conditions: a drawn member satisfies every body
+// filter and, where an expose states a clause, the clause of one expose.
+type walkFilter struct {
+	every, exposes []symbols.ElementFilter
+}
+
+// none reports a view stating no condition, whose walk draws every member.
+func (f walkFilter) none() bool { return len(f.every) == 0 && len(f.exposes) == 0 }
+
 // walkFilters is the filter conditions governing view's walk, read once per view.
-func (r *Renderer) walkFilters(view *symbols.Symbol) []symbols.ElementFilter {
+func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	if view == nil {
-		return nil
+		return walkFilter{}
 	}
 	if filters, ok := r.filters[view]; ok {
 		return filters
 	}
-	filters := r.model.ViewExposureConditions(view)
+	every, exposes := r.model.ViewExposureFilters(view)
+	filters := walkFilter{every: every, exposes: exposes}
 	if r.filters == nil {
-		r.filters = map[*symbols.Symbol][]symbols.ElementFilter{}
+		r.filters = map[*symbols.Symbol]walkFilter{}
 	}
 	r.filters[view] = filters
 	return filters
 }
 
-// admits reports whether every filter admits sym, through the admission the
-// exposed set itself passes.
-func (r *Renderer) admits(filters []symbols.ElementFilter, sym *symbols.Symbol) bool {
-	for _, filter := range filters {
+// admits reports whether the view's filters admit sym, through the admission
+// the exposed set itself passes.
+func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
+	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
 			return false
 		}
 	}
-	return true
+	return len(filters.exposes) == 0 || slices.ContainsFunc(filters.exposes, func(filter symbols.ElementFilter) bool {
+		return r.model.SatisfiesElementFilter(filter, sym)
+	})
 }
 
 // collapsedIn reports whether a Layout in view folds sym's children away — what
