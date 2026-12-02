@@ -70,3 +70,20 @@ package Use { part c : `+tc.from+`::
 		})
 	}
 }
+
+// A wildcard import carries onward what a named import of its target brings, so
+// qualified completion into the importer offers it, and not what a private one brings.
+func TestCompletionOffersWhatANamedImportBelowAWildcardImportBrings(t *testing.T) {
+	src := "package X { part def Top; package Inner { part def Nested; } }\npackage M { public import X::**; }\npackage A { part def Only; part def Plain; part def Kept; }\npackage Both { public import M::Nested; public import A::Plain; private import A::Kept; }\npackage Far { public import Both::*; }\npart f : Far::\n"
+	items := completionAt(t, src, "part f : Far::")
+	for _, label := range []string{"Nested", "Plain"} {
+		if _, ok := items[label]; !ok {
+			t.Errorf("completion under Far:: missing %q; got %v", label, labelsOf(items))
+		}
+	}
+	for _, label := range []string{"Kept", "Top", "Only"} {
+		if _, ok := items[label]; ok {
+			t.Errorf("completion under Far:: offers %q, which no import brings there", label)
+		}
+	}
+}

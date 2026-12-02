@@ -140,9 +140,8 @@ func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol
 	return out, len(out) != 0
 }
 
-// pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when a
-// recursive import or one of an inherited target reaches its namespace, or a named import
-// there may bring the name: the index registers nothing they bring, which may hide what it does.
+// pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when its namespace reaches a recursive
+// import, an inherited target or a named import that may bring the name: the index registers nothing they bring.
 func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool) {
 	sep := lastSeparator(fqn)
 	if sep < 0 {
@@ -155,14 +154,44 @@ func (idx *Index) pastUnfollowedImportByNameLookup(fqn string) ([]*Symbol, bool)
 	return idx.readByNameLookup(ns, name)
 }
 
-// namedByImport reports whether the namespace under ns states a named import that
-// may bring name, which hides an element another of its imports brings under it.
+// namedByImport reports whether the namespace under ns states a named import that may
+// bring name, or imports the members of a namespace one reaches: it hides what another import brings.
 func (idx *Index) namedByImport(ns, name string) bool {
-	return slices.ContainsFunc(idx.fqn.at(ns), func(owner *Symbol) bool {
-		return owner.Scope != nil && slices.ContainsFunc(owner.Scope.Imports(), func(imp *ast.Import) bool {
-			return imp.Kind == ast.ImportMembership && !imp.IsRecursive && idx.mayName(imp, name)
-		})
+	return idx.reachesNamedImport(ns, true, map[string]bool{}, func(imp *ast.Import) bool { return idx.mayName(imp, name) })
+}
+
+// ImportsNamedImporter reports whether the namespace under fqn imports the members of a
+// namespace that states a named import, or of one that reaches such a namespace.
+func (idx *Index) ImportsNamedImporter(fqn string) bool {
+	seen := map[string]bool{fqn: true}
+	return slices.ContainsFunc(idx.lastTargets.at(fqn), func(imp resolvedImport) bool {
+		return imp.fqn != "" && idx.reachesNamedImport(imp.fqn, imp.all, seen, func(*ast.Import) bool { return true })
 	})
+}
+
+// reachesNamedImport reports whether the namespace under fqn, or one whose members it
+// imports, states a named import may accepts; private tells whether its private imports count.
+func (idx *Index) reachesNamedImport(fqn string, private bool, seen map[string]bool, may func(*ast.Import) bool) bool {
+	if seen[fqn] {
+		return false
+	}
+	seen[fqn] = true
+	for _, owner := range idx.fqn.at(fqn) {
+		if owner.Scope == nil {
+			continue
+		}
+		for _, imp := range owner.Scope.Imports() {
+			if imp.Kind == ast.ImportMembership && !imp.IsRecursive && (private || VisibleOutside(imp.Visibility)) && may(imp) {
+				return true
+			}
+		}
+	}
+	for _, imp := range idx.lastTargets.at(fqn) {
+		if imp.fqn != "" && (private || !imp.private) && idx.reachesNamedImport(imp.fqn, imp.all, seen, may) {
+			return true
+		}
+	}
+	return false
 }
 
 // ReachesRecursiveImport reports whether the namespace under fqn states a recursive
