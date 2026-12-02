@@ -1,0 +1,1 @@
+- An unnamed member of a send node's body, `action s send new Sig() to p { doc /* d */ }` or `{ action; }`, has an element id of its own, taken after the argument parameters the send owns. It shared the id of the payload parameter before, so the Turtle export wrote one subject with two types and converting it back was refused.
