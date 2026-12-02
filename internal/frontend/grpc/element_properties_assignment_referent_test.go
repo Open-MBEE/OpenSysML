@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// An assignment's referent is the feature its notation names after the target (SysML v2 8.3.17.5
-// deriveAssignmentActionUsageReferent): the name itself, or the last feature of a chain, never the
-// expression the target is written as; a value expression naming other features does not change it.
+// An assignment's referent is the feature named after its target, the last of a chain (SysML v2
+// 8.3.17.5 deriveAssignmentActionUsageReferent).
 func TestElementPropertiesReadAnAssignmentReferent(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;

@@ -2,9 +2,8 @@ package grpc
 
 import "testing"
 
-// A control action's inputs are those of the library action its form subsets (SysML v2 8.3.17
-// check*ActionUsageSpecialization; KerML 8.3.3.1.10 deriveTypeInput reads inherited features too): a
-// while loop written without `until` still has WhileLoopAction::untilTest, which it inherits.
+// A control action inherits the inputs of the library action its form subsets (SysML v2 8.3.17
+// check*ActionUsageSpecialization): a while without `until` still has WhileLoopAction::untilTest.
 func TestElementPropertiesReadControlActionInputs(t *testing.T) {
 	r := parseForElementProperties(t, `package P {
     private import ScalarValues::*;
