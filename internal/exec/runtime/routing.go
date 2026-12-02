@@ -474,7 +474,11 @@ func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, er
 		apart, apartHeld = text, held
 	}
 	ends := func(text string, scope *symbols.Scope, segments []string) error {
-		end, written, err := ctx.chainEnd(scope, segments, true)
+		if len(segments) < 2 {
+			// A chain not led by a plain or qualified name is not walked: it tells nothing.
+			return nil
+		}
+		end, written, err := ctx.chainEnd(scope, segments, top)
 		switch holds := slices.Contains(end, top); {
 		case err != nil:
 		case holds && written:
@@ -676,14 +680,18 @@ func (s *namespaceSupply) memberSupplies(owner *symbols.Symbol, name string, wal
 	return s.supplies(s.ctx.declaredSymbol(named))
 }
 
-// chainSegments is the names a feature chain of plain names is written with, else none.
+// chainSegments is the names a feature chain led by a name is written with, a qualified
+// leading name as one of them, else none.
 func chainSegments(chain *ast.FeatureChainExpr) []string {
 	base, parts := ast.FeatureChainBase(chain)
 	qn := ast.AsQualifiedName(base)
-	if qn == nil || len(qn.Parts) != 1 {
+	if qn == nil || qn.Global || ast.QualifiedNameHasChain(qn) {
 		return nil
 	}
 	segments := []string{qn.Parts[0].Text}
+	if len(qn.Parts) > 1 {
+		segments[0] = ast.QualifiedNameText(qn)
+	}
 	for _, part := range parts {
 		segments = append(segments, part.Text)
 	}
@@ -718,14 +726,15 @@ func (ctx *Context) namedByValue(ref *symbols.Symbol) (*symbols.Symbol, bool) {
 // chainWritten reports whether an object the chain's leading usage already denotes reaches
 // the chain's last feature through a feature a behavior assigned, that feature included.
 func (ctx *Context) chainWritten(scope *symbols.Scope, segments []string) bool {
-	_, written, _ := ctx.chainEnd(scope, segments, false)
+	_, written, _ := ctx.chainEnd(scope, segments, nil)
 	return written
 }
 
 // chainEnd is the objects a feature chain ends at now, from the objects its leading usage
 // already denotes through the values they hold, and whether a behavior assigned one of those.
-// With read, a value an assignment reopened is read again; without, the walk stops at it.
-func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, read bool) ([]*Instance, bool, error) {
+// For a sender, a value an assignment reopened is read again where a behavior assigned that
+// feature or its declared value may hold the sender; else the walk stops at it, starting nothing.
+func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, sender *Instance) ([]*Instance, bool, error) {
 	if len(segments) < 2 {
 		return nil, false, nil
 	}
@@ -742,11 +751,12 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, read bool)
 			if !held {
 				continue
 			}
-			written = written || ctx.assigned(owner, name, map[string]bool{})
+			assigned := ctx.assigned(owner, name, map[string]bool{})
+			written = written || assigned
 			switch {
 			case fv.Materialized:
 				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
-			case written && read:
+			case sender != nil && (assigned || written && ctx.memberMayHold(owner, name, sender)):
 				objects, err := ctx.fvObjects(owner, name)
 				if err != nil {
 					return nil, written, err
@@ -757,6 +767,16 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, read bool)
 		owners = next
 	}
 	return owners, written, nil
+}
+
+// memberMayHold reports whether the value owner's usage declares for its feature name may
+// hold sender, an object of a usage.
+func (ctx *Context) memberMayHold(owner *Instance, name string, sender *Instance) bool {
+	if owner.Type == nil || sender.Type == nil {
+		return true
+	}
+	supply := &namespaceSupply{ctx: ctx, usage: sender.Type, seen: map[*symbols.Symbol]bool{}}
+	return supply.memberSupplies(owner.Type, name, map[*symbols.Symbol]bool{})
 }
 
 // assigned reports whether a behavior assigned the feature name of owner, or the

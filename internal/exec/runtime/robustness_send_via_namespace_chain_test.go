@@ -212,3 +212,51 @@ func TestRuntimeRobustnessSendViaNamespaceChainConflictingBindings(t *testing.T)
 		t.Errorf("the assigned sender's send: %v, want errBindingConflict", err)
 	}
 }
+
+// A reference valued by and bound to one chain, written with and without its package, has one
+// supply: the sender a behavior assigned to the chain's end is delivered, with no conflict.
+func TestRuntimeRobustnessSendViaNamespaceChainQualified(t *testing.T) {
+	relay := `part def Relay { ref part sender : Operator [0..1] = operator;
+			perform action swap { first start; then action w accept Swap; then assign sender := other; then done; } }
+		part relay : Relay;
+		`
+	for form, source := range map[string]string{
+		"valued qualified, bound plain": `ref part source : Operator [0..1] = test::relay.sender; bind source = relay.sender;`,
+		"valued qualified":              `ref part source : Operator [0..1] = test::relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) {
+			namespaceChainSteps(t, namespaceChainSwapHead+relay+source+" }",
+				[]supplyStep{{"operator", 1, false}, {"trigger", 2, false}})
+		})
+	}
+}
+
+// A send over another connection starts no sender: the part a reassigned chain now ends at
+// stays dormant until it is made, and its own send is then delivered.
+func TestRuntimeRobustnessSendViaNamespaceChainReassignedDormant(t *testing.T) {
+	hub := `part spare : Receiver; part third : Operator;
+		part def Relay { ref part sender : Operator [0..1]; }
+		part early : Relay { ref part redefines sender = other; }
+		part late : Relay { ref part redefines sender = third; }
+		part def Hub { ref part relay : Relay = early;
+			perform action swap { first start; then assign relay := late; then done; } }
+		part hub : Hub;
+		interface side connect operator.outp to spare.inp;
+		`
+	steps := []supplyStep{{"other", 1, false}, {"hub", 1, false}, {"operator", 1, false}, {"third", 2, false}}
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = hub.relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = hub.relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) {
+			idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+hub+source+" }", steps)
+			spare, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::spare"))
+			if err != nil {
+				t.Fatalf("read spare: %v", err)
+			}
+			if got := heardBy(t, ctx, spare, "m"); got != 1 {
+				t.Errorf("spare heard %d, want 1", got)
+			}
+		})
+	}
+}
