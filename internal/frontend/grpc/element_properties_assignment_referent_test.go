@@ -68,3 +68,27 @@ func TestElementPropertiesReadAStatementAssignmentReferent(t *testing.T) {
 		t.Errorf("%s: referent = %v, want P__A__count", assignments[0], got)
 	}
 }
+
+// A target that names no feature has no referent: a chain whose member its operand lacks does not
+// fall back to a name in scope, and a definition is not a feature.
+func TestElementPropertiesReadNoReferentOfABrokenAssignment(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package P {
+    private import ScalarValues::*;
+    part def Q { attribute n : Integer; }
+    action def A {
+        attribute count : Integer;
+        part q : Q;
+        action broken assign q.count := 1;
+        action typed assign Q := 1;
+    }
+}`)
+	for _, assignment := range []string{"P__A__broken", "P__A__typed"} {
+		property := r.property(assignment, "referent")
+		if property.Unsupported != "" {
+			t.Errorf("%s: referent is unsupported: %s", assignment, property.Unsupported)
+		}
+		if got := propertyElementIDs(property.Values); len(got) != 0 {
+			t.Errorf("%s: referent = %v, want none", assignment, got)
+		}
+	}
+}
