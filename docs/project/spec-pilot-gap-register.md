@@ -744,6 +744,13 @@ unresolved) but reports it as an ambiguity at the reference rather than a hidden
 namespace. The exclusions listed above — one element reached twice, the inherited reading, the
 library, the overload set a call gathers — are the adjudicated readings.
 
+The specification is not of one mind on the pair of unrelated metaclasses: the prose of §7.2.5.4
+hides by name, the description of `Namespace::importedMemberships` by distinguishability, and
+its body not at all. OpenSysML follows the description
+([adjudications.md](adjudications.md#two-imported-members-of-one-name-hide-each-other-only-when-their-metaclasses-conform));
+the three texts are drafted for the OMG in
+[omg-issues.md](omg-issues.md#proposed-specification-issue-which-imported-memberships-of-one-name-are-hidden).
+
 **Questions for the authors:** two memberships of one element — an alias beside the element, or a
 membership import beside a wildcard that surfaces it — are indistinguishable by the letter of
 §8.3.2.4.3; is a namespace holding them intended to be ill-formed? And is the pilot's
