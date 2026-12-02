@@ -1712,9 +1712,13 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 		// `succession flow from X to Y` is a flow that is also a succession
 		// (SysML.xtext:1278 SuccessionFlowUsage); the prefix keeps it apart.
 		if kw == "succession" && p.atKeyword("flow") {
+			// Its `all` belongs to the FlowDeclaration, after `flow` (KerML.xtext:1001).
+			if isAll {
+				p.error(p.peek().Span, "'all' follows 'flow' in a succession flow: write `succession flow all`")
+			}
 			p.advance()
 			mods.prefixKeyword = kw
-			return applyPrefixes(p.parseUsage(start, ast.UsageFlow, "flow", mods, isAll))
+			return applyPrefixes(p.parseUsage(start, ast.UsageFlow, "flow", mods, p.acceptSufficientAll() || isAll))
 		}
 
 		// `event m.start;` names an existing occurrence rather than declaring
