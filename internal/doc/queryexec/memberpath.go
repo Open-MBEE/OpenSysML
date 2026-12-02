@@ -55,10 +55,21 @@ func (e *executor) quotedSegmentValues(row Value, name string, evidence bool) ([
 		} else {
 			values, present, err = e.objectFeatureValues(row, name)
 		}
-	} else if sym, isElement := row.Element(); isElement {
+	} else if sym := declaringSymbol(row); sym != nil {
 		values, present, err = e.declaredFeatureValues(sym, name)
 	}
 	return values, present, sourcesOf(len(values), sourceModel), err
+}
+
+// declaringSymbol is the declaration a row's features are read from: an element row's element, a state row's state.
+func declaringSymbol(row Value) *symbols.Symbol {
+	if sym, isElement := row.Element(); isElement {
+		return sym
+	}
+	if state, isState := row.State(); isState {
+		return state.symbol
+	}
+	return nil
 }
 
 // segmentValues reads one segment of a row, a quoted one as quotedSegmentValues does.
@@ -69,13 +80,13 @@ func (e *executor) segmentValues(row Value, segment source.PathName, evidence bo
 	return e.propertyValuesBeforeMemberPathWithSourceMode(row, segment.Name, evidence)
 }
 
-// memberPathStep resolves one inner segment on an element: the member it names, own members first, else,
-// unquoted, the elements of the metaclass feature it names; known is false where it names neither.
+// memberPathStep resolves one inner segment on an element: the member it names, own members first, else the elements of
+// the metaclass feature it names, unless it quotes a name the evaluator answers; known is false where it names neither.
 func (e *executor) memberPathStep(current *symbols.Symbol, segment source.PathName) (elements []*symbols.Symbol, known bool) {
 	if member, ok := e.context.Model.LookupMember(current, segment.Name); ok && member != nil {
 		return []*symbols.Symbol{member}, true
 	}
-	if segment.Quoted {
+	if segment.Quoted && shadowsEvaluatorProperty(segment.Name) {
 		return nil, false
 	}
 	return e.context.Model.StatedReflectiveElements(current, segment.Name)

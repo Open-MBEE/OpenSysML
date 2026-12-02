@@ -162,3 +162,68 @@ func hostCellStrings(t *testing.T, result *RowSet, column string) []string {
 	t.Fatal("no row named host")
 	return nil
 }
+
+const quotedSegmentRowsFixture = `
+private import DocumentQueries::*;
+private import ScalarValues::*;
+state def Machine {
+	entry; then idle;
+	state idle { attribute 'annotations' : String = "declared"; }
+}
+part def Device { exhibit state machine : Machine; }
+part device : Device;
+part host { part child; }
+calc def Reflective :> Query {
+	Project(source = Named(qualifiedName = "Observatory::host"),
+		properties = ("ownedMember.name", "'ownedMember'.name"),
+		columns = (Column(name = "quoted", path = "'ownedMember'.name")))
+}
+calc def StateFeature :> Query {
+	in root : Element;
+	Project(source = States(source = root), properties = ("name", "'annotations'"),
+		columns = (Column(name = "quoted", path = "'annotations'")))
+}
+`
+
+// A quoted name the evaluator does not answer reads as the unquoted one in a named column too, and
+// a state row reads a quoted evaluator name from the features its state declares.
+func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
+	fixture := loadExecutionFixture(t, quotedSegmentRowsFixture)
+	reflective, err := Execute(fixture.program(t, "Reflective"), fixture.context(), Bindings{}, Options{})
+	if err != nil {
+		t.Fatalf("execute Reflective: %v", err)
+	}
+	want := cellStrings(t, reflective, "ownedMember.name")
+	if !reflect.DeepEqual(want, [][]string{{"child"}}) {
+		t.Fatalf("ownedMember.name = %q", want)
+	}
+	for _, column := range []string{"'ownedMember'.name", "quoted"} {
+		if got := cellStrings(t, reflective, column); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %q, want %q", column, got, want)
+		}
+	}
+
+	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
+	device, err := ctx.Instantiate(fixture.symbol(t, "device"))
+	if err != nil {
+		t.Fatalf("Instantiate device: %v", err)
+	}
+	if _, err := ctx.Advance(1); err != nil {
+		t.Fatalf("advance: %v", err)
+	}
+	states, err := Execute(fixture.program(t, "StateFeature"), Context{
+		Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
+		Roots: []Root{{Label: "device", Object: device}},
+	}, Bindings{"root": {ObjectValue(device, "device")}}, Options{})
+	if err != nil {
+		t.Fatalf("execute StateFeature: %v", err)
+	}
+	if got := cellStrings(t, states, "name"); !reflect.DeepEqual(got, [][]string{{"idle"}}) {
+		t.Fatalf("state rows = %q, want idle", got)
+	}
+	for _, column := range []string{"'annotations'", "quoted"} {
+		if got := cellStrings(t, states, column); !reflect.DeepEqual(got, [][]string{{"declared"}}) {
+			t.Errorf("%s = %q, want the declared feature", column, got)
+		}
+	}
+}
