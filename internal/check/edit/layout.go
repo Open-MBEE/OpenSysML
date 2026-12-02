@@ -79,7 +79,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		}
 		site = in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target))
 	}
-	if site == nil {
+	if site == nil && !target.throughDefinition() {
 		// What the view states about the member as declared is edited as the declared member's.
 		if site = in.statedForAll(i, op, sem, target); site != nil {
 			target.owner, target.owners = nil, nil
@@ -549,6 +549,10 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 			if sem.MemberLayoutOwner(site, target.sym) == nil || !target.through(sem, site) && !sem.AboutDeclared(site, target.sym) {
 				continue
 			}
+		} else if via, declaring := sem.MemberLayoutOwner(site, target.sym), target.sym.Owner(); via != nil && declaring != nil &&
+			via.Decl != declaring.Decl && via.Kind.IsDefinition() && sem.Conforms(via, declaring) {
+			// One naming the member as an inheriting definition's is that definition's node's.
+			continue
 		}
 		op.View = op.ImportedFrom
 		return op
