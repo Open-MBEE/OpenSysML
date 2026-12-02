@@ -59,8 +59,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 72,
-        "digest": "sha256:93e5be13f53220ca299d686330bb998e173cfb6e2dc335c2c8b3fa7ecc901bf9"
+        "files": 73,
+        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
       },
       {
         "name": "probes",
@@ -80,8 +80,8 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 20,
-        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
+        "files": 22,
+        "digest": "sha256:2c4888c452ea83e63865f3e0148b1b886fa4a13ab273fa957f6cd9e7f6d7e77d"
       }
     ]
   },
@@ -102,6 +102,7 @@
       "gridview-relationship-matrix.sysml",
       "hdbk1009-demo/hdbk1009-demo.sysml",
       "mosa-demo/mosa-demo.sysml",
+      "nasa-std-7009-demo/nasa-std-7009-demo.sysml",
       "npr7123-demo/npr7123-demo.sysml",
       "npr7150-demo/npr7150-demo.sysml",
       "oosem-demo/oosem-demo.sysml",
@@ -1083,34 +1084,34 @@
       }
     ],
     "totals": {
-      "files": 955,
+      "files": 956,
       "oursRefused": 38,
       "oursUnconvertible": 0,
-      "oursColliding": 55,
+      "oursColliding": 56,
       "pilotFailed": 0,
-      "pilotLibraryElements": 74635,
+      "pilotLibraryElements": 82006,
       "elements": {
-        "matched": 120678,
-        "oursOnly": 16428,
-        "pilotOnly": 24789,
+        "matched": 122494,
+        "oursOnly": 16662,
+        "pilotOnly": 25057,
         "pilotOnlyImplied": 0,
         "typeMismatch": 1317
       },
       "properties": {
-        "presentEqual": 2458498,
-        "presentDifferent": 177070,
-        "oursMissing": 197074,
-        "pilotMissing": 92867,
-        "absentBoth": 2655268,
-        "indeterminate": 77322,
+        "presentEqual": 2494605,
+        "presentDifferent": 179480,
+        "oursMissing": 199607,
+        "pilotMissing": 94372,
+        "absentBoth": 2696891,
+        "indeterminate": 80942,
         "pilotNondeterministic": 590
       },
       "rows": 11892,
-      "unkeyedReferences": 205211,
-      "extensionProperties": 311801,
+      "unkeyedReferences": 210956,
+      "extensionProperties": 316896,
       "duplicateElements": {
         "ours": 613,
-        "pilot": 108337
+        "pilot": 108407
       },
       "ambiguousKeys": {
         "ours": 349,
@@ -1118,7 +1119,7 @@
       },
       "unkeyableElements": {
         "ours": 22221,
-        "pilot": 35535
+        "pilot": 35571
       }
     },
     "roots": [
@@ -1344,30 +1345,30 @@
       {
         "name": "examples",
         "dir": "examples",
-        "files": 72,
+        "files": 73,
         "oursRefused": 0,
         "pilotFailed": 0,
-        "oursColliding": 25,
-        "pilotLibraryElements": 51918,
+        "oursColliding": 26,
+        "pilotLibraryElements": 59289,
         "elements": {
-          "matched": 43045,
-          "oursOnly": 5587,
-          "pilotOnly": 10191,
+          "matched": 44861,
+          "oursOnly": 5821,
+          "pilotOnly": 10459,
           "pilotOnlyImplied": 0,
           "typeMismatch": 171
         },
         "properties": {
-          "presentEqual": 893479,
-          "presentDifferent": 64526,
-          "oursMissing": 64500,
-          "pilotMissing": 31946,
-          "absentBoth": 990694,
-          "indeterminate": 37481,
+          "presentEqual": 929586,
+          "presentDifferent": 66936,
+          "oursMissing": 67033,
+          "pilotMissing": 33451,
+          "absentBoth": 1032317,
+          "indeterminate": 41101,
           "pilotNondeterministic": 187
         },
         "duplicateElements": {
           "ours": 496,
-          "pilot": 89794
+          "pilot": 89864
         },
         "ambiguousKeys": {
           "ours": 219,
@@ -1375,7 +1376,7 @@
         },
         "unkeyableElements": {
           "ours": 11015,
-          "pilot": 21410
+          "pilot": 21446
         }
       },
       {
