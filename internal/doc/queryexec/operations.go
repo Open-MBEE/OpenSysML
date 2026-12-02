@@ -621,6 +621,10 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 // terminalProperty is the name a dotted read finally resolves: the property
 // whose evaluator kind a comparison may defer to the row.
 func terminalProperty(property string) string {
+	// A quoted last name is the name it delimits.
+	if segments, ok := parsePathSegments(property); ok && len(segments) > 0 {
+		return segments[len(segments)-1].Name
+	}
 	if i := strings.LastIndexByte(property, '.'); i >= 0 {
 		return property[i+1:]
 	}

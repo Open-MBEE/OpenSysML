@@ -246,3 +246,41 @@ func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
 		}
 	}
 }
+
+// TestQueryQuotedNameFilterDefersToItsShadow filters rows on a quoted built-in name that one row
+// declares as a number: the rows without it defer to that feature, as under the unquoted name.
+func TestQueryQuotedNameFilterDefersToItsShadow(t *testing.T) {
+	const filter = `calc def %s :> Query {
+	Project(source = WhereFeature(source = Objects(type = "PartUsage"),
+		'feature' = "%s", operator = ">", value = "1"), properties = ("name"))
+}
+`
+	fixture := loadExecutionFixture(t, `
+private import DocumentQueries::*;
+private import ScalarValues::*;
+metadata def Tag { attribute label : String; }
+part host {
+	part plain;
+	part numbered { attribute 'annotations' : Integer = 5; }
+	part tagged { @Tag { label = "x"; } }
+}
+`+fmt.Sprintf(filter, "Unquoted", "annotations")+fmt.Sprintf(filter, "Quoted", "'annotations'"))
+	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
+	host, err := ctx.Instantiate(fixture.symbol(t, "host"))
+	if err != nil {
+		t.Fatalf("Instantiate host: %v", err)
+	}
+	for _, name := range []string{"Unquoted", "Quoted"} {
+		t.Run(name, func(t *testing.T) {
+			context := fixture.context()
+			context.Runtime, context.Roots = ctx, []Root{{Label: "host", Object: host}}
+			result, err := Execute(fixture.program(t, name), context, Bindings{}, Options{})
+			if err != nil {
+				t.Fatalf("execute: %v", err)
+			}
+			if got, want := rowTexts(t, result), []string{"name=numbered"}; !reflect.DeepEqual(got, want) {
+				t.Errorf("rows %q, want %q", got, want)
+			}
+		})
+	}
+}

@@ -59,7 +59,12 @@ func (e *executor) quotedSegmentValues(row Value, name string, evidence bool) ([
 		values, present, err = e.declaredFeatureValues(sym, name)
 	}
 	if err != nil || present {
-		return values, present, sourcesOf(len(values), sourceModel), err
+		// A feature under a built-in's name shadows it, as the unquoted name's read does.
+		origin := sourceModel
+		if _, deferred := e.deferredBuiltin(name); deferred {
+			origin = sourceShadow
+		}
+		return values, present, sourcesOf(len(values), origin), err
 	}
 	return e.propertyValuesBeforeMemberPathWithSourceMode(row, name, evidence)
 }
