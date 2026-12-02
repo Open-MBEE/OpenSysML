@@ -781,10 +781,12 @@ func (m *Model) recordedElement(ref symbols.ElementRef) *symbols.Symbol {
 	return resolved
 }
 
-// SupertypesProvisional reports whether sym's supertypes were last derived while
-// a generalization target or metadata type had not resolved yet, so the answer
-// may still change and must not be recorded as a fact.
+// SupertypesProvisional reports whether sym's supertypes still derive short of a generalization
+// target or metadata type, deriving anew an answer that a lookup since ended had cut short.
 func (m *Model) SupertypesProvisional(sym *symbols.Symbol) bool {
+	if m.provisionalSupers[sym] && m.computingSupers[sym] == 0 {
+		m.DirectSupertypes(sym)
+	}
 	return m.provisionalSupers[sym]
 }
 

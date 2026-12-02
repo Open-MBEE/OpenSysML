@@ -143,3 +143,42 @@ func TestConnectorEndsAreMarkedAndReferenced(t *testing.T) {
 	// A message's `from` and `to` are event parameters (MessageEventMember), not ends.
 	wantEnds(t, "message msg", endFacts(t, srv, hash, "Ends::Sys::msg"))
 }
+
+const pseudostateEndsModel = `package Pseudo {
+	state def Router {
+		entry; then ready;
+		state ready;
+		#junction state route;
+		state high;
+		transition first ready then route;
+		transition first route then high;
+	}
+}`
+
+// Reading an end of a transition's succession leaves the state it references typed as it is read first.
+func TestReadingATransitionEndKeepsTheTypeOfWhatItReferences(t *testing.T) {
+	fresh := mustNewService(t, 10)
+	freshHash := mustParse(t, fresh, pseudostateEndsModel)
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, pseudostateEndsModel)
+	ends, typed := 0, false
+	for _, transition := range []string{"Pseudo::Router::@5", "Pseudo::Router::@6"} {
+		succession := unnamedChild(t, srv, hash, transition, "successionAsUsage")
+		for _, end := range getSymbol(t, srv, hash, succession).ChildIds {
+			for _, sp := range getSymbol(t, srv, hash, end).Specializations {
+				if sp.Kind != "references" {
+					continue
+				}
+				ends++
+				want := typeIDs(getSymbol(t, fresh, freshHash, sp.TargetId).TypeInfo)
+				typed = typed || want != ""
+				if got := typeIDs(getSymbol(t, srv, hash, sp.TargetId).TypeInfo); got != want {
+					t.Errorf("after GetSymbol(%s), types of %s = %q, want %q", end, sp.TargetId, got, want)
+				}
+			}
+		}
+	}
+	if ends != 4 || !typed {
+		t.Errorf("read %d referencing transition ends (one typed: %v), want 4 with a typed state among them", ends, typed)
+	}
+}
