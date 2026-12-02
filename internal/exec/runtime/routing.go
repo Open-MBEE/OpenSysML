@@ -502,26 +502,20 @@ func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol, seen map[*sym
 }
 
 // namespaceChainSupplies reports whether a binding end that names no usage may supply usage's
-// objects: a feature chain does through the usage leading it or the feature it ends at.
+// objects: all but a feature chain ending at a part, which holds what it owns or is valued with.
 func (ctx *Context) namespaceChainSupplies(src namespaceSource, usage *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
 	end := src.binding.Ends[src.end]
 	segments := strings.Split(end.Path, ".")
 	if end.Path == "" || end.Index != nil || len(segments) < 2 {
 		return true
 	}
-	head, ok := ctx.pathSymbol(src.binding.Scope, segments[:1])
+	// A reference may be given any object where its owner is redefined or bound: only reading tells.
 	last, found := ctx.pathSymbol(src.binding.Scope, segments)
-	if !ok || !found {
+	if !found || isReferenceUsage(last) {
 		return true
 	}
-	if ctx.namespaceSupplies(ctx.declaredSymbol(head), usage, seen) {
-		return true
-	}
-	// A reference given no value where it is declared may be bound there: only reading it tells.
-	if decl, declared := last.Decl.(*ast.Usage); !declared || decl.Value == nil && isReferenceUsage(last) {
-		return true
-	}
-	return ctx.namespaceSupplies(last, usage, seen)
+	decl, declared := last.Decl.(*ast.Usage)
+	return !declared || decl.Value != nil && ctx.namespaceSupplies(last, usage, seen)
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
