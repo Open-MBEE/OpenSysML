@@ -736,17 +736,17 @@ Namespace, including (at least) the union of `ownedMemberships` and `importedMem
 as above. §8.3.2.4.4 `Import::importedMemberships`, `Namespace::importedMemberships(excluded)`
 ("excluding … a Membership whose … name is the same as an ownedMembership's").
 
-**Assessment:** spec clear, OpenSysML follows it, the pilot does not: §7.2.5.4 hides a name
-two imports bring, so the reference does not resolve; OpenSysML hides the name without reporting
-the collision and leaves the reference unresolved with the hint; the pilot binds the first import's
+**Assessment:** spec clear for two members whose metaclasses conform, OpenSysML follows it, the
+pilot does not: §7.2.5.4 hides a name two imports bring, so the reference does not resolve;
+OpenSysML hides the name without reporting the collision and leaves the reference unresolved with the hint; the pilot binds the first import's
 member in declaration order and reports nothing. The toolkit's use-site error has the spec's outcome (the name is
 unresolved) but reports it as an ambiguity at the reference rather than a hidden name at the
 namespace. The exclusions listed above — one element reached twice, the inherited reading, the
 library, the overload set a call gathers — are the adjudicated readings.
 
-The specification is not of one mind on the pair of unrelated metaclasses: the prose of §7.2.5.4
-hides by name, the description of `Namespace::importedMemberships` by distinguishability, and
-its body not at all. OpenSysML follows the description
+For two members of unrelated metaclasses the specification is not of one mind: the prose of
+§7.2.5.4 hides by name, the description of `Namespace::importedMemberships` by
+distinguishability, and its body not at all. OpenSysML follows the description
 ([adjudications.md](adjudications.md#two-imported-members-of-one-name-hide-each-other-only-when-their-metaclasses-conform));
 the three texts are drafted for the OMG in
 [omg-issues.md](omg-issues.md#proposed-specification-issue-which-imported-memberships-of-one-name-are-hidden).
