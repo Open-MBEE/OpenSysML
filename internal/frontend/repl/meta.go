@@ -1595,6 +1595,7 @@ func isLiteralAnswerError(err error) bool {
 		runtime.ErrTypeMismatch,
 		runtime.ErrDivisionByZero,
 		runtime.ErrMultiplicityViolation,
+		runtime.ErrSubsettingViolation,
 		runtime.ErrStepLimitExceeded,
 		runtime.ErrElementLimitExceeded,
 	} {
