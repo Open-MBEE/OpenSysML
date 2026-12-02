@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 8226,
-      "presentDifferent": 996,
+      "presentEqual": 8232,
+      "presentDifferent": 990,
       "oursMissing": 779,
       "pilotMissing": 335,
       "absentBoth": 9279,
@@ -1433,7 +1433,7 @@
     "PartUsage.textualRepresentation": [0,0,0,0,7,0,0],
     "PartUsage.type": [0,0,7,0,0,0,0],
     "PartUsage.unioningType": [0,0,0,0,7,0,0],
-    "PartUsage.usage": [0,7,0,0,0,0,0],
+    "PartUsage.usage": [1,6,0,0,0,0,0],
     "PartUsage.value": [0,0,0,6,0,0,0],
     "PartUsage.variant": [0,0,0,0,7,0,0],
     "PartUsage.variantMembership": [0,0,0,0,7,0,0],
@@ -1609,7 +1609,7 @@
     "PortUsage.textualRepresentation": [0,0,0,0,6,0,0],
     "PortUsage.type": [2,0,4,0,0,0,0],
     "PortUsage.unioningType": [0,0,0,0,6,0,0],
-    "PortUsage.usage": [0,6,0,0,0,0,0],
+    "PortUsage.usage": [5,1,0,0,0,0,0],
     "PortUsage.variant": [0,0,0,0,6,0,0],
     "PortUsage.variantMembership": [0,0,0,0,6,0,0],
     "Redefinition.aliasIds": [0,0,0,0,12,0,0],

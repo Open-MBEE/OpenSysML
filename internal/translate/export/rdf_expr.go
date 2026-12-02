@@ -1257,6 +1257,13 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
+// connector states as its connectorEnd: a structural edge the head reads, never an expression.
+func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
+	return triple.Object.IsIRI() && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+		slices.Contains(d.graph.Objects(triple.Subject, rdf.SysML+pConnectorEnd), triple.Object)
+}
+
 // resolveExpression renders one triple's expression-valued property as notation
 // on the element it belongs to.
 func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.Term, valueTargets map[string]string, directValues map[string]rdf.Term) error {
@@ -1277,6 +1284,9 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		return nil
 	}
 	if d.derivedConnectorFeature(triple) {
+		return nil
+	}
+	if d.ownedConnectorEnd(triple) {
 		return nil
 	}
 	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
