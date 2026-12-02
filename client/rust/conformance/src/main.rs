@@ -17,8 +17,7 @@ use opensysml::{
     wire, AnalysisOptions, Connection, ConvertOptions, ConvertSource, DocumentForm, DocumentValue,
     EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language,
     Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection,
-    Query,
-    RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
+    Query, RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
     Status, SweepOptions, SweepRange, SymbolOptions, Value as SysmlValue, VerifyOptions,
 };
 use prost::Message;
