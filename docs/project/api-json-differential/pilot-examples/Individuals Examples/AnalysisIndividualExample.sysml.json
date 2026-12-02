@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 7582,
-      "presentDifferent": 436,
+      "presentEqual": 7583,
+      "presentDifferent": 435,
       "oursMissing": 636,
       "pilotMissing": 277,
       "absentBoth": 7680,
@@ -1422,7 +1422,7 @@
     "OccurrenceUsage.textualRepresentation": [0,0,0,0,1,0,0],
     "OccurrenceUsage.type": [0,0,1,0,0,0,0],
     "OccurrenceUsage.unioningType": [0,0,0,0,1,0,0],
-    "OccurrenceUsage.usage": [0,1,0,0,0,0,0],
+    "OccurrenceUsage.usage": [1,0,0,0,0,0,0],
     "OccurrenceUsage.variant": [0,0,0,0,1,0,0],
     "OccurrenceUsage.variantMembership": [0,0,0,0,1,0,0],
     "OperatorExpression.aliasIds": [0,0,0,0,8,0,0],

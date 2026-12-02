@@ -26,6 +26,17 @@ action, case and mixed kinds are produced from the model — the behavior kinds 
 `StateGraph` and `ActionGraph` the runtime executes — and nothing in the rendering is text of any
 diagram language.
 
+Each node, port and edge also carries the `ElementID` of the element it stands
+for: the id the API element form writes for it, which the renderer reads from a
+table its frontend supplies (`view.ElementIDs`) rather than minting one, so a
+rendered id is always one `GetElementProperties` reads back. A relationship edge
+carries its relationship element's id. It is separate from the node's own `id`,
+which only names it within one rendering, and is empty where no table is
+supplied, as in the WebAssembly engine, which links no converter. The structured
+transports expose it as `elementId`, so a canvas can address an element without
+resolving its identity again, and a written form's `{id}` link anchor fills with
+the same id; a form written without `{id}` is unchanged.
+
 What a kind walks into nodes is model content. A view's own bookkeeping is left out of every
 kind, by the one member walk the kinds share (`contentKind` in `tree.go`): a
 [DiagramLayout](diagram-layout-annotations.md) annotation — a `Canvas`, `Layout` or `Route`,

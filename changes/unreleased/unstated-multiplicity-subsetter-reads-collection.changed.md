@@ -1,0 +1,1 @@
+- A feature with no stated multiplicity that subsets a collection (`attribute w : Integer [*]; attribute v : Integer :> w; bind v = r;`) now reads the value a binding gives it as the collection it inherits (`[3]`), referential or not, as one stating the value (`v :> w = r`) already did, instead of the bare value (`3`) (SysML v2 §7.6.3).

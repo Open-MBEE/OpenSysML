@@ -280,9 +280,8 @@ func runCtx(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	if *parallel < 0 {
 		return fmt.Errorf("-p must not be negative, got %d", *parallel)
 	}
-	// The fleet is resolved before sizing shards: an override to the shard
-	// subset or the concurrency must change the CPU budget per shard, not add
-	// workers with the default fleet's GOMAXPROCS.
+	// Resolve the fleet before sizing: shard or concurrency overrides change
+	// the per-shard CPU budget, not add workers at the default GOMAXPROCS.
 	workers := min(concurrency, len(shards))
 	procsPerShard, err := goMaxProcs(*procs, workers, cpus)
 	if err != nil {
@@ -386,9 +385,8 @@ func envLimit(cpus int, mem uint64) (int, error) {
 	return n, nil
 }
 
-// goMaxProcs returns 0 when the caller explicitly set GOMAXPROCS, leaving the
-// caller's value untouched in the child environment. Otherwise it divides the
-// host's CPU budget over the workers that will actually run.
+// goMaxProcs returns 0 when the caller set GOMAXPROCS, else divides the host's
+// CPU budget over the workers actually in flight.
 func goMaxProcs(explicit, workers, cpus int) (int, error) {
 	if explicit < 0 {
 		return 0, fmt.Errorf("-gomaxprocs must not be negative, got %d", explicit)
@@ -449,9 +447,8 @@ func (r *runner) commands() [][]string {
 		} else {
 			command = append(command, target, "SHARDS="+shard)
 		}
-		// Both shards would otherwise run the tools module's snapshot generator
-		// against this checkout. With both in the plan, tools owns it; a plan
-		// with only rest keeps rest's tools coverage.
+		// With both shards planned, tools owns the snapshot generator; a rest-only
+		// plan keeps rest's tools coverage.
 		if shard == "rest" && slices.Contains(r.shards, "tools") {
 			command = append(command, skipToolsTestsVar+"=1")
 		}
@@ -471,9 +468,8 @@ func isGOFlagSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r'
 }
 
-// splitGOFLAGS mirrors cmd/go's quoted.Split: whitespace separates arguments
-// and a leading single or double quote may wrap one whole argument. As in Go,
-// nothing is unescaped inside the quotes.
+// splitGOFLAGS mirrors cmd/go's quoted.Split: whitespace separates arguments and
+// a leading quote may wrap one whole argument.
 func splitGOFLAGS(s string) ([]goflag, error) {
 	var out []goflag
 	for i := 0; i < len(s); {
@@ -525,9 +521,7 @@ func goflagName(token string) (name, value string, hasValue bool) {
 	return name, value, hasValue
 }
 
-// flagsPackageParallel reads the last -p in GOFLAGS, exported or saved with
-// `go env -w`, because Go applies each setting in order. Zero means the flag is
-// absent or malformed.
+// flagsPackageParallel reads the last -p in GOFLAGS; zero means absent or malformed.
 func flagsPackageParallel(flags string) int {
 	tokens, err := splitGOFLAGS(flags)
 	if err != nil {
@@ -592,9 +586,8 @@ func perProcessProcs(procs, p int) int {
 	return max(1, procs/p)
 }
 
-// goFlagsWithP bounds package parallelism without rewriting unrelated flags.
-// It removes only -p tokens, keeping every other token's original bytes, and
-// appends an override that Go applies last.
+// goFlagsWithP bounds package parallelism by replacing only -p tokens and
+// appending an override that Go applies last.
 func goFlagsWithP(flags string, p int) string {
 	override := "-p=" + strconv.Itoa(p)
 	tokens, err := splitGOFLAGS(flags)

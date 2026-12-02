@@ -1,0 +1,1 @@
+- **A `Layout` or `Style` naming an inherited member with a quoted name applies to that owner's alone.** `metadata Layout about Plant::tank::'my valve' { ... }` placed the `'my valve'` of every usage of the type, because the renderer looked the member up by its quoted spelling; it now places the one named.

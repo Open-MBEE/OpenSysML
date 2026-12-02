@@ -53,6 +53,9 @@ func (r *Reading) SourceText() view.SourceText { return r.w.sourceText() }
 // Document is the held document name, nil for one the workspace does not hold.
 func (r *Reading) Document(name string) *Document { return r.w.docs[name] }
 
+// RenderedElementIDs is the table renderings of the workspace read element ids from, nil when the binary links no converter.
+func (r *Reading) RenderedElementIDs() view.ElementIDs { return r.w.elementIDsLocked() }
+
 // Documents are the workspace's documents, by name.
 func (r *Reading) Documents() []*Document {
 	names := make([]string, 0, len(r.w.docs))
