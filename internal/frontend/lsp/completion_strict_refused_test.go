@@ -83,27 +83,39 @@ func TestCompletionOffersARedefinitionNamedByAnAliasOrAQualifiedName(t *testing.
 // A target chosen in place of a written one is offered as the empty slot offers it: the usage keeps
 // its kind's definition, so a feature whose type draws a second `self` beside it is left out.
 func TestCompletionReplacingAWrittenTargetOffersWhatTheEmptySlotDoes(t *testing.T) {
-	const before = "package M {\n\titem def Fuel;\n\tpart def P {\n\t\taction a { out o : Fuel; }\n\t\taction b { in i : Fuel; }\n" +
-		"\t\tpart pa; part child :> "
-	const after = "; part pb;\n\t\tflow f0 of p : Fuel from a.o to b.i;\n\t\tmessage m4 of Fuel from pa to pb;\n" +
-		"\t\tsuccession flow f7 of Fuel from a.o to b.i;\n\t}\n}\n"
-	word, empty := completionAt(t, before+"pa"+after, before), completionAt(t, before+after, before)
-	for _, refused := range []string{"ownedPorts", "f7", "performedActions", "incomingTransfers"} {
-		if _, offered := word[refused]; offered {
-			t.Errorf("%s is offered in place of `pa`: strict validation refuses it", refused)
-		}
-	}
-	if _, offered := word["pa"]; !offered {
-		t.Error("pa is not offered in place of itself")
-	}
-	for name := range word {
-		if _, offered := empty[name]; !offered {
-			t.Errorf("%s is offered in place of `pa` and not in the empty slot", name)
-		}
-	}
-	for name := range empty {
-		if _, offered := word[name]; !offered {
-			t.Errorf("%s is offered in the empty slot and not in place of `pa`", name)
-		}
+	const head = "package M {\n\titem def Fuel;\n\tflow def Carry { end a; end b; ref item fuelReserve : Fuel; ref item payload; }\n\tpart def P {\n" +
+		"\t\taction a { out o : Fuel; }\n\t\taction b { in i : Fuel; }\n"
+	for _, c := range []struct {
+		name, before, written, after string
+		refused                      []string
+	}{
+		{"subsetting in a part", head + "\t\tpart pa; part child :> ", "pa",
+			"; part pb;\n\t\tflow f0 of p : Fuel from a.o to b.i;\n\t\tmessage m4 of Fuel from pa to pb;\n" +
+				"\t\tsuccession flow f7 of Fuel from a.o to b.i;\n\t}\n}\n",
+			[]string{"ownedPorts", "f7", "performedActions", "incomingTransfers"}},
+		{"redefinition in a flow", head + "\t\tflow f : Carry of p :>> payload : Fuel from a.o to b.i { item z :>> ", "payload",
+			"; item w : Fuel; }\n\t}\n}\n", []string{"controls", "self", "subactions", "incomingTransfers"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			word, empty := completionAt(t, c.before+c.written+c.after, c.before), completionAt(t, c.before+c.after, c.before)
+			for _, refused := range c.refused {
+				if _, offered := word[refused]; offered {
+					t.Errorf("%s is offered in place of `%s`: strict validation refuses it", refused, c.written)
+				}
+			}
+			if _, offered := word[c.written]; !offered {
+				t.Errorf("%s is not offered in place of itself", c.written)
+			}
+			for name := range word {
+				if _, offered := empty[name]; !offered {
+					t.Errorf("%s is offered in place of `%s` and not in the empty slot", name, c.written)
+				}
+			}
+			for name := range empty {
+				if _, offered := word[name]; !offered {
+					t.Errorf("%s is offered in the empty slot and not in place of `%s`", name, c.written)
+				}
+			}
+		})
 	}
 }
