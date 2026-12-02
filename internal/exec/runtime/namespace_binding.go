@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -217,14 +218,15 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
 		_, held := ctx.namespaceBindings[m]
 		_, made := ctx.occurrences[m]
-		return held || made
+		// A member with a value of its own keeps the object that value made.
+		return held || made || slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == m })
 	})
 	release := ctx.holdStarts(member)
 	objs, bound, err = ctx.resolveNamespaceClass(class, member)
 	if started := release(); err == nil && started != nil {
 		return nil, true, started
 	}
-	if err != nil || written || !ctx.classChainWritten(class) {
+	if (err != nil && !errors.Is(err, errBindingConflict)) || written || !ctx.classChainWritten(class) {
 		return objs, bound, err
 	}
 	// A part this read started assigned a bound chain's end: the members it bound hold that.

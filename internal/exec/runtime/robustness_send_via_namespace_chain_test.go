@@ -545,4 +545,25 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *test
 		}
 		namespaceChainHeard(t, idx, ctx, 0)
 	})
+	for name, value := range map[string]string{"a_constructed_part": "", "a_constructed_part_the_chain_defaults_to": " = twin"} {
+		t.Run(name, func(t *testing.T) {
+			idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+`part def Relay { ref part sender : Operator [0..1]`+value+`;
+			perform action pin { first start; then assign sender := twin; then done; } }
+		part relay : Relay; ref part source : Operator [0..1];
+		part twin : Operator [0..1] = new Operator(); bind source = twin; bind source = relay.sender; }`, nil)
+			var first *Instance
+			for _, name := range []string{"source", "twin", "source"} {
+				held, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::"+name))
+				if err != nil {
+					t.Fatalf("read %s: %v", name, err)
+				}
+				if first == nil && len(held) == 1 {
+					first = held[0]
+				}
+				if len(held) != 1 || held[0] != first {
+					t.Errorf("%s holds %d object(s), want the one constructed part", name, len(held))
+				}
+			}
+		})
+	}
 }
