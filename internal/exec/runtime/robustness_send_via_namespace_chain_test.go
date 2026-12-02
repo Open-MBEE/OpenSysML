@@ -438,3 +438,32 @@ func TestRuntimeRobustnessSendViaNamespaceChainReferencedSiblingAssigned(t *test
 		}
 	}
 }
+
+// A sending reference short of its bound whose narrower type the sender may be held under
+// still carries no send: the violation is reported and nothing is delivered.
+func TestRuntimeRobustnessSendViaNamespaceChainUnvaluedShortNarrowerType(t *testing.T) {
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, namespaceEndpointHead+`
+		part def Lead :> Operator;
+		part system : Receiver; part spare : Receiver; part operator : Operator;
+		part def Relay { ref part sender : Lead; }
+		part relay : Relay;
+		ref part source : Lead; bind source = relay.sender;
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }`))
+	made, err := ctx.Instantiate(oneSymbol(t, idx, "test::operator"))
+	if err != nil {
+		t.Fatalf("Instantiate(operator): %v", err)
+	}
+	if err := startFailure(ctx, made); !errors.Is(err, ErrMultiplicityViolation) {
+		t.Errorf("the send: %v, want a multiplicity violation", err)
+	}
+	for _, name := range []string{"system", "spare"} {
+		receiver, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::"+name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got := heardBy(t, ctx, receiver, "m"); got != 0 {
+			t.Errorf("%s heard %d, want 0", name, got)
+		}
+	}
+}

@@ -464,7 +464,7 @@ func (ctx *Context) namespaceShortfall(lead *symbols.Symbol, supply *namespaceSu
 	if _, read := ctx.namespaceBindings[lead]; read || !supply.unheld || len(ctx.namespaceSubsetters()[lead]) != 0 {
 		return nil
 	}
-	if slices.ContainsFunc(ctx.declaredTypes(lead), func(typ *symbols.Symbol) bool { return !ctx.instanceConforms(top, typ) }) {
+	if slices.ContainsFunc(ctx.declaredTypes(lead), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
 		return nil
 	}
 	if msg := ctx.featureMultiplicity(lead, ctx.findOwnerType(lead)).CountViolation(supply.held); msg != "" {
