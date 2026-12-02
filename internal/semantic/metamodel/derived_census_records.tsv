@@ -1880,7 +1880,7 @@ Type::directedFeature	pilot-validation	5439	1452	3987	0	5619	1523	4096	0	0
 Type::directedFeature	kerml-examples	3076	872	2201	3	3204	959	2245	0	0
 Type::directedFeature	spec-examples	4552	1141	2646	765	6446	1441	5005	0	0
 Type::directedFeature	testdata	1059	298	751	10	1163	319	844	0	0
-Type::directedFeature	examples	24442	7566	16873	3	25669	8114	17555	0	0
+Type::directedFeature	examples	24442	7568	16871	3	25669	8114	17555	0	0
 Type::directedFeature	probes	15	3	12	0	15	3	12	0	0
 Type::directedFeature	manual-examples	3531	1408	2077	46	3710	1511	2199	0	0
 Type::endFeature	training	4600	178	4419	3	4842	229	4613	0	0
@@ -1910,8 +1910,8 @@ Type::featureMembership	testdata	1059	823	226	10	1163	1129	34	0	0
 Type::featureMembership	examples	24442	19338	5101	3	25669	25638	31	0	0
 Type::featureMembership	probes	15	11	4	0	15	15	0	0	0
 Type::featureMembership	manual-examples	3531	2733	752	46	3710	3707	3	0	0
-Type::inheritedFeature	training	4600	3566	1031	3	4842	4842	0	0	0
-Type::inheritedFeature	pilot-examples	15994	11590	4371	33	16640	16630	10	0	0
+Type::inheritedFeature	training	4600	3567	1030	3	4842	4842	0	0	0
+Type::inheritedFeature	pilot-examples	15994	11591	4370	33	16640	16630	10	0	0
 Type::inheritedFeature	pilot-validation	5439	4153	1286	0	5619	5618	1	0	0
 Type::inheritedFeature	kerml-examples	3076	1968	1105	3	3204	3203	1	0	0
 Type::inheritedFeature	spec-examples	4552	2753	1034	765	6446	5390	1056	0	0
@@ -1919,8 +1919,8 @@ Type::inheritedFeature	testdata	1059	812	237	10	1163	1138	25	0	0
 Type::inheritedFeature	examples	24442	19250	5189	3	25669	25659	10	0	0
 Type::inheritedFeature	probes	15	11	4	0	15	15	0	0	0
 Type::inheritedFeature	manual-examples	3531	2733	752	46	3710	3710	0	0	0
-Type::inheritedMembership	training	4600	3566	1031	3	4842	4842	0	0	0
-Type::inheritedMembership	pilot-examples	15994	11590	4371	33	16640	16630	10	0	0
+Type::inheritedMembership	training	4600	3567	1030	3	4842	4842	0	0	0
+Type::inheritedMembership	pilot-examples	15994	11591	4370	33	16640	16630	10	0	0
 Type::inheritedMembership	pilot-validation	5439	4154	1285	0	5619	5619	0	0	0
 Type::inheritedMembership	kerml-examples	3076	2057	1016	3	3204	3203	1	0	0
 Type::inheritedMembership	spec-examples	4552	2759	1028	765	6446	5390	1056	0	0
@@ -1929,7 +1929,7 @@ Type::inheritedMembership	examples	24442	19286	5153	3	25669	25660	9	0	0
 Type::inheritedMembership	probes	15	11	4	0	15	15	0	0	0
 Type::inheritedMembership	manual-examples	3531	2733	752	46	3710	3710	0	0	0
 Type::input	training	4600	701	3896	3	4842	759	4083	0	0
-Type::input	pilot-examples	15994	2382	13579	33	16640	2501	14139	0	0
+Type::input	pilot-examples	15994	2384	13577	33	16640	2501	14139	0	0
 Type::input	pilot-validation	5439	706	4733	0	5619	738	4881	0	0
 Type::input	kerml-examples	3076	189	2884	3	3204	224	2980	0	0
 Type::input	spec-examples	4552	465	3322	765	6446	571	5875	0	0
@@ -1970,7 +1970,7 @@ Type::output	pilot-validation	5439	1334	4105	0	5619	1367	4252	0	0
 Type::output	kerml-examples	3076	814	2259	3	3204	905	2299	0	0
 Type::output	spec-examples	4552	993	2794	765	6446	1258	5188	0	0
 Type::output	testdata	1059	271	778	10	1163	287	876	0	0
-Type::output	examples	24442	7036	17403	3	25669	7482	18187	0	0
+Type::output	examples	24442	7038	17401	3	25669	7482	18187	0	0
 Type::output	probes	15	3	12	0	15	3	12	0	0
 Type::output	manual-examples	3531	1403	2082	46	3710	1502	2208	0	0
 Type::ownedConjugator	training	4600	8	4592	0	4842	8	0	4834	0
@@ -2078,12 +2078,12 @@ Usage::definition	examples	9323	9008	281	34	9326	9326	0	0	0
 Usage::definition	probes	1	1	0	0	1	1	0	0	0
 Usage::definition	manual-examples	789	782	7	0	789	789	0	0	0
 Usage::directedUsage	training	1835	313	1519	3	1821	346	1475	0	0
-Usage::directedUsage	pilot-examples	5338	859	4448	31	5283	898	4385	0	0
+Usage::directedUsage	pilot-examples	5338	861	4446	31	5283	898	4385	0	0
 Usage::directedUsage	pilot-validation	2064	306	1758	0	2012	315	1697	0	0
 Usage::directedUsage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::directedUsage	spec-examples	1571	185	943	443	2002	257	1745	0	0
 Usage::directedUsage	testdata	358	43	306	9	377	43	334	0	0
-Usage::directedUsage	examples	9323	1343	7977	3	9326	1394	7932	0	0
+Usage::directedUsage	examples	9323	1345	7975	3	9326	1394	7932	0	0
 Usage::directedUsage	probes	1	0	1	0	1	0	1	0	0
 Usage::directedUsage	manual-examples	789	177	566	46	789	206	583	0	0
 Usage::isReference	training	1835	1835	0	0	1821	1821	0	0	0
@@ -2366,8 +2366,8 @@ Usage::owningUsage	examples	9323	4871	4452	0	9326	4874	0	4452	0
 Usage::owningUsage	probes	1	0	1	0	1	0	0	1	0
 Usage::owningUsage	manual-examples	789	503	286	0	789	503	0	286	0
 Usage::usage	training	1835	1328	504	3	1821	1549	272	0	0
-Usage::usage	pilot-examples	5338	4016	1291	31	5283	4378	905	0	0
-Usage::usage	pilot-validation	2064	1545	519	0	2012	1684	328	0	0
+Usage::usage	pilot-examples	5338	4021	1286	31	5283	4378	905	0	0
+Usage::usage	pilot-validation	2064	1548	516	0	2012	1684	328	0	0
 Usage::usage	kerml-examples	4	0	4	0	0	0	0	0	0
 Usage::usage	spec-examples	1571	634	494	443	2002	1102	900	0	0
 Usage::usage	testdata	358	250	99	9	377	279	98	0	0

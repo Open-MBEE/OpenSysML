@@ -4958,6 +4958,11 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	bases = append(bases, roles...)
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return nil, false
+	}
+	bases = append(bases, metadataBases...)
 	target, ok := e.structureChainTarget(element)
 	if !ok {
 		return nil, false
