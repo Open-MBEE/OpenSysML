@@ -212,7 +212,12 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 		}
 		return nil, false, nil
 	}
-	return ctx.resolveNamespaceClass(class, member)
+	release := ctx.holdStarts(member)
+	objs, bound, err = ctx.resolveNamespaceClass(class, member)
+	if started := release(); err == nil && started != nil {
+		return nil, true, started
+	}
+	return objs, bound, err
 }
 
 // namespaceClassMember is the binding class sym belongs to and its member

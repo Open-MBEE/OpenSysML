@@ -206,6 +206,41 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		}
 	})
 
+	// A reference read first starts the sender its binding's chain reaches, whose send is
+	// then routed while the reference is still taking that value.
+	t.Run("a_reference_read_first_routes_its_senders_send", func(t *testing.T) {
+		for name, source := range map[string]string{
+			"bound_to_a_chain":  `ref part source : Operator [0..1]; bind source = relay.sender;`,
+			"valued_by_a_chain": `ref part source : Operator [0..1] = relay.sender;`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				file := parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver; part operator : Operator;
+		part def Relay { ref part target : Operator [0..1]; ref part sender : Operator [0..1] = target; }
+		part relay : Relay { ref part redefines target = operator; }
+		`+source+`
+		interface link connect source.outp to system.inp; }`)
+				idx, _, ctx := buildRuntime(t, "<test>", file)
+				held, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source"))
+				if err != nil || len(held) != 1 {
+					t.Fatalf("read source = %v, %v, want the operator", held, err)
+				}
+				for _, b := range ctx.objectBehaviors {
+					if b.Err != nil {
+						t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
+					}
+				}
+				system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+				if err != nil {
+					t.Fatalf("read system: %v", err)
+				}
+				if got := heardBy(t, ctx, system, "m"); got != 1 {
+					t.Errorf("system heard %d, want 1", got)
+				}
+			})
+		}
+	})
+
 	// A collection read first starts the sender subsetting it, whose send is then routed
 	// while the collection is still taking its members in.
 	t.Run("a_collection_read_first_routes_its_subsetters_send", func(t *testing.T) {

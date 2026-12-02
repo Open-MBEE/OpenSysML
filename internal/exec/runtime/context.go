@@ -427,6 +427,9 @@ type Context struct {
 	// heldConstruction is the constructor value a namespace usage or a feature is taking,
 	// innermost first: the object it makes starts once it is held, not as it is made.
 	heldConstruction *heldConstruction
+	// heldStarts is the objects made while a package's reference takes its value, innermost
+	// first: they start once the reference holds them, so their sends are routed through it.
+	heldStarts *heldStarts
 	// namespaceCollecting holds the namespace usages whose subsetting usages are
 	// being read, so two subsetting each other are reported as a cycle.
 	namespaceCollecting map[*symbols.Symbol]bool

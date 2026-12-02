@@ -178,13 +178,20 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 	construction.expr, _ = value.(*ast.ConstructorExpr)
 	ec.ctx.heldConstruction = construction
 	defer func() { ec.ctx.heldConstruction = construction.outer }()
+	release := ec.ctx.holdStarts(sym)
 	val, err := ec.evaluateDeclared(sym, value)
 	if err != nil {
 		rollback()
+		_ = release() // the rollback left none of them to start
 		delete(ec.ctx.bindingReads, sym)
 		return Value{}, err
 	}
 	ec.ctx.bindNamespace(sym, val)
+	if err := release(); err != nil {
+		ec.ctx.unbindNamespace(sym)
+		rollback()
+		return Value{}, err
+	}
 	if construction.object != nil {
 		if err := ec.ctx.startClassifierBehaviors(construction.object, len(ec.ctx.created)); err != nil {
 			ec.ctx.unbindNamespace(sym)
