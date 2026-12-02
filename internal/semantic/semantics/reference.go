@@ -112,6 +112,10 @@ func (m *Model) mintedEndReference(end *symbols.Symbol) ([]*symbols.Symbol, ast.
 		// The name of a member a `then` declares in place (`then action b;`) is no reference written.
 		if name := successionEndNames(decl.Of)[i]; name != nil && !(then && edge.TargetImplied) {
 			written = name
+			if succession := end.OwnerScope.Owner(); nameHasChain(name) && succession != nil {
+				// A chained end (`then cell.warmStart;`) references each feature of the chain, outermost first.
+				return m.qualifiedSuccessionPath(succession.OwnerScope, name), written
+			}
 		}
 	}
 	if target == nil {

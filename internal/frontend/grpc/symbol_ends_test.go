@@ -23,6 +23,11 @@ const symbolEndsModel = `package Ends {
 		action b1;
 		then action b2;
 	}
+	action def Dotted {
+		action d1;
+		action d2 { action inner; }
+		first d1 then d2.inner;
+	}
 	state def Machine {
 		state s1;
 		state s2;
@@ -100,6 +105,9 @@ func TestSuccessionListsItsEndsAndWhatTheyReference(t *testing.T) {
 		"earlierOccurrence connectorEnd a1->Ends::Steps::a1", "laterOccurrence connectorEnd a2->Ends::Steps::a2")
 	wantEnds(t, "then action b2", endFacts(t, srv, hash, unnamedChild(t, srv, hash, "Ends::Chain", "successionAsUsage")),
 		"earlierOccurrence connectorEnd ->Ends::Chain::b1", "laterOccurrence connectorEnd ->Ends::Chain::b2")
+	wantEnds(t, "first d1 then d2.inner", endFacts(t, srv, hash, unnamedChild(t, srv, hash, "Ends::Dotted", "successionAsUsage")),
+		"earlierOccurrence connectorEnd d1->Ends::Dotted::d1",
+		"laterOccurrence connectorEnd d2.inner->Ends::Dotted::d2,d2.inner->Ends::Dotted::d2::inner")
 }
 
 // A transition lists the members it owns without declaring them, its succession among them, whose
