@@ -473,20 +473,24 @@ func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol, seen map[*sym
 	seen[lead] = true
 	sources := slices.Clone(ctx.namespaceSubsetters()[lead])
 	if class, _ := ctx.namespaceClassMember(lead); class != nil {
-		// A binding end that names no usage may hold any object: only evaluating it tells.
-		if slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == nil }) {
+		if slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+			return src.usage == nil && ctx.namespaceChainSupplies(src, usage, seen)
+		}) {
 			return true
 		}
 		sources = append(sources, class.members...)
 	}
 	if decl, ok := lead.Decl.(*ast.Usage); ok && decl.Value != nil {
-		// A value that is no plain name may hold any object: only evaluating it tells.
+		// A constructor value makes an object of its own, started by this usage alone; any
+		// other value that is no plain name may hold any object: only evaluating it tells.
 		qn := ast.AsQualifiedName(decl.Value)
-		if qn == nil {
+		if _, constructs := decl.Value.(*ast.ConstructorExpr); qn == nil && !constructs {
 			return true
 		}
-		if named, ok := ctx.resolveQualified(lead.OwnerScope, qn); ok && named != nil {
-			sources = append(sources, named)
+		if qn != nil {
+			if named, ok := ctx.resolveQualified(lead.OwnerScope, qn); ok && named != nil {
+				sources = append(sources, named)
+			}
 		}
 	}
 	for _, source := range sources {
@@ -495,6 +499,29 @@ func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol, seen map[*sym
 		}
 	}
 	return false
+}
+
+// namespaceChainSupplies reports whether a binding end that names no usage may supply usage's
+// objects: a feature chain does through the usage leading it or the feature it ends at.
+func (ctx *Context) namespaceChainSupplies(src namespaceSource, usage *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
+	end := src.binding.Ends[src.end]
+	segments := strings.Split(end.Path, ".")
+	if end.Path == "" || end.Index != nil || len(segments) < 2 {
+		return true
+	}
+	head, ok := ctx.pathSymbol(src.binding.Scope, segments[:1])
+	last, found := ctx.pathSymbol(src.binding.Scope, segments)
+	if !ok || !found {
+		return true
+	}
+	if ctx.namespaceSupplies(ctx.declaredSymbol(head), usage, seen) {
+		return true
+	}
+	// A reference given no value where it is declared may be bound there: only reading it tells.
+	if decl, declared := last.Decl.(*ast.Usage); !declared || decl.Value == nil && isReferenceUsage(last) {
+		return true
+	}
+	return ctx.namespaceSupplies(last, usage, seen)
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
@@ -537,6 +564,10 @@ func (ctx *Context) referredPortPaths(
 			}
 			fv := owner.FeatureValues[lead]
 			if fv == nil || fv.Feature == nil || !isReferenceUsage(fv.Feature.Symbol) {
+				continue
+			}
+			// An object a constructor value makes has no owner: held is none such.
+			if _, constructs := fv.Feature.DefaultValue.(*ast.ConstructorExpr); constructs && fv.body == nil {
 				continue
 			}
 			objects, err := ctx.fvObjects(owner, lead)

@@ -53,3 +53,50 @@ func TestRuntimeRobustnessSendViaReferenceEnd(t *testing.T) {
 		})
 	}
 }
+
+// TestRuntimeRobustnessSendViaReferenceEndUnrelated: a part's send goes through no reference
+// of its owner holding another object, one a constructor value makes or a feature chain binds.
+func TestRuntimeRobustnessSendViaReferenceEndUnrelated(t *testing.T) {
+	for _, tt := range []struct {
+		name, source string
+		spare        int64
+	}{
+		{"a_constructor_value", `ref part source : Operator = new Operator();`, 0},
+		// The part the chain reaches sends through the reference too: spare hears that one alone.
+		{"a_bound_feature_chain", `part other : Operator;
+		part relay : Relay { ref part redefines sender = other; }
+		ref part source : Operator; bind source = relay.sender;`, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			file := parseAndBuild(t, namespaceEndpointHead+`part def Relay { ref part sender : Operator; }
+		part def Holder {
+		part system : Receiver; part spare : Receiver; part operator : Operator;
+		`+tt.source+`
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }
+		part h : Holder; }`)
+			idx, _, ctx := buildRuntime(t, "<test>", file)
+			h, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::h"))
+			if err != nil {
+				t.Fatalf("instantiate h: %v", err)
+			}
+			for _, b := range ctx.objectBehaviors {
+				if b.Err != nil {
+					t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
+				}
+			}
+			if tt.spare == 0 && h.FeatureValues["source"].Materialized {
+				t.Errorf("h.source was read by the operator's send, want its object left unmade")
+			}
+			for feature, want := range map[string]int64{"system": 1, "spare": tt.spare} {
+				receiver, ok, err := ctx.fvObject(h, feature)
+				if err != nil || !ok {
+					t.Fatalf("read h.%s = %v, %v", feature, ok, err)
+				}
+				if got := heardBy(t, ctx, receiver, "m"); got != want {
+					t.Errorf("%s heard %d, want %d", feature, got, want)
+				}
+			}
+		})
+	}
+}

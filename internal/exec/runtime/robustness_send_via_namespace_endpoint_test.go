@@ -131,6 +131,34 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		}
 	})
 
+	// Nor is one whose value constructs an object, or that a binding joins to a feature chain
+	// neither led by the sender nor ending at a feature it supplies.
+	t.Run("an_unrelated_sending_reference_starts_no_object", func(t *testing.T) {
+		for name, source := range map[string]string{
+			"a_constructor_value": `ref part source : Operator = new Operator();`,
+			"a_bound_feature_chain": `part def Relay { part sender : Operator; } part relay : Relay;
+		ref part source : Operator; bind source = relay.sender;`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				file := parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver; part spare : Receiver; part operator : Operator;
+		`+source+`
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }`)
+				idx, _, ctx := buildRuntime(t, "<test>", file)
+				if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
+					t.Fatalf("instantiate: %v", err)
+				}
+				if got := len(ctx.objectBehaviors); got != 2 {
+					t.Errorf("behaviors started = %d, want the operator's and its receiver's alone", got)
+				}
+				if ids := ctx.occurrences[oneSymbol(t, idx, "test::spare")]; len(ids) != 0 {
+					t.Errorf("occurrences[test::spare] = %v, want none: the send does not concern it", ids)
+				}
+			})
+		}
+	})
+
 	// An object a reference's value constructs starts once the reference holds it, so its
 	// send is routed over a connection led by that reference or by a usage it supplies.
 	t.Run("a_constructed_object_sends_through_the_reference_holding_it", func(t *testing.T) {
