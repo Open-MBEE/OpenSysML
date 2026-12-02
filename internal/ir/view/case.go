@@ -268,7 +268,7 @@ func (w *caseWalk) edgeIDs(owner, sym *symbols.Symbol, from, to string, kind Edg
 	style := w.r.edgeDress(w.view, sym, from, to, w.out)
 	if w.r.hasMember(owner, sym) {
 		// A role's edge is styled as its node is: by the Style naming it as owner's.
-		style = w.r.memberStyleOf(w.view, owner, sym.Name, w.out)
+		style = w.r.memberStyleOf(w.view, owner, sym.Name, true, w.out)
 	}
 	w.out.Edges = append(w.out.Edges, Edge{
 		From: from, To: to, Kind: kind, Label: label, Origin: symbolOrigin(sym), InheritedBy: w.r.inheritedBy(owner, sym),

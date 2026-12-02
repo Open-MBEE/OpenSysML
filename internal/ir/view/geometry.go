@@ -256,18 +256,27 @@ func (r *Renderer) memberDress(view, owner *symbols.Symbol, name string, node *N
 	if owner == nil {
 		return
 	}
-	if style := r.memberStyleOf(view, owner, name, out); style != nil {
+	if style := r.memberStyleOf(view, owner, name, false, out); style != nil {
 		node.Style = style
 	}
 	r.memberNotesOf(view, owner, name, node.ID, out)
 }
 
 // memberStyleOf is the Style of the member owner has under name in view: the one naming
-// it as owner's, else the declaring owner's; nil when none is stated.
-func (r *Renderer) memberStyleOf(view, owner *symbols.Symbol, name string, out *Rendering) *Style {
+// it as owner's, else the declaring owner's; nil when none is stated. It colours the
+// member's edge when asEdge, else its node.
+func (r *Renderer) memberStyleOf(view, owner *symbols.Symbol, name string, asEdge bool, out *Rendering) *Style {
 	site, ok := r.model.MemberStyleOf(view, owner, name)
 	if !ok {
 		return nil
+	}
+	if member, found := r.model.LookupMember(owner, name); found {
+		// The Style may name the member as a general's of owner: it colours this one.
+		if via := r.model.MemberLayoutOwner(site, member); asEdge {
+			out.drawn.noteMemberEdge(via, member)
+		} else {
+			out.drawn.noteMember(via, member)
+		}
 	}
 	r.noteLayoutProblems(site, owner, out)
 	s := site.Style
@@ -467,16 +476,7 @@ func (r *Renderer) inheritedStyleOf(view, owner, member *symbols.Symbol, out *Re
 	if !r.hasMember(owner, member) {
 		return r.styleOf(view, member, out)
 	}
-	site, ok := r.model.MemberStyleOf(view, owner, member.Name)
-	if !ok {
-		return nil
-	}
-	r.noteLayoutProblems(site, owner, out)
-	if site.Style == nil {
-		return nil
-	}
-	s := site.Style
-	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return r.memberStyleOf(view, owner, member.Name, false, out)
 }
 
 // nodeGeometryOf is declaredGeometryOf for a graph node drawn as a member of

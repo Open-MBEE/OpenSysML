@@ -174,11 +174,15 @@ type viewKey struct {
 	general ast.Node
 }
 
-// memberOwner is the namespace a Layout positions or a Style colours sym as a member of, or a
-// Route steers its edge as one where the view draws that edge per owner; nil for another kind.
+// memberOwner is the namespace a Layout positions sym as a member of, or a Route steers or a
+// Style colours it as one where the view draws it per owner; nil for another kind or no owner.
 func (c *layoutChecker) memberOwner(site *semantics.LayoutSite, sym *symbols.Symbol) *symbols.Symbol {
 	switch site.TypeFQN {
-	case semantics.LayoutFQN, semantics.StyleFQN:
+	case semantics.LayoutFQN:
+	case semantics.StyleFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.NodePerOwner(sym) && !drawn.EdgePerOwner(sym) {
+			return nil
+		}
 	case semantics.RouteFQN:
 		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.EdgePerOwner(sym) {
 			return nil

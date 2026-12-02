@@ -641,3 +641,41 @@ func TestDiagramStyleOfAnInheritedRoleJudgedPerCase(t *testing.T) {
 	}
 	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 10, "Style about", "P::Base::driver", "already stated")
 }
+
+// A Style naming a role as a general's of the only case drawn colours that case's role,
+// so it is placed.
+func TestDiagramStyleOfAGeneralsRolePlacedByAnInheritingCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Mid :> Base;
+	use case def Leaf :> Mid;
+	view declaring : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+	}
+	view between : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Mid::driver { line = "#111111"; }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// A state diagram draws an inherited transition once, styled by its declaration, so a
+// Style naming it through an inheriting machine restates the declaring machine's.
+func TestDiagramStyleOfAnInheritedTransitionJudgedByDeclaration(t *testing.T) {
+	src := layoutModel(`	state def Base { state a; state b; transition t first a then b; }
+	state def Derived :> Base;
+	view v : StandardViewDefinitions::StateTransitionView {
+		expose Base; expose Derived;
+		metadata Style about Base::t { line = "#111111"; }
+		metadata Style about Derived::t { line = "#222222"; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 9, "Style about", "P::Base::t", "already stated")
+}

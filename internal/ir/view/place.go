@@ -54,6 +54,15 @@ func (d *Drawn) MemberEdge(owner, sym *symbols.Symbol) bool {
 	return owner != nil && owners[owner.Decl]
 }
 
+// NodePerOwner reports whether the rendering draws sym as a node once for each owner having it.
+func (d *Drawn) NodePerOwner(sym *symbols.Symbol) bool {
+	if d == nil || sym == nil {
+		return false
+	}
+	_, ok := d.members[sym.Decl]
+	return ok
+}
+
 // EdgePerOwner reports whether the rendering draws sym's edge once for each owner having it.
 func (d *Drawn) EdgePerOwner(sym *symbols.Symbol) bool {
 	if d == nil || sym == nil {
