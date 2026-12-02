@@ -54,6 +54,13 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 		part holder : Holder;
 		part other : Holder { :>> value = 5; }
+		verification def Toleranced {
+			subject n : Integer;
+			attribute tol : Integer default = 1;
+			return verdict : VerdictKind = PassIf(n > 0);
+		}
+		verification reused : Toleranced { subject n = 3; attribute tight :>> tol; attribute tol : Integer; }
+		verification valued : Toleranced { subject n = 3; attribute tight :>> tol = 2; attribute tol : Integer = 5; }
 	}`
 	ctx, idx := libraryShapeContext(t, src)
 	root := idx.DocumentRoot("<test>")
@@ -187,6 +194,22 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 		if got := FormatValue(mustEvalIn(t, dst, root, "test::other.check.gear.w")); got != "10" {
 			t.Errorf("other.check.gear.w in the copy = %s, want 10", got)
+		}
+	})
+
+	t.Run("a feature reusing a redefined name never reads the feature the name was freed from", func(t *testing.T) {
+		if read := mustEvalIn(t, ctx, root, "test::reused.tol"); read.Kind != ValUndetermined {
+			t.Errorf("reused.tol = %s, want <undetermined>: the new attribute binds no value", FormatValue(read))
+		}
+		for expr, want := range map[string]string{
+			"test::reused.tight":   "1",
+			"test::valued.tol":     "5",
+			"test::valued.tight":   "2",
+			"test::valued.verdict": "[VerdictKind::pass]",
+		} {
+			if got := FormatValue(mustEvalIn(t, ctx, root, expr)); got != want {
+				t.Errorf("%s = %s, want %s", expr, got, want)
+			}
 		}
 	})
 

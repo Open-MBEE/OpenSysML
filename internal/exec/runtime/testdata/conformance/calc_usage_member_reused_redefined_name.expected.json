@@ -1,0 +1,16 @@
+{
+  "type": "instance",
+  "instantiate": "test::changed",
+  "libraries": true,
+  "slots": {
+    "checkTol": {"type": "Integer", "value": 5},
+    "checkTight": {"type": "Integer", "value": 2},
+    "checkGear": {"type": "Integer", "value": 11},
+    "checkCog": {"type": "Integer", "value": 9},
+    "computeTol": {"type": "Integer", "value": 5},
+    "computeTight": {"type": "Integer", "value": 2},
+    "studyTol": {"type": "Integer", "value": 5},
+    "studyTight": {"type": "Integer", "value": 2},
+    "keptTol": {"type": "Integer", "value": 2}
+  }
+}

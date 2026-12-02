@@ -1221,7 +1221,7 @@ func (run *calcRun) memberValue(ctx *Context, name string) (Value, bool, error) 
 	}
 	param := run.shape.Parameter(name)
 	if param == nil && !run.shape.declaresUsage(name) {
-		if value, ok := run.lookupBody(name); ok {
+		if value, ok := run.lookupBody(ctx, name); ok {
 			return value, true, nil
 		}
 		if run.open != "" && run.shape.declaresLocal(name) {
@@ -1320,10 +1320,21 @@ func (shape *loadedCalc) unsuppliedParameters(args calcArgs) map[string]bool {
 	return out
 }
 
-// lookupBody answers a local the run's body statements left bound, never a parameter.
-func (run *calcRun) lookupBody(name string) (Value, bool) {
+// lookupBody answers a local the run's body statements left bound, never a parameter:
+// the feature name denotes in the usage, not another one the body binds under that name.
+func (run *calcRun) lookupBody(ctx *Context, name string) (Value, bool) {
+	feature, resolved := ctx.model.semantics.LookupMember(run.shape.Sym, name)
 	for i := len(run.bodyFrames) - 1; i >= 0; i-- {
-		if value, ok := run.bodyFrames[i].lookup(name); ok {
+		f := &run.bodyFrames[i]
+		bound := name
+		if resolved {
+			if held, ok := f.heldName(feature); ok {
+				bound = held
+			} else if f.holdsAnother(name, feature) {
+				continue
+			}
+		}
+		if value, ok := f.lookup(bound); ok {
 			return value, true
 		}
 	}
