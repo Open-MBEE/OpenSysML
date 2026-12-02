@@ -216,6 +216,9 @@ type Options struct {
 	// Interchange has the API JSON output hold each element as the normative SysML.json
 	// describes it (export.APIJSONOptions.Interchange).
 	Interchange bool
+	// IncludeImplied writes each implied relationship as an element stating isImplied (KerML 8.3.2.1);
+	// output in the notation, which has no form for one, leaves them out (ImpliedOmittedNotice).
+	IncludeImplied bool
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
@@ -250,11 +253,19 @@ func ConvertModel(inputs []Input, to Format, opts Options) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// ErrInterchangeIncludesImplied refuses the interchange form with implied relationships included:
+// it carries no marker, so the document would read back as an external writer's, not as written.
+var ErrInterchangeIncludesImplied = errors.New("-interchange does not combine with -include-implied: the interchange form leaves out " +
+	"the marker that tells included implied relationships from authored ones, so the document would not read back as the model as written")
+
 // ConvertModelTo is ConvertModel writing to out; the API's JSON element array is
 // written an element at a time rather than built whole.
 func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) error {
 	if to != FormatTurtle && to != FormatAPIJSON {
 		return fmt.Errorf("a model of several documents converts to %s or %s, not %s", FormatTurtle, FormatAPIJSON, to)
+	}
+	if opts.IncludeImplied && opts.Interchange {
+		return ErrInterchangeIncludesImplied
 	}
 	var graph *rdf.Graph
 	if to == FormatTurtle || opts.WritesLibraryStubs() {
@@ -267,7 +278,11 @@ func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) erro
 		if err != nil {
 			return err
 		}
-		if graph, err = export.ModelElementGraphWith(documents, opts.ID); err != nil {
+		toGraph := export.ModelElementGraphWith
+		if opts.IncludeImplied {
+			toGraph = export.ModelElementGraphIncludingImplied
+		}
+		if graph, err = toGraph(documents, opts.ID); err != nil {
 			return err
 		}
 	}
@@ -280,6 +295,9 @@ func ModelGraph(inputs []Input, opts Options) (*rdf.Graph, error) {
 	documents, err := modelDocuments(inputs)
 	if err != nil {
 		return nil, err
+	}
+	if opts.IncludeImplied {
+		return export.ModelToRDFIncludingImplied(documents, opts.ID)
 	}
 	return export.ModelToRDFWith(documents, opts.ID)
 }
@@ -417,16 +435,28 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		return syntax, nil
 
 	case from == FormatSysML && to == FormatTurtle:
-		graph, err := sysmlToRDFWith(name, data, opts.ID)
+		toGraph := export.ToRDFWith
+		if opts.IncludeImplied {
+			toGraph = export.ToRDFIncludingImplied
+		}
+		graph, err := sysmlToGraph(name, data, opts.ID, toGraph)
 		if err != nil {
 			return nil, err
 		}
 		return written(rdf.WriteTurtle(graph), nil)
 
 	case from == FormatSysML && to == FormatAPIJSON:
+		if opts.IncludeImplied && opts.Interchange {
+			return nil, ErrInterchangeIncludesImplied
+		}
 		toGraph := export.ElementGraphWith
-		if opts.WritesLibraryStubs() {
+		switch {
+		case opts.WritesLibraryStubs() && opts.IncludeImplied:
+			toGraph = export.ToRDFIncludingImplied
+		case opts.WritesLibraryStubs():
 			toGraph = export.ToRDFWith
+		case opts.IncludeImplied:
+			toGraph = export.ElementGraphIncludingImplied
 		}
 		graph, err := sysmlToGraph(name, data, opts.ID, toGraph)
 		if err != nil {
@@ -489,6 +519,9 @@ func FromGraphWith(graph *rdf.Graph, to Format, opts Options) ([]byte, error) {
 
 // FromGraphTo is FromGraphWith writing to out.
 func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error {
+	if to == FormatAPIJSON && opts.Interchange && export.IncludesImplied(graph) {
+		return ErrInterchangeIncludesImplied
+	}
 	var data []byte
 	var err error
 	switch {

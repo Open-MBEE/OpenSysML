@@ -377,6 +377,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 	case *ast.AssignmentActionNode:
 		r.resolveExpr(scope, d.Target)
 		r.resolveExpr(scope, d.Value)
+		r.walkMembers(r.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.ActionExecutionNode:
 		if d.ActionRef != nil {

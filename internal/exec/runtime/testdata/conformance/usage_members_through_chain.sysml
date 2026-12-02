@@ -24,7 +24,7 @@ package test {
 		}
 		state def M;
 		state sm : M {
-			entry action e { attribute who = this; }
+			entry action e { ref who = this; }
 			state idle;
 			state busy;
 			transition idle then busy;
@@ -46,7 +46,7 @@ package test {
 		attribute rigFitsLimit = rig.fits.limit;
 		attribute rigFitsMargin = rig.fits.margin;
 		attribute rigFitsResult = rig.fits.result;
-		attribute rigArea = rig.area;
-		attribute rigFits = rig.fits;
+		ref rigArea = rig.area;
+		ref rigFits = rig.fits;
 	}
 }

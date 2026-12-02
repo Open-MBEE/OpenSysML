@@ -141,6 +141,9 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureDirectedFeatures(element, "input")
 		}
 	}
+	if class == "Relationship" && name == "isImplied" {
+		return e.structureAttribute(element, name)
+	}
 	if structure.Specializes(class, "Membership") {
 		return e.structureMembershipProperty(element, class, name)
 	}
@@ -4955,6 +4958,11 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	bases = append(bases, roles...)
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return nil, false
+	}
+	bases = append(bases, metadataBases...)
 	target, ok := e.structureChainTarget(element)
 	if !ok {
 		return nil, false

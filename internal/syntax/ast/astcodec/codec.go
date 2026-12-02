@@ -200,6 +200,7 @@ func (e *Encoder) params(ps []ast.BodyParam) {
 		e.node(p.Value)
 		e.w.Bool(p.IsReference)
 		e.nodes(p.Members)
+		e.w.Bool(p.HasBody)
 		e.rels(p.Relationships)
 		e.span(p.Span)
 	}
@@ -467,6 +468,7 @@ func (d *Decoder) params() []ast.BodyParam {
 		p.Value = d.node()
 		p.IsReference = d.r.Bool()
 		p.Members = d.nodes()
+		p.HasBody = d.r.Bool()
 		p.Relationships = d.rels()
 		p.Span = d.span()
 	}
