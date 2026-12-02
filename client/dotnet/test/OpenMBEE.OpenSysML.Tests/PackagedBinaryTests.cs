@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -112,9 +114,62 @@ public sealed class PackagedBinaryTests : IDisposable
         var searched = new List<string>();
         var request = ReleaseRequest.From(new ConnectionOptions { DownloadVersion = ReleaseRequest.BuiltAgainst }, _ => null);
 
-        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], new ConnectionOptions().Logger, searched, Token);
+        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], null, new ConnectionOptions().Logger, searched, Token);
 
         Assert.Null(found);
+        Assert.Empty(searched);
+    }
+
+    [Fact]
+    public async Task APackagedBinaryThatIsNotTheDigestRequiredGivesWayToTheCachedOneThatIs()
+    {
+        Assert.SkipWhen(ReleasePlatform.HostRid is null, "No release is built for this machine.");
+        Write(Portable, Release, executable: true);
+        Write(Path.Combine(home, ".opensysml", "bin", Name), "cached"u8.ToArray(), executable: true);
+
+        var resolved = await Resolve(new ConnectionOptions { ExpectedBinarySha256 = TestCache.Sha256("cached"u8.ToArray()) }, Pinned);
+
+        Assert.Equal(TestCache.Sha256("cached"u8.ToArray()), resolved.Sha256);
+        Assert.StartsWith(BinaryResolver.Canonical(Path.Combine(home, ".opensysml", "bin")), resolved.Path, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("darwin", Architecture.Arm64, Architecture.X64, "osx-arm64,osx-x64")]
+    [InlineData("darwin", Architecture.Arm64, Architecture.Arm64, "osx-arm64")]
+    [InlineData("windows", Architecture.Arm64, Architecture.X64, "win-x64")]
+    [InlineData("linux", Architecture.X64, Architecture.X64, "linux-x64")]
+    [InlineData("freebsd", Architecture.X64, Architecture.X64, "")]
+    public void AProcessCanStartTheBinaryOfItsMachineAndOfTheArchitectureItRunsAs(string goos, Architecture machine, Architecture process, string rids)
+    {
+        var runnable = ReleasePlatform.Runnable(goos, machine, process);
+
+        Assert.Equal(rids, string.Join(',', runnable.Select(platform => platform.Rid)));
+        Assert.All(runnable, platform => Assert.Equal(platform.Rid, ReleasePlatform.Rid(goos, platform.Asset.Split('-')[3].Replace(".exe", string.Empty, StringComparison.Ordinal))));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEmulatedProcessStartsTheBinaryPublishedForTheArchitectureItRunsAs(bool portable)
+    {
+        var emulated = "the x64 release"u8.ToArray();
+        var pins = ReleaseServer.Pins(
+            (ReleaseServer.Repo, ReleaseRequest.BuiltAgainst, "sysml-grpc-darwin-arm64", TestCache.Sha256(Release)),
+            (ReleaseServer.Repo, ReleaseRequest.BuiltAgainst, "sysml-grpc-darwin-amd64", TestCache.Sha256(emulated)));
+        var packaged = Write(portable ? Path.Combine(application, "runtimes", "osx-x64", "native", Name) : Path.Combine(application, Name), emulated, executable: true);
+        var searched = new List<string>();
+
+        var found = await BinaryResolver.FindPackagedAsync(
+            ReleaseRequest.From(new ConnectionOptions(), _ => null),
+            ReleaseServer.Offline(pins),
+            [application],
+            null,
+            new ConnectionOptions().Logger,
+            searched,
+            Token,
+            ReleasePlatform.Runnable("darwin", Architecture.Arm64, Architecture.X64));
+
+        Assert.Equal(BinaryResolver.Canonical(packaged), found?.Path);
         Assert.Empty(searched);
     }
 

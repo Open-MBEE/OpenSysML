@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -191,27 +193,57 @@ internal static partial class BinaryResolver
     /// <param name="request">The release asked for.</param>
     /// <param name="releases">Whose pins vouch for the binary.</param>
     /// <param name="directories">The directories to look under.</param>
+    /// <param name="expected">The digest the caller requires of the binary, which one of another digest cannot meet; null for none.</param>
     /// <param name="logger">Receives a warning for a binary passed over.</param>
     /// <param name="searched">Why each binary found was passed over; empty when none was there.</param>
     /// <param name="cancellationToken">Cancels the hashing.</param>
+    /// <param name="platforms">The platforms whose binary this process can start; null for this machine's.</param>
     /// <returns>The binary, or null when none is there that the pin vouches for.</returns>
     internal static async Task<ResolvedBinary?> FindPackagedAsync(
         ReleaseRequest request,
         ReleaseSource releases,
         IReadOnlyList<string> directories,
+        string? expected,
         ILogger logger,
         List<string> searched,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<(string Rid, string Asset)>? platforms = null)
     {
-        if (request.Explicit || ReleasePlatform.HostRid is not { } rid)
+        if (request.Explicit)
         {
             return null;
         }
 
-        var pin = (releases.Pins ?? ReleaseDigests.Embedded).Pinned(request.Repo, request.Version, releases.Asset ?? ReleasePlatform.HostAsset());
+        platforms ??= releases.Asset is { } asset
+            ? ReleasePlatform.HostRid is { } host ? [(host, asset)] : []
+            : ReleasePlatform.Runnable(ReleasePlatform.HostGoos, RuntimeInformation.OSArchitecture, RuntimeInformation.ProcessArchitecture);
+        if (platforms.Count == 0)
+        {
+            return null;
+        }
+
+        var digests = releases.Pins ?? ReleaseDigests.Embedded;
+        var pins = new List<string>();
+        foreach (var platform in platforms)
+        {
+            if (digests.Pinned(request.Repo, request.Version, platform.Asset) is { } pin)
+            {
+                pins.Add(pin);
+            }
+        }
+
         foreach (var directory in directories)
         {
-            foreach (var candidate in (string[])[Path.Combine(directory, "runtimes", rid, "native", ExecutableName), Path.Combine(directory, ExecutableName)])
+            var candidates = new List<(string Path, IReadOnlyList<string> Pins)>();
+            foreach (var platform in platforms)
+            {
+                var pin = digests.Pinned(request.Repo, request.Version, platform.Asset);
+                candidates.Add((Path.Combine(directory, "runtimes", platform.Rid, "native", ExecutableName), pin is null ? [] : [pin]));
+            }
+
+            // An application published for one runtime holds that runtime's binary, whichever of these it is.
+            candidates.Add((Path.Combine(directory, ExecutableName), pins));
+            foreach (var (candidate, vouching) in candidates)
             {
                 // NuGet extracts a package's files without the execute bit, so it is no reason to pass one over.
                 var executable = IsExecutable(candidate, out var why);
@@ -226,13 +258,17 @@ internal static partial class BinaryResolver
                 }
 
                 var binary = await HashAsync(candidate, cancellationToken).ConfigureAwait(false);
-                if (pin is null)
+                if (vouching.Count == 0)
                 {
                     Unused(candidate, $"this client pins no digest for {request.Version} of {request.Repo}, so nothing vouches for it");
                 }
-                else if (!string.Equals(pin, binary.Sha256, StringComparison.Ordinal))
+                else if (!vouching.Contains(binary.Sha256, StringComparer.Ordinal))
                 {
-                    Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {pin} this client pins for {request.Version} of {request.Repo}");
+                    Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {string.Join(" or ", vouching)} this client pins for {request.Version} of {request.Repo}");
+                }
+                else if (expected is not null && !string.Equals(expected, binary.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {expected} ConnectionOptions.ExpectedBinarySha256 requires");
                 }
                 else if (executable || MakeExecutable(binary.Path, out why))
                 {
@@ -294,7 +330,7 @@ internal static partial class BinaryResolver
     {
         var request = ReleaseRequest.From(options, environment);
         var searched = new List<string> { $"${ConnectionOptions.BinaryVariable}: unset" };
-        if (await FindPackagedAsync(request, releases, applicationDirectories, options.Logger, searched, cancellationToken).ConfigureAwait(false) is { } packaged)
+        if (await FindPackagedAsync(request, releases, applicationDirectories, options.ExpectedBinarySha256, options.Logger, searched, cancellationToken).ConfigureAwait(false) is { } packaged)
         {
             return packaged;
         }
