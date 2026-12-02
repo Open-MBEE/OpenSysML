@@ -560,8 +560,8 @@ func (ctx *Context) referredPortPaths(
 			if fv == nil || fv.Feature == nil || !isReferenceUsage(fv.Feature.Symbol) {
 				continue
 			}
-			// An object a constructor value makes has no owner: held is none such.
-			if _, constructs := fv.Feature.DefaultValue.(*ast.ConstructorExpr); constructs && fv.body == nil {
+			// An object a constructor value makes has no owner: unread, the reference holds no held.
+			if _, constructs := fv.Feature.DefaultValue.(*ast.ConstructorExpr); constructs && fv.body == nil && !fv.Materialized {
 				continue
 			}
 			objects, err := ctx.fvObjects(owner, lead)

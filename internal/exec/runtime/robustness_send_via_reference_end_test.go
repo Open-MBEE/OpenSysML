@@ -1,6 +1,9 @@
 package runtime
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestRuntimeRobustnessSendViaReferenceEnd: inside a part, a connection whose sending end
 // is led by a reference carries the send of the object that reference holds (SysML v2
@@ -98,5 +101,48 @@ func TestRuntimeRobustnessSendViaReferenceEndUnrelated(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestRuntimeRobustnessSendViaReferenceEndReassigned: a reference whose declared value
+// constructs an object carries the send of a part an assignment has since given it.
+func TestRuntimeRobustnessSendViaReferenceEndReassigned(t *testing.T) {
+	head, _, _ := strings.Cut(namespaceEndpointHead, "part def Operator")
+	file := parseAndBuild(t, head+`item def Go;
+		part def Operator {
+			port outp : ~Wire;
+			perform action go {
+				first start;
+				then action w accept Go;
+				then action p send new Ping() via outp;
+				then done;
+			}
+		}
+		part def Holder { part system : Receiver; part operator : Operator;
+		ref part source : Operator = new Operator();
+		interface link connect source.outp to system.inp;
+		perform action run {
+			first start;
+			then assign source := operator;
+			then action tell send new Go() to operator;
+			then done;
+		} }
+		part h : Holder; }`)
+	idx, _, ctx := buildRuntime(t, "<test>", file)
+	h, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::h"))
+	if err != nil {
+		t.Fatalf("instantiate h: %v", err)
+	}
+	for _, b := range ctx.objectBehaviors {
+		if b.Err != nil {
+			t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
+		}
+	}
+	system, ok, err := ctx.fvObject(h, "system")
+	if err != nil || !ok {
+		t.Fatalf("read h.system = %v, %v", ok, err)
+	}
+	if got := heardBy(t, ctx, system, "m"); got != 1 {
+		t.Errorf("system heard %d, want 1", got)
 	}
 }
