@@ -39,6 +39,7 @@ type Evaluator struct {
 	modelLevelRooted             map[ElementKey]modelLevelRoot
 	modelLevelUnkept             map[ElementKey]bool
 	structureRedefined           map[ElementKey]structureElementsCacheEntry
+	structureSemanticBases       map[ElementKey]structureElementsCacheEntry
 	qualifiedNameNamespaceCaches map[ElementKey]structureQualifiedNameNamespaceCache
 }
 
@@ -61,6 +62,7 @@ func New(res *resolve.Resolver, model *semantics.Model, options ...Options) *Eva
 		modelLevelRooted:             make(map[ElementKey]modelLevelRoot),
 		modelLevelUnkept:             make(map[ElementKey]bool),
 		structureRedefined:           make(map[ElementKey]structureElementsCacheEntry),
+		structureSemanticBases:       make(map[ElementKey]structureElementsCacheEntry),
 		qualifiedNameNamespaceCaches: make(map[ElementKey]structureQualifiedNameNamespaceCache),
 	}
 }

@@ -433,11 +433,13 @@ func (m *Model) controlParameterRedefinitions(sym *symbols.Symbol) []*symbols.Sy
 	if access := m.accessRedefinitions(sym); access != nil {
 		return access
 	}
-	owner := m.nodeParameterOwner(sym)
+	owner, name := m.triggerAcceptParameter(sym)
 	if owner == nil {
-		return nil
+		if owner = m.nodeParameterOwner(sym); owner == nil {
+			return nil
+		}
+		name = m.nodeParameterName(owner, sym)
 	}
-	name := m.nodeParameterName(owner, sym)
 	generals := slices.Clone(m.DirectSupertypes(owner))
 	for _, implied := range m.ImplicitSubsettings(owner) {
 		if implied != nil && !slices.Contains(generals, implied) {
@@ -460,10 +462,38 @@ func (m *Model) controlParameterRedefinitions(sym *symbols.Symbol) []*symbols.Sy
 	return out
 }
 
+// triggerAcceptParameter is the accept a transition's trigger declares and the name of the parameter of
+// Actions::AcceptAction its parameter sym redefines (SysML 8.4.13.6); nil for any other symbol.
+func (m *Model) triggerAcceptParameter(sym *symbols.Symbol) (*symbols.Symbol, string) {
+	if sym == nil {
+		return nil, ""
+	}
+	parts := m.namedTriggerPayloadParts(sym)
+	if parts != nil {
+		return parts.accepter, "payload"
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionPayload && sym.Expr.Owner != nil && sym.Expr.Owner.Expr != nil {
+		parts = m.acceptParts(sym)
+	}
+	switch {
+	case parts == nil || parts.accepter == nil:
+		return nil, ""
+	case parts.payload == sym:
+		return parts.accepter, "payload"
+	case parts.receiver == sym:
+		return parts.accepter, "receiver"
+	}
+	return nil, ""
+}
+
 // NamedByNodeParameterRole reports whether sym declares no name and takes one from the parameter of
 // its action's kind it redefines (KerML 8.3.3.3.4): a name the default conversion does not state.
 func (m *Model) NamedByNodeParameterRole(sym *symbols.Symbol) bool {
-	return m != nil && sym != nil && !sym.Named() && m.nodeParameterOwner(sym) != nil
+	if m == nil || sym == nil || sym.Named() {
+		return false
+	}
+	accept, _ := m.triggerAcceptParameter(sym)
+	return accept != nil || m.nodeParameterOwner(sym) != nil
 }
 
 // NodeParameterOwner is the send or control action whose notation states the parameter sym, an element

@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -64,6 +65,11 @@ type Workspace struct {
 	resolver *resolve.Resolver
 	model    *semantics.Model
 	gathers  *passes.Gathers
+	// elementIDs is the table renderings read element ids from, opened at elementIDsGen;
+	// elementIDsKnown tells an opened table that is nil from one not opened yet.
+	elementIDs      view.ElementIDs
+	elementIDsGen   uint64
+	elementIDsKnown bool
 	// regatherPending queues the documents whose gathers an invalidate dropped,
 	// replayed on the next read; settling bars a settle re-entering itself.
 	regatherPending map[string]bool
