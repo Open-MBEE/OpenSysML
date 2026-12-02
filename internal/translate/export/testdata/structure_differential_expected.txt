@@ -2,7 +2,7 @@
 # served properties the two disagree on. Re-record with
 #   go test ./internal/translate/export -run TestSymbolStructureMatchesGraphStructure -update-structure-differential
 # after adjudicating every movement; the downloaded roots need their corpora present.
-root examples: models 72, skipped 0, matched 61241, unmatched 30
+root examples: models 73, skipped 0, matched 61241, unmatched 30
   ActionDefinition::action: equal 150, different 2, symbol-missing 0, symbol-extra 0
   ActionUsage::actionDefinition: equal 229, different 885, symbol-missing 0, symbol-extra 11
   AllocationUsage::allocationDefinition: equal 1, different 70, symbol-missing 0, symbol-extra 0
@@ -74,7 +74,7 @@ root examples: models 72, skipped 0, matched 61241, unmatched 30
   RenderingUsage::renderingDefinition: equal 0, different 0, symbol-missing 0, symbol-extra 21
   RequirementDefinition::text: equal 25, different 0, symbol-missing 38, symbol-extra 0
   RequirementUsage::requirementDefinition: equal 337, different 58, symbol-missing 0, symbol-extra 24
-  RequirementUsage::text: equal 392, different 0, symbol-missing 26, symbol-extra 0
+  RequirementUsage::text: equal 392, different 0, symbol-missing 27, symbol-extra 0
   StateUsage::stateDefinition: equal 3, different 155, symbol-missing 0, symbol-extra 0
   Step::behavior: equal 6468, different 1066, symbol-missing 0, symbol-extra 36
   Step::parameter: equal 7550, different 20, symbol-missing 0, symbol-extra 0

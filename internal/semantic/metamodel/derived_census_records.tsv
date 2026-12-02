@@ -377,7 +377,7 @@ Definition::ownedAttribute	pilot-examples	728	147	581	0	697	143	554	0	0
 Definition::ownedAttribute	pilot-validation	386	65	321	0	360	60	300	0	0
 Definition::ownedAttribute	spec-examples	226	28	198	0	264	30	234	0	0
 Definition::ownedAttribute	testdata	134	8	126	0	131	8	123	0	0
-Definition::ownedAttribute	examples	746	350	395	0	746	350	395	0	0
+Definition::ownedAttribute	examples	746	351	395	0	746	351	395	0	0
 Definition::ownedAttribute	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedAttribute	manual-examples	164	27	137	0	164	27	137	0	0
 Definition::ownedCalculation	training	346	1	345	0	336	1	335	0	0
@@ -457,7 +457,7 @@ Definition::ownedMetadata	pilot-examples	728	10	718	0	697	6	691	0	0
 Definition::ownedMetadata	pilot-validation	386	1	385	0	360	1	359	0	0
 Definition::ownedMetadata	spec-examples	226	6	220	0	264	7	257	0	0
 Definition::ownedMetadata	testdata	134	0	134	0	131	0	131	0	0
-Definition::ownedMetadata	examples	746	134	606	0	746	136	604	0	0
+Definition::ownedMetadata	examples	746	134	612	0	746	136	610	0	0
 Definition::ownedMetadata	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedMetadata	manual-examples	164	0	164	0	164	0	164	0	0
 Definition::ownedOccurrence	training	346	73	273	0	336	72	264	0	0
@@ -465,7 +465,7 @@ Definition::ownedOccurrence	pilot-examples	728	199	529	0	697	192	505	0	0
 Definition::ownedOccurrence	pilot-validation	386	59	327	0	360	58	302	0	0
 Definition::ownedOccurrence	spec-examples	226	144	82	0	264	161	103	0	0
 Definition::ownedOccurrence	testdata	134	39	95	0	131	39	92	0	0
-Definition::ownedOccurrence	examples	746	303	438	0	746	303	438	0	0
+Definition::ownedOccurrence	examples	746	303	443	0	746	303	443	0	0
 Definition::ownedOccurrence	probes	7	0	7	0	7	0	7	0	0
 Definition::ownedOccurrence	manual-examples	164	29	135	0	164	29	135	0	0
 Definition::ownedPart	training	346	31	315	0	336	31	305	0	0
@@ -940,7 +940,7 @@ Feature::ownedTyping	pilot-validation	5053	750	4303	0	5259	712	4547	0	0
 Feature::ownedTyping	kerml-examples	2753	551	2202	0	2884	548	2336	0	0
 Feature::ownedTyping	spec-examples	4174	600	3574	0	5510	638	4872	0	0
 Feature::ownedTyping	testdata	907	200	707	0	1011	201	810	0	0
-Feature::ownedTyping	examples	24440	3350	21090	0	25715	3350	21698	0	0
+Feature::ownedTyping	examples	24440	3350	21090	0	25715	3350	22365	0	0
 Feature::ownedTyping	probes	8	0	8	0	8	0	8	0	0
 Feature::ownedTyping	manual-examples	3367	330	3037	0	3546	330	3216	0	0
 Feature::owningFeatureMembership	training	4254	2779	1475	0	4506	2862	0	1644	0
@@ -1486,7 +1486,7 @@ Relationship::isImplied	pilot-validation	8222	8222	0	0	8355	8355	0	0	0
 Relationship::isImplied	kerml-examples	5196	5196	0	0	5465	5465	0	0	0
 Relationship::isImplied	spec-examples	7022	7022	0	0	8570	8570	0	0	0
 Relationship::isImplied	testdata	1528	1528	0	0	1684	1684	0	0	0
-Relationship::isImplied	examples	35335	35335	0	0	36608	36608	0	0	0
+Relationship::isImplied	examples	36595	36595	0	0	37882	37882	0	0	0
 Relationship::isImplied	probes	26	26	0	0	30	30	0	0	0
 Relationship::isImplied	manual-examples	5378	5378	0	0	5620	5620	0	0	0
 Relationship::ownedRelatedElement	training	6726	4643	2083	0	6990	4990	2000	0	0
@@ -1655,7 +1655,7 @@ RequirementUsage::text	pilot-examples	138	0	106	32	139	32	107	0	0
 RequirementUsage::text	pilot-validation	47	0	33	14	46	14	32	0	0
 RequirementUsage::text	spec-examples	43	0	39	4	36	4	32	0	0
 RequirementUsage::text	testdata	10	0	6	4	10	4	6	0	0
-RequirementUsage::text	examples	419	0	392	26	419	26	392	0	0
+RequirementUsage::text	examples	419	0	392	27	419	27	392	0	0
 RequirementUsage::text	manual-examples	109	0	67	42	109	42	67	0	0
 RequirementVerificationMembership::ownedRequirement	training	1	1	0	0	1	1	0	0	0
 RequirementVerificationMembership::ownedRequirement	pilot-examples	4	4	0	0	4	4	0	0	0
