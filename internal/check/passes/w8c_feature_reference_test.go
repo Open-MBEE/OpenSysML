@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -1071,8 +1072,8 @@ func TestW8CFeatureReferenceClassificationOperand(t *testing.T) {
 	}
 }
 
-// A standalone `featuring` gives a feature its featuring type (KerML 8.3.3.3.4) for subsetting and
-// redefinition (8.3.3.3.10); reference and connector-end accessibility read the inline clause only.
+// A standalone `featuring` gives a feature its featuring type (KerML 8.3.3.3.4) in every position the
+// inline clause does: subsetting and redefinition (8.3.3.3.10), a reference, and a connector end.
 func TestW8CStandaloneFeaturing(t *testing.T) {
 	forms := map[string]string{
 		"standalone":                  `feature g; feature h; featuring g by T; featuring h by T;`,
@@ -1081,11 +1082,12 @@ func TestW8CStandaloneFeaturing(t *testing.T) {
 	}
 	positions := []struct {
 		name, use, code string
+		at              []string
 	}{
-		{"subsetting", `feature v subsets g;`, "subsetting-featuring-types"},
-		{"redefinition", `feature v redefines g;`, "redefinition-no-inherited"},
-		{"reference", `feature v = g;`, ""},
-		{"connector end", `connector c from g to h;`, ""},
+		{"subsetting", `feature v subsets g;`, "subsetting-featuring-types", []string{"g"}},
+		{"redefinition", `feature v redefines g;`, "redefinition-no-inherited", []string{"g"}},
+		{"reference", `feature v = g;`, "feature-reference-featuring-types", []string{"g"}},
+		{"connector end", `connector c from g to h;`, "connector-type-featuring", []string{"g", "h"}},
 	}
 	for form, decl := range forms {
 		for _, pos := range positions {
@@ -1097,17 +1099,15 @@ func TestW8CStandaloneFeaturing(t *testing.T) {
 						errs = append(errs, d)
 					}
 				}
-				if pos.code == "" {
-					if len(errs) != 0 {
-						t.Errorf("want no errors, got %v", errs)
+				var at []string
+				for _, d := range errs {
+					if d.Code != pos.code {
+						t.Fatalf("errors = %v, want only %s", errs, pos.code)
 					}
-					return
+					at = append(at, src[d.Span.Offset:d.Span.End()])
 				}
-				if len(errs) != 1 || errs[0].Code != pos.code {
-					t.Fatalf("errors = %v, want one %s", errs, pos.code)
-				}
-				if got := src[errs[0].Span.Offset:errs[0].Span.End()]; got != "g" {
-					t.Errorf("reported at %q, want %q", got, "g")
+				if !slices.Equal(at, pos.at) {
+					t.Errorf("reported at %q, want %q", at, pos.at)
 				}
 			})
 			t.Run(form+"/"+pos.name+" from the featuring type", func(t *testing.T) {
@@ -1118,7 +1118,7 @@ func TestW8CStandaloneFeaturing(t *testing.T) {
 			})
 		}
 	}
-	// The inline clause is what every position reads.
+	// The inline clause is reported in the same positions.
 	for _, pos := range positions {
 		t.Run("inline/"+pos.name, func(t *testing.T) {
 			src := "package P {\n\tclassifier T;\n\tfeature g featured by T; feature h featured by T;\n\tclassifier B { " + pos.use + " }\n}"

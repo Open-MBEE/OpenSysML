@@ -5,9 +5,9 @@ import (
 	"testing"
 )
 
-// A standalone `featuring` declaration gives a `member` feature a featuringType (KerML 8.3.3.3.4)
-// but no featuring context for a reference to it: that rule is the pilot's, which accepts these.
-func TestMemberFeatureWithStandaloneFeaturingStaysAccessible(t *testing.T) {
+// A standalone `featuring` declaration gives a `member` feature a featuringType (KerML 8.3.3.3.4), so a
+// reference from a type that is not that featuring type is reported; the pilot accepts these.
+func TestMemberFeatureWithStandaloneFeaturingIsFeaturedByIt(t *testing.T) {
 	for _, tc := range []struct {
 		name, src string
 		want      []string
@@ -16,12 +16,12 @@ func TestMemberFeatureWithStandaloneFeaturingStaysAccessible(t *testing.T) {
     class A { member feature g; }
     featuring of A::g by A;
     class B { feature value = A::g; }
-}`, nil},
+}`, []string{"A::g"}},
 		{"featuring by its owner", `package DR2b {
     class A { member feature g; }
     featuring A::g by A;
     class B { feature value = A::g; }
-}`, nil},
+}`, []string{"A::g"}},
 		{"featuring by another type", `package F {
     classifier T;
     classifier A { member feature g; feature f; }
@@ -30,13 +30,13 @@ func TestMemberFeatureWithStandaloneFeaturingStaysAccessible(t *testing.T) {
     featuring of pf by T;
     classifier B { feature r1 = A::g; feature r2 = A::f; feature r3 = pf; }
     classifier T2 specializes T { feature r4 = A::g; feature r5 = pf; }
-}`, []string{"A::f"}},
+}`, []string{"A::g", "A::f", "pf"}},
 		{"chain starting at a standalone-featured feature", `package C {
     classifier T;
     classifier A { feature x; member feature c chains A::h.x; member feature h : A; }
     featuring A::h by T;
     classifier B { feature r = A::c; }
-}`, nil},
+}`, []string{"A::c"}},
 		{"inline featured by beside a standalone one", `package I {
     classifier T;
     classifier U;
@@ -53,7 +53,7 @@ func TestMemberFeatureWithStandaloneFeaturingStaysAccessible(t *testing.T) {
 	}
 }
 
-// A connector end naming a `member` feature with a standalone `featuring` stays accepted as well.
+// A connector end naming a `member` feature with a standalone `featuring` is reported by the connector rule.
 func TestMemberFeatureWithStandaloneFeaturingAsConnectorEnd(t *testing.T) {
 	src := `package K {
     classifier T;
@@ -64,9 +64,10 @@ func TestMemberFeatureWithStandaloneFeaturingAsConnectorEnd(t *testing.T) {
         connector from x to A::g;
     }
 }`
-	for _, code := range []string{"feature-reference-featuring-types", "connector-type-featuring"} {
-		if got := memberDiagnostics(t, "<t>.kerml", src, code); len(got) != 0 {
-			t.Errorf("%s: reported %v, want none", code, got)
-		}
+	if got := memberDiagnostics(t, "<t>.kerml", src, "feature-reference-featuring-types"); len(got) != 0 {
+		t.Errorf("feature-reference-featuring-types: reported %v, want none", got)
+	}
+	if got := memberDiagnostics(t, "<t>.kerml", src, "connector-type-featuring"); !slices.Equal(got, []string{"A::g"}) {
+		t.Errorf("connector-type-featuring: reported %v, want [A::g]", got)
 	}
 }

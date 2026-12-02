@@ -498,8 +498,7 @@ func (cc *constraintChecker) redefinedFeature(sym *symbols.Symbol, rel *ast.Rela
 
 func (cc *constraintChecker) featuringOwners(sym *symbols.Symbol) ([]*symbols.Symbol, bool) {
 	if sym.Recorded() {
-		owners := cc.model.RecordedRelationshipTargets(sym, ast.RelFeaturedBy)
-		return owners, len(owners) > 0
+		return cc.withStandaloneFeaturing(sym, cc.model.RecordedRelationshipTargets(sym, ast.RelFeaturedBy))
 	}
 	owners := make([]*symbols.Symbol, 0, 1)
 	for _, rel := range semantics.RelationshipsOf(sym) {
@@ -523,6 +522,17 @@ func (cc *constraintChecker) featuringOwners(sym *symbols.Symbol) ([]*symbols.Sy
 			continue
 		}
 		owners = append(owners, target)
+	}
+	return cc.withStandaloneFeaturing(sym, owners)
+}
+
+// withStandaloneFeaturing adds to a feature's `featured by` owners the types its standalone `featuring`
+// declarations name: Feature::featuringType reads every TypeFeaturing of the feature (KerML 8.3.3.3.4).
+func (cc *constraintChecker) withStandaloneFeaturing(sym *symbols.Symbol, owners []*symbols.Symbol) ([]*symbols.Symbol, bool) {
+	for _, typ := range cc.model.StandaloneFeaturingTypes(sym) {
+		if !slices.Contains(owners, typ) {
+			owners = append(owners, typ)
+		}
 	}
 	return owners, len(owners) > 0
 }
@@ -588,8 +598,7 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 			out = append(out, t)
 		}
 	}
-	// A standalone `featuring` declaration gives no featuring context here, as in the pilot.
-	for _, featuring := range cc.model.OwnedFeaturingTypes(sym) {
+	for _, featuring := range cc.model.DerivedFeaturingTypes(sym) {
 		add(featuring.Type)
 	}
 	for _, t := range cc.featuringContextsVia(cc.firstChainingFeature(sym), via) {

@@ -3,8 +3,10 @@
   `featured by T` clause on the feature is (KerML 8.3.3.3.4). A feature of a type that
   does not conform to `T` and subsets or redefines `g` is now reported, as
   `subsetting-featuring-types` or `redefinition-no-inherited`; such models were accepted.
-  A reference to `g` in an expression and a connector end naming it are still judged by
-  the inline clause alone, as the pilot implementation judges them.
+  A reference to `g` in an expression and a connector end naming it are reported too, as
+  `feature-reference-featuring-types` and `connector-type-featuring`: a connector end is a
+  ReferenceSubsetting and a reference's result subsets its referent, so KerML 8.3.3.3.10
+  covers both. The pilot implementation accepts all four where the declaration is its own.
   The reflective reads agree: `GetElementProperties` and the api-json element form answer
   `featuringType` with the declared type too, which the pilot's export leaves out.
   When only some documents are written, a `featuring` declaration naming a feature or a
