@@ -326,7 +326,7 @@ func (e *executor) memberPathRowValues(expression queryplan.Expression, column s
 	if !ok || len(segments) <= 1 {
 		return nil, pathAbsent, nil
 	}
-	values, reach, overflow, err := e.memberPathValues(sym, segments)
+	values, reach, overflow, err := e.memberPathValues(sym, segments, endsInBuiltinAlias(path))
 	if err != nil {
 		return nil, pathAbsent, e.unevaluable(expression, path, row, err)
 	}

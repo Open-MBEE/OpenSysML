@@ -1396,11 +1396,12 @@ func (e *executor) propertyReachWithSourceMode(row Value, property string, evide
 	segments, ok := parseMemberPath(property)
 	if ok && len(segments) > 1 {
 		var overflow *memberOverflow
-		values, reach, origins, overflow, err = e.memberPathValuesWithSource(sym, segments, evidence)
+		var settled bool
+		values, reach, origins, overflow, settled, err = e.memberPathValuesWithSource(sym, segments, endsInBuiltinAlias(property), evidence)
 		if err == nil && overflow != nil {
 			err = fmt.Errorf("%s holds %d values, more than its multiplicity admits", property, overflow.count)
 		}
-		if reach == pathPresent || err != nil {
+		if reach == pathPresent || settled || err != nil {
 			return values, reach, origins, err
 		}
 	}

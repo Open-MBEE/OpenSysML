@@ -3,6 +3,7 @@ package queryplan
 import (
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -162,6 +163,11 @@ func (c *compiler) compileColumn(
 func (c *compiler) validColumnPath(path string) bool {
 	if _, ok := source.MemberPathSegments(path); ok {
 		return true
+	}
+	// A member path may end in the "@" spelling of a built-in, as a projected property may.
+	if prefix, _, ok := query.SplitBuiltinAlias(path); ok && prefix != "" {
+		_, member := source.MemberPathSegments(prefix)
+		return member
 	}
 	metadataSegments, feature, ok := source.MetadataPathSegments(path)
 	if !ok {

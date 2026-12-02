@@ -124,3 +124,66 @@ func TestQueryMemberPathAnnotationsEdges(t *testing.T) {
 		t.Error("absent.@annotations read without error")
 	}
 }
+
+const annotationsMemberPathAliasFixture = `
+private import DocumentQueries::*;
+private import ScalarValues::*;
+metadata def Tag { attribute label : String; }
+part other { @Tag { label = "other"; } }
+part host {
+	part quoted {
+		attribute '@annotations' : String = "feature";
+		@Tag { label = "built-in"; }
+	}
+	part bound = other;
+}
+calc def Aliases :> Query {
+	in root : Element;
+	Project(source = Named(qualifiedName = "Observatory::host"),
+		properties = ("quoted.@annotations", "quoted.'@annotations'", "bound.annotations", "bound.@annotations"),
+		columns = (
+			Column(name = "named", path = "quoted.@annotations"),
+			Column(name = "namedBound", path = "bound.@annotations")))
+}
+calc def OwnRow :> Query {
+	in root : Element;
+	Project(source = Named(qualifiedName = "Observatory::host::bound"),
+		properties = ("annotations", "@annotations"))
+}
+`
+
+// The unquoted "@" spelling names the built-in of the member reached, in a property and a named
+// column alike; a quoted segment names a feature, and an empty read borrows no bound value's.
+func TestQueryMemberPathBuiltinAliasIsExplicit(t *testing.T) {
+	fixture := loadExecutionFixture(t, annotationsMemberPathAliasFixture)
+	run := func(name string) *RowSet {
+		t.Helper()
+		result, err := Execute(fixture.program(t, name), fixture.context(), Bindings{
+			"root": {ElementValue(fixture.symbol(t, "host"))},
+		}, Options{})
+		if err != nil {
+			t.Fatalf("execute %s: %v", name, err)
+		}
+		return result
+	}
+	aliases := run("Aliases")
+	builtin, empty := [][]string{{"Observatory::Tag::label=built-in"}}, [][]string{{}}
+	for column, want := range map[string][][]string{
+		"quoted.@annotations":   builtin,
+		"named":                 builtin,
+		"quoted.'@annotations'": {{"feature"}},
+		"bound.annotations":     empty,
+		"bound.@annotations":    empty,
+		"namedBound":            empty,
+	} {
+		if got := cellStrings(t, aliases, column); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s = %q, want %q", column, got, want)
+		}
+	}
+	own := run("OwnRow")
+	for _, column := range []string{"annotations", "@annotations"} {
+		if got := cellStrings(t, own, column); !reflect.DeepEqual(got, empty) {
+			t.Errorf("own row %s = %q, want an empty cell", column, got)
+		}
+	}
+}

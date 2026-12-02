@@ -1,8 +1,6 @@
 package queryexec
 
 import (
-	"strings"
-
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -12,12 +10,24 @@ import (
 // parseMemberPath reads a member path: two or more `.`-joined names, each a basic or a
 // 'quoted name', the last also an "@" spelling of a built-in; anything else is no member path.
 func parseMemberPath(property string) ([]string, bool) {
-	if at := strings.LastIndex(property, ".@"); at > 0 && query.IsBuiltinAlias(property[at+1:]) {
-		segments, ok := source.MemberPathSegments(property[:at])
-		return append(segments, property[at+1:]), ok
+	if prefix, alias, ok := query.SplitBuiltinAlias(property); ok && prefix != "" {
+		if segments, ok := source.MemberPathSegments(prefix); ok {
+			return append(segments, alias), true
+		}
 	}
 	segments, ok := source.MemberPathSegments(property)
 	return segments, ok && len(segments) >= 2
+}
+
+// endsInBuiltinAlias reports a member path whose last segment is an unquoted "@" spelling, which
+// names the built-in and never a feature of that name.
+func endsInBuiltinAlias(property string) bool {
+	prefix, _, ok := query.SplitBuiltinAlias(property)
+	if !ok || prefix == "" {
+		return false
+	}
+	_, ok = source.MemberPathSegments(prefix)
+	return ok
 }
 
 // memberPathStep resolves one inner segment on an element: the member it names, own members
@@ -68,8 +78,8 @@ type memberOverflow struct {
 
 // memberPathValues walks a member path from the row element. A segment naming neither a member nor a metaclass
 // feature makes the path absent, one holding no element leaves it vacant. The first overfull member is reported.
-func (e *executor) memberPathValues(sym *symbols.Symbol, segments []string) ([]Value, pathReach, *memberOverflow, error) {
-	values, reach, _, overflow, err := e.memberPathValuesWithSource(sym, segments, false)
+func (e *executor) memberPathValues(sym *symbols.Symbol, segments []string, explicit bool) ([]Value, pathReach, *memberOverflow, error) {
+	values, reach, _, overflow, _, err := e.memberPathValuesWithSource(sym, segments, explicit, false)
 	return values, reach, overflow, err
 }
 
@@ -101,7 +111,9 @@ func (e *executor) builtinSegmentValues(current *symbols.Symbol, last string, ev
 	return values, present, err == nil, err
 }
 
-func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []string, evidence bool) ([]Value, pathReach, []valueSource, *memberOverflow, error) {
+// memberPathValuesWithSource walks the path; explicit marks a last segment spelled as a built-in alias, and
+// settled a built-in read of the element reached, which no other reading of the path may replace.
+func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []string, explicit, evidence bool) (values []Value, reach pathReach, sources []valueSource, overflow *memberOverflow, settled bool, err error) {
 	reached := []*symbols.Symbol{sym}
 	for _, segment := range segments[:len(segments)-1] {
 		var next []*symbols.Symbol
@@ -113,38 +125,43 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []st
 		}
 		if len(next) == 0 {
 			if known {
-				return nil, pathVacant, nil, nil, nil
+				return nil, pathVacant, nil, nil, false, nil
 			}
-			return nil, pathAbsent, nil, nil, nil
+			return nil, pathAbsent, nil, nil, false, nil
 		}
 		reached = next
 	}
 	last := segments[len(segments)-1]
-	var values []Value
-	var sources []valueSource
-	var overflow *memberOverflow
 	present, vacant := false, false
 	for _, current := range reached {
-		found, ok, err := e.declaredFeatureValues(current, last)
-		source := e.shadowFeatureSource(current, last)
+		var found []Value
+		var ok bool
+		var err error
+		source := sourceBuiltin
+		if !explicit {
+			found, ok, err = e.declaredFeatureValues(current, last)
+			source = e.shadowFeatureSource(current, last)
+		}
 		if err != nil {
-			return nil, pathAbsent, nil, nil, err
+			return nil, pathAbsent, nil, nil, false, err
 		}
 		if ok {
 			if m, _ := e.context.Model.LookupMember(current, last); m != nil && overflow == nil && e.exceedsMultiplicity(m, len(found)) {
 				overflow = &memberOverflow{member: m, count: len(found)}
 			}
 		} else {
-			found, ok, err = e.metaclassSegmentValues(current, last)
-			if err != nil {
-				return nil, pathAbsent, nil, nil, err
+			if !explicit {
+				found, ok, err = e.metaclassSegmentValues(current, last)
+				if err != nil {
+					return nil, pathAbsent, nil, nil, false, err
+				}
+				source = e.memberPathSegmentSource(current, last)
 			}
-			source = e.memberPathSegmentSource(current, last)
 			if !ok {
 				var served bool
 				found, ok, served, err = e.builtinSegmentValues(current, last, evidence)
 				if err != nil {
-					return nil, pathAbsent, nil, nil, err
+					return nil, pathAbsent, nil, nil, false, err
 				}
 				vacant = vacant || served
 				source = sourceBuiltin
@@ -158,11 +175,11 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []st
 	}
 	if !present {
 		if vacant {
-			return nil, pathVacant, nil, nil, nil
+			return nil, pathVacant, nil, nil, true, nil
 		}
-		return nil, pathAbsent, nil, nil, nil
+		return nil, pathAbsent, nil, nil, false, nil
 	}
-	return values, pathPresent, sources, overflow, nil
+	return values, pathPresent, sources, overflow, false, nil
 }
 
 // exceedsMultiplicity reports whether count values are more than member's governing multiplicity admits.
