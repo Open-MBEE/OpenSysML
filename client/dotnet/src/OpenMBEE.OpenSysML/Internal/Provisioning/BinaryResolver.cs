@@ -193,7 +193,6 @@ internal static partial class BinaryResolver
     /// <param name="request">The release asked for.</param>
     /// <param name="releases">Whose pins vouch for the binary.</param>
     /// <param name="directories">The directories to look under.</param>
-    /// <param name="expected">The digest the caller requires of the binary, which one of another digest cannot meet; null for none.</param>
     /// <param name="logger">Receives a warning for a binary passed over.</param>
     /// <param name="searched">Why each binary found was passed over; empty when none was there.</param>
     /// <param name="cancellationToken">Cancels the hashing.</param>
@@ -203,7 +202,6 @@ internal static partial class BinaryResolver
         ReleaseRequest request,
         ReleaseSource releases,
         IReadOnlyList<string> directories,
-        string? expected,
         ILogger logger,
         List<string> searched,
         CancellationToken cancellationToken,
@@ -266,10 +264,6 @@ internal static partial class BinaryResolver
                 {
                     Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {string.Join(" or ", vouching)} this client pins for {request.Version} of {request.Repo}");
                 }
-                else if (expected is not null && !string.Equals(expected, binary.Sha256, StringComparison.OrdinalIgnoreCase))
-                {
-                    Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {expected} ConnectionOptions.ExpectedBinarySha256 requires");
-                }
                 else if (executable || MakeExecutable(binary.Path, out why))
                 {
                     return binary;
@@ -330,9 +324,18 @@ internal static partial class BinaryResolver
     {
         var request = ReleaseRequest.From(options, environment);
         var searched = new List<string> { $"${ConnectionOptions.BinaryVariable}: unset" };
-        if (await FindPackagedAsync(request, releases, applicationDirectories, options.ExpectedBinarySha256, options.Logger, searched, cancellationToken).ConfigureAwait(false) is { } packaged)
+        // A packaged binary that is not the digest required gives way to a cached or installed one that may be,
+        // and is the one refused when there is none.
+        ResolvedBinary? refused = null;
+        if (await FindPackagedAsync(request, releases, applicationDirectories, options.Logger, searched, cancellationToken).ConfigureAwait(false) is { } packaged)
         {
-            return packaged;
+            if (options.ExpectedBinarySha256 is not { } expected || string.Equals(expected, packaged.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                return packaged;
+            }
+
+            refused = packaged;
+            searched.Add($"{packaged.Path}: its SHA-256 {packaged.Sha256} is not the {expected} ConnectionOptions.ExpectedBinarySha256 requires");
         }
 
         ServiceStartException? unavailable = null;
@@ -376,6 +379,11 @@ internal static partial class BinaryResolver
             }
 
             return await HashAsync(path, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (refused is not null)
+        {
+            return refused;
         }
 
         searched.Add(onPath);

@@ -114,7 +114,7 @@ public sealed class PackagedBinaryTests : IDisposable
         var searched = new List<string>();
         var request = ReleaseRequest.From(new ConnectionOptions { DownloadVersion = ReleaseRequest.BuiltAgainst }, _ => null);
 
-        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], null, new ConnectionOptions().Logger, searched, Token);
+        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], new ConnectionOptions().Logger, searched, Token);
 
         Assert.Null(found);
         Assert.Empty(searched);
@@ -131,6 +131,20 @@ public sealed class PackagedBinaryTests : IDisposable
 
         Assert.Equal(TestCache.Sha256("cached"u8.ToArray()), resolved.Sha256);
         Assert.StartsWith(BinaryResolver.Canonical(Path.Combine(home, ".opensysml", "bin")), resolved.Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task APackagedBinaryThatIsNotTheDigestRequiredIsRefusedAsAMismatchWhenItIsTheOnlyOne()
+    {
+        Assert.SkipWhen(ReleasePlatform.HostRid is null, "No release is built for this machine.");
+        var packaged = Write(Portable, Release, executable: true);
+        var required = TestCache.Sha256("another"u8.ToArray());
+
+        var error = await Assert.ThrowsAsync<ChecksumMismatchException>(() => Resolve(new ConnectionOptions { ExpectedBinarySha256 = required }, Pinned));
+
+        Assert.Equal(BinaryResolver.Canonical(packaged), error.BinaryPath);
+        Assert.Equal(required, error.ExpectedSha256);
+        Assert.Equal(TestCache.Sha256(Release), error.ActualSha256);
     }
 
     [Theory]
@@ -163,7 +177,6 @@ public sealed class PackagedBinaryTests : IDisposable
             ReleaseRequest.From(new ConnectionOptions(), _ => null),
             ReleaseServer.Offline(pins),
             [application],
-            null,
             new ConnectionOptions().Logger,
             searched,
             Token,
