@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -97,5 +98,25 @@ func TestTheWASMLSPFitsItsSizeBudget(t *testing.T) {
 			size, lspGzipBudget)
 	} else {
 		t.Logf("sysml-lsp.wasm is %d raw bytes and %d bytes gzipped -9", len(data), size)
+	}
+}
+
+// TestTheLeanLSPAdvertisesNoRenderNodeShape runs the lean build's own capability test, which no
+// other suite builds: the native build advertises a rendering's node shape and the lean one must not.
+func TestTheLeanLSPAdvertisesNoRenderNodeShape(t *testing.T) {
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name = "TestTheLeanServerAdvertisesNoRenderNodeShapeCapability"
+	cmd := exec.Command("go", "test", "-count=1", "-tags", "sysml_lsp_core",
+		"-run", "^"+name+"$", "-v", "./internal/frontend/lsp")
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go test -tags sysml_lsp_core: %v\n%s", err, out)
+	}
+	if !bytes.Contains(out, []byte("--- PASS: "+name)) {
+		t.Fatalf("the lean build ran no %s:\n%s", name, out)
 	}
 }

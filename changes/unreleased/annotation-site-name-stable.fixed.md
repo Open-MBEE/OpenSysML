@@ -1,0 +1,1 @@
+- **A rendered link names an annotation's value the same on every run.** The `{qname}` of a feature value inside `@Meta { x = ...; }` was written under the annotated element on most runs and under the metadata definition on others, depending on what had been resolved first; it is now always the metadata definition's feature, as the service reports it.

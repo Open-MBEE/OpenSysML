@@ -1,0 +1,1 @@
+- **A KerML `succession flow all f from a.x to b.y;` parses, with `isSufficient` true.** `all` was read ahead of `flow` instead of after it, so the form the grammar states reported `"all" is a reserved keyword` and `succession all flow …`, which the grammar does not have, was accepted. `succession all flow` is now a syntax error.
