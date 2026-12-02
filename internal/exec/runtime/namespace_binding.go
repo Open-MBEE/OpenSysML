@@ -532,10 +532,15 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// lazily: each member shares them through the tail recorded for it, so
 		// its occurrences see every object the value denotes. The tail belongs
 		// to the source's population, so a failure only undoes these records.
-		var recorded []*symbols.Symbol
+		var recorded, taken []*symbols.Symbol
 		fail := func(err error) ([]*Instance, bool, error) {
 			for _, member := range recorded {
 				delete(ctx.occurrenceTails, member)
+			}
+			// A member that cannot take the value leaves none of the others holding it.
+			for _, member := range taken {
+				delete(ctx.occurrences, member)
+				ctx.unbindNamespace(member)
 			}
 			return nil, true, err
 		}
@@ -561,6 +566,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				recorded = append(recorded, member)
 			}
 			ctx.bindNamespace(member, v)
+			taken = append(taken, member)
 		}
 	}
 	// The class is resolved and recorded: the older behaviors a connector it made woke may

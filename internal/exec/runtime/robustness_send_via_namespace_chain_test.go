@@ -499,7 +499,8 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartRead(t *testing.T)
 	}
 }
 
-// A part bound with the reference holds the assigned chain end too.
+// A part bound with the reference holds the assigned chain end too, and a member that cannot
+// hold it fails every read of the class rather than leaving the others bound.
 func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *testing.T) {
 	relay := `part def Relay { ref part sender : Operator [0..1];
 			perform action pin { first start; then assign sender := operator; then done; } }
@@ -519,6 +520,14 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *test
 			}
 			if len(held) != 1 || held[0] != operator {
 				t.Errorf("%s holds %d object(s), want the operator alone", name, len(held))
+			}
+		}
+	})
+	t.Run("a_member_of_another_type", func(t *testing.T) {
+		idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+relay+`ref part pilot : Pilot [0..1]; bind source = pilot; }`, nil)
+		for _, name := range []string{"source", "pilot", "source"} {
+			if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::"+name)); !errors.Is(err, errBindingConflict) {
+				t.Errorf("read %s: %v, want a binding conflict", name, err)
 			}
 		}
 	})
