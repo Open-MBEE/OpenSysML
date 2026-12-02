@@ -396,11 +396,22 @@ func (m *Model) MemberRouteOf(view, owner *symbols.Symbol, name string) (*Layout
 // GeneralsMemberRouteOf resolves the Route owner's member name takes from a general in view
 // once owner states none of its own: what an emptied Route of owner's own overrides.
 func (m *Model) GeneralsMemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, RouteFQN)
+}
+
+// GeneralsMemberStyleOf resolves the Style owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Style of owner's own overrides.
+func (m *Model) GeneralsMemberStyleOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, StyleFQN)
+}
+
+// generalsMemberSiteOf is the annotation of a kind owner's member name takes from a general in view.
+func (m *Model) generalsMemberSiteOf(view, owner *symbols.Symbol, name, typeFQN string) (*LayoutSite, bool) {
 	member, ok := m.LookupMember(owner, name)
 	if !ok {
 		return nil, false
 	}
-	sites := m.memberSitesOf(owner, name, RouteFQN)
+	sites := m.memberSitesOf(owner, name, typeFQN)
 	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool {
 		return site.General != nil || sameElement(m.memberSiteOwner(site, member, name), owner)
 	}))

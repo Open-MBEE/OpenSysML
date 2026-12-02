@@ -513,6 +513,10 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 	if node := m.nodes[base.ID]; node != nil {
 		current = node.Style
 	}
+	pending := m.styleEdit(edit.FQN)
+	if pending != nil {
+		current = pending.styleSoFar()
+	}
 	style, changed := styleDiff(cell.Style, base.Style, current, drawioVertexStyleKeys)
 	if !changed {
 		return
@@ -521,8 +525,32 @@ func (m *drawioMatcher) diffVertex(cell, base *DrawioCell) {
 		m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: a port is drawn by its direction; its colours in the file are not imported", cell.FQN))
 		return
 	}
+	if pending != nil {
+		pending.Style = style
+		return
+	}
 	edit.Kind, edit.Style, edit.Layout = DrawioEditStyle, style, nil
 	m.out.Edits = append(m.out.Edits, edit)
+}
+
+// styleEdit is the Style edit already read for the element named fqn, nil when none: a node
+// and its edge share one Style, so the second cell's changes are added to the first's.
+func (m *drawioMatcher) styleEdit(fqn string) *DrawioEdit {
+	for i := range m.out.Edits {
+		if e := &m.out.Edits[i]; e.Kind == DrawioEditStyle && fqn != "" && e.FQN == fqn {
+			return e
+		}
+	}
+	return nil
+}
+
+// styleSoFar is the Style a Style edit leaves the element with, nil for one clearing it.
+func (e *DrawioEdit) styleSoFar() *Style {
+	s := e.Style
+	if s == nil {
+		return nil
+	}
+	return &Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
 }
 
 // diffLabel imports an edited label as a rename when the only change is the
@@ -1017,7 +1045,13 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		}
 		m.out.Edits = append(m.out.Edits, out)
 	}
-	if style, changed := styleDiff(cell.Style, base.Style, edge.Style, drawioEdgeStyleKeys); changed {
+	current, pending := edge.Style, m.styleEdit(about)
+	if pending != nil {
+		current = pending.styleSoFar()
+	}
+	if style, changed := styleDiff(cell.Style, base.Style, current, drawioEdgeStyleKeys); changed && pending != nil {
+		pending.Style = style
+	} else if changed {
 		out.Kind, out.Route, out.Style, out.FQN = DrawioEditStyle, nil, style, about
 		m.out.Edits = append(m.out.Edits, out)
 	}

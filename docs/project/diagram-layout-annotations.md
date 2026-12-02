@@ -362,7 +362,9 @@ where none does its own `Route` goes. A `Route` with no waypoint means automatic
 this case and its specializations: `Leaf :> Trip` follows it only as it would any `Route` of
 `Trip`, a `Route` of its own steers it again, and `Base` and a sibling keep theirs. Following
 the general's waypoints again is a separate act, deleting the empty `Route` in the text: no
-edit of the panel does it.
+edit of the panel does it. A draw.io import resetting the colors a general's `Style` gives an
+inherited member does the same with an empty `Style` (`about Trip::driver { }`), and reads a
+role's node and its edge as the one `Style` they share: changes to both are written together.
 
 A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
 each. An edit through one inheriting owner, or of a case's role through the case declaring

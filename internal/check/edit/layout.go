@@ -79,16 +79,16 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	}
 	var splices []splice
 	switch {
-	case bindings == nil && takesGeneralsRoute(sem, target, op.Annotation):
-		// The general's Route is the other owners' too, so the owner's own states no waypoint.
+	case bindings == nil && takesGenerals(sem, target, op.Annotation):
+		// The general's Route or Style is the other owners' too, so the owner's own states nothing.
 		switch {
 		case site == nil:
 			splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
-		case site.Route != nil && len(site.Route.Points) > 0:
+		case statesAny(site):
 			splices = in.updateAnnotation(site, nil, features)
 		default:
 			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
-				Message: fmt.Sprintf("the Route of %s%s states no waypoint to clear", m.label(op), inView(op.View))}
+				Message: fmt.Sprintf("the %s of %s%s states nothing to clear", layoutTypeName(op.Annotation), m.label(op), inView(op.View))}
 		}
 	case bindings == nil:
 		if site == nil {
@@ -105,14 +105,26 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	return m.addressed(splices, i, op, in), nil
 }
 
-// takesGeneralsRoute reports whether target's owner follows, stating no waypoint of its own
-// for the member, a Route a general states: what an emptied Route of its own stands in for.
-func takesGeneralsRoute(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
-	if typeFQN != semantics.RouteFQN || target.owner == nil {
+// takesGenerals reports whether target's owner follows, stating none of its own for the
+// member, a Route or Style a general states: what an emptied one of its own stands in for.
+func takesGenerals(sem *semantics.Model, target layoutTarget, typeFQN string) bool {
+	if target.owner == nil {
 		return false
 	}
-	site, ok := sem.GeneralsMemberRouteOf(target.view, target.owner, target.sym.Name)
-	return ok && site.Route != nil && len(site.Route.Points) > 0
+	var site *semantics.LayoutSite
+	ok := false
+	switch typeFQN {
+	case semantics.RouteFQN:
+		site, ok = sem.GeneralsMemberRouteOf(target.view, target.owner, target.sym.Name)
+	case semantics.StyleFQN:
+		site, ok = sem.GeneralsMemberStyleOf(target.view, target.owner, target.sym.Name)
+	}
+	return ok && statesAny(site)
+}
+
+// statesAny reports whether a Route states a waypoint or a Style a colour or font.
+func statesAny(site *semantics.LayoutSite) bool {
+	return site.Route != nil && len(site.Route.Points) > 0 || site.Style != nil && !site.Style.Empty()
 }
 
 // statedInRendering reports whether the view an inline operation was read from states in its

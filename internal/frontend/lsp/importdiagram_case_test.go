@@ -437,3 +437,98 @@ func TestImportDiagramRecolorsARoleEdgeAsItsCases(t *testing.T) {
 		})
 	}
 }
+
+// A role's node and its edge share the Style naming the role as their case's: an import
+// changing both writes both changes, and one resetting a color a general's Style gives
+// leaves the case an empty Style of its own, so the general's keeps coloring the others.
+func TestImportDiagramRoleStyleSharedByNodeAndEdge(t *testing.T) {
+	stroke := func(to string) func(string) string {
+		return func(a string) string {
+			return regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="n5")`).ReplaceAllString(a, to+"${1}")
+		}
+	}
+	tests := []struct {
+		name   string
+		styles []string
+		edit   func(string) string
+		want   []string
+		lines  map[string]string
+		fill   string
+	}{
+		{"node and edge recolored together", []string{`Trip::driver { fill = "#B3D9FF"; line = "#236FA1"; }`},
+			func(a string) string {
+				a = regexp.MustCompile(`(?s)(<object id="n5".*?)fillColor=#B3D9FF`).ReplaceAllString(a, "${1}fillColor=#00FF00")
+				return stroke("strokeColor=#C000D0;")(a)
+			},
+			[]string{`Style about Trip::driver { fill = "#00FF00"; line = "#C000D0"; }`},
+			map[string]string{"Trip": "#C000D0", "Leaf": "#C000D0"}, "#00FF00"},
+		{"a general's color reset", []string{`Base::driver { line = "#236FA1"; }`}, stroke(""),
+			[]string{`Style about Base::driver { line = "#236FA1"; }`, `Style about Trips::Trip::driver { }`},
+			map[string]string{"Base": "#236FA1", "Commute": "#236FA1"}, ""},
+		{"its own color reset beside a general's", []string{`Base::driver { line = "#236FA1"; }`, `Trip::driver { line = "#111111"; }`}, stroke(""),
+			[]string{`Style about Base::driver { line = "#236FA1"; }`, `Style about Trip::driver { }`},
+			map[string]string{"Base": "#236FA1", "Commute": "#236FA1"}, ""},
+	}
+	for _, tt := range tests {
+		for _, inline := range []bool{false, true} {
+			t.Run(tt.name+" inline="+strconv.FormatBool(inline), func(t *testing.T) {
+				stated := ""
+				for _, style := range tt.styles {
+					stated += "\t\tmetadata DiagramLayout::Style about " + style + "\n"
+				}
+				src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"), "\t}\n}\n", stated+"\t}\n}\n", 1)
+				s, docURI := renderServer(t, "trips.sysml", src)
+				doc := protocol.TextDocumentIdentifier{URI: docURI}
+				drawn := render(t, s, docURI, "Trips::trips")
+				if id := caseRoles(drawn, "driver")["Trip"].ID; id != "n5" {
+					t.Fatalf("Trip's driver is node %s, want n5", id)
+				}
+				exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				content := tt.edit(exported.Artifact)
+				if content == exported.Artifact {
+					t.Fatalf("the edit changes nothing in:\n%s", exported.Artifact)
+				}
+				out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: inline, Content: content})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if out.Edit == nil || len(out.Refused) != 0 || len(out.Edits) != 1 {
+					t.Fatalf("result = %+v, want one edit", out)
+				}
+				applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+				for _, want := range tt.want {
+					if !strings.Contains(applied, want) {
+						t.Fatalf("want %q in:\n%s", want, applied)
+					}
+				}
+				if got := strings.Count(applied, "Style"); got != len(tt.want) {
+					t.Fatalf("%d Styles, want %d, in:\n%s", got, len(tt.want), applied)
+				}
+				tellChanged(t, s, docURI, applied, 2)
+				again := render(t, s, docURI, drawn.View)
+				lines := map[string]string{}
+				for owner, e := range caseRoleEdges(again, "driver") {
+					if e.Style != nil && e.Style.Line != "" {
+						lines[owner] = e.Style.Line
+					}
+				}
+				if !reflect.DeepEqual(lines, tt.lines) {
+					t.Errorf("line of driver's edge per case = %v, want %v", lines, tt.lines)
+				}
+				fill := ""
+				if node := caseRoles(again, "driver")["Trip"]; node.Style != nil {
+					fill = node.Style.Fill
+				}
+				if fill != tt.fill {
+					t.Errorf("fill of Trip's driver = %q, want %q", fill, tt.fill)
+				}
+				if len(again.Notices) != len(drawn.Notices) {
+					t.Errorf("notices = %v, want those before: %v", again.Notices, drawn.Notices)
+				}
+			})
+		}
+	}
+}
