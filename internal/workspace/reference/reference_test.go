@@ -218,7 +218,7 @@ func TestBundledLibraryIsIndexedAsPublished(t *testing.T) {
 }
 
 func TestCatalogRefusesAReleaseItDoesNotCarry(t *testing.T) {
-	c := NewCatalog()
+	c := NewCatalog(nil)
 	for _, id := range []string{"", c.Bundled().ID} {
 		if set, err := c.Set(t.Context(), id); err != nil || set != Bundled() {
 			t.Errorf("Set(%q) = %v, %v", id, set, err)

@@ -441,6 +441,26 @@ agent can discover the surface without this page.
 | `verify_requirement` | Ask whether a requirement is satisfied (the VerifyRequirement RPC, the REPL's %requirement): its require constraints evaluated against declared values or against an object of subjectSymbolId. | no |
 | `verify_satisfaction` | Evaluate the satisfy assertions a model states (the VerifySatisfaction RPC, the REPL's %satisfy): each against an object of its subject built for the call, answering one Verdict per assertion in declaration order. | no |
 
+The three `reference_*` tools take no model. They answer about a SysML v2 / KerML release as the
+OMG submission team publishes it in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation):
+`reference_releases` names the release this build carries (its tag, commit and metamodel version),
+`reference_lookup` reads one name — a metaclass with its own and inherited properties, an
+enumeration, a property as `Class::property`, or a standard library declaration by qualified name,
+with its file, line and declaration text — and `reference_search` finds names by a part of them.
+Every answer states the release it was read from and links its source at that release's tag. The
+bundled release is read from the binary, with no network, and is the published library whatever
+`OPENSYSML_LIBRARY_PATH` names.
+
+A lookup may name another release by its tag (`"release": "2025-12"`) where the operator set
+`OPENSYSML_REFERENCE_REMOTE=1` in the server's environment; it is off by default, and
+`reference_releases` reports which. The server then downloads that tag's archive from GitHub
+(`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
+library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
+later lookups of that release from there. Only a name of the form of a release tag is fetched, from
+that one repository. Models are still analyzed against the bundled release: a fetched one is
+reference material only.
+
 ### `session`
 
 | Tool | Does | Writes |

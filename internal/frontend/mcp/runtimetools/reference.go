@@ -17,18 +17,19 @@ type ReferenceReleasesInput struct{}
 // ReferenceReleases names the releases the reference tools answer about.
 type ReferenceReleases struct {
 	Bundled reference.Release `json:"bundled" jsonschema:"the release this build carries: the one models are analyzed against and the one a lookup uses when it names none"`
+	Remote  bool              `json:"remote" jsonschema:"whether a lookup may name another release, which is then fetched from the repository by its tag and cached; off unless the operator set OPENSYSML_REFERENCE_REMOTE"`
 }
 
 // ReferenceLookupInput names what to look up and in which release.
 type ReferenceLookupInput struct {
 	Name    string `json:"name" jsonschema:"a metaclass or enumeration of the metamodel (PartUsage, SysML::PartUsage), a metamodel property as Class::property (PartUsage::partDefinition, inherited ones included), or the qualified name of a standard library declaration (ScalarValues::Real, SI::kg)"`
-	Release string `json:"release,omitempty" jsonschema:"the release to look in, by the id reference_releases reports; empty is the bundled release"`
+	Release string `json:"release,omitempty" jsonschema:"the release to look in, by its tag (2025-12); empty is the bundled release, and another is fetched only where reference_releases reports remote"`
 }
 
 // ReferenceSearchInput names what to search for and in which release.
 type ReferenceSearchInput struct {
 	Query   string `json:"query" jsonschema:"text a name must contain, ignoring case; a library declaration also matches by its short name"`
-	Release string `json:"release,omitempty" jsonschema:"the release to search, by the id reference_releases reports; empty is the bundled release"`
+	Release string `json:"release,omitempty" jsonschema:"the release to search, by its tag (2025-12); empty is the bundled release, and another is fetched only where reference_releases reports remote"`
 	Limit   int    `json:"limit,omitempty" jsonschema:"the most hits to return; 0 is 50, and no more than 500 are returned"`
 }
 
@@ -36,11 +37,16 @@ func (g *group) registerReference(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "reference_releases",
 		Description: "Name the SysML v2 / KerML release the reference tools answer about: its tag in the OMG submission team's " +
-			"repository, the commit, and the metamodel version. It is the release this build was generated from and analyzes models against.",
+			"repository, the commit, and the metamodel version. It is the release this build was generated from and analyzes models against. " +
+			"Also says whether a lookup may name another release, fetched from that repository by its tag.",
 		Annotations: toolkit.ReadOnly("Reference releases"),
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ ReferenceReleasesInput) (*mcp.CallToolResult, ReferenceReleases, error) {
-		out := ReferenceReleases{Bundled: g.refs.Bundled()}
-		return referenceText(releaseText(out.Bundled)), out, nil
+		out := ReferenceReleases{Bundled: g.refs.Bundled(), Remote: g.refs.Remote()}
+		other := "other releases: off; set " + reference.RemoteEnvVar + "=1 where the server starts to fetch one by its tag\n"
+		if out.Remote {
+			other = "other releases: fetched by tag (2025-12, 2025-09.1, ...) from the repository on first use, then cached\n"
+		}
+		return referenceText(releaseText(out.Bundled) + other), out, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

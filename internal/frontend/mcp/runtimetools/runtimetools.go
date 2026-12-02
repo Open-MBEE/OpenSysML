@@ -47,7 +47,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	if err != nil {
 		return err
 	}
-	g := &group{svc: svc, root: r, refs: reference.NewCatalog()}
+	g := &group{svc: svc, root: r, refs: reference.CatalogFromEnvironment()}
 	g.registerInfo(s)
 	g.registerReference(s)
 	g.registerExplain(s)

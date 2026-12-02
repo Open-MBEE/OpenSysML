@@ -9,13 +9,15 @@ import (
 )
 
 func TestReferenceToolsNameTheReleaseAndTheSource(t *testing.T) {
+	t.Setenv(reference.RemoteEnvVar, "")
 	h := attach(t, newService(t))
 	bundled := reference.BundledRelease()
 
 	res := h.call("reference_releases", map[string]any{})
 	var releases ReferenceReleases
 	decode(t, res.StructuredContent, &releases)
-	if res.IsError || releases.Bundled != bundled || !strings.Contains(text(res), "release "+bundled.ID) {
+	if res.IsError || releases.Bundled != bundled || releases.Remote || !strings.Contains(text(res), "release "+bundled.ID) ||
+		!strings.Contains(text(res), "other releases: off; set "+reference.RemoteEnvVar+"=1") {
 		t.Fatalf("reference_releases = %+v: %s", releases, text(res))
 	}
 
@@ -47,6 +49,7 @@ func TestReferenceToolsNameTheReleaseAndTheSource(t *testing.T) {
 }
 
 func TestReferenceToolsRefuseWhatTheyCannotAnswer(t *testing.T) {
+	t.Setenv(reference.RemoteEnvVar, "")
 	h := attach(t, newService(t))
 	for _, tc := range []struct {
 		tool string
@@ -54,7 +57,7 @@ func TestReferenceToolsRefuseWhatTheyCannotAnswer(t *testing.T) {
 		want string
 	}{
 		{"reference_lookup", map[string]any{"name": "No::Such"}, "names no metamodel element and no standard library declaration in release"},
-		{"reference_lookup", map[string]any{"name": "PartUsage", "release": "1999-01"}, "release 1999-01 is not available"},
+		{"reference_lookup", map[string]any{"name": "PartUsage", "release": "1999-01"}, "release 1999-01 is not available: this build carries release " + reference.BundledRelease().ID + ", and fetching another is off"},
 		{"reference_search", map[string]any{"query": "x", "release": "1999-01"}, "release 1999-01 is not available"},
 		{"reference_search", map[string]any{"query": " "}, "query is empty"},
 	} {
