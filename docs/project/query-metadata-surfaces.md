@@ -291,3 +291,8 @@ All commands were run from the repository root.
 - An annotation with several matching bindings of the same metadata type on one
   element is refused until the caller names the annotation usage; the
   single-binding case is the common one.
+- `annotations` and `@annotations` are not read through a declared member
+  path: `child.annotations` on a row that declares `child` is reported as an
+  unknown property, while `child.name` and `annotations` on `child` itself
+  answer. Tracked in
+  [issue #2778](https://github.com/Open-MBEE/OpenSysML/issues/2778).

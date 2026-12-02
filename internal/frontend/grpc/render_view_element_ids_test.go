@@ -15,6 +15,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 )
 
 // TestRenderViewCarriesDurableElementIDs pins the structured form's element id
@@ -144,21 +145,38 @@ func TestRenderViewCarriesDurableElementIDs(t *testing.T) {
 		t.Fatalf("engine answered %d nodes and %d edges, want %d and %d",
 			len(fromEngine.Nodes), len(fromEngine.Edges), len(rendered.Nodes), len(rendered.Edges))
 	}
+	// The engine links no converter, so it has no table of the ids the element form writes:
+	// it reports none rather than an id of its own that no lookup reads back.
 	for i, node := range fromEngine.Nodes {
-		if node.ElementId != rendered.Nodes[i].ElementId {
-			t.Errorf("engine node %d element id = %q, want %q", i, node.ElementId, rendered.Nodes[i].ElementId)
+		if node.ElementId != "" {
+			t.Errorf("engine node %d has element id %q, want none", i, node.ElementId)
 		}
 		for j, port := range node.Ports {
-			if port.ElementId != rendered.Nodes[i].Ports[j].ElementId {
-				t.Errorf("engine port %d:%d element id = %q, want %q", i, j, port.ElementId, rendered.Nodes[i].Ports[j].ElementId)
+			if port.ElementId != "" {
+				t.Errorf("engine port %d:%d has element id %q, want none", i, j, port.ElementId)
 			}
 		}
 	}
 	for i, edge := range fromEngine.Edges {
-		if edge.ElementId != rendered.Edges[i].ElementId {
-			t.Errorf("engine edge %d element id = %q, want %q", i, edge.ElementId, rendered.Edges[i].ElementId)
+		if edge.ElementId != "" {
+			t.Errorf("engine edge %d has element id %q, want none", i, edge.ElementId)
 		}
 	}
+}
+
+// withoutElementIDs is a copy of rendered with no element id, the answer the engine gives.
+func withoutElementIDs(rendered *pb.RenderViewResponse) *pb.RenderViewResponse {
+	out := proto.Clone(rendered).(*pb.RenderViewResponse)
+	for _, node := range out.Nodes {
+		node.ElementId = ""
+		for _, port := range node.Ports {
+			port.ElementId = ""
+		}
+	}
+	for _, edge := range out.Edges {
+		edge.ElementId = ""
+	}
+	return out
 }
 
 func effectiveID(t *testing.T, sem *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) string {

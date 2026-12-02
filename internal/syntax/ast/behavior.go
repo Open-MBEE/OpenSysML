@@ -114,6 +114,8 @@ func NodeBodyMembers(n Node) []Node {
 		return v.Members
 	case *SendStatement:
 		return v.Members
+	case *AssignmentActionNode:
+		return v.Members
 	}
 	return nil
 }
@@ -131,6 +133,9 @@ type AssignmentActionNode struct {
 	NodeBase
 	Target Node // feature reference or qualified name
 	Value  Node // expression to assign
+	// Members and HasBody carry the body SysML.xtext AssignmentNode ends in.
+	Members []Node
+	HasBody bool
 }
 
 // PerformActionNode represents a perform statement: perform action;
@@ -198,6 +203,22 @@ type WhileLoopActionNode struct {
 	VariableRelationships []*Relationship
 	// Collection is the expression a `for` loop iterates over, nil otherwise.
 	Collection Node
+}
+
+// BodyParameter is the action the loop's body is written as (`loop action a { … }`, SysML.xtext
+// ActionBodyParameter); nil for a body written as a block.
+func (n *WhileLoopActionNode) BodyParameter() *Usage {
+	if n == nil || len(n.Body) != 1 {
+		return nil
+	}
+	member := n.Body[0]
+	if wrapper, ok := member.(*Membership); ok {
+		member = wrapper.Member
+	}
+	if usage, ok := member.(*Usage); ok && usage.IsBodyParameter {
+		return usage
+	}
+	return nil
 }
 
 // IfBranchKind discriminates the two branches of an if action.

@@ -66,7 +66,8 @@ it, so results computed for the others are kept; every document when the service
 compare the two, such as for a set it had not seen before (needs the `parse_sources_affected`
 capability; empty for a parse without a base). `parseSources(conn, docs, 'keep', false)` answers a
 transient parse without evicting or promoting a model the caller holds; the answer is otherwise
-the same (needs the `parse_sources_keep` capability).
+the same. Without the option the model is kept; stating either value needs the
+`parse_sources_keep` capability.
 
 A `Model` carries `connection`, `hash`, `diagnostics`, `roots`, `root`, `documents`, and
 `sourcePath`. Its `errors()` method returns error-severity diagnostics, `ok()` indicates whether

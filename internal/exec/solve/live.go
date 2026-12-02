@@ -4,7 +4,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -153,7 +152,7 @@ func liveText(t *Term) string {
 		return strings.Join(parts, " or ")
 	case OpEq:
 		if holder, value, ok := selectionOf(t); ok {
-			return shortName(holder) + " selects " + source.QualifiedNameText(symbols.LastSegment(value))
+			return shortName(holder) + " selects " + source.NameText(lastName(value))
 		}
 	}
 	return writeTerm(t)
@@ -164,5 +163,5 @@ func shortName(v *Var) string {
 	if len(v.Steps) > 0 {
 		return pathName(v.Steps)
 	}
-	return source.QualifiedNameText(symbols.LastSegment(v.Name))
+	return source.NameText(lastName(v.Name))
 }

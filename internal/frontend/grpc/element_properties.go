@@ -11,12 +11,13 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/elementids"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
@@ -39,8 +40,18 @@ func (s *Service) GetElementProperties(ctx context.Context, req *pb.GetElementPr
 			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	// The reader is built once for every call on the model, so it is not abandoned midway.
 	reader := cached.elementReader()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	resp := s.elementProperties(reader, req)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	resp.ExcludedDocuments = reader.exclusions
 	return resp, nil
 }
@@ -55,10 +66,13 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		if excluded := reader.excluded[sym.DocName]; excluded != nil {
 			return &pb.GetElementPropertiesResponse{Error: excluded.Error}
 		}
-		return reader.read(sym, req.Properties)
+		if sym, ok = reader.held(sym); ok && !reader.model.Index.Library(sym) {
+			return reader.read(sym, req.Properties)
+		}
 	}
 	id := req.ElementId
-	if ok && sym.Named() {
+	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
+		// An alias's name reads as the element it names; its own id is the Membership's.
 		id = reader.model.Index.GetFQN(sym)
 	}
 	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))
@@ -125,24 +139,14 @@ type elementReader struct {
 	excluded   map[string]*pb.ExcludedDocument
 	mu         sync.Mutex
 	semantics  *semantics.Model
-	// catalog fixes the ids of the bundled libraries' elements and memberships,
-	// built on first use.
-	catalog   *identity.Catalog
-	structure *metamodel.SymbolStructure
-	evaluator *metamodel.Evaluator
+	structure  *metamodel.SymbolStructure
+	evaluator  *metamodel.Evaluator
 	// ids spells every element by the id the API element form (Convert) writes and resolves it
 	// back; nil when the form refuses the model whole, which every read then answers (idsRefusal).
 	ids        *export.SymbolIDs
 	idsRefusal error
-	addresses  map[*symbols.Symbol]string
-	bySymbol   map[string]*symbols.Symbol
-	// anonymous keeps what anonymousMember derived, a refusal included.
-	anonymous map[*symbols.Symbol]anonymousLookup
-}
-
-type anonymousLookup struct {
-	member identity.AnonymousMember
-	ok     bool
+	// book addresses every element by the id a client reads it back by, the ids a rendering reports.
+	book *elementids.Book
 }
 
 // elementReader is the model's symbol-backed property reader, built on first use.
@@ -159,56 +163,28 @@ func (m *CachedModel) elementReader() *elementReader {
 			}
 		}
 		sem.SetSourceText(cachedSourceText(m))
-		structure := metamodel.NewSymbolStructure(resolver, sem)
-		reader := &elementReader{
-			model:     m,
-			excluded:  map[string]*pb.ExcludedDocument{},
-			semantics: sem,
-			structure: structure,
-			evaluator: metamodel.New(resolver, sem, metamodel.Options{Structure: structure}),
-			addresses: map[*symbols.Symbol]string{},
-			bySymbol:  map[string]*symbols.Symbol{},
+		reader := &elementReader{model: m, excluded: map[string]*pb.ExcludedDocument{}, semantics: sem}
+		documents := make([]elementids.Document, 0, len(m.Documents))
+		for _, doc := range m.Documents {
+			if doc != nil {
+				documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
+			}
 		}
-		var excluded []export.ExcludedDocument
-		reader.ids, excluded, reader.idsRefusal = m.symbolIDs(resolver, sem)
-		for _, exclusion := range excluded {
+		// The book walks the model's ownership through the semantic model, which memoizes
+		// without locking: opened here, before the evaluator shares it.
+		opened := elementids.Open(&reader.mu, m.Index, resolver, sem, documents, func(sym *symbols.Symbol) string {
+			return m.SymbolContext().Identity(sym)
+		})
+		reader.book, reader.structure, reader.ids, reader.idsRefusal = opened.Book, opened.Structure, opened.IDs, opened.Refusal
+		reader.evaluator = metamodel.New(resolver, sem, metamodel.Options{Structure: reader.structure})
+		for _, exclusion := range opened.Excluded {
 			left := &pb.ExcludedDocument{Document: exclusion.Document, Error: exclusion.Err.Error()}
 			reader.exclusions = append(reader.exclusions, left)
 			reader.excluded[left.Document] = left
 		}
-		if reader.ids != nil {
-			structure.SetIdentities(reader.ids.Of)
-			// The ownership walk reads the semantic model, which memoizes
-			// without locking: done here, before the evaluator shares it.
-			reader.ids.Reachable()
-		}
 		m.elementReaderValue = reader
 	})
 	return m.elementReaderValue
-}
-
-// symbolIDs spells the model's symbols by the ids Convert writes for the documents read, and lists those left out: one the
-// parser could not read whole, one whose ids cannot be minted or an earlier document declares; the error refuses the model whole.
-func (m *CachedModel) symbolIDs(resolver *resolve.Resolver, sem *semantics.Model) (*export.SymbolIDs, []export.ExcludedDocument, error) {
-	unreadable := map[string]error{}
-	documents := make([]export.ModelDocument, 0, len(m.Documents))
-	for _, doc := range m.Documents {
-		if doc == nil || doc.Source == nil || doc.Root == nil {
-			continue
-		}
-		if syntax := convert.SyntaxErrorOf(doc.Source.Name(), doc.Source, doc.ParseDiags); syntax != nil {
-			unreadable[doc.Source.Name()] = syntax
-		}
-		documents = append(documents, export.ModelDocument{File: doc.Source, Root: doc.Root})
-	}
-	if len(documents) == 0 {
-		return nil, nil, nil
-	}
-	ids, excluded, err := export.ReadableElementIDs(documents, unreadable)
-	if err != nil {
-		return nil, nil, err
-	}
-	return export.NewSymbolIDs(ids, resolver, sem), excluded, nil
 }
 
 // readable is the first of syms a document the model is read with declares, else the first.
@@ -256,7 +232,51 @@ func (r *elementReader) lookupNamed(name string, resolve func(string) []*symbols
 	if syms := r.model.LookupNamedMember(name); len(syms) > 0 {
 		return r.readable(syms), true, true
 	}
+	if parameter := r.statedParameter(name); parameter != nil {
+		return parameter, true, true
+	}
 	return nil, false, false
+}
+
+// statedParameter is the parameter an action's notation states under name where no member lookup reaches
+// it: a `for` loop's variable, declared in the loop's body, or an assignment's target.
+func (r *elementReader) statedParameter(name string) *symbols.Symbol {
+	segments := symbolfacts.NameSegments(name)
+	if len(segments) < 2 {
+		return nil
+	}
+	loop, variable := segments[len(segments)-2], segments[len(segments)-1]
+	// The loop is reached as a name reaches any member: declared, or inherited by the type the path names.
+	path := strings.Join(segments[:len(segments)-1], "::")
+	owners := r.model.Index.LookupQualified(path)
+	if len(owners) == 0 {
+		owners = r.model.LookupNamedMember(path)
+	}
+	if len(owners) == 0 {
+		// A segment that holds `::` is one segment only as the notation split it.
+		owners = r.model.ResolveMemberSegments(segments[:len(segments)-1])
+	}
+	if len(owners) != 1 || r.model.Index.Library(owners[0]) {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// The member walk splits a segment that holds `::`: the loop found must be the one the path names.
+	if !answersTo(r.semantics.NameSourceOf(owners[0]), loop) {
+		return nil
+	}
+	parameters, _ := r.semantics.ReflectiveElements(owners[0], "parameter")
+	for _, parameter := range parameters {
+		if answersTo(r.semantics.NameSourceOf(parameter), variable) {
+			return parameter
+		}
+	}
+	return nil
+}
+
+// answersTo reports whether name is the name or the short name source declares.
+func answersTo(source *symbols.Symbol, name string) bool {
+	return source != nil && (source.Named() && source.Name == name || source.ShortName != "" && source.ShortName == name)
 }
 
 // lookupID finds the element an id names: the id the API element form writes, else the id
@@ -281,15 +301,15 @@ func (r *elementReader) lookupPath(id string) (*symbols.Symbol, bool) {
 // A path address steps from an addressed element: pathSegmentRelationship to its n-th owned
 // relationship, pathSegmentElement to the k-th element a relationship owns.
 const (
-	pathSegmentRelationship = ".r"
-	pathSegmentElement      = ".e"
-	maxPathDepth            = 64
+	pathSegmentRelationship = elementids.SegmentRelationship
+	pathSegmentElement      = elementids.SegmentElement
+	maxPathDepth            = elementids.MaxPathDepth
 )
 
 // pathSymbol resolves a path address under r.mu: the prefix is an address of
 // its own, the last segment a step from it.
 func (r *elementReader) pathSymbol(id string, depth int) (*symbols.Symbol, bool) {
-	if sym, ok := r.bySymbol[id]; ok {
+	if sym, ok := r.book.Addressed(id); ok {
 		return sym, true
 	}
 	if depth > maxPathDepth {
@@ -328,73 +348,37 @@ func (r *elementReader) pathSymbol(id string, depth int) (*symbols.Symbol, bool)
 	if !ok {
 		return nil, false
 	}
-	r.addresses[sym] = id
-	r.bySymbol[id] = sym
+	r.book.Record(sym, id)
 	return sym, true
 }
 
-// address is the id a client reads sym back by, under r.mu: the id GetSymbol resolves, a
-// library element's id, else a path from the nearest addressed owner ("" when none reaches one).
-func (r *elementReader) address(sym *symbols.Symbol, depth int) string {
-	if sym == nil {
-		return ""
-	}
-	if id, ok := r.addresses[sym]; ok {
-		return id
-	}
-	id := ""
-	if r.model.Index.Library(sym) {
-		// The id the library document's own form reads the element back by.
-		if id, _ = r.structure.ElementIdentity(r.structure.ElementFor(sym)); id == "" {
-			id = r.libraryElementID(sym)
+// held is the symbol the reader's own model holds for the element sym stands for, as a name resolves through the symbol
+// context's model; a parameter the form holds no element for reads as the feature it redefines, false when it redefines none.
+func (r *elementReader) held(sym *symbols.Symbol) (*symbols.Symbol, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for range maxPathDepth {
+		if sym.Expr == nil && sym.Named() {
+			return sym, true
 		}
-	} else if id, _ = r.ids.Of(sym); id == "" {
-		id = r.model.SymbolContext().Identity(sym)
-	}
-	if id == "" && depth <= maxPathDepth {
-		id = r.pathAddress(sym, depth)
-	}
-	r.addresses[sym] = id
-	if id != "" {
-		r.bySymbol[id] = sym
-	}
-	return id
-}
-
-func (r *elementReader) pathAddress(sym *symbols.Symbol, depth int) string {
-	element := r.structure.ElementFor(sym)
-	class, _ := r.structure.Metaclass(element)
-	if r.structure.Specializes(class, "Relationship") {
-		owner, present, _ := r.structure.OwningRelatedElement(element)
-		if !present {
-			return ""
+		sym = r.semantics.OwnNodeParameter(sym)
+		stated := r.semantics.NamedByNodeParameterRole(sym)
+		if id, ok := r.ids.Of(sym); ok {
+			// A parameter the form holds no element for shares its span, and so its id, with the expression it is bound to.
+			if held, ok := r.ids.Symbol(id); ok && !(stated && sym.Expr != nil && (held.Expr == nil || *held.Expr != *sym.Expr)) {
+				return held, true
+			}
 		}
-		siblings, _ := r.structure.OwnedRelationships(owner)
-		return r.stepAddress(owner, siblings, element, pathSegmentRelationship, depth)
-	}
-	owning, present, _ := r.structure.OwningRelationship(element)
-	if !present {
-		return ""
-	}
-	siblings, _ := r.structure.OwnedRelatedElements(owning)
-	return r.stepAddress(owning, siblings, element, pathSegmentElement, depth)
-}
-
-func (r *elementReader) stepAddress(from metamodel.Element, siblings []metamodel.Element, element metamodel.Element, step string, depth int) string {
-	fromSym, ok := r.structure.SymbolOf(from)
-	if !ok {
-		return ""
-	}
-	base := r.address(fromSym, depth+1)
-	if base == "" {
-		return ""
-	}
-	for i, sibling := range siblings {
-		if sibling.Key() == element.Key() {
-			return base + step + strconv.Itoa(i)
+		if !stated {
+			return sym, true
 		}
+		redefined := r.semantics.ImpliedRedefinitions(sym)
+		if len(redefined) == 0 {
+			return sym, false
+		}
+		sym = redefined[0]
 	}
-	return ""
+	return sym, false
 }
 
 // read answers the properties of sym: the named ones, or every property its
@@ -560,16 +544,16 @@ func (r *elementReader) libraryMembershipRef(element metamodel.Element) (*pb.Ele
 	ref := &pb.ElementRef{Metaclass: membership.Metaclass()}
 	if membership.Symbol != nil {
 		// A library alias is the Membership itself.
-		alias, ok := identity.AliasMembershipOf(r.semantics, r.libraryCatalog(), membership.Symbol)
+		alias, ok := identity.AliasMembershipOf(r.semantics, r.book.LibraryCatalog(), membership.Symbol)
 		if !ok {
 			return nil, false
 		}
 		ref.Id = alias.ID
 		return ref, true
 	}
-	if library, ok := r.libraryCatalog().ElementForSymbol(membership.Member); ok && library != nil {
+	if library, ok := r.book.LibraryCatalog().ElementForSymbol(membership.Member); ok && library != nil {
 		ref.Id = library.OwningMembershipID
-	} else if member, ok := r.anonymousMember(membership.Member); ok {
+	} else if member, ok := r.book.AnonymousMember(membership.Member); ok {
 		ref.Id = member.OwningMembershipID
 		if member.MembershipMetaclass != "" {
 			ref.Metaclass = member.MembershipMetaclass
@@ -584,48 +568,10 @@ func (r *elementReader) libraryMembershipRef(element metamodel.Element) (*pb.Ele
 	return ref, true
 }
 
-// libraryElementID is the id the library document's form writes for sym when no identity names
-// it: minted under its catalogued owner for an unnamed member, else its qualified name.
-func (r *elementReader) libraryElementID(sym *symbols.Symbol) string {
-	if sym.Name == "" {
-		// Named only by redefinition (BooleanEvaluation's `return : Boolean;`):
-		// the catalog keys it by its effective name.
-		if element, ok := r.libraryCatalog().ElementForSymbol(sym); ok && element != nil && element.ID != "" {
-			return element.ID
-		}
-		if member, ok := r.anonymousMember(sym); ok {
-			return member.ID
-		}
-		return r.semantics.QualifiedNameOf(sym)
-	}
-	return r.model.Index.GetFQN(sym)
-}
-
-// anonymousMember is identity.AnonymousMemberOf, derived once per symbol: placing a member walks
-// its owner's members, and every reference to an unnamed library member asks again.
-func (r *elementReader) anonymousMember(sym *symbols.Symbol) (identity.AnonymousMember, bool) {
-	if found, ok := r.anonymous[sym]; ok {
-		return found.member, found.ok
-	}
-	member, ok := identity.AnonymousMemberOf(r.semantics, r.libraryCatalog(), sym)
-	if r.anonymous == nil {
-		r.anonymous = map[*symbols.Symbol]anonymousLookup{}
-	}
-	r.anonymous[sym] = anonymousLookup{member: member, ok: ok}
-	return member, ok
-}
-
-func (r *elementReader) libraryCatalog() *identity.Catalog {
-	if r.catalog == nil {
-		r.catalog = identity.LibraryCatalogWithOpenSysML(r.model.Index)
-	}
-	return r.catalog
-}
-
 // ref identifies the element standing for sym: the id a client reads it back
 // by, its qualified name when it has one, and its metaclass.
 func (r *elementReader) ref(sym *symbols.Symbol, element metamodel.Element) *pb.ElementRef {
-	ref := &pb.ElementRef{Id: r.address(sym, 0), QualifiedName: r.qualifiedName(sym)}
+	ref := &pb.ElementRef{Id: r.book.Address(sym, 0), QualifiedName: r.qualifiedName(sym)}
 	ref.Metaclass, _ = r.structure.Metaclass(element)
 	return ref
 }
@@ -655,7 +601,7 @@ func (r *elementReader) libraryEffectiveQualifiedName(sym *symbols.Symbol) strin
 	name := r.semantics.EffectiveNameOf(sym)
 	owner := sym.Owner()
 	if name == "" || owner == nil {
-		if member, ok := r.anonymousMember(sym); ok {
+		if member, ok := r.book.AnonymousMember(sym); ok {
 			return member.Path
 		}
 		return ""
@@ -740,3 +686,11 @@ var omittedPropertyReasons = sync.OnceValue(func() map[string]string {
 	}
 	return reasons
 })
+
+// renderElementIDs hands a renderer the ids GetElementProperties answers the model's elements
+// under, nil when the form refuses the model whole: one book names an element for a diagram and
+// reads it back.
+func (m *CachedModel) renderElementIDs() view.ElementIDs {
+	reader := m.elementReader()
+	return reader.book.Renderer(func(doc string) bool { return reader.excluded[doc] != nil })
+}

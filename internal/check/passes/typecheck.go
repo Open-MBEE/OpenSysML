@@ -64,6 +64,8 @@ type typeChecker struct {
 	// sendPayloads are the payload bindings of send bodies, which the send-action
 	// pass types so they are checked even when this pass is gated.
 	sendPayloads map[*ast.Usage]bool
+	// flowPayloads are the payload features flows declare in their `of` clause.
+	flowPayloads map[*ast.Usage]bool
 	// metadataTargets are the metadata body declarations typed by nothing of their own,
 	// each with the feature of the metadata type it restates and its value binds to.
 	metadataTargets map[*ast.Usage]*symbols.Symbol
@@ -88,6 +90,7 @@ func (tc *typeChecker) walk(scope *symbols.Scope, members []ast.Node) {
 				direction:    d.Direction,
 				isReference:  d.IsReference,
 				isEnd:        d.IsEnd,
+				isPayload:    tc.flowPayloads[d],
 				isIndividual: d.IsIndividual,
 				portion:      d.Portion,
 				keyword:      d.Keyword,
@@ -117,6 +120,12 @@ func (tc *typeChecker) walk(scope *symbols.Scope, members []ast.Node) {
 				})
 			}
 			tc.markMetadataUsageBody(scope, d)
+			if d.FlowEnds != nil && d.FlowEnds.PayloadDecl != nil {
+				if tc.flowPayloads == nil {
+					tc.flowPayloads = map[*ast.Usage]bool{}
+				}
+				tc.flowPayloads[d.FlowEnds.PayloadDecl] = true
+			}
 			if child := childScopeOf(scope, d); child != nil {
 				tc.walk(child, d.Members)
 			}
@@ -219,8 +228,8 @@ func (tc *typeChecker) checkBehaviorMember(scope *symbols.Scope, n ast.Node) {
 			body = child
 		}
 		tc.expr.infer(scope, m.Collection)
-		tc.expr.checkBoolean(body, m.Condition, "condition of '"+m.Kind.String()+"'")
-		tc.expr.checkBoolean(body, m.Until, "condition of 'until'")
+		tc.expr.checkBoolean(body.LoopGuard(), m.Condition, "condition of '"+m.Kind.String()+"'")
+		tc.expr.checkBoolean(body.LoopGuard(), m.Until, "condition of 'until'")
 		tc.walk(body, m.Body)
 	case *ast.TransitionMember:
 		// The effect and body see the parameters the trigger declares; the
@@ -259,6 +268,7 @@ func (tc *typeChecker) checkBehaviorMember(scope *symbols.Scope, n ast.Node) {
 		tc.walk(childScopeOr(scope, m), ast.NodeBodyMembers(m))
 	case *ast.AssignmentActionNode:
 		tc.expr.checkAssignmentValue(scope, m)
+		tc.walk(childScopeOr(scope, m), m.Members)
 	case *ast.ActionExecutionNode:
 		tc.expr.infer(scope, m.Expression)
 	case *ast.PerformActionNode:
@@ -308,6 +318,10 @@ type declKind struct {
 	// isEnd marks a feature declared with the `end` modifier, whose type is that
 	// of the feature it connects and so escapes the usage-kind taxonomy.
 	isEnd bool
+	// isPayload marks the payload a flow declares in its `of` clause: a KerML
+	// PayloadFeature (SysML.xtext PayloadFeature) and no usage, so any type, a
+	// feature among them, may type it.
+	isPayload bool
 	// isIndividual and portion carry the `individual` modifier and the
 	// `snapshot`/`timeslice` portion prefix (SysML v2 §8.3.9.11:
 	// `OccurrenceUsage::isIndividual` and `OccurrenceUsage::portionKind`).
@@ -859,8 +873,9 @@ func compatMessage(decl declKind, rel ast.RelationshipKind, target symbols.Symbo
 		}
 	case ast.RelTyping:
 		// A KerML FeatureTyping's type is any Type, a Feature among them (KerML
-		// 1.0 §8.3.4.4); KerML has no usage-kind taxonomy to check further.
-		if decl.isKerML() {
+		// 1.0 §8.3.4.4); KerML has no usage-kind taxonomy to check further. A
+		// flow's declared payload is such a feature in SysML notation too.
+		if decl.isKerML() || decl.isPayload {
 			if !endType.admits(target) {
 				return fmt.Sprintf("type must be a type, found %s", target)
 			}

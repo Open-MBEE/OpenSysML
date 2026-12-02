@@ -157,6 +157,13 @@ func (e *encoder) expressionStructure(subject rdf.Term, owner string, node ast.N
 	}
 	if resultBearing[expressionMetaclass(node)] {
 		result := e.resultParameter(subject)
+		if typeResult := ast.ExpressionTypeResult(node); typeResult != nil {
+			// A cast or extent types its result by the type it names (KerML.xtext TypeResultMember).
+			if target := e.reference(typeResult); target.IsIRI() {
+				spec, _ := e.relationshipSpec(result, ast.RelTyping, 1, 0)
+				e.emitRelationship(result, target, spec)
+			}
+		}
 		if n, ok := node.(*ast.ConstructorExpr); ok {
 			if err := e.constructorArguments(subject, result, owner, n); err != nil {
 				return err
@@ -259,10 +266,18 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.OperatorExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(n.Operator.String()))
-		if err := e.arguments(subject, owner, n.Operands, true); err != nil {
+		operands := n.Operands
+		typeResult := ast.ExpressionTypeResult(n)
+		if typeResult != nil && n.Operator == ast.OpAll {
+			// `all T` has no operand: T types its result (KerML.xtext ExtentExpression).
+			operands = nil
+		}
+		if err := e.arguments(subject, owner, operands, true); err != nil {
 			return err
 		}
-		if n.TypeRef != nil {
+		if typeResult != nil {
+			e.graph.Add(subject, e.sysx(xTypeArgument), e.reference(typeResult))
+		} else if n.TypeRef != nil {
 			e.typeArgument(subject, n.TypeRef, len(n.Operands))
 		}
 
@@ -270,7 +285,7 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 		// `(as T[m])` is the classification operator with a type argument only,
 		// its multiplicity written as bounds the way a usage's is.
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(ast.OpAs.String()))
-		e.typeArgument(subject, n.TargetType, 0)
+		e.graph.Add(subject, e.sysx(xTypeArgument), e.reference(n.TargetType))
 		return e.multiplicity(subject, owner, n.Multiplicity)
 
 	case *ast.FeatureChainExpr:
@@ -585,6 +600,10 @@ func (e *encoder) bodyParameter(subject, base rdf.Term, owner string, body *ast.
 	if err := e.expression(node, e.sysml(pValue), pValue, owner, param.Value); err != nil {
 		return err
 	}
+	if param.HasBody && len(param.Members) == 0 {
+		// Members state a body; an empty one is stated, so `in k {}` is written back as it was.
+		e.graph.Add(node, e.sysx(xHasBody), rdf.Bool(true))
+	}
 	return e.bodyDeclarations(node, node, owner, nil, nil, param.Members)
 }
 
@@ -643,9 +662,9 @@ func (e *encoder) argumentsFrom(subject rdf.Term, owner string, args []ast.Node,
 	return nil
 }
 
-// typeArgument states the type a classification operator tests or casts to:
-// collapsed as sysx:typeArgument and, as the pilot writes it (SysML.xtext
-// TypeReferenceMember), as an in parameter typed by that type with no value.
+// typeArgument states the type a classification operator tests: collapsed as
+// sysx:typeArgument and, as the pilot writes it (SysML.xtext TypeReferenceMember),
+// as an in parameter typed by that type with no value.
 func (e *encoder) typeArgument(subject rdf.Term, typeRef *ast.QualifiedName, index int) {
 	target := e.reference(typeRef)
 	e.graph.Add(subject, e.sysx(xTypeArgument), target)
@@ -1091,7 +1110,7 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 	if !subject.IsIRI() || d.isNote(subject) {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(d.graph, subject) {
+	if mappingExpressionBodyMemberSubject(d.graph, subject) || d.bodyMemberRelationship(subject) {
 		d.expressionNodes[subject.Value] = false
 		return false
 	}
@@ -1109,6 +1128,16 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 		d.nodeRelationship(subject)
 	d.expressionNodes[subject.Value] = known
 	return known
+}
+
+// bodyMemberRelationship reports whether subject is a relationship element an expression body's
+// member owns, which is checked against the member's collapsed properties as any member's is.
+func (d *decoder) bodyMemberRelationship(subject rdf.Term) bool {
+	if !impliedRelationshipMetaclasses[d.metaclass(subject)] {
+		return false
+	}
+	owner := firstIRI(d.graph, subject, pOwningRelatedElement)
+	return owner.IsIRI() && mappingExpressionBodyMemberSubject(d.graph, owner)
 }
 
 // declaredMembership reports whether a Membership is owned by a declared
@@ -1228,6 +1257,13 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
+// connector states as its connectorEnd: a structural edge the head reads, never an expression.
+func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
+	return triple.Object.IsIRI() && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+		slices.Contains(d.graph.Objects(triple.Subject, rdf.SysML+pConnectorEnd), triple.Object)
+}
+
 // resolveExpression renders one triple's expression-valued property as notation
 // on the element it belongs to.
 func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.Term, valueTargets map[string]string, directValues map[string]rdf.Term) error {
@@ -1248,6 +1284,17 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		return nil
 	}
 	if d.derivedConnectorFeature(triple) {
+		return nil
+	}
+	if d.ownedConnectorEnd(triple) {
+		return nil
+	}
+	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
+		// A `for` loop's variable is the feature its head declares, not an expression.
+		return nil
+	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
 		return nil
 	}
 	if !d.isExpressionNode(triple.Object) {
@@ -1356,6 +1403,11 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 			operand = ""
 			continue
 		}
+		if local, ok := d.bodyLocalName(segment); ok {
+			// A feature a body or loop head declares is written by its name alone.
+			operand = local
+			continue
+		}
 		target, name, err := d.namedMember(segment)
 		if err != nil {
 			return err
@@ -1385,6 +1437,11 @@ func (d *decoder) noteFlowEnd(end rdf.Term) error {
 	for _, segment := range segments {
 		if segment.IsLiteral() {
 			operand = ""
+			continue
+		}
+		if local, ok := d.bodyLocalName(segment); ok {
+			// A feature a body or loop head declares is written by its name alone.
+			operand = local
 			continue
 		}
 		target, name, err := d.namedMember(segment)
@@ -1492,6 +1549,9 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 	}
 	if !object.IsIRI() {
 		return ""
+	}
+	if local, ok := d.bodyLocalName(object); ok {
+		return local
 	}
 	el, err := d.referencedElement(object.Value)
 	if err != nil {
@@ -1935,6 +1995,9 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 		return "", err
 	}
 	if len(members) == 0 {
+		if d.boolOf(el, rdf.OpenSysML+xHasBody) {
+			return head + " {}", nil
+		}
 		return head + ";", nil
 	}
 	return head + " { " + strings.Join(members, " ") + " }", nil
@@ -1943,7 +2006,8 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 // expressionElement stands for an expression node written inside element in:
 // the node's own properties, read where in's references are.
 func (d *decoder) expressionElement(node rdf.Term, in *element) *element {
-	return &element{iri: node.Value, qname: in.qname, scope: in.scope, expressions: map[string]string{}}
+	// What the element form of an expression body's member declares is written by the expression.
+	return &element{iri: node.Value, qname: in.qname, scope: in.scope, inExpression: in.inExpression, expressions: map[string]string{}}
 }
 
 func typeDescription(metaclass string) string {
@@ -1982,6 +2046,18 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 // bodyMemberText writes one declaration of an expression body from its structure,
 // as a member of a namespace is written: its head, then the body it declares.
 func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
+	// A graph may state an edge from a body member back to the expression that owns it.
+	if d.openBodyMembers[member.Value] {
+		return "", &UnsupportedError{
+			What: fmt.Sprintf("the body member <%s>", member.Value),
+			Note: "an expression inside it leads back to it, so there is no finite notation to write; " + rdfLimitationsNote,
+		}
+	}
+	if d.openBodyMembers == nil {
+		d.openBodyMembers = map[string]bool{}
+	}
+	d.openBodyMembers[member.Value] = true
+	defer delete(d.openBodyMembers, member.Value)
 	el, err := d.localElement(member, in)
 	if err != nil {
 		return "", err
@@ -2090,6 +2166,8 @@ func (d *decoder) operatorForm(node rdf.Term, in *element) (operand, error) {
 		return primary(args[0].at(bindPrimary) + "#(" + indexText(args[1]) + ")")
 	case hasType && len(args) == 1 && isInfix:
 		return operand{text: args[0].at(infix) + " " + operator + " " + typeArgument, binding: infix}, nil
+	case hasType && len(args) == 0 && operator == "all":
+		return operand{text: "all " + typeArgument, binding: bindUnary}, nil
 	case hasType && len(args) == 0 && operator == "@":
 		// `@T` alone tests the implicit self, as a filter condition writes it.
 		return operand{text: "@" + typeArgument, binding: bindUnary}, nil
@@ -2155,9 +2233,9 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" {
-		// `xs->forAll {…}`, `xs->reduce '+'`, `F {…}`: the one operand written
-		// without parentheses is private, unlike an argument list's.
+	if hasFunction && hasReceiver && len(terms) == 1 && terms[0].private && terms[0].name == "" {
+		// `xs->forAll {…}`, `xs->reduce '+'`: the one operand written without parentheses is private. With no receiver
+		// `F({…})` is written: braces after a name are its declaration's body, not the name's.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {
@@ -2632,6 +2710,9 @@ func (d *decoder) expressionMultiplicityText(node rdf.Term, in *element) (string
 	return d.multiplicityText(el), nil
 }
 
+// typeResultOperators are the operators whose type is their result's (KerML.xtext TypeResultMember).
+var typeResultOperators = map[string]bool{"as": true, "meta": true, "all": true}
+
 // typeArgumentParameter reports whether an in parameter is a classification
 // operator's type argument: typed, and with no value bound to it.
 func (d *decoder) typeArgumentParameter(parameter rdf.Term) bool {
@@ -2644,7 +2725,7 @@ func (d *decoder) typeArgumentParameter(parameter rdf.Term) bool {
 
 // typeArgumentOf is the type a type-argument parameter is typed by.
 func (d *decoder) typeArgumentOf(parameter rdf.Term) (rdf.Term, bool) {
-	for _, typing := range d.graph.Objects(parameter, rdf.SysML+"ownedTyping") {
+	for _, typing := range d.graph.Objects(parameter, rdf.SysML+pOwnedRelationship) {
 		if d.metaclass(typing) == mFeatureTyping {
 			return d.graph.Object(typing, rdf.SysML+"type")
 		}
@@ -2653,13 +2734,16 @@ func (d *decoder) typeArgumentOf(parameter rdf.Term) (rdf.Term, bool) {
 }
 
 // expressionTypeArgument names the type a classification operator applies:
-// the collapsed sysx:typeArgument, the typed in parameter that states it, or
+// the collapsed sysx:typeArgument, the typed parameter that states it, or
 // both when they agree.
 func (d *decoder) expressionTypeArgument(node rdf.Term, in *element) (string, bool, error) {
 	collapsed, hasCollapsed := d.graph.Object(node, rdf.OpenSysML+xTypeArgument)
 	var typed []rdf.Term
-	for _, membership := range d.graph.Objects(node, rdf.SysML+pOwnedFeatureMembership) {
-		if d.metaclass(membership) != mParameterMembership {
+	operator, _ := d.graph.Lexical(node, rdf.SysML+pOperator)
+	for _, membership := range d.graph.Objects(node, rdf.SysML+pOwnedRelationship) {
+		// A cast or extent states its type on its result; a test, on an in parameter.
+		if metaclass := d.metaclass(membership); metaclass != mParameterMembership &&
+			(metaclass != mReturnParameterMembership || !typeResultOperators[operator]) {
 			continue
 		}
 		parameter, ok := d.graph.Object(membership, rdf.SysML+pOwnedMemberParameter)

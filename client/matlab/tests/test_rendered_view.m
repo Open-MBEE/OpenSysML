@@ -52,8 +52,9 @@ function test_rendered_view()
     assert(strcmp(rendered.notices{1}, 'notice'));
 
     sparse = answer;
-    sparse.nodes = rmfield(answer.nodes, {'origin', 'geometry', 'style'});
-    sparse.edges = rmfield(answer.edges, {'origin', 'style'});
+    sparse.nodes = rmfield(answer.nodes, {'elementId', 'origin', 'geometry', 'style'});
+    sparse.nodes.ports = rmfield(answer.nodes.ports, {'elementId'});
+    sparse.edges = rmfield(answer.edges, {'elementId', 'origin', 'style'});
     sparse.rows = rmfield(answer.rows, {'origin'});
     sparse.notes = rmfield(answer.notes, {'origin'});
     absent = opensysml.RenderedView(sparse);

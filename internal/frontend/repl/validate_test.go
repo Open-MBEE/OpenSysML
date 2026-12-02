@@ -110,3 +110,64 @@ func TestValidateObjectStatingNoAssertion(t *testing.T) {
 		t.Errorf("verdicts = %+v, want the summary alone, unresolved", verdicts)
 	}
 }
+
+const validateBackReferenceModel = `
+package T {
+    private import ScalarValues::Integer;
+    part def Engine {
+        attribute power : Integer = 1;
+        ref me : Engine[0..1];
+        assert constraint own { true }
+    }
+    requirement strong { subject e : Engine; require constraint { e.power > 5 } }
+    part car {
+        part engine : Engine { ref :>> me = car.engine; }
+        satisfy strong by car.engine;
+    }
+}
+`
+
+// TestValidateNestedObjectReferencingItself checks that a nested root a reference leads
+// back to is still found through its holder, so a satisfaction about it is answered.
+func TestValidateNestedObjectReferencingItself(t *testing.T) {
+	s := checkSession(t, validateBackReferenceModel)
+	run(t, s, "%instantiate T::car")
+	wantsInOrder(t, run(t, s, "%validate car.engine"),
+		"✓ assert constraint own holds (on T::car.engine ID: 2)",
+		"✗ satisfy strong by car.engine fails (on T::car.engine ID: 2)",
+		"✗ T::car.engine is not valid: 1 of 2 assertions fails",
+	)
+}
+
+const validateLaterHolderModel = `
+package T {
+    private import ScalarValues::Integer;
+    part def Engine { attribute power : Integer = 1; }
+    requirement opening { subject e : Engine; require constraint { car.e.power > 0 } }
+    requirement strong { subject e : Engine; require constraint { e.power > 5 } }
+    part engine : Engine;
+    part zed {
+        ref e : Engine;
+        satisfy opening by zed.e;
+    }
+    part other {
+        satisfy opening by engine;
+    }
+    part car {
+        ref e : Engine = engine;
+        satisfy strong by car.e;
+    }
+}
+`
+
+// TestValidateFindsAHolderMadeDuringValidation checks that a root nothing held when one
+// satisfaction was matched is looked up again once checking another made its holder.
+func TestValidateFindsAHolderMadeDuringValidation(t *testing.T) {
+	s := checkSession(t, validateLaterHolderModel)
+	run(t, s, "%instantiate T::engine")
+	wantsInOrder(t, run(t, s, "%validate engine"),
+		"✓ satisfy opening by engine holds (on T::engine ID: 1)",
+		"✗ satisfy strong by car.e fails (on T::engine ID: 1)",
+		"✗ T::engine is not valid: 1 of 2 assertions fails",
+	)
+}

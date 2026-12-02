@@ -479,10 +479,7 @@ func (ctx *Context) forgetVariantsNaming(abandoned map[int64]bool) {
 			continue
 		}
 		delete(ctx.variantObjects, key)
-		if key.variation == nil {
-			continue
-		}
-		selection := variantSelection{owner: key.owner, variation: key.variation.Name}
+		selection := variantSelection{owner: key.owner, variation: ctx.model.semantics.VariationPointOwning(key.variant)}
 		if ctx.selectedVariants[selection] == key.variant.Name {
 			delete(ctx.selectedVariants, selection)
 		}
@@ -1104,6 +1101,7 @@ func (ctx *Context) failBehavior(b *ObjectBehavior, err error) {
 // the performance's occurrence began — unless it failed before beginning — and
 // the work it left paused, all through the journal so a restore undoes them.
 func (ctx *Context) endFailedPerformance(b *ObjectBehavior, err error) {
+	ctx.reachBehavior(b)
 	ctx.failBehavior(b, err)
 	var occurrence *Instance
 	switch {
@@ -1172,6 +1170,7 @@ func (ctx *Context) drainObjectBehaviorsUntil(progress *dueProgress, halted func
 }
 
 func (ctx *Context) runAttachedBehavior(behavior *ObjectBehavior, progress *dueProgress) error {
+	ctx.reachBehavior(behavior)
 	if behavior.deferred != nil {
 		if err := ctx.releaseDeferredBehavior(behavior); err != nil {
 			return ctx.handleBehaviorRunError(behavior, err)

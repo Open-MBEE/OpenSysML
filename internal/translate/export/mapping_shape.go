@@ -283,6 +283,16 @@ func mappingExpressionBodyMemberSubject(graph *rdf.Graph, subject rdf.Term) bool
 	return false
 }
 
+// mappingExpressionBodyParameter reports whether the subject is a parameter an expression body
+// declares (`{ in k { … } … }`): the expression writes it and what its own body declares.
+func mappingExpressionBodyParameter(graph *rdf.Graph, subject rdf.Term) bool {
+	if graph == nil || !strings.HasPrefix(subject.Value, rdf.Expression) {
+		return false
+	}
+	body := firstIRI(graph, firstIRI(graph, subject, pOwningMembership), pMembershipOwningNamespace)
+	return body.IsIRI() && slices.Contains(graph.ObjectsView(body, rdf.OpenSysML+"bodyParameter"), subject)
+}
+
 // MappingMembershipMemberIsElement reports whether the forward mapping emits a
 // membership's member as an Element rather than as an expression part.
 func MappingMembershipMemberIsElement(graph *rdf.Graph, membership, member rdf.Term) bool {
@@ -332,13 +342,21 @@ func mappingMembershipMemberIsElementUncached(
 	if !owner.IsIRI() {
 		owner = firstIRI(graph, membership, pOwner)
 	}
+	if graph.BoolValue(owner, rdf.OpenSysML+xIsLoopBody) {
+		// A loop's body has no address: what it owns is addressed under the loop (loopBody).
+		owner = firstIRI(graph, firstIRI(graph, owner, pOwningMembership), pMembershipOwningNamespace)
+	}
 	resultExpression := context.conforms(graph, membership, "ResultExpressionMembership")
 	ownerIsElement := owner.IsIRI() &&
 		mappingElementSubjectWithContext(graph, owner, seen, context)
 	if mappingExpressionType(graph, owner) && !ownerIsElement {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(graph, owner) {
+	if mappingExpressionBodyMemberSubject(graph, owner) || mappingExpressionBodyParameter(graph, owner) {
+		return false
+	}
+	// A `for` loop's variable is written in the loop's head, not as a member of its body.
+	if slices.Contains(graph.ObjectsView(owner, rdf.SysML+pLoopVariable), member) {
 		return false
 	}
 	// A connector end is positional whatever its EndFeatureMembership names it:

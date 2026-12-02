@@ -14,7 +14,7 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 	s.setFolders(initializeFolders(params))
 	if params != nil {
 		options := decodeSettings(params.InitializationOptions)
-		s.applyConformanceSettings(ctx, options)
+		s.applyConformanceSettings(options)
 		s.applyLintSettings(ctx, options)
 		s.applyLibraryRootsSetting(options)
 		s.applyFormatSettings(options)
@@ -23,28 +23,8 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 		s.setCompletionMarkdown(clientRendersMarkdownCompletion(params.Capabilities))
 		s.setCrossDocument(clientAdvertisesCrossDocument(params.Capabilities))
 	}
-	// A client that draws diagrams speaks opensysml/render, which is no protocol
-	// method; this is how it learns the server serves it.
-	experimental, err := protocol.Marshal(map[string]any{
-		"openSysmlRender":            true,
-		"openSysmlRenderDocument":    true,
-		"openSysmlApplyModelEdit":    true,
-		"openSysmlStdlibContent":     true,
-		"openSysmlDebug":             true,
-		CrossDocumentCapability:      true,
-		RenderPaletteCapability:      true,
-		RenderFormsCapability:        renderFormNames(),
-		RenderStylesCapability:       renderStyleNames(),
-		RenderPortsCapability:        renderPortsNames(),
-		RenderLinesCapability:        renderLinesNames(),
-		RenderCompartmentsCapability: renderCompartmentsNames(),
-		RenderElementsCapability:     renderElementNames(),
-		RenderDepthCapability:        true,
-		RenderIncludeCapability:      true,
-		RenderNodeShapeCapability:    true,
-		RelatedElementsCapability:    relatedKindNames(),
-		RenderOverlaysCapability:     renderOverlayNames(),
-	})
+	// The custom methods this build serves, which the protocol does not know.
+	experimental, err := lspMarshal(customCapabilities())
 	if err != nil {
 		return nil, err
 	}
@@ -181,6 +161,22 @@ func (s *Server) ExitCode() int {
 		return 1
 	}
 	return 0
+}
+
+// endedByExit keeps a message read before exit, and still waiting its turn, from
+// being served after it: the session is over once exit is read.
+func (s *Server) endedByExit(inner jsonrpc2.Handler) jsonrpc2.Handler {
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		select {
+		case <-s.exited:
+			if req.IsCall() {
+				return nil, jsonrpc2.ErrInvalidRequest
+			}
+			return nil, nil
+		default:
+			return inner(ctx, req)
+		}
+	}
 }
 
 // shutdownRequested reports whether a shutdown request has been served.

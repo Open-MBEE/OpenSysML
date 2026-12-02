@@ -466,8 +466,8 @@ func (DeclareUsage) statement() { /* marker: closed Statement set */ }
 type Block struct {
 	Statements []Statement
 	Node       ast.Node // the loop or branch the block belongs to
-	// Order is the lowered statement order for a calculation or constraint block.
-	// Action blocks leave it nil and derive their order from the enclosing graph.
+	// Order is the statement order of a calculation or constraint block, and of an assignment
+	// performing its body before its write; other action blocks leave it nil.
 	Order *StatementOrder
 	// Scope is the block's own scope, which its declarations, and a loop's
 	// condition, resolve in.
@@ -507,10 +507,12 @@ type Loop struct {
 	// iteration (`while c { … } until d;`), nil when it carries none.
 	Until ast.Node
 	// UntilID is Until in the table of the flow or body the statement was lowered for.
-	UntilID    program.ExprID
-	Variable   string   // `for` only: the name each element is bound to
-	Bound      bool     // `for` only: a variable is declared, the empty name included
-	Collection ast.Node // `for` only: the collection iterated over
+	UntilID  program.ExprID
+	Variable string // `for` only: the name each element is bound to
+	// VariableSymbol is the `for` variable's declaration, which its body reads by either name.
+	VariableSymbol *symbols.Symbol
+	Bound          bool     // `for` only: a variable is declared, the empty name included
+	Collection     ast.Node // `for` only: the collection iterated over
 	// CollectionID is Collection in the table of the flow or body the statement was lowered for.
 	CollectionID program.ExprID
 	Body         Block
@@ -2364,21 +2366,22 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 	case *ast.SendStatement:
 		return lowerSend(m, scope)
 	case *ast.AssignmentActionNode:
-		return lowerAssignment(m, scope)
+		return lowerAssignment(m, scope, resolver, exprs, ancestors)
 	case *ast.WhileLoopActionNode:
 		variable, _ := m.Variable.DeclaredName()
 		bodyScope := childScope(scope, m)
 		return Loop{
-			Kind:       m.Kind,
-			Condition:  m.Condition,
-			Until:      m.Until,
-			Variable:   variable,
-			Bound:      m.Variable.Declared(),
-			Collection: m.Collection,
-			Body:       lowerBlock(m, m.Body, bodyScope, resolver, exprs, ancestors),
-			BodyAction: loopBodyAction(m, bodyScope),
-			Node:       m,
-			Scope:      scope,
+			Kind:           m.Kind,
+			Condition:      m.Condition,
+			Until:          m.Until,
+			Variable:       variable,
+			VariableSymbol: bodyScope.MemberDeclaring(m),
+			Bound:          m.Variable.Declared(),
+			Collection:     m.Collection,
+			Body:           lowerBlock(m, m.Body, bodyScope, resolver, exprs, ancestors),
+			BodyAction:     loopBodyAction(m, bodyScope),
+			Node:           m,
+			Scope:          scope,
 		}
 	case *ast.IfActionNode:
 		lowered := If{Condition: m.Condition, Node: m, Scope: scope}
@@ -2457,7 +2460,35 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 // the object its chain reaches, so the whole walk is carried rather than
 // truncated to the last segment; a namespace-qualified target names a feature
 // of the object performing the body: `Scope::azimuth` writes feature azimuth on it.
-func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope) Statement {
+func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable, ancestors []ast.Node) Statement {
+	write := assignmentWrite(m, scope)
+	bodyScope := childScope(scope, m)
+	var steps []Statement
+	var members []ast.Node
+	for _, member := range m.Members {
+		actual := unwrapMembership(member)
+		if u, ok := actual.(*ast.Usage); ok && (u.Direction != ast.DirNone || u.IsResult) {
+			// A parameter of the assignment is a feature its steps may read, not a step or a result.
+			if name, _ := ast.EffectiveName(u); name != "" {
+				declare := Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), Node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
+				steps = append(steps, withExprs(declare, exprs))
+			}
+			continue
+		}
+		if actual != nil && !isAnnotation(actual) && !statesNoStep(actual) {
+			members = append(members, member)
+		}
+	}
+	if len(members) == 0 {
+		return write
+	}
+	// The members a body declares are the assignment's own steps: they are performed, then the write is made.
+	steps = append(steps, lowerBlock(m, members, bodyScope, resolver, exprs, ancestors), withExprs(write, exprs))
+	return Block{Node: m, Scope: scope, Statements: steps, Order: sequencedOrder(scope, steps)}
+}
+
+// assignmentWrite is the write an assignment states, apart from what its body declares.
+func assignmentWrite(m *ast.AssignmentActionNode, scope *symbols.Scope) Statement {
 	if chain, feature, ok := assignTarget(m.Target); ok {
 		return Assign{Target: feature, Chain: chain, Value: m.Value, Node: m, Scope: scope}
 	}
@@ -2590,7 +2621,7 @@ func lowerBlock(owner ast.Node, members []ast.Node, scope *symbols.Scope, resolv
 	block := Block{Node: owner, Scope: scope}
 	for _, member := range members {
 		actual := unwrapMembership(member)
-		if actual == nil || isAnnotation(actual) {
+		if actual == nil || isAnnotation(actual) || statesNoStep(actual) {
 			continue
 		}
 		block.Statements = append(block.Statements, lowerStatement(actual, scope, resolver, exprs, ancestors))

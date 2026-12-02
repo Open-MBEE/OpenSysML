@@ -578,6 +578,12 @@ func (p *Parser) parseActionMember() ast.Node {
 		return node
 	}
 
+	// A visibility prefix, an Import and an AliasMember open a NonBehaviorBodyItem (SysML.xtext),
+	// which the body member parser reads; a loop or branch body reaches them here.
+	if len(prefixes) == 0 && (p.atVisibility() || p.atKeyword("import") || p.atKeyword("alias")) {
+		return p.parseBodyMember()
+	}
+
 	// A member only some body kind owns is read by the body member parser,
 	// which reports it when this body is not that kind.
 	if _, owned := ownedMembers[p.peek().KeywordID]; owned && p.at(lexer.Keyword) {
@@ -1149,7 +1155,7 @@ func (p *Parser) enterTransitionEffect() func() {
 	return func() { p.effectDepth, p.effectStmtStart = savedDepth, savedStart }
 }
 
-// parseAssignmentAction parses: assign target := value;
+// parseAssignmentAction parses: assign target := value, ending in ';' or a body.
 func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	start := tok.Span.Offset
 
@@ -1175,14 +1181,20 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	}
 	p.advance() // consume ':='
 
-	// Parse value expression
 	value := p.ParseExpression()
 
-	p.expectStatementEnd(start, "assignment")
+	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
+	var members []ast.Node
+	hasBody := false
+	if !p.atEffectStatementEnd(start) {
+		members, hasBody = p.parseNodeBody(start, "assignment")
+	}
 
 	node := &ast.AssignmentActionNode{
-		Target: target,
-		Value:  value,
+		Target:  target,
+		Value:   value,
+		Members: members,
+		HasBody: hasBody,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node

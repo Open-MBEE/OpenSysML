@@ -209,7 +209,10 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 			for i, input := range inputs {
 				names[i] = input.name
 			}
-			batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil}
+			batch := &passes.Batch{
+				Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+				Source: documentSourceText(documents, library),
+			}
 			passes.PrepareBatch(idx, batch)
 			reads = make(map[string]*resolve.Reads, len(documents))
 			for i, doc := range documents {
@@ -217,7 +220,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 					return nil, false, err
 				}
 				var runReads *resolve.Reads
-				doc.Unfiltered, runReads = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
+				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
 					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
 				reads[inputs[i].name] = runReads
 			}
@@ -271,11 +274,13 @@ func (s *Service) restoredAnalysis(ctx context.Context, inputs []sourceInput, mo
 	if l.held == nil {
 		l.held = map[string]string{}
 	}
-	standIns := map[string]string{}
+	batch := make([]wsmodel.Parsed, len(inputs))
 	for i, input := range inputs {
-		doc := documents[i]
-		l.ws.OpenParsed(input.name, []byte(input.content), l.versions, input.kind,
-			doc.Root, doc.ParseDiags, doc.parseWarnings)
+		batch[i] = parsedInput(input, documents[i], l.versions)
+	}
+	l.ws.OpenParsedAll(batch)
+	standIns := map[string]string{}
+	for _, input := range inputs {
 		l.held[input.name] = input.content
 		if l.ws.StandsIn(input.name) {
 			standIns[input.name] = input.content

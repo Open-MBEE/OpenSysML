@@ -6,7 +6,6 @@
     "nodes": [
       {
         "id": "n0",
-        "elementId": "MassRollup__saturnV",
         "kind": "part",
         "name": "MassRollup::saturnV",
         "type": "LaunchVehicle",
@@ -16,11 +15,11 @@
           "startCol": 5,
           "endLine": 75,
           "endCol": 34
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n1",
-        "elementId": "MassRollup__LaunchVehicle__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n0",
@@ -31,11 +30,11 @@
           "endLine": 68,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n2",
-        "elementId": "MassRollup__LaunchVehicle__stage1",
         "kind": "part",
         "name": "stage1",
         "type": "'S-IC'",
@@ -47,11 +46,11 @@
           "endLine": 69,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n3",
-        "elementId": "MassRollup__S-IC__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n2",
@@ -62,11 +61,11 @@
           "endLine": 39,
           "endCol": 42
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n4",
-        "elementId": "MassRollup__S-IC__propellantMass",
         "kind": "attribute",
         "name": "propellantMass",
         "parent": "n2",
@@ -77,11 +76,11 @@
           "endLine": 40,
           "endCol": 53
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n5",
-        "elementId": "MassRollup__S-IC__engine1",
         "kind": "part",
         "name": "engine1",
         "type": "'F-1'",
@@ -93,11 +92,11 @@
           "endLine": 41,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n6",
-        "elementId": "MassRollup__F-1__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n5",
@@ -108,11 +107,11 @@
           "endLine": 20,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n7",
-        "elementId": "MassRollup__F-1__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n5",
@@ -123,11 +122,11 @@
           "endLine": 21,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n8",
-        "elementId": "MassRollup__F-1__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n5",
@@ -138,11 +137,11 @@
           "endLine": 22,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n9",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -155,11 +154,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n10",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n5",
@@ -170,11 +169,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n11",
-        "elementId": "MassRollup__S-IC__engine2",
         "kind": "part",
         "name": "engine2",
         "type": "'F-1'",
@@ -186,11 +185,11 @@
           "endLine": 42,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n12",
-        "elementId": "MassRollup__F-1__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n11",
@@ -201,11 +200,11 @@
           "endLine": 20,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n13",
-        "elementId": "MassRollup__F-1__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n11",
@@ -216,11 +215,11 @@
           "endLine": 21,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n14",
-        "elementId": "MassRollup__F-1__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n11",
@@ -231,11 +230,11 @@
           "endLine": 22,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n15",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -248,11 +247,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n16",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n11",
@@ -263,11 +262,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n17",
-        "elementId": "MassRollup__S-IC__engine3",
         "kind": "part",
         "name": "engine3",
         "type": "'F-1'",
@@ -279,11 +278,11 @@
           "endLine": 43,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n18",
-        "elementId": "MassRollup__F-1__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n17",
@@ -294,11 +293,11 @@
           "endLine": 20,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n19",
-        "elementId": "MassRollup__F-1__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n17",
@@ -309,11 +308,11 @@
           "endLine": 21,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n20",
-        "elementId": "MassRollup__F-1__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n17",
@@ -324,11 +323,11 @@
           "endLine": 22,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n21",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -341,11 +340,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n22",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n17",
@@ -356,11 +355,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n23",
-        "elementId": "MassRollup__S-IC__engine4",
         "kind": "part",
         "name": "engine4",
         "type": "'F-1'",
@@ -372,11 +371,11 @@
           "endLine": 44,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n24",
-        "elementId": "MassRollup__F-1__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n23",
@@ -387,11 +386,11 @@
           "endLine": 20,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n25",
-        "elementId": "MassRollup__F-1__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n23",
@@ -402,11 +401,11 @@
           "endLine": 21,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n26",
-        "elementId": "MassRollup__F-1__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n23",
@@ -417,11 +416,11 @@
           "endLine": 22,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n27",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -434,11 +433,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n28",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n23",
@@ -449,11 +448,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n29",
-        "elementId": "MassRollup__S-IC__engine5",
         "kind": "part",
         "name": "engine5",
         "type": "'F-1'",
@@ -465,11 +464,11 @@
           "endLine": 45,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n30",
-        "elementId": "MassRollup__F-1__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n29",
@@ -480,11 +479,11 @@
           "endLine": 20,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n31",
-        "elementId": "MassRollup__F-1__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n29",
@@ -495,11 +494,11 @@
           "endLine": 21,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n32",
-        "elementId": "MassRollup__F-1__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n29",
@@ -510,11 +509,11 @@
           "endLine": 22,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n33",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -527,11 +526,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n34",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n29",
@@ -542,11 +541,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n35",
-        "elementId": "MassRollup__S-IC__engines",
         "kind": "part",
         "name": "engines",
         "type": "Engine",
@@ -558,11 +557,11 @@
           "endLine": 46,
           "endCol": 74
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n36",
-        "elementId": "MassRollup__Engine__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n35",
@@ -573,11 +572,11 @@
           "endLine": 15,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n37",
-        "elementId": "MassRollup__Engine__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n35",
@@ -588,11 +587,11 @@
           "endLine": 16,
           "endCol": 48
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n38",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -605,11 +604,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n39",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n35",
@@ -620,11 +619,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n40",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n35",
@@ -635,11 +634,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n41",
-        "elementId": "MassRollup__Stage__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n2",
@@ -650,11 +649,11 @@
           "endLine": 33,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n42",
-        "elementId": "MassRollup__Stage__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -666,11 +665,11 @@
           "endLine": 35,
           "endCol": 42
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n43",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -683,11 +682,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n44",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n42",
@@ -698,11 +697,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n45",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n42",
@@ -713,11 +712,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n46",
-        "elementId": "MassRollup__LaunchVehicle__stage2",
         "kind": "part",
         "name": "stage2",
         "type": "'S-II'",
@@ -729,11 +728,11 @@
           "endLine": 70,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n47",
-        "elementId": "MassRollup__S-II__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n46",
@@ -744,11 +743,11 @@
           "endLine": 50,
           "endCol": 41
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n48",
-        "elementId": "MassRollup__S-II__propellantMass",
         "kind": "attribute",
         "name": "propellantMass",
         "parent": "n46",
@@ -759,11 +758,11 @@
           "endLine": 51,
           "endCol": 52
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n49",
-        "elementId": "MassRollup__S-II__engine1",
         "kind": "part",
         "name": "engine1",
         "type": "'J-2'",
@@ -775,11 +774,11 @@
           "endLine": 52,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n50",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n49",
@@ -790,11 +789,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n51",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n49",
@@ -805,11 +804,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n52",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n49",
@@ -820,11 +819,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n53",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -837,11 +836,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n54",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n49",
@@ -852,11 +851,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n55",
-        "elementId": "MassRollup__S-II__engine2",
         "kind": "part",
         "name": "engine2",
         "type": "'J-2'",
@@ -868,11 +867,11 @@
           "endLine": 53,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n56",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n55",
@@ -883,11 +882,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n57",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n55",
@@ -898,11 +897,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n58",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n55",
@@ -913,11 +912,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n59",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -930,11 +929,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n60",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n55",
@@ -945,11 +944,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n61",
-        "elementId": "MassRollup__S-II__engine3",
         "kind": "part",
         "name": "engine3",
         "type": "'J-2'",
@@ -961,11 +960,11 @@
           "endLine": 54,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n62",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n61",
@@ -976,11 +975,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n63",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n61",
@@ -991,11 +990,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n64",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n61",
@@ -1006,11 +1005,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n65",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1023,11 +1022,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n66",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n61",
@@ -1038,11 +1037,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n67",
-        "elementId": "MassRollup__S-II__engine4",
         "kind": "part",
         "name": "engine4",
         "type": "'J-2'",
@@ -1054,11 +1053,11 @@
           "endLine": 55,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n68",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n67",
@@ -1069,11 +1068,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n69",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n67",
@@ -1084,11 +1083,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n70",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n67",
@@ -1099,11 +1098,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n71",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1116,11 +1115,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n72",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n67",
@@ -1131,11 +1130,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n73",
-        "elementId": "MassRollup__S-II__engine5",
         "kind": "part",
         "name": "engine5",
         "type": "'J-2'",
@@ -1147,11 +1146,11 @@
           "endLine": 56,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n74",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n73",
@@ -1162,11 +1161,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n75",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n73",
@@ -1177,11 +1176,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n76",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n73",
@@ -1192,11 +1191,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n77",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1209,11 +1208,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n78",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n73",
@@ -1224,11 +1223,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n79",
-        "elementId": "MassRollup__S-II__engines",
         "kind": "part",
         "name": "engines",
         "type": "Engine",
@@ -1240,11 +1239,11 @@
           "endLine": 57,
           "endCol": 74
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n80",
-        "elementId": "MassRollup__Engine__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n79",
@@ -1255,11 +1254,11 @@
           "endLine": 15,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n81",
-        "elementId": "MassRollup__Engine__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n79",
@@ -1270,11 +1269,11 @@
           "endLine": 16,
           "endCol": 48
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n82",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1287,11 +1286,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n83",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n79",
@@ -1302,11 +1301,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n84",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n79",
@@ -1317,11 +1316,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n85",
-        "elementId": "MassRollup__Stage__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n46",
@@ -1332,11 +1331,11 @@
           "endLine": 33,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n86",
-        "elementId": "MassRollup__Stage__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1348,11 +1347,11 @@
           "endLine": 35,
           "endCol": 42
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n87",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1365,11 +1364,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n88",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n86",
@@ -1380,11 +1379,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n89",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n86",
@@ -1395,11 +1394,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n90",
-        "elementId": "MassRollup__LaunchVehicle__stage3",
         "kind": "part",
         "name": "stage3",
         "type": "'S-IVB'",
@@ -1411,11 +1410,11 @@
           "endLine": 71,
           "endCol": 31
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n91",
-        "elementId": "MassRollup__S-IVB__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n90",
@@ -1426,11 +1425,11 @@
           "endLine": 61,
           "endCol": 41
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n92",
-        "elementId": "MassRollup__S-IVB__propellantMass",
         "kind": "attribute",
         "name": "propellantMass",
         "parent": "n90",
@@ -1441,11 +1440,11 @@
           "endLine": 62,
           "endCol": 52
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n93",
-        "elementId": "MassRollup__S-IVB__engine1",
         "kind": "part",
         "name": "engine1",
         "type": "'J-2'",
@@ -1457,11 +1456,11 @@
           "endLine": 63,
           "endCol": 30
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n94",
-        "elementId": "MassRollup__J-2__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n93",
@@ -1472,11 +1471,11 @@
           "endLine": 26,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n95",
-        "elementId": "MassRollup__J-2__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n93",
@@ -1487,11 +1486,11 @@
           "endLine": 27,
           "endCol": 44
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n96",
-        "elementId": "MassRollup__J-2__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n93",
@@ -1502,11 +1501,11 @@
           "endLine": 28,
           "endCol": 49
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n97",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1519,11 +1518,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n98",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n93",
@@ -1534,11 +1533,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n99",
-        "elementId": "MassRollup__S-IVB__engines",
         "kind": "part",
         "name": "engines",
         "type": "Engine",
@@ -1550,11 +1549,11 @@
           "endLine": 64,
           "endCol": 36
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n100",
-        "elementId": "MassRollup__Engine__thrust",
         "kind": "attribute",
         "name": "thrust",
         "parent": "n99",
@@ -1565,11 +1564,11 @@
           "endLine": 15,
           "endCol": 40
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n101",
-        "elementId": "MassRollup__Engine__specificImpulse",
         "kind": "attribute",
         "name": "specificImpulse",
         "parent": "n99",
@@ -1580,11 +1579,11 @@
           "endLine": 16,
           "endCol": 48
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n102",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1597,11 +1596,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n103",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n99",
@@ -1612,11 +1611,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n104",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n99",
@@ -1627,11 +1626,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n105",
-        "elementId": "MassRollup__Stage__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n90",
@@ -1642,11 +1641,11 @@
           "endLine": 33,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n106",
-        "elementId": "MassRollup__Stage__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1658,11 +1657,11 @@
           "endLine": 35,
           "endCol": 42
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n107",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1675,11 +1674,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n108",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n106",
@@ -1690,11 +1689,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n109",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n106",
@@ -1705,11 +1704,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n110",
-        "elementId": "MassRollup__LaunchVehicle__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1721,11 +1720,11 @@
           "endLine": 72,
           "endCol": 59
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n111",
-        "elementId": "MassRollup__Component__subcomponents",
         "kind": "part",
         "name": "subcomponents",
         "type": "Component",
@@ -1737,11 +1736,11 @@
           "endLine": 9,
           "endCol": 56
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n112",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n111",
@@ -1752,11 +1751,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n113",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n111",
@@ -1767,11 +1766,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n114",
-        "elementId": "MassRollup__Component__mass",
         "kind": "attribute",
         "name": "mass",
         "parent": "n110",
@@ -1782,11 +1781,11 @@
           "endLine": 10,
           "endCol": 37
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n115",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n110",
@@ -1797,11 +1796,11 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       },
       {
         "id": "n116",
-        "elementId": "MassRollup__Component__totalMass",
         "kind": "attribute",
         "name": "totalMass",
         "parent": "n0",
@@ -1812,12 +1811,12 @@
           "endLine": 11,
           "endCol": 88
         },
-        "inherited": true
+        "inherited": true,
+        "shape": "rounded"
       }
     ],
     "edges": [
       {
-        "elementId": "MassRollup__Stage__subcomponents",
         "from": "n42",
         "to": "n35",
         "label": "=",
@@ -1831,7 +1830,6 @@
         }
       },
       {
-        "elementId": "MassRollup__Stage__subcomponents",
         "from": "n86",
         "to": "n79",
         "label": "=",
@@ -1845,7 +1843,6 @@
         }
       },
       {
-        "elementId": "MassRollup__S-IVB__engines",
         "from": "n99",
         "to": "n93",
         "label": "=",
@@ -1859,7 +1856,6 @@
         }
       },
       {
-        "elementId": "MassRollup__Stage__subcomponents",
         "from": "n106",
         "to": "n99",
         "label": "=",

@@ -12,15 +12,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 )
 
 const (
-	normativeSchemaPath     = "../../build/omg-json-schema/SysML.json"
-	normativeSchemaEnv      = "OPENSYSML_REQUIRE_OMG_JSON_SCHEMA"
-	normativeSchemaBaseline = "testdata/api_json_normative_schema_baseline.json"
-	normativeSchemaResource = "https://www.omg.org/spec/SysML/20250201/SysML.json"
+	normativeSchemaPath             = "../../build/omg-json-schema/SysML.json"
+	normativeSchemaEnv              = "OPENSYSML_REQUIRE_OMG_JSON_SCHEMA"
+	normativeSchemaBaseline         = "testdata/api_json_normative_schema_baseline.json"
+	normativeSchemaExternalBaseline = "testdata/api_json_normative_schema_external_form_baseline.json"
+	normativeSchemaResource         = "https://www.omg.org/spec/SysML/20250201/SysML.json"
 )
 
 var recordNormativeSchema = flag.Bool("update-normative-schema", false,
@@ -205,18 +209,7 @@ func (g *normativeSchemaGap) record(schemas *normativeSchemas, element any) erro
 // TestAPIJSONNormativeSchema measures the api-json element form of every convert fixture against
 // the normative SysML.json (KerML 10.4.1, 10.4.5) and holds the gap, not yet zero, to a baseline.
 func TestAPIJSONNormativeSchema(t *testing.T) {
-	file, err := os.ReadFile(normativeSchemaPath)
-	if err != nil {
-		message := "normative SysML.json absent; run ./scripts/download-omg-json-schema.sh"
-		if os.Getenv(normativeSchemaEnv) != "" {
-			t.Fatalf("%s (%s is set): %v", message, normativeSchemaEnv, err)
-		}
-		t.Skip(message)
-	}
-	schemas, err := loadNormativeSchemas(file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	schemas := requireNormativeSchemas(t)
 	fixtures, err := filepath.Glob(filepath.Join("testdata", "convert", "*.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -230,25 +223,95 @@ func TestAPIJSONNormativeSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		document, err := cachedAPIJSON(path, source, "standard", "graph")
+		graph, err := convert.ModelGraph([]convert.Input{{Name: path, Data: source}}, convert.Options{ID: export.IDUUID})
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		parsed, err := jsonschema.UnmarshalJSON(bytes.NewReader(document))
+		measured.measure(t, schemas, path, graph)
+	}
+	measured.holdToBaseline(t, normativeSchemaBaseline)
+}
+
+// TestAPIJSONNormativeSchemaExternalForm measures the same form written from a graph an external
+// writer's element form was read into, which carries no semantic structure of the notation.
+func TestAPIJSONNormativeSchemaExternalForm(t *testing.T) {
+	schemas := requireNormativeSchemas(t)
+	measured := newNormativeSchemaGap()
+	for _, name := range externalFormFixtures(t) {
+		graph, err := export.ReadAPIJSON(toolkitFixture(t, name))
 		if err != nil {
-			t.Fatalf("%s: %v", path, err)
+			t.Fatalf("%s: %v", name, err)
 		}
-		elements, ok := parsed.([]any)
-		if !ok {
-			t.Fatalf("%s: the element form is not an array (KerML 10.4.6)", path)
-		}
-		measured.Fixtures++
-		for _, element := range elements {
-			if err := measured.record(schemas, element); err != nil {
-				t.Fatalf("%s: %v", path, err)
-			}
+		measured.measure(t, schemas, name, graph)
+	}
+	measured.holdToBaseline(t, normativeSchemaExternalBaseline)
+}
+
+// externalFormFixtures names the toolkit exports under testdata/interchange, sorted,
+// a gzip-compressed one by the name of the export it holds.
+func externalFormFixtures(t *testing.T) []string {
+	t.Helper()
+	entries, err := os.ReadDir(filepath.Join("testdata", "interchange"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, entry := range entries {
+		name := strings.TrimSuffix(entry.Name(), ".gz")
+		if strings.Contains(name, ".toolkit.") && strings.HasSuffix(name, ".json") {
+			names = append(names, name)
 		}
 	}
+	sort.Strings(names)
+	return names
+}
+
+// requireNormativeSchemas loads the downloaded SysML.json, skipping the test when it is
+// absent unless the environment requires it.
+func requireNormativeSchemas(t *testing.T) *normativeSchemas {
+	t.Helper()
+	file, err := os.ReadFile(normativeSchemaPath)
+	if err != nil {
+		message := "normative SysML.json absent; run ./scripts/download-omg-json-schema.sh"
+		if os.Getenv(normativeSchemaEnv) != "" {
+			t.Fatalf("%s (%s is set): %v", message, normativeSchemaEnv, err)
+		}
+		t.Skip(message)
+	}
+	schemas, err := loadNormativeSchemas(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return schemas
+}
+
+// measure writes graph in the interchange form and records every element of it.
+func (g *normativeSchemaGap) measure(t *testing.T, schemas *normativeSchemas, name string, graph *rdf.Graph) {
+	t.Helper()
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{Interchange: true})
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	parsed, err := jsonschema.UnmarshalJSON(bytes.NewReader(document))
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	elements, ok := parsed.([]any)
+	if !ok {
+		t.Fatalf("%s: the element form is not an array (KerML 10.4.6)", name)
+	}
+	g.Fixtures++
+	for _, element := range elements {
+		if err := g.record(schemas, element); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}
+
+// holdToBaseline compares the measured gap with the one recorded at path, or re-records it.
+func (g *normativeSchemaGap) holdToBaseline(t *testing.T, path string) {
+	t.Helper()
+	measured := g
 	if measured.Elements == 0 {
 		t.Fatal("no element measured")
 	}
@@ -257,7 +320,7 @@ func TestAPIJSONNormativeSchema(t *testing.T) {
 		sumCounts(measured.MissingRequired), sumCounts(measured.NonSchemaKeys))
 
 	recorded := newNormativeSchemaGap()
-	baseline, err := os.ReadFile(normativeSchemaBaseline)
+	baseline, err := os.ReadFile(path)
 	switch {
 	case err == nil:
 		if err := json.Unmarshal(baseline, recorded); err != nil {
@@ -277,7 +340,7 @@ func TestAPIJSONNormativeSchema(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(normativeSchemaBaseline, append(encoded, '\n'), 0o644); err != nil {
+		if err := os.WriteFile(path, append(encoded, '\n'), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return

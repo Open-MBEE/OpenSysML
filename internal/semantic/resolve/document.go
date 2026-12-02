@@ -377,6 +377,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 	case *ast.AssignmentActionNode:
 		r.resolveExpr(scope, d.Target)
 		r.resolveExpr(scope, d.Value)
+		r.walkMembers(r.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.ActionExecutionNode:
 		if d.ActionRef != nil {
@@ -388,17 +389,16 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 		r.resolveExpr(scope, d.ActionRef)
 		return true
 	case *ast.WhileLoopActionNode:
-		// The loop owns its body's declarations, and its condition is checked
-		// against them: `loop { action charging; } until charging.done`. The
-		// collection a `for` loop iterates over is evaluated before the loop is
-		// entered, so it resolves outside the body.
+		// The loop's condition is checked against its body's declarations (`loop { action charging; }
+		// until charging.done`); a `for` collection and variable type resolve outside the body.
 		body := scope
 		if child := r.childScope(scope, d); child != nil {
 			body = child
 		}
+		r.resolveRelationships(scope, d, d.VariableRelationships)
 		r.resolveExpr(scope, d.Collection)
-		r.resolveExpr(body, d.Condition)
-		r.resolveExpr(body, d.Until)
+		r.resolveExpr(body.LoopGuard(), d.Condition)
+		r.resolveExpr(body.LoopGuard(), d.Until)
 		r.walkMembers(body, d.Body)
 		return true
 	case *ast.IfActionNode:
@@ -924,7 +924,7 @@ func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featur
 		}
 	} else if sym.Decl == nil && r.idx != nil {
 		// A restored library symbol has no scope; its members are indexed.
-		for _, found := range r.idx.LookupQualified(sym.Name + "::" + name) {
+		for _, found := range spelled(r.idx.LookupQualifiedFrom(sym.Name+"::"+name, ""), name) {
 			resolved, ok := r.ResolveAliasTarget(found)
 			if ok && inheritableMember(resolved) && !walk.hide.hides(resolved) {
 				return resolved, true
@@ -1927,13 +1927,8 @@ func (r *Resolver) getUsageType(scope *symbols.Scope, usage *ast.Usage) *symbols
 // declared specialization, direction or `default`, the usage specializes its value's result (KerML
 // 1.0 §8.3.3.3.4 checkFeatureValuationSpecialization; a behavior's `T(…)` and `new T(…)` instance T).
 func (r *Resolver) valueType(scope *symbols.Scope, usage *ast.Usage) *symbols.Symbol {
-	if usage.Value == nil || usage.ValueIsDefault || usage.Direction != ast.DirNone || r.valuesInProgress[usage] {
+	if !ValuationSpecializes(usage) || r.valuesInProgress[usage] {
 		return nil
-	}
-	for _, rel := range usage.Relationships {
-		if rel != nil && specializationKind(rel.Kind) {
-			return nil
-		}
 	}
 	r.valuesInProgress[usage] = true
 	defer delete(r.valuesInProgress, usage)
@@ -2025,4 +2020,18 @@ func specializationKind(k ast.RelationshipKind) bool {
 		return true
 	}
 	return false
+}
+
+// ValuationSpecializes reports whether usage specializes the result of its value: it has one that
+// is no `default`, and declares no specialization or direction (KerML checkFeatureValuationSpecialization).
+func ValuationSpecializes(usage *ast.Usage) bool {
+	if usage == nil || usage.Value == nil || usage.ValueIsDefault || usage.Direction != ast.DirNone {
+		return false
+	}
+	for _, rel := range usage.Relationships {
+		if rel != nil && specializationKind(rel.Kind) {
+			return false
+		}
+	}
+	return true
 }

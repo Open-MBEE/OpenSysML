@@ -10,6 +10,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // ModelValue is one variable's value in a model, read back exactly from the
@@ -89,7 +90,7 @@ func (v ModelValue) Render(variable *Var) string {
 	case SortBool:
 		return strconv.FormatBool(v.Bool)
 	case SortString:
-		return `"` + v.Text + `"`
+		return source.StringText(v.Text)
 	case SortDatatype:
 		return v.Text
 	case SortInt:
@@ -156,6 +157,12 @@ func (v ModelValue) Assign(x *Var) (Assignment, error) {
 // magnitudes are expressed in. A value v's sort does not hold is an error saying why.
 func (v *Var) ValueOf(given runtime.ToolValue) (ModelValue, error) {
 	kind := v.Sort.Kind
+	if lit := given.Enum; lit != nil {
+		if kind != SortDatatype || !slices.Contains(v.Sort.Values, lit.LiteralID) {
+			return ModelValue{}, fmt.Errorf("%s is not a value of %s", lit.LiteralID, v.Sort.Name)
+		}
+		return ModelValue{Kind: kind, Text: lit.LiteralID}, nil
+	}
 	if given.Value.Kind == semantics.ValInvalid {
 		switch kind {
 		case SortString:

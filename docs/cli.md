@@ -683,7 +683,7 @@ those from your last visit, and Tab completes commands and names.</p>
 <div class="osml-terminal">
 <div class="osml-terminal__bar"><span class="osml-terminal__title">sysml — WebAssembly, in this page</span>
 <span class="osml-terminal__btn osml-terminal__btn--min"></span><span class="osml-terminal__btn osml-terminal__btn--max"></span><span class="osml-terminal__btn osml-terminal__btn--close"></span></div>
-<pre data-repl-out role="log" aria-label="REPL output"><span class="osml-dim">$ sysml        # the full REPL, about 12 MB, downloaded once when you start it
+<pre data-repl-out role="log" aria-label="REPL output"><span class="osml-dim">$ sysml        # the full REPL, about 14 MB, downloaded once when you start it
 </span></pre>
 <div class="osml-repl__row">
 <button type="button" class="osml-repl__btn osml-repl__btn--go" data-repl-start>Start the REPL</button>

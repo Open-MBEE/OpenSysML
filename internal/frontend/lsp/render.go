@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -11,7 +13,6 @@ import (
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
-	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -30,11 +31,6 @@ const (
 	// date. It carries no artifact: the client pulls a fresh one.
 	MethodRenderChanged = "opensysml/renderChanged"
 )
-
-// CrossDocumentCapability is the experimental capability a client and the server
-// each advertise when they speak the cross-document diagram contract: renderings
-// naming other documents' declarations and layouts pinned with declaredIn.
-const CrossDocumentCapability = "openSysmlCrossDocumentLayout"
 
 // RenderPaletteCapability is the experimental capability the server advertises
 // when a render request's palette colours the result's nodes with fill and border.
@@ -184,13 +180,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string        `json:"view"`
-	Kind     string        `json:"kind"`
-	Style    string        `json:"style"`
-	Stated   string        `json:"stated"`
-	Shown    []string      `json:"shown"`
-	Form     string        `json:"form"`
-	Artifact string        `json:"artifact"`
+	View     string   `json:"view"`
+	Kind     string   `json:"kind"`
+	Style    string   `json:"style"`
+	Stated   string   `json:"stated"`
+	Shown    []string `json:"shown"`
+	Form     string   `json:"form"`
+	Artifact string   `json:"artifact"`
+	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
+	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
 	Edges    []RenderEdge  `json:"edges"`
 	Rows     []RenderRow   `json:"rows,omitempty"`
@@ -246,17 +244,15 @@ type RenderNode struct {
 	Width           *float64        `json:"width,omitzero"`
 	Height          *float64        `json:"height,omitzero"`
 	Collapsed       bool            `json:"collapsed,omitzero"`
-	Verdict         string          `json:"verdict,omitempty"`
+	// Fitted marks a swimlane the Layout about its performer does not place, being another lane's.
+	Fitted  bool   `json:"fitted,omitzero"`
+	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
 }
 
 // RenderOwner is a namespace declaring a node: its qualified name, and whether
 // it is a feature, which an end path chains through with `.` rather than `::`.
-type RenderOwner struct {
-	FQN     string `json:"fqn"`
-	Feature bool   `json:"feature"`
-}
 
 type RenderPort struct {
 	ID string `json:"id"`
@@ -286,6 +282,12 @@ type RenderEdge struct {
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
+}
+
+// RenderLines is a range of an artifact's lines, counted from zero, End excluded.
+type RenderLines struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 // RenderPoint is one waypoint of an edge, in the canvas's pixels, y down.
@@ -328,18 +330,6 @@ type RenderStyle struct {
 type RenderRow struct {
 	Cells  []string      `json:"cells"`
 	Origin *RenderOrigin `json:"origin,omitzero"`
-}
-
-// RenderOrigin is where an element was declared: Range is the whole declaration,
-// SelectionRange the declared identifier alone, which is where a client goes.
-// Digest fingerprints the text the ranges are of; an operation naming a range
-// of another document hands it back, so a range of text since changed is
-// refused rather than misread.
-type RenderOrigin struct {
-	URI            uri.URI         `json:"uri"`
-	Range          protocol.Range  `json:"range"`
-	SelectionRange *protocol.Range `json:"selectionRange,omitempty"`
-	Digest         string          `json:"digest"`
 }
 
 // ViewsParams asks for the views a document declares.
@@ -389,12 +379,6 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 				return nil, err
 			}
 			return s.Views(params), nil
-		case MethodRelatedElements:
-			params, err := decodeParams[RelatedElementsParams](req)
-			if err != nil {
-				return nil, err
-			}
-			return s.RelatedElements(params)
 		case MethodDocuments:
 			return s.Documents(), nil
 		case MethodRenderDocument:
@@ -498,10 +482,17 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if params.Depth < 0 {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
-	artifact, err := rendering.WriteWith(form, view.Options{
+	written := view.Options{
 		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
-	})
+	}
+	var artifact string
+	var tree view.TextLines
+	if form == view.FormText {
+		artifact, tree, err = rendering.TextTree(written)
+	} else {
+		artifact, err = rendering.WriteWith(form, written)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -509,7 +500,8 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	data := rendering.DataWith(view.Options{Ports: ports, Compartments: compartments, Show: shown})
+	options := view.Options{Ports: ports, Compartments: compartments, Show: shown}
+	data := rendering.DataWith(options)
 	out := &RenderResult{
 		View:     data.View,
 		Kind:     string(data.Kind),
@@ -521,12 +513,15 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 		Nodes:    make([]RenderNode, 0, len(data.Nodes)),
 		Edges:    make([]RenderEdge, 0, len(data.Edges)),
 		Columns:  data.Columns,
-		Notices:  data.Notices,
+		Notices:  slices.Concat(data.Notices, rendering.LaneNotices(options)),
 		Palette:  palette(data.Kind, source.KindOf(name)),
 		Version:  doc.Version,
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
+	}
+	if tree.End > tree.Start {
+		out.TextTree = &RenderLines{Start: tree.Start, End: tree.End}
 	}
 	if c := data.Canvas; c != nil {
 		out.Canvas = &RenderCanvas{Unit: c.Unit}
@@ -595,6 +590,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Border:          fills[node.ID].Border,
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
+			Fitted:          node.Fitted,
 			Included:        node.Parent == "" && slices.Contains(included, node.Origin),
 		}
 		for _, port := range node.Ports {
@@ -759,16 +755,6 @@ func wireStyle(style *view.Style) *RenderStyle {
 // the snapshot's document of that name, else the bundled library file of that
 // name, which is never rewritten; nil for an origin with no locatable
 // declaration or in a document the session does not hold.
-func (s *Server) declaring(snapshot *model.Snapshot, o view.Origin) *model.Document {
-	if !o.Located() {
-		return nil
-	}
-	if doc := snapshot.Document(o.Doc); doc != nil {
-		return doc
-	}
-	return s.ws.LibraryDocument(o.Doc)
-}
-
 // targetable is declaring when the client may target its declarations: not a
 // bundled library file, and not another document than the rendered one for a
 // client that would place its declarations by name alone, unpinned.
@@ -780,27 +766,6 @@ func (s *Server) targetable(snapshot *model.Snapshot, declaring *model.Document)
 		return nil
 	}
 	return declaring
-}
-
-// originIn is a core origin as a client navigates to it, placed in the text of
-// the document declaring it as the rendering read it.
-func (s *Server) originIn(snapshot *model.Snapshot, o view.Origin) *RenderOrigin {
-	return s.originOf(s.declaring(snapshot, o), o)
-}
-
-// originOf places o in doc, the document declaring it; a standard library
-// declaration is located in its sysml-stdlib document. Nil for no document.
-func (s *Server) originOf(doc *model.Document, o view.Origin) *RenderOrigin {
-	if doc == nil {
-		return nil
-	}
-	pos := positionsOf(doc)
-	out := &RenderOrigin{URI: s.documentURI(o.Doc), Range: pos.rangeOf(o.Span), Digest: doc.Digest()}
-	if o.Name.Len > 0 {
-		name := pos.rangeOf(o.Name)
-		out.SelectionRange = &name
-	}
-	return out
 }
 
 // queueRenderChanged tells the client the renderings of a document are stale,

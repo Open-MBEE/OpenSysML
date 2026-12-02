@@ -6,7 +6,6 @@
     "nodes": [
       {
         "id": "n0",
-        "elementId": "MissionSequence__MissionPhases",
         "kind": "state def",
         "name": "MissionSequence::MissionPhases",
         "origin": {
@@ -15,16 +14,17 @@
           "startCol": 5,
           "endLine": 73,
           "endCol": 6
-        }
+        },
+        "shape": "rectangle"
       },
       {
         "id": "n8",
         "kind": "start",
-        "parent": "n0"
+        "parent": "n0",
+        "shape": "circle"
       },
       {
         "id": "n1",
-        "elementId": "MissionSequence__MissionPhases__prelaunch",
         "kind": "state",
         "name": "prelaunch",
         "detail": "initial",
@@ -35,11 +35,11 @@
           "startCol": 9,
           "endLine": 60,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n2",
-        "elementId": "MissionSequence__MissionPhases__translunarCoast",
         "kind": "state",
         "name": "translunarCoast",
         "parent": "n0",
@@ -49,11 +49,11 @@
           "startCol": 9,
           "endLine": 61,
           "endCol": 31
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n3",
-        "elementId": "MissionSequence__MissionPhases__lunarOrbit",
         "kind": "state",
         "name": "lunarOrbit",
         "parent": "n0",
@@ -63,11 +63,11 @@
           "startCol": 9,
           "endLine": 62,
           "endCol": 26
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n4",
-        "elementId": "MissionSequence__MissionPhases__onSurface",
         "kind": "state",
         "name": "onSurface",
         "parent": "n0",
@@ -77,11 +77,11 @@
           "startCol": 9,
           "endLine": 63,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n5",
-        "elementId": "MissionSequence__MissionPhases__transEarthCoast",
         "kind": "state",
         "name": "transEarthCoast",
         "parent": "n0",
@@ -91,11 +91,11 @@
           "startCol": 9,
           "endLine": 64,
           "endCol": 31
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n6",
-        "elementId": "MissionSequence__MissionPhases__recovered",
         "kind": "state",
         "name": "recovered",
         "parent": "n0",
@@ -105,7 +105,8 @@
           "startCol": 9,
           "endLine": 65,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n7",
@@ -119,12 +120,12 @@
           "startCol": 41,
           "endLine": 72,
           "endCol": 45
-        }
+        },
+        "shape": "ring"
       }
     ],
     "edges": [
       {
-        "elementId": "MissionSequence__MissionPhases___401",
         "from": "n8",
         "to": "n1",
         "kind": "transition",
@@ -137,7 +138,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___408",
         "from": "n1",
         "to": "n2",
         "label": "after 9000 [s]",
@@ -151,7 +151,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___409",
         "from": "n2",
         "to": "n3",
         "label": "after 270000 [s]",
@@ -165,7 +164,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___4010",
         "from": "n3",
         "to": "n4",
         "label": "after 100000 [s]",
@@ -179,7 +177,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___4011",
         "from": "n4",
         "to": "n5",
         "label": "after 78000 [s]",
@@ -193,7 +190,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___4012",
         "from": "n5",
         "to": "n6",
         "label": "after 245000 [s]",
@@ -207,7 +203,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__MissionPhases___4013",
         "from": "n6",
         "to": "n7",
         "kind": "transition",

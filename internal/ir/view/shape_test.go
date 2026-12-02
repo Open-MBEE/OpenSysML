@@ -40,8 +40,8 @@ func TestNodeDataCarriesNotationShape(t *testing.T) {
 	}
 }
 
-// These cases pin the derived shape against the written Mermaid shape for each
-// kind; written goldens stay byte-identical because the field is additive.
+// These cases pin the derived shape against the written Mermaid shape for each kind, as the
+// text it opens with and, after "…", the text it closes with.
 func TestNodeShapeMatchesWrittenNotation(t *testing.T) {
 	labels := labeller{shown: AllShown()}
 	cases := []struct {
@@ -60,7 +60,7 @@ func TestNodeShapeMatchesWrittenNotation(t *testing.T) {
 		{KindRequirement, NodeData{Kind: "requirement def"}, ShapeRectangle, "["},
 		{KindRequirement, NodeData{Kind: "requirement"}, ShapeRounded, "("},
 		{KindTree, NodeData{Kind: "case def"}, ShapeRectangle, "["},
-		{KindCase, NodeData{Kind: "objective"}, ShapeNote, "@{ shape: notch-rect,"},
+		{KindCase, NodeData{Kind: "objective"}, ShapeNote, "[…]@{ shape: notch-rect }"},
 		{KindTree, NodeData{Kind: "objective"}, ShapeRounded, "("},
 		{KindInterconnection, NodeData{Kind: "objective"}, ShapeRounded, "("},
 		{KindAction, NodeData{Kind: "decision"}, ShapeDiamond, "{"},
@@ -69,12 +69,14 @@ func TestNodeShapeMatchesWrittenNotation(t *testing.T) {
 		{KindInterconnection, NodeData{Kind: "part"}, ShapeRounded, "("},
 		{KindInterconnection, NodeData{Kind: "part def"}, ShapeRectangle, "["},
 		{KindTree, NodeData{Kind: "part package"}, ShapeRectangle, "["},
-		{KindInterconnection, NodeData{Kind: "part", Arrow: "right"}, ShapeItem, "@{ shape: text,"},
+		{KindInterconnection, NodeData{Kind: "part", Arrow: "right"}, ShapeItem, "[…]@{ shape: text }"},
 	}
 	for _, tc := range cases {
 		node := &Node{ID: "n", Kind: tc.node.Kind, Name: tc.node.Kind, NameSynthesized: true, Arrow: tc.node.Arrow}
-		if got := mermaidNodeShape(tc.kind, node, labels, Options{Show: AllShown()}); !strings.HasPrefix(got, tc.mermaid) {
-			t.Errorf("%s/%s: written Mermaid shape = %q, want prefix %q", tc.kind, tc.node.Kind, got, tc.mermaid)
+		opens, closes, _ := strings.Cut(tc.mermaid, "…")
+		got := mermaidNodeShape(tc.kind, node, labels, Options{Show: AllShown()})
+		if !strings.HasPrefix(got, opens) || !strings.HasSuffix(got, closes) {
+			t.Errorf("%s/%s: written Mermaid shape = %q, want %q", tc.kind, tc.node.Kind, got, tc.mermaid)
 		}
 		if got := NodeShape(tc.kind, tc.node); got != tc.shape {
 			t.Errorf("%s/%s: shape = %q, want %q", tc.kind, tc.node.Kind, got, tc.shape)

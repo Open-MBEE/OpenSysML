@@ -55,7 +55,8 @@ func (e *StaleError) Error() string {
 // among the result's documents, rewritten or not, at the version it was read
 // at, so that the client can pin the edit to it. The returned version is the
 // named document's. An unknown document reports ok false; a refused edit is an
-// *edit.Error and rewrites nothing.
+// *edit.Error and rewrites nothing. A document held as its record is hydrated
+// first, as for any question over the trees of them all.
 func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -68,6 +69,9 @@ func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Documen
 			return nil, doc.Version, true, &StaleError{Name: snapshot.Name}
 		}
 	}
+	// The edit reads the tree of every workspace document, which a record lacks.
+	w.hydrateAllLocked()
+	doc = w.docs[name]
 	ei := w.editIndexLocked(name)
 	m := edit.Model{
 		Source:     editSource(doc.sf),
@@ -78,6 +82,7 @@ func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Documen
 		NewIndex:   ei.build,
 		Indexed:    ei.indexed,
 		Analysis:   w.analysis,
+		Text:       w.sourceText(),
 		Other:      w.otherDocumentLocked(name),
 		Documents:  w.otherDocumentNamesLocked(name),
 	}

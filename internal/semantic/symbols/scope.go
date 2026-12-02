@@ -109,6 +109,18 @@ func (s *Scope) Imports() []*ast.Import {
 	return out
 }
 
+// LoopGuard returns the scope a loop's conditions resolve in, given the loop's own: the loop owns them
+// beside its body, so they name a body written as an action and nothing a `{ … }` body declares.
+func (s *Scope) LoopGuard() *Scope {
+	if s == nil {
+		return nil
+	}
+	if loop, isLoop := s.node.(*ast.WhileLoopActionNode); isLoop && loop.BodyParameter() == nil {
+		return s.parent
+	}
+	return s
+}
+
 // BodyLocal reports whether this scope's names exist only inside the body that
 // declares them, so a subtree search such as a recursive import must skip it.
 func (s *Scope) BodyLocal() bool { return s.bodyLocal }

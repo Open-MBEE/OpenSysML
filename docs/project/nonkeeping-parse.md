@@ -59,7 +59,8 @@ A request that states `keep` to a service without the capability is refused with
 naming `parse_sources_keep`. A service that predates the field would silently keep the model,
 which is the outcome the caller was trying to avoid, so the refusal is deliberate rather than a
 fallback. A model of one document is always kept: `ParseFile` has no cache option, and every
-client that accepts parse options refuses `keep` on its one-document calls.
+client that accepts parse options refuses `keep` on its one-document calls, as the MCP `parse`
+tool does for a parse of one document.
 
 ## Design decisions and alternatives rejected
 
@@ -96,13 +97,13 @@ client that accepts parse options refuses `keep` on its one-document calls.
 | Capability | `parse_sources_keep`, advertised by `GetServerInfo` |
 | Go service | `CapabilityParseSourcesKeep`; `Service.ParseSources`; `Service.parseModelKeeping(..., keep bool)` with `keep=false` PEEKS a named base through `Cache.Peek` without promoting it and never inserts into the parsed-model LRU |
 | Go client | `Client.ParseDocuments(..., WithKeep(bool))`; `CapabilityParseSourcesKeep`; `WithKeep` on `ParseFile`/`ParseSource` is an `INVALID_ARGUMENT` |
-| Python client | `Connection.parse_sources(..., keep=True)` and the module-level `opensysml.parse_sources(..., keep=True)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
+| Python client | `Connection.parse_sources(..., keep=None)` and the module-level `opensysml.parse_sources(..., keep=None)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | Node client | `ParseSourcesOptions.keep?: boolean`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | Java client | `ParseOptions.withKeep(boolean)` and `ParseOptions.keep()`; `Capabilities.PARSE_SOURCES_KEEP` |
 | Rust client | `SourcesOptions::keep: Option<bool>`; `CAPABILITY_PARSE_SOURCES_KEEP` |
-| Julia client | `parse_sources(conn, documents; keep=true)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
+| Julia client | `parse_sources(conn, documents; keep=nothing)`; `CAPABILITY_PARSE_SOURCES_KEEP` |
 | MATLAB client | `parseSources(conn, documents, 'keep', false)`; `capabilities().parseSourcesKeep` |
-| MCP `parse` tool | input `keep: false`; `CapabilityTools` maps `parse_sources_keep` to `parse` |
+| MCP `parse` tool | input `keep: false`, refused for a parse of one document; `CapabilityTools` maps `parse_sources_keep` to `parse` |
 
 No new file format or format version is introduced. The generated Go, Python, TypeScript and Rust
 stubs are regenerated from the schema; the Java classes are generated from the same schema at
@@ -121,7 +122,7 @@ by the repository's existing field-number and breaking-change gates.
 | A transient parse stopped at any cancellation point leaves nothing cached | `nonkeeping_test.go` → `TestParseSourcesKeepFalseCancelledParseKeepsNothing` |
 | A counting client sends the field only when asked | `client/opensysml/keep_internal_test.go` → `TestWithKeepReachesTheWire` counts the `ParseSourcesRequest`s and the single `ServerInfo` preflight; `TestWithKeepOnOneDocumentParseIsRefused` checks the one-document refusal |
 | Every client binds the capability and sends the option | `tests/hygiene/client_capabilities_test.go` against `docs/reference/client-parity.md`; `client/python/tests/test_parse_sources.py`, `client/node/test/sources.test.ts`, Java `PublicTypesTest`, `client/rust/opensysml/tests/compact_affected.rs`, Julia `test/extended_client.jl`, MATLAB `test_errors_capabilities.m` |
-| The MCP `parse` tool serves the capability and drops the model it answers | `internal/frontend/mcp/runtimetools/runtimetools_test.go` → `TestEveryCapabilityIsServedByATool`; `parse_fallback_test.go` → `TestParseKeepFalseAnswersWithoutKeepingTheModel` and the `a keep option` refusal case |
+| The MCP `parse` tool serves the capability and drops the model it answers | `internal/frontend/mcp/runtimetools/runtimetools_test.go` → `TestEveryCapabilityIsServedByATool`; `parse_fallback_test.go` → `TestParseKeepFalseAnswersWithoutKeepingTheModel`, `TestParseOfOneDocumentRefusesAStatedKeep` and the `a keep option` refusal case |
 
 ## Verification
 

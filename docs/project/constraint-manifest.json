@@ -1263,13 +1263,13 @@
         "name": "validateElementIsImpliedIncluded"
       },
       "checks": "An element has no implied relationships unless marked as including them (`Element cannot have implied relationships included`); derived-property — `isImplied` relationships are created only by the pilot's own transformation (`ElementUtil.transformAll`), which sets `isImpliedIncluded` on the elements it gives them, so text never contradicts it. Shapes tried: subsetting, conjugation, connectors, bindings, successions, flows, invocations, redefinition, association ends, behavior parameters",
-      "implementation": "—",
+      "implementation": "internal/translate/export/implied_out.go:encoder.writeImplied; internal/translate/export/implied_in.go:checkImpliedIncluded; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty (`isImplied`)",
       "message": "—",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "unknown",
-      "rationale": "no case and no identifiable pass yet"
+      "status": "deliberate",
+      "rationale": "the textual notation has no form for an implied relationship, so no textual model violates the rule and no diagnostic reports it; the model holds it as derived truth instead: with implied relationships included (`sysml -convert ttl -include-implied`, or `api-json`) `writeImplied` states `isImplied` on each and `isImpliedIncluded` on every element, a missing one failing the conversion rather than leaving a partial set, reflection answers both the same way (`Relationship::isImplied`, `Element::isImpliedIncluded`), and without the option neither is true of any element. A graph converted to the notation is checked, one converted between Turtle and API JSON is not: `checkImpliedIncluded` refuses an element that owns a relationship stating `isImplied` without stating `isImpliedIncluded`"
     },
     {
       "name": "validateEndFeatureMembershpIsEnd",
@@ -13544,10 +13544,22 @@
       "note": "Audits the elements a model classifies with the MOSA extension library against that method's openness rules, beyond KerML and SysML."
     },
     {
+      "file": "internal/check/passes/hdbk1009.go",
+      "pass": "HDBK1009Pass",
+      "basis": "extension",
+      "note": "Audits the elements a model classifies with the HDBK1009 extension library against the relationships of the NASA-HDBK-1009A metamodel, beyond KerML and SysML."
+    },
+    {
       "file": "internal/check/passes/npr7123.go",
       "pass": "NPR7123Pass",
       "basis": "extension",
       "note": "Audits the elements a model classifies with the NPR7123 extension library against what NASA NPR 7123.1D states of them, beyond KerML and SysML."
+    },
+    {
+      "file": "internal/check/passes/npr7150.go",
+      "pass": "NPR7150Pass",
+      "basis": "extension",
+      "note": "Audits the elements a model classifies with the NPR7150 extension library against what NASA NPR 7150.2D states of them, beyond KerML and SysML."
     },
     {
       "file": "internal/check/passes/oosem_method.go",

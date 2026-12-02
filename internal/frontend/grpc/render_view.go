@@ -45,7 +45,17 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	if ids := cached.renderElementIDs(); ids != nil {
+		renderer.SetElementIDs(ids)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rendering, err := view.RenderNamed(renderer, req.View, cached.LookupDeclared)
+	// A caller gone during the rendering gets no answer, and nothing is written for it.
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		var selectionErr *view.SelectionError
 		if errors.As(err, &selectionErr) && selectionErr.Kind == view.SelectionNotFound {
@@ -54,6 +64,9 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	response := renderViewData(cached, rendering.DataWith(options))
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if !s.capabilities.has(CapabilityQueryResultView) {
 		response.Header = nil
 	}
@@ -66,7 +79,11 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		if err := s.requireCapability(CapabilityQueryResultView); err != nil {
 			return nil, err
 		}
-		if response.Text, err = queryResultDocument(rendering, document); err != nil {
+		response.Text, err = queryResultDocument(rendering, document)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
+		}
+		if err != nil {
 			return nil, documentStatus(err)
 		}
 		return response, nil
@@ -89,6 +106,9 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		}))
 	}
 	written, err := rendering.WriteViewWith(form, options)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}

@@ -158,22 +158,21 @@ func (s *Server) Run(ctx context.Context, rwc io.ReadWriteCloser) error {
 	}
 }
 
-// lspCodec encodes the wire as the protocol library does, so its optional and
-// union types are written as the specification says; the library wires that
-// codec into protocol.NewServer alone, which Run does not use.
+// lspCodec encodes the wire as the protocol library does, so optional and union types are written as
+// specified; lspMarshal picks the generated encoders natively and the reflection path on WebAssembly.
 type lspCodec struct{}
 
-func (lspCodec) Marshal(v any) ([]byte, error)      { return protocol.Marshal(v) }
+func (lspCodec) Marshal(v any) ([]byte, error)      { return lspMarshal(v) }
 func (lspCodec) Unmarshal(data []byte, v any) error { return protocol.Unmarshal(data, v) }
 
 // runHandler is the chain a served session reads with: cancellation, dispatch
 // off the read loop so one slow request cannot stall the stream, and the custom
 // methods ahead of the protocol's.
 func runHandler(s *Server) jsonrpc2.Handler {
-	serve := s.stdlibHandler(s.debugHandler(s.renderHandler(s.importDiagramHandler(s.modelEditHandler(notificationErrorsStayLocal(s.changeHandler(s.cellHandler(protocol.ServerHandler(s, jsonrpc2.MethodNotFoundHandler)))))))))
+	serve := s.stdlibHandler(s.debugHandler(s.renderHandler(s.relatedHandler(s.importDiagramHandler(s.modelEditHandler(notificationErrorsStayLocal(s.changeHandler(s.cellHandler(protocol.ServerHandler(s, jsonrpc2.MethodNotFoundHandler))))))))))
 	// The lifecycle wrapper runs outside inOrder so that shutdown, exit and
 	// the messages after them are ordered as the client sent them.
-	return s.lifecycleHandler(protocol.CancelHandler(inOrder(answerCancelled(serve))))
+	return s.lifecycleHandler(protocol.CancelHandler(inOrder(s.endedByExit(answerCancelled(serve)))))
 }
 
 // inOrder frees the read loop at once but runs the handlers one at a time in

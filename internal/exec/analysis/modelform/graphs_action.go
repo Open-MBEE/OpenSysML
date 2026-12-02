@@ -148,8 +148,8 @@ type ChainForm struct {
 	Text  string    `json:"text"`
 }
 
-// ConnectionForm is a connector a behavior routes a `send … via` through.
-// Selectors carries each indexed end's index, read from where it was written.
+// ConnectionForm is a connector a behavior routes a `send … via` through. An end
+// is its name path; an indexed one is as written, its index also in Selectors.
 type ConnectionForm struct {
 	Ends      []string          `json:"ends"`
 	Selectors []EndSelectorForm `json:"selectors,omitempty"`
@@ -850,14 +850,14 @@ func (x *graphsExporter) connections(conns []lower.Connection, enclosing *symbol
 		ends := make([]string, 0, len(c.Ends))
 		var selectors []EndSelectorForm
 		for i, end := range c.Ends {
-			// Read the written name, not Path: `'a.b'` and `a.b` flatten alike.
+			ends = append(ends, end.Path)
+			if end.Index == nil {
+				continue
+			}
+			// An indexed end reads the written name, not Path: `'a.b'` and `a.b` flatten alike.
 			name := end.Path
 			if written := x.exprAt(scope, end.TargetAt()); written != nil && written.Text != "" {
 				name = written.Text
-			}
-			ends = append(ends, name)
-			if end.Index == nil {
-				continue
 			}
 			index := x.exprAt(scope, end.IndexAt())
 			if index == nil {

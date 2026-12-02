@@ -1,7 +1,9 @@
 package queryexec
 
 import (
+	"context"
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"math"
 	"slices"
 	"strconv"
@@ -26,6 +28,9 @@ type Context struct {
 	// ElementID reads the elementId a conversion of the model writes for an
 	// element, or why the model has none; without one, elementId is absent.
 	ElementID func(sym *symbols.Symbol) (string, error)
+	// Rendered opens the table a diagram of the model reads its element ids from (view.OpenElementIDs),
+	// asked when a diagram is drawn; without one a diagram carries none.
+	Rendered func() view.ElementIDs
 	// Identity names an element where a frontend reports it under another
 	// identity than its qualified name; nil keeps the qualified name.
 	Identity func(sym *symbols.Symbol) string
@@ -70,6 +75,9 @@ func (c Context) HeldRoot(sym *symbols.Symbol) (Value, bool) {
 
 // Options controls bounded query execution.
 type Options struct {
+	// Context stops the execution once it is done: Execute then fails with the
+	// context's own error. Nil never stops it.
+	Context          context.Context
 	VisitBudget      int
 	InvocationDepth  int
 	InvocationBudget int
@@ -139,6 +147,29 @@ type visitBudget struct {
 	remaining int
 }
 
+// interruptStride is how many operations and rows an execution works through
+// between two looks at its context.
+const interruptStride = 256
+
+// interrupt is the context one execution runs under, looked at once every
+// interruptStride steps, the first included.
+type interrupt struct {
+	ctx   context.Context
+	steps int
+}
+
+// step counts one operation or row, and reports the context's error once it is done.
+func (i *interrupt) step() error {
+	if i.ctx == nil {
+		return nil
+	}
+	i.steps++
+	if i.steps%interruptStride != 1 {
+		return nil
+	}
+	return i.ctx.Err()
+}
+
 type executor struct {
 	definition queryplan.Definition
 	context    Context
@@ -147,6 +178,7 @@ type executor struct {
 	program    map[string]queryplan.Definition
 	budget     *visitBudget
 	calls      *visitBudget
+	interrupt  *interrupt
 	related    *RelationshipTables
 	derived    *derivedValues
 	// metadataTypes memoizes the metadata def each property-string spelling
@@ -212,6 +244,7 @@ func Execute(program *queryplan.Program, context Context, bindings Bindings, opt
 		program:       compiled,
 		budget:        &visitBudget{remaining: budget},
 		calls:         &visitBudget{remaining: calls},
+		interrupt:     &interrupt{ctx: options.Context},
 		related:       related,
 		derived:       &derivedValues{},
 		metadataTypes: make(map[string]*symbols.Symbol),
@@ -236,6 +269,9 @@ func Execute(program *queryplan.Program, context Context, bindings Bindings, opt
 	}
 	rows := make([]Row, len(result.values))
 	for i, value := range result.values {
+		if err := execution.interrupt.step(); err != nil {
+			return nil, err
+		}
 		var cells []Cell
 		if i < len(result.cells) {
 			cells = cloneCells(result.cells[i])
@@ -455,6 +491,9 @@ func scalarValueType(value Value) (semantics.PrimType, bool) {
 }
 
 func (e *executor) evaluate(expression queryplan.Expression) (sequence, error) {
+	if err := e.interrupt.step(); err != nil {
+		return sequence{}, err
+	}
 	switch expression.Operation() {
 	case queryplan.OperationParameter:
 		value, ok := e.bindings[expression.Target()]
@@ -585,6 +624,7 @@ func (e *executor) evaluateInvoke(expression queryplan.Expression) (sequence, er
 		program:       e.program,
 		budget:        e.budget,
 		calls:         e.calls,
+		interrupt:     e.interrupt,
 		related:       e.related,
 		derived:       e.derived,
 		metadataTypes: e.metadataTypes,

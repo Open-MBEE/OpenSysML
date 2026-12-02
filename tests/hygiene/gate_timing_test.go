@@ -111,6 +111,9 @@ func TestGateTimingForcesUncachedRuns(t *testing.T) {
 			t.Errorf("timing script lacks %q", want)
 		}
 	}
+	if saved := strings.Index(source, "GOFLAGS=$(go env GOFLAGS)"); saved < 0 || saved > flags {
+		t.Errorf("GOFLAGS is not read from go env before -count=1 is appended (saved=%d flags=%d)", saved, flags)
+	}
 	doc := readRepoFile(t, "docs/project/test-gate-throughput.md")
 	for _, want := range []string{"GOFLAGS=-count=1", "not cache hits"} {
 		if !strings.Contains(doc, want) {
@@ -483,5 +486,25 @@ func TestGateGuideIsAccountedForInMkDocs(t *testing.T) {
 	nav := strings.Index(config, "\nnav:")
 	if count != 1 || nav < 0 || strings.Index(config, page) > nav {
 		t.Errorf("%s appears %d times; want once in the pre-nav exclusions", page, count)
+	}
+}
+
+// TestGateTimingArmsShareOnePackageBudget pins that the arms differ only in
+// scheduling: the serial arm's -p equals the runner's shards times its -p of one.
+func TestGateTimingArmsShareOnePackageBudget(t *testing.T) {
+	source := readRepoFile(t, "scripts/gate-timing.sh")
+	for _, want := range []string{
+		`env GOFLAGS="$GOFLAGS -p=$packages" make test-quick SHARDS="grpc rest"`,
+		`./cmd/gate-runner -tier quick -shards grpc,rest -concurrency "$packages" -p 1`,
+	} {
+		if !strings.Contains(source, want) {
+			t.Errorf("timing script lacks %q", want)
+		}
+	}
+	doc := readRepoFile(t, "docs/project/test-gate-throughput.md")
+	for _, want := range []string{`GOFLAGS="$GOFLAGS -p=2" make test-quick`, "-concurrency 2 -p 1"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("the timing documentation no longer says %q", want)
+		}
 	}
 }

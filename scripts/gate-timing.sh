@@ -73,6 +73,8 @@ export TMPDIR="$base/temp"
 
 # Both arms must execute tests: without this, the first arm caches successful
 # test results and the second replays them, mixing execution with cache hits.
+# Start from the flags Go itself reads, so ones saved with `go env -w` survive.
+GOFLAGS=$(go env GOFLAGS)
 if [[ -n "${GOFLAGS:-}" ]]; then
   export GOFLAGS="$GOFLAGS -count=1"
 else
@@ -94,14 +96,17 @@ make --no-print-directory stdlib-snapshot
 make --no-print-directory test-quick SHARDS="grpc rest" \
   SKIP_STDLIB_SNAPSHOT=1 TEST_SHARD_COMPILE_ONLY=1
 
-serial='serial make test-quick SHARDS="grpc rest"'
-runner='runner gate-runner -tier quick -concurrency 2'
+# Both arms run this many package test binaries at once: the serial arm as
+# go's -p, the runner as that many shards of one package each.
+packages=2
+serial="serial make test-quick SHARDS=\"grpc rest\" (-p=$packages)"
+runner="runner gate-runner -tier quick -concurrency $packages -p 1"
 set +e
 echo "--- $serial ---"
-/usr/bin/time -f "$serial: %e s %M KB" make test-quick SHARDS="grpc rest"
+/usr/bin/time -f "$serial: %e s %M KB" env GOFLAGS="$GOFLAGS -p=$packages" make test-quick SHARDS="grpc rest"
 serial_status=$?
 echo "--- $runner ---"
-/usr/bin/time -f "$runner: %e s %M KB" go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency 2
+/usr/bin/time -f "$runner: %e s %M KB" go run -C tools ./cmd/gate-runner -tier quick -shards grpc,rest -concurrency "$packages" -p 1
 runner_status=$?
 echo "statuses: serial=$serial_status runner=$runner_status (this script records timings, it is not a gate)"
 exit 0

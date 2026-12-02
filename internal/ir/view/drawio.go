@@ -117,6 +117,11 @@ func (b drawioBox) relativeTo(parent drawioBox) drawioBox {
 func (b drawioBox) right() float64  { return b.X + b.Width }
 func (b drawioBox) bottom() float64 { return b.Y + b.Height }
 
+// overlaps reports whether b and o share an area.
+func (b drawioBox) overlaps(o drawioBox) bool {
+	return b.X < o.right() && o.X < b.right() && b.Y < o.bottom() && o.Y < b.bottom()
+}
+
 // contains reports whether o lies within b.
 func (b drawioBox) contains(o drawioBox) bool {
 	return o.X >= b.X && o.Y >= b.Y && o.right() <= b.right() && o.bottom() <= b.bottom()
@@ -234,12 +239,26 @@ func drawioDiagramID(view string) string {
 	return strings.NewReplacer("::", "-", " ", "_").Replace(view)
 }
 
+// LaneNotices says which flows of a view placing a swimlane are drawn over another flow's placed
+// swimlane and its steps, the Layouts stated nearer than the frame between them needs.
+func (r *Rendering) LaneNotices(options Options) []string {
+	if r.Kind != KindAction || !slices.ContainsFunc(drawioNodes(r.Roots), func(n *Node) bool { return n.Kind == swimlaneKind && n.Geometry.placed() }) {
+		return nil
+	}
+	_, w, err := r.drawioPrepare(options)
+	if err != nil {
+		return nil
+	}
+	return w.crowded
+}
+
 // notices are what the file does not represent, written as leading comments.
 func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	notices := append([]string(nil), r.notices()...)
 	if w.unrouted {
 		notices = append(notices, "edges not routed: this build runs no router; draw.io routes them when the file opens")
 	}
+	notices = append(notices, w.crowded...)
 	for _, i := range w.unroutable {
 		notices = append(notices, fmt.Sprintf("edge %s not routed: the router found no path at this layout; draw.io routes it when the file opens", w.edgeName(r.Edges[i])))
 	}
@@ -263,9 +282,12 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	return notices
 }
 
-// comment writes one leading XML comment; a comment holds no `--`.
+// comment writes one leading XML comment; a comment holds no `--`, however long the run of hyphens.
 func (w *drawioWriter) comment(text string) {
-	w.b.WriteString("<!-- " + strings.ReplaceAll(text, "--", "- -") + " -->\n")
+	for strings.Contains(text, "--") {
+		text = strings.ReplaceAll(text, "--", "- -")
+	}
+	w.b.WriteString("<!-- " + text + " -->\n")
 }
 
 // attr writes one attribute, its value escaped by encoding/xml.
@@ -365,8 +387,8 @@ func drawioEdgeName(edge Edge) drawioName {
 
 // link is a declaration's site, `file:line`, or the link template's URL when
 // one is set; nothing for an origin with no source.
-func (w *drawioWriter) link(origin Origin) string {
-	if url, ok := w.links.URL(origin); ok {
+func (w *drawioWriter) link(origin Origin, elementID string) string {
+	if url, ok := w.links.URL(origin, elementID); ok {
 		return url
 	}
 	if !origin.Located() || w.links.Sites == nil {
@@ -449,7 +471,7 @@ func (w *drawioWriter) writeNode(node *Node, parent, parentFQN string) {
 			label, name = before+head, drawioName{Offset: len(before), Len: len(head)}
 		}
 	}
-	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin), name: name})
+	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin, node.ElementID), name: name})
 	w.attr("style", w.nodeStyle(node, header, len(compartments) > 0 || ellipsis > 0))
 	w.b.WriteString(` vertex="1"`)
 	if collapsed(node) {
@@ -526,7 +548,7 @@ func (w *drawioWriter) writePorts(node *Node, fqn string) {
 		if portFQN == "" && fqn != "" && port.Name != "" && !port.NameSynthesized {
 			portFQN = fqn + "::" + port.Name
 		}
-		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin), name: drawioPortName(port)})
+		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin, port.ElementID), name: drawioPortName(port)})
 		w.attr("style", drawioPortStyle(port, side)+drawioStyleOf(nil, ""))
 		w.b.WriteString(` vertex="1"`)
 		w.attr("parent", node.ID)
@@ -913,7 +935,7 @@ func (w *drawioWriter) writeEdge(i int, edge Edge) {
 		// No route, but an end at a port still leaves through the port's face.
 		anchors = w.faceAnchor("exit", source, w.inward[i]&drawioFrom != 0) + w.faceAnchor("entry", target, w.inward[i]&drawioTo != 0)
 	}
-	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin), name: drawioEdgeName(edge)})
+	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin, edge.ElementID), name: drawioEdgeName(edge)})
 	w.attr("style", drawioEdgeFullStyle(edge, anchors))
 	w.b.WriteString(` edge="1"`)
 	w.attr("parent", "1")

@@ -2,6 +2,7 @@ package libs
 
 import (
 	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -59,9 +60,43 @@ func TestEmbeddedSnapshotIsCurrent(t *testing.T) {
 	if stdlibSnapshot == nil {
 		t.Skip("no snapshot embedded; `make stdlib-snapshot` generates one")
 	}
-	if want := testSnapshot(t); !bytes.Equal(want, stdlibSnapshot) {
+	embedded, err := plainSnapshot(stdlibSnapshot)
+	if err != nil {
+		t.Fatalf("decompress the embedded snapshot: %v", err)
+	}
+	if want := testSnapshot(t); !bytes.Equal(want, embedded) {
 		t.Fatalf("stdlib.snapshot is stale (%d bytes embedded, %d regenerated); run `go generate ./internal/workspace/libs`",
-			len(stdlibSnapshot), len(want))
+			len(embedded), len(want))
+	}
+}
+
+// TestSnapshotIndexAcceptsGzip pins both forms the decode path receives: the
+// plain stream BuildSnapshot writes, and the gzip stream a binary embeds.
+func TestSnapshotIndexAcceptsGzip(t *testing.T) {
+	plain := testSnapshot(t)
+	var compressed bytes.Buffer
+	zw, err := gzip.NewWriterLevel(&compressed, gzip.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zw.Write(plain); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"plain": plain, "gzip": compressed.Bytes()} {
+		idx, err := snapshotIndexFrom(data, BundledSource())
+		if err != nil {
+			t.Errorf("%s snapshot: %v", name, err)
+			continue
+		}
+		if len(idx.LookupQualified("Base::Anything")) == 0 {
+			t.Errorf("%s snapshot: the library is empty", name)
+		}
+	}
+	if _, err := snapshotIndexFrom([]byte{0x1f, 0x8b, 0x00}, BundledSource()); err == nil {
+		t.Error("a broken gzip stream decoded")
 	}
 }
 
@@ -120,7 +155,8 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 	// the inline storage a multi-part name leaves behind (see symbols' tests).
 	if err := graphcmp.Equal(fresh, decoded, graphcmp.SkipFields(
 		"memberCache.generation", "libraryIdentityMemo.gen", "memberCache.children",
-		"memberCache.byName", "memberCache.shortNamed", "QualifiedName.part0",
+		"memberCache.byName", "memberCache.shortNamed", "memberCache.namedBoth", "memberCache.candidates", "memberCache.pastIndex",
+		"QualifiedName.part0",
 	)); err != nil {
 		t.Errorf("decoded index differs from a fresh load: %v", err)
 	}
@@ -145,7 +181,7 @@ func TestSnapshotIndexMatchesFreshLoad(t *testing.T) {
 
 // snapshotKindDigest pins the SymbolKind and PseudostateKind numbering the snapshot
 // stream persists under snapshotFormatVersion; a kind added or moved renumbers the ones after it.
-const snapshotKindDigest = "353315b86d8560a4"
+const snapshotKindDigest = "02efbba6cac02d3f"
 
 func TestSnapshotFormatVersionPinsSymbolKinds(t *testing.T) {
 	var b strings.Builder

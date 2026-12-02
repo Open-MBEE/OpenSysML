@@ -6,25 +6,21 @@
     "nodes": [
       {
         "id": "n0",
-        "elementId": "MissionSequence__LunarMission",
         "kind": "action def",
         "name": "MissionSequence::LunarMission",
         "ports": [
           {
             "id": "n0.0",
-            "elementId": "MissionSequence__LunarMission__budget",
             "name": "budget",
             "direction": "in"
           },
           {
             "id": "n0.1",
-            "elementId": "MissionSequence__LunarMission__landed",
             "name": "landed",
             "direction": "out"
           },
           {
             "id": "n0.2",
-            "elementId": "MissionSequence__LunarMission__returned",
             "name": "returned",
             "direction": "out"
           }
@@ -35,11 +31,11 @@
           "startCol": 5,
           "endLine": 44,
           "endCol": 6
-        }
+        },
+        "shape": "rectangle"
       },
       {
         "id": "n1",
-        "elementId": "MissionSequence__LunarMission__start",
         "kind": "initial",
         "name": "start",
         "nameSynthesized": true,
@@ -50,11 +46,11 @@
           "startCol": 9,
           "endLine": 28,
           "endCol": 21
-        }
+        },
+        "shape": "circle"
       },
       {
         "id": "n2",
-        "elementId": "MissionSequence__LunarMission__translunarInjection",
         "kind": "assign",
         "name": "translunarInjection",
         "detail": "remaining := remaining - 3150 ['m/s']",
@@ -65,11 +61,11 @@
           "startCol": 14,
           "endLine": 29,
           "endCol": 86
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n3",
-        "elementId": "MissionSequence__LunarMission__lunarOrbitInsertion",
         "kind": "assign",
         "name": "lunarOrbitInsertion",
         "detail": "remaining := remaining - 900 ['m/s']",
@@ -80,11 +76,11 @@
           "startCol": 14,
           "endLine": 30,
           "endCol": 85
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n4",
-        "elementId": "MissionSequence__LunarMission__landingGo",
         "kind": "decision",
         "name": "landingGo",
         "parent": "n0",
@@ -94,11 +90,11 @@
           "startCol": 14,
           "endLine": 31,
           "endCol": 31
-        }
+        },
+        "shape": "diamond"
       },
       {
         "id": "n5",
-        "elementId": "MissionSequence__LunarMission__awaitGo",
         "kind": "accept action",
         "name": "awaitGo",
         "detail": "go : GoForDescent",
@@ -106,13 +102,11 @@
         "ports": [
           {
             "id": "n5.0",
-            "elementId": "MissionSequence__LunarMission__awaitGo__go",
             "name": "go",
             "direction": "out"
           },
           {
             "id": "n5.1",
-            "elementId": "bce3ce09-e07f-5493-9ea6-fedc95de5fd4",
             "name": "receiver",
             "direction": "in",
             "inherited": true
@@ -124,11 +118,11 @@
           "startCol": 9,
           "endLine": 35,
           "endCol": 49
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n6",
-        "elementId": "MissionSequence__LunarMission__descent",
         "kind": "assign",
         "name": "descent",
         "detail": "remaining := remaining - 2100 ['m/s']",
@@ -139,11 +133,11 @@
           "startCol": 14,
           "endLine": 36,
           "endCol": 74
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n7",
-        "elementId": "MissionSequence__LunarMission__surfaceOperations",
         "kind": "assign",
         "name": "surfaceOperations",
         "detail": "landed := true",
@@ -154,11 +148,11 @@
           "startCol": 14,
           "endLine": 37,
           "endCol": 61
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n8",
-        "elementId": "MissionSequence__LunarMission__ascent",
         "kind": "assign",
         "name": "ascent",
         "detail": "remaining := remaining - 1870 ['m/s']",
@@ -169,11 +163,11 @@
           "startCol": 14,
           "endLine": 38,
           "endCol": 73
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n9",
-        "elementId": "MissionSequence__LunarMission__transEarthInjection",
         "kind": "assign",
         "name": "transEarthInjection",
         "detail": "remaining := remaining - 1000 ['m/s']",
@@ -184,11 +178,11 @@
           "startCol": 9,
           "endLine": 41,
           "endCol": 81
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n10",
-        "elementId": "MissionSequence__LunarMission__splashdown",
         "kind": "assign",
         "name": "splashdown",
         "detail": "returned := true",
@@ -199,7 +193,8 @@
           "startCol": 14,
           "endLine": 42,
           "endCol": 56
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n11",
@@ -213,12 +208,12 @@
           "startCol": 14,
           "endLine": 43,
           "endCol": 19
-        }
+        },
+        "shape": "ring"
       }
     ],
     "edges": [
       {
-        "elementId": "MissionSequence__LunarMission___406",
         "from": "n1",
         "to": "n2",
         "kind": "succession",
@@ -231,7 +226,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___408",
         "from": "n2",
         "to": "n3",
         "kind": "succession",
@@ -244,7 +238,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4010",
         "from": "n3",
         "to": "n4",
         "kind": "succession",
@@ -283,7 +276,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4015",
         "from": "n5",
         "to": "n6",
         "kind": "succession",
@@ -296,7 +288,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4017",
         "from": "n6",
         "to": "n7",
         "kind": "succession",
@@ -309,7 +300,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4019",
         "from": "n7",
         "to": "n8",
         "kind": "succession",
@@ -322,7 +312,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4020",
         "from": "n8",
         "to": "n9",
         "kind": "succession",
@@ -335,7 +324,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4023",
         "from": "n9",
         "to": "n10",
         "kind": "succession",
@@ -348,7 +336,6 @@
         }
       },
       {
-        "elementId": "MissionSequence__LunarMission___4025",
         "from": "n10",
         "to": "n11",
         "kind": "succession",
@@ -493,6 +480,29 @@
         },
         "assignments": {
           "featureName": "assignments",
+          "values": [
+            {
+              "instanceId": "3"
+            },
+            {
+              "instanceId": "4"
+            },
+            {
+              "instanceId": "7"
+            },
+            {
+              "instanceId": "8"
+            },
+            {
+              "instanceId": "6"
+            },
+            {
+              "instanceId": "9"
+            },
+            {
+              "instanceId": "10"
+            }
+          ],
           "materialized": true
         },
         "awaitGo": {
@@ -632,20 +642,23 @@
         "splashdown": {
           "featureName": "splashdown",
           "value": {
-            "instanceId": "8"
+            "instanceId": "10"
           },
           "materialized": true
         },
         "start": {
           "featureName": "start",
           "value": {
-            "instanceId": "9"
+            "instanceId": "11"
           },
           "materialized": true
         },
         "subactions": {
           "featureName": "subactions",
           "values": [
+            {
+              "instanceId": "5"
+            },
             {
               "instanceId": "3"
             },
@@ -656,19 +669,16 @@
               "instanceId": "7"
             },
             {
-              "instanceId": "10"
+              "instanceId": "8"
             },
             {
               "instanceId": "6"
             },
             {
-              "instanceId": "11"
+              "instanceId": "9"
             },
             {
-              "instanceId": "8"
-            },
-            {
-              "instanceId": "5"
+              "instanceId": "10"
             }
           ],
           "materialized": true
@@ -676,7 +686,7 @@
         "surfaceOperations": {
           "featureName": "surfaceOperations",
           "value": {
-            "instanceId": "10"
+            "instanceId": "8"
           },
           "materialized": true
         },
@@ -687,7 +697,7 @@
         "transEarthInjection": {
           "featureName": "transEarthInjection",
           "value": {
-            "instanceId": "11"
+            "instanceId": "9"
           },
           "materialized": true
         },
@@ -1386,7 +1396,7 @@
       }
     },
     {
-      "id": "8",
+      "id": "10",
       "typeSymbolId": "MissionSequence::LunarMission::splashdown",
       "featureValues": {
         "acceptSubactions": {
@@ -1462,7 +1472,7 @@
       }
     },
     {
-      "id": "10",
+      "id": "8",
       "typeSymbolId": "MissionSequence::LunarMission::surfaceOperations",
       "featureValues": {
         "acceptSubactions": {
@@ -1538,7 +1548,7 @@
       }
     },
     {
-      "id": "11",
+      "id": "9",
       "typeSymbolId": "MissionSequence::LunarMission::transEarthInjection",
       "featureValues": {
         "acceptSubactions": {

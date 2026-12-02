@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -125,8 +123,10 @@ func TestRenderedElementsCarryTheLinkIdentity(t *testing.T) {
 	}
 }
 
-// TestAnonymousConnectorsHaveDistinctElementIDs pins one durable id per unnamed
-// connector that resolves to its declaration and written {id} anchor.
+// TestAnonymousConnectorsHaveDistinctElementIDs pins an id per unnamed connector
+// declaration: the index names them all after their owner, but a canvas has to tell
+// which connector a click selected. Each id must be the one the table holds for the
+// edge's own declaration, and the written {id} anchor must carry the same value.
 func TestAnonymousConnectorsHaveDistinctElementIDs(t *testing.T) {
 	const doc = "anonymous-connector-ids.sysml"
 	renderer, index := loadFixture(t, doc)
@@ -135,10 +135,6 @@ func TestAnonymousConnectorsHaveDistinctElementIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope := index.DocumentRoot(doc)
-	byName := make(map[string]*symbols.Symbol)
-	for sym, name := range renderer.derivePositional(doc) {
-		byName[name] = sym
-	}
 
 	seen := make(map[string]bool)
 	var edges int
@@ -159,15 +155,8 @@ func TestAnonymousConnectorsHaveDistinctElementIDs(t *testing.T) {
 		if sym == nil {
 			t.Fatalf("no declaration at %v", edge.Origin.Span)
 		}
-		positional := renderer.positionalOf(doc, sym)
-		if positional == "" {
-			t.Fatalf("connection %q has no positional identity", edge.Kind)
-		}
-		if want := identity.DerivedElementID(positional); edge.ElementID != want {
-			t.Errorf("connection id = %q, want the positional identity %q", edge.ElementID, want)
-		}
-		if resolved := byName[positional]; resolved != sym {
-			t.Errorf("positional identity %q resolves to %v, want the connection at %v", positional, resolved, edge.Origin.Span)
+		if want := (declarationIDs{}).ElementID(sym); edge.ElementID != want {
+			t.Errorf("connection id = %q, want %q, the id the table holds for the connection at %v", edge.ElementID, want, edge.Origin.Span)
 		}
 	}
 	if edges < 2 {

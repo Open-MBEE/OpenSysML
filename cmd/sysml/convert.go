@@ -97,6 +97,7 @@ func runConvert(files []string) (status int, err error) {
 	for _, notice := range convert.Notices(from, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
+	reportImpliedOmitted(to)
 	// A v2 model may be rewritten in place; an FMU's archive, read in place,
 	// would be lost.
 	if from == convert.FormatFMU && outputPath != "" && input != "-" && samePath(outputPath, input) {
@@ -390,6 +391,7 @@ func convertRecorded(input string, to convert.Format) (int, error) {
 			fmt.Fprintln(os.Stderr, line)
 		}
 	}
+	reportImpliedOmitted(to)
 	return exitHolds, nil
 }
 
@@ -399,11 +401,19 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 	opts := convert.Options{Warn: func(message string) {
 		fmt.Fprintf(os.Stderr, "warning: %s\n", message)
 	}}
-	if (libraryReferencesPath != "" || includeLibraryStubs || inheritedMembers) && to != convert.FormatAPIJSON {
-		return opts, errors.New("-library-references, -include-library-stubs and -inherited-members require -convert api-json")
+	if (libraryReferencesPath != "" || includeLibraryStubs || inheritedMembers || interchangeForm) && to != convert.FormatAPIJSON {
+		return opts, errors.New("-library-references, -include-library-stubs, -inherited-members and -interchange require -convert api-json")
 	}
 	opts.IncludeLibraryStubs = includeLibraryStubs
 	opts.InheritedMembers = inheritedMembers
+	opts.Interchange = interchangeForm
+	if includeImplied && from != convert.FormatSysML {
+		return opts, errors.New("-include-implied applies to a model in the textual notation: the implied relationships are those of the model as analyzed")
+	}
+	if includeImplied && interchangeForm {
+		return opts, convert.ErrInterchangeIncludesImplied
+	}
+	opts.IncludeImplied = includeImplied
 	if keepLineBreaks && (from != convert.FormatSysML || to != convert.FormatSysML) {
 		return opts, errors.New("-keep-line-breaks applies to -convert sysml or kerml of a model in that notation")
 	}
@@ -413,6 +423,10 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 		opts.LibraryReferences = func(refs []export.APIJSONLibraryReference) { conversionLibraryReferences = refs }
 	}
 	if idForm == "" {
+		// The normative schema's "@id" is a uuid; an FMU is converted through the notation.
+		if interchangeForm && (from == convert.FormatSysML || from == convert.FormatFMU) {
+			opts.ID = export.IDUUID
+		}
 		return opts, nil
 	}
 	if from != convert.FormatSysML || (to != convert.FormatTurtle && to != convert.FormatAPIJSON) {
@@ -608,6 +622,7 @@ func convertModel(files []string, to convert.Format) (int, error) {
 	for _, notice := range convert.Notices(convert.FormatSysML, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
+	reportImpliedOmitted(to)
 	opts, err := convertOptions(convert.FormatSysML, to)
 	if err != nil {
 		return 0, err
@@ -645,4 +660,11 @@ func writeLibraryReferences() error {
 	}
 	_, err = export.WriteFile(libraryReferencesPath, append(data, '\n'))
 	return err
+}
+
+// reportImpliedOmitted says, where -include-implied asks for output in the notation, that it holds no implied relationship.
+func reportImpliedOmitted(to convert.Format) {
+	if includeImplied && to == convert.FormatSysML {
+		fmt.Fprintf(os.Stderr, "note: %s\n", convert.ImpliedOmittedNotice)
+	}
 }

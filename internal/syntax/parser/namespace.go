@@ -273,6 +273,11 @@ func (p *Parser) parseRepresentationIdentification() ast.Identification {
 	return id
 }
 
+// atVisibility reports whether a public/private/protected prefix comes next.
+func (p *Parser) atVisibility() bool {
+	return p.atKeyword("public") || p.atKeyword("private") || p.atKeyword("protected")
+}
+
 // parseVisibility reads an optional public/private/protected prefix.
 func (p *Parser) parseVisibility() ast.Visibility {
 	switch {
@@ -576,10 +581,16 @@ func (p *Parser) expectCommentBody(start int) source.Span {
 	return p.spanFrom(start)
 }
 
-// pendingCommentAfter reports whether the pending /* */ comment starts at or
-// after off, i.e. belongs to the element being parsed rather than an earlier one.
+// pendingCommentAfter reports whether a /* */ comment lies between off and the current token,
+// i.e. is the body of the element being parsed. Comments lexed further ahead do not count.
 func (p *Parser) pendingCommentAfter(off int) bool {
-	return p.hasPendingComment && p.pendingComment.Offset >= off
+	next := p.peek().Span.Offset
+	for i := len(p.comments) - 1; i >= 0 && p.comments[i].next.Span.Offset >= next; i-- {
+		if p.comments[i].next.Span.Offset == next && p.comments[i].span.Offset >= off {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Parser) parseComment(start int) ast.Node {

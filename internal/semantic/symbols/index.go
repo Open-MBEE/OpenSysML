@@ -117,6 +117,18 @@ type Index struct {
 	// starts with nothing dirty and records only what its own documents changed.
 	dirtyNS     map[string]nsChange
 	lastTargets *layer[string, []resolvedImport]
+	// unnamed holds, while importersToRefresh reads an index nothing changes, the
+	// names namesByLookup found unbound from outside their namespaces.
+	unnamed map[namedIn]bool
+	// lookup holds, over the same reading, what the imports left to name lookup may bring.
+	lookup *targetLookup
+	// looking holds, while an importer resolves an import, what the reading it keeps read.
+	looking *lookReads
+	// leftToLookup holds, while every importer is derived afresh, the imports whose
+	// targets were left to name lookup: they stay so, which lets the derivation settle.
+	leftToLookup map[namedIn]bool
+	// boundAfresh holds, over the same derivation, the target each import was bound to.
+	boundAfresh map[namedIn]string
 
 	// cyclic maps a namespace to the ones it is on a cycle of wildcard imports
 	// with, itself included, in name order.
@@ -163,6 +175,9 @@ type Index struct {
 	// its first write since the last TakeChanges (noteBefore).
 	changesBefore map[string]registration
 	reads         ReadRecorder
+	// registeredOnly marks the view name lookup reads on behalf of LookupQualified,
+	// which answers with registered names alone.
+	registeredOnly bool
 }
 
 // reexportClaim is one document's claim on a re-export: whether its imports
@@ -500,7 +515,17 @@ func (idx *Index) AddRecordedDocument(name string, kind source.Kind, rs *Scope, 
 // namespace registered under pkgFQN, and marks that namespace for expansion.
 func (idx *Index) setWildcardImports(pkgFQN, doc string, imports []WildcardImport) {
 	writableMap(idx.wildcardMeta, pkgFQN)[doc] = imports
-	idx.lastTargets.del(pkgFQN) // its import set changed: expand it again
+	idx.importSetChanged(pkgFQN)
+}
+
+// importSetChanged marks the namespace under pkgFQN for expansion because the imports
+// stated through it changed. What its other imports name may have changed with them,
+// so what an earlier expansion derived is dropped rather than added to.
+func (idx *Index) importSetChanged(pkgFQN string) {
+	if _, expanded := idx.lastTargets.get(pkgFQN); expanded {
+		idx.purgeReexportsUnder(pkgFQN)
+	}
+	idx.lastTargets.del(pkgFQN)
 	idx.changedNamespace(pkgFQN)
 }
 
@@ -554,6 +579,8 @@ func (idx *Index) expandToFixpoint() {
 	// Deriving every importer from an empty re-export state is the computation a
 	// fresh build performs: it only ever adds, so it settles.
 	idx.purgeAllReexports()
+	idx.leftToLookup, idx.boundAfresh = map[namedIn]bool{}, map[namedIn]string{}
+	defer func() { idx.leftToLookup, idx.boundAfresh = nil, nil }()
 	for idx.expandRound(true) {
 	}
 }
@@ -569,7 +596,7 @@ const expansionRounds = 16
 func (idx *Index) expandRound(deriveOnly bool) bool {
 	changed := idx.dirtyNS
 	idx.dirtyNS = make(map[string]nsChange)
-	purge, derive := idx.importersToRefresh(changed, deriveOnly)
+	purge, derive, now := idx.importersToRefresh(changed, deriveOnly)
 	if len(purge) == 0 && len(derive) == 0 {
 		return false
 	}
@@ -577,7 +604,11 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 	// another cannot copy re-exports that are about to be dropped.
 	for _, pkgFQN := range purge {
 		idx.purgeReexportsUnder(pkgFQN)
-		idx.lastTargets.del(pkgFQN)
+	}
+	// An importer is derived against what its imports name now: derived against none,
+	// an import led by an alias another one brought would name another target each round.
+	for pkgFQN, targets := range now {
+		idx.lastTargets.set(pkgFQN, targets)
 	}
 	for _, pkgFQN := range derive {
 		idx.expandImporter(pkgFQN)
@@ -588,37 +619,49 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 // importersToRefresh splits the importers a change can have reached into the
 // ones whose re-exports no longer follow from their imports, and the ones to
 // derive — the former plus those importing a namespace that gained members. Both
-// are in name order, so the outcome does not depend on map iteration order.
-func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string) {
+// are in name order, so the outcome does not depend on map iteration order. now
+// holds what the imports of a purged or never expanded importer resolve to.
+func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string, now map[string][]resolvedImport) {
 	pkgFQNs := idx.wildcardMeta.keys()
 	sort.Strings(pkgFQNs)
+	if idx.reads == nil {
+		idx.unnamed, idx.lookup = map[namedIn]bool{}, &targetLookup{leaving: map[string]bool{}}
+		defer func() { idx.unnamed, idx.lookup = nil, nil }()
+	}
 
+	library := idx.libraryTargetsHeld()
+	now = map[string][]resolvedImport{}
 	for _, pkgFQN := range pkgFQNs {
-		now := idx.resolveImports(pkgFQN)
+		named, held := library[pkgFQN]
+		if !held {
+			named = idx.resolveImports(pkgFQN)
+		}
 		last, expanded := idx.lastTargets.get(pkgFQN)
 		if !expanded {
 			derive = append(derive, pkgFQN)
+			now[pkgFQN] = named
 			continue
 		}
 		// It is stale when an import names another namespace than it did, or when a
 		// namespace it read members from — then or now — lost some.
-		stale := !sameImports(last, now) ||
-			lostMembers(changed, last) || lostMembers(changed, now)
+		stale := !sameImports(last, named) ||
+			lostMembers(changed, last) || lostMembers(changed, named)
 		if stale {
 			if !deriveOnly {
 				purge = append(purge, pkgFQN)
+				now[pkgFQN] = named
 			}
 			derive = append(derive, pkgFQN)
 			continue
 		}
-		for _, imp := range now {
+		for _, imp := range named {
 			if imp.fqn != "" && changed[imp.fqn].gained {
 				derive = append(derive, pkgFQN)
 				break
 			}
 		}
 	}
-	return purge, derive
+	return purge, derive, now
 }
 
 // statedImport is one wildcard import as declared: the document stating it, its
@@ -659,15 +702,32 @@ func (idx *Index) imports(pkgFQN string) []statedImport {
 	return out
 }
 
+// importsIn is imports, listed once per reading.
+func (idx *Index) importsIn(pkgFQN string, look *targetLookup) []statedImport {
+	stated, ok := look.imports[pkgFQN]
+	if !ok {
+		stated = idx.imports(pkgFQN)
+		if look.imports == nil {
+			look.imports = map[string][]statedImport{}
+		}
+		look.imports[pkgFQN] = stated
+	}
+	return stated
+}
+
 // resolveImports pairs each import stated through pkgFQN with the FQN its target
 // resolves to against the index as it stands.
 func (idx *Index) resolveImports(pkgFQN string) []resolvedImport {
 	stated := idx.imports(pkgFQN)
 	out := make([]resolvedImport, len(stated))
+	look := idx.lookup
+	if look == nil {
+		look = &targetLookup{leaving: map[string]bool{}}
+	}
 	for i, imp := range stated {
 		out[i] = resolvedImport{
 			doc:     imp.doc,
-			fqn:     idx.resolveWildcardTarget(pkgFQN, imp.target),
+			fqn:     idx.wildcardTarget(pkgFQN, imp.target, imp.all, look),
 			private: imp.private,
 			all:     imp.all,
 		}
@@ -733,8 +793,17 @@ func (idx *Index) expandImporter(pkgFQN string) {
 	stated := idx.imports(pkgFQN)
 	cycle := idx.cyclic.at(pkgFQN)
 	reads := idx.noteExpanded(pkgFQN)
+	// A re-export changes what a reading answers, but not the imports a namespace states.
+	names, imports := map[statedAt]*statedNames{}, map[string][]statedImport{pkgFQN: stated}
+	var look *targetLookup
 	for _, imp := range stated {
-		targetFQN := idx.resolveWildcardTarget(pkgFQN, imp.target)
+		// One reading serves the imports until a re-export moves what it read.
+		if look == nil {
+			look = &targetLookup{leaving: map[string]bool{}, stated: names, imports: imports, reads: newLookReads()}
+		}
+		idx.looking = look.reads
+		targetFQN := idx.wildcardTarget(pkgFQN, imp.target, imp.all, look)
+		idx.looking = nil
 		if targetFQN == "" {
 			continue // target not found or ambiguous
 		}
@@ -753,14 +822,19 @@ func (idx *Index) expandImporter(pkgFQN string) {
 		direct := []gateRoute{{filters: gate, via: viaOnCycle(cycle, nil, targetFQN, true)}}
 		for _, child := range idx.importedChildren(targetFQN, imp.all) {
 			// Extract child's primary name
-			childName := LastSegment(child.Name)
-			idx.reexportGated(joinFQN(pkgFQN, childName), child, imp.doc, hop,
-				idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, childName, child}, gate, imp.all))
+			childName := MemberName(child)
+			moved := idx.reexportGated(joinFQN(pkgFQN, childName), child, imp.doc, hop,
+				idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, childName, child}, gate, imp.all)) &&
+				look != nil && look.reads.read(joinFQN(pkgFQN, childName))
 
 			// Also re-export under short name if different from primary name
 			if child.HasShortName() && child.ShortName != childName {
-				idx.reexportGated(joinFQN(pkgFQN, child.ShortName), child, imp.doc, hop,
-					idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, child.ShortName, child}, gate, imp.all))
+				moved = (idx.reexportGated(joinFQN(pkgFQN, child.ShortName), child, imp.doc, hop,
+					idx.routesOnward(pkgFQN, cycle, direct, takenName{targetFQN, child.ShortName, child}, gate, imp.all)) &&
+					look != nil && look.reads.read(joinFQN(pkgFQN, child.ShortName))) || moved
+			}
+			if moved {
+				look = nil
 			}
 		}
 	}
@@ -779,10 +853,138 @@ func (idx *Index) expandImporter(pkgFQN string) {
 // A relative target is searched from the importing package outward through its
 // enclosing packages before the global namespace, as KerML 8.2.3.5 resolves a
 // name: KerML::Core's `import Root::*` names its sibling KerML::Root.
-func (idx *Index) resolveWildcardTarget(pkgFQN, targetText string) string {
+func (idx *Index) resolveWildcardTarget(pkgFQN, targetText string, all bool) string {
+	return idx.wildcardTarget(pkgFQN, targetText, all, &targetLookup{leaving: map[string]bool{}})
+}
+
+// wildcardTarget is resolveWildcardTarget, keeping in leaving what leavesToLookup
+// answers: one map serves every import read against the same index state.
+func (idx *Index) wildcardTarget(pkgFQN, targetText string, all bool, look *targetLookup) string {
+	stated := namedIn{pkgFQN, targetText}
+	if idx.leftToLookup == nil {
+		return idx.seekWildcardTarget(stated, all, look)
+	}
+	if idx.leftToLookup[stated] {
+		return ""
+	}
+	// While every importer is derived afresh an import keeps the target it was bound
+	// to: one that would move is left to name lookup, which lets the derivation settle.
+	fqn := idx.seekWildcardTarget(stated, all, look)
+	if bound := idx.boundAfresh[stated]; bound != "" && bound != fqn {
+		idx.leftToLookup[stated] = true
+		return ""
+	}
+	if fqn != "" {
+		idx.boundAfresh[stated] = fqn
+	}
+	return fqn
+}
+
+// seekWildcardTarget resolves the target of the wildcard import stated against the
+// index as it stands.
+func (idx *Index) seekWildcardTarget(stated namedIn, all bool, look *targetLookup) string {
+	pkgFQN, targetText := stated.fqn, stated.name
+	first, rest, qualified := strings.Cut(targetText, "::")
+	walk := lookupWalk{name: first, importer: pkgFQN, target: targetText, seen: look.unseen(), look: look}
+	defer look.recycle(walk.seen)
+seek:
 	for prefix := pkgFQN; prefix != ""; {
-		if fqn, ok := idx.wildcardTargetAt(prefix + "::" + targetText); ok {
+		key := prefix + "::" + first
+		idx.readName(prefix)
+		idx.readName(key)
+		// A member the namespace owns is found before any import of its name.
+		owned := idx.declaresUnder(key)
+		if !owned && idx.mayInherit(prefix) {
+			// What the namespace inherits is the semantic model's to answer.
+			if idx.leftToLookup != nil {
+				idx.leftToLookup[stated] = true
+			}
+			return ""
+		}
+		if !owned && idx.namesByLookup(prefix, key, true, &walk) {
+			// The segment is bound as name lookup reads it here, when the index can tell.
+			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
+			switch {
+			case found && qualified:
+				return idx.memberTarget(fqn, rest, all, look)
+			case found:
+				return fqn
+			case known:
+				// Nothing bears it here, or what does hides each other: it is sought further out.
+				if i := lastSeparator(prefix); i >= 0 {
+					prefix = prefix[:i]
+					continue
+				}
+				break seek
+			}
+			if idx.leftToLookup != nil {
+				idx.leftToLookup[stated] = true
+			}
+			return ""
+		}
+		// What an import whose target name lookup follows brought binds no other
+		// import's first segment by itself: beside one, the segment is bound to the
+		// one namespace name lookup reads there, when the index can tell.
+		if !owned && idx.leavesToLookup(prefix, look) {
+			brings := idx.leftBrings(prefix, first, look)
+			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
+			switch {
+			case found:
+				if !brings {
+					idx.noteUnnamed(&walk)
+				}
+				if qualified {
+					fqn = idx.memberTarget(fqn, rest, all, look)
+				}
+			case known && !brings:
+				// None or several bear it here: it is sought further out.
+				if i := lastSeparator(prefix); i >= 0 {
+					prefix = prefix[:i]
+					continue
+				}
+				break seek
+			}
+			if fqn == "" && idx.leftToLookup != nil {
+				idx.leftToLookup[stated] = true
+			}
 			return fqn
+		}
+		// The nearest namespace binding the first segment binds the target. Past a
+		// segment a wildcard import brought, the rest is left to name lookup too.
+		if fqn, ok := idx.wildcardTargetAt(key); ok {
+			// Whether a filtered import brings the segment is the semantic model's to
+			// answer, so the target is left to name lookup.
+			if !owned && idx.conditional(key) {
+				if idx.leftToLookup != nil {
+					idx.leftToLookup[stated] = true
+				}
+				return ""
+			}
+			idx.noteUnnamed(&walk)
+			switch {
+			case !qualified:
+				return fqn
+			case owned:
+				return idx.memberTarget(fqn, rest, all, look)
+			}
+			// Past a segment a wildcard import brought, the rest is read as name lookup
+			// reads the segment here, when the index can tell.
+			fqn, found, known := idx.boundBeside(pkgFQN, targetText, prefix, first, look)
+			switch {
+			case found:
+				return idx.memberTarget(fqn, rest, all, look)
+			case !known:
+				return ""
+			}
+		} else if len(idx.reexported.at(key)) > 1 {
+			// Of several its wildcard imports brought, the one name lookup reads here.
+			if fqn, found, _ := idx.boundBeside(pkgFQN, targetText, prefix, first, look); found {
+				idx.noteUnnamed(&walk)
+				if qualified {
+					fqn = idx.memberTarget(fqn, rest, all, look)
+				}
+				return fqn
+			}
 		}
 		i := lastSeparator(prefix)
 		if i < 0 {
@@ -790,14 +992,457 @@ func (idx *Index) resolveWildcardTarget(pkgFQN, targetText string) string {
 		}
 		prefix = prefix[:i]
 	}
+	idx.noteUnnamed(&walk)
 
 	// Global namespace
-	if fqn, ok := idx.wildcardTargetAt(targetText); ok {
-		return fqn
+	idx.readName(first)
+	if fqn, ok := idx.wildcardTargetAt(first); ok {
+		if !qualified {
+			return fqn
+		}
+		return idx.memberTarget(fqn, rest, all, look)
 	}
 
 	// Target not found or ambiguous
 	return ""
+}
+
+// anyClaim reports whether fn holds for a claim among docs.
+func anyClaim(docs map[string]*reexportClaim, fn func(*reexportClaim) bool) bool {
+	for _, c := range docs {
+		if fn(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// unconditional reports whether a route of the claim carries no element-filter condition.
+func (c *reexportClaim) unconditional() bool {
+	return slices.ContainsFunc(c.routes, func(route gateRoute) bool {
+		return !slices.ContainsFunc(route.filters, func(f ElementFilter) bool { return !f.IsZero() })
+	})
+}
+
+// conditional reports whether every route to a re-export under key carries an
+// element-filter condition, so that none makes it a member there unconditionally.
+func (idx *Index) conditional(key string) bool {
+	reexported := idx.reexported.at(key)
+	for _, sym := range idx.fqn.at(key) {
+		if !reexported.has(sym) {
+			return false
+		}
+		for _, claim := range idx.reexportDocs.at(reexportKey{fqn: key, sym: sym}) {
+			if claim.unconditional() {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// leavesToLookup reports whether the namespace under fqn states a wildcard import
+// left to name lookup (see leftBy), which may then bring any name.
+func (idx *Index) leavesToLookup(fqn string, look *targetLookup) bool {
+	leaving := look.leaving
+	if left, done := leaving[fqn]; done {
+		return left
+	}
+	leaving[fqn] = false
+	// Many documents may state the same import: it is asked about once.
+	asked := map[string]bool{}
+	for _, imports := range idx.wildcardMeta.at(fqn) {
+		for _, imp := range imports {
+			if asked[imp.Target] {
+				continue
+			}
+			asked[imp.Target] = true
+			if idx.leftBy(fqn, imp.Target, look) {
+				leaving[fqn] = true
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// leftBy reports whether a namespace on the way out from fqn binds the first segment
+// of target, a wildcard import fqn states, by a named import or an alias, or may inherit it.
+func (idx *Index) leftBy(fqn, target string, look *targetLookup) bool {
+	stated := namedIn{fqn, target}
+	if left, ok := look.left[stated]; ok {
+		return left
+	}
+	outer := look.passed
+	look.passed = 0
+	left := idx.seekLeftBy(fqn, target, look)
+	// An answer that passed over what is pending holds only while it is.
+	if look.passed == 0 {
+		if look.left == nil {
+			look.left = map[namedIn]bool{}
+		}
+		look.left[stated] = left
+	}
+	look.passed |= outer
+	return left
+}
+
+// seekLeftBy answers leftBy against the index as it stands.
+func (idx *Index) seekLeftBy(fqn, target string, look *targetLookup) bool {
+	first, _, _ := strings.Cut(target, "::")
+	walk := lookupWalk{name: first, importer: fqn, target: target, seen: look.unseen(), look: look}
+	defer look.recycle(walk.seen)
+	for prefix := fqn; prefix != ""; {
+		key := prefix + "::" + first
+		idx.readName(prefix)
+		idx.readName(key)
+		if idx.declaresUnder(key) {
+			break
+		}
+		if idx.mayInherit(prefix) || idx.namesByLookup(prefix, key, true, &walk) || (prefix != fqn && idx.leftBrings(prefix, first, look)) {
+			return true
+		}
+		if _, ok := idx.wildcardTargetAt(key); ok {
+			break
+		}
+		i := lastSeparator(prefix)
+		if i < 0 {
+			break
+		}
+		prefix = prefix[:i]
+	}
+	idx.noteUnnamed(&walk)
+	return false
+}
+
+// memberTarget resolves path, the rest of a wildcard import's target, under fqn: to "" when
+// a segment is not one member declared or re-exported there that the import sees (all: every one).
+func (idx *Index) memberTarget(fqn, path string, all bool, look *targetLookup) string {
+	for more := true; more && fqn != ""; {
+		var name string
+		name, path, more = strings.Cut(path, "::")
+		key := fqn + "::" + name
+		idx.readName(key)
+		if idx.namesByLookup(fqn, key, all, &lookupWalk{name: name, look: look}) {
+			// A named import or an alias binds the segment: to what name lookup reads there.
+			members, known := idx.membersByLookup(fqn, name, all, nil, look)
+			if !known || len(members) != 1 {
+				return ""
+			}
+			fqn = members[0]
+			continue
+		}
+		if fqn, _ = idx.wildcardTargetAt(key); !all && !idx.namedFromOutside(key) {
+			return ""
+		}
+	}
+	return fqn
+}
+
+// mayInherit reports whether a namespace declared under fqn is no package: it may
+// inherit a member, which name lookup finds before what is owned further out (KerML 8.2.3.5.4).
+func (idx *Index) mayInherit(fqn string) bool {
+	imported := idx.reexported.at(fqn)
+	return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
+		return !imported.has(sym) && sym.Kind != SymbolPackage && sym.Kind != SymbolAlias
+	})
+}
+
+// declaresUnder reports whether a member its namespace owns, not an alias or an
+// import, is registered under key.
+func (idx *Index) declaresUnder(key string) bool {
+	imported := idx.reexported.at(key)
+	for _, sym := range idx.fqn.at(key) {
+		if !imported.has(sym) && sym.Kind != SymbolAlias {
+			return true
+		}
+	}
+	return false
+}
+
+// namedFromOutside reports whether key is named from outside its namespace: no
+// private declaration bears it, nor only what a private import brought.
+func (idx *Index) namedFromOutside(key string) bool {
+	imported, hidden := idx.reexported.at(key), idx.hidden.at(key)
+	kept, owned := false, false
+	for _, sym := range idx.fqn.at(key) {
+		switch {
+		case hidden.has(sym):
+			kept = true
+		case imported.has(sym):
+		case !VisibleOutside(sym.Visibility):
+			return false
+		default:
+			owned = true
+		}
+	}
+	// A member the namespace owns is read before what an import brought under its name.
+	return owned || !kept
+}
+
+// lookupWalk is one search for the namespaces binding name by an `import A::name;`
+// or an alias, which only name lookup follows (KerML 8.2.3.5.4); seen bound it not.
+type lookupWalk struct {
+	name string
+	seen map[string]bool
+	// look is the reading the walk is part of.
+	look *targetLookup
+	// importer states the import being resolved as target: what that import
+	// itself brought binds nothing for it (skipped).
+	importer, target string
+	skipped          bool
+	// aliases keeps whether an alias called name is registered at all: 1 yes, -1 no.
+	aliases int8
+}
+
+// statedNames is what the imports a namespace states may bind by themselves: the
+// last segments of its named imports and of its recursive ones.
+type statedNames struct {
+	named, recursive map[string]bool
+}
+
+// statedNames reads the imports stated by the namespace under fqn, those visible
+// outside it unless inside is set, once per reading: many documents may declare it.
+func (idx *Index) statedNames(fqn string, inside bool, look *targetLookup) *statedNames {
+	at := statedAt{fqn, inside}
+	if stated, ok := look.stated[at]; ok {
+		return stated
+	}
+	stated := &statedNames{}
+	reexported := idx.reexported.at(fqn)
+	for _, sym := range idx.fqn.at(fqn) {
+		if sym.Scope == nil || reexported.has(sym) {
+			continue
+		}
+		for _, imp := range sym.Scope.Imports() {
+			if (!inside && !VisibleOutside(imp.Visibility)) || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+				continue
+			}
+			last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
+			switch {
+			case imp.IsRecursive:
+				if stated.recursive == nil {
+					stated.recursive = map[string]bool{}
+				}
+				stated.recursive[last] = true
+			case imp.Kind == ast.ImportMembership:
+				if stated.named == nil {
+					stated.named = map[string]bool{}
+				}
+				stated.named[last] = true
+			}
+		}
+	}
+	if look.stated == nil {
+		look.stated = map[statedAt]*statedNames{}
+	}
+	look.stated[at] = stated
+	return stated
+}
+
+// mayBind reports whether an import among stated may bind name by itself (see mayName),
+// answered once per reading.
+func (idx *Index) mayBind(stated *statedNames, name string, look *targetLookup) bool {
+	if stated.named[name] {
+		return true
+	}
+	if len(stated.named) == 0 && len(stated.recursive) == 0 {
+		return false
+	}
+	at := bindingOf{stated, name}
+	if binds, ok := look.binds[at]; ok {
+		return binds
+	}
+	binds := idx.reachedBelow(stated, name, look) || idx.namedByShort(stated, name)
+	if look.binds == nil {
+		look.binds = map[bindingOf]bool{}
+	}
+	look.binds[at] = binds
+	return binds
+}
+
+// reachedBelow reports whether a recursive import among stated may reach an element
+// called name: namedUnder of one of them, read for all of them at once.
+func (idx *Index) reachedBelow(stated *statedNames, name string, look *targetLookup) bool {
+	if len(stated.recursive) == 0 {
+		return false
+	}
+	renames, ok := look.renames[stated]
+	if !ok {
+		for last := range stated.recursive {
+			if renames = idx.renamed(last); renames {
+				break
+			}
+		}
+		if look.renames == nil {
+			look.renames = map[*statedNames]bool{}
+		}
+		look.renames[stated] = renames
+	}
+	if renames {
+		return true
+	}
+	idx.readSegment(name)
+	above := func(member string) bool {
+		// Every run of segments short of the last is a namespace the member lies below.
+		var seps [8]int
+		at := seps[:0]
+		for i := 0; i+1 < len(member); i++ {
+			if member[i] == ':' && member[i+1] == ':' {
+				at = append(at, i)
+			}
+		}
+		for i := -1; i < len(at); i++ {
+			from := 0
+			if i >= 0 {
+				from = at[i] + 2
+			}
+			for _, to := range at[i+1:] {
+				if to > from && stated.recursive[member[from:to]] {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return idx.anySegmentName(name, above)
+}
+
+// namedByShort reports whether a named import among stated may bind name as the second
+// name of the element it is written for.
+func (idx *Index) namedByShort(stated *statedNames, name string) bool {
+	if len(stated.named) == 0 {
+		return false
+	}
+	idx.readSegment(name)
+	short := func(fqn string) bool {
+		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
+			_, ok := shortNamed(sym)
+			return ok
+		})
+	}
+	// bySegment omits root-level names.
+	if !idx.anySegmentName(name, short) && !short(name) {
+		return false
+	}
+	for last := range stated.named {
+		if idx.namedBoth(last, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// aliased reports whether some namespace may hold an alias called walk.name.
+func (walk *lookupWalk) aliased(idx *Index) bool {
+	if walk.aliases == 0 {
+		walk.aliases = -1
+		idx.readSegment(walk.name)
+		if idx.anySegmentName(walk.name, func(fqn string) bool {
+			return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool { return sym.Kind == SymbolAlias })
+		}) {
+			walk.aliases = 1
+		}
+	}
+	return walk.aliases > 0
+}
+
+// readTarget is a namespace the imports stated through another as target resolved to.
+type readTarget struct {
+	fqn, target string
+	private     bool
+}
+
+// readTargets lists the namespaces the wildcard imports stated through the one under
+// fqn resolved to when it was last expanded, each once for the target stating it.
+func (idx *Index) readTargets(fqn string, look *targetLookup) []readTarget {
+	if targets, ok := look.resolved[fqn]; ok {
+		return targets
+	}
+	var targets []readTarget
+	resolved := idx.lastTargets.at(fqn)
+	if len(resolved) != 0 {
+		stated, listed := idx.importsIn(fqn, look), map[readTarget]bool{}
+		for i, imp := range resolved {
+			if imp.fqn == "" {
+				continue
+			}
+			one := readTarget{fqn: imp.fqn, private: imp.private}
+			if i < len(stated) {
+				one.target = stated[i].target
+			}
+			if !listed[one] {
+				listed[one] = true
+				targets = append(targets, one)
+			}
+		}
+	}
+	if look.resolved == nil {
+		look.resolved = map[string][]readTarget{}
+	}
+	look.resolved[fqn] = targets
+	return targets
+}
+
+// namedIn is a name sought in the namespace declared under fqn.
+type namedIn struct{ fqn, name string }
+
+// namesByLookup reports whether the namespace under fqn, where key is its member
+// walk.name, binds that name for name lookup only: from inside, or through a wildcard import.
+// An empty key stands for a member that is no alias.
+func (idx *Index) namesByLookup(fqn, key string, inside bool, walk *lookupWalk) bool {
+	if !inside && (walk.seen[fqn] || idx.unnamed[namedIn{fqn, walk.name}]) {
+		return false
+	}
+	if walk.seen == nil {
+		walk.seen = map[string]bool{}
+	}
+	walk.seen[fqn] = true
+	idx.readName(fqn)
+	if idx.mayBind(idx.statedNames(fqn, inside, walk.look), walk.name, walk.look) {
+		return true
+	}
+	if key != "" {
+		idx.readName(key)
+		reexported := idx.reexported.at(key)
+		for _, sym := range idx.fqn.at(key) {
+			if sym.Kind == SymbolAlias && !reexported.has(sym) && (inside || VisibleOutside(sym.Visibility)) {
+				return true
+			}
+		}
+	}
+	own := inside && fqn == walk.importer
+	for _, imp := range idx.readTargets(fqn, walk.look) {
+		if (!inside && imp.private) || walk.seen[imp.fqn] || idx.unnamed[namedIn{imp.fqn, walk.name}] {
+			continue
+		}
+		// What the import being resolved itself brought binds nothing for it.
+		if own && imp.target == walk.target {
+			walk.skipped = true
+			continue
+		}
+		member := ""
+		if walk.aliased(idx) {
+			member = imp.fqn + "::" + walk.name
+		}
+		if idx.namesByLookup(imp.fqn, member, false, walk) {
+			return true
+		}
+	}
+	return false
+}
+
+// noteUnnamed keeps, while unnamed is collected, that no namespace walk saw binds its name.
+func (idx *Index) noteUnnamed(walk *lookupWalk) {
+	if idx.unnamed == nil {
+		return
+	}
+	for fqn := range walk.seen {
+		if walk.skipped && fqn == walk.importer {
+			continue
+		}
+		idx.unnamed[namedIn{fqn, walk.name}] = true
+	}
 }
 
 // wildcardTargetAt reports the FQN a wildcard import reads its members from
@@ -888,6 +1533,12 @@ func (idx *Index) settleSegments() {
 func (idx *Index) segmentNames(name string) []string {
 	idx.settleSegments()
 	return idx.bySegment.at(name)
+}
+
+// anySegmentName reports whether fn holds for a qualified name ending in the segment
+// name, without merging in the registrations still pending.
+func (idx *Index) anySegmentName(name string, fn func(string) bool) bool {
+	return slices.ContainsFunc(idx.bySegment.at(name), fn) || slices.ContainsFunc(idx.pendingSegments[name], fn)
 }
 
 // unregister drops fqn once no symbol is registered under it.
@@ -1044,9 +1695,8 @@ func (idx *Index) removeDocument(name string, expand bool) {
 		if len(byDoc) == 0 {
 			idx.wildcardMeta.del(pkgFQN)
 		}
-		idx.lastTargets.del(pkgFQN) // its import set changed: expand it again
+		idx.importSetChanged(pkgFQN)
 		idx.noteExpanded(pkgFQN).anew = true
-		idx.changedNamespace(pkgFQN)
 	}
 
 	for key := range idx.docReexports.at(name) {
@@ -1385,15 +2035,16 @@ func viaWithin(a, b []string) bool {
 // reexportGated is reexport, additionally recording the element-filter
 // conditions the routes that surfaced the name impose on it. Routes accumulate:
 // a name is a member of the importing namespace when any one of them admits it,
-// so an unfiltered import re-exports it whatever another route filters out.
-func (idx *Index) reexportGated(fqn string, sym *Symbol, doc string, hop []importHop, gates []gateRoute) {
+// so an unfiltered import re-exports it whatever another route filters out. It
+// reports whether what a target lookup reads of the name moved (see claimReexport).
+func (idx *Index) reexportGated(fqn string, sym *Symbol, doc string, hop []importHop, gates []gateRoute) (read bool) {
 	if len(gates) == 0 {
-		return // no route reaches the importing namespace
+		return false // no route reaches the importing namespace
 	}
 	if !idx.reexport(fqn, sym) {
-		return // the namespace declares it; nothing was borrowed
+		return false // the namespace declares it; nothing was borrowed
 	}
-	widened := idx.claimReexport(reexportKey{fqn: fqn, sym: sym}, doc, hop, gates)
+	widened, read := idx.claimReexport(reexportKey{fqn: fqn, sym: sym}, doc, hop, gates)
 	if widened {
 		idx.changedName(fqn)
 	}
@@ -1402,6 +2053,7 @@ func (idx *Index) reexportGated(fqn string, sym *Symbol, doc string, hop []impor
 	if parent, _ := splitFQN(fqn); widened && parent != "" {
 		idx.markGained(parent)
 	}
+	return read
 }
 
 // record adds a route to the claim, unless one of the same visibility already
@@ -1793,11 +2445,11 @@ func (idx *Index) reexport(fqn string, sym *Symbol) bool {
 // publicly or not and by the given routes, and updates the marks a lookup reads.
 // A name is exported when any import that surfaced it was public, so a public
 // claim clears the hidden mark a private one left. It reports whether the routes
-// now admit more than they did.
+// now admit more than they did, and whether what a target lookup reads of the name moved.
 //
 // The claims on key are replaced rather than written: the map and the claims in
 // it may be what a registration noted before this write reads (noteBefore).
-func (idx *Index) claimReexport(key reexportKey, doc string, hops []importHop, gates []gateRoute) bool {
+func (idx *Index) claimReexport(key reexportKey, doc string, hops []importHop, gates []gateRoute) (widened, read bool) {
 	hop := hops[0]
 	public := !hop.private
 	idx.noteBefore(key.fqn)
@@ -1809,7 +2461,6 @@ func (idx *Index) claimReexport(key reexportKey, doc string, hops []importHop, g
 	}
 	upgraded := !claimed || (public && !claim.public)
 	claim.public = claim.public || public
-	widened := false
 	for _, gate := range gates {
 		widened = claim.record(gateRoute{private: !public, filters: gate.filters, via: gate.via}) || widened
 	}
@@ -1820,8 +2471,12 @@ func (idx *Index) claimReexport(key reexportKey, doc string, hops []importHop, g
 		claim.hops = append(claim.hops[:len(claim.hops):len(claim.hops)], hop)
 	}
 	if !upgraded && !widened && !hopped {
-		return false // nothing new
+		return false, false // nothing new
 	}
+	// A lookup reads of the claims whether the name is re-exported, hidden and conditional.
+	shown := func(c *reexportClaim) bool { return c.public }
+	read = len(docs) == 0 || (claim.public && !anyClaim(docs, shown)) ||
+		(claim.unconditional() && !anyClaim(docs, (*reexportClaim).unconditional))
 	next := make(map[string]*reexportClaim, len(docs)+1)
 	for other, c := range docs {
 		next[other] = c
@@ -1839,7 +2494,7 @@ func (idx *Index) claimReexport(key reexportKey, doc string, hops []importHop, g
 		parent, _ := splitFQN(key.fqn)
 		idx.markGained(parent) // a public claim can un-hide it, which exports it onward
 	}
-	return widened
+	return widened, read
 }
 
 // dropClaim forgets doc's claim on a re-export, deregistering the name once no
@@ -2032,8 +2687,53 @@ func wildcardImportsIn(scope *Scope) []WildcardImport {
 // through it, as in SI::min, which is SI's minute and not the imported min
 // function, and a name only a *private* import surfaced is not reachable at all:
 // it is a member of the namespace, but not a visible one (KerML 8.2.3.3).
+//
+// A wildcard import whose target the index left to name lookup may bring an element
+// under the name too, whether or not the index registers one there: the answer is
+// then what the registered name lookup reads, which walks the import itself and
+// hides a name two imports bring different elements under. So it is for a name
+// registered only through imports past an element filter, which name lookup evaluates.
 func (idx *Index) LookupQualified(fqn string) []*Symbol {
-	return idx.LookupQualifiedFrom(fqn, "")
+	syms := idx.LookupQualifiedFrom(fqn, "")
+	// A recorder and a view of registered names are told of those only, which what
+	// name lookup reads is not.
+	if idx.reads != nil || idx.registeredOnly {
+		return syms
+	}
+	// The namespace's own member shadows whatever an import brings under the name,
+	// unless a workspace namespace of the same name shadows the library's.
+	if imported := idx.reexported.at(fqn); !idx.shadowedByWorkspace(fqn, syms) &&
+		slices.ContainsFunc(syms, func(sym *Symbol) bool { return !imported.has(sym) }) {
+		return syms
+	}
+	generation := idx.generation.get()
+	if read, ok := idx.members.pastIndexAt(generation, fqn); ok {
+		return read
+	}
+	read, asked := idx.readPastIndex(fqn, syms)
+	// Only what name lookup found is kept: a name nothing is under costs no entry.
+	if asked && len(read) != 0 {
+		idx.members.setPastIndex(generation, fqn, read)
+	}
+	return read
+}
+
+// readPastIndex returns what a name reads as past the index: what name lookup reads
+// where the index does not decide the name, which asked reports, else syms.
+func (idx *Index) readPastIndex(fqn string, syms []*Symbol) (read []*Symbol, asked bool) {
+	if read, ok := idx.belowShadowingNamespaceByNameLookup(fqn, syms); ok {
+		return read, true
+	}
+	if read, ok := idx.leftToNameLookup(fqn); ok {
+		return read, true
+	}
+	if read, ok := idx.pastFilterByNameLookup(fqn, syms); ok {
+		return read, true
+	}
+	if read, ok := idx.pastUnfollowedImportByNameLookup(fqn); ok {
+		return read, true
+	}
+	return syms, false
 }
 
 // LookupQualifiedFrom is LookupQualified as seen from the namespace named by
@@ -2200,13 +2900,32 @@ func (idx *Index) shortNamedScan(name string) bool {
 	return shortRegistered(name)
 }
 
+// NamesSeveral reports whether name may name more than one element: several are
+// registered under it as a last segment, or one may carry it as a short name.
+func (idx *Index) NamesSeveral(name string) bool {
+	if idx.ShortNamed(name) {
+		return true
+	}
+	var only *Symbol
+	several := func(fqn string) bool {
+		for _, sym := range idx.fqn.at(fqn) {
+			if only != nil && sym != only {
+				return true
+			}
+			only = sym
+		}
+		return false
+	}
+	return slices.ContainsFunc(idx.segmentNames(name), several) || several(name)
+}
+
 // shortNameCandidate includes alternate registrations and explicit short names.
 func shortNameCandidate(sym *Symbol, name string) bool {
 	if sym == nil {
 		return false
 	}
 	short, ok := shortNamed(sym)
-	return LastSegment(sym.Name) != name || (ok && short == name)
+	return MemberName(sym) != name || (ok && short == name)
 }
 
 // LookupUniqueCandidates returns the distinct elements LookupUnique chooses among —
@@ -2234,7 +2953,7 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 // readingAs is LookupQualified(fqn) less the symbols segments do not name: once a
 // name holding `::` is involved, fqn's boundaries are checked against them name by name.
 func (idx *Index) readingAs(fqn string, segments []string) []*Symbol {
-	return slices.DeleteFunc(slices.Clone(idx.LookupQualified(fqn)), func(sym *Symbol) bool {
+	return slices.DeleteFunc(slices.Clone(idx.LookupQualifiedFrom(fqn, "")), func(sym *Symbol) bool {
 		return (holdsSeparator(segments) || holdsSeparator(NameChain(sym))) && !idx.keyReadsAs(fqn, sym, segments)
 	})
 }
@@ -2257,7 +2976,7 @@ func (idx *Index) keyReadsAs(fqn string, sym *Symbol, segments []string) bool {
 	if !ok {
 		return false
 	}
-	return slices.ContainsFunc(idx.LookupQualified(prefix), func(namespace *Symbol) bool {
+	return slices.ContainsFunc(idx.LookupQualifiedFrom(prefix, ""), func(namespace *Symbol) bool {
 		return idx.keyReadsAs(prefix, namespace, segments[:len(segments)-1])
 	})
 }
@@ -2359,8 +3078,7 @@ func (idx *Index) ImportsStatedOutside(fqn, doc string) []OutsideImport {
 			stated := OutsideImport{Import: imp, From: sym.Scope}
 			if imp.Kind == ast.ImportNamespace && imp.Imported != nil {
 				target := imp.Imported.Text()
-				idx.readWildcardTarget(fqn, target)
-				stated.Target = idx.resolveWildcardTarget(fqn, target)
+				stated.Target = idx.resolveWildcardTarget(fqn, target, imp.IsAll)
 			}
 			out = append(out, stated)
 		}
@@ -2385,33 +3103,68 @@ func (idx *Index) NamespaceAt(fqn string) *Scope {
 	return only
 }
 
-// readWildcardTarget records the names resolveWildcardTarget looks under.
-func (idx *Index) readWildcardTarget(pkgFQN, targetText string) {
-	for prefix := pkgFQN; prefix != ""; {
-		idx.readName(prefix + "::" + targetText)
-		i := lastSeparator(prefix)
-		if i < 0 {
-			break
-		}
-		prefix = prefix[:i]
-	}
-	idx.readName(targetText)
-}
-
 // importedChildren returns the memberships of prefix a wildcard import of it takes (KerML 8.3.2.4.5
 // visibleMemberships): all under `import all`, else its public ones and those its public imports brought.
+// A member prefix declares hides what an import brought under its name (KerML 7.2.5.4).
 func (idx *Index) importedChildren(prefix string, all bool) []*Symbol {
+	var children []*Symbol
 	if all {
-		return idx.LookupDirectChildren(prefix)
+		children = idx.LookupDirectChildren(prefix)
+	} else {
+		children = idx.LookupDirectChildrenFrom(prefix, "")
 	}
-	children := idx.LookupDirectChildrenFrom(prefix, "")
+	// Which children prefix declares, asked once each: the rest an import brought.
+	declared := make([]bool, len(children))
+	owns := 0
+	for i, child := range children {
+		if idx.DeclaredIn(prefix, child) {
+			declared[i] = true
+			owns++
+		}
+	}
+	if owns == 0 || (all && owns == len(children)) {
+		return children
+	}
+	var owned map[string]bool
+	if owns < len(children) {
+		owned = make(map[string]bool, owns)
+		for i, child := range children {
+			if declared[i] {
+				owned[MemberName(child)] = true
+				if child.HasShortName() {
+					owned[child.ShortName] = true
+				}
+			}
+		}
+	}
 	out := make([]*Symbol, 0, len(children))
-	for _, child := range children {
-		if VisibleOutside(child.Visibility) || !idx.DeclaredIn(prefix, child) {
+	for i, child := range children {
+		switch {
+		case declared[i]:
+			if all || VisibleOutside(child.Visibility) {
+				out = append(out, child)
+			}
+		case !owned[MemberName(child)] && !(child.HasShortName() && owned[child.ShortName]):
 			out = append(out, child)
 		}
 	}
 	return out
+}
+
+// MemberName is the name sym is a member under. A symbol of a document bears it whole, a
+// quoted name with `::` in it too; one restored without its scope may bear a qualified name.
+func MemberName(sym *Symbol) string {
+	if sym.OwnerScope != nil {
+		return sym.Name
+	}
+	return LastSegment(sym.Name)
+}
+
+// Spells reports whether name, one segment as written, may be the name sym is a member under:
+// the index records a name holding `::` and a path of that spelling alike, which this tells apart.
+func Spells(sym *Symbol, name string) bool {
+	own := MemberName(sym)
+	return own == name || sym.ShortName == name || !strings.Contains(own, "::") && !strings.Contains(name, "::")
 }
 
 // DeclaredIn reports whether the namespace registered under prefix declares
@@ -2497,7 +3250,7 @@ func cachedAt[V any](idx *Index, generation uint64, get func() (V, bool)) (V, bo
 	return v, ok
 }
 
-// memberCache memoizes an index's direct-children and ShortNamed answers as of
+// memberCache memoizes an index's direct-children, ShortNamed and namedBoth answers as of
 // one index generation; views made by Recording share their index's.
 type memberCache struct {
 	mu         sync.RWMutex
@@ -2505,6 +3258,13 @@ type memberCache struct {
 	children   map[directChildrenKey][]*Symbol
 	byName     map[directChildrenKey]map[string][]*Symbol
 	shortNamed map[string]bool
+	namedBoth  map[[2]string]bool
+	// candidates is nil until a reader of the index alone asks for a name.
+	candidates *candidateNames
+	// lookup is nil until such a reader asks for a name the candidates hold.
+	lookup *sharedNameLookup
+	// pastIndex memoizes what such a reader reads a name no namespace owns as.
+	pastIndex map[string][]*Symbol
 }
 
 func newMemberCache() *memberCache {
@@ -2512,6 +3272,7 @@ func newMemberCache() *memberCache {
 		children:   make(map[directChildrenKey][]*Symbol),
 		byName:     make(map[directChildrenKey]map[string][]*Symbol),
 		shortNamed: make(map[string]bool),
+		namedBoth:  make(map[[2]string]bool),
 	}
 }
 
@@ -2522,8 +3283,47 @@ func (m *memberCache) resetLocked(generation uint64) {
 		m.children = make(map[directChildrenKey][]*Symbol)
 		m.byName = make(map[directChildrenKey]map[string][]*Symbol)
 		m.shortNamed = make(map[string]bool)
+		m.namedBoth = make(map[[2]string]bool)
+		m.candidates, m.lookup, m.pastIndex = nil, nil, nil
 		m.generation = generation
 	}
+}
+
+// pastIndexCap bounds the reads past the index a generation keeps: at the cap the
+// kept reads are dropped, so names a caller makes up cannot grow them without end.
+const pastIndexCap = 4096
+
+// pastIndexAt is the memoized read of fqn past the index as of generation, if any.
+func (m *memberCache) pastIndexAt(generation uint64, fqn string) (read []*Symbol, ok bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.generation != generation {
+		return nil, false
+	}
+	read, ok = m.pastIndex[fqn]
+	return read, ok
+}
+
+// setPastIndex memoizes the read of fqn past the index as of generation.
+func (m *memberCache) setPastIndex(generation uint64, fqn string, read []*Symbol) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.resetLocked(generation)
+	if m.pastIndex == nil || len(m.pastIndex) >= pastIndexCap {
+		m.pastIndex = make(map[string][]*Symbol)
+	}
+	m.pastIndex[fqn] = read
+}
+
+// namedBothAt is the memoized namedBoth answer for key as of generation, if any.
+func (m *memberCache) namedBothAt(generation uint64, key [2]string) (v, ok bool) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if m.generation != generation {
+		return false, false
+	}
+	v, ok = m.namedBoth[key]
+	return v, ok
 }
 
 // LookupDirectChildrenNamed returns the direct children of prefix whose leaf
@@ -2564,7 +3364,7 @@ func (idx *Index) lookupDirectChildrenNamed(key directChildrenKey, name string) 
 	children := idx.lookupDirectChildren(key)
 	byName = make(map[string][]*Symbol, len(children))
 	for _, sym := range children {
-		leaf := LastSegment(sym.Name)
+		leaf := MemberName(sym)
 		byName[leaf] = append(byName[leaf], sym)
 		if sym.HasShortName() && sym.ShortName != leaf {
 			byName[sym.ShortName] = append(byName[sym.ShortName], sym)
@@ -2857,7 +3657,7 @@ func (idx *Index) QualifiedIdentity(sym *Symbol) string {
 		}
 	}
 	fqn := idx.GetFQN(sym)
-	if !slices.Contains(idx.LookupQualified(fqn), sym) {
+	if !slices.Contains(idx.LookupQualifiedFrom(fqn, ""), sym) {
 		return ""
 	}
 	return fqn

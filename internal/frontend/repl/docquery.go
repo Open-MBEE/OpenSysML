@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -62,7 +63,7 @@ func (s *Session) doRunQuery(invocation string) ([]string, bool, error) {
 	} else {
 		fields := splitQueryArgs(invocation)
 		if len(fields) == 0 {
-			return []string{runQueryUsage}, false, nil
+			return s.usage(runQueryUsage), false, nil
 		}
 		answer, err = s.runDocumentQuery(fields[0], fields[1:])
 	}
@@ -240,6 +241,7 @@ func (s *Session) queryContext(ctx *runtime.Context) queryexec.Context {
 		LineIndex: func(doc string) *source.LineIndex {
 			return lineIndexes[doc]
 		},
+		Rendered: func() view.ElementIDs { return s.renderedElementIDs(index) },
 	}
 	if read := s.elementIDReader(); read != nil {
 		context.ElementID = func(sym *symbols.Symbol) (string, error) {
@@ -256,6 +258,15 @@ type sessionElementIDs struct {
 	docs  []*model.Document
 	roots []*ast.RootNamespace
 	read  queryexec.ElementIDReader
+}
+
+// sessionRenderedIDs is the table renderings read element ids from, with the index and the
+// documents, as parsed, it was opened over.
+type sessionRenderedIDs struct {
+	index *symbols.Index
+	docs  []*model.Document
+	roots []*ast.RootNamespace
+	ids   view.ElementIDs
 }
 
 // elementIDReader is the conversion-backed reader over the session's documents,

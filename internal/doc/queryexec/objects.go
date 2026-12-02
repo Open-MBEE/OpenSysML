@@ -79,8 +79,8 @@ func (e *executor) eachSessionObject(expression queryplan.Expression, visit func
 	for len(queue) > 0 {
 		next := queue[0]
 		queue = queue[1:]
-		if !e.consumeVisit() {
-			return e.budgetError(expression)
+		if err := e.spend(expression); err != nil {
+			return err
 		}
 		visit(next)
 		inst, _, _ := next.Object()
@@ -226,12 +226,6 @@ func splitLabel(label string) (before, sep, segment string) {
 		return "", "", label
 	}
 	return label[:last], label[last : last+width], label[last+width:]
-}
-
-// objectPropertyValues reads an object row's property and reports the value
-// source from the branch that answered, without probing a feature again.
-func (e *executor) objectPropertyValues(row Value, property string) ([]Value, bool, valueSource, error) {
-	return e.objectPropertyValuesMode(row, property, false)
 }
 
 // objectPropertyValuesMode reads an object row, probing held features instead

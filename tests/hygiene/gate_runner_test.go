@@ -144,6 +144,22 @@ func TestShardRecipeHonoursTheRunnerToolsOwner(t *testing.T) {
 // TestToolsShardAttemptsBothSuitesAfterAFailure pins that a failing WASM suite
 // does not skip the tools module or the shard's failure.
 func TestToolsShardAttemptsBothSuitesAfterAFailure(t *testing.T) {
+	for _, tc := range []struct{ name, makeflags string }{
+		{name: "plain"},
+		// The runner hands the rest shard this override, and make exports it to this test.
+		{name: "inherited tools skip", makeflags: " -- SKIP_TOOLS_TESTS=1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.makeflags != "" {
+				t.Setenv("MAKEFLAGS", tc.makeflags)
+			}
+			toolsShardAttemptsBothSuites(t)
+		})
+	}
+}
+
+func toolsShardAttemptsBothSuites(t *testing.T) {
+	t.Helper()
 	makefile := readRepoFile(t, "Makefile")
 	var recipe []string
 	for _, line := range strings.Split(makefile, "\n") {
@@ -184,7 +200,7 @@ func TestToolsShardAttemptsBothSuitesAfterAFailure(t *testing.T) {
 	calls := filepath.Join(temp, "calls")
 	cmd := exec.Command("make", "--no-print-directory", "test-shard", "SHARD=tools")
 	cmd.Dir = temp
-	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "GATE_TEST_CALLS="+calls)
+	cmd.Env = append(withoutMakeOverrides(os.Environ()), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "GATE_TEST_CALLS="+calls)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatalf("shard succeeded although the WebAssembly suite failed:\n%s", out)
@@ -216,4 +232,13 @@ func TestShardScriptAllListsEveryDeclaredShard(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("--all printed %v, want every declared shard %v", got, want)
 	}
+}
+
+// withoutMakeOverrides drops what an enclosing make exports to its children, so
+// a nested make reads only its own Makefile and command line.
+func withoutMakeOverrides(env []string) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(entry string) bool {
+		name, _, _ := strings.Cut(entry, "=")
+		return name == "MAKEFLAGS" || name == "MFLAGS" || name == "MAKEOVERRIDES" || name == "MAKELEVEL"
+	})
 }

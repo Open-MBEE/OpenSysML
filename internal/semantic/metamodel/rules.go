@@ -8,12 +8,12 @@ import (
 
 var servedRules = []Rule{
 	{DefiningClass: "Element", Property: "documentation", Constraint: "deriveElementDocumentation"},
-	{DefiningClass: "Element", Property: "isImpliedIncluded", Basis: "owned attribute; implied relationships are not included"},
+	{DefiningClass: "Element", Property: "isImpliedIncluded", Basis: "owned attribute; true where the model includes implied relationships"},
 	{DefiningClass: "Element", Property: "isLibraryElement", Constraint: "deriveElementIsLibraryElement"},
 	{DefiningClass: "Element", Property: "name", Constraint: "deriveElementName"},
 	{DefiningClass: "Element", Property: "ownedAnnotation", Constraint: "deriveElementOwnedAnnotation"},
 	{DefiningClass: "Element", Property: "ownedElement", Constraint: "deriveElementOwnedElement"},
-	{DefiningClass: "Element", Property: "ownedRelationship", Basis: "owned relationships, excluding implied relationships"},
+	{DefiningClass: "Element", Property: "ownedRelationship", Basis: "owned relationships, implied ones only where the model includes them"},
 	{DefiningClass: "Element", Property: "owner", Constraint: "deriveElementOwner"},
 	{DefiningClass: "Element", Property: "owningRelationship", Basis: "owning related element of the relationship"},
 	{DefiningClass: "Element", Property: "owningMembership", Basis: "opposite of Element::owningRelationship"},
@@ -22,6 +22,7 @@ var servedRules = []Rule{
 	{DefiningClass: "Element", Property: "shortName", Constraint: "deriveElementShortName"},
 	{DefiningClass: "Element", Property: "textualRepresentation", Constraint: "deriveElementTextualRepresentation"},
 	{DefiningClass: "Classifier", Property: "ownedSubclassification", Constraint: "deriveClassifierOwnedSubclassification"},
+	{DefiningClass: "Relationship", Property: "isImplied", Basis: "owned attribute; true where the model includes the relationship for an implied one"},
 	{DefiningClass: "Annotation", Property: "owningAnnotatedElement", Basis: "opposite of Element::ownedAnnotation"},
 	{DefiningClass: "Annotation", Property: "annotatingElement", Constraint: "deriveAnnotationAnnotatingElement"},
 	{DefiningClass: "Annotation", Property: "ownedAnnotatingElement", Constraint: "deriveAnnotationOwnedAnnotatingElement"},
@@ -73,6 +74,7 @@ var servedRules = []Rule{
 	{DefiningClass: "Step", Property: "parameter", Basis: "redefines Type::directedFeature"},
 	{DefiningClass: "Expression", Property: "function", Basis: "function type of the expression"},
 	{DefiningClass: "Expression", Property: "result", Constraint: "deriveExpressionResult"},
+	{DefiningClass: "Expression", Property: "isModelLevelEvaluable", Constraint: "deriveExpressionIsModelLevelEvaluable"},
 	{DefiningClass: "FeatureReferenceExpression", Property: "referent", Constraint: "deriveFeatureReferenceExpressionReferent"},
 	{DefiningClass: "FeatureChainExpression", Property: "targetFeature", Constraint: "deriveFeatureChainExpressionTargetFeature"},
 	{DefiningClass: "FeatureChainExpression", Property: "operator", Basis: `FeatureChainExpression operator is "."`},
@@ -82,9 +84,11 @@ var servedRules = []Rule{
 	{DefiningClass: "InstantiationExpression", Property: "instantiatedType", Constraint: "deriveInstantiationExpressionInstantiatedType"},
 	{DefiningClass: "Function", Property: "expression", Basis: "Expression-valued Function::step"},
 	{DefiningClass: "Function", Property: "result", Constraint: "deriveFunctionResult"},
+	{DefiningClass: "Function", Property: "isModelLevelEvaluable", Basis: "membership of the Kernel Function Library's model-level evaluable functions"},
 	{DefiningClass: "AcceptActionUsage", Property: "payloadArgument", Constraint: "deriveAcceptActionUsagePayloadArgument"},
 	{DefiningClass: "AcceptActionUsage", Property: "payloadParameter", Constraint: "deriveAcceptActionUsagePayloadParameter"},
 	{DefiningClass: "AcceptActionUsage", Property: "receiverArgument", Constraint: "deriveAcceptActionUsageReceiverArgument"},
+	{DefiningClass: "ForLoopActionUsage", Property: "loopVariable", Constraint: "deriveForLoopActionUsageLoopVariable"},
 	{DefiningClass: "SendActionUsage", Property: "payloadArgument", Constraint: "deriveSendActionUsagePayloadArgument"},
 	{DefiningClass: "SendActionUsage", Property: "senderArgument", Constraint: "deriveSendActionUsageSenderArgument"},
 	{DefiningClass: "SendActionUsage", Property: "receiverArgument", Constraint: "deriveSendActionUsageReceiverArgument"},
@@ -275,6 +279,16 @@ var servedRules = []Rule{
 	{DefiningClass: "PortConjugation", Property: "originalPortDefinition", Basis: "source endpoint of PortConjugation"},
 	{DefiningClass: "Definition", Property: "directedUsage", Constraint: "deriveDefinitionDirectedUsage"},
 	{DefiningClass: "Definition", Property: "ownedAction", Constraint: "deriveDefinitionOwnedAction"},
+	{DefiningClass: "ActionDefinition", Property: "action", Constraint: "deriveActionDefinitionAction"},
+	{DefiningClass: "CalculationDefinition", Property: "calculation", Basis: "ActionDefinition::action selected by CalculationUsage"},
+	{DefiningClass: "EventOccurrenceUsage", Property: "eventOccurrence", Constraint: "deriveEventOccurrenceUsageEventOccurrence"},
+	{DefiningClass: "PerformActionUsage", Property: "performedAction", Basis: "redefinition of EventOccurrenceUsage::eventOccurrence as an ActionUsage"},
+	{DefiningClass: "ExhibitStateUsage", Property: "exhibitedState", Basis: "redefinition of PerformActionUsage::performedAction as a StateUsage"},
+	{DefiningClass: "AssertConstraintUsage", Property: "assertedConstraint", Constraint: "deriveAssertConstraintUsageAssertedConstraint"},
+	{DefiningClass: "Package", Property: "filterCondition", Constraint: "derivePackageFilterCondition"},
+	{DefiningClass: "BooleanExpression", Property: "predicate", Basis: "redefinition of Expression::function"},
+	{DefiningClass: "MetadataFeature", Property: "metaclass", Constraint: "deriveMetadataFeatureMetaclass"},
+	{DefiningClass: "AnnotatingElement", Property: "owningAnnotatingRelationship", Basis: "owningRelationship when it is an Annotation"},
 	{DefiningClass: "Definition", Property: "ownedAllocation", Constraint: "deriveDefinitionOwnedAllocation"},
 	{DefiningClass: "Definition", Property: "ownedAnalysisCase", Constraint: "deriveDefinitionOwnedAnalysisCase"},
 	{DefiningClass: "Definition", Property: "ownedAttribute", Constraint: "deriveDefinitionOwnedAttribute"},
@@ -404,7 +418,6 @@ Flow::sourceOutputFeature
 Flow::targetInputFeature
 FlowDefinition::flowEnd
 FlowUsage::flowDefinition
-ForLoopActionUsage::loopVariable
 ForLoopActionUsage::seqArgument
 FramedConcernMembership::ownedConcern
 FramedConcernMembership::referencedConcern

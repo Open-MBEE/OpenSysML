@@ -20,12 +20,30 @@
 ;; line that continues the statement above it.
 ;;
 ;; `sysml-lsp.el' connects the modes to the OpenSysML language server
-;; through lsp-mode.
+;; through lsp-mode, and `sysml-eglot.el' through Eglot.
 
 ;;; Code:
 
+(require 'compile)
+(require 'project)
+(require 'xref)
 (require 'seq)
 (require 'sysml-mode-keywords)
+(require 'url-parse)
+(require 'url-util)
+
+(declare-function tramp-tramp-file-p "tramp")
+(declare-function tramp-dissect-file-name "tramp")
+(declare-function tramp-get-method-parameter "tramp")
+(declare-function tramp-file-name-user "tramp")
+(declare-function tramp-file-name-port-or-default "tramp")
+(declare-function tramp-get-connection-process "tramp")
+(declare-function tramp-get-remote-uid "tramp")
+(defvar tramp-unknown-id-string)
+(declare-function tramp-file-name-domain "tramp")
+(declare-function tramp-file-name-host "tramp")
+(declare-function tramp-file-name-port "tramp")
+(declare-function tramp-file-name-hop "tramp")
 
 (defgroup sysml nil
   "SysML v2 and KerML editing."
@@ -190,8 +208,8 @@ leaves it unfaced; match it so it reads as part of the note."
 
 (defconst sysml--declaration-name
   (concat "\\_<" (regexp-opt sysml-mode-declaration-introducers)
-          "\\_>[ \t]+\\(" sysml--name "\\)")
-  "Regexp matching a declaration introducer and the name after it.")
+          "\\_>[ \t]+\\(?:" sysml--name "::\\)*\\(" sysml--name "\\)")
+  "Regexp matching a declaration introducer and the last segment of its name.")
 
 (defun sysml--in-text-p (pos)
   "Return non-nil when POS is inside a comment, string or quoted name."
@@ -392,6 +410,553 @@ Point is at the line's first non-blank character."
 (add-to-list 'auto-mode-alist '("\\.sysml\\'" . sysml-mode))
 ;;;###autoload
 (add-to-list 'auto-mode-alist '("\\.kerml\\'" . kerml-mode))
+
+;;;; The language server
+
+(defconst sysml--server-executable "sysml-lsp"
+  "Name of the language server; see `sysml--executable-name'.")
+
+(defconst sysml--executable-suffix (if (eq system-type 'windows-nt) ".exe" "")
+  "What the file name of an executable ends in on this machine.")
+
+(defun sysml--executable-name (name where)
+  "Return the file name of the executable NAME on the host of the file WHERE.
+On this machine it ends in `sysml--executable-suffix'.  A host reached
+over TRAMP is one with a POSIX shell, where it has no such ending."
+  (if (file-remote-p where) name (concat name sysml--executable-suffix)))
+
+(defcustom sysml-lsp-server-path nil
+  "Absolute path to the `sysml-lsp' executable.
+When nil, `bin/sysml-lsp' in the project root is used if it exists and
+`sysml-project-builds' allows it, then `sysml-lsp' on the variable
+`exec-path'.  lsp-mode and Eglot both start the server this names."
+  :type '(choice (const :tag "Find it" nil) file)
+  :risky t)
+
+(defcustom sysml-lsp-server-args nil
+  "Extra arguments passed to the language server, under lsp-mode and Eglot."
+  :type '(repeat string)
+  :risky t)
+
+(defcustom sysml-project-builds nil
+  "Whether the `sysml-lsp' and `sysml' a project builds in its `bin/' may be run.
+An alist of project roots, a remote one under its full remote name, and
+whether the executables there may be run; a root matches with or without
+its trailing slash.  What is listed here stands before any answer given
+to the question.  A project not listed is asked about once, when it holds
+one of them, and the answer saved in `sysml-project-builds-file'; a
+session that cannot ask, such as a batch one, runs neither."
+  :type '(alist :key-type directory
+                :value-type (choice (const :tag "Run them" t)
+                                    (const :tag "Do not run them" nil)))
+  :risky t)
+
+(defcustom sysml-project-builds-file
+  (locate-user-emacs-file "sysml-project-builds.eld")
+  "File the answers about running project builds are saved in.
+It holds an alist like `sysml-project-builds', read each time a build
+is looked for, so an answer given or changed in another Emacs holds
+here too.  Saving an answer changes the entry of its project alone,
+holding the lock file of the same name with `.lock' added meanwhile."
+  :type 'file
+  :risky t)
+
+(defvar sysml--project-build-answers nil
+  "Answers of this session that could not be saved, like `sysml-project-builds'.")
+
+(defun sysml--project-root ()
+  "Return the root of the current buffer's project, or nil."
+  (when-let* ((project (project-current)))
+    (project-root project)))
+
+(defun sysml--project-build-key (root)
+  "Return the name `sysml-project-builds' lists the project root ROOT under.
+A remote name is left unexpanded, which would need its host."
+  (file-name-as-directory (if (file-remote-p root) root (expand-file-name root))))
+
+(defun sysml--saved-project-builds ()
+  "Return the answers saved in `sysml-project-builds-file'.
+Signal an error when the file is there and is not such an alist."
+  (when (file-exists-p sysml-project-builds-file)
+    (let ((answers (with-temp-buffer
+                     (insert-file-contents sysml-project-builds-file)
+                     (read (current-buffer)))))
+      (unless (and (listp answers)
+                   (seq-every-p (lambda (entry)
+                                  (and (consp entry) (stringp (car entry))
+                                       (booleanp (cdr entry))))
+                                answers))
+        (error "Not a list of project builds: %s" sysml-project-builds-file))
+      answers)))
+
+(defvar sysml--project-builds-lock-wait 3
+  "Seconds a save waits on one holder of the lock of `sysml-project-builds-file'.
+A lock held that long was left by an Emacs that died, and is taken over.")
+
+(defun sysml--project-builds-lock-holder (lock)
+  "Return what the lock file LOCK names as its holder, or nil when it is gone."
+  (condition-case nil
+      (with-temp-buffer
+        (insert-file-contents lock)
+        (buffer-string))
+    (file-error nil)))
+
+(defun sysml--take-over-project-builds-lock (lock holder)
+  "Remove the lock file LOCK when it still names HOLDER, which died.
+It is moved aside before it is read again, and put back when another
+saver took it meanwhile, so two savers taking over at once free it once."
+  (let ((aside (make-temp-name (concat lock "."))))
+    (when (condition-case nil
+              (progn (rename-file lock aside) t)
+            (file-error nil))
+      (unless (equal (sysml--project-builds-lock-holder aside) holder)
+        (condition-case nil
+            (rename-file aside lock)
+          (file-already-exists nil)))
+      (ignore-errors (delete-file aside)))))
+
+(defun sysml--take-project-builds-lock (lock)
+  "Create the lock file LOCK and return the name written in it for this holder.
+Signal an error when other savers still hold it after three waits."
+  (let* ((me (format "%s %d %s %d" (system-name) (emacs-pid) (float-time) (random)))
+         (wait sysml--project-builds-lock-wait)
+         (give-up (+ (float-time) (* 3 wait)))
+         holder since taken)
+    (while (not taken)
+      (condition-case nil
+          ;; Emacs's own lock of the file written would fail two savers at once.
+          (let ((create-lockfiles nil))
+            (write-region me nil lock nil 'silent nil 'excl)
+            (setq taken t))
+        (file-already-exists
+         (let ((now (float-time))
+               (seen (sysml--project-builds-lock-holder lock)))
+           (cond
+            ((>= now give-up)
+             (error "Other sessions hold the lock: %s" lock))
+            ((not (equal seen holder)) (setq holder seen since now))
+            ;; The same holder for the whole wait: no live save takes that long.
+            ((and seen (>= (- now since) wait))
+             (sysml--take-over-project-builds-lock lock seen)
+             (setq holder nil)))
+           (sleep-for 0.02)))))
+    me))
+
+(defun sysml--save-project-build (root allowed)
+  "Save in `sysml-project-builds-file' whether the build of ROOT is ALLOWED.
+A lock file beside it is held while the file is read anew and written
+whole under another name first, so the answers another Emacs saves stay,
+even at the same moment, and no reader sees half of it."
+  (let* ((file (expand-file-name sysml-project-builds-file))
+         (lock (concat file ".lock"))
+         (_ (make-directory (file-name-directory file) t))
+         (me (sysml--take-project-builds-lock lock))
+         new)
+    (unwind-protect
+        (let ((others (seq-remove (lambda (entry)
+                                    (string= (sysml--project-build-key (car entry)) root))
+                                  (sysml--saved-project-builds))))
+          (setq new (make-temp-file file))
+          (with-temp-file new
+            (insert ";; Whether the sysml-lsp and sysml each project builds may be run.\n")
+            (let ((print-length nil)
+                  (print-level nil))
+              (pp (cons (cons root allowed) others) (current-buffer))))
+          ;; A saver that judged this one dead holds the lock now, and its entry must stay.
+          (unless (equal (sysml--project-builds-lock-holder lock) me)
+            (error "Another session took over the lock: %s" lock))
+          (rename-file new file t)
+          (setq new nil))
+      (when new
+        (ignore-errors (delete-file new)))
+      (when (equal (sysml--project-builds-lock-holder lock) me)
+        (ignore-errors (delete-file lock))))))
+
+(defun sysml--project-build-answer (root)
+  "Return the entry for the project root ROOT, or nil when there is none.
+`sysml-project-builds' stands before an answer this session could not
+save, and that before those `sysml-project-builds-file' holds."
+  (let* ((key (sysml--project-build-key root))
+         (find (lambda (answers)
+                 (seq-find (lambda (entry)
+                             (string= (sysml--project-build-key (car entry)) key))
+                           answers))))
+    (or (funcall find sysml-project-builds)
+        (funcall find sysml--project-build-answers)
+        (funcall find (condition-case err
+                          (sysml--saved-project-builds)
+                        (error (message "Could not read the saved project builds: %s"
+                                        (error-message-string err))
+                               nil))))))
+
+(defun sysml--project-build-allowed-p (root)
+  "Return non-nil when the executables in the `bin/' of project ROOT may be run.
+The user is asked the first time, and `sysml-project-builds-file'
+records the answer, since opening a file of a checkout would otherwise
+run what that checkout supplies."
+  (let ((root (sysml--project-build-key root))
+        (known (sysml--project-build-answer root)))
+    (cond
+     (known (cdr known))
+     (noninteractive nil)
+     (t (let ((allowed (y-or-n-p (format "Run the sysml-lsp and sysml built in %sbin/? "
+                                         root))))
+          (condition-case err
+              (sysml--save-project-build root allowed)
+            (error
+             (push (cons root allowed) sysml--project-build-answers)
+             (message "Could not save the answer, which holds for this session: %s"
+                      (error-message-string err))))
+          allowed)))))
+
+(defun sysml--project-build-file (name root)
+  "Return the executable NAME in the `bin/' of project ROOT, or nil.
+ROOT may be nil."
+  (when-let* ((root)
+              (candidate (expand-file-name
+                          (concat "bin/" (sysml--executable-name name root)) root))
+              ((file-executable-p candidate)))
+    candidate))
+
+(defun sysml--project-build (name root)
+  "Return the executable NAME in the `bin/' of project ROOT, or nil.
+It is nil when ROOT is nil, holds no such executable, or is not allowed
+to run it; see `sysml--project-build-allowed-p'."
+  (when-let* ((candidate (sysml--project-build-file name root))
+              ((sysml--project-build-allowed-p root)))
+    candidate))
+
+(defun sysml--refused-project-build (name root)
+  "Return the executable NAME in the `bin/' of project ROOT if it may not be run.
+It may not when `sysml-project-builds' says so, or says nothing in a
+session that cannot ask.  Nobody is asked."
+  (when-let* ((candidate (sysml--project-build-file name root)))
+    (let ((known (sysml--project-build-answer root)))
+      (and (if known (not (cdr known)) noninteractive) candidate))))
+
+(defun sysml--instead-of-project-build (name root found)
+  "Return FOUND, the executable NAME to use, or nil.
+Say so when it is used in place of a build project ROOT may not run."
+  (when-let* ((found)
+              (refused (sysml--refused-project-build name root)))
+    (message "Using %s: `sysml-project-builds' does not allow %s to run" found refused))
+  found)
+
+(defun sysml--missing-executable (name root advice)
+  "Return the text saying the executable NAME was not found.
+A build of it project ROOT may not run is named; otherwise ADVICE, how
+to get one, is given."
+  (format-message
+   "Could not find %s: %s, or put it on `exec-path'" name
+   (if-let* ((refused (sysml--refused-project-build name root)))
+       (format-message
+        "the build in %s is not allowed to run; allow it in `sysml-project-builds'%s"
+        (file-name-directory refused)
+        (if (equal name sysml--server-executable) ", set `sysml-lsp-server-path'" ""))
+     advice)))
+
+(defun sysml--on-host (name remote)
+  "Return the file name NAME as Emacs reaches it.
+With REMOTE non-nil, a NAME without a remote prefix is one on the host
+of `default-directory', as `executable-find' returns it there."
+  (if (and remote (not (file-remote-p name)))
+      (concat (file-remote-p default-directory) name)
+    name))
+
+(defun sysml--executable-find (name remote)
+  "Return the executable NAME found on the variable `exec-path', or nil.
+With REMOTE non-nil the path is that of the host of `default-directory',
+and the name returned is the one that host knows it by, with none of
+the endings of `exec-suffixes', which are this machine's.  The directory
+that path ends with there in place of `exec-directory', the current
+one, is not searched: it may be a checkout, whose executables run only
+when allowed."
+  (if-let* (((and remote))
+            (host (file-remote-p default-directory)))
+      ;; With no directory to search, `locate-file' searches the current one.
+      (when-let* ((path (butlast (exec-path)))
+                  (found (locate-file name
+                                      (mapcar (lambda (dir) (concat host dir)) path)
+                                      nil #'file-executable-p)))
+        (file-local-name found))
+    (executable-find name)))
+
+(defun sysml--find-server (root &optional remote)
+  "Return the language server executable, or nil when none is found.
+ROOT is the project root to look for a build in, or nil; a build there
+is used only when `sysml-project-builds' allows it.  With REMOTE
+non-nil, variable `exec-path' and `sysml-lsp-server-path' are those of
+the host of `default-directory', and a server found on that path is
+named as that host names it."
+  (cond
+   (sysml-lsp-server-path
+    (let ((server (sysml--on-host sysml-lsp-server-path remote)))
+      (and (file-executable-p server)
+           ;; A shell on another host is given the name quoted, so `~' expanded.
+           (if (file-remote-p server)
+               (file-local-name (expand-file-name server))
+             sysml-lsp-server-path))))
+   ((sysml--project-build sysml--server-executable root))
+   (t (sysml--instead-of-project-build
+       sysml--server-executable root
+       (sysml--executable-find sysml--server-executable remote)))))
+
+(defun sysml--missing-server (root)
+  "Return the text saying no language server was found for project ROOT."
+  (sysml--missing-executable
+   sysml--server-executable root
+   (format-message "build it with `make build' and set `sysml-lsp-server-path'")))
+
+(defun sysml--server-command (root &optional remote)
+  "Return the command to start the language server with.
+ROOT and REMOTE are as for `sysml--find-server'."
+  (let ((server (sysml--find-server root remote)))
+    (unless server
+      (user-error "%s" (sysml--missing-server root)))
+    (cons server sysml-lsp-server-args)))
+
+;;;; Bundled library documents
+
+(defvar-local sysml-library-uri nil
+  "The `sysml-stdlib:' URI of the bundled library document this buffer shows.")
+
+(defvar-local sysml--library-server nil
+  "The language server whose bundled library this buffer's text is from.")
+
+(defun sysml-library-uri-p (uri)
+  "Return non-nil when URI names a document of the bundled library.
+The server reports such locations under the `sysml-stdlib' scheme; no
+file on disk holds them."
+  (string-prefix-p "sysml-stdlib:" uri))
+
+(defun sysml-library-buffer (uri server fetch-text)
+  "Return a read-only buffer showing the bundled library document URI of SERVER.
+FETCH-TEXT is called with no arguments to return the document's text,
+once per document and server: another build may bundle a different
+library."
+  (or (seq-find (lambda (buffer)
+                  (and (equal (buffer-local-value 'sysml-library-uri buffer) uri)
+                       (eq (buffer-local-value 'sysml--library-server buffer) server)))
+                (buffer-list))
+      (let* ((text (funcall fetch-text))
+             (path (url-unhex-string (url-filename (url-generic-parse-url uri))))
+             (buffer (generate-new-buffer (format "%s <library>" (file-name-nondirectory path)))))
+        (with-current-buffer buffer
+          (insert text)
+          (if (string-suffix-p ".kerml" path) (kerml-mode) (sysml-mode))
+          (setq sysml-library-uri uri
+                sysml--library-server server)
+          (set-buffer-modified-p nil)
+          (setq buffer-read-only t)
+          (goto-char (point-min)))
+        buffer)))
+
+(defun sysml-library-xref-item (buffer beg end)
+  "Return an xref item for the text from BEG to END of library BUFFER.
+A bundled library document has no file to name, so the item is located
+in the buffer showing it; its summary is the line BEG is on.  It is not
+a match: the buffer is read-only, so a replacement must pass it by."
+  (with-current-buffer buffer
+    (save-excursion
+      (save-restriction
+        (widen)
+        (goto-char beg)
+        (let* ((bol (line-beginning-position))
+               (eol (line-end-position))
+               (summary (buffer-substring bol eol)))
+          (add-face-text-property (- beg bol) (- (min end eol) bol) 'xref-match t summary)
+          (xref-make summary (xref-make-buffer-location buffer beg)))))))
+
+;;;; Running elements
+
+;; A Run or Evaluate code lens's command is the client's to carry out, by
+;; running `sysml'.  This is the part of that every client shares.
+
+(defconst sysml--tool "sysml"
+  "Name of the command-line tool a Run or Evaluate lens runs.")
+
+(defconst sysml--run-flags
+  '(("action" . "-action")
+    ("state" . "-state")
+    ("calc" . "-calc")
+    ("constraint" . "-constraint")
+    ("requirement" . "-requirement"))
+  "The `sysml' flag that runs each kind of element a lens names.")
+
+(defun sysml-find-tool (server root &optional remote)
+  "Return the `sysml' executable to run Run and Evaluate lenses with, or nil.
+It is looked for beside the language server executable SERVER, then in
+the `bin/' of the project root ROOT when `sysml-project-builds' allows
+it, then on the variable `exec-path', as the VS Code extension looks.
+SERVER and ROOT may be nil.  With REMOTE non-nil, SERVER and variable
+`exec-path' are those of the host of `default-directory', as for
+`sysml--find-server', and so is a tool found on that path."
+  (or (when-let* ((server)
+                  (dir (file-name-directory (sysml--on-host server remote)))
+                  (sibling (expand-file-name (sysml--executable-name sysml--tool dir)
+                                             dir)))
+        (and (file-executable-p sibling) sibling))
+      (sysml--project-build sysml--tool root)
+      (sysml--instead-of-project-build sysml--tool root
+                                       (sysml--executable-find sysml--tool remote))))
+
+(defun sysml--login-args (vec)
+  "Return the arguments the method of the TRAMP file name VEC logs in with.
+Those that only ask for a terminal or name the shell to start there are
+left out: they do not choose the machine, as in `ssh' and `sshx'."
+  (seq-remove (lambda (arg)
+                (or (equal arg '("-e" "none"))
+                    (seq-every-p (lambda (word) (equal word "-t")) arg)
+                    (seq-some (lambda (word)
+                                (and (stringp word) (string-search "%l" word)))
+                              arg)))
+              (tramp-get-method-parameter vec 'tramp-login-args)))
+
+(defun sysml--login-user (vec)
+  "Return the account the connection of the TRAMP file name VEC logged in, or nil.
+It is asked of a connection already made only, and nil when unknown."
+  (when-let* (((process-live-p (tramp-get-connection-process vec)))
+              (user (ignore-errors (tramp-get-remote-uid vec 'string)))
+              ((not (equal user tramp-unknown-id-string))))
+    user))
+
+(defun sysml--login-port (vec program)
+  "Return the port the TRAMP file name VEC is reached at with PROGRAM, or nil.
+One that names none is reached at the port of its method, or at 22 when
+PROGRAM is `ssh'."
+  (when-let* ((port (or (tramp-file-name-port-or-default vec)
+                        (and (equal (file-name-base program) "ssh") 22))))
+    (format "%s" port)))
+
+(defun sysml--ssh-login (vec program)
+  "Return the user, host and port `ssh' would reach the TRAMP file name VEC with.
+PROGRAM is what the method of VEC logs in with.  `ssh -G' on this machine
+reads its configuration and answers without connecting.  It is nil for
+another program, for a VEC reached through a hop, where `ssh' runs on
+another machine, and where `ssh' does not answer."
+  (when (and (equal (file-name-base program) "ssh")
+             (not (tramp-file-name-hop vec)))
+    (let* ((default-directory temporary-file-directory)
+           (spec `(("%h" . ,(tramp-file-name-host vec))
+                   ("%u" . ,(tramp-file-name-user vec))
+                   ("%p" . ,(tramp-file-name-port vec))))
+           ;; As TRAMP does, an argument whose value the name lacks is left out.
+           (args (seq-mapcat
+                  (lambda (arg)
+                    (let ((words (mapcar (lambda (word)
+                                           (cond ((not (stringp word)) nil)
+                                                 ((assoc word spec)
+                                                  (cdr (assoc word spec)))
+                                                 ((string-search "%" word) nil)
+                                                 (t word)))
+                                         arg)))
+                      (and (seq-every-p #'stringp words) words)))
+                  (sysml--login-args vec))))
+      (with-temp-buffer
+        (when (eq 0 (ignore-errors
+                      (apply #'call-process program nil '(t nil) nil "-G" args)))
+          (let ((answer (mapcar (lambda (key)
+                                  (goto-char (point-min))
+                                  (and (re-search-forward
+                                        (format "^%s \\(.+\\)$" key) nil t)
+                                       (match-string 1)))
+                                '("user" "hostname" "port"))))
+            (and (seq-every-p #'stringp answer) answer)))))))
+
+(defun sysml--login (file &optional logged-in)
+  "Return what identifies the account the remote FILE is reached with, or nil.
+It is the program its TRAMP method logs in with and the arguments of
+`sysml--login-args', the domain, the hops to it, and the user, host and
+port of `sysml--ssh-login'.  Where that is nil they are those FILE
+names, with the port of `sysml--login-port' and, with LOGGED-IN non-nil,
+the user of `sysml--login-user' for a FILE that names none.  It is nil
+for a file no TRAMP method reaches, or one that logs in with no program."
+  ;; A method TRAMP does not know is an error to it.
+  (when-let* (((fboundp 'tramp-tramp-file-p))
+              ((tramp-tramp-file-p file))
+              (vec (ignore-errors (tramp-dissect-file-name file)))
+              (program (ignore-errors
+                         (tramp-get-method-parameter vec 'tramp-login-program))))
+    `(,program
+      ,(sysml--login-args vec)
+      ,(tramp-file-name-domain vec)
+      ,(tramp-file-name-hop vec)
+      ,@(or (sysml--ssh-login vec program)
+            (list (or (tramp-file-name-user vec)
+                      (and logged-in (sysml--login-user vec)))
+                  (tramp-file-name-host vec)
+                  (sysml--login-port vec program))))))
+
+(defun sysml--same-host-p (file other)
+  "Return non-nil when the files FILE and OTHER are on the same host.
+Two remote files are when they are named alike there, or reached with
+the same account by methods that log in with the same program given
+the same arguments, as the `ssh', `scp' and `sshx' methods of TRAMP do.
+Where `ssh' does not say whom a file that names no user is of, it is of
+the same account as another that names none, or as one naming the
+account its own connection logged in."
+  (or (equal (file-remote-p file) (file-remote-p other))
+      (when-let* ((login (sysml--login file)))
+        (or (equal login (sysml--login other))
+            (equal (sysml--login file t) (sysml--login other t))))))
+
+(defun sysml-run-paths (file folders)
+  "Return the model paths to load when running an element declared in FILE.
+When one of the workspace FOLDERS holds FILE these are all the folders,
+which the server indexes together, so a name another root declares
+resolves as it does in the editor; FILE alone when no folder holds it.
+A folder on another host than FILE is left out: `sysml' runs on FILE's.
+One of that host is named as FILE is, whatever method it was reached by."
+  (let* ((host (file-remote-p file))
+         (folders (mapcar (lambda (folder) (concat host (file-local-name folder)))
+                          (seq-filter (lambda (folder) (sysml--same-host-p folder file))
+                                      folders))))
+    (if (seq-some (lambda (folder)
+                    (or (string= folder file)
+                        (string-prefix-p (file-name-as-directory folder) file)))
+                  folders)
+        folders
+      (list file))))
+
+(defun sysml--unsaved-model-buffers ()
+  "Return the model buffers holding edits not yet saved to their file."
+  (seq-filter (lambda (buffer)
+                (with-current-buffer buffer
+                  (and buffer-file-name
+                       (buffer-modified-p)
+                       (derived-mode-p 'sysml-base-mode))))
+              (buffer-list)))
+
+(defun sysml-run-element (kind element paths tool &optional root)
+  "Run ELEMENT, an executable element of KIND, with the `sysml' executable TOOL.
+KIND and ELEMENT are the kind and qualified name a Run or Evaluate lens
+names, and PATHS the model paths to load; see `sysml-run-paths'.  Model
+buffers are saved first, since `sysml' reads the files on disk; nothing
+runs while one stays unsaved.  The output is shown in a compilation
+buffer.  PATHS on another host are run there, with TOOL an executable
+of that host; the command names each as that host does.  When TOOL is
+nil, the error names the build the project root
+ROOT may not run, if that is why."
+  (let ((flag (cdr (assoc kind sysml--run-flags))))
+    (unless (and flag (stringp element) (not (string-empty-p element)) paths)
+      (user-error "This lens names nothing sysml can run"))
+    (unless tool
+      (user-error "%s" (sysml--missing-executable
+                        sysml--tool root
+                        (format-message "build it with `make build' beside sysml-lsp"))))
+    (save-some-buffers nil (lambda () (derived-mode-p 'sysml-base-mode)))
+    (when-let* ((unsaved (sysml--unsaved-model-buffers)))
+      (user-error "Not run: %s not saved" (mapconcat #'buffer-name unsaved ", ")))
+    ;; Run from the folder (or the file's directory) the paths name.
+    (let ((default-directory (file-name-as-directory
+                              (let ((path (car (last paths))))
+                                (if (file-directory-p path) path (file-name-directory path))))))
+      (compilation-start (mapconcat #'shell-quote-argument
+                                    (append (list (file-local-name tool) flag element)
+                                            (mapcar #'file-local-name paths))
+                                    " ")
+                         nil
+                         (lambda (_mode) (format "*SysML Run: %s*" element))))))
 
 (provide 'sysml-mode)
 

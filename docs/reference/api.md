@@ -130,7 +130,8 @@ notation of every document the batch reached, each under the name the parse gave
 model of one document, that one. (`EditResult.Content`, the sole-document notation the contract
 answered first, was deprecated in 0.9.0 and removed in 0.12.0.) The operations name elements declared
 in the model's first document; `ApplyDocumentEdits` names another. A rename or cascade delete
-follows its references into the model's other documents, every touched document is re-parsed
+follows its references into the model's other documents, a rename the names the links of a
+document's prose body write as well, every touched document is re-parsed
 and re-analysed together, and either all of them are answered or the refusal — an `*EditError`
 whose `Referrers` name each referrer with its document — carries none. The client sets the
 request's `accept_documents`, which is what lets a model of several documents be edited: a
@@ -1388,9 +1389,10 @@ query's does, with the same `QueryOutcome` detail, so a path or model fault is
 never an empty table. The clients spell it `Client.RunInlineDocumentQuery` (Go),
 `Model.run_document_query(inline_query=…)` (Python),
 `Model.runInlineDocumentQuery` (Node, Java), `Model::run_inline_document_query`
-(Rust), `run_document_query(model; inline_query=…)` (Julia) and
-`runDocumentQuery(model, '', 'inlineQuery', …)` (MATLAB), each checking the
-capability before sending.
+(Rust), `run_document_query(model; inline_query=…)` (Julia),
+`runDocumentQuery(model, '', 'inlineQuery', …)` (MATLAB) and
+`Model.RunInlineDocumentQueryAsync` (.NET), each checking the capability before
+sending.
 `RenderDocument` takes no bindings, because a document binds its queries'
 parameters in the model; it answers the rendered CommonMark Markdown,
 byte-identical to `-render-document` on the same model. Its `form` field
@@ -1408,10 +1410,11 @@ with `model.render_document(id, form="html")`; each checks the form's capability
 `RenderView` answers a named view or targeted pseudo-view as ordered nodes,
 edges, table and matrix rows, notes, source spans and optional canvas/geometry/style data,
 using the engine renderer's `view.Data` rather than diagram pictures. Every node, port and edge
-also carries `element_id` when it comes from an identified declaration: the effective element id
-the written forms link to through `{id}`, distinct from the render-local `id` that names a node
-within one rendering. A canvas can address an element by `element_id` without resolving its
-identity again. Its
+also carries `element_id`: the id the API element form writes for the element it stands for, a
+relationship edge's own relationship element included, which `GetElementProperties` reads back
+and the written forms link to through `{id}`. It is distinct from the render-local `id` that
+names a node within one rendering, so a canvas can address an element by `element_id` without
+resolving its identity again. The WebAssembly engine's answer carries none. Its
 `ports` field is empty or `minimal` by default; `full` includes all declared
 ports. Its `show` field names the
 [optional notation elements](../project/view-rendering-forms.md#optional-notation-elements)

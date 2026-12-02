@@ -74,7 +74,20 @@ type Context struct {
 	// failures is where the tiers below the pass now running found blocking
 	// faults, so an element-scoped pass can gate itself per element.
 	failures []source.Span
+	// treesRequired is set once a pass read the trees of other documents.
+	treesRequired bool
 }
+
+// RequireTrees notes that the analysis read what only other documents' syntax trees
+// answer, as drawing a view does: a workspace holding one as its record hydrates and reruns.
+func (c *Context) RequireTrees() {
+	if c != nil {
+		c.treesRequired = true
+	}
+}
+
+// TreesRequired reports whether a pass of the run called RequireTrees.
+func (c *Context) TreesRequired() bool { return c != nil && c.treesRequired }
 
 // Batch is what a batch of analyses computes once before its documents are
 // analyzed together; anything a pass would gather over every document belongs here.
@@ -219,8 +232,8 @@ func (c *Context) Model() *semantics.Model {
 		c.model = c.newModel(c.Resolver())
 		// Attach model to resolver for inheritance-aware member resolution
 		c.Resolver().SetModel(c.model)
-		if c.Batch != nil {
-			c.model.SetSourceText(c.Batch.Source)
+		if c.Source != nil {
+			c.model.SetSourceText(c.Source)
 		}
 	}
 	return c.model

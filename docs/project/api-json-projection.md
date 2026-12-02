@@ -60,7 +60,8 @@ model, exactly as a request with no projection does. A metadata usage typed by `
 by `Facet` or by the definition's qualified name, and a comment, documentation or textual
 representation is named by its metaclass. Annotations owned in a body are selected the same way:
 a `doc`, a `rep`, an `@Facet` member or a `#Facet` prefix is named by its metaclass or metadata
-definition, and is written with the declaration that owns it; an `about` annotation is written with
+definition, and is written with the declaration that owns it and the membership between the two,
+so the owner still reaches it when derived properties are omitted; an `about` annotation is written with
 the annotation element and both of its ends as before. A name no element of the model carries is an
 `INVALID_ARGUMENT`, so a misspelled selector cannot quietly return an empty array. A metaclass the
 metamodel declares is known even when this model holds no element of it; that is a valid, empty

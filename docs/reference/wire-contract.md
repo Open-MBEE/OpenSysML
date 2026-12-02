@@ -258,6 +258,11 @@ ignores it.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
+For a named package or namespace declared in several documents, `childIds` is the sorted,
+deduplicated union of its declarations' children. Model declarations and standard-library
+homonyms remain separate. Document roots retain only their own document's children; other
+declaration kinds are not merged.
+
 | Key | Value | When |
 |-----|-------|------|
 | `visibility` | `default` (none written), `public`, `private` or `protected` | always |
@@ -395,7 +400,8 @@ and drop it without displacing the model it has open; a hash the service did not
 capability and gives the ordinary kept parse. A service without `parse_sources_keep` refuses any
 request that states the field, including `keep: true`, with `UNIMPLEMENTED` rather than silently
 keeping a model the caller asked it not to keep; `TestParseSourcesKeepNeedsTheCapability` locks
-both refusals.
+both refusals. The WebAssembly services (`sysml-wasm`, `sysml-core` and `sysml-engine`) keep every
+model they parse and do not advertise the capability, so they refuse a stated `keep` the same way.
 
 
 Under the `parse_sources_affected` capability a client can also ask which documents an edit
@@ -1191,7 +1197,7 @@ actually produces and for what:
 | `unimplemented` | 501 | A capability the running service was started without (`capability "query" is unavailable`) or a method it does not have | `UnsupportedOperationError` — do not retry |
 | `unavailable` | 503 | Not produced by the service itself; a proxy or a shutting-down process answers it | `ConnectionError` — retry with backoff |
 | `deadline_exceeded` | 504 | The client's deadline passed | `ServiceTimeoutError` |
-| `canceled` | 499 | The client cancelled | `ServiceTimeoutError` |
+| `canceled` | 499 | The client cancelled | `ServiceTimeoutError` (in the Node client its subclass `ServiceCancelledError`) |
 | `resource_exhausted` | 429 | A document query (`RunDocumentQuery`, or one a `RenderDocument` runs) exhausted its visit, invocation or invocation-depth budget | `ServiceError` — the query, not the request, is at fault |
 | `already_exists` | 409 | Not currently produced | `ServiceError` |
 | `aborted` | 409 | Not currently produced | `ServiceError` |
@@ -2607,10 +2613,26 @@ with `file not found:`.
 `RenderView` returns the machine-readable fields of a named view or targeted pseudo-view. The
 response preserves node and edge order, parent links, ports, source spans, table and matrix rows, notes and
 notices; optional canvas, geometry and style messages are absent when the model states none.
-Each node, port and edge may also carry `elementId`, the element's durable effective id: the
-same value a written form's `{id}` link anchor uses. It is absent when the artifact stands for
-no identified declaration. `elementId` is separate from `id`, which is the node or port's
-identity within this rendering only and is reused by the next one.
+Each node, port and edge also carries `elementId`: the `@id` the API element form writes for the
+element it stands for, so [`GetElementProperties`](#getelementproperties) reads every one back
+under `LOOKUP_KIND_ELEMENT_ID`, and the same value a written form's `{id}` link anchor uses. A
+relationship edge (a typing, specialization, subsetting, reference subsetting, redefinition,
+import or expose) carries the id of its relationship element, a standard-library element's
+included. `elementId` is separate from `id`, which is the node or port's identity within this
+rendering only and is reused by the next one. It is absent only where the element form holds no
+element: a model the conversion refuses, or a document it leaves out. The WebAssembly engine
+answers `RenderView` with no `elementId` at all: it links no converter, so it has no table to
+read ids from and no `GetElementProperties` to read one back, and it never reports an id of its
+own making instead.
+
+The ids of standard-library elements that only a library document's own form writes (its
+relationships, implied features, memberships, literals and multiplicities) are resolved through
+an index generated from the bundled library and built into the service. A service built over a
+library other than the one the index was generated from reads no such id from it: the lookup
+answers `element not found` for them and a library relationship edge carries no `elementId`,
+never an id of another library's element. A WebAssembly build of a command that links the
+converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
+answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
 `minimal` `ports` value includes only ports used by rendered connections; `full` includes every
 declared port. The service advertises this method as
@@ -2712,11 +2734,13 @@ form](external-engines.md#the-graphs1-model-form)). `content` is that JSON with 
 newline, byte for byte what `sysml -graphs <subject>` writes; `version` is its `version` field and
 `subject` the qualified name as resolved. The subject names an action or state machine, definition
 or usage, by qualified name: a name no element has is `NOT_FOUND` (`symbol not found:
-Test::Missing`), one that is no behavior (`Test: graphs: subject has no lowered graph: Test is a
-package`) is `INVALID_ARGUMENT`, and so is a name the model declares more than once (`P::Run is
-ambiguous: the model declares 2 elements under that name`); a declaration of the model's shadows
-the library's of the same name. The service advertises this method as the `export_graphs`
-capability.
+Test::Missing`), one that is no behavior (`no lowered graph for the package Test: the subject
+must be an action or a state machine`, led by the subject as requested when that is an id or an
+inherited member's name; a state declared without a body, a transition and a control node are
+refused as parts of their owner's graph, and an element under an unnamed owner is described by its
+own name and its owners, `the part usage x of an unnamed part usage of P::A`) is `INVALID_ARGUMENT`, and so is a name the model declares more than once (`P::Run is ambiguous: the model declares 2 elements under that name`); a
+declaration of the model's shadows the library's of the same name. The service advertises this
+method as the `export_graphs` capability.
 
 This excerpt was captured by calling the gRPC service with `Test::race` from
 `conformance/fixtures/behavior.sysml` and marshaling the response with protobuf JSON; the

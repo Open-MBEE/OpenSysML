@@ -184,7 +184,14 @@ func (t *Table) Symbols() []*symbols.Symbol { return t.order }
 // Build computes the identity side table of every named symbol under the
 // given roots, in root order.
 func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	return BuildOver(SharedLibraryCatalog(res.Index()), model, res, roots...)
+}
+
+// BuildOver is Build reading the library catalog from catalog, which the tables of one
+// analysis share (SharedLibraryCatalog) rather than each deriving their own.
+func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
 	syms := collectSymbols(roots)
 	// `about` annotations may target elements outside the roots — bundled
@@ -225,6 +232,18 @@ func DerivedElementID(qualifiedName string) string {
 	return rdf.EncodeElementID(qualifiedName)
 }
 
+// SatisfySubjectID is the element id the conversion mints for the subject parameter a `by`
+// clause declares, under the id of its satisfy usage.
+func SatisfySubjectID(satisfy string) string {
+	return rdf.SubjectParameterID(satisfy)
+}
+
+// ConnectorEndID is the element id the conversion mints for the end at index of a
+// connector's head, under the id of the connector.
+func ConnectorEndID(connector string, index int) string {
+	return rdf.ConnectorEndID(connector, index)
+}
+
 // Root is the outermost declaration enclosing sym, sym itself at a root; a
 // ProjectRef written there binds sym's whole document subtree.
 func Root(sym *symbols.Symbol) *symbols.Symbol {
@@ -248,7 +267,7 @@ type builder struct {
 	// norm decides which library symbols the norm fixes an id for.
 	norm *qualifier
 	// catalog places an unnamed library member under its catalogued owner; built on first need.
-	catalog *Catalog
+	catalog func() *Catalog
 }
 
 func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
@@ -261,6 +280,7 @@ func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
 		positions:     make(map[*symbols.Scope]*memberPositions),
 		identitySites: make(map[*symbols.Symbol]map[ast.Node]bool),
 		norm:          newQualifier(res.Index(), model),
+		catalog:       SharedLibraryCatalog(res.Index()),
 	}
 }
 
@@ -333,10 +353,7 @@ func (b *builder) anonymousMember(sym *symbols.Symbol) (AnonymousMember, Languag
 	if !ok {
 		return AnonymousMember{}, 0, false
 	}
-	if b.catalog == nil {
-		b.catalog = LibraryCatalogWithOpenSysML(b.idx)
-	}
-	member, ok := AnonymousMemberOf(b.model, b.catalog, sym)
+	member, ok := AnonymousMemberOf(b.model, b.catalog(), sym)
 	return member, lang, ok
 }
 
@@ -452,6 +469,12 @@ func (b *builder) qualifiedName(sym *symbols.Symbol) (fqn, derived string, ok bo
 	}
 	fqn = b.idx.GetFQN(sym)
 	if !sym.Named() {
+		// A branch or loop body has no owner of its own: its unnamed member is under the node's.
+		if owner := enclosingSymbol(sym); fqn == "" && owner != nil {
+			if ownerFQN, _, ok := b.qualifiedName(owner); ok {
+				fqn = ownerFQN + "::"
+			}
+		}
 		return fqn, fqn, fqn != ""
 	}
 	return fqn, QualifiedSegments(symbols.NameChain(sym)), true
@@ -549,7 +572,11 @@ func newMemberPositions(scope *symbols.Scope) *memberPositions {
 	case *ast.Definition:
 		positions.members, positions.prefixes = n.Members, n.Prefixes
 	case *ast.Usage:
-		positions.members, positions.prefixes = n.Members, n.Prefixes
+		positions.members, positions.prefixes = ast.UsageBodyMembers(n), n.Prefixes
+	case *ast.SendStatement:
+		positions.members = n.Members
+	case *ast.AssignmentActionNode:
+		positions.members = n.Members
 	}
 	return positions
 }

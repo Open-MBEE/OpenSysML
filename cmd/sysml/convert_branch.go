@@ -32,6 +32,8 @@ func convertBranch(input string, to convert.Format) (status int, handled bool, e
 		}
 	}
 	switch {
+	case includeImplied && (inputIsURL || outputIsURL):
+		return 0, true, errors.New("-include-implied does not apply to a repository branch: it writes ttl or api-json from a model in the textual notation")
 	case inputIsURL && outputIsURL:
 		return 0, true, errors.New("a repository branch can be read or pushed in one run, not both; write the branch to a file, or convert a file to the branch")
 	case outputIsURL:
@@ -104,6 +106,9 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 			return 0, fmt.Errorf("a repository branch is read as its RDF graph; -from %s does not apply", fromFormat)
 		}
 	}
+	if interchangeForm && to != convert.FormatAPIJSON {
+		return 0, errors.New("-interchange requires -convert api-json")
+	}
 	for _, notice := range convert.Notices(convert.FormatTurtle, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
@@ -136,7 +141,9 @@ func readBranch(ref flexo.BranchRef, to convert.Format) (int, error) {
 	if err != nil {
 		return failRepository(fmt.Errorf("read the repository: %w", err)), nil
 	}
-	err = writeProduced(to, func(out io.Writer) error { return convert.FromGraphTo(out, graph, to, convert.Options{}) })
+	err = writeProduced(to, func(out io.Writer) error {
+		return convert.FromGraphTo(out, graph, to, convert.Options{Interchange: interchangeForm})
+	})
 	if err != nil {
 		return 0, err
 	}

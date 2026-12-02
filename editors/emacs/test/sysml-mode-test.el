@@ -9,9 +9,16 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'ert)
+(require 'ert-x)
 (require 'imenu)
 (require 'sysml-mode)
+(require 'sysml-test)
+
+;; No test reads or writes the answers of whoever runs the suite.
+(setq sysml-project-builds-file
+      (expand-file-name "builds.eld" (make-temp-file "sysml-test" t)))
 
 (defconst sysml-test--dir
   (file-name-directory (or load-file-name buffer-file-name))
@@ -80,8 +87,11 @@
 
 (ert-deftest sysml-mode-declaration-names ()
   (sysml-test--faces #'sysml-mode
-                     "standard library package Lib { part def 'Quoted Def'; alias A for B; }"
+                     "standard library package Lib { part def 'Quoted Def'; alias A for B; part def P::'Q R'::Engine; }"
                      '(("Lib" sysml-declaration-name-face)
+                       ("P::" sysml-namespace-face)
+                       ("'Q R'::" sysml-quoted-name-face)
+                       ("Engine" sysml-declaration-name-face)
                        ("'Quoted Def'" sysml-declaration-name-face)
                        ("A " sysml-declaration-name-face)
                        ("library" sysml-modifier-keyword-face))))
@@ -198,6 +208,724 @@
     (setq-local sysml-indent-offset 2)
     (indent-region (point-min) (point-max))
     (should (equal (buffer-string) "package P {\n  part p;\n}\n"))))
+
+;;;; Running elements
+
+(ert-deftest sysml-mode-run-names-the-check ()
+  (dolist (case '(("action" . "-action") ("state" . "-state") ("calc" . "-calc")
+                  ("constraint" . "-constraint") ("requirement" . "-requirement")))
+    (let (started)
+      (cl-letf (((symbol-function 'save-some-buffers) #'ignore)
+                ((symbol-function 'compilation-start)
+                 (lambda (command &rest _) (setq started (list command default-directory)))))
+        (sysml-run-element (car case) "Demo::X" (list temporary-file-directory) "/bin/sysml"))
+      (should (equal (car started)
+                     (mapconcat #'shell-quote-argument
+                                (list "/bin/sysml" (cdr case) "Demo::X" temporary-file-directory) " ")))
+      (should (equal (cadr started) (file-name-as-directory temporary-file-directory))))))
+
+(ert-deftest sysml-mode-run-refuses-what-sysml-cannot-run ()
+  (let (started)
+    (cl-letf (((symbol-function 'save-some-buffers) #'ignore)
+              ((symbol-function 'compilation-start) (lambda (&rest _) (setq started t))))
+      (dolist (case '(("part" "Demo::X" ("/ws") "/bin/sysml")
+                      ("action" "" ("/ws") "/bin/sysml")
+                      ("action" nil ("/ws") "/bin/sysml")
+                      ("action" "Demo::X" nil "/bin/sysml")
+                      ;; The tool was not found.
+                      ("action" "Demo::X" ("/ws") nil)))
+        (should-error (apply #'sysml-run-element case) :type 'user-error)))
+    (should-not started)))
+
+(ert-deftest sysml-mode-run-paths-are-every-folder-when-one-holds-the-file ()
+  (let ((folders '("/ws/" "/other")))
+    ;; The server indexes every root together, so a run loads them all.
+    (should (equal (sysml-run-paths "/ws/sub/m.sysml" folders) folders))
+    (should (equal (sysml-run-paths "/other/m.sysml" folders) folders))
+    (should (equal (sysml-run-paths "/elsewhere/m.sysml" folders) '("/elsewhere/m.sysml")))
+    ;; A folder holds what lies under it, not a sibling sharing its prefix.
+    (should (equal (sysml-run-paths "/otherwise/m.sysml" folders) '("/otherwise/m.sysml")))
+    (should (equal (sysml-run-paths "/ws/m.sysml" nil) '("/ws/m.sysml")))))
+
+;;;; Project builds
+
+(defmacro sysml-test--with-project-build (root &rest body)
+  "Run BODY with ROOT bound to a new project holding `bin/sysml-lsp' and `bin/sysml'.
+No answer is on record for it, and nothing else names a server or tool."
+  (declare (indent 1))
+  `(let* ((,root (file-name-as-directory (make-temp-file "proj" t)))
+          (sysml-project-builds nil)
+          (sysml-project-builds-file (expand-file-name "answers/builds.eld" ,root))
+          (sysml--project-build-answers nil)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+     (unwind-protect
+         (progn
+           (make-directory (expand-file-name "bin" ,root))
+           (dolist (f '("bin/sysml-lsp" "bin/sysml"))
+             (write-region "" nil (expand-file-name f ,root))
+             (set-file-modes (expand-file-name f ,root) #o755))
+           ,@body)
+       (delete-directory ,root t))))
+
+(defmacro sysml-test--answering (answer asked saved &rest body)
+  "Run BODY as an interactive session whose user answers ANSWER to a question.
+ASKED is bound to the questions put, newest first.  SAVED is a function
+returning the answers `sysml-project-builds-file' holds for later
+sessions.  Nothing may be saved through Custom, whose file holds the
+user's other settings."
+  (declare (indent 3))
+  `(let ((noninteractive nil) ,asked)
+     (cl-letf (((symbol-function 'y-or-n-p)
+                (lambda (prompt) (push prompt ,asked) ,answer))
+               ((symbol-function 'customize-save-variable)
+                (lambda (&rest _) (ert-fail "saved through Custom")))
+               ((symbol-function 'custom-save-all)
+                (lambda (&rest _) (ert-fail "saved through Custom"))))
+       (cl-flet ((,saved () (sysml-test--saved-builds)))
+         ,@body))))
+
+(defun sysml-test--saved-builds ()
+  "Return the answers `sysml-project-builds-file' holds, or nil when it is absent."
+  (when (file-exists-p sysml-project-builds-file)
+    (with-temp-buffer
+      (insert-file-contents sysml-project-builds-file)
+      (read (current-buffer)))))
+
+(ert-deftest sysml-mode-asks-once-before-running-a-project-build ()
+  (sysml-test--with-project-build root
+    (sysml-test--answering t asked saved
+      (should (equal (sysml--find-server root) (expand-file-name "bin/sysml-lsp" root)))
+      (should (equal (sysml-find-tool nil root) (expand-file-name "bin/sysml" root)))
+      (should (equal (sysml--find-server root) (expand-file-name "bin/sysml-lsp" root)))
+      (should (= (length asked) 1))
+      (should (string-search root (car asked)))
+      (should (equal (saved) (list (cons root t))))
+      (should-not sysml-project-builds))))
+
+(ert-deftest sysml-mode-remembers-a-refused-project-build ()
+  (sysml-test--with-project-build root
+    (sysml-test--answering nil asked saved
+      (should-not (sysml--find-server root))
+      (should-not (sysml-find-tool nil root))
+      (should-not (sysml--find-server root))
+      (should (= (length asked) 1))
+      (should (equal (saved) (list (cons root nil)))))))
+
+(ert-deftest sysml-mode-keeps-an-answer-it-cannot-save-for-the-session ()
+  (sysml-test--with-project-build root
+    ;; A file stands where the directory of the answers would be made.
+    (write-region "" nil (expand-file-name "answers" root))
+    (sysml-test--answering t asked saved
+      (should (sysml--find-server root))
+      (should (sysml-find-tool nil root))
+      (should (= (length asked) 1))
+      (should-not (saved)))))
+
+(ert-deftest sysml-mode-keeps-the-answers-another-session-saved ()
+  (sysml-test--with-project-build root
+    (sysml-test--answering t asked saved
+      (should (sysml--find-server root))
+      ;; Another Emacs answers for its own checkouts after this one read the file.
+      (make-directory (file-name-directory sysml-project-builds-file) t)
+      (write-region (prin1-to-string (list '("/other/a/" . t) (cons root t) '("/other/b/" . nil)))
+                    nil sysml-project-builds-file)
+      (let ((second (file-name-as-directory (make-temp-file "proj" t))))
+        (unwind-protect
+            (progn
+              (make-directory (expand-file-name "bin" second))
+              (write-region "" nil (expand-file-name "bin/sysml-lsp" second))
+              (set-file-modes (expand-file-name "bin/sysml-lsp" second) #o755)
+              (should (sysml--find-server second))
+              (should (= (length asked) 2))
+              (should (equal (sort (saved) (lambda (a b) (string< (car a) (car b))))
+                             (sort (list '("/other/a/" . t) '("/other/b/" . nil)
+                                         (cons root t) (cons second t))
+                                   (lambda (a b) (string< (car a) (car b)))))))
+          (delete-directory second t))))))
+
+(defun sysml-test--after-reading-saved-builds (function)
+  "Return advice calling FUNCTION once a save has read the answers file."
+  (lambda (read &rest args)
+    (prog1 (apply read args)
+      (funcall function))))
+
+(ert-deftest sysml-mode-keeps-an-answer-saved-while-it-saves-another ()
+  ;; Another Emacs saves between this one's read of the file and its rename.
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let* ((sysml--project-builds-lock-wait 30)
+           (ready nil)
+           (other (make-process
+                   :name "sysml-test-saver" :noquery t :connection-type 'pipe
+                   :filter (lambda (_process output)
+                             (when (string-search "saving" output) (setq ready t)))
+                   :command
+                   (list (expand-file-name invocation-name invocation-directory)
+                         "-Q" "--batch" "-L" (file-name-directory (locate-library "sysml-mode"))
+                         "-l" "sysml-mode" "--eval"
+                         (prin1-to-string
+                          `(let ((sysml-project-builds-file ,sysml-project-builds-file)
+                                 (sysml--project-builds-lock-wait 30))
+                             (message "saving")
+                             (sysml--save-project-build "/other/" nil))))))
+           (advice (sysml-test--after-reading-saved-builds
+                    (lambda ()
+                      (while (and (not ready) (process-live-p other))
+                        (accept-process-output other 0.05))
+                      ;; Long enough for the other to save, were nothing to hold it back.
+                      (with-timeout (2)
+                        (while (process-live-p other)
+                          (accept-process-output other 0.05)))))))
+      (unwind-protect
+          (progn
+            (advice-add 'sysml--saved-project-builds :around advice)
+            (unwind-protect
+                (sysml--save-project-build root t)
+              (advice-remove 'sysml--saved-project-builds advice))
+            (with-timeout (30)
+              (while (process-live-p other)
+                (accept-process-output other 0.05)))
+            (should (equal (process-exit-status other) 0))
+            (should (equal (sort (sysml-test--saved-builds)
+                                 (lambda (a b) (string< (car a) (car b))))
+                           (sort (list '("/other/" . nil) (cons root t))
+                                 (lambda (a b) (string< (car a) (car b))))))
+            (should-not (file-exists-p (concat sysml-project-builds-file ".lock"))))
+        (when (process-live-p other)
+          (delete-process other))))))
+
+(ert-deftest sysml-mode-takes-over-the-lock-of-a-session-that-died ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((sysml--project-builds-lock-wait 0.2)
+          (lock (concat sysml-project-builds-file ".lock")))
+      (write-region "elsewhere 1 0 0" nil lock)
+      (sysml--save-project-build root t)
+      (should (equal (sysml-test--saved-builds) (list (cons root t))))
+      (should-not (file-exists-p lock)))))
+
+(ert-deftest sysml-mode-leaves-a-lock-taken-since-its-holder-was-judged-dead ()
+  ;; Two savers take over a dead session's lock at once, and the first holds it now.
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((lock (concat sysml-project-builds-file ".lock")))
+      (write-region "the first saver" nil lock)
+      (sysml--take-over-project-builds-lock lock "elsewhere 1 0 0")
+      (should (equal (sysml--project-builds-lock-holder lock) "the first saver"))
+      (should (equal (directory-files (file-name-directory lock) nil "builds")
+                     '("builds.eld.lock")))
+      (sysml--take-over-project-builds-lock lock "the first saver")
+      (should-not (directory-files (file-name-directory lock) nil "builds")))))
+
+(ert-deftest sysml-mode-gives-up-on-a-lock-that-keeps-changing-hands ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (let ((sysml--project-builds-lock-wait 0.1)
+          (lock (concat sysml-project-builds-file ".lock"))
+          (holders 0))
+      (write-region "0" nil lock)
+      (cl-letf (((symbol-function 'sleep-for)
+                 (lambda (&rest _)
+                   (write-region (number-to-string (cl-incf holders)) nil lock))))
+        (sysml-test--answering t asked saved
+          (should (sysml--find-server root))
+          (should (sysml--find-server root))
+          (should (= (length asked) 1))
+          (should-not (saved))
+          (should (file-exists-p lock)))))))
+
+(ert-deftest sysml-mode-leaves-the-answers-of-a-session-that-took-over-its-lock ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (write-region (prin1-to-string (list '("/other/" . t))) nil sysml-project-builds-file)
+    (let* ((lock (concat sysml-project-builds-file ".lock"))
+           (advice (sysml-test--after-reading-saved-builds
+                    (lambda () (write-region "elsewhere 1 0 0" nil lock)))))
+      (advice-add 'sysml--saved-project-builds :around advice)
+      (unwind-protect
+          (should-error (sysml--save-project-build root t))
+        (advice-remove 'sysml--saved-project-builds advice))
+      (should (equal (sysml-test--saved-builds) (list '("/other/" . t))))
+      (should (file-exists-p lock))
+      (should (equal (directory-files (file-name-directory lock) nil "builds")
+                     '("builds.eld" "builds.eld.lock"))))))
+
+(ert-deftest sysml-mode-frees-the-lock-when-a-save-fails ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (write-region "(not . answers)" nil sysml-project-builds-file)
+    (should-error (sysml--save-project-build root t))
+    (should (equal (directory-files (file-name-directory sysml-project-builds-file) nil "builds")
+                   '("builds.eld")))))
+
+(ert-deftest sysml-mode-sees-an-answer-another-session-changed ()
+  (sysml-test--with-project-build root
+    (sysml-test--answering t asked saved
+      (should (sysml--find-server root))
+      (write-region (prin1-to-string (list (cons root nil))) nil sysml-project-builds-file)
+      (should-not (sysml--find-server root))
+      (should (= (length asked) 1)))))
+
+(ert-deftest sysml-mode-leaves-answers-it-cannot-read-alone ()
+  (sysml-test--with-project-build root
+    (make-directory (file-name-directory sysml-project-builds-file) t)
+    (write-region "((\"/other/a/\" . t" nil sysml-project-builds-file)
+    (sysml-test--answering t asked saved
+      (should (sysml--find-server root))
+      (should (sysml-find-tool nil root))
+      (should (= (length asked) 1))
+      (should (equal (with-temp-buffer
+                       (insert-file-contents sysml-project-builds-file)
+                       (buffer-string))
+                     "((\"/other/a/\" . t")))))
+
+(ert-deftest sysml-mode-puts-the-option-before-a-saved-answer ()
+  (sysml-test--with-project-build root
+    (dolist (answer '(t nil))
+      (make-directory (file-name-directory sysml-project-builds-file) t)
+      (write-region (prin1-to-string (list (cons root (not answer)))) nil
+                    sysml-project-builds-file)
+      (let ((sysml-project-builds (list (cons root answer))))
+        (sysml-test--answering (not answer) asked saved
+          (should (eq (and (sysml--find-server root) t) answer))
+          (should-not asked)
+          (should (equal (saved) (list (cons root (not answer))))))))))
+
+(ert-deftest sysml-mode-refuses-a-project-build-it-cannot-ask-about ()
+  (sysml-test--with-project-build root
+    (let ((noninteractive t))
+      (cl-letf (((symbol-function 'y-or-n-p)
+                 (lambda (&rest _) (ert-fail "asked in a batch session"))))
+        (should-not (sysml--find-server root))
+        (should-not (sysml-find-tool nil root))
+        (should-not sysml-project-builds)))))
+
+(ert-deftest sysml-mode-runs-a-project-build-allowed-earlier ()
+  (sysml-test--with-project-build root
+    ;; The answer is on record under the root however the caller spells it.
+    (let ((sysml-project-builds (list (cons root t))))
+      (should (equal (sysml--find-server (directory-file-name root))
+                     (expand-file-name "bin/sysml-lsp" root)))
+      (should (equal (sysml-find-tool nil root) (expand-file-name "bin/sysml" root))))))
+
+(ert-deftest sysml-mode-asks-nothing-without-a-project-build ()
+  (let ((root (file-name-as-directory (make-temp-file "proj" t)))
+        (sysml-project-builds nil)
+        (sysml-lsp-server-path nil)
+        (exec-path nil))
+    (unwind-protect
+        (sysml-test--answering t asked saved
+          (should-not (sysml--find-server root))
+          (should-not (sysml-find-tool nil root))
+          (should-not asked)
+          (should-not (saved)))
+      (delete-directory root t))))
+
+(ert-deftest sysml-mode-asks-nothing-when-a-server-is-configured ()
+  (sysml-test--with-project-build root
+    (let ((sysml-lsp-server-path (expand-file-name "bin/sysml-lsp" root)))
+      (sysml-test--answering t asked saved
+        (should (equal (sysml--find-server root) sysml-lsp-server-path))
+        (should-not asked)
+        (should-not (saved))))))
+
+(ert-deftest sysml-mode-keeps-answers-apart-by-checkout ()
+  ;; A checkout on another host is another checkout, under its full name.
+  (let* ((root "/work/model/")
+         (remote (concat "/ssh:host:" root))
+         (sysml-project-builds (list (cons remote nil) (cons root t))))
+    (should (sysml--project-build-allowed-p root))
+    (should-not (sysml--project-build-allowed-p remote))))
+
+(ert-deftest sysml-mode-finds-an-answer-recorded-without-the-trailing-slash ()
+  (sysml-test--with-project-build root
+    (dolist (answer '(t nil))
+      (let ((sysml-project-builds (list (cons (directory-file-name root) answer))))
+        (sysml-test--answering (not answer) asked saved
+          (should (equal (sysml--find-server root)
+                         (and answer (expand-file-name "bin/sysml-lsp" root))))
+          (should (equal (sysml-find-tool nil root)
+                         (and answer (expand-file-name "bin/sysml" root))))
+          (should-not asked)
+          (should-not (saved)))))))
+
+(ert-deftest sysml-mode-finds-a-remote-answer-recorded-without-the-trailing-slash ()
+  (dolist (answer '(t nil))
+    (let ((sysml-project-builds (list (cons "/ssh:host:/work/model" answer)
+                                      (cons "/work/model" (not answer)))))
+      (sysml-test--answering (not answer) asked saved
+        (should (eq (sysml--project-build-allowed-p "/ssh:host:/work/model/") answer))
+        (should (eq (sysml--project-build-allowed-p "/work/model/") (not answer)))
+        (should-not asked)
+        (should-not (saved))))))
+
+(ert-deftest sysml-mode-names-the-build-it-may-not-run-when-no-server-is-found ()
+  (sysml-test--with-project-build root
+    ;; Never asked about in a batch session, and refused earlier.
+    (dolist (sysml-project-builds (list nil (list (cons root nil))))
+      (let* ((noninteractive t)
+             (message (cadr (should-error (sysml--server-command root) :type 'user-error))))
+        (should (string-search (expand-file-name "bin/" root) message))
+        (should (string-search "not allowed" message))
+        (should (string-search "sysml-project-builds" message))))))
+
+(ert-deftest sysml-mode-names-no-build-when-the-project-holds-none ()
+  (let ((root (file-name-as-directory (make-temp-file "proj" t)))
+        (sysml-project-builds nil)
+        (sysml-lsp-server-path nil)
+        (exec-path nil)
+        (noninteractive t))
+    (unwind-protect
+        (let ((message (cadr (should-error (sysml--server-command root) :type 'user-error))))
+          (should-not (string-search "sysml-project-builds" message))
+          (should (string-search "make build" message)))
+      (delete-directory root t))))
+
+(ert-deftest sysml-mode-says-when-it-passes-over-a-build-for-exec-path ()
+  (sysml-test--with-project-build root
+    (let* ((elsewhere (file-name-as-directory (make-temp-file "path" t)))
+           (exec-path (list elsewhere))
+           (noninteractive t))
+      (unwind-protect
+          (progn
+            (dolist (f '("sysml-lsp" "sysml"))
+              (write-region "" nil (expand-file-name f elsewhere))
+              (set-file-modes (expand-file-name f elsewhere) #o755))
+            (dolist (case `((,(lambda () (sysml--find-server root)) "sysml-lsp")
+                            (,(lambda () (sysml-find-tool nil root)) "sysml")))
+              (ert-with-message-capture said
+                (should (equal (funcall (car case)) (expand-file-name (cadr case) elsewhere)))
+                (should (string-search (expand-file-name (concat "bin/" (cadr case)) root) said))
+                (should (string-search (expand-file-name (cadr case) elsewhere) said))
+                (should (string-search "sysml-project-builds" said))
+                (should (= (length (split-string said "\n" t)) 1)))
+              ;; Nothing was passed over when the build may be run.
+              (let ((sysml-project-builds (list (cons root t))))
+                (ert-with-message-capture said
+                  (should (equal (funcall (car case))
+                                 (expand-file-name (concat "bin/" (cadr case)) root)))
+                  (should (string-empty-p said))))))
+        (delete-directory elsewhere t)))))
+
+(ert-deftest sysml-mode-says-nothing-of-builds-when-the-project-holds-none ()
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (sysml-project-builds nil)
+         (sysml-lsp-server-path nil)
+         (exec-path (list root))
+         (noninteractive t))
+    (unwind-protect
+        (progn
+          (write-region "" nil (expand-file-name "sysml-lsp" root))
+          (set-file-modes (expand-file-name "sysml-lsp" root) #o755)
+          (ert-with-message-capture said
+            (should (sysml--find-server root))
+            (should (string-empty-p said))))
+      (delete-directory root t))))
+
+(ert-deftest sysml-mode-names-the-build-it-may-not-run-when-no-tool-is-found ()
+  (sysml-test--with-project-build root
+    (let* ((noninteractive t)
+           (file (expand-file-name "m.sysml" root))
+           (message (cadr (should-error
+                           (sysml-run-element "action" "P::a" (list file)
+                                              (sysml-find-tool nil root) root)
+                           :type 'user-error))))
+      (should (string-search (expand-file-name "bin/" root) message))
+      (should (string-search "not allowed" message))
+      (should (string-search "sysml-project-builds" message)))))
+
+(ert-deftest sysml-mode-finds-the-tool-beside-the-server-then-in-the-project ()
+  (let* ((root (file-name-as-directory (make-temp-file "root" t)))
+         (beside (file-name-as-directory (make-temp-file "bin" t)))
+         (sysml-project-builds (list (cons root t)))
+         (exec-path nil))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name "bin" root))
+          (should-not (sysml-find-tool (expand-file-name "sysml-lsp" beside) root))
+          (dolist (f (list (expand-file-name "bin/sysml" root)))
+            (write-region "" nil f)
+            (set-file-modes f #o755))
+          (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" beside) root)
+                         (expand-file-name "bin/sysml" root)))
+          (should (equal (sysml-find-tool nil root) (expand-file-name "bin/sysml" root)))
+          (write-region "" nil (expand-file-name "sysml" beside))
+          (set-file-modes (expand-file-name "sysml" beside) #o755)
+          (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" beside) root)
+                         (expand-file-name "sysml" beside)))
+          (let ((exec-path (list beside)))
+            (should (equal (sysml-find-tool nil nil) (expand-file-name "sysml" beside)))))
+      (delete-directory root t)
+      (delete-directory beside t))))
+
+;;;; Running on another host
+
+(ert-deftest sysml-mode-finds-the-tool-on-the-host-of-a-remote-directory ()
+  (sysml-test--with-remote-host root path
+    (let ((tool (expand-file-name "sysml" path))
+          (default-directory root)
+          (exec-path nil))
+      (sysml-test--executable tool)
+      ;; On that host's `exec-path', named as the host names it.
+      (should (equal (sysml-find-tool nil nil t) tool))
+      (should-not (sysml-find-tool nil nil))
+      ;; Beside a server the host names, which is where Emacs must look.
+      (cl-letf (((symbol-function 'executable-find) #'ignore))
+        (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                       (concat (file-remote-p root) tool))))
+      ;; In the remote project's own build.
+      (let ((build (expand-file-name "bin/sysml" root))
+            (sysml-project-builds (list (cons root t))))
+        (sysml-test--executable build)
+        (should (equal (sysml-find-tool nil root t) build))))))
+
+(ert-deftest sysml-mode-checks-a-configured-server-on-the-host-it-runs-on ()
+  (sysml-test--with-remote-host root path
+    (let* ((default-directory root)
+           (sysml-lsp-server-path (expand-file-name "sysml-lsp" path))
+           (checked nil))
+      (sysml-test--executable sysml-lsp-server-path)
+      (cl-letf* ((executable-p (symbol-function 'file-executable-p))
+                 ((symbol-function 'file-executable-p)
+                  (lambda (file) (push file checked) (funcall executable-p file))))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))
+        (should (equal checked (list (concat (file-remote-p root) sysml-lsp-server-path))))))))
+
+(ert-deftest sysml-mode-names-a-configured-server-of-a-home-directory-in-full ()
+  (sysml-test--with-remote-host root _path
+    (let ((default-directory root)
+          (sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (let ((server (sysml--find-server nil t)))
+          (should (file-name-absolute-p server))
+          (should-not (string-prefix-p "~" server))
+          (should (equal server
+                         (file-local-name
+                          (expand-file-name (concat (file-remote-p root)
+                                                    sysml-lsp-server-path))))))))
+    ;; On this machine the name is left as it was written.
+    (let ((sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))))))
+
+(ert-deftest sysml-mode-does-not-find-an-executable-in-a-remote-directory-itself ()
+  (sysml-test--with-remote-host root path
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (dolist (f '("sysml-lsp" "sysml"))
+        (sysml-test--executable (expand-file-name f root)))
+      (should-not (sysml--find-server root t))
+      (should-not (sysml-find-tool nil root t))
+      ;; Nor when that host's path holds no other directory.
+      (cl-letf (((symbol-function 'exec-path)
+                 (lambda () (list (file-local-name root)))))
+        (should-not (sysml--find-server root t))
+        (should-not (sysml-find-tool nil root t)))
+      ;; Written under its remote name, so that TRAMP forgets it was not there.
+      (sysml-test--executable (concat (file-remote-p root) (expand-file-name "sysml" path)))
+      (should (equal (sysml-find-tool nil root t) (expand-file-name "sysml" path))))))
+
+;; Emacs on Windows names its own executables with `.exe', which a host
+;; reached over TRAMP does not.
+(ert-deftest sysml-mode-names-an-executable-as-its-host-does ()
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (local (file-name-as-directory (make-temp-file "local" t)))
+           (default-directory root)
+           (sysml-lsp-server-path nil)
+           (sysml-project-builds (list (cons root t) (cons local t))))
+      (unwind-protect
+          (progn
+            (dolist (f '("sysml-lsp" "sysml"))
+              (sysml-test--executable (expand-file-name f path))
+              (sysml-test--executable (expand-file-name (concat "bin/" f) root))
+              (sysml-test--executable (expand-file-name (concat "bin/" f ".exe") local)))
+            (let ((sysml--executable-suffix ".exe")
+                  (exec-suffixes '(".exe" ""))
+                  (exec-path nil))
+              ;; On the path of the other host, and beside the server there.
+              (should (equal (sysml--find-server nil t) (expand-file-name "sysml-lsp" path)))
+              (should (equal (sysml-find-tool nil nil t) (expand-file-name "sysml" path)))
+              (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                             (concat host (expand-file-name "sysml" path))))
+              ;; A build of the other host, and one of this machine.
+              (should (equal (sysml--find-server root t)
+                             (expand-file-name "bin/sysml-lsp" root)))
+              (should (equal (sysml-find-tool nil root t)
+                             (expand-file-name "bin/sysml" root)))
+              (let ((default-directory local))
+                (should (equal (sysml--find-server local)
+                               (expand-file-name "bin/sysml-lsp.exe" local)))
+                (should (equal (sysml-find-tool nil local)
+                               (expand-file-name "bin/sysml.exe" local)))
+                (should (equal (sysml-find-tool (expand-file-name "bin/sysml-lsp.exe" local)
+                                                nil)
+                               (expand-file-name "bin/sysml.exe" local))))))
+        (delete-directory local t)))))
+
+(ert-deftest sysml-mode-run-paths-are-those-of-the-host-of-the-file ()
+  (let ((file "/sysmlmock:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/work/a" "/sysmlmock:far:/work/a"
+                                           "/sysmlmock:other:/work/b" "/sysmlmock:far:/lib"))
+                   '("/sysmlmock:far:/work/a" "/sysmlmock:far:/lib")))
+    ;; The same directory of this machine does not hold a file of that host.
+    (should (equal (sysml-run-paths file '("/work/a")) (list file)))
+    (should (equal (sysml-run-paths "/work/a/m.sysml" '("/work/a" "/sysmlmock:far:/work/a"))
+                   '("/work/a")))))
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-reached-by-another-method ()
+  ;; `scp' and `ssh' log in with the same command: the same account of a
+  ;; host, which is run on under the name of the file.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml")
+        ;; The same program given another argument may reach another machine.
+        (tramp-methods (cons '("sshelsewhere"
+                               (tramp-login-program "ssh")
+                               (tramp-login-args (("-F" "elsewhere") ("%h")))
+                               (tramp-remote-shell "/bin/sh")
+                               (tramp-remote-shell-args ("-c")))
+                             tramp-methods)))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/scp:far:/lib"
+                                           "/scp:other:/lib" "/scp:someone@far:/lib"
+                                           "/sudo:far:/lib" "/sshelsewhere:far:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib")))
+    (should (equal (sysml-run-paths file '("/sshelsewhere:far:/work/a" "/scp:far:/work"))
+                   '("/ssh:far:/work")))
+    ;; `sshx' differs from `ssh' in the terminal and the shell it asks for only.
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/sshx:far:/lib"
+                                           "/scpx:far:/more" "/sshx:other:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))))
+
+(defmacro sysml-test--with-ssh-config (config &rest body)
+  "Run BODY with the methods `sysmlssh' and `sysmlscp' reading the ssh CONFIG.
+It is skipped where `ssh' cannot say how it would log in."
+  (declare (indent 1))
+  `(let* ((file (make-temp-file "ssh-config" nil nil ,config))
+          (method `((tramp-login-program "ssh")
+                    (tramp-login-args (("-F" ,file) ("-l" "%u") ("-p" "%p") ("%h")))
+                    (tramp-remote-shell "/bin/sh")
+                    (tramp-remote-shell-args ("-c")))))
+     (require 'tramp)
+     (unwind-protect
+         (let ((tramp-methods `(("sysmlssh" ,@method) ("sysmlscp" ,@method)
+                                ,@tramp-methods)))
+           (skip-unless (eq 0 (ignore-errors
+                                (call-process "ssh" nil nil nil "-F" file "-G" "far"))))
+           ,@body)
+       (delete-file file))))
+
+(ert-deftest sysml-mode-run-paths-match-the-user-ssh-would-log-in ()
+  ;; No connection is open: the configuration of `ssh' names the account.
+  (sysml-test--with-ssh-config "Host far\n  User root\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:root@far:/lib"
+                                      "/sysmlscp:someone@far:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:root@far:/work/a/m.sysml"
+                                    '("/sysmlssh:root@far:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:root@far:/work/a" "/sysmlssh:root@far:/lib")))))
+
+(ert-deftest sysml-mode-run-paths-match-the-port-ssh-would-reach ()
+  ;; The configuration of `ssh' gives the port of a name that has none.
+  (sysml-test--with-ssh-config "Host far\n  Port 2222\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:far#2222:/lib"
+                                      "/sysmlscp:far#22:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:far#22:/work/a/m.sysml"
+                                    '("/sysmlssh:far#22:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:far#22:/work/a")))))
+
+(ert-deftest sysml-mode-run-paths-leave-out-an-alias-another-method-sends-elsewhere ()
+  ;; Two methods of `ssh' whose arguments send one alias to two machines.
+  (sysml-test--with-ssh-config "Host far\n  HostName one.example\n"
+    (let* ((elsewhere (make-temp-file "ssh-config" nil nil
+                                      "Host far\n  HostName two.example\n"))
+           (tramp-methods
+            `(("sysmlelsewhere"
+               (tramp-login-program "ssh")
+               (tramp-login-args (("-F" ,elsewhere) ("-l" "%u") ("-p" "%p") ("%h")))
+               (tramp-remote-shell "/bin/sh")
+               (tramp-remote-shell-args ("-c")))
+              ,@tramp-methods)))
+      (unwind-protect
+          (progn
+            (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                            '("/sysmlssh:far:/work/a" "/sysmlscp:far:/lib"
+                                              "/sysmlelsewhere:far:/more"))
+                           '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+            ;; The run is on the host of the model, whichever folder is last.
+            (should (equal (sysml-run-paths "/sysmlelsewhere:far:/work/a/m.sysml"
+                                            '("/sysmlelsewhere:far:/work/a"
+                                              "/sysmlssh:far:/lib"))
+                           '("/sysmlelsewhere:far:/work/a"))))
+        (delete-file elsewhere)))))
+
+;; Stands for `tramp-get-remote-uid': the test account may have no name.
+(defun sysml-test--remote-uid (_vec _id-format) "someone")
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-default-port ()
+  ;; `ssh' reaches port 22 when the file name gives none.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/ssh:far#22:/lib"
+                                           "/scp:far#22:/more" "/ssh:far#2222:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))
+    (should (equal (sysml-run-paths "/ssh:far#22:/work/a/m.sysml"
+                                    '("/ssh:far#22:/work/a" "/scp:far:/lib"))
+                   '("/ssh:far#22:/work/a" "/ssh:far#22:/lib")))
+    ;; No port is known for a method that logs in with another program.
+    (should-not (sysml--same-host-p "/sudo:far:/lib" "/sudo:far#22:/lib"))))
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-account-logged-in ()
+  ;; A file name that gives no user is of the account its connection logged in.
+  (sysml-test--with-remote-host root _path
+    (cl-letf (((symbol-function 'tramp-get-remote-uid) #'sysml-test--remote-uid))
+      (let* ((host (tramp-file-name-host (tramp-dissect-file-name root)))
+             (named (format "/sysmlmock:someone@%s:" host))
+             (other (format "/sysmlmock:another@%s:" host))
+             (folder (directory-file-name root))
+             (local (file-local-name folder)))
+        (should (file-exists-p root))
+        (should (equal (sysml-run-paths (concat root "m.sysml")
+                                        (list folder (concat named "/lib")
+                                              (concat other "/lib")))
+                       (list folder (concat (file-remote-p root) "/lib"))))
+        (should (equal (sysml-run-paths (concat named "/work/m.sysml")
+                                        (list (concat named "/work") folder))
+                       (list (concat named "/work") (concat named local))))
+        (should (equal (sysml-run-paths (concat other "/work/m.sysml")
+                                        (list (concat other "/work") folder))
+                       (list (concat other "/work"))))))))
+
+(ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
+  (sysml-test--with-remote-host root path
+    (let* ((tool (expand-file-name "sysml" path))
+           (model (expand-file-name "model.sysml" root))
+           (ran (expand-file-name "ran" root))
+           (exec-path nil)
+           (compilation-buffer nil))
+      ;; Stands for `sysml': records where it ran and what it was given.
+      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      (write-region "package Demo { action def Fly; }\n" nil model)
+      (unwind-protect
+          (progn
+            (setq compilation-buffer
+                  (sysml-run-element "action" "Demo::Fly" (list root)
+                                     (let ((default-directory root))
+                                       (sysml-find-tool nil root t))))
+            (sysml-test--wait (lambda () (file-exists-p ran)))
+            (should (equal (with-temp-buffer
+                             (insert-file-contents ran)
+                             (split-string (buffer-string) "\n" t))
+                           (list (directory-file-name (file-local-name root))
+                                 "-action" "Demo::Fly" (file-local-name root)))))
+        (when (buffer-live-p compilation-buffer)
+          (when-let* ((process (get-buffer-process compilation-buffer)))
+            (delete-process process))
+          (kill-buffer compilation-buffer))))))
 
 ;;;; Files and imenu
 

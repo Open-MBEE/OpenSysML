@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -493,6 +494,96 @@ func TestAPIJSONProjectionByBodyAnnotationTypes(t *testing.T) {
 	}
 }
 
+// A body annotation is reached from its owner through the membership that owns it,
+// which is the only path once derived properties such as owner are omitted.
+func TestAPIJSONProjectionCarriesBodyAnnotationMemberships(t *testing.T) {
+	graph := graphOfNotation(t, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`)
+	for name, annotation := range map[string]string{"Documentation": "P__Vehicle___400", "Facet": "P__Vehicle___401"} {
+		out, err := WriteAPIJSONWithOptions(graph, APIJSONOptions{Projection: &APIJSONProjection{AnnotationTypes: []string{name}}})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONWithOptions: %v", err)
+		}
+		projected := splitAPIJSONElements(t, out)
+		ids := map[string]bool{}
+		for _, element := range projected {
+			ids[elementField(t, element, "@id")] = true
+		}
+		owning := projectionRefs(t, elementByID(t, projected, annotation), "owningRelationship")
+		if len(owning) != 1 {
+			t.Fatalf("projection by %q: %s states owningRelationship %v, want one", name, annotation, owning)
+		}
+		if !ids[owning[0]] {
+			t.Errorf("projection by %q did not emit %s, the membership owning %s", name, owning[0], annotation)
+		}
+		reached := false
+		for _, relationship := range projectionRefs(t, elementByID(t, projected, "P__Vehicle"), "ownedRelationship") {
+			reached = reached || relationship == owning[0]
+		}
+		if !reached {
+			t.Errorf("projection by %q: P__Vehicle does not own %s", name, owning[0])
+		}
+	}
+}
+
+// The compact form with derived properties omitted is the one a reader has only ownership to
+// follow in: the membership is among the elements written, and the owner's ownedRelationship names it.
+func TestAPIJSONCompactProjectionCarriesBodyAnnotationMemberships(t *testing.T) {
+	graph := graphOfNotation(t, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`)
+	for name, annotation := range map[string]string{"Documentation": "P__Vehicle___400", "Facet": "P__Vehicle___401"} {
+		out, err := WriteAPIJSONCompact(graph, CompactAPIJSONOptions{OmitDerived: true, Projection: &APIJSONProjection{AnnotationTypes: []string{name}}})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONCompact: %v", err)
+		}
+		var document struct {
+			IDs      []string `json:"ids"`
+			Elements []struct {
+				OwningRelationship *int  `json:"owningRelationship"`
+				OwnedRelationship  []int `json:"ownedRelationship"`
+			} `json:"elements"`
+		}
+		if err := json.Unmarshal(out, &document); err != nil {
+			t.Fatalf("compact projection by %q is not a document: %v\n%s", name, err, out)
+		}
+		// The ids of the elements written come first, in the order of the elements.
+		written := map[string]int{}
+		for i := range document.Elements {
+			written[document.IDs[i]] = i
+		}
+		at, ok := written[annotation]
+		if !ok {
+			t.Fatalf("compact projection by %q did not write %s: %v", name, annotation, document.IDs)
+		}
+		owning := document.Elements[at].OwningRelationship
+		if owning == nil {
+			t.Fatalf("compact projection by %q: %s states no owningRelationship", name, annotation)
+		}
+		if *owning >= len(document.Elements) {
+			t.Errorf("compact projection by %q did not write %s, the membership owning %s", name, document.IDs[*owning], annotation)
+		}
+		owner, ok := written["P__Vehicle"]
+		if !ok {
+			t.Fatalf("compact projection by %q did not write P__Vehicle: %v", name, document.IDs)
+		}
+		if !slices.Contains(document.Elements[owner].OwnedRelationship, *owning) {
+			t.Errorf("compact projection by %q: P__Vehicle does not own %s", name, document.IDs[*owning])
+		}
+	}
+}
+
 func TestAPIJSONProjectionByAnnotationMetaclass(t *testing.T) {
 	graph := projectionGraph(t)
 	whole := projectionWhole(t, graph)
@@ -602,5 +693,50 @@ func TestAPIJSONProjectionDeclaredMetaclassAbsentInModelIsKnown(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(out)); got != "[]" {
 		t.Errorf("projection of an absent metaclass wrote %s, want []", got)
+	}
+}
+
+// A graph read from the compact form written without derived properties states an annotation's
+// ends as source and target only: a projection over it selects what one over the model does.
+func TestAPIJSONProjectionByAnnotationTypeOverCompactInput(t *testing.T) {
+	for _, source := range []string{projectionSource, `package P {
+  metadata def Facet;
+  part def Vehicle {
+    doc /* a vehicle */
+    @Facet { note = "n"; }
+  }
+}
+`} {
+		graph := graphOfNotation(t, source)
+		compact, err := WriteAPIJSONCompact(graph, CompactAPIJSONOptions{OmitDerived: true})
+		if err != nil {
+			t.Fatalf("WriteAPIJSONCompact: %v", err)
+		}
+		read, err := ReadAPIJSON(compact)
+		if err != nil {
+			t.Fatalf("ReadAPIJSON: %v", err)
+		}
+		for _, name := range []string{"Facet", "Comment", "Documentation"} {
+			projection := APIJSONOptions{Projection: &APIJSONProjection{AnnotationTypes: []string{name}}}
+			ids := func(graph *rdf.Graph) []string {
+				out, err := WriteAPIJSONWithOptions(graph, projection)
+				var unknown *APIJSONProjectionError
+				if errors.As(err, &unknown) {
+					return nil
+				}
+				if err != nil {
+					t.Fatalf("projection by %q: %v", name, err)
+				}
+				var ids []string
+				for _, element := range splitAPIJSONElements(t, out) {
+					ids = append(ids, elementField(t, element, "@id"))
+				}
+				slices.Sort(ids)
+				return ids
+			}
+			if want, got := ids(graph), ids(read); !slices.Equal(want, got) {
+				t.Errorf("projection by %q over the compact input writes %v, over the model %v", name, got, want)
+			}
+		}
 	}
 }

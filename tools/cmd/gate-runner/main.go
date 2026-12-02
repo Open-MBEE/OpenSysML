@@ -32,6 +32,8 @@ const (
 	logTailEnv      = "OPENSYSML_GATE_LOG_TAIL"
 	defaultLogTail  = 64 << 10
 	skipBanner      = "GATE NOT RUN"
+	// stopGrace is how long a cancelled shard's processes get to exit before they are killed.
+	stopGrace = 2 * time.Second
 	// One package binary at a time keeps Go's package concurrency from
 	// multiplying the shard's CPU allowance.
 	defaultPackageParallel = 1
@@ -188,7 +190,8 @@ type runner struct {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), interruptSignals()...)
+	// A signal the runner was started ignoring, as under nohup, stays ignored.
+	ctx, stop := signal.NotifyContext(context.Background(), slices.DeleteFunc(interruptSignals(), signal.Ignored)...)
 	defer stop()
 	if err := runCtx(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		var failed *FailureError
@@ -425,7 +428,7 @@ func logTailBytes(value string) (int, error) {
 	if err != nil || n == 0 || n > uint64(math.MaxInt32)/multiplier {
 		return 0, fmt.Errorf("%s=%q: want a positive size with K, M or G suffix", logTailEnv, value)
 	}
-	return int(n * multiplier), nil
+	return int(n * multiplier), nil // #nosec G115 -- bounded by math.MaxInt32 above
 }
 
 func snapshotCommand() []string {
@@ -628,14 +631,24 @@ func childEnv(p, procs int, flags string) []string {
 
 func processExecutor(root string, p, procs int, flags string) executor {
 	return func(ctx context.Context, command []string, out io.Writer) error {
-		cmd := exec.CommandContext(ctx, command[0], command[1:]...)
+		cmd := exec.CommandContext(ctx, command[0], command[1:]...) // #nosec G204 -- the shard command the runner itself composed
 		cmd.Dir = root
 		cmd.Env = childEnv(p, procs, flags)
 		cmd.Stdout, cmd.Stderr = out, out
 		setProcessGroup(cmd)
-		cmd.Cancel = func() error { return killProcessGroup(cmd) }
-		cmd.WaitDelay = 2 * time.Second
-		return cmd.Run()
+		var sessions []int
+		var cancelled time.Time
+		cmd.Cancel = func() (err error) {
+			cancelled = time.Now()
+			sessions, err = terminateShard(cmd)
+			return err
+		}
+		cmd.WaitDelay = stopGrace
+		err := cmd.Run()
+		if !cancelled.IsZero() {
+			err = errors.Join(err, killShardSurvivors(cmd.Process.Pid, sessions, cancelled.Add(stopGrace)))
+		}
+		return err
 	}
 }
 

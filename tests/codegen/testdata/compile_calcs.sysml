@@ -192,16 +192,16 @@ package Compiled {
 		return : Integer = i;
 	}
 
-	// The post-condition resolves in the body's scope: it reads the body's
-	// `done`, not the outer one.
-	calc def UntilLocal {
+	// The post-condition is the loop's own, beside its body: it reads the outer
+	// `limit`, not the one the body declares.
+	calc def UntilOuter {
 		in n : Integer;
 		attribute i : Integer = 0;
-		attribute done : Boolean = false;
+		attribute limit : Integer = n;
 		loop {
 			assign i := i + 1;
-			attribute done : Boolean = i >= n;
-		} until done;
+			attribute limit : Integer = 0;
+		} until i >= limit;
 		return : Integer = i;
 	}
 
@@ -378,7 +378,7 @@ package Compiled {
 		calc def ForR { in x : Integer[0..*]; attribute s : Real = 0.0; for v in x { assign s := s + v; } return : Real = s; }
 		calc def Churn { in n : Integer; attribute i : Integer = 0; attribute total : Integer = 0; attribute keep : Integer[0..*] = (); while i < n { attribute s : Integer[0..*] = 1..100; assign total := total + size(s); assign keep := including(keep, i); assign i := i + 1; } return : Integer = total + size(keep); }
 		calc def ChurnFor { in n : Integer; attribute keep : Real[0..*] nonunique = (); for i in 1..n { attribute s : Real[0..*] = (1..100)->collect {in v : Integer; v / 2}; if i % 2 == 0 { assign keep := including(keep, s#(i % 100 + 1)); } } return : Real[0..*] nonunique = keep; }
-		calc def UntilSeq { in n : Integer; attribute i : Integer = 0; attribute keep : Integer[0..*] nonunique = (); loop { assign i := i + 1; attribute s : Integer[0..*] = including((), i * 10); assign keep := union(keep, (size(s) + 100, size(s) + 101, size(s) + 102)); } until s#(size(s)) >= n or size(including(s, i)) > 1 and i > 200; return : Integer[0..*] nonunique = keep; }
+		calc def UntilSeq { in n : Integer; attribute i : Integer = 0; attribute keep : Integer[0..*] nonunique = (); attribute s : Integer[0..*] = (); loop { assign i := i + 1; assign s := including((), i * 10); assign keep := union(keep, (size(s) + 100, size(s) + 101, size(s) + 102)); } until s#(size(s)) >= n or size(including(s, i)) > 1 and i > 200; return : Integer[0..*] nonunique = keep; }
 		calc def ChurnNest { in n : Integer; attribute keep : Integer[0..*] nonunique = (); attribute inner : Integer[0..*] = (); attribute i : Integer = 0; while i < n { assign inner := (); for v in 1..50 { assign inner := including(inner, v); } assign keep := including(keep, size(inner)); for w in keep { assign i := i + 0; } assign i := i + 1; } return : Integer = size(keep) + size(inner); }
 		calc def ForB { in n : Integer; attribute s : Integer = 0; for v in 1..n { for w in 1..v { assign s := s + w; } } return : Integer = s; }
 		calc def ForEmpty { in n : Integer; attribute s : Integer = 0; for '' in 1..n { assign s := s + ''; } return : Integer = s; }
@@ -432,7 +432,7 @@ package Compiled {
 		calc def PickApply { in b : Boolean; in a : Real; return : Real = Apply(Pick(b), a); }
 		calc def Chosen { in b : Boolean; in a : Real; return : Real = Apply(if b ? Sq else Half, a); }
 		calc def Stored { in b : Boolean; in a : Real; attribute g = if b ? sqU else halfU; return : Real = Apply(g, a) + Apply(g, 1.0); }
-		calc def Reassigned { in b : Boolean; in a : Real; attribute g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a); }
+		calc def Reassigned { in b : Boolean; in a : Real; ref g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a); }
 		calc def Eq { in b : Boolean; in c : Boolean; return : Boolean = Pick(b) == Pick(c); }
 		calc def Ident { in b : Boolean; in c : Boolean; return : Boolean = Pick(b) === Pick(c); }
 		calc def Neq { in b : Boolean; return : Boolean = Pick(b) != sqU; }
@@ -622,7 +622,7 @@ package Compiled {
 		attribute def Held { attribute n : Integer; attribute ns : Integer[0..*] nonunique; }
 		calc def InRecord { in n : Integer; attribute h : Held = new Held(n * n * n, (n, n * n)); attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, n * i); } return : Integer = h.n + h.ns#(2) + size(junk); }
 		calc def ApplyI { in calc f { in m : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
-		calc def Captured { in n : Integer; attribute k : Integer = n * n; calc s { in m : Integer; return : Integer = m * k; } attribute g = s; attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, k * i); } return : Integer = ApplyI(g, n) + size(junk); }
+		calc def Captured { in n : Integer; attribute k : Integer = n * n; calc s { in m : Integer; return : Integer = m * k; } ref g = s; attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, k * i); } return : Integer = ApplyI(g, n) + size(junk); }
 		calc def Text { in n : Integer; return : String = "<" + IntegerFunctions::ToString(n * n) + ">"; }
 		calc def Digits { in n : Integer; return : Integer = StringFunctions::Length(IntegerFunctions::ToString(n ** 40)); }
 		calc def InReal { in n : Integer; attribute r : Real = n * n; return : Real = r - 1; }
@@ -776,7 +776,7 @@ package Compiled {
 		calc def Receiver { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = s.scale(2.0); }
 		calc def ReceiverInner { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = s.twice(2.0); }
 		calc def Passed { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = Apply(s.scale, 3.0); }
-		calc def Stored { in a : Real; attribute s : Scaled = new Scaled(a); attribute f = s.scale; return : Real = Apply(f, 5.0) + Apply(f, 1.0); }
+		calc def Stored { in a : Real; attribute s : Scaled = new Scaled(a); ref f = s.scale; return : Real = Apply(f, 5.0) + Apply(f, 1.0); }
 		calc def Chosen { in b : Boolean; attribute s : Scaled = new Scaled(2.0); attribute t : Scaled = new Scaled(3.0); attribute f = if b ? s.scale else t.scale; return : Real = Apply(f, 1.5); }
 		calc def ClosureSame { in a : Real; attribute s : Scaled = new Scaled(a); attribute t : Scaled = s; return : Boolean = s.scale == t.scale; }
 		calc def ClosureOther { in a : Real; attribute s : Scaled = new Scaled(a); return : Boolean = s.scale == new Scaled(a).scale; }

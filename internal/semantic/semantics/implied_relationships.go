@@ -18,6 +18,9 @@ func (m *Model) ImpliedRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	if m == nil || sym == nil {
 		return nil
 	}
+	if sym.Inclusion != nil {
+		return m.inclusionRedefinitions(sym)
+	}
 	var out []*symbols.Symbol
 	add := func(features []*symbols.Symbol) {
 		for _, feature := range features {
@@ -31,6 +34,7 @@ func (m *Model) ImpliedRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	add(m.implicitEndRedefinitions(sym))
 	add(m.ImplicitRoleRedefinitions(sym))
 	add(m.flowFeatureRedefinitions(sym))
+	add(m.controlParameterRedefinitions(sym))
 	// A written redefinition of the same feature leaves nothing to imply.
 	written := m.writtenRedefinedFeatures(sym)
 	return slices.DeleteFunc(out, func(feature *symbols.Symbol) bool {

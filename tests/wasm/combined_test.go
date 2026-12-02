@@ -20,8 +20,8 @@ import (
 )
 
 // combinedGzipBudget bounds the gzipped js sysml-wasm the gate links and `make build-release-wasm` ships (-trimpath, stripped,
-// the library snapshot embedded): 11,505,952 bytes under go1.27.4 on 2026-11-13 with repeated view expansions folded, up from 11,480,824 on develop bc95b41c47.
-const combinedGzipBudget = 12000000
+// the library snapshot embedded): 11,928,733 bytes under go1.27.4 on 2026-11-29 at develop 04dafbd118, up from 11,505,952 on 2026-11-13.
+const combinedGzipBudget = 12350000
 
 const combinedModel = `package Demo { part def Item; }`
 
@@ -286,6 +286,16 @@ func TestCombinedWireParity(t *testing.T) {
 				response, err := svc.RenderView(ctx, mustUnmarshal[pb.RenderViewRequest](t, request))
 				if err != nil {
 					return nil, err
+				}
+				// The module links no converter, so its rendering carries no element id.
+				for _, node := range response.GetNodes() {
+					node.ElementId = ""
+					for _, port := range node.GetPorts() {
+						port.ElementId = ""
+					}
+				}
+				for _, edge := range response.GetEdges() {
+					edge.ElementId = ""
 				}
 				return mustMarshal(t, response), nil
 			},

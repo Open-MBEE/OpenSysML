@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -34,6 +35,8 @@ type Context struct {
 	// interrupt, when set, stops every run at its next step once raised: a
 	// shared flag, so a driver stops runs under way without holding them.
 	interrupt *atomic.Bool
+	// traceStop is scoped to one trace search branch; the driver flag stays independent.
+	traceStop context.Context
 	// flowShares caches, by graph, whether two moves of its flow may touch what another does.
 	flowShares map[*lower.ActionGraph]bool
 	created    []int64
@@ -126,9 +129,8 @@ type Context struct {
 	// selected it, so repeated reads of one selection read the same object.
 	variantObjects map[variantObject]int64
 
-	// selectedVariants records, per owner and variation name, the variant bound
-	// to it in this run. Routing consults it: a connection a `variant interface`
-	// declares joins its ends only where that variant is the one selected.
+	// selectedVariants records, per owner and variation declaration, the variant bound to it
+	// in this run; routing realizes a `variant interface`'s connection only where it is selected.
 	selectedVariants map[variantSelection]string
 
 	// materializingConnectors holds the connectors whose ends are being attached,
@@ -204,6 +206,8 @@ type Context struct {
 	trace *TraceRecorder
 	// stepWrites is the ledger of the action step under way, nil between steps.
 	stepWrites *stepWriteLedger
+	// choiceSerials numbers the choice points this context classifies (order_marks.go).
+	choiceSerials *choiceSerials
 	// controls is the choice points the move under way stands on by control: the
 	// guards read and branches drawn around it (order_marks.go), each once.
 	controls []int64
@@ -379,6 +383,9 @@ type Context struct {
 	// derivingFeatureValues holds the feature values whose defaults are being evaluated, so a
 	// default that refers back to its own feature value is reported as a cycle.
 	derivingFeatureValues map[featureValueRef]bool
+	// readingHolders holds the feature values being read as holders of another's objects
+	// (materializeHolders), so holders listing each other are each read once.
+	readingHolders map[featureValueRef]bool
 
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
@@ -412,11 +419,11 @@ type featureOfType struct {
 	feature, owner *symbols.Symbol
 }
 
-// variantSelection identifies a variation point of one object: two objects of a
-// type each select their own variant of the same variation.
+// variantSelection identifies a variation point of one object, by the declaration
+// owning its variants: same-named variations are distinct, and so are two objects' selections.
 type variantSelection struct {
 	owner     int64
-	variation string
+	variation *symbols.Symbol
 }
 
 // connectorRef identifies one connector being materialized in the context of
@@ -449,6 +456,8 @@ func NewContext(model *Model, maxSteps int64) *Context {
 
 		compileCalcs: calcCompileFromEnv(),
 
+		choiceSerials: &choiceSerials{},
+
 		run: &runState{
 			calcUsageRuns: make(map[int64]map[calcUsageKey]*calcRun),
 		},
@@ -473,6 +482,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 
 		materializingConnectors: make(map[connectorRef]bool),
 		derivingFeatureValues:   make(map[featureValueRef]bool),
+		readingHolders:          make(map[featureValueRef]bool),
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
@@ -1116,7 +1126,7 @@ func (ctx *Context) beginJournal() (commit, rollback func()) {
 	commit = func() {
 		ctx.journals--
 		if ctx.journals == 0 {
-			ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:mark.writes], ctx.journalUndos[:mark.undos]
+			ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, mark.writes), dropFrom(ctx.journalUndos, mark.undos)
 		}
 	}
 	rollback = func() {
@@ -1202,9 +1212,10 @@ func (ctx *Context) incrementStep() error {
 // with ErrInterrupted. The flag is shared, and the driver lowers it again.
 func (ctx *Context) SetInterrupt(flag *atomic.Bool) { ctx.interrupt = flag }
 
-// interrupted reports whether the interrupt flag is raised.
+// interrupted reports whether the driver stopped execution or the trace search ended.
 func (ctx *Context) interrupted() bool {
-	return ctx.interrupt != nil && ctx.interrupt.Load()
+	return (ctx.interrupt != nil && ctx.interrupt.Load()) ||
+		(ctx.traceStop != nil && ctx.traceStop.Err() != nil)
 }
 
 // stepLimitExceeded reports the step budget spent, naming the variable that raises

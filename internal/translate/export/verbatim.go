@@ -23,6 +23,7 @@ import (
 func (d *decoder) render(roots []*element) (string, error) {
 	for {
 		d.printed = map[*element]bool{}
+		d.aboutWritten = map[*element]bool{}
 		d.rebuilt = map[*element]bool{}
 		d.prefixed = map[*element]bool{}
 		d.bodyAt = map[*element]region{}
@@ -215,7 +216,7 @@ func (d *decoder) rebuildCandidate(file *source.SourceFile, root *ast.RootNamesp
 			break
 		}
 	}
-	check, err := encodeDocument(file, root, d.library, first)
+	check, err := encodeDocument(file, root, d.library, first, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -225,7 +226,7 @@ func (d *decoder) rebuildCandidate(file *source.SourceFile, root *ast.RootNamesp
 	if !slices.ContainsFunc(disagreeing, counts) {
 		return check, disagreeing, nil
 	}
-	if other, oerr := encodeDocument(file, root, d.library, second); oerr == nil {
+	if other, oerr := encodeDocument(file, root, d.library, second, false); oerr == nil {
 		if fewer := disagreeingTriples(d.graph, other.graph); len(fewer) < len(disagreeing) {
 			return other, fewer, nil
 		}

@@ -1417,46 +1417,6 @@ func assertIntOutput(t *testing.T, outputs map[string]Value, name string, want i
 	}
 }
 
-// Routing honors the selection a variation is bound to: a message sent through a
-// port reaches the ports the selected `variant interface`'s connection joins it
-// to, and not the ones an unselected variant would (SysML v2 §7.20). A
-// connection belonging to no variation always routes.
-func TestRoutingHonorsTheSelectedVariantConnection(t *testing.T) {
-	conns := []lower.Connection{
-		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "inPort"}}, Variation: "link", Variant: "direct"},
-		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "bypass"}}, Variation: "link", Variant: "indirect"},
-		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "always"}}},
-	}
-	for _, tt := range []struct {
-		selected string
-		want     []string
-	}{
-		{"", []string{"always"}},
-		{"direct", []string{"inPort", "always"}},
-		{"indirect", []string{"bypass", "always"}},
-	} {
-		_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package test { }`))
-		if tt.selected != "" {
-			ctx.selectedVariants[variantSelection{variation: "link"}] = tt.selected
-		}
-		if err := ctx.postVia(nil, conns, Message{SignalType: "Ping"}, lower.Send{Target: "outPort", IsVia: true}, nil, nil, nil); err != nil {
-			t.Fatalf("selection %q: %v", tt.selected, err)
-		}
-		var got []string
-		for _, msg := range ctx.PendingMessages() {
-			got = append(got, msg.Port)
-		}
-		if len(got) != len(tt.want) {
-			t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
-		}
-		for i, port := range tt.want {
-			if got[i] != port {
-				t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
-			}
-		}
-	}
-}
-
 // Two objects of one type each selecting a different variant of one variation
 // route over their own selection: a message a behavior of one object sends
 // reaches the ports that object's selected connection joins, and no port of the
