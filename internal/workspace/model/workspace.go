@@ -992,7 +992,7 @@ func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symb
 			}
 			// Strict conformance has a redefinition name a member of its declaring type.
 			if feature.IsFeature() && redefining && !chained &&
-				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, symbols.LastSegment(named.Name), qualified) {
+				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, named.Name, qualified) {
 				continue
 			}
 			out = append(out, named)

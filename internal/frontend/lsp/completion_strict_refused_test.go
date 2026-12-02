@@ -80,6 +80,15 @@ func TestCompletionOffersARedefinitionNamedByAnAliasOrAQualifiedName(t *testing.
 	}
 }
 
+// An alias whose own name holds `::` is looked up by that whole name, as strict validation reads it.
+func TestCompletionOffersARedefinitionNamedByAnAliasWhoseNameHoldsAQualifier(t *testing.T) {
+	const before = "package X {\n\titem def Fuel;\n\titem ext : Fuel;\n}\npackage User {\n\tpart def P {\n" +
+		"\t\tprivate alias 'cargo::main' for X::ext;\n\t\tpart a { out o; } part b { in i; }\n\t\tflow f of x :>> "
+	if _, offered := completionAt(t, before+" from a.o to b.i;\n\t}\n}\n", before)["cargo::main"]; !offered {
+		t.Error("cargo::main is not offered after `flow f of x :>> `")
+	}
+}
+
 // A target chosen in place of a written one is offered as the empty slot offers it: the usage keeps
 // its kind's definition, so a feature whose type draws a second `self` beside it is left out.
 func TestCompletionReplacingAWrittenTargetOffersWhatTheEmptySlotDoes(t *testing.T) {
