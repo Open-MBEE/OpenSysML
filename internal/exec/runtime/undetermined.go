@@ -720,7 +720,7 @@ func openCountReason(feature string, count semantics.Range) string {
 // boundToUnset is the model-level value of a feature holding nothing that a binding identifies whole with a
 // required feature nothing gives a value to: that one's, as a feature stating it reads.
 func (ctx *Context) boundToUnset(inst *Instance, fv *FeatureValue) (Value, bool) {
-	if fv.Feature == nil || fv.Written || fv.Feature.statesValue() || len(elementsOf(fv.HeldValue())) != 0 {
+	if fv.Feature == nil || fv.Written || fv.Feature.statesValue() {
 		return Value{}, false
 	}
 	for _, bound := range ctx.boundSiblings(inst, fv.Feature.Name) {
@@ -729,6 +729,10 @@ func (ctx *Context) boundToUnset(inst *Instance, fv *FeatureValue) (Value, bool)
 			other.HeldValue().Kind != ValInvalid || fewestOf(other.Feature.Multiplicity) == 0 ||
 			ctx.CompositeTypeOf(other.Feature) != nil || ctx.holdsData(other.Feature) {
 			continue
+		}
+		// Asked last, of a bound feature alone: listing what a large collection holds is charged.
+		if len(elementsOf(fv.HeldValue())) != 0 {
+			break
 		}
 		return unsetFeatureValue(bound, other.Feature.Multiplicity, other.Feature.Symbol), true
 	}
