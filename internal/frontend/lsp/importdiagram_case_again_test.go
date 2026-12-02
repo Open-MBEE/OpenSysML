@@ -113,7 +113,7 @@ func TestImportDiagramRecolorsACasesRoleAndItsSpecializationsApart(t *testing.T)
 // the role a specializing case inherits: the one Style is about both, so nothing is written.
 func TestImportDiagramRecolorsARoleAndResetsItsSpecializationsBesideTheElements(t *testing.T) {
 	src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"),
-		"actor driver;", "actor driver { @DiagramLayout::Style { fill = \"#B3D9FF\"; } }", 1)
+		"actor driver;", "actor driver { @DiagramLayout::Style { fill = \"#B3D9FF\"; line = \"#236FA1\"; } }", 1)
 	s, docURI := renderServer(t, "trips.sysml", src)
 	doc := protocol.TextDocumentIdentifier{URI: docURI}
 	drawn := render(t, s, docURI, "Trips::trips")
