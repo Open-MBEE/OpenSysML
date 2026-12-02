@@ -88,3 +88,17 @@ func referencedFeatureName(r *elementPropertiesReader, end string) string {
 	}
 	return names[0].GetStringValue()
 }
+
+// A standard-library element is read from its own library document's form in either mode: that form holds
+// no implied relationship, and the element says so itself (KerML 8.3.2.1 states isImpliedIncluded per element).
+func TestElementPropertiesIncludeImpliedLeavesLibraryElementsStated(t *testing.T) {
+	r := parseForElementProperties(t, `package P { action def A; }`)
+	implied := *r
+	implied.implied = true
+	for _, reader := range []*elementPropertiesReader{r, &implied} {
+		included := reader.property("Actions::Action", "isImpliedIncluded").Values
+		if len(included) != 1 || included[0].GetBoolValue() {
+			t.Errorf("implied %t: Actions::Action isImpliedIncluded = %v, want false", reader.implied, included)
+		}
+	}
+}
