@@ -198,16 +198,20 @@ const objectRowColumnPathFixture = `
 metadata def Tag { attribute label : String; }
 part host {
 	part child { @Tag { label = "x"; } }
+	part 'front.left' { @Tag { label = "quoted"; } }
 }
 calc def Properties :> Query {
-	Project(source = Objects(type = "PartUsage"),
-		properties = ("name", "child.name", "child.annotations", "child.@annotations"))
+	Project(source = Objects(type = "PartUsage"), properties = (
+		"name", "child.name", "child.annotations", "child.@annotations",
+		"'front.left'.name", "'front.left'.@annotations"))
 }
 calc def Columns :> Query {
 	Project(source = Objects(type = "PartUsage"), properties = ("name"), columns = (
 		Column(name = "child.name", path = "child.name"),
 		Column(name = "child.annotations", path = "child.annotations"),
-		Column(name = "child.@annotations", path = "child.@annotations")))
+		Column(name = "child.@annotations", path = "child.@annotations"),
+		Column(name = "'front.left'.name", path = "'front.left'.name"),
+		Column(name = "'front.left'.@annotations", path = "'front.left'.@annotations")))
 }
 `
 
@@ -231,10 +235,16 @@ func TestQueryObjectRowColumnReadsAMemberPath(t *testing.T) {
 		return result
 	}
 	properties, columns := run("Properties"), run("Columns")
-	if got := cellStrings(t, columns, "child.name"); !reflect.DeepEqual(got, [][]string{{"child"}, {}}) {
+	if got := cellStrings(t, columns, "child.name"); !reflect.DeepEqual(got, [][]string{{"child"}, {}, {}}) {
 		t.Errorf("child.name = %q", got)
 	}
-	for _, column := range []string{"name", "child.name", "child.annotations", "child.@annotations"} {
+	quoted := [][]string{{"Observatory::Tag::label=quoted"}, {}, {}}
+	if got := cellStrings(t, columns, "'front.left'.@annotations"); !reflect.DeepEqual(got, quoted) {
+		t.Errorf("'front.left'.@annotations = %q, want %q", got, quoted)
+	}
+	for _, column := range []string{
+		"name", "child.name", "child.annotations", "child.@annotations", "'front.left'.name", "'front.left'.@annotations",
+	} {
 		want, got := cellStrings(t, properties, column), cellStrings(t, columns, column)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("column %s = %q, property reads %q", column, got, want)

@@ -1412,12 +1412,22 @@ func (e *executor) propertyReachWithSourceMode(row Value, property string, evide
 	return nil, reach, nil, nil
 }
 
+// propertyPathSegments splits a dotted path into its names, a 'quoted name' kept whole and
+// decoded; a path that is no member path, or quotes a built-in spelling last, splits at every dot.
+func propertyPathSegments(property string) []string {
+	segments, ok := parseMemberPath(property)
+	if !ok || (query.IsBuiltinAlias(segments[len(segments)-1]) && !endsInBuiltinAlias(property)) {
+		return strings.Split(property, ".")
+	}
+	return segments
+}
+
 // propertyPathValuesWithSourceMode reads a dotted path of properties from an
 // element row: each segment but the last is read as a property holding
 // elements, whose own property the next segment names. A segment absent on
 // every element it is read of makes the path absent on this row.
 func (e *executor) propertyPathValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
-	segments := strings.Split(property, ".")
+	segments := propertyPathSegments(property)
 	if len(segments) < 2 {
 		return nil, false, nil, nil
 	}
