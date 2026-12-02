@@ -109,3 +109,58 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutAnotherCasesOwnRole(t *tes
 		}
 	}
 }
+
+// A Layout stated beside the cases about two of their roles, in a model with no view to draw it,
+// is split by a drag through one case in the panel's own drawing, as a Route steered there is.
+func TestApplyModelEditInNoViewOfAStatementAboutTwoCasesNoViewDraws(t *testing.T) {
+	const src = `package InlineQA {
+ private import DiagramLayout::*;
+ part def Person;
+ use case def Base {
+   @DiagramLayout::Layout { x = 400; y = 30; }
+   subject s : Person;
+   actor driver : Person { @DiagramLayout::Layout { x = 80; y = 80; } }
+ }
+ use case def Commute :> Base { @DiagramLayout::Layout { x = 400; y = 370; } }
+ use case def Leaf :> Trip { @DiagramLayout::Layout { x = 400; y = 540; } }
+ use case def Trip :> Base { @DiagramLayout::Layout { x = 400; y = 200; } }
+        metadata Layout about Trip::driver, Commute::driver { x = 160; y = 220; }
+        metadata Route about Trip::driver, Commute::driver { points = (10, 5, 10, 9); }
+}
+`
+	edits := map[string]func(n RenderNode, e RenderEdge) ModelEditOperation{
+		"drag":  func(n RenderNode, _ RenderEdge) ModelEditOperation { return dragTo(n, "", 50) },
+		"steer": func(_ RenderNode, e RenderEdge) ModelEditOperation { return steerTo(e, "", 50) },
+	}
+	for name, edit := range edits {
+		t.Run(name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			drawn := render(t, s, docURI, "#case")
+			var node RenderNode
+			var edge RenderEdge
+			for _, n := range drawn.Nodes {
+				if n.Name == "driver" && n.PlacedAs != nil && n.PlacedAs.Target == "InlineQA::Trip::driver" {
+					node = n
+				}
+			}
+			for _, e := range drawn.Edges {
+				if e.From == node.ID || e.To == node.ID {
+					edge = e
+				}
+			}
+			if node.ID == "" || edge.From == "" {
+				t.Fatalf("the drawing has no driver of Trip joined to it: %+v", drawn.Nodes)
+			}
+			out := applyModelEdit(t, s, docURI, drawn.Version, edit(node, edge))
+			applied, _ := redraw(t, s, docURI, src, out, 2, "#case")
+			kept := map[string]string{
+				"drag":  "metadata Layout about Commute::driver { x = 160; y = 220; }",
+				"steer": "metadata Route about Commute::driver { points = (10, 5, 10, 9); }",
+			}[name]
+			own := map[string]string{"drag": "Layout about Trip::driver { x = 50; y = 5; }", "steer": "Route about Trip::driver { points = (50"}[name]
+			if !strings.Contains(applied, kept) || !strings.Contains(applied, own) {
+				t.Errorf("the model after the edit, want %q kept and %q split out:\n%s", kept, own, applied)
+			}
+		})
+	}
+}

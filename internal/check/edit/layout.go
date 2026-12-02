@@ -107,6 +107,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
 						m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))}
+			case target.throughDefinition() && isShared(in.sharedAboutRefs(r, sem, site, target)):
+				// A definition's member is drawn as its own in the drawing of no view too: its name is split out.
 			case target.owner != nil && len(refs) > 1 && !read:
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("one %s is about %s and %d more, and no view draws %s by it; edit %s in a view, or the statement by the declared name of what it is about",
@@ -156,7 +158,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			site = nil
 		}
 	}
-	if bindings == nil && op.Drawn && site != nil && target.owner != nil && !target.throughDefinition() {
+	if bindings == nil && op.Drawn && site != nil && target.owner != nil && !target.throughDefinition() && !takesDeclared(sem, target, op) {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
 		// goes with any about every usage's, which its other usages' nodes must then lose too.
 		// A definition's own is emptied instead, its general's left to the other specializations.
@@ -194,8 +196,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		shared = drawnBy
 	}
 	switch {
-	case bindings == nil && takesGenerals(sem, target, op.Annotation):
-		// The general's Route or Style is the other owners' too, so the owner's own states nothing.
+	case bindings == nil && (takesGenerals(sem, target, op.Annotation) || takesDeclared(sem, target, op)):
+		// The general's Route or Style, or the declared member's, is the other owners' too, so the owner's own states nothing.
 		switch {
 		case site == nil:
 			splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
@@ -565,6 +567,10 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 	if m.inlineSiteThrough(sem, target, op.Annotation) != nil {
 		return op
 	}
+	if bindings, err := m.layoutBindings(i, op); err == nil && bindings == nil && takesDeclared(sem, target, op) {
+		// Cleared in the drawing of one usage, what is stated of the member as declared stays every other usage's.
+		return op
+	}
 	// The member as declared is every usage's: it is written only where an annotation is already about it so.
 	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
 		return op
@@ -740,6 +746,7 @@ func (m Model) checkCopies(ops []Operation) error {
 	}
 	var keys []annotation
 	edits, copies, besides := map[annotation][]int{}, map[annotation][]string{}, map[int]*semantics.LayoutSite{}
+	unalike := map[annotation]bool{}
 	for i, op := range ops {
 		if len(op.Copies) == 0 || op.Target == "" || op.Annotation == "" {
 			continue
@@ -753,7 +760,15 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		keys = append(keys, key)
 		for _, c := range op.Copies {
-			if copied := op; !m.followsDefinition(i, op, copied.as(c), sem) && written(i, copied.as(c)) == key {
+			copied := op.as(c)
+			if m.followsDefinition(i, op, copied, sem) {
+				// A specialization's node follows the statement unless the drawing gives it another value of its own.
+				if slices.ContainsFunc(ops, func(other Operation) bool {
+					return other.Annotation == op.Annotation && other.Target == copied.Target && !sameAnnotationValue(other, op)
+				}) {
+					copies[key], unalike[key] = append(copies[key], c.FQN), true
+				}
+			} else if written(i, copied) == key {
 				copies[key] = append(copies[key], c.FQN)
 			}
 		}
@@ -769,6 +784,10 @@ func (m Model) checkCopies(ops []Operation) error {
 		// The annotation in a member's body is about every node of it; so is one naming no usage of them.
 		inBody := key.view == "" && key.target == op.Declared && key.site == nil || key.site != nil && !key.site.About
 		told := names[0] != names[len(names)-1]
+		if unalike[key] {
+			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[0],
+				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), strings.Join(slices.Compact(names), " and "))}
+		}
 		if len(names) < 2 || apart < 0 && (!inBody && !told || len(at) >= len(names)) {
 			continue
 		}
@@ -866,6 +885,20 @@ func takesGenerals(sem *semantics.Model, target layoutTarget, typeFQN string) bo
 		site, ok = sem.GeneralsMemberStyleOf(target.view, target.owner, target.sym.Name)
 	}
 	return ok && statesAny(site)
+}
+
+// takesDeclared reports whether target is a member one usage inherits, cleared alone in a drawing with no view
+// to state it, that a Route or Style outside every view still draws as declared: the usage's body is
+// the usage's alone, so its own statement is emptied there and the declared member's is left.
+func takesDeclared(sem *semantics.Model, target layoutTarget, op Operation) bool {
+	if !op.Drawn || op.View != "" || target.owner == nil || len(target.owners) != 1 || target.owner.Kind.IsDefinition() || len(copyNames(op)) > 1 ||
+		op.Annotation != semantics.RouteFQN && op.Annotation != semantics.StyleFQN {
+		return false
+	}
+	return slices.ContainsFunc(sem.LayoutSitesOf(target.sym), func(site *semantics.LayoutSite) bool {
+		return site.TypeFQN == op.Annotation && site.General == nil && site.View == nil &&
+			sem.MemberLayoutOwner(site, target.sym) == nil && sem.AboutDeclared(site, target.sym) && statesAny(site)
+	})
 }
 
 // statesAny reports whether a Route states a waypoint or a Style a colour or font.
@@ -1727,6 +1760,9 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 	}
 	return naming, true
 }
+
+// isShared reports whether a statement names other targets beside the names found for one.
+func isShared(_ []*ast.QualifiedName, shared bool) bool { return shared }
 
 // namesInheriting reports whether site's `about` clause names sym as the member of a definition
 // inheriting it, whose node that name draws apart from the declaring owner's.

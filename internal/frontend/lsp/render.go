@@ -574,10 +574,19 @@ func analysisNotice(name string, doc *model.Document, d diag.Diagnostic) string 
 		filepath.Base(name), at.Line+1, at.Character+1, d.Message)
 }
 
+// heldNode is a node drawn, as the members drawn in it are named through it: its symbol, the
+// name it is placed by, and the origin that name is pinned to.
+type heldNode struct {
+	sym    *symbols.Symbol
+	path   string
+	origin *RenderOrigin
+}
+
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
 func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included []view.Origin) {
+	holders := map[string]heldNode{}
 	name := snapshot.Rendered.Name
 	var declared []declaredNode
 	for _, node := range nodes {
@@ -625,6 +634,15 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
 				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
+				if held := holders[node.Parent]; n.PlacedAs == nil && held.sym != nil && !held.sym.Kind.IsDefinition() &&
+					sym.Owner() != nil && sym.Owner().Decl != held.sym.Decl {
+					// A member drawn in a usage inheriting it is placed as that usage's, not as every usage's.
+					n.PlacedAs = &RenderMember{Target: held.path + "::" + source.QualifiedNameOf([]string{sym.Name}), Origin: held.origin}
+				}
+				holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
+				if n.PlacedAs != nil {
+					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin}
+				}
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
 					declared = append(declared, declaredNode{node.ID, sym.Decl})
