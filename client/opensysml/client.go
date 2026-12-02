@@ -192,6 +192,11 @@ type Client interface {
 	// ElementPropertiesByID is ElementProperties of the element carrying an element form
 	// id or a symbol id, the id never read as a name.
 	ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesIncludingImplied is ElementProperties of the model with its implied relationships
+	// included (KerML 8.3.2.1), as Convert's include-implied form writes it: every element states
+	// isImpliedIncluded and owns the relationships the semantic constraints imply, so a succession's
+	// unwritten source end has its ReferenceSubsetting. Needs CapabilityElementPropertiesImplied.
+	ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error)
 
 	// RunDocumentQuery runs the named document query, binding its entry
 	// parameters — to elements, scalars, or objects the service holds for the

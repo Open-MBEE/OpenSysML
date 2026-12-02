@@ -125,7 +125,7 @@ Notes:
 
 Grammar conformance is validated by parsing **OMG's own files**:
 
-1. **Stdlib conformance gate** - all 114 bundled library files (94 OMG standard library files and 20 OpenSysML extensions) must parse with zero diagnostics
+1. **Stdlib conformance gate** - all 116 bundled library files (94 OMG standard library files and 22 OpenSysML extensions) must parse with zero diagnostics
    - See: `internal/workspace/libs/stdlib_conformance_test.go`
    - These files are the **source of truth** for correct parsing
 

@@ -1782,8 +1782,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if err := e.prefixes(subject, fqn, n.Prefixes, e.names.PrefixIndex(n)); err != nil {
 			return err
 		}
-		if trigger || n.IsAccept {
-			// An accept's parameters are its inputs (SysML.xtext PayloadParameterMember, NodeParameterMember).
+		if n.IsAccept || e.triggerParams[n] == pPayloadParameter {
+			// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+			e.graph.Add(subject, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirInOut)))
+		} else if trigger {
+			// An accept's receiver is an input (SysML.xtext NodeParameterMember).
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
 		} else if keyword := directionKeyword(n.Direction); keyword != "" {
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String(keyword))

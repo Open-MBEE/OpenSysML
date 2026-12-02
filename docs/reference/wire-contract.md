@@ -143,7 +143,16 @@ id, under `LOOKUP_KIND_ELEMENT_ID` it is the form's own `@id` or an id `GetSymbo
 a name; the `symbol_lookup_kind` capability advertises the field. With no `lookup`, the legacy
 form, `elementId` is one string for either: the form's own `@id` first,
 then a qualified name, then the positional id of an unnamed member (`Owner::@2`), so here an id
-shadows the declaration spelled like it. `properties` names what to read, and empty reads every property the form carries
+shadows the declaration spelled like it. `includeImplied` reads the model with its implied
+relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every
+element of the model's own documents then states `isImpliedIncluded` true and owns the relationships the semantic constraints
+imply — the `ownedReferenceSubsetting` of the unwritten source end of a `then` succession or of a
+transition's succession among them (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`).
+Unset, no element owns an implied relationship and each states `isImpliedIncluded` false: an element
+holds all of them or none, so the two answers are not mixed. A standard-library element is read from
+its own library document's form in either mode, which holds no implied relationship, and states
+`isImpliedIncluded` false. The `element_properties_implied`
+capability advertises the field; a service without it ignores it. `properties` names what to read, and empty reads every property the form carries
 for the element. Each `ElementProperty` carries its `definingClass`, `many` and `derived` from the
 metamodel, its `values` — an `element` (`id`, `qualifiedName`, `metaclass`; the id is accepted back as
 `elementId`, so a client walks the graph), a `stringValue` (an enumeration literal included), a

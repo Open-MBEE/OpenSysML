@@ -1079,6 +1079,12 @@ message GetElementPropertiesRequest {
   // What element_id is, stated rather than guessed; read with the "symbol_lookup_kind"
   // capability. An alias named by qualified name answers as its membership.
   LookupKind lookup = 4;
+  // Read the model with its implied relationships included (KerML 8.3.2.1), as Convert's
+  // include-implied form writes it: every element states isImpliedIncluded and owns the
+  // relationships the semantic constraints imply, so a succession's unwritten source end
+  // has its ReferenceSubsetting. Unset, no element owns an implied relationship. Read with
+  // the "element_properties_implied" capability.
+  bool include_implied = 5;
 }
 
 // GetElementPropertiesResponse is one property entry per requested name, in
