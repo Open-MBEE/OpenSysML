@@ -177,9 +177,8 @@ func TestAnonymousConnectorsHaveDistinctElementIDs(t *testing.T) {
 	}
 }
 
-// TestWalkNodesVisitsSharedNodesOnce pins the dedup that keeps id resolution
-// linear in a rendering's distinct nodes: folded rows and expanded type trees
-// share node pointers, so a plain recursive walk re-enters them exponentially.
+// TestWalkNodesVisitsSharedNodesOnce pins linear dedup over folded rows and
+// expanded type trees, which share node pointers.
 func TestWalkNodesVisitsSharedNodesOnce(t *testing.T) {
 	shared := &Node{ID: "shared"}
 	root := &Node{ID: "root", Children: []*Node{shared, {ID: "wrapper", Children: []*Node{shared}}}}
@@ -191,10 +190,8 @@ func TestWalkNodesVisitsSharedNodesOnce(t *testing.T) {
 	}
 }
 
-// TestPositionalDerivationDoesNotChangeRendering pins that resolving the
-// identities a rendering reports does not change what later renderings draw.
-// Re-resolving a document to name its anonymous members made the first drawn
-// query differ from the next, breaking drawn/query parity.
+// TestPositionalDerivationDoesNotChangeRendering pins that deriving reported
+// identities does not change what later renderings draw.
 func TestPositionalDerivationDoesNotChangeRendering(t *testing.T) {
 	const file = "spec-compartments.sysml"
 	renderer, index := loadFixture(t, file)

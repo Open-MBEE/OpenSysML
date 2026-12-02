@@ -120,8 +120,26 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 	}
 	nodes := map[program.VertexRef]*Node{}
 	regions := map[program.RegionID]*Node{}
+	// owners are the elements a body's nodes are drawn in, the machine first and the body's own last.
+	regionOwners := map[program.RegionID]program.StateID{}
+	var owners func(body stateBodyRef) []*symbols.Symbol
+	owners = func(body stateBodyRef) []*symbols.Symbol {
+		above := stateBodyRef{state: regionOwners[body.region]}
+		switch {
+		case body.region == 0 && body.state == 0:
+			return []*symbols.Symbol{machine}
+		case body.region == 0:
+			above = bodyOwning(graph, body.state)
+		}
+		sym := r.bodySymbol(machine, graph, body)
+		if sym == nil {
+			return nil
+		}
+		return append(slices.Clip(owners(above)), sym)
+	}
 	place := func(node *Node, owner stateBodyRef, decl ast.Node, name string) *Node {
 		body := r.bodySymbol(machine, graph, owner)
+		defer out.within(owners(owner))()
 		node.Geometry = r.nodeGeometryOf(view, machine, body, decl, name, out)
 		node.NameSynthesized = node.NameSynthesized || r.declaredNameSynthesized(machine, decl)
 		node.Inherited = inheritedMember(r.declaredSymbol(machine, decl), body)
@@ -130,6 +148,7 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 	}
 	placeRegion := func(id program.RegionID, owner program.StateID) *Node {
 		decl := graph.RegionDecl(id)
+		regionOwners[id] = owner
 		node := place(r.regionNode(id, graph, machine, ids), stateBodyRef{state: owner}, decl, graph.Provenance.Region(id).Name)
 		if record != nil {
 			record(r.declaredSymbol(machine, decl), node)
@@ -153,8 +172,10 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 		if graph.Completing(state) {
 			body := r.bodySymbol(machine, graph, bodyOwning(graph, state))
 			node.Member = ast.DoneFeature
+			restore := out.within(owners(bodyOwning(graph, state)))
 			node.Geometry = r.memberGeometryOf(view, body, ast.DoneFeature, out)
 			r.memberDress(view, body, ast.DoneFeature, node, out)
+			restore()
 			node.ElementID = r.memberID(body, ast.DoneFeature)
 		}
 		nodes[program.StateVertex(state)] = node
@@ -202,7 +223,9 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 		}
 	}
 	for _, body := range bodies {
+		restore := out.within(owners(body.owner))
 		r.entryEdges(view, machine, graph, body, nodes, ids, out)
+		restore()
 	}
 	// A composite state — one with substates, pseudostates or a start — draws its
 	// entry, do and exit actions as nodes under the compartment heading its view.
@@ -877,6 +900,7 @@ func (r *Renderer) actionNode(subject actionSubject, ids *nodeIDs, out *Renderin
 	}
 	// Every action has a start even when no succession leaves it; draw it when
 	// the view's Layout positions it, first among the body's nodes.
+	defer out.under(owner)()
 	if r.placedStart(subject.view, owner, graph, out) {
 		start := &Node{ID: ids.take(), Kind: initialKind,
 			Name: nameText("start"), NameSynthesized: true, Member: "start"}
@@ -1022,7 +1046,7 @@ func (r *Renderer) placedStart(view, owner *symbols.Symbol, graph *lower.ActionG
 			return false
 		}
 	}
-	site, ok := r.model.MemberLayoutOf(view, owner, "start")
+	site, ok := r.model.MemberLayoutThrough(view, out.ownersTo(owner), "start")
 	if !ok {
 		return false
 	}

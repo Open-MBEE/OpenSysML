@@ -1,6 +1,7 @@
 package semantics
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -168,6 +169,9 @@ type LayoutSite struct {
 	// Via is the namespace an `about` clause named the element through, when
 	// qualified: `about Acquire::start` positions the start Acquire inherits.
 	Via *symbols.Symbol
+	// Through is every namespace that qualified name passes, outermost first and Via last:
+	// `about Plant::tank1::valve::seat` is about the seat of tank1's valve, not tank2's.
+	Through []*symbols.Symbol
 	// General is the element a Route names with `ref :>> general : G;`: the
 	// Route steers the edge drawn from the annotated element to G for its
 	// specialization, not an edge the element declares itself. Nil otherwise.
@@ -240,7 +244,7 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 		if !IsLayoutFQN(fqn) {
 			continue
 		}
-		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via}
+		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via, Through: a.through}
 		if a.about || fqn == NoteFQN {
 			site.View = enclosingView(a.scope)
 		}
@@ -348,8 +352,13 @@ func (m *Model) MemberStyleOf(view, owner *symbols.Symbol, name string) (*Layout
 // view: those naming the member as owner's, as MemberLayoutOf resolves them,
 // then the declaring owner's; every one applying in view applies, as NotesOf.
 func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*LayoutSite {
+	return m.MemberNotesThrough(view, []*symbols.Symbol{owner}, name)
+}
+
+// MemberNotesThrough is MemberNotesOf for the member drawn under owners, as MemberLayoutThrough.
+func (m *Model) MemberNotesThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) []*LayoutSite {
 	var out []*LayoutSite
-	for _, site := range m.memberSitesOf(owner, name, NoteFQN) {
+	for _, site := range m.memberSitesThrough(owners, name, NoteFQN) {
 		if site.InView(view) {
 			out = append(out, site)
 		}
@@ -358,7 +367,8 @@ func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*Layou
 }
 
 // memberSitesOf lists the annotations of type typeFQN naming owner's member name as owner's,
-// then as a general's it comes through, nearest first, then as the declaring owner's.
+// then as a general's it comes through, nearest first, then through another definition typing
+// the owner, then as the declaring owner's.
 func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*LayoutSite {
 	member, ok := m.LookupMember(owner, name)
 	if !ok {
@@ -367,23 +377,29 @@ func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*La
 	declares := sameElement(member.Owner(), owner)
 	generals := m.AllSupertypes(owner)
 	through := make([][]*LayoutSite, len(generals))
-	var owners, inherited []*LayoutSite
+	var owners, typing, inherited []*LayoutSite
 	for _, site := range m.LayoutSitesOf(member) {
 		if site.TypeFQN != typeFQN {
 			continue
 		}
-		switch via := m.memberSiteOwner(site, member, name); {
+		via := m.memberSiteOwner(site, member, name)
+		general := -1
+		if via != nil && !sameElement(via, member.Owner()) {
+			general = slices.IndexFunc(generals, func(general *symbols.Symbol) bool { return sameElement(via, general) })
+		}
+		switch {
 		case sameElement(via, owner), via == nil && declares:
 			owners = append(owners, site)
-		case via == nil || sameElement(via, member.Owner()):
+		case general >= 0:
+			through[general] = append(through[general], site)
+		case via != nil && !sameElement(via, member.Owner()) && m.Conforms(via, member.Owner()) && m.locates(via, owner, member):
+			// One through a definition inheriting the member, typing the owner, is nearer than the declaration's.
+			typing = append(typing, site)
+		case via == nil || m.locates(via, owner, member):
 			inherited = append(inherited, site)
-		default:
-			if i := slices.IndexFunc(generals, func(general *symbols.Symbol) bool { return sameElement(via, general) }); i >= 0 {
-				through[i] = append(through[i], site)
-			}
 		}
 	}
-	return append(append(owners, slices.Concat(through...)...), inherited...)
+	return slices.Concat(owners, slices.Concat(through...), typing, inherited)
 }
 
 // MemberRouteOf resolves the Route of the edge drawn for the member owner has
@@ -415,6 +431,158 @@ func (m *Model) generalsMemberSiteOf(view, owner *symbols.Symbol, name, typeFQN 
 	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool {
 		return site.General != nil || sameElement(m.memberSiteOwner(site, member, name), owner)
 	}))
+}
+
+// MemberLayoutThrough is MemberLayoutOf for the member drawn under owners, the nodes it is drawn
+// in outermost first: a Layout naming it through another usage of one of them is not about it.
+func (m *Model) MemberLayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, LayoutFQN))
+}
+
+// MemberStyleThrough resolves a Style as MemberLayoutThrough resolves a Layout.
+func (m *Model) MemberStyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, StyleFQN))
+}
+
+// memberSitesThrough is memberSitesOf the last of owners, less the sites naming the member
+// through another chain of owners, those naming more of this chain first.
+func (m *Model) memberSitesThrough(owners []*symbols.Symbol, name, typeFQN string) []*LayoutSite {
+	if len(owners) == 0 {
+		return nil
+	}
+	return m.sitesNamedThrough(m.memberSitesOf(owners[len(owners)-1], name, typeFQN), owners)
+}
+
+// LayoutThrough is LayoutOf for elem drawn under owners, outermost first: a Layout naming it
+// through another usage of one of them is not about it.
+func (m *Model) LayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, LayoutFQN))
+}
+
+// StyleThrough resolves a Style as LayoutThrough resolves a Layout.
+func (m *Model) StyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, StyleFQN))
+}
+
+func (m *Model) sitesThrough(owners []*symbols.Symbol, elem *symbols.Symbol, typeFQN string) []*LayoutSite {
+	var sites []*LayoutSite
+	for _, site := range m.LayoutSitesOf(elem) {
+		if site.TypeFQN == typeFQN {
+			sites = append(sites, site)
+		}
+	}
+	return m.sitesNamedThrough(sites, owners)
+}
+
+// sitesNamedThrough is the sites NamedThrough owners, those naming more of the chain first.
+func (m *Model) sitesNamedThrough(sites []*LayoutSite, owners []*symbols.Symbol) []*LayoutSite {
+	var out []*LayoutSite
+	named := map[*LayoutSite]int{}
+	for _, site := range sites {
+		if n, ok := m.NamedThrough(site, owners); ok {
+			named[site] = n
+			out = append(out, site)
+		}
+	}
+	// Of two naming as many owners, the one through an inheriting namespace is nearer than the declaration's.
+	slices.SortStableFunc(out, func(a, b *LayoutSite) int {
+		return cmp.Or(named[b]-named[a], cmp.Compare(boolInt(m.inheritsAlong(b.Through)), boolInt(m.inheritsAlong(a.Through))))
+	})
+	return out
+}
+
+// NamedThrough reports whether site, about a member of the last of owners, names it through that
+// chain or through the declaring owner one of them inherits from, and how many it names above the last.
+func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, bool) {
+	path := site.Through
+	if len(path) == 0 || len(owners) == 0 || !sameElement(path[len(path)-1], owners[len(owners)-1]) {
+		return 0, true
+	}
+	exact := 0
+	for i, j := len(path)-2, len(owners)-2; i >= 0 && j >= 0; i, j = i-1, j-1 {
+		if sameElement(path[i], owners[j]) {
+			exact++
+			continue
+		}
+		return exact, m.locates(path[i], owners[j], owners[j+1])
+	}
+	return exact, true
+}
+
+// PlacesUnder reports whether site, about target, names member on its way to target, and if so
+// whether it is about member as drawn under owners or about something nested in that node.
+func (m *Model) PlacesUnder(site *LayoutSite, target *symbols.Symbol, owners []*symbols.Symbol, member *symbols.Symbol) (named, placed bool) {
+	path := append(slices.Clone(site.Through), target)
+	for k, step := range path {
+		if !sameElement(step, member) {
+			continue
+		}
+		if k == 0 || len(owners) == 0 {
+			return true, true
+		}
+		named = true
+		if sameElement(path[k-1], owners[len(owners)-1]) {
+			_, placed = m.NamedThrough(&LayoutSite{Through: path[:k]}, owners)
+		} else {
+			placed = m.locates(path[k-1], owners[len(owners)-1], member)
+		}
+		if placed {
+			return true, true
+		}
+	}
+	return named, false
+}
+
+// locates reports whether namespace, named in an `about` above member where member is drawn in
+// usage, only locates member: it declares it, does not inherit it, or is a type of usage.
+func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
+	declaring := member.Owner()
+	return sameElement(declaring, namespace) || !m.Conforms(namespace, declaring) || !namespace.IsFeature() && m.Conforms(usage, namespace)
+}
+
+// AboutDeclared reports whether site is about sym as declared, wherever it is drawn: it names sym
+// through no namespace that inherits the one named after it.
+func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := slices.Clone(site.Through)
+	if via := m.MemberLayoutOwner(site, sym); len(path) == 0 && via != nil {
+		// An unqualified `about` names the member through the body that states it.
+		path = append(path, via)
+	}
+	return !m.inheritsAlong(append(path, sym))
+}
+
+// AboutUsage reports whether site names sym through a usage inheriting the one named after it:
+// it is then about sym in that usage, not in every usage a definition types.
+func (m *Model) AboutUsage(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := append(slices.Clone(site.Through), sym)
+	for i := 1; i < len(path); i++ {
+		if path[i-1].IsFeature() && m.inheritsAlong(path[i-1:i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
+// inheritsAlong reports whether a namespace of path inherits the one named after it.
+func (m *Model) inheritsAlong(path []*symbols.Symbol) bool {
+	for i := 1; i < len(path); i++ {
+		if declaring := path[i].Owner(); !sameElement(declaring, path[i-1]) && m.Conforms(path[i-1], declaring) {
+			return true
+		}
+	}
+	return false
+}
+
+// NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
+// the next: it is then about the member drawn under this chain alone, not every chain's.
+func (m *Model) NamesUsage(site *LayoutSite, owners []*symbols.Symbol) bool {
+	n, ok := m.NamedThrough(site, owners)
+	for j := 0; ok && j < len(owners)-1; j++ {
+		if !sameElement(owners[j+1].Owner(), owners[j]) {
+			return n >= len(owners)-1-j
+		}
+	}
+	return ok
 }
 
 // MemberLayoutOwner is the namespace a Layout site positions member as a member
