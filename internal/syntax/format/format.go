@@ -269,18 +269,29 @@ func (f *formatter) continues(tok lexer.Token) bool {
 }
 
 // trackAnnotation records whether tok ends a doc, comment or rep element with
-// its body. A `/* */` anywhere else, as inside an expression, ends nothing.
+// its body; a `/* */` where a statement starts is a comment element of its own.
+// A `/* */` anywhere else, as inside an expression, ends nothing.
 func (f *formatter) trackAnnotation(tok lexer.Token) {
 	switch tok.Kind {
 	case lexer.SLNote, lexer.MLNote:
 	case lexer.RegularComment:
-		f.bodyEnded, f.annotating = f.annotating, false
+		f.bodyEnded, f.annotating = f.annotating || f.atStatementStart(), false
 	case lexer.Semicolon, lexer.LBrace, lexer.RBrace:
 		f.bodyEnded, f.annotating = false, false
 	default:
 		f.bodyEnded = false
 		f.annotating = f.annotating || annotationKeywords[tok.KeywordID]
 	}
+}
+
+// atStatementStart reports whether the token about to be tracked opens a
+// statement: the file has just begun, or the last statement or body ended.
+func (f *formatter) atStatementStart() bool {
+	switch f.lastCode {
+	case lexer.Invalid, lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		return true
+	}
+	return f.bodyEnded
 }
 
 // annotationKeywords open an element whose `/* */` body ends it.

@@ -46,4 +46,15 @@ package Q {
         B;
     part q /* the wheel */
         : A;
+    part def Spoke {
+        doc /* a comment element after a body ends as the body does */
+        /* a second comment */
+        redefines mass = 1;
+        comment /* first */
+        /* second */
+        subsets parts;
+        doc /* third */
+        /* fourth */
+        :>> dia = 2;
+    }
 }
