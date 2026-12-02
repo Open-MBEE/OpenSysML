@@ -154,9 +154,10 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 			site = nil
 		}
 	}
-	if bindings == nil && op.Drawn && site != nil && target.owner != nil {
+	if bindings == nil && op.Drawn && site != nil && target.owner != nil && !target.throughDefinition() {
 		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
 		// goes with any about every usage's, which its other usages' nodes must then lose too.
+		// A definition's own is emptied instead, its general's left to the other specializations.
 		target.sole = len(op.Copies) == 0
 		others := in.fallbackSites(sem, target, site)
 		outside := func(other *semantics.LayoutSite) bool { return other.View == nil && site.View != nil }
@@ -743,7 +744,7 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		keys = append(keys, key)
 		for _, c := range op.Copies {
-			if copied := op; written(i, copied.as(c)) == key {
+			if copied := op; !m.followsDefinition(i, op, copied.as(c), sem) && written(i, copied.as(c)) == key {
 				copies[key] = append(copies[key], c.FQN)
 			}
 		}
@@ -776,6 +777,24 @@ func (m Model) checkCopies(ops []Operation) error {
 			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
 	}
 	return nil
+}
+
+// followsDefinition reports whether copied is op's member drawn for a specialization of the
+// definition op names it through: that node follows what its general states, so it is no copy to edit alike.
+func (m Model) followsDefinition(i int, op, copied Operation, sem *semantics.Model) bool {
+	target, err := m.layoutElement(i, op, sem)
+	if err != nil || target.sym == nil {
+		return false
+	}
+	general := target.sym.Owner()
+	if target.owner != nil {
+		if general = target.owner; !target.throughDefinition() {
+			return false
+		}
+	}
+	other, err := m.layoutElement(i, copied, sem)
+	return err == nil && general != nil && general.Kind.IsDefinition() && other.throughDefinition() &&
+		other.sym.Decl == target.sym.Decl && other.owner.Decl != general.Decl && sem.Conforms(other.owner, general)
 }
 
 // checkDragged refuses first the inline operation of a node the file moved that no body takes, so
@@ -1633,6 +1652,10 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 			// Of those naming the member through its owners, the one naming the most of them is its own.
 			n := target.nearness(sem, site)
 			if !target.through(sem, site) || n <= most {
+				continue
+			}
+			if target.throughDefinition() && (via == nil || via.Decl != target.owner.Decl) {
+				// A general's statement is its other specializations' too: the definition is given its own.
 				continue
 			}
 			if viewSym == nil && site.View == nil || viewSym != nil && site.View != nil && site.View.Decl == viewSym.Decl {
