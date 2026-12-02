@@ -56,6 +56,27 @@ internal static class ReleasePlatform
         return goos == "windows" ? $"sysml-grpc-{pair}.exe" : $"sysml-grpc-{pair}";
     }
 
+    /// <summary>
+    /// The .NET runtime identifier the <c>OpenMBEE.OpenSysML.Service</c> package of this machine's binary is
+    /// named for, <c>linux-x64</c> for <c>linux-amd64</c>; null when no release is built for this machine.
+    /// </summary>
+    internal static string? HostRid => Rid(HostGoos, HostGoarch);
+
+    /// <summary>The .NET runtime identifier of a platform a release publishes a binary for.</summary>
+    /// <param name="goos">Go's name for the operating system.</param>
+    /// <param name="goarch">Go's name for the architecture.</param>
+    /// <returns>The identifier, or null when no release is built for that pair.</returns>
+    internal static string? Rid(string goos, string goarch)
+    {
+        if (!Published.Contains($"{goos}-{goarch}"))
+        {
+            return null;
+        }
+
+        var os = goos switch { "darwin" => "osx", "windows" => "win", _ => goos };
+        return $"{os}-{(goarch == "amd64" ? "x64" : goarch)}";
+    }
+
     /// <summary>Go's name for an architecture.</summary>
     /// <param name="architecture">The architecture.</param>
     /// <returns>Its <c>GOARCH</c>.</returns>

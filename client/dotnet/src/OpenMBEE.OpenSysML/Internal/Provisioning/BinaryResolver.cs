@@ -16,7 +16,9 @@ internal sealed record ResolvedBinary(string Path, string Sha256);
 /// <summary>
 /// Finds the <c>sysml-grpc</c> binary a private service is started from: the one
 /// <see cref="ConnectionOptions.BinaryPath"/> names, else the one <see cref="ConnectionOptions.BinaryVariable"/>
-/// names, else the release asked for (<see cref="ReleaseRequest"/>) in the shared cache every client installs
+/// names, else, when no release was asked for, the binary an <c>OpenMBEE.OpenSysML.Service</c> package put beside
+/// the application, when it is the release this client was built with by its pin, else the release asked for
+/// (<see cref="ReleaseRequest"/>) in the shared cache every client installs
 /// into, <c>~/.opensysml/bin</c>, downloaded and verified there when the cache does not hold it, else, when the
 /// release this client was built with cannot be had, the first <c>sysml-grpc</c> on <c>PATH</c>. A binary named
 /// explicitly that is not there fails rather than another being used, and is never downloaded. The binary is
@@ -35,6 +37,7 @@ internal sealed record ResolvedBinary(string Path, string Sha256);
 internal static partial class BinaryResolver
 {
     private const int MaxLinkHops = 40;
+    private const string NotExecutable = "not executable";
 
     /// <summary>The binary's file name on this platform.</summary>
     internal static string ExecutableName => OperatingSystem.IsWindows() ? "sysml-grpc.exe" : "sysml-grpc";
@@ -55,6 +58,7 @@ internal static partial class BinaryResolver
     /// <param name="environment">Reads an environment variable; null when it is unset.</param>
     /// <param name="releases">Where a release is downloaded from.</param>
     /// <param name="cancellationToken">Cancels the hashing, the download, and waiting for the shared cache's lock.</param>
+    /// <param name="applicationDirectories">Where a packaged binary is looked for; null for <see cref="ApplicationDirectories"/>.</param>
     /// <returns>The binary.</returns>
     /// <exception cref="UnsupportedPlatformException">This platform cannot start a process, or no release is built for it and one was asked for.</exception>
     /// <exception cref="BinaryNotFoundException">No executable binary was found where it was looked for, and none could be downloaded.</exception>
@@ -68,7 +72,8 @@ internal static partial class BinaryResolver
         ConnectionOptions options,
         Func<string, string?> environment,
         ReleaseSource releases,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<string>? applicationDirectories = null)
     {
         RequireProcesses(ProcessLessPlatform);
         ResolvedBinary resolved;
@@ -83,7 +88,7 @@ internal static partial class BinaryResolver
         }
         else
         {
-            resolved = await ProvideAsync(options, environment, releases, cancellationToken).ConfigureAwait(false);
+            resolved = await ProvideAsync(options, environment, releases, applicationDirectories ?? ApplicationDirectories(), cancellationToken).ConfigureAwait(false);
         }
 
         if (options.ExpectedBinarySha256 is { } expected && !string.Equals(expected, resolved.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -152,14 +157,148 @@ internal static partial class BinaryResolver
         return null;
     }
 
+    /// <summary>
+    /// The directories a NuGet package's native files are copied under: the client assembly's own, then the
+    /// application's, which differ when a host loads the client from elsewhere.
+    /// </summary>
+    /// <returns>The directories, each once.</returns>
+    internal static IReadOnlyList<string> ApplicationDirectories()
+    {
+        var directories = new List<string>(2);
+
+        // Empty for an assembly bundled into a single file, whose native files are beside the application.
+        var assembly = Path.GetDirectoryName(typeof(BinaryResolver).Assembly.Location);
+        if (!string.IsNullOrEmpty(assembly))
+        {
+            directories.Add(Path.GetFullPath(assembly));
+        }
+
+        var application = Path.GetFullPath(AppContext.BaseDirectory);
+        if (!directories.Exists(directory => PathsEqual(directory, application)))
+        {
+            directories.Add(application);
+        }
+
+        return directories;
+    }
+
+    /// <summary>
+    /// The binary an <c>OpenMBEE.OpenSysML.Service</c> package put beside the application, when it is the release
+    /// this client was built with: under <c>runtimes/&lt;rid&gt;/native/</c> of a portable application, or in the
+    /// directory itself of one published for a runtime. It is used only with the digest this client pins for that
+    /// release's asset, so a file planted there, or the package of another release, is passed over, unexecuted.
+    /// </summary>
+    /// <param name="request">The release asked for.</param>
+    /// <param name="releases">Whose pins vouch for the binary.</param>
+    /// <param name="directories">The directories to look under.</param>
+    /// <param name="logger">Receives a warning for a binary passed over.</param>
+    /// <param name="searched">Why each binary found was passed over; empty when none was there.</param>
+    /// <param name="cancellationToken">Cancels the hashing.</param>
+    /// <returns>The binary, or null when none is there that the pin vouches for.</returns>
+    internal static async Task<ResolvedBinary?> FindPackagedAsync(
+        ReleaseRequest request,
+        ReleaseSource releases,
+        IReadOnlyList<string> directories,
+        ILogger logger,
+        List<string> searched,
+        CancellationToken cancellationToken)
+    {
+        if (request.Explicit || ReleasePlatform.HostRid is not { } rid)
+        {
+            return null;
+        }
+
+        var pin = (releases.Pins ?? ReleaseDigests.Embedded).Pinned(request.Repo, request.Version, releases.Asset ?? ReleasePlatform.HostAsset());
+        foreach (var directory in directories)
+        {
+            foreach (var candidate in (string[])[Path.Combine(directory, "runtimes", rid, "native", ExecutableName), Path.Combine(directory, ExecutableName)])
+            {
+                // NuGet extracts a package's files without the execute bit, so it is no reason to pass one over.
+                var executable = IsExecutable(candidate, out var why);
+                if (!executable && why != NotExecutable)
+                {
+                    if (why != "absent")
+                    {
+                        Unused(candidate, why);
+                    }
+
+                    continue;
+                }
+
+                var binary = await HashAsync(candidate, cancellationToken).ConfigureAwait(false);
+                if (pin is null)
+                {
+                    Unused(candidate, $"this client pins no digest for {request.Version} of {request.Repo}, so nothing vouches for it");
+                }
+                else if (!string.Equals(pin, binary.Sha256, StringComparison.Ordinal))
+                {
+                    Unused(candidate, $"its SHA-256 {binary.Sha256} is not the {pin} this client pins for {request.Version} of {request.Repo}");
+                }
+                else if (executable || MakeExecutable(binary.Path, out why))
+                {
+                    return binary;
+                }
+                else
+                {
+                    Unused(candidate, $"not executable, and could not be made so ({why})");
+                }
+            }
+        }
+
+        return null;
+
+        void Unused(string candidate, string reason)
+        {
+            searched.Add($"{candidate}: {reason}");
+            LogPackagedUnused(logger, candidate, reason);
+        }
+    }
+
+    // Only the bits of those who can already read it: the vouched-for binary is opened to no one new.
+    private static bool MakeExecutable(string path, out string why)
+    {
+        why = string.Empty;
+        if (OperatingSystem.IsWindows())
+        {
+            return true;
+        }
+
+        try
+        {
+            var mode = File.GetUnixFileMode(path);
+            var execute = UnixFileMode.UserExecute
+                | ((mode & UnixFileMode.GroupRead) != 0 ? UnixFileMode.GroupExecute : UnixFileMode.None)
+                | ((mode & UnixFileMode.OtherRead) != 0 ? UnixFileMode.OtherExecute : UnixFileMode.None);
+            File.SetUnixFileMode(path, mode | execute);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            why = error.Message;
+            return false;
+        }
+    }
+
+    private static bool PathsEqual(string left, string right) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(left),
+            Path.TrimEndingDirectorySeparator(right),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+
     private static async Task<ResolvedBinary> ProvideAsync(
         ConnectionOptions options,
         Func<string, string?> environment,
         ReleaseSource releases,
+        IReadOnlyList<string> applicationDirectories,
         CancellationToken cancellationToken)
     {
         var request = ReleaseRequest.From(options, environment);
         var searched = new List<string> { $"${ConnectionOptions.BinaryVariable}: unset" };
+        if (await FindPackagedAsync(request, releases, applicationDirectories, options.Logger, searched, cancellationToken).ConfigureAwait(false) is { } packaged)
+        {
+            return packaged;
+        }
+
         ServiceStartException? unavailable = null;
         if (CacheLayout.InHome(environment) is { } cache)
         {
@@ -512,7 +651,7 @@ internal static partial class BinaryResolver
             if (!OperatingSystem.IsWindows()
                 && (File.GetUnixFileMode(resolved) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) == 0)
             {
-                why = "not executable";
+                why = NotExecutable;
                 return false;
             }
         }
@@ -614,6 +753,9 @@ internal static partial class BinaryResolver
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Keeping the cached sysml-grpc {Version} of {Repo} at {Path}: the latest release could not be resolved ({Reason}), so it may not be the latest")]
     private static partial void LogLatestUnresolved(ILogger logger, string version, string repo, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Passing over the packaged sysml-grpc at {Path}: {Reason}")]
+    private static partial void LogPackagedUnused(ILogger logger, string path, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Starting {Path} from $PATH: sysml-grpc {Tag} of {Repo} could not be had ({Reason})")]
     private static partial void LogFromPath(ILogger logger, string path, string tag, string repo, string reason);

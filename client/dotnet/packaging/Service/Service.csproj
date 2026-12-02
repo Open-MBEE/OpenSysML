@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Packs the release's sysml-grpc for NuGet; it compiles nothing and is not in the solution.
+    With ServiceRid and ServiceBinary it packs OpenMBEE.OpenSysML.Service.<rid>, the binary under
+    runtimes/<rid>/native/, which NuGet copies beside an application that references it. Without
+    them it packs OpenMBEE.OpenSysML.Service, which depends on all five at exactly its own version.
+    NuGet extracts files without their execute bit, so each Unix package carries the build target
+    ServiceTargets names, which restores it before the binary is copied. scripts/pack-nuget.py runs both.
+  -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <IncludeSymbols>false</IncludeSymbols>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <NuspecBasePath>$(MSBuildThisFileDirectory)</NuspecBasePath>
+    <ServiceReadme>$(MSBuildThisFileDirectory)README.md</ServiceReadme>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ServiceRid)' != ''">
+    <NuspecFile Condition="'$(ServiceTargets)' != ''">Service.unix.nuspec</NuspecFile>
+    <NuspecFile Condition="'$(ServiceTargets)' == ''">Service.windows.nuspec</NuspecFile>
+    <NuspecProperties>version=$(Version);rid=$(ServiceRid);binary=$(ServiceBinary);name=$(ServiceName);readme=$(ServiceReadme);license=$(ServiceLicense);targets=$(ServiceTargets)</NuspecProperties>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ServiceRid)' == ''">
+    <NuspecFile>Service.nuspec</NuspecFile>
+    <NuspecProperties>version=$(Version);readme=$(ServiceReadme)</NuspecProperties>
+  </PropertyGroup>
+</Project>
