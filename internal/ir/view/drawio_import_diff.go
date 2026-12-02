@@ -993,6 +993,11 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 	}
 	edge := m.norm.Edges[i]
 	out := DrawioEdit{Cell: cell.ID, Label: cell.Label, FQN: m.w.siteName(edge.Origin), Origin: edge.Origin, Edge: &key}
+	if owner := m.w.siteName(edge.InheritedBy); owner != "" && out.FQN != "" {
+		// The edge of a member drawn for an owner inheriting it is steered and styled as that owner's.
+		out.FQN = owner + "::" + symbols.LastSegment(out.FQN)
+	}
+	about := out.FQN
 	// A rendering built without a record of what it draws leaves the refusal
 	// of an edge no Route steers to the edit applying the import.
 	steered := m.drawn == nil || m.drawn.Steers(edge.Origin, edge.Kind)
@@ -1004,10 +1009,6 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		}
 	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
-		if owner := m.w.siteName(edge.InheritedBy); owner != "" && out.FQN != "" {
-			// The edge of a member drawn for an owner inheriting it is steered as that owner's.
-			out.FQN = owner + "::" + symbols.LastSegment(out.FQN)
-		}
 		if len(points) > 0 {
 			out.Route = &semantics.Route{}
 			for _, p := range points {
@@ -1017,7 +1018,7 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		m.out.Edits = append(m.out.Edits, out)
 	}
 	if style, changed := styleDiff(cell.Style, base.Style, edge.Style, drawioEdgeStyleKeys); changed {
-		out.Kind, out.Route, out.Style, out.FQN = DrawioEditStyle, nil, style, m.w.siteName(edge.Origin)
+		out.Kind, out.Route, out.Style, out.FQN = DrawioEditStyle, nil, style, about
 		m.out.Edits = append(m.out.Edits, out)
 	}
 	if cell.Label != base.Label {

@@ -367,3 +367,73 @@ func TestImportDiagramInlineRecolorsARoleEdgeBesideAViewsStyleOfAnInheritingCase
 		t.Errorf("line of driver's edge per case = %v, want %v in:\n%s", lines, want, applied)
 	}
 }
+
+// A recolored edge of a role is imported as the Style of the case whose edge it is: the
+// view's statement naming it as that case's is rewritten, and no other case's is written.
+func TestImportDiagramRecolorsARoleEdgeAsItsCases(t *testing.T) {
+	src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"), "\t}\n}\n",
+		"\t\tmetadata DiagramLayout::Style about Trip::driver { fill = \"#B3D9FF\"; line = \"#236FA1\"; italic = true; }\n\t}\n}\n", 1)
+	src = strings.Replace(src, "actor driver;", "actor driver { @DiagramLayout::Style { fill = \"#EAB676\"; line = \"#963D14\"; bold = true; } }", 1)
+	base, trip := `@DiagramLayout::Style { fill = "#EAB676"; line = "#963D14"; bold = true; }`,
+		`Style about Trip::driver { fill = "#B3D9FF"; line = "#236FA1"; italic = true; }`
+	tests := []struct {
+		name, through string
+		inline        bool
+		want, kept    string
+		lines         map[string]string
+	}{
+		{"an inheriting case's edge, beside the elements", "Trip", true,
+			`Style about Trip::driver { fill = "#B3D9FF"; line = "#C000D0"; italic = true; }`, base,
+			map[string]string{"Base": "#963D14", "Commute": "#963D14", "Trip": "#C000D0", "Leaf": "#C000D0"}},
+		{"an inheriting case's edge, in the view", "Trip", false,
+			`Style about Trip::driver { fill = "#B3D9FF"; line = "#C000D0"; italic = true; }`, base,
+			map[string]string{"Base": "#963D14", "Commute": "#963D14", "Trip": "#C000D0", "Leaf": "#C000D0"}},
+		{"the declaring case's edge, beside the elements", "Base", true,
+			`@DiagramLayout::Style { fill = "#EAB676"; line = "#C000D0"; bold = true; }`, trip,
+			map[string]string{"Base": "#C000D0", "Commute": "#C000D0", "Trip": "#236FA1", "Leaf": "#236FA1"}},
+		{"the declaring case's edge, in the view", "Base", false,
+			`Style about Trips::Base::driver { fill = "#EAB676"; line = "#C000D0"; bold = true; }`, trip,
+			map[string]string{"Base": "#C000D0", "Commute": "#C000D0", "Trip": "#236FA1", "Leaf": "#236FA1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			drawn := render(t, s, docURI, "Trips::trips")
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::trips", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edge := regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")[tt.through].ID) + `")`)
+			if !edge.MatchString(exported.Artifact) {
+				t.Fatalf("no colored edge of %s's driver in the export:\n%s", tt.through, exported.Artifact)
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: tt.inline,
+				Content: edge.ReplaceAllString(exported.Artifact, "strokeColor=#C000D0;${1}")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit == nil || len(out.Refused) != 0 || len(out.Edits) != 1 {
+				t.Fatalf("result = %+v, want one edit", out)
+			}
+			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
+			if !strings.Contains(applied, tt.want) || !strings.Contains(applied, tt.kept) || strings.Count(applied, "Style") != 2+strings.Count(tt.want, "Trips::Base") {
+				t.Fatalf("want %q beside %q and no other Style in:\n%s", tt.want, tt.kept, applied)
+			}
+			tellChanged(t, s, docURI, applied, 2)
+			again := render(t, s, docURI, drawn.View)
+			lines := map[string]string{}
+			for owner, e := range caseRoleEdges(again, "driver") {
+				if e.Style != nil {
+					lines[owner] = e.Style.Line
+				}
+			}
+			if !reflect.DeepEqual(lines, tt.lines) {
+				t.Errorf("line of driver's edge per case = %v, want %v", lines, tt.lines)
+			}
+			if len(again.Notices) != len(drawn.Notices) {
+				t.Errorf("notices = %v, want those before: %v", again.Notices, drawn.Notices)
+			}
+		})
+	}
+}
