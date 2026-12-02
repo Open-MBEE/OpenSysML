@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -58,8 +59,8 @@ func (ctx *Context) namesPartsApart(inst *Instance, name string, seen map[string
 	if fv.Feature.Scalar() && !fv.Feature.MultiplicityDefaulted && !ctx.unrelatedBelow(inst, fv.Feature) {
 		first, second := ctx.partsNamedBelow(inst, fv.Feature)
 		if second != "" && first == name {
-			return fmt.Errorf("feature value %s.%s: %w: %s states a value that %s, stating another, does not hold",
-				inst.Type.Name, second, ErrMultiplicityViolation, second, name)
+			return fmt.Errorf("feature value %s.%s: %w: %s states %s, which is no value of %s",
+				inst.Type.Name, second, ErrSubsettingViolation, second, ctx.partNamed(inst, second), name)
 		}
 		if second != "" {
 			return fmt.Errorf("feature value %s.%s: %w: %s states a value other than the one %s gives %s, which holds at most one",
@@ -123,18 +124,28 @@ func (ctx *Context) partNamed(inst *Instance, name string) string {
 	// One stating another of them holds that one's object and none of its own.
 	if !slices.ContainsFunc(names, func(name string) bool {
 		feat := inst.FeatureValues[name].Feature
-		return (feat.defaultIsFallback() || ctx.statedSibling(inst, feat) == "") && !ctx.holdsNoObject(inst, name)
+		return (feat.defaultIsFallback() || ctx.statedSibling(inst, feat) == "") && !ctx.holdsNoObject(inst, name) &&
+			!ctx.emptyButBound(inst, name)
 	}) {
 		return ""
 	}
 	return names[0]
 }
 
-// holdsNoObject reports an optional feature of inst that states no value and nothing writes or populates.
+// holdsNoObject reports an optional feature of inst that states no value, whose body binds no feature of an
+// object it would hold, and that nothing writes or populates.
 func (ctx *Context) holdsNoObject(inst *Instance, name string) bool {
 	fv := inst.FeatureValues[name]
-	return fv.Feature.Symbol != nil && ctx.optionalValueless(fv.Feature.Symbol) && !fv.Written &&
-		!fv.BindingDerived && !ctx.populatedBelow(inst, name)
+	return fv.Feature.Symbol != nil && ctx.optionalValueless(fv.Feature.Symbol) && !ctx.bodyBindsAFeature(fv.Feature) &&
+		!fv.Written && !fv.BindingDerived && !ctx.populatedBelow(inst, name)
+}
+
+// emptyButBound reports an optional feature of inst holding no object of its own that a binding identifies whole
+// with others: it holds what they do, which is nothing where none of them holds an object.
+func (ctx *Context) emptyButBound(inst *Instance, name string) bool {
+	fv := inst.FeatureValues[name]
+	return fv.Feature.Symbol != nil && ctx.optionalValueless(fv.Feature.Symbol) && !ctx.bodyBindsAFeature(fv.Feature) &&
+		!fv.Written && !ctx.populatedBelow(inst, name) && len(ctx.boundSiblings(inst, name)) > 0
 }
 
 // namedBelow adds to named, as pairs of the naming feature and the name, the declared parts the features below the
@@ -193,10 +204,23 @@ func (ctx *Context) boundToData(inst *Instance, feat *EffectiveFeature) bool {
 	}))
 }
 
+// boundToStated reports a feature of inst bound whole to one stating a value: it holds that value, which
+// the feature it subsets is then judged to hold or not, rather than drawing one of that feature's.
+func (ctx *Context) boundToStated(inst *Instance, name string) bool {
+	return slices.ContainsFunc(ctx.boundSiblings(inst, name), func(other string) bool {
+		fv := inst.FeatureValues[other]
+		return fv != nil && fv.Feature != nil && fv.Feature.statesValue() && !fv.Feature.defaultIsFallback()
+	})
+}
+
 // fixedAbove names the single-valued feature of inst stating a value that feat, required and single-valued,
 // subsets: feat holds that value whatever else it is bound to or states (KerML 1.1 §7.3.4.4); "" for none.
 func (ctx *Context) fixedAbove(inst *Instance, feat *EffectiveFeature) string {
-	if feat.Symbol == nil || !feat.Scalar() || !feat.MultiplicityDefaulted && fewestOf(feat.Multiplicity) != 1 {
+	if feat.Symbol == nil || !feat.Scalar() {
+		return ""
+	}
+	// One stating no multiplicity and redefining none is held to one value, as where it states no value (SysML v2 §7.6.3).
+	if fewestOf(feat.Multiplicity) != 1 && !ctx.declaresNoMultiplicity(feat.Symbol, inst.Type) {
 		return ""
 	}
 	for _, name := range ctx.declaredSubsettedNamesOf(inst, feat.Symbol) {
@@ -206,6 +230,15 @@ func (ctx *Context) fixedAbove(inst *Instance, feat *EffectiveFeature) string {
 		}
 	}
 	return ""
+}
+
+// declaresNoMultiplicity reports a feature of owner that neither states a multiplicity nor inherits one from what it redefines.
+func (ctx *Context) declaresNoMultiplicity(sym, owner *symbols.Symbol) bool {
+	if _, stated := ctx.extractMultiplicity(sym); stated || semantics.IsParameter(sym) {
+		return false
+	}
+	_, inherited, _ := ctx.inheritedMultiplicity(sym, owner, map[*symbols.Symbol]bool{sym: true}, symbols.IsAbstract(sym))
+	return !inherited
 }
 
 // boundToPartAlone reports a feature of inst that a binding binds whole to a part inst declares making its own

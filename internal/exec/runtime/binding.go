@@ -982,6 +982,10 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 		attempt.err = err
 		return attempt
 	}
+	// An optional end holding no object of its own gives the other none: the two hold what either is given.
+	if leftSet && !rightSet && ctx.endHoldsNothingOfItsOwn(left, leftValue) || rightSet && !leftSet && ctx.endHoldsNothingOfItsOwn(right, rightValue) {
+		leftSet, rightSet = false, false
+	}
 	for _, endpoint := range []bindingEndpoint{left, right} {
 		for _, loc := range endpoint.locations {
 			if ctx.genuineBindingCycle(featureValueRef{instance: loc.instance.ID, feature: loc.name}, binding.Origin) {
@@ -1791,4 +1795,15 @@ func (ctx *Context) bindingExprText(expr ast.Node, scope *symbols.Scope) string 
 
 func bindingValueText(val Value) string {
 	return FormatValue(val)
+}
+
+// endHoldsNothingOfItsOwn reports a binding end that is one optional feature, whole, read as empty because
+// nothing gave it an object.
+func (ctx *Context) endHoldsNothingOfItsOwn(endpoint bindingEndpoint, value Value) bool {
+	if endpoint.expr != nil || len(endpoint.locations) != 1 || len(elementsOf(value)) != 0 {
+		return false
+	}
+	loc := endpoint.locations[0]
+	fv := loc.instance.FeatureValues[loc.name]
+	return fv != nil && fv.Feature != nil && ctx.emptyButBound(loc.instance, loc.name)
 }

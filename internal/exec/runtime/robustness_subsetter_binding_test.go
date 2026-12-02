@@ -37,9 +37,9 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w; part u : Node :> w; bind v = y; bind u = z;"},
 		{name: "distinct/parts_declared_after", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part w : Node; part v : Node :> w = y; part u : Node :> w = z; part y : Node; part z : Node;"},
-		{name: "distinct/parts_own_binding", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
+		{name: "distinct/parts_own_binding", want: ErrSubsettingViolation, wantText: "which is no value of w",
 			body: "part y : Node; part z : Node; part w : Node = z; part v : Node :> w = y;"},
-		{name: "distinct/parts_own_binding_of_an_optional", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
+		{name: "distinct/parts_own_binding_of_an_optional", want: ErrSubsettingViolation, wantText: "which is no value of w",
 			body: "part y : Node; part z : Node; part w : Node [0..1] = z; part v : Node :> w = y;"},
 		{name: "apart/own_binding_of_a_collection", within: map[string]string{"v": "y", "w": "z"}, apart: []string{"y z"},
 			body: "part y : Node; part z : Node; part w : Node [*] = z; part v : Node :> w = y;"},
@@ -54,7 +54,7 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: `attribute w : ScalarValues::String; attribute v : ScalarValues::String :> w = "a"; attribute u : ScalarValues::String :> w = "b";`},
 		{name: "distinct/enumeration_literals", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "attribute w : Color; attribute v : Color :> w = Color::red; attribute u : Color :> w = Color::green;"},
-		{name: "distinct/own_binding", body: "attribute w : ScalarValues::Integer = 5; attribute v : ScalarValues::Integer :> w = 3;", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold"},
+		{name: "distinct/own_binding", body: "attribute w : ScalarValues::Integer = 5; attribute v : ScalarValues::Integer :> w = 3;", want: ErrSubsettingViolation, wantText: "which is no value of w"},
 		// A value of a type the subsetted feature does not admit is refused for its type, whatever that feature states.
 		{name: "type/string_under_a_default_integer", want: ErrTypeMismatch, wantText: `cannot write "x" (string) to a feature typed by Integer`,
 			body: `attribute w : ScalarValues::Integer default 4; attribute v : ScalarValues::String :> w = "x";`},
@@ -128,7 +128,7 @@ func TestRuntimeRobustnessSubsetterBinding(t *testing.T) {
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w default z;"},
 		{name: "distinct/parts_default_value_before_a_binding", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
 			body: "part y : Node; part z : Node; part w : Node; part v : Node :> w default y; part u : Node :> w = z;"},
-		{name: "distinct/parts_initial_value_of_the_subsetted", want: ErrMultiplicityViolation, wantText: "v states a value that w, stating another, does not hold",
+		{name: "distinct/parts_initial_value_of_the_subsetted", want: ErrSubsettingViolation, wantText: "which is no value of w",
 			body: "part y : Node; part z : Node; part w : Node := z; part v : Node :> w = y;"},
 		// A feature stating no value below holds its subsetted feature's; one under a refused feature is refused with it.
 		{name: "distinct/parts_below_the_refused", want: ErrMultiplicityViolation, wantText: "other than the one v gives w",
@@ -261,7 +261,7 @@ func TestRuntimeRobustnessSubsetterBindingAfterWrite(t *testing.T) {
 		}
 		for _, name := range []string{"u", "w", "u"} {
 			_, err := inst.GetFeatureValue(ctx, name)
-			if step.refused != errors.Is(err, ErrMultiplicityViolation) || !step.refused && err != nil {
+			if step.refused != errors.Is(err, ErrSubsettingViolation) || !step.refused && err != nil {
 				t.Errorf("after w := %d: %s: %v, want refused = %t", step.write, name, err, step.refused)
 			}
 		}
@@ -1164,4 +1164,83 @@ func TestRuntimeRobustnessValuesWrittenApartLeaveALargeCollectionUnlisted(t *tes
 	if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
 		t.Errorf("reading w allocated %d bytes", grown)
 	}
+}
+
+// TestRuntimeRobustnessSubsetterReadAndWriteOrders reads a required feature and its subsetters around writes, in
+// each order: bound to the feature itself, a bound value written, a sibling written, an optional one stating `()`.
+func TestRuntimeRobustnessSubsetterReadAndWriteOrders(t *testing.T) {
+	const head = "package test { private import ScalarValues::*; part def Node; part def Box { part o : Node; part y : Node; "
+	build := func(t *testing.T, body string) (*Context, *Instance) {
+		t.Helper()
+		ctx, inst, err := instantiateWithLibraries(t, head+body+" } }", "test::Box")
+		if err != nil {
+			t.Fatalf("instantiate: %v", err)
+		}
+		return ctx, inst
+	}
+	read := func(t *testing.T, ctx *Context, inst *Instance, name string) Value {
+		t.Helper()
+		fv, err := inst.GetFeatureValue(ctx, name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		return fv.HeldValue()
+	}
+	same := func(t *testing.T, ctx *Context, inst *Instance, order []string, want string) {
+		t.Helper()
+		for _, name := range order {
+			if got, held := read(t, ctx, inst, name), read(t, ctx, inst, want); !ctx.equalValues(got, held) {
+				t.Errorf("read order %v: %s = %s, want %s, %s", order, name, FormatValue(got), want, FormatValue(held))
+			}
+		}
+	}
+	t.Run("bound to the feature it subsets", func(t *testing.T) {
+		for _, body := range []string{"part w : Node; part v : Node :> w; bind v = w;", "part w : Node; part v : Node :> w = w;"} {
+			for _, order := range readOrders([]string{"v", "w"}) {
+				ctx, inst := build(t, body)
+				same(t, ctx, inst, order, "w")
+			}
+		}
+	})
+	t.Run("bound value written", func(t *testing.T) {
+		ctx, inst := build(t, "attribute r : Integer := 4; attribute w : Integer = 3; attribute v : Integer :> w; bind v = r;")
+		for _, write := range []int64{4, 3, 4, 3} {
+			value := Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValInt, Int: write}}
+			if err := inst.SetFeatureValue(ctx, "r", value); err != nil {
+				t.Fatalf("r := %d: %v", write, err)
+			}
+			for _, name := range []string{"v", "w", "v"} {
+				_, err := inst.GetFeatureValue(ctx, name)
+				if refused := write != 3; refused != errors.Is(err, ErrSubsettingViolation) || !refused && err != nil {
+					t.Errorf("after r := %d: %s: %v, want refused = %t", write, name, err, refused)
+				}
+			}
+		}
+	})
+	t.Run("subsetter written beside another", func(t *testing.T) {
+		names := []string{"w", "v", "u"}
+		for _, before := range readOrders(names) {
+			ctx, inst := build(t, "part w : Node; part v : Node :> w; part u : Node :> w;")
+			for _, name := range before {
+				read(t, ctx, inst, name)
+			}
+			if err := inst.SetFeatureValue(ctx, "v", read(t, ctx, inst, "o")); err != nil {
+				t.Fatalf("v := o: %v", err)
+			}
+			same(t, ctx, inst, before, "o")
+		}
+	})
+	t.Run("optional subsetter stating no value first", func(t *testing.T) {
+		names := []string{"w", "v", "t"}
+		for _, order := range readOrders(names) {
+			ctx, inst := build(t, "part w : Node; part t : Node [0..1] :> w = (); part v : Node :> w = y;")
+			for _, name := range order {
+				read(t, ctx, inst, name)
+			}
+			same(t, ctx, inst, []string{"w", "v"}, "y")
+			if got := elementsOf(read(t, ctx, inst, "t")); len(got) != 0 {
+				t.Errorf("read order %v: t holds %d values, want none", order, len(got))
+			}
+		}
+	})
 }

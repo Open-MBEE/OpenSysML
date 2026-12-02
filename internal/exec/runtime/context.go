@@ -401,6 +401,12 @@ type Context struct {
 	checkingOutside map[featureValueRef]bool
 	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
 	awaitedOutside map[featureValueRef]bool
+	// settled is the objects whose subsetting features were read together (settleSubsetting).
+	settled map[int64]bool
+	// settledRefusals is what those reads reported, by the feature read.
+	settledRefusals map[featureValueRef]error
+	// readingBound is the features whose bound features are being read ahead of them (readBoundData).
+	readingBound map[featureValueRef]bool
 	// materializing counts the reads materializing each feature value.
 	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
@@ -507,6 +513,9 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		boundOutside:            make(map[featureValueRef]error),
 		checkingOutside:         make(map[featureValueRef]bool),
 		awaitedOutside:          make(map[featureValueRef]bool),
+		settled:                 make(map[int64]bool),
+		settledRefusals:         make(map[featureValueRef]error),
+		readingBound:            make(map[featureValueRef]bool),
 		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),

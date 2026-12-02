@@ -26,7 +26,7 @@ func TestActionReadsValuesWrittenApartBelowAsTheRuntimeDoes(t *testing.T) {
 		wantReport(t, got, 2, "feature value h."+name+": multiplicity violation: m holds p, v holds o")
 	}
 	got := check(t, binary, fmt.Sprintf(model, "v"), "-action", "Nested::read")
-	wantReport(t, got, 0, "Action completed", "r = [Instance(ID: 3)]", "ro = [Instance(ID: 3)]")
+	wantReport(t, got, 0, "Action completed", "r = [Instance(ID: 4)]", "ro = [Instance(ID: 4)]")
 }
 
 // TestActionNamesValuesWrittenApartBesideALargeCollection checks that -action names two values written apart

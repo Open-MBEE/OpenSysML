@@ -721,6 +721,13 @@ func (ctx *Context) subsettingContributions(inst *Instance, name string) ([]Valu
 				ctx.listHeld(sub, fv)
 				return nil
 			}
+			// One bound to a required feature the model gives no value holds that one's, as one stating it does.
+			if sub := holder.FeatureValues[feat.Name]; sub != nil && ctx.readThrough(rootObject(holder)) {
+				if unset, ok := ctx.boundToUnset(holder, sub); ok {
+					values = append(values, unset)
+					return nil
+				}
+			}
 			// So does one drawing its values from this feature.
 			if ctx.drawingSubsetters[featureValueRef{instance: holder.ID, feature: feat.Name}] {
 				return nil
@@ -888,7 +895,7 @@ func (ctx *Context) eachSubsetterOf(inst *Instance, name string, open bool, read
 	defer delete(ctx.collectingSubsets, key)
 
 	for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
-		if err := read(inst, &feat); err != nil {
+		if err := read(inst, &feat); err != nil && !ctx.readsBack(inst, name, err) {
 			return 0, ctx.belowErr(inst, "subsetting", feat.Name, name, err)
 		}
 	}
@@ -929,6 +936,14 @@ func (ctx *Context) eachSubsetterOf(inst *Instance, name string, open bool, read
 	return missing, nil
 }
 
+// readsBack reports the failed read of a subsetter whose value is bound to one that reads the named feature of
+// inst, which has no default to fall back on: it gives that feature no value, rather than a cycle.
+func (ctx *Context) readsBack(inst *Instance, name string, err error) bool {
+	fv := inst.FeatureValues[name]
+	return (errors.Is(err, errBindingCycle) || errors.Is(err, ErrCyclicFeatureValue)) && fv != nil && fv.Feature != nil && !fv.Feature.defaultIsFallback() &&
+		len(ctx.derivingFeatureValues)+len(ctx.resolvingBindings) > 0
+}
+
 // hasImpliedSubsetter reports whether a feature subsets the named feature of inst
 // only through subsetting implied by nesting: reading the collection would
 // materialize objects an eager fill has no business creating.
@@ -964,7 +979,8 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 		return nil
 	}
 	key := featureValueRef{instance: inst.ID, feature: fv.Feature.Name}
-	if ctx.readingSubsetted[key] {
+	// A feature read as the end of a binding holds what the binding gives it, not what a collection makes up.
+	if ctx.readingSubsetted[key] || len(ctx.resolvingBindings) > 0 && len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
 		return nil
 	}
 	ctx.readingSubsetted[key] = true
@@ -992,7 +1008,8 @@ func (ctx *Context) materializeSubsettedCollections(inst *Instance, fv *FeatureV
 func (ctx *Context) subsetterRoom(inst *Instance, name string) int64 {
 	var room int64
 	for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
-		if !ctx.fillsFromSubsetted(&feat) {
+		// One a binding identifies whole with another feature holds what that one does, not objects made up here.
+		if !ctx.fillsFromSubsetted(&feat) || len(ctx.boundSiblings(inst, feat.Name)) > 0 {
 			continue
 		}
 		upper := feat.Multiplicity.Upper
@@ -1029,7 +1046,8 @@ func (ctx *Context) fillOptionalSubsetters(inst *Instance, name string, n int) (
 		if n == 0 {
 			break
 		}
-		if !ctx.fillsFromSubsetted(&feat) {
+		// One a binding identifies whole with another feature holds what that one does, not objects made up here.
+		if !ctx.fillsFromSubsetted(&feat) || len(ctx.boundSiblings(inst, feat.Name)) > 0 {
 			continue
 		}
 		fv := inst.FeatureValues[feat.Name]
@@ -1145,7 +1163,7 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	}
 	// A data feature a binding binds to another holds that one's value, set or not, and draws none but the
 	// one value a feature it subsets fixes.
-	if ctx.boundToData(inst, fv.Feature) && ctx.fixedAbove(inst, fv.Feature) == "" {
+	if ctx.boundToData(inst, fv.Feature) && (ctx.fixedAbove(inst, fv.Feature) == "" || ctx.boundToStated(inst, name)) {
 		return false, nil
 	}
 	subsetted := ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol)
@@ -1169,6 +1187,13 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	if err != nil {
 		return false, err
 	}
+	// One below a feature the model leaves undetermined draws no value from it: it is as open as that one.
+	if pooled && len(pool) == 0 && slices.ContainsFunc(slots, func(slot subsetterSlot) bool {
+		above := slot.holder.FeatureValues[slot.name]
+		return above != nil && ctx.holdsOnlyOpen(above)
+	}) {
+		return false, nil
+	}
 	// The objects fv made for a subsetted feature's value read meanwhile are the ones it draws first.
 	if made := elementsOf(fv.HeldValue()); fv.Materialized && len(made) > 0 && ctx.makesOwnObjects(fv.Feature, composite) {
 		own := ctx.valuesAlsoIn(pool, made)
@@ -1186,11 +1211,20 @@ func (inst *Instance) materializeFromSubsetted(ctx *Context, fv *FeatureValue, n
 	chosen, seen := draw.chosen, draw.seen
 	pool, pooled = draw.pool, draw.pooled
 	want := fewestOf(mult)
+	// One stating no multiplicity below a feature stating one value holds that value (SysML v2 §7.6.3).
+	inherits := ctx.fixedAbove(inst, fv.Feature)
+	if want == 0 && inherits != "" {
+		want = 1
+	}
 	if mult.Upper.Known && !mult.Upper.Infinite && int64(len(chosen)) > mult.Upper.Value {
 		chosen = chosen[:mult.Upper.Value]
 	}
 	if pooled && want > 0 {
 		chosen, _ = ctx.pickFromPool(chosen, seen, pool, taken, want)
+		// One inheriting the one value of the feature it subsets, whose type admits none of it, holds too few.
+		if inherits != "" && len(chosen) == 0 {
+			return false, inst.lacksFixedValue(name)
+		}
 	} else if len(chosen) == 0 || composite == nil && int64(len(chosen)) < want {
 		return false, nil
 	}
@@ -1258,6 +1292,10 @@ func (ctx *Context) subsettedPool(inst *Instance, fv *FeatureValue, subsetted []
 			}
 			// One a required feature below populates holds that feature's objects, which the value then reads.
 			if ctx.derivingFeatureValues[subKey] && shares && ctx.populatedBelow(inst, fv.Feature.Name) {
+				continue
+			}
+			// One whose value reads fv, bound to another feature, awaits that one's value, not one drawn from it.
+			if ctx.derivingFeatureValues[subKey] && len(ctx.boundSiblings(inst, fv.Feature.Name)) > 0 {
 				continue
 			}
 			if _, err := slot.holder.GetFeatureValue(ctx, sub); err != nil {
