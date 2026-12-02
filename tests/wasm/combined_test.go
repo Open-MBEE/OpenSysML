@@ -287,6 +287,16 @@ func TestCombinedWireParity(t *testing.T) {
 				if err != nil {
 					return nil, err
 				}
+				// The module links no converter, so its rendering carries no element id.
+				for _, node := range response.GetNodes() {
+					node.ElementId = ""
+					for _, port := range node.GetPorts() {
+						port.ElementId = ""
+					}
+				}
+				for _, edge := range response.GetEdges() {
+					edge.ElementId = ""
+				}
 				return mustMarshal(t, response), nil
 			},
 		},
@@ -396,6 +406,7 @@ func TestCombinedWireParity(t *testing.T) {
 		"symbol_lookup_kind",
 		"symbol_member_direction",
 		"coordinate_frame_values",
+		"render_node_shape",
 	}
 	if info.Version != "combined-wire-test" {
 		t.Errorf("GetServerInfo version = %q", info.Version)

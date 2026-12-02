@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -48,7 +47,7 @@ func TestLinkURLPercentEncodesSubstitutionsAndLiteralDelimiters(t *testing.T) {
 			return site, true
 		},
 	}
-	got, ok := links.URL(Origin{Doc: "model.sysml", Span: source.Span{Offset: 1, Len: 1}})
+	got, ok := links.URL(Origin{Doc: "model.sysml", Span: source.Span{Offset: 1, Len: 1}}, "")
 	if !ok {
 		t.Fatal("URL returned no link")
 	}
@@ -76,14 +75,14 @@ func TestLinksDeclineUnlocatedAndMissingSites(t *testing.T) {
 			if name == "zero origin" {
 				origin = Origin{}
 			}
-			if url, ok := links.URL(origin); ok || url != "" {
+			if url, ok := links.URL(origin, ""); ok || url != "" {
 				t.Errorf("URL = %q, %t; want no link", url, ok)
 			}
 		})
 	}
 }
 
-func TestRendererSitesMemoizesAndUsesEffectiveIdentity(t *testing.T) {
+func TestRendererSitesMemoizesAndUsesTheElementID(t *testing.T) {
 	renderer, idx := loadFixtures(t, "tree.sysml")
 	rendering, err := renderer.Render(lookup(t, idx, "VehicleViews::vehicleView"))
 	if err != nil {
@@ -119,12 +118,8 @@ func TestRendererSitesMemoizesAndUsesEffectiveIdentity(t *testing.T) {
 		t.Error("site has no qualified name")
 	}
 	sym := renderer.resolver.Index().DocumentRoot(origin.Doc).DeclaredAt(origin.Span)
-	info, hasIdentity := identity.Of(renderer.model, renderer.resolver, sym)
-	if !hasIdentity || info == nil {
-		t.Fatal("identity.Of returned no effective identity for the rendered declaration")
-	}
-	if first.ID != info.EffectiveID {
-		t.Errorf("ID = %q, want effective identity %q", first.ID, info.EffectiveID)
+	if want := (declarationIDs{}).ElementID(sym); first.ID != want {
+		t.Errorf("ID = %q, want %q, the id the renderer's table holds for the declaration", first.ID, want)
 	}
 }
 
@@ -364,7 +359,7 @@ func assertLinkedObjectiveNote(t *testing.T, rendering *Rendering, diagram strin
 	if objective == nil {
 		t.Fatal("no objective node in case rendering")
 	}
-	url, ok := links.URL(objective.Origin)
+	url, ok := links.URL(objective.Origin, objective.ElementID)
 	if !ok {
 		t.Fatal("objective node has no source URL")
 	}
@@ -410,7 +405,7 @@ func assertLinkedDiagramNode(t *testing.T, rendering *Rendering, diagram string,
 	if found == nil {
 		t.Fatalf("no rendered node matching %q", namePart)
 	}
-	url, ok := links.URL(found.Origin)
+	url, ok := links.URL(found.Origin, found.ElementID)
 	if !ok {
 		t.Fatalf("node %q has no source URL", found.Name)
 	}
@@ -473,7 +468,7 @@ func TestPlantUMLCaseObjectiveNoteLinkRendersAsSVG(t *testing.T) {
 	if objective == nil {
 		t.Fatal("no objective node in case rendering")
 	}
-	url, ok := links.URL(objective.Origin)
+	url, ok := links.URL(objective.Origin, objective.ElementID)
 	if !ok {
 		t.Fatal("objective node has no source URL")
 	}
@@ -588,7 +583,7 @@ func TestPlantUMLMixedInitialCircleLinkRendersAsSVG(t *testing.T) {
 	if initial == nil {
 		t.Fatal("no initial control node in mixed rendering")
 	}
-	url, ok := links.URL(initial.Origin)
+	url, ok := links.URL(initial.Origin, initial.ElementID)
 	if !ok {
 		t.Fatal("mixed initial control node has no source URL")
 	}
@@ -643,7 +638,7 @@ func TestMermaidFlowchartDoesNotLinkUsedPortSubgraph(t *testing.T) {
 			return lineIndex
 		})),
 	}
-	if _, ok := links.URL(target.Origin); !ok {
+	if _, ok := links.URL(target.Origin, target.ElementID); !ok {
 		t.Fatalf("used-port action %q has no source URL", target.ID)
 	}
 	input, err := rendering.WriteWith(FormMermaid, Options{Show: AllShown(), Links: links})
@@ -829,7 +824,7 @@ func TestLinkWritersDoNotLinkZeroOrigins(t *testing.T) {
 			return Site{File: "model.sysml"}, true
 		},
 	}
-	if url, ok := links.URL(zero); ok || url != "" {
+	if url, ok := links.URL(zero, ""); ok || url != "" {
 		t.Fatalf("zero origin URL = %q, %t", url, ok)
 	}
 	clone := *rendering
@@ -894,7 +889,7 @@ func TestDOTCompositeLinkRendersAsVisibleClusterAnchor(t *testing.T) {
 			return lineIndex
 		})),
 	}
-	clusterURL, ok := links.URL(cluster.Origin)
+	clusterURL, ok := links.URL(cluster.Origin, cluster.ElementID)
 	if !ok {
 		t.Fatal("composite cluster has no source URL")
 	}
@@ -974,7 +969,7 @@ func TestMermaidSequenceLinkFragmentsAreDroppedInSVG(t *testing.T) {
 			return lineIndex
 		})),
 	}
-	sourceURL, ok := links.URL(rendering.Roots[0].Origin)
+	sourceURL, ok := links.URL(rendering.Roots[0].Origin, rendering.Roots[0].ElementID)
 	if !ok || !strings.Contains(sourceURL, "#L") {
 		t.Fatalf("sequence participant source URL = %q, %t; want URL with a line fragment", sourceURL, ok)
 	}
