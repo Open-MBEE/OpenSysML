@@ -805,10 +805,11 @@ func (m Model) checkCopies(ops []Operation) error {
 				Message: fmt.Sprintf("%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key.view))}
 		}
 		both := strings.Join(slices.Compact(names), " and ")
-		if inBody {
-			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
+		// Edits apart read the same in either order; one edit of some nodes is told where to state the rest.
+		if inBody && apart < 0 {
+			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[0],
 				Message: fmt.Sprintf("%s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
-					both, op.Declared, what, what)}
+					both, cmp.Or(op.Declared, op.Target), what, what)}
 		}
 		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
 			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}

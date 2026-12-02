@@ -320,3 +320,61 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 		})
 	}
 }
+
+// TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder recolors a member and its inherited
+// copy apart where one Style in the member's body draws both: the refusal reads the same whichever cell comes first.
+func TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder(t *testing.T) {
+	const src = `package Trips {
+	private import DiagramLayout::*;
+	part def Base {
+		part valve { @DiagramLayout::Style { fill = "#B3D9FF"; } }
+	}
+	part def Trip :> Base;
+	view v : StandardViewDefinitions::GeneralView {
+		expose Base::**; expose Trip::**;
+		view n : StandardViewDefinitions::GeneralView {
+			expose Trip::**;
+		}
+	}
+}
+`
+	const want = "one Style is about Trips::Base::valve and Trips::Trip::valve; edit them alike"
+	for _, c := range []struct {
+		name           string
+		inheritedFirst bool
+	}{{"the member's node first", false}, {"the inherited copy's node first", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			s, docURI := renderServer(t, "trips.sysml", src)
+			doc := protocol.TextDocumentIdentifier{URI: docURI}
+			exported, err := s.Render(&RenderParams{TextDocument: doc, View: "Trips::v", Form: "drawio"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			edited := exported.Artifact
+			for _, recolor := range [][2]string{{"n1", "#FF0000"}, {"n6", "#00FF00"}} {
+				node := regexp.MustCompile(`(<object id="` + recolor[0] + `"[^>]*>\s*<mxCell style="[^"]*fillColor=)#B3D9FF;`)
+				if !node.MatchString(edited) {
+					t.Fatalf("no node %s filled #B3D9FF in the export:\n%s", recolor[0], edited)
+				}
+				edited = node.ReplaceAllString(edited, "${1}"+recolor[1]+";")
+			}
+			if c.inheritedFirst {
+				cell := regexp.MustCompile(`(?s)[ \t]*<object id="n6".*?</object>\n`)
+				moved, before := cell.FindString(edited), regexp.MustCompile(`[ \t]*<object id="n1"`)
+				edited = cell.ReplaceAllString(edited, "")
+				at := before.FindStringIndex(edited)
+				if moved == "" || at == nil {
+					t.Fatalf("no n1 and n6 cells in the export:\n%s", edited)
+				}
+				edited = edited[:at[0]] + moved + edited[at[0]:]
+			}
+			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Message != want {
+				t.Fatalf("import = %+v, want nothing written and the one refusal %q", out, want)
+			}
+		})
+	}
+}
