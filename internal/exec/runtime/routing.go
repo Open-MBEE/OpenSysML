@@ -409,7 +409,7 @@ func (ctx *Context) namespaceSendingPaths(
 				supply.usage, supply.seen = usage, map[*symbols.Symbol]bool{}
 				return supply.supplies(lead)
 			}) {
-				if err := ctx.namespaceShortfall(lead, supply); err != nil {
+				if err := ctx.namespaceShortfall(lead, supply, top); err != nil {
 					return nil, nil, err
 				}
 				continue
@@ -458,10 +458,13 @@ func (ctx *Context) namespaceLeadHoldsVia(
 	return false, nil
 }
 
-// namespaceShortfall is the multiplicity violation of a sending reference whose only supply
-// is a chain ending at an unvalued reference that holds too few objects to carry a send.
-func (ctx *Context) namespaceShortfall(lead *symbols.Symbol, supply *namespaceSupply) error {
+// namespaceShortfall is the multiplicity violation of a sending reference top's type lets hold
+// it, whose only supply is a chain ending at an unvalued reference that holds too few objects.
+func (ctx *Context) namespaceShortfall(lead *symbols.Symbol, supply *namespaceSupply, top *Instance) error {
 	if _, read := ctx.namespaceBindings[lead]; read || !supply.unheld || len(ctx.namespaceSubsetters()[lead]) != 0 {
+		return nil
+	}
+	if slices.ContainsFunc(ctx.declaredTypes(lead), func(typ *symbols.Symbol) bool { return !ctx.instanceConforms(top, typ) }) {
 		return nil
 	}
 	if msg := ctx.featureMultiplicity(lead, ctx.findOwnerType(lead)).CountViolation(supply.held); msg != "" {
@@ -835,7 +838,7 @@ func (ctx *Context) memberMayHold(owner *Instance, names []string, sender *Insta
 }
 
 // assigned reports whether a behavior assigned the feature name of owner, or the
-// feature of owner its value names.
+// feature of owner its value names or it reference-subsets.
 func (ctx *Context) assigned(owner *Instance, name string, walked map[string]bool) bool {
 	fv, held := owner.FeatureValues[name]
 	if !held || walked[name] {
@@ -844,6 +847,9 @@ func (ctx *Context) assigned(owner *Instance, name string, walked map[string]boo
 	walked[name] = true
 	if fv.Written || fv.Feature == nil {
 		return fv.Written
+	}
+	if referenced := ctx.referencedFeatureName(owner, fv.Feature.Symbol); referenced != "" {
+		return ctx.assigned(owner, referenced, walked)
 	}
 	qn := ast.AsQualifiedName(fv.Feature.DefaultValue)
 	return qn != nil && len(qn.Parts) == 1 && ctx.assigned(owner, qn.Parts[0].Text, walked)

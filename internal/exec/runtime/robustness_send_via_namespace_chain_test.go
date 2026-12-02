@@ -385,3 +385,56 @@ func TestRuntimeRobustnessSendViaNamespaceChainSubsetsSibling(t *testing.T) {
 		})
 	}
 }
+
+// A sending reference short of its bound whose type excludes the sender blocks nothing: the
+// send over the sender's own connection is delivered.
+func TestRuntimeRobustnessSendViaNamespaceChainUnvaluedShortOtherType(t *testing.T) {
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, namespaceEndpointHead+`
+		part def Pilot { port outp : ~Wire; }
+		part system : Receiver; part spare : Receiver; part operator : Operator;
+		part def Relay { ref part sender : Pilot; }
+		part relay : Relay;
+		ref part source : Pilot; bind source = relay.sender;
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }`))
+	made, err := ctx.Instantiate(oneSymbol(t, idx, "test::operator"))
+	if err != nil {
+		t.Fatalf("Instantiate(operator): %v", err)
+	}
+	if err := startFailure(ctx, made); err != nil {
+		t.Errorf("the send: %v", err)
+	}
+	for name, want := range map[string]int64{"system": 1, "spare": 0} {
+		receiver, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::"+name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got := heardBy(t, ctx, receiver, "m"); got != want {
+			t.Errorf("%s heard %d, want %d", name, got, want)
+		}
+	}
+}
+
+// A chain ending at a reference that reference-subsets a sibling follows an assignment to
+// that sibling, whether or not the bound reference was read before it.
+func TestRuntimeRobustnessSendViaNamespaceChainReferencedSiblingAssigned(t *testing.T) {
+	relay := `part def Relay {
+			ref part target : Operator [0..1] default = operator;
+			ref part sender : Operator [0..1] ::> target;
+			perform action swap { first start; then action w accept Swap; then assign target := other; then done; } }
+		part relay : Relay;
+		`
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = relay.sender;`,
+	} {
+		for order, steps := range map[string][]supplyStep{
+			"assigned_first": {{"trigger", 1, false}},
+			"read_first":     {{"operator", 1, false}, {"trigger", 2, false}},
+		} {
+			t.Run(form+"/"+order, func(t *testing.T) {
+				namespaceChainSteps(t, namespaceChainSwapHead+relay+source+" }", steps)
+			})
+		}
+	}
+}
