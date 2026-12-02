@@ -119,6 +119,12 @@ export interface ParseSourcesOptions extends ParseOptions {
    * `parse_sources_affected`.
    */
   baseModelHash?: string;
+  /**
+   * Whether the service keeps the model in its cache; omitted, it does. `false`
+   * answers a transient parse without evicting or promoting a model the caller
+   * holds. Stating either value requires `parse_sources_keep`.
+   */
+  keep?: boolean;
 }
 
 /** Where an expression is evaluated. */

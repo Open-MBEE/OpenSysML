@@ -23,6 +23,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -284,10 +285,18 @@ const CapabilityConvertLibraryStubs = "convert_library_stubs"
 // the converted output.
 const CapabilityConvertCheckDiagnostics = "convert_check_diagnostics"
 
+// CapabilityConvertProjection names ConvertRequest.projection: writing only the
+// api-json elements named by qualified name, metaclass or annotation type.
+const CapabilityConvertProjection = "convert_projection"
+
 // CapabilityParseSourcesAffected names ParseSourcesRequest.base_model_hash and
 // ParseSourcesResponse.affected: the documents whose results may differ from
 // the base model's, so a client re-reads only those after an edit.
 const CapabilityParseSourcesAffected = "parse_sources_affected"
+
+// CapabilityParseSourcesKeep names ParseSourcesRequest.keep: a parse the service
+// answers without keeping the model, so it cannot evict a model the caller holds.
+const CapabilityParseSourcesKeep = "parse_sources_keep"
 
 // CapabilityRenderDocumentFileName names RenderDocumentResponse.file_name:
 // the file a rendered set writes the document to, which the other
@@ -397,6 +406,10 @@ const CapabilityUndeterminedValue = "undetermined_value"
 // and a coordinate transformation on their own Value arms rather than as unsupported nulls.
 const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 
+// CapabilityRenderNodeShape names the capability of carrying a node's notation
+// shape on RenderNode, so a canvas draws notation without parsing a written form.
+const CapabilityRenderNodeShape = "render_node_shape"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
@@ -460,7 +473,9 @@ var capabilities = []string{
 	CapabilityConvertLibraryStubs,
 	CapabilityConvertInheritedMembers,
 	CapabilityConvertCheckDiagnostics,
+	CapabilityConvertProjection,
 	CapabilityParseSourcesAffected,
+	CapabilityParseSourcesKeep,
 	CapabilityRenderDocumentFileName,
 	CapabilityOrderDependence,
 	CapabilityVerdictNotes,
@@ -473,6 +488,7 @@ var capabilities = []string{
 	CapabilitySymbolMemberDirection,
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
+	CapabilityRenderNodeShape,
 }
 
 type capabilityAvailability struct {
@@ -557,6 +573,9 @@ type Service struct {
 	// records persists what the analysis of a model reported, for the next process
 	// that parses it (modelrecord.go); nil holds nothing across processes.
 	records *libs.Cache
+	// parseSource is the single seam to the parser (parsecache.go). Tests
+	// replace it to count the parses a request makes.
+	parseSource func(*source.SourceFile) parsedSource
 }
 
 // Option adjusts how NewService builds a service.
@@ -576,8 +595,8 @@ func ConfineFilesTo(dir string) Option {
 	return func(o *serviceOptions) { o.fileRoot, o.confined = dir, true }
 }
 
-// WithRecordCache has the service read a parsed model's analysis from cache when one is
-// recorded there, and record what it analyzes itself; a nil cache is none.
+// WithRecordCache has the service restore parsed trees and analysis from cache
+// when recorded there, and record what it parses; a nil cache is none.
 func WithRecordCache(cache *libs.Cache) Option {
 	return func(o *serviceOptions) { o.records = cache }
 }
@@ -689,6 +708,7 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 		version:        version,
 		capabilities:   availability,
 		records:        options.records,
+		parseSource:    parseSourceFile,
 	}, nil
 }
 
@@ -925,6 +945,13 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 			return nil, err
 		}
 	}
+	// A service that predates the field would keep the model, which is exactly
+	// what a transient caller asked it not to do: refuse rather than evict.
+	if req.Keep != nil {
+		if err := s.requireCapability(CapabilityParseSourcesKeep); err != nil {
+			return nil, err
+		}
+	}
 
 	inputs := make([]sourceInput, 0, len(req.Documents))
 	named := make(map[string]int, len(req.Documents))
@@ -945,7 +972,9 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 		inputs = append(inputs, input)
 	}
 
-	modelHash, model, err := s.parseModel(ctx, inputs, diag.ConformanceModeOf(req.StrictConformance), true)
+	keep := req.Keep == nil || req.GetKeep()
+	modelHash, model, err := s.parseModelKeeping(ctx, inputs, diag.ConformanceModeOf(req.StrictConformance),
+		true, keep)
 	if err != nil {
 		return nil, err
 	}
@@ -955,7 +984,11 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 	}
 	var base *CachedModel
 	if req.BaseModelHash != "" {
-		base, _ = s.cache.Get(req.BaseModelHash)
+		if keep {
+			base, _ = s.cache.Get(req.BaseModelHash)
+		} else {
+			base, _ = s.cache.Peek(req.BaseModelHash)
+		}
 	}
 	resp := &pb.ParseSourcesResponse{
 		ModelHash:   modelHash,
@@ -1066,8 +1099,8 @@ func (s *Service) parseModel(ctx context.Context, inputs []sourceInput, mode dia
 	return s.parseModelKeeping(ctx, inputs, mode, incremental, true)
 }
 
-// parseModelKeeping is parseModel, caching the model only when keep is set: a
-// model staged on the way to another is not kept, so it evicts nothing.
+// parseModelKeeping is parseModel, but when keep is unset it neither inserts
+// into the parsed-model cache nor looks up an entry there.
 func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, incremental, keep bool) (string, *CachedModel, error) {
 	store := func(hash string, model *CachedModel) *CachedModel {
 		if !keep {
@@ -1096,7 +1129,13 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		}
 	}
 	modelHash := key.sum()
-	if cached, ok := s.cache.Get(modelHash); ok {
+	// A transient undo compares against the kept answer's analysis stamps;
+	// Peek reuses it without promoting the entry or inserting a new one.
+	lookup := s.cache.Get
+	if !keep {
+		lookup = s.cache.Peek
+	}
+	if cached, ok := lookup(modelHash); ok {
 		return modelHash, cached, nil
 	}
 	// A done ctx stops the parse at its next document or analysis pass, as its
@@ -1105,8 +1144,8 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		return "", nil, err
 	}
 
-	// A document set parsed before is answered from its lineage: only what
-	// changed is parsed and analyzed again (lineage.go).
+	// A set parsed before is answered from its lineage: only changed documents
+	// are parsed again (lineage.go), which a restored set still primes.
 	if incremental {
 		model, ok, err := s.parseFromLineage(ctx, inputs, mode)
 		if err != nil {
@@ -1115,6 +1154,14 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		if ok {
 			return modelHash, store(modelHash, model), nil
 		}
+	}
+
+	// Records another process wrote answer a set the lineage did not, without a
+	// parse and without running the passes; a miss falls through.
+	if model, ok, err := s.restoreFromDisk(ctx, inputs, mode, modelHash); err != nil {
+		return "", nil, err
+	} else if ok {
+		return modelHash, store(modelHash, model), nil
 	}
 
 	// Take an index carrying the standard library, which type resolution needs:
@@ -1129,15 +1176,14 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		if err := ctx.Err(); err != nil {
 			return "", nil, err
 		}
-		srcFile := source.NewWithKind(input.name, []byte(input.content), input.kind)
-		p := parser.New(srcFile)
-		root := p.ParseFile()
-		idx.AddDocumentWithKind(input.name, root, input.kind)
-		if len(p.Diagnostics) > 0 {
+		// A document whose bytes a record holds is decoded here, so an edit
+		// to one document in a set parses only that one (parsecache.go).
+		doc, _ := s.parseDocument(input)
+		idx.AddDocumentWithKind(input.name, doc.Root, input.kind)
+		if len(doc.ParseDiags) > 0 {
 			parsedClean = false
 		}
-		documents = append(documents, newCachedDocument(root, srcFile, p.Diagnostics,
-			parser.AsDiagnostics(p.Diagnostics, p.Warnings), input.warnings))
+		documents = append(documents, doc)
 	}
 
 	// Registers what a wildcard import re-exports, so a qualified name reaches a
@@ -1157,22 +1203,28 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		}
 		// The documents' text goes with the batch: a document's prose bodies are
 		// planned from it, and without it every such body is an error.
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: documentSourceText(documents, library)}
+		batch := &passes.Batch{
+			Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+			Source: documentSourceText(documents, library),
+		}
 		passes.PrepareBatch(idx, batch)
-		if !s.analysisFromRecord(modelHash, idx, documents) {
+		if _, ok := s.analysisFromRecord(modelHash, idx, documents); !ok {
+			reads := make(map[string]*resolve.Reads, len(documents))
 			for i, doc := range documents {
 				if err := ctx.Err(); err != nil {
 					return "", nil, err
 				}
-				doc.Unfiltered, _, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
+				var runReads *resolve.Reads
+				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
 					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
+				reads[inputs[i].name] = runReads
 			}
 			// An analysis its context stopped between passes holds part of a report,
 			// which is neither recorded nor answered.
 			if err := ctx.Err(); err != nil {
 				return "", nil, err
 			}
-			s.recordAnalysis(modelHash, idx, documents)
+			s.recordAnalysis(modelHash, idx, documents, reads)
 		}
 		for _, doc := range documents {
 			doc.Diagnostics = passes.WithoutLints(doc.Unfiltered, nil, nil)

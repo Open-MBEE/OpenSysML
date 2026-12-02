@@ -542,6 +542,9 @@ type Model struct {
 	// Analysis is the options the edited notation is judged under, the same the
 	// original's SemDiags came from; the zero value is the default mode.
 	Analysis passes.Options
+	// Text reads the notation of the libraries and of the documents the edit does
+	// not rewrite; nil leaves the rewritten documents the only ones read.
+	Text source.Lookup
 	// Other hands out another document of Index whose notation the edit may
 	// rewrite when a rename or delete reaches a reference in it, or false for one
 	// it may not, which the edit then refuses to follow. Nil rewrites Source alone.
@@ -585,7 +588,7 @@ func (m Model) inDocument(name string) (Model, bool) {
 	return Model{
 		Source: doc.Source, Root: root, Index: m.Index,
 		ParseDiags: doc.ParseDiags, SemDiags: doc.SemDiags,
-		NewIndex: m.NewIndex, Indexed: m.Indexed, Analysis: m.Analysis, Other: m.Other, Documents: m.Documents, reindex: m.reindex,
+		NewIndex: m.NewIndex, Indexed: m.Indexed, Analysis: m.Analysis, Text: m.Text, Other: m.Other, Documents: m.Documents, reindex: m.reindex,
 		tokens: new(modelTokenCache),
 	}, true
 }

@@ -473,7 +473,7 @@ func (w *svgWriter) marker(points [][2]float64, start, end float64) {
 // linked writes what draw writes inside an <a> to the origin's source when
 // the options link and the URL is one an SVG href carries verbatim.
 func (w *svgWriter) linked(origin Origin, draw func()) {
-	url, ok := w.options.Links.URL(origin)
+	url, ok := w.options.Links.URL(origin, "")
 	if !ok || !safeLinkURL(url) {
 		draw()
 		return

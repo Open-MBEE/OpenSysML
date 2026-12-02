@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -64,6 +65,11 @@ type Workspace struct {
 	resolver *resolve.Resolver
 	model    *semantics.Model
 	gathers  *passes.Gathers
+	// elementIDs is the table renderings read element ids from, opened at elementIDsGen;
+	// elementIDsKnown tells an opened table that is nil from one not opened yet.
+	elementIDs      view.ElementIDs
+	elementIDsGen   uint64
+	elementIDsKnown bool
 	// regatherPending queues the documents whose gathers an invalidate dropped,
 	// replayed on the next read; settling bars a settle re-entering itself.
 	regatherPending map[string]bool
@@ -286,22 +292,16 @@ func (w *Workspace) ConformanceMode() diag.ConformanceMode {
 // changing its setting, a REPL user asking the strict question — and drops the
 // cached diagnostics, which answered the other question. A document held as
 // its interface record stores the diagnostics of the mode it was recorded
-// under and cannot answer another without its tree: while the workspace holds
-// one, the mode stays and a symbols.NeedsHydration naming it is returned.
-func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) error {
+// under, so each is hydrated first: its tree answers the new mode.
+func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.analysis.Conformance == mode {
-		return nil
+		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(w.docs)) {
-		if w.docs[name].Recorded() {
-			return &symbols.NeedsHydration{Doc: name, Question: "diagnostics under conformance mode " + mode.String()}
-		}
-	}
+	w.hydrateAllLocked()
 	w.analysis.Conformance = mode
 	w.invalidateAllLocked()
-	return nil
 }
 
 // DisabledLints reports the codes of the lints this workspace leaves out of its
@@ -415,6 +415,58 @@ func (w *Workspace) setOpenBufferLocked(name string, content []byte, version int
 // Update replaces the open buffer content for name and reindexes.
 func (w *Workspace) Update(name string, content []byte, version int) {
 	w.setOpenBuffer(name, content, version)
+}
+
+// Parsed is one document OpenParsedAll installs: a tree parsed elsewhere over
+// Content, of Kind. A nil Root has the text parsed instead.
+type Parsed struct {
+	Name          string
+	Content       []byte
+	Version       int
+	Kind          source.Kind
+	Root          *ast.RootNamespace
+	ParseDiags    []parser.Diagnostic
+	ParseWarnings []parser.Diagnostic
+}
+
+// OpenParsed installs a tree parsed elsewhere as an open buffer over content,
+// without parsing it again; the caller supplies the tree of these bytes and kind.
+func (w *Workspace) OpenParsed(name string, content []byte, version int, kind source.Kind,
+	root *ast.RootNamespace, parseDiags, parseWarnings []parser.Diagnostic) {
+	w.OpenParsedAll([]Parsed{{Name: name, Content: content, Version: version, Kind: kind,
+		Root: root, ParseDiags: parseDiags, ParseWarnings: parseWarnings}})
+}
+
+// OpenParsedAll is OpenParsed over the documents as one batch: added to the index
+// in order, wildcard imports expanded once. Same result as opening them one by one.
+func (w *Workspace) OpenParsedAll(parsed []Parsed) {
+	if len(parsed) == 0 {
+		return
+	}
+	docs, kinds := make([]*Document, len(parsed)), make([]source.Kind, len(parsed))
+	for i, in := range parsed {
+		root, parseDiags, parseWarnings, kind := in.Root, in.ParseDiags, in.ParseWarnings, in.Kind
+		if root == nil {
+			// No tree to install: parse the text rather than index an empty scope.
+			sf := newDocumentSource(in.Name, in.Content, kind)
+			p := parser.New(sf)
+			root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+		}
+		docs[i], kinds[i] = newParsedDocument(in.Name, in.Content, in.Version, kind, root, parseDiags, parseWarnings), kind
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	names := make([]string, len(docs))
+	for i, doc := range docs {
+		names[i] = doc.Name
+		w.open[doc.Name] = true
+		w.kinds[doc.Name] = kinds[i]
+		w.docs[doc.Name] = doc
+		w.changes[doc.Name]++
+		w.installLocked(doc)
+	}
+	w.index.ExpandWildcardImports()
+	w.invalidateLocked(names...)
 }
 
 // SetOnDisk records a copy of the bytes a file holds on disk. If the document is
@@ -892,13 +944,49 @@ func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made
 // on first use and kept for its life; it tracks per document what each entry read.
 func (w *Workspace) semanticsLocked() (*resolve.Resolver, *semantics.Model) {
+	w.ensureSemanticsLocked()
+	w.settleGathersLocked()
+	return w.resolver, w.model
+}
+
+// ensureSemanticsLocked makes the resolver and gathers a workspace owns on
+// first semantic use, without settling gathers. Caller holds the write lock.
+func (w *Workspace) ensureSemanticsLocked() *resolve.Resolver {
 	if w.resolver == nil {
 		resolver, sem := w.resolverOver(w.index)
 		resolver.Track()
 		w.resolver, w.model, w.gathers = resolver, sem, passes.NewGathers()
 	}
-	w.settleGathersLocked()
-	return w.resolver, w.model
+	return w.resolver
+}
+
+// RestoreSharedFacts rebuilds the audit unions and model gathers a recorded
+// analysis read, so a regather can invalidate readers of a fact that moved.
+func (w *Workspace) RestoreSharedFacts(names []string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ctx := w.contextLocked()
+	for _, name := range names {
+		passes.Contributors(ctx, name)
+	}
+}
+
+// RestoreAnalyzed installs a recorded analysis over the document's current tree:
+// no passes run, and later index changes drop it by what the passes read.
+func (w *Workspace) RestoreAnalyzed(name string, diagnostics []diag.Diagnostic, reads *resolve.Reads) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	doc := w.docs[name]
+	if doc == nil || doc.Recorded() || len(doc.ParseDiagnostics) > 0 || reads == nil {
+		return false
+	}
+	w.diagCache[name] = diagnostics
+	if resolver := w.ensureSemanticsLocked(); !resolver.RestoreReads(name, *reads) {
+		delete(w.diagCache, name)
+		return false
+	}
+	w.stampLocked(name)
+	return true
 }
 
 // sharedLocked is the workspace's semantic state as a pass context shares it.

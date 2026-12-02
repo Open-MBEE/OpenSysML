@@ -73,6 +73,7 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	c.checkReference(sym, u)
+	c.checkBoundValueTyping(sym, u)
 	if !w11aInheritedTypingKinds[u.Kind] {
 		return
 	}
@@ -99,6 +100,67 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		})
 		return
 	}
+}
+
+// checkBoundValueTyping reports an attribute taking its types from the feature it is bound to
+// (`attribute a = c;`, `c` a calculation) when those are no data types, as the pilot does.
+func (c *w11aUsageChecker) checkBoundValueTyping(sym *symbols.Symbol, u *ast.Usage) {
+	if u.Kind != ast.UsageAttribute || !bindsFeature(u) {
+		return
+	}
+	if len(usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
+		return
+	}
+	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
+	msg, code, ok := pilotTypingMessage(decl)
+	if !ok || decl.isReferenceUsage() {
+		return
+	}
+	for _, typ := range c.boundValueTypes(sym, u, map[*symbols.Symbol]bool{sym: true}) {
+		if typ.Kind == symbols.SymbolUnknown || !isDefKind(typ.Kind) || usageTypeAllowed(c.model, c.resolver, decl, typ) {
+			continue
+		}
+		c.diags = append(c.diags, diag.Diagnostic{
+			Severity: diag.SeverityError,
+			Span:     u.Span(),
+			Message:  msg,
+			Code:     code,
+			Source:   "type",
+		})
+		return
+	}
+}
+
+// bindsFeature reports whether u takes the types of a feature its value names: the value is a
+// feature or a chain, and u specializes it (no `default`, direction or stated specialization).
+func bindsFeature(u *ast.Usage) bool {
+	switch u.Value.(type) {
+	case *ast.FeatureReference, *ast.FeatureChainExpr:
+		return resolve.ValuationSpecializes(u)
+	}
+	return false
+}
+
+// boundValueTypes is the types of the feature u is bound to, read through a bound feature that
+// takes its own from a binding (`ref r = rig; attribute a = r;`).
+func (c *w11aUsageChecker) boundValueTypes(sym *symbols.Symbol, u *ast.Usage, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	bound, ok := c.resolver.ResolveTarget(kit.ReferenceScope(sym), u.Value)
+	if !ok || bound == nil || !isUsageKind(bound.Kind) || seen[bound] {
+		return nil
+	}
+	seen[bound] = true
+	var types []*symbols.Symbol
+	for _, typ := range usageTypesOf(c.resolver, bound, true, make(map[*symbols.Symbol]bool)) {
+		types = append(types, typ.sym)
+	}
+	if len(types) != 0 {
+		return types
+	}
+	if next, ok := bound.Decl.(*ast.Usage); ok && bindsFeature(next) {
+		return c.boundValueTypes(bound, next, seen)
+	}
+	// A feature stating no type has its kind's base (`action act;` is an Actions::Action).
+	return usageKindBases(c.model, c.resolver, bound)
 }
 
 // checkReference checks that the feature a reference member names is of the kind

@@ -326,7 +326,7 @@ func (w *d2Writer) writeNode(node *Node, scope, indent string) {
 	w.paths[node.ID] = path
 	class := w.class(node)
 	attrs := []string{"class: " + class}
-	if link := w.link(node.Origin); link != "" {
+	if link := w.link(node.Origin, node.ElementID); link != "" {
 		attrs = append(attrs, link)
 	}
 	// A proxy on a lifeline is a point, not a box the palette fills.
@@ -559,7 +559,7 @@ func (w *d2Writer) writeEdge(indent string, edge Edge) {
 	case EdgeDependencyClient:
 		arrow, class = "--", "dependency"
 	}
-	w.writeArrow(indent, d2EdgeSpec{from: w.end(edge.From, edge.FromPort), to: w.end(edge.To, edge.ToPort), arrow: arrow, label: edge.Label, class: class, style: edge.Style, origin: edge.Origin}, d2EndLabels(edge)...)
+	w.writeArrow(indent, d2EdgeSpec{from: w.end(edge.From, edge.FromPort), to: w.end(edge.To, edge.ToPort), arrow: arrow, label: edge.Label, class: class, style: edge.Style, origin: edge.Origin, elementID: edge.ElementID}, d2EndLabels(edge)...)
 }
 
 // d2EndLabels are the labels D2 sets at a connection's ends for the edge's end
@@ -584,13 +584,14 @@ type d2EdgeSpec struct {
 	from, to, arrow, label, class string
 	style                         *Style
 	origin                        Origin
+	elementID                     string
 }
 
 func (w *d2Writer) writeArrow(indent string, a d2EdgeSpec, further ...string) {
 	from, to, arrow, label, class, style, origin := a.from, a.to, a.arrow, a.label, a.class, a.style, a.origin
 	w.classes[class] = true
 	attrs := []string{"class: " + class}
-	if link := w.link(origin); link != "" {
+	if link := w.link(origin, a.elementID); link != "" {
 		attrs = append(attrs, link)
 	}
 	attrs = append(attrs, further...)
@@ -608,8 +609,8 @@ func (w *d2Writer) writeArrow(indent string, a d2EdgeSpec, further ...string) {
 
 // link is the `link` attribute of a located origin's source site, empty when
 // links are off or the origin has no site; D2 keeps it as the SVG anchor.
-func (w *d2Writer) link(origin Origin) string {
-	url, ok := w.links.URL(origin)
+func (w *d2Writer) link(origin Origin, elementID string) string {
+	url, ok := w.links.URL(origin, elementID)
 	if !ok {
 		return ""
 	}

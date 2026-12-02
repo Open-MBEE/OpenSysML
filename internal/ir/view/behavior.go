@@ -175,6 +175,7 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 			node.Geometry = r.memberGeometryOf(view, body, ast.DoneFeature, out)
 			r.memberDress(view, body, ast.DoneFeature, node, out)
 			restore()
+			node.ElementID = r.memberID(body, ast.DoneFeature)
 		}
 		nodes[program.StateVertex(state)] = node
 		for _, region := range graph.RegionsOf(state) {
@@ -264,6 +265,7 @@ func (r *Renderer) entryEdges(view, machine *symbols.Symbol, graph *lower.StateG
 	bodySym := r.bodySymbol(machine, graph, body.owner)
 	start := &Node{ID: ids.take(), Kind: startKind, Member: ast.StartFeature, Geometry: r.memberGeometryOf(view, bodySym, ast.StartFeature, out)}
 	r.memberDress(view, bodySym, ast.StartFeature, start, out)
+	start.ElementID = r.memberID(bodySym, ast.StartFeature)
 	body.node.Children = append([]*Node{start}, body.node.Children...)
 	for _, entry := range entries {
 		ref, name := entry.TargetVertex()
@@ -778,7 +780,7 @@ func (r *Renderer) rootSuccessionEdges(view *symbols.Symbol, roots map[*symbols.
 				}
 				decl := edge.Declared()
 				edgeDoc := docOf(graph, decl, owner.DocName)
-				out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession,
+				out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession, ElementID: r.declarationID(decl),
 					Label:  r.successionLabel(edge, edgeDoc, owner.DocName, r.declaredNameSynthesized(owner, decl)),
 					Origin: nodeOrigin(edgeDoc, decl), Route: r.declaredRouteOf(view, owner, decl, out),
 					Style: r.declaredEdgeDress(view, owner, decl, from.ID, to.ID, out)})
@@ -903,6 +905,7 @@ func (r *Renderer) actionNode(subject actionSubject, ids *nodeIDs, out *Renderin
 			Name: nameText("start"), NameSynthesized: true, Member: "start"}
 		start.Geometry = r.memberGeometryOf(subject.view, owner, "start", out)
 		r.memberDress(subject.view, owner, "start", start, out)
+		start.ElementID = r.memberID(owner, "start")
 		if member, ok := r.model.LookupMember(owner, "start"); ok {
 			start.Origin = nodeOrigin(member.DocName, member.Decl)
 		}
@@ -957,9 +960,11 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 			child.Member = behaviorNodeName(node)
 			child.Geometry = r.memberGeometryOf(subject.view, owner, behaviorNodeName(node), out)
 			r.memberDress(subject.view, owner, behaviorNodeName(node), child, out)
+			child.ElementID = r.memberID(owner, behaviorNodeName(node))
 		} else {
 			child.Geometry = r.nodeGeometryOf(subject.view, subject.elem, owner, node, behaviorNodeName(node), out)
 			r.declaredDress(subject.view, subject.elem, node, child, out)
+			child.ElementID = r.declarationID(node)
 		}
 		child.Ports = r.inheritedPorts(subject.elem, node, child.ID, actionPorts(child.ID, graph.FeaturesOf(id), nodeDoc), declaresResult(graph.FeaturesOf(id)))
 		if record != nil {
@@ -989,6 +994,9 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 				break
 			}
 			section := r.bodySection(body, ids)
+			if section.ElementID = r.declarationID(body.block.Node); body.kind == loopBodyKind {
+				section.ElementID = r.loopBodyID(body.block.Node)
+			}
 			child.Children = append(child.Children, section)
 			bodySubject := actionSubject{decl: body.block.Declared(), kind: section.Kind, name: child.Name, scope: body.block.Scope,
 				doc: nodeDoc, view: subject.view, elem: subject.elem, frame: section, context: subject.context}
@@ -1075,7 +1083,7 @@ func (r *Renderer) actionEdges(subject actionSubject, graph *lower.ActionGraph, 
 			decl := edge.Declared()
 			edgeDoc := docOf(graph, decl, doc)
 			label := r.successionLabel(edge, edgeDoc, doc, r.declaredNameSynthesized(subject.elem, decl))
-			out.Edges = append(out.Edges, Edge{From: nodes[src].ID, To: to.ID, Label: label,
+			out.Edges = append(out.Edges, Edge{From: nodes[src].ID, To: to.ID, Label: label, ElementID: r.declarationID(decl),
 				Kind: EdgeSuccession, Origin: nodeOrigin(edgeDoc, decl), Route: r.declaredRouteOf(subject.view, subject.elem, decl, out),
 				Style: r.declaredEdgeDress(subject.view, subject.elem, decl, nodes[src].ID, to.ID, out)})
 		}

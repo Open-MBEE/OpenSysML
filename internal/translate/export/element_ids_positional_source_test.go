@@ -37,7 +37,7 @@ func TestElementIDsRecordThePositionalSourceMembershipWithoutConverting(t *testi
 		t.Fatalf("parse: %v", p.Diagnostics)
 	}
 	docs := []ModelDocument{{File: sf, Root: root}}
-	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName)
+	graph, _, encoders, err := modelToRDF(docs, IDQualifiedName, false)
 	if err != nil {
 		t.Fatalf("modelToRDF: %v", err)
 	}

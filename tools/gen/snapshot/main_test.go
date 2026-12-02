@@ -2,6 +2,9 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +13,23 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
+
+// gunzip reads a gzipped snapshot.
+func gunzip(t *testing.T, data []byte) []byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(zr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := zr.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return plain
+}
 
 // fresh is the snapshot the bundled library builds to, which every output of
 // the generator must equal byte for byte.
@@ -35,17 +55,49 @@ func TestRunWritesTheSnapshotAndItsEmbedding(t *testing.T) {
 	if want := fresh(t); !bytes.Equal(got, want) {
 		t.Fatalf("written snapshot (%d bytes) differs from a fresh build (%d bytes)", len(got), len(want))
 	}
-	embed, err := os.ReadFile(filepath.Join(dir, embedName))
+	compressed, err := os.ReadFile(filepath.Join(dir, snapshotGzName))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"// Code generated ", "package libs\n", "//go:embed " + snapshotName + "\n", "stdlibSnapshot = embeddedSnapshot"} {
-		if !strings.Contains(string(embed), want) {
-			t.Errorf("%s lacks %q:\n%s", embedName, want, embed)
+	if want := got; !bytes.Equal(gunzip(t, compressed), want) {
+		t.Fatalf("%s (%d bytes) does not decompress to the written snapshot", snapshotGzName, len(compressed))
+	}
+	for _, embed := range []struct {
+		name string
+		want []string
+	}{
+		{embedNativeName, []string{"// Code generated ", "//go:build !wasm\n", "package libs\n", "//go:embed " + snapshotName + "\n", "stdlibSnapshot = embeddedSnapshot"}},
+		{embedWasmName, []string{"// Code generated ", "//go:build wasm\n", "package libs\n", "//go:embed " + snapshotGzName + "\n", "stdlibSnapshot = embeddedSnapshot"}},
+	} {
+		data, err := os.ReadFile(filepath.Join(dir, embed.name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range embed.want {
+			if !strings.Contains(string(data), want) {
+				t.Errorf("%s lacks %q:\n%s", embed.name, want, data)
+			}
 		}
 	}
 	if !strings.HasPrefix(stdout.String(), "wrote "+filepath.Join(dir, snapshotName)+" (") {
 		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+// TestRunRemovesTheLegacyEmbed: a tree upgraded from the single-embed generator still holds
+// snapshot_embedded.go, a second embeddedSnapshot declaration a direct go generate must remove.
+func TestRunRemovesTheLegacyEmbed(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "snapshot_embedded.go")
+	if err := os.WriteFile(legacy, []byte("legacy"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"-dir", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("run = %d, want 0\n%s", code, stderr.String())
+	}
+	if _, err := os.Stat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy %s remains: %v", legacy, err)
 	}
 }
 
@@ -78,8 +130,10 @@ func TestRunWritesWherePackageLibsEmbeds(t *testing.T) {
 	if !bytes.Equal(got, fresh(t)) {
 		t.Fatalf("%s is not a fresh snapshot after run", snapshotName)
 	}
-	if _, err := os.Stat(filepath.Join(dir, embedName)); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{snapshotGzName, embedNativeName, embedWasmName} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -94,6 +148,11 @@ func TestRunWritesAnAbsoluteOutputFromOutsideTheRepository(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, snapshotName)); err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{snapshotGzName, embedNativeName, embedWasmName} {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

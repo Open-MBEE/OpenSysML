@@ -121,6 +121,8 @@ func (c *actionStepMultiplicityChecker) walkNode(scope *symbols.Scope, decl ast.
 		c.walk(child, n.Members)
 	case *ast.SendStatement:
 		c.walk(child, n.Members)
+	case *ast.AssignmentActionNode:
+		c.walk(child, n.Members)
 	case *ast.WhileLoopActionNode:
 		c.walk(child, n.Body)
 	case *ast.IfActionNode:

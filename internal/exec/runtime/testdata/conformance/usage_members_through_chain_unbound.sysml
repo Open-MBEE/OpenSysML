@@ -80,7 +80,7 @@ package test {
 		attribute scaledResult = rig.scaled.result;
 		attribute underLimit = rig.under.limit;
 		attribute underSlack = rig.under.slack;
-		attribute underVerdict = rig.under;
+		ref underVerdict = rig.under;
 		attribute underResult = rig.under.result;
 		attribute scaledWCount = size(rig.scaled.w);
 		attribute underLimitCount = size(rig.under.limit);
@@ -90,9 +90,9 @@ package test {
 		attribute chainedV = rig.chained.v;
 		attribute chainedResult = rig.chained.result;
 		attribute oversSlack = rig.overs.slack;
-		attribute oversVerdict = rig.overs;
+		ref oversVerdict = rig.overs;
 		attribute underOneLimit = rig.underOne.limit;
-		attribute underOneVerdict = rig.underOne;
+		ref underOneVerdict = rig.underOne;
 		attribute underOneResult = rig.underOne.result;
 		attribute ratedN = rig.rated.n;
 		attribute ratedResult = rig.rated.result;
