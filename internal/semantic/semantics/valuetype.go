@@ -1040,6 +1040,15 @@ func (m *Model) invocationConformance(scope *symbols.Scope, e *ast.InvocationExp
 	if c, ok := m.collectionConformance(scope, e, want, byUnit); ok {
 		return c
 	}
+	if m.bySpecification && called != nil && m.isCollectionFunction(called) {
+		// The declared result of a collection function is all the specification types it by.
+		c := m.typeConformance(m.libSymbol(fqnAnything), want)
+		if c.Known && !c.Holds {
+			c.Found = fmt.Sprintf("the result of `%s`, typed Anything", called.Name)
+			c.Untyped = true
+		}
+		return c
+	}
 	result := m.typedResultOf(called)
 	if result == nil {
 		return conformanceUnknown()

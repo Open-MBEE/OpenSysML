@@ -315,7 +315,7 @@ func (ec *exprChecker) checkCondition(scope *symbols.Scope, n ast.Node, code, fo
 func (ec *exprChecker) checkNonScalarCondition(scope *symbols.Scope, n ast.Node, code, format string, mustType bool) {
 	typeSym := ec.valueTypeSymbol(scope, n)
 	// A collection value is judged element by element by the model below.
-	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection {
+	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection && !ec.model.IsCollectionOperation(scope, n) {
 		typeSym = ec.invocationResultTypeSymbol(scope, n)
 	}
 	if typeSym == nil {

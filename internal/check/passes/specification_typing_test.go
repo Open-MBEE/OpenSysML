@@ -1,0 +1,172 @@
+package passes
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+)
+
+// inferredTypingDiags splits out the findings the inferred typing of a collection operation
+// alone makes (judged) and the ones it alone avoids (relied).
+func inferredTypingDiags(diags []diag.Diagnostic) (judged, relied []diag.Diagnostic) {
+	for _, d := range diags {
+		switch {
+		case d.Severity == diag.SeverityWarning && strings.HasSuffix(d.Message, noteInferredTyping):
+			judged = append(judged, d)
+		case d.Severity == diag.SeverityWarning && strings.HasSuffix(d.Message, noteSpecificationTyping):
+			relied = append(relied, d)
+		}
+	}
+	return judged, relied
+}
+
+func errorsOf(diags []diag.Diagnostic) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, d := range diags {
+		if d.Severity == diag.SeverityError {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// wantOnlyInferredReliance wants src to earn n warnings, each for a member read through
+// an untyped body parameter.
+func wantOnlyInferredReliance(t *testing.T, n int, src string) {
+	t.Helper()
+	diags := libraryDiags(t, src)
+	if _, relied := inferredTypingDiags(diags); len(diags) != n || len(relied) != n {
+		t.Fatalf("got %v, want %d warnings of reliance on inferred typing", diags, n)
+	}
+}
+
+const specificationTypingModel = `package P {
+	private import ScalarValues::*;
+	private import ControlFunctions::*;
+	part def Vehicle { attribute mass : Real; }
+	part def Boat;
+	part vs : Vehicle[*];
+	attribute flags : Boolean[*];
+	attribute counts : Integer[*];
+	%s
+}`
+
+func specificationTypingDiags(t *testing.T, mode diag.ConformanceMode, member string) []diag.Diagnostic {
+	t.Helper()
+	var out []diag.Diagnostic
+	for _, d := range specificationTypingDiagsAll(t, mode, member) {
+		if d.Source == "type" || d.Source == "name-resolution" {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func specificationTypingDiagsAll(t *testing.T, mode diag.ConformanceMode, member string) []diag.Diagnostic {
+	t.Helper()
+	src := fmt.Sprintf(specificationTypingModel, member)
+	root := parser.New(source.New("<t>", []byte(src))).ParseFile()
+	idx := newTestIndex()
+	idx.AddDocument("<t>", root)
+	idx.ExpandWildcardImports()
+	return AnalyzeWithOptions("<t>", source.KindSysML, root, nil, idx, Options{Conformance: mode})
+}
+
+// What only the inferred element type of a collection operation accepts is a warning, and
+// an error under strict conformance, where the specification types the value Anything.
+func TestInferredCollectionTypingReliedOnIsNonstandard(t *testing.T) {
+	const transition = `state def S { state a; state b; transition first a accept when %s then b; }`
+	for member, code := range map[string]string{
+		`attribute m = vs.{ in v; v.mass };`:                                                 "unresolved",
+		`attribute m = vs->collect { in v; v.mass };`:                                        "unresolved",
+		`attribute m = vs.?{ in v; v.mass > 1.0 };`:                                          "unresolved",
+		fmt.Sprintf(transition, `flags.{ in f : Boolean; f }`):                               "trigger-when-boolean",
+		fmt.Sprintf(transition, `flags->reduce { in f : Boolean; in g : Boolean; f and g }`): "trigger-when-boolean",
+	} {
+		diags := specificationTypingDiags(t, diag.ConformanceDefault, member)
+		if _, relied := inferredTypingDiags(diags); len(diags) != 1 || len(relied) != 1 || diags[0].Code != code {
+			t.Errorf("%s: got %v, want one %s warning of reliance on inferred typing", member, diags, code)
+		}
+		strict := specificationTypingDiags(t, diag.ConformanceStrict, member)
+		if len(strict) != 1 || strict[0].Severity != diag.SeverityError || strict[0].Code != code ||
+			!strings.HasSuffix(strict[0].Message, noteSpecificationTyping) {
+			t.Errorf("%s under strict: got %v, want one %s error", member, strict, code)
+		}
+	}
+}
+
+// What only the inferred element type rejects is a warning in either mode: the declared
+// result of collect, reduce, select and a body is Anything, which binds anywhere.
+func TestInferredCollectionTypingJudgesAsWarning(t *testing.T) {
+	for member, code := range map[string]string{
+		`part b : Boat = vs.{ in v : Vehicle; v };`:                         "binding-connector-type-conformance",
+		`part b : Boat = vs->reduce { in x : Vehicle; in y : Vehicle; x };`: "binding-connector-type-conformance",
+		`attribute s : String = counts.{ in n : Integer; n };`:              "binding-connector-type-conformance",
+		`part b : Boat = vs->select { in v : Vehicle; true };`:              "binding-connector-type-conformance",
+		`attribute m = flags.{ in f; f > 3 };`:                              "operator-operand-type",
+	} {
+		for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+			diags := specificationTypingDiags(t, mode, member)
+			if judged, _ := inferredTypingDiags(diags); len(diags) != 1 || len(judged) != 1 || diags[0].Code != code {
+				t.Errorf("%s (%v): got %v, want one %s warning judged by inferred typing", member, mode, diags, code)
+			}
+		}
+	}
+}
+
+// `xs.?{…}` and `xs#(i)` keep the type of xs by the specification itself, and a typed
+// body parameter is read by its declared type: neither rests on inference.
+func TestSpecifiedCollectionTypingIsUnchanged(t *testing.T) {
+	for _, member := range []string{
+		`part b : Boat = vs.?{ in v : Vehicle; true };`,
+		`part b : Boat = vs#(1);`,
+	} {
+		for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+			diags := specificationTypingDiags(t, mode, member)
+			if len(diags) != 1 || diags[0].Severity != diag.SeverityError ||
+				diags[0].Message != "cannot bind a value of type Vehicle to a feature typed by Boat" {
+				t.Errorf("%s (%v): got %v, want the binding error unmarked", member, mode, diags)
+			}
+		}
+	}
+	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+		if diags := specificationTypingDiags(t, mode, `attribute m = vs.{ in v : Vehicle; v.mass };
+			part one : Vehicle = vs.?{ in v : Vehicle; v.mass > 1.0 }#(1);`); len(diags) != 0 {
+			t.Errorf("typed body parameters (%v): got %v, want none", mode, diags)
+		}
+	}
+}
+
+// An error unrelated to a collection operation stays one beside a reliance warning.
+func TestInferredCollectionTypingLeavesOtherErrors(t *testing.T) {
+	diags := specificationTypingDiags(t, diag.ConformanceDefault,
+		`attribute m = vs.{ in v; v.mass }; attribute s : String = 1;`)
+	errs := errorsOf(diags)
+	if _, relied := inferredTypingDiags(diags); len(diags) != 2 || len(relied) != 1 || len(errs) != 1 || errs[0].Source != "type" {
+		t.Errorf("got %v, want the binding error beside one reliance warning", diags)
+	}
+}
+
+// The reliance warning offers to write the inferred type on the untyped parameter.
+func TestInferredBodyParameterTypeQuickFix(t *testing.T) {
+	const member = `attribute m = vs.{ in v; v.mass };`
+	diags := specificationTypingDiags(t, diag.ConformanceDefault, member)
+	if len(diags) != 1 || len(diags[0].Fixes) != 1 || len(diags[0].Fixes[0].Edits) != 1 {
+		t.Fatalf("got %v, want one diagnostic with one fix", diags)
+	}
+	src := fmt.Sprintf(specificationTypingModel, member)
+	edit := diags[0].Fixes[0].Edits[0]
+	fixed := src[:edit.Span.Offset] + edit.NewText + src[edit.Span.Offset+edit.Span.Len:]
+	if !strings.Contains(fixed, `vs.{ in v : Vehicle; v.mass }`) {
+		t.Fatalf("fix wrote %q", fixed)
+	}
+	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+		if after := specificationTypingDiags(t, mode, `attribute m = vs.{ in v : Vehicle; v.mass };`); len(after) != 0 {
+			t.Errorf("after the fix (%v): got %v, want none", mode, after)
+		}
+	}
+}
