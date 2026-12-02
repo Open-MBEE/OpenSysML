@@ -52,3 +52,55 @@ func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
 		})
 	}
 }
+
+// The result of an index or select expression has its first operand's types, the operand's
+// kind's when it is untyped (KerML checkIndexExpressionResultSpecialization,
+// checkSelectExpressionResultSpecialization).
+func TestGetElementPropertiesTypesAnIndexOrSelectResultByItsOperand(t *testing.T) {
+	r := parseForElementProperties(t, `package Example {
+		part def M { attribute n : ScalarValues::Integer; }
+		part def W {
+			part plain { part inner; part typed : M; attribute text; item thing; }
+			part bare;
+			ref idx = plain.inner#(1);
+			ref idxTyped = plain.typed#(1);
+			attribute idxAttribute = plain.text#(1);
+			ref idxItem = plain.thing#(1);
+			ref idxReference = bare#(1);
+			ref idxGrouped = (plain.inner)#(1);
+			ref idxTwice = plain.inner#(1)#(1);
+			ref selected = plain.inner.?{true};
+			ref selectedTyped = plain.typed.?{true};
+			attribute selectedAttribute = plain.text.?{true};
+			ref selectedReference = bare.?{true};
+			ref selectedIndexed = plain.inner.?{true}#(1);
+		}
+	}`)
+	for _, tc := range []struct{ element, want string }{
+		{"idx", "Parts::Part"},
+		{"idxTyped", "Example::M"},
+		{"idxAttribute", "Base::DataValue"},
+		{"idxItem", "Items::Item"},
+		{"idxReference", "Parts::Part"},
+		{"idxGrouped", "Parts::Part"},
+		{"idxTwice", "Parts::Part"},
+		{"selected", "Parts::Part"},
+		{"selectedTyped", "Example::M"},
+		{"selectedAttribute", "Base::DataValue"},
+		{"selectedReference", "Parts::Part"},
+		{"selectedIndexed", "Parts::Part"},
+	} {
+		t.Run(tc.element, func(t *testing.T) {
+			resp := r.read("Example__W__"+tc.element+"_pvalue_pout", "type")
+			if resp.Error != "" {
+				t.Fatal(resp.Error)
+			}
+			if len(resp.Properties) != 1 || len(resp.Properties[0].Values) != 1 || resp.Properties[0].Values[0].GetElement() == nil {
+				t.Fatalf("type = %v, want the single element %s", resp.Properties, tc.want)
+			}
+			if got := resp.Properties[0].Values[0].GetElement().QualifiedName; got != tc.want {
+				t.Errorf("type = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}
