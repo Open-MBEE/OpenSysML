@@ -180,6 +180,7 @@ func (r *Renderer) nestedViewNodes(view *symbols.Symbol, ids *nodeIDs, rendered 
 			}
 		}
 		node.Children = append(node.Children, r.nestedViewNodes(sub, ids, rendered, out)...)
+		out.drawn.noteNestedView(r.notationName(sub), node.Children)
 		if len(node.Children) == 0 {
 			node.Detail = detailWith(node.Detail, "exposes nothing")
 		}
@@ -234,6 +235,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 	}
 	recursive, added := r.enter(walk.path, sym)
 	defer leave(walk.path, added)
+	defer out.under(sym)()
 	if recursive != nil {
 		node.Detail = detailWith(node.Detail, recursionNote(recursive))
 	}
@@ -259,7 +261,7 @@ func (r *Renderer) treeNode(walk treeWalk, sym, owner *symbols.Symbol, depth int
 			}
 			continue
 		}
-		if canFold && walk.fold.omits(sym, member) {
+		if canFold && walk.fold.omits(out.ownersTo(sym), member) {
 			skipped = true
 			continue
 		}
@@ -295,6 +297,7 @@ func (walk treeWalk) queried(sym, owner *symbols.Symbol, depth int, qualified bo
 		return treeQueryKey{}, nil
 	}
 	key := walk.query.key(sym, owner, walk.path, qualified)
+	key.chain = walk.query.chain(walk.out)
 	return key, walk.query.node(key, depth)
 }
 

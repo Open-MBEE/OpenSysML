@@ -1179,6 +1179,12 @@ func (e *encoder) provenance(subject rdf.Term, node ast.Node) {
 
 // encode walks the members of one namespace, emitting the triples for each.
 func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) error {
+	return e.encodeAt(members, 0, owner, ownerTerm)
+}
+
+// encodeAt is encode with the member indexes continuing an earlier member
+// group's: a send's body members index after its argument parameters.
+func (e *encoder) encodeAt(members []ast.Node, indexOffset int, owner string, ownerTerm rdf.Term) error {
 	kept := e.names.Kept(members)
 	spans := make([]source.Span, len(kept))
 	for i, member := range kept {
@@ -1210,7 +1216,7 @@ func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) e
 		}
 		e.noteBodies[ownerTerm] = body
 	}
-	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, 0)
+	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, indexOffset)
 }
 
 // encodeInline walks members whose lines interleave with their owner's own

@@ -213,7 +213,7 @@ func (e *encoder) encodeBehavior(node ast.Node, head func(rdf.Term), subject rdf
 		}
 		// The body SendNode ends in declares the send's own members, after its arguments.
 		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(n.HasBody))
-		return true, e.encode(n.Members, fqn, subject)
+		return true, e.encodeAt(n.Members, naming.MemberOffset(n), fqn, subject)
 
 	case *ast.TerminateStatement:
 		head(rdf.SysMLTerm(mTerminate))
