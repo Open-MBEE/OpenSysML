@@ -16,3 +16,8 @@
   session's declarations about it, such a `featuring` or an `about` annotation included.
   A nested feature featured by a type of an unwritten document, or by a name that does not
   resolve, is written with its owning type too, for the inline clause and the declaration alike.
+  Every read now answers `featuringType` in one order, the declared types first and the
+  owning type after; `%eval` and the metadata reads answered the owning type first.
+  A feature a type holds through `member` is no longer featured by that type on
+  `GetElementProperties`, `%eval` and the metadata reads, as the api-json element form already
+  answered: it has no `FeatureMembership`, so its `owningType` is empty too.

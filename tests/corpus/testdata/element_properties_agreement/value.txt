@@ -60,7 +60,7 @@ AnalysisCaseUsage::usage	4	symbol-51
 AssignmentActionUsage::owner	4	symbol-57
 AttributeUsage::feature	218	symbol-51
 AttributeUsage::featureMembership	218	symbol-51
-AttributeUsage::featuringType	3	symbol-52
+AttributeUsage::featuringType	1	symbol-52
 AttributeUsage::inheritedFeature	218	symbol-51
 AttributeUsage::inheritedMembership	218	symbol-51
 AttributeUsage::isConjugated	1	export-56
@@ -73,7 +73,6 @@ AttributeUsage::owningFeatureMembership	1	export-57
 AttributeUsage::owningType	1	export-57
 BindingConnectorAsUsage::feature	16	symbol-51
 BindingConnectorAsUsage::featureMembership	16	symbol-51
-BindingConnectorAsUsage::featuringType	2	symbol-52
 BindingConnectorAsUsage::inheritedFeature	16	symbol-51
 BindingConnectorAsUsage::inheritedMembership	16	symbol-51
 BindingConnectorAsUsage::member	16	symbol-51
@@ -82,11 +81,11 @@ BindingConnectorAsUsage::relatedElement	1	export-57
 BindingConnectorAsUsage::relatedFeature	1	symbol-52
 BindingConnectorAsUsage::target	1	export-57
 BindingConnectorAsUsage::targetFeature	1	export-10
-Classifier::feature	2	symbol-51
-Classifier::featureMembership	2	symbol-51
+Classifier::feature	1	symbol-51
+Classifier::featureMembership	1	symbol-51
 Classifier::isConjugated	1	export-56
-Classifier::ownedFeature	2	symbol-53
-Classifier::ownedFeatureMembership	2	symbol-53
+Classifier::ownedFeature	1	symbol-53
+Classifier::ownedFeatureMembership	1	symbol-53
 Classifier::ownedSpecialization	1	export-07
 Classifier::ownedSubclassification	1	export-57
 Comment::owner	3	symbol-62
@@ -456,7 +455,6 @@ Subsetting::target	4	export-14
 SuccessionAsUsage::endFeature	4	symbol-58
 SuccessionAsUsage::feature	12	symbol-51
 SuccessionAsUsage::featureMembership	12	symbol-51
-SuccessionAsUsage::featuringType	1	symbol-52
 SuccessionAsUsage::inheritedFeature	12	symbol-51
 SuccessionAsUsage::inheritedMembership	12	symbol-51
 SuccessionAsUsage::member	12	symbol-51
@@ -475,12 +473,7 @@ TransitionUsage::ownedMember	2	symbol-08
 TransitionUsage::ownedMembership	16	symbol-09
 TransitionUsage::ownedRelationship	16	symbol-03
 TransitionUsage::source	13	export-57
-Type::feature	2	symbol-51
-Type::featureMembership	2	symbol-51
-Type::inheritedFeature	1	symbol-51
 Type::isConjugated	3	export-56
-Type::ownedFeature	1	symbol-53
-Type::ownedFeatureMembership	1	symbol-53
 Type::ownedRelationship	1	export-56
 Type::ownedSpecialization	3	export-07
 UseCaseDefinition::feature	1	symbol-51

@@ -89,8 +89,6 @@ AttributeUsage::differencingType	1	symbol-45
 AttributeUsage::intersectingType	1	symbol-45
 AttributeUsage::ownedConjugator	1	symbol-45
 AttributeUsage::owningDefinition	1	symbol-45
-AttributeUsage::owningFeatureMembership	2	symbol-45
-AttributeUsage::owningType	2	symbol-45
 AttributeUsage::type	457	symbol-19
 AttributeUsage::unioningType	1	symbol-45
 Behavior::parameter	12	symbol-27
@@ -98,8 +96,6 @@ Behavior::step	9	symbol-24
 BindingConnectorAsUsage::association	36	symbol-20
 BindingConnectorAsUsage::defaultFeaturingType	35	symbol-39
 BindingConnectorAsUsage::definition	20	symbol-37
-BindingConnectorAsUsage::owningFeatureMembership	2	symbol-45
-BindingConnectorAsUsage::owningType	2	symbol-45
 BindingConnectorAsUsage::type	36	symbol-19
 BooleanUsage::behavior	3	symbol-26
 BooleanUsage::declaredName	3	symbol-47
@@ -491,8 +487,8 @@ OperatorExpression::isModelLevelEvaluable	722	symbol-45
 OperatorExpression::name	14	symbol-86
 OperatorExpression::operand	963	symbol-30
 OperatorExpression::qualifiedName	4	symbol-86
-OwningMembership::ownedMemberFeature	9	symbol-16
-OwningMembership::owningType	9	symbol-45
+OwningMembership::ownedMemberFeature	4	symbol-16
+OwningMembership::owningType	4	symbol-45
 Package::filterCondition	25	symbol-45
 ParameterMembership::ownedMemberFeature	16	symbol-16
 ParameterMembership::ownedMemberName	3580	symbol-85
@@ -658,8 +654,6 @@ SuccessionAsUsage::ownedFeature	4	symbol-58
 SuccessionAsUsage::ownedFeatureMembership	4	symbol-58
 SuccessionAsUsage::ownedMember	4	symbol-58
 SuccessionAsUsage::ownedMembership	4	symbol-58
-SuccessionAsUsage::owningFeatureMembership	1	symbol-45
-SuccessionAsUsage::owningType	1	symbol-45
 SuccessionAsUsage::relatedElement	1	symbol-10
 SuccessionAsUsage::relatedFeature	1	symbol-21
 SuccessionAsUsage::source	10	symbol-11
