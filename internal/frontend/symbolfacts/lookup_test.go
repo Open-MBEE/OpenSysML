@@ -66,19 +66,20 @@ func TestMemberChainPrefersTheModelOverALibraryHomonym(t *testing.T) {
 	}
 }
 
-func TestMemberChainReachesTheLibraryWhenTheModelDoesNotDeclareTheName(t *testing.T) {
+// A name below a model declaration of a library package's name is the model's to read, as a
+// reference by it resolves (KerML 8.2.3.5): the library's member of that name is not reached.
+func TestMemberChainDoesNotReachTheLibraryBelowANameTheModelDeclares(t *testing.T) {
 	idx, sc := modelWithLibrary(t, shadowingModel)
-	// The model's Items is a part def, so Items::Item is the library's alone, and
-	// the model's Parts declares no parts, so Parts::parts is too.
+	// The model's Items is a part def with no Item, and its Parts declares no parts.
 	for _, id := range []string{"Items::Item::timeSlices", "Parts::parts::timeSlices"} {
-		sym, fqn := MemberChain(idx, sc.Semantics, id)
-		if sym == nil || !idx.Library(sym) {
-			t.Errorf("MemberChain(%q) = %v (%q); want a library member", id, sym != nil, fqn)
-			continue
+		if sym, fqn := MemberChain(idx, sc.Semantics, id); sym != nil {
+			t.Errorf("MemberChain(%q) = %q (library %v); want nothing", id, fqn, idx.Library(sym))
 		}
-		if fqn != "Occurrences::Occurrence::timeSlices" {
-			t.Errorf("MemberChain(%q) declared under %q; want Occurrences::Occurrence::timeSlices", id, fqn)
-		}
+	}
+	// A name whose root the model does not declare still reaches the library.
+	sym, fqn := MemberChain(idx, sc.Semantics, "Occurrences::Occurrence::timeSlices")
+	if sym == nil || !idx.Library(sym) || fqn != "Occurrences::Occurrence::timeSlices" {
+		t.Errorf("MemberChain(Occurrences::Occurrence::timeSlices) = %v (%q); want the library member", sym != nil, fqn)
 	}
 }
 

@@ -155,7 +155,7 @@ func newHDBKAudit(ctx *Context) *hdbkAudit {
 		typeKinds:   map[*symbols.Symbol]hdbkKind{},
 	}
 	for _, entry := range hdbkKindDefinitions {
-		for _, def := range ctx.Index.LookupQualified(entry.fqn) {
+		for _, def := range ctx.Index.LookupLibrary(entry.fqn) {
 			if def != nil && ctx.Index.Library(def) {
 				a.definitions[entry.kind] = def
 			}

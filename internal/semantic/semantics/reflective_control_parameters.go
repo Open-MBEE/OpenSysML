@@ -308,10 +308,10 @@ func (m *Model) accessRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	if sym == parts.startingAt {
-		add(m.symbolByFQN(assignmentStartingAtFQN))
+		add(m.libraryElementByFQN(assignmentStartingAtFQN))
 		return out
 	}
-	add(m.symbolByFQN(assignmentAccessedFeatureFQN))
+	add(m.libraryElementByFQN(assignmentAccessedFeatureFQN))
 	add(m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent))
 	return out
 }

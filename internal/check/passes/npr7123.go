@@ -158,7 +158,7 @@ func (a *npr7123Audit) loadTables() {
 
 // npr7123LibraryElement returns the bundled library element registered under fqn, or nil.
 func npr7123LibraryElement(ctx *Context, fqn string) *symbols.Symbol {
-	for _, def := range ctx.Index.LookupQualified(fqn) {
+	for _, def := range ctx.Index.LookupLibrary(fqn) {
 		if def != nil && ctx.Index.Library(def) {
 			return def
 		}

@@ -73,7 +73,16 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 	if ok && sym.Named() {
 		id = reader.model.Index.GetFQN(sym)
 	}
+	if !ok && !s.looksUpByID(req) && reader.model.Index.BelowWorkspaceRoot(id) {
+		// The model's namespace of a library's name is the one the name is read under.
+		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
+	}
 	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+}
+
+// looksUpByID reports whether the request reads its element by id alone.
+func (s *Service) looksUpByID(req *pb.GetElementPropertiesRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without

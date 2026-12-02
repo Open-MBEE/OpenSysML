@@ -143,10 +143,10 @@ func capturesName(context Context, view, name string) bool {
 	if context.Index == nil {
 		return false
 	}
-	if len(context.Index.LookupQualified(ResultViewLibrary+"::"+name)) > 0 {
+	if len(context.Index.LookupLibrary(ResultViewLibrary+"::"+name)) > 0 {
 		return true
 	}
-	for _, definition := range context.Index.LookupQualified(ResultViewDefinition) {
+	for _, definition := range context.Index.LookupLibrary(ResultViewDefinition) {
 		if context.Model == nil {
 			break
 		}

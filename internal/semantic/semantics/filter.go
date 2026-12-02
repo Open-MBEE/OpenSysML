@@ -1175,6 +1175,19 @@ func (m *Model) symbolByFQN(fqn string) *symbols.Symbol {
 	return found
 }
 
+// libraryElementByFQN is symbolByFQN for a name that addresses a library element,
+// which a workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryElementByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) == 1 {
+		return syms[0]
+	}
+	return nil
+}
+
 // typeByFQN is the type a filter or classification names: the first element
 // under the qualified name, since copies of one library conform by name.
 func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
@@ -1191,6 +1204,25 @@ func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
 	}
 	journal(m, m.typeElements, fqn, nil)
 	m.typeElements[fqn] = found
+	return found
+}
+
+// libraryTypeByFQN is typeByFQN for a name that addresses a library element, which a
+// workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryTypeByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if sym, ok := m.libraryTypes[fqn]; ok {
+		return sym
+	}
+	var found *symbols.Symbol
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) > 0 {
+		found = syms[0]
+	}
+	journal(m, m.libraryTypes, fqn, nil)
+	m.libraryTypes[fqn] = found
 	return found
 }
 

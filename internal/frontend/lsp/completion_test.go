@@ -685,8 +685,9 @@ func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
 	if detail := optString(item.Detail); detail != "part def" {
 		t.Errorf("completion offers Real as a %q, want the part def the model imports", detail)
 	}
-	if _, ok := items["Integer"]; !ok {
-		t.Errorf("completion missing 'Integer', which the library declares alone; got %v", labelsOf(items))
+	// A reference by ScalarValues::Integer does not resolve there (KerML 8.2.3.5), so it is not offered.
+	if _, ok := items["Integer"]; ok {
+		t.Errorf("completion offers 'Integer', which the model package has no member under; got %v", labelsOf(items))
 	}
 }
 

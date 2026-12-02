@@ -149,7 +149,7 @@ func newOOSEMAudit(ctx *Context) *oosemAudit {
 	found := false
 	for _, entry := range oosemKindDefinitions {
 		for _, fqn := range entry.fqns {
-			for _, def := range ctx.Index.LookupQualified(fqn) {
+			for _, def := range ctx.Index.LookupLibrary(fqn) {
 				if def != nil && ctx.Index.Library(def) {
 					a.definitions[entry.kind] = append(a.definitions[entry.kind], def)
 					found = true

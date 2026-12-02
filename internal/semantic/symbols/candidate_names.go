@@ -97,28 +97,69 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
-// shadowedByWorkspace reports whether every element of syms is a library's, under a
+// shadowedByWorkspace reports whether every element of syms is a library's, under a root
 // namespace a workspace document declares too: from the workspace that declaration
 // shadows the library's, so the name is its to read.
 func (idx *Index) shadowedByWorkspace(fqn string, syms []*Symbol) bool {
-	sep := lastSeparator(fqn)
-	if sep < 0 || len(syms) == 0 {
+	return len(syms) != 0 && !slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.inLibrary(sym) }) &&
+		idx.BelowWorkspaceRoot(fqn)
+}
+
+// BelowWorkspaceRoot reports whether fqn names a member of a root namespace a workspace
+// document declares, which a library's root namespace of that name is then not read for.
+func (idx *Index) BelowWorkspaceRoot(fqn string) bool {
+	sep := strings.Index(fqn, "::")
+	if sep < 0 {
 		return false
 	}
-	for _, sym := range syms {
-		if !idx.IsLibraryDocument(sym.DocName) {
-			return false
+	return slices.ContainsFunc(idx.fqn.at(fqn[:sep]), func(root *Symbol) bool { return !idx.inLibrary(root) })
+}
+
+// inLibrary reports whether a library document declares sym.
+func (idx *Index) inLibrary(sym *Symbol) bool { return idx.IsLibraryDocument(sym.DocName) }
+
+// workspaceOwners returns the elements name lookup reads ns as, below the workspace's
+// declarations of its root namespace alone.
+func (idx *Index) workspaceOwners(lookup *sharedNameLookup, ns string) (out []*Symbol) {
+	sep := lastSeparator(ns)
+	if sep < 0 {
+		for _, root := range idx.fqn.at(ns) {
+			if !idx.inLibrary(root) {
+				out = append(out, root)
+			}
+		}
+		return out
+	}
+	for _, owner := range idx.workspaceOwners(lookup, ns[:sep]) {
+		for _, sym := range lookup.read(owner, ns[sep+len("::"):]) {
+			if !slices.Contains(out, sym) {
+				out = append(out, sym)
+			}
 		}
 	}
-	return slices.ContainsFunc(idx.fqn.at(fqn[:sep]), func(owner *Symbol) bool {
-		return !idx.IsLibraryDocument(owner.DocName)
-	})
+	return out
+}
+
+// LookupLibrary returns the library's elements under fqn, whatever a workspace
+// namespace of the same name declares or imports there: for a reader that addresses
+// a library element by its name. Where no library declares one it is LookupQualified.
+func (idx *Index) LookupLibrary(fqn string) []*Symbol {
+	var library []*Symbol
+	for _, sym := range idx.LookupQualifiedFrom(fqn, "") {
+		if idx.inLibrary(sym) {
+			library = append(library, sym)
+		}
+	}
+	if len(library) != 0 {
+		return library
+	}
+	return idx.LookupQualified(fqn)
 }
 
 // belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the
-// workspace's declarations of its namespace, when they shadow a library's and bring
-// an element under the name.
-func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) (out []*Symbol, ok bool) {
+// workspace's declarations of its root namespace, when they shadow a library's: nothing
+// where they bring no element under the name, as a reference by it resolves.
+func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
 	if !idx.shadowedByWorkspace(fqn, syms) {
 		return nil, false
 	}
@@ -126,18 +167,7 @@ func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol
 	if lookup == nil {
 		return nil, false
 	}
-	sep := lastSeparator(fqn)
-	for _, owner := range idx.fqn.at(fqn[:sep]) {
-		if idx.IsLibraryDocument(owner.DocName) {
-			continue
-		}
-		for _, sym := range lookup.read(owner, fqn[sep+len("::"):]) {
-			if !slices.Contains(out, sym) {
-				out = append(out, sym)
-			}
-		}
-	}
-	return out, len(out) != 0
+	return idx.workspaceOwners(lookup, fqn), true
 }
 
 // pastUnfollowedImportByNameLookup returns what name lookup reads fqn as, when a
