@@ -895,10 +895,16 @@ func (m Model) statedInRendering(i int, op Operation, read string, sem *semantic
 	if target.owner == nil {
 		// The statement an edit in the view would rewrite: none naming the target as another owner's.
 		target.view = viewSym
-		return m.layoutSite(sem, target, op.Annotation, func() bool {
+		site := m.layoutSite(sem, target, op.Annotation, func() bool {
 			drawn, err := renderer.DrawnIn(viewSym)
 			return err == nil && drawn.EdgePerOwner(target.sym)
-		}) != nil
+		})
+		// One about a usage of the member by its path is that usage's node's, not the declared one's.
+		return site != nil && sem.AboutDeclared(site, target.sym)
+	}
+	if !target.throughDefinition() {
+		// A usage's is found by its path, where the view it was imported from states it.
+		return false
 	}
 	var site *semantics.LayoutSite
 	var ok bool
