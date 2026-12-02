@@ -100,7 +100,7 @@ await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
 and `includeLibraryMembers` is refused before asking), `elementProperties` needs
 `element_properties` (and `element_properties_implied` for `includeImplied: true` beside
-`{ name }` or `{ id }`, which reads the implied relationships as elements) and
+`{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
 `instancePaths` needs `instance_paths`; each refusal is a
 `MissingCapabilityError` naming the capability.
 

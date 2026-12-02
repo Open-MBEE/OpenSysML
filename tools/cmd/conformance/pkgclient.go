@@ -1102,12 +1102,14 @@ func (c *pkgClient) getElementProperties(ctx context.Context, request protorefle
 	}
 	var read *opensysml.ElementProperties
 	var err error
+	model, element := c.model(req.ModelHash), req.ElementId
 	switch {
-	case req.IncludeImplied && req.Lookup != pb.LookupKind_LOOKUP_KIND_UNSPECIFIED:
-		// The package reads the implied-included model only with the element's kind left to the service.
-		return nil, fmt.Errorf("GetElementProperties: include_implied with lookup %s is not bound by the Go client", req.Lookup)
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
+		read, err = c.api.ElementPropertiesByNameIncludingImplied(ctx, model, element, req.Properties...)
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
+		read, err = c.api.ElementPropertiesByIDIncludingImplied(ctx, model, element, req.Properties...)
 	case req.IncludeImplied:
-		read, err = c.api.ElementPropertiesIncludingImplied(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
+		read, err = c.api.ElementPropertiesIncludingImplied(ctx, model, element, req.Properties...)
 	case req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
 		read, err = c.api.ElementPropertiesByName(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
 	case req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:

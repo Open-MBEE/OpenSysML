@@ -712,6 +712,7 @@ export class Connection {
    * element is `{ name }`, its qualified name, or `{ id }`, an element form id or
    * a symbol's id. One string is the legacy form: an element form id first, then
    * a qualified name, then the positional id of an unnamed member (`Owner::@2`).
+   * `{ element }` is that legacy form beside `includeImplied`.
    * `includeImplied` needs `element_properties_implied`, and is refused without it.
    */
   async elementProperties(
@@ -2261,6 +2262,9 @@ function askedElement(element: string | ElementLookup): string {
   if (typeof element === "string") {
     return element;
   }
+  if ("element" in element) {
+    return element.element;
+  }
   return "name" in element ? element.name : element.id;
 }
 
@@ -2272,7 +2276,7 @@ function elementLookup(
   info: ServerInfo,
   element: string | ElementLookup,
 ): Pick<MessageInitShape<typeof GetElementPropertiesRequestSchema>, "elementId" | "lookup"> {
-  if (typeof element === "string" || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
+  if (typeof element === "string" || "element" in element || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
     return { elementId: askedElement(element) };
   }
   return {

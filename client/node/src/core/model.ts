@@ -449,7 +449,8 @@ export class Model {
   /**
    * Reads the metamodel properties of one element by their specification names. The element
    * is `{ name }` or `{ id }`; one string is the legacy form, read as an id first, then a name.
-   * `includeImplied: true` beside either reads the implied relationships as elements too.
+   * `includeImplied: true` beside either, or beside `{ element }` for the legacy form, reads the
+   * implied relationships as elements too.
    */
   elementProperties(element: string | ElementLookup, ...properties: string[]): Promise<ElementProperties> {
     return this.connection.elementProperties(this.hash, element, properties);

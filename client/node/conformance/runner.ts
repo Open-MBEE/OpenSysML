@@ -974,6 +974,6 @@ function elementLookup(request: Record<string, unknown>): string | ElementLookup
     case "LOOKUP_KIND_ELEMENT_ID":
       return { id: element, ...implied };
     default:
-      return element;
+      return "includeImplied" in implied ? { element, ...implied } : element;
   }
 }

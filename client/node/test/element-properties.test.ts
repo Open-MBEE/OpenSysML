@@ -126,5 +126,6 @@ test("implied relationships are refused by a service that does not report them",
   await without.elementProperties({ name: "P" });
   const reporting = await fakeConnection([CAPABILITY_ELEMENT_PROPERTIES, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED], answer);
   await reporting.model("hash").elementProperties({ name: "P", includeImplied: true });
-  assert.deepEqual(asked, [false, true]);
+  await reporting.model("hash").elementProperties({ element: "P", includeImplied: true });
+  assert.deepEqual(asked, [false, true, true]);
 });
