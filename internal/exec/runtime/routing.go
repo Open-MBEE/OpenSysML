@@ -440,7 +440,7 @@ func (ctx *Context) namespaceLeadHoldsVia(
 	seen[lead] = true
 	if !pending && !ctx.namespaceCollecting[lead] {
 		held, err := ctx.namespaceLeadObjects(lead)
-		return slices.Contains(held, top) || ctx.holdsDisplacedBy(lead, held, top), err
+		return slices.Contains(held, top) || ctx.holdsDisplacedBy(lead, held, top) || ctx.holdsAssigned(lead, top), err
 	}
 	for _, sub := range ctx.namespaceSubsetters()[lead] {
 		if holds, err := ctx.namespaceLeadHoldsVia(sub, usages, top, pending, seen); err != nil || holds {
@@ -459,6 +459,25 @@ func (ctx *Context) holdsDisplacedBy(lead *symbols.Symbol, held []*Instance, top
 	return slices.ContainsFunc(held, func(inst *Instance) bool {
 		return inst.Type == top.Type && ctx.displacedRoot(inst)
 	}) && ctx.namespaceDeclaresSupply(lead, top.Type)
+}
+
+// holdsAssigned reports whether a feature chain lead is bound to ends at top now through a
+// feature a behavior assigned: the binding holds though lead, once read, is not read again.
+func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) bool {
+	ends := func(scope *symbols.Scope, segments []string) bool {
+		end, written := ctx.chainEnd(scope, segments)
+		return written && slices.Contains(end, top)
+	}
+	if decl, ok := lead.Decl.(*ast.Usage); ok {
+		if chain, chained := decl.Value.(*ast.FeatureChainExpr); chained && ends(lead.OwnerScope, chainSegments(chain)) {
+			return true
+		}
+	}
+	class, _ := ctx.namespaceClassMember(lead)
+	return class != nil && slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+		end := src.binding.Ends[src.end]
+		return src.usage == nil && end.Path != "" && end.Index == nil && ends(src.binding.Scope, strings.Split(end.Path, "."))
+	})
 }
 
 // constructionPending reports whether top is the object a usage's value constructed
@@ -511,11 +530,20 @@ func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
 		sources = append(sources, class.members...)
 	}
 	if decl, ok := lead.Decl.(*ast.Usage); ok && decl.Value != nil {
-		// A constructor value makes an object of its own, started by this usage alone; any
-		// other value that is no plain name may hold any object: only evaluating it tells.
+		// A constructor value makes an object of its own, started by this usage alone, and a
+		// feature chain binds as a binding to it does; any other value that is no plain name
+		// may hold any object: only evaluating it tells.
 		qn := ast.AsQualifiedName(decl.Value)
-		if _, constructs := decl.Value.(*ast.ConstructorExpr); qn == nil && !constructs && !s.declared {
-			return true
+		switch value := decl.Value.(type) {
+		case *ast.ConstructorExpr:
+		case *ast.FeatureChainExpr:
+			if s.pathSupplies(lead.OwnerScope, chainSegments(value)) {
+				return true
+			}
+		default:
+			if qn == nil && !s.declared {
+				return true
+			}
 		}
 		if qn != nil {
 			if named, ok := s.ctx.resolveQualified(lead.OwnerScope, qn); ok && named != nil {
@@ -535,18 +563,25 @@ func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
 // all but a feature chain whose last feature is valued with what is not usage's.
 func (s *namespaceSupply) chainSupplies(src namespaceSource) bool {
 	end := src.binding.Ends[src.end]
-	segments := strings.Split(end.Path, ".")
-	if end.Path == "" || end.Index != nil || len(segments) < 2 {
+	if end.Path == "" || end.Index != nil {
+		return !s.declared
+	}
+	return s.pathSupplies(src.binding.Scope, strings.Split(end.Path, "."))
+}
+
+// pathSupplies is chainSupplies of the feature chain segments name in scope.
+func (s *namespaceSupply) pathSupplies(scope *symbols.Scope, segments []string) bool {
+	if len(segments) < 2 {
 		return !s.declared
 	}
 	last := len(segments) - 1
-	owner, owned := s.ctx.pathSymbol(src.binding.Scope, segments[:last])
-	if !owned || s.ctx.chainWritten(src.binding.Scope, segments) {
+	owner, owned := s.ctx.pathSymbol(scope, segments[:last])
+	if !owned || s.ctx.chainWritten(scope, segments) {
 		return !s.declared
 	}
-	// A reference on the way holds an object of the usage its value names, or else of any type.
+	// A reference on the way holds an object of what its value names, or else of any type.
 	for n := range last {
-		mid, ok := s.ctx.pathSymbol(src.binding.Scope, segments[:n+1])
+		mid, ok := s.ctx.pathSymbol(scope, segments[:n+1])
 		if !ok {
 			return !s.declared
 		}
@@ -596,11 +631,33 @@ func (s *namespaceSupply) memberSupplies(owner *symbols.Symbol, name string, wal
 	return s.supplies(s.ctx.declaredSymbol(named))
 }
 
-// namedByValue is the usage a reference's declared value names, when it is a plain name.
+// chainSegments is the names a feature chain of plain names is written with, else none.
+func chainSegments(chain *ast.FeatureChainExpr) []string {
+	base, parts := ast.FeatureChainBase(chain)
+	qn := ast.AsQualifiedName(base)
+	if qn == nil || len(qn.Parts) != 1 {
+		return nil
+	}
+	segments := []string{qn.Parts[0].Text}
+	for _, part := range parts {
+		segments = append(segments, part.Text)
+	}
+	return segments
+}
+
+// namedByValue is what a reference's declared value has it hold the features of: the usage
+// a plain name names, or the definition a constructor given no argument makes an object of.
 func (ctx *Context) namedByValue(ref *symbols.Symbol) (*symbols.Symbol, bool) {
 	decl, ok := ref.Decl.(*ast.Usage)
 	if !ok || decl.Value == nil {
 		return nil, false
+	}
+	if made, constructs := decl.Value.(*ast.ConstructorExpr); constructs {
+		if made.Type == nil || len(made.Args) != 0 || len(made.NamedArgs) != 0 {
+			return nil, false
+		}
+		typ, ok := ctx.resolveQualified(ref.OwnerScope, made.Type)
+		return typ, ok && typ != nil
 	}
 	qn := ast.AsQualifiedName(decl.Value)
 	if qn == nil {
@@ -613,27 +670,40 @@ func (ctx *Context) namedByValue(ref *symbols.Symbol) (*symbols.Symbol, bool) {
 	return ctx.declaredSymbol(named), true
 }
 
-// chainWritten reports whether an object the chain's leading usage already denotes holds the
-// chain's last feature as a behavior assigned it, through the features its objects hold.
+// chainWritten reports whether an object the chain's leading usage already denotes reaches
+// the chain's last feature through a feature a behavior assigned, that feature included.
 func (ctx *Context) chainWritten(scope *symbols.Scope, segments []string) bool {
+	_, written := ctx.chainEnd(scope, segments)
+	return written
+}
+
+// chainEnd is the objects a feature chain ends at now, from the objects its leading usage
+// already denotes through the values they hold, and whether a behavior assigned one of those.
+func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string) ([]*Instance, bool) {
+	if len(segments) < 2 {
+		return nil, false
+	}
 	head, ok := ctx.pathSymbol(scope, segments[:1])
 	if !ok {
-		return false
+		return nil, false
 	}
+	written := false
 	owners := ctx.liveInstances(ctx.occurrences[ctx.declaredSymbol(head)])
-	for _, name := range segments[1 : len(segments)-1] {
+	for _, name := range segments[1:] {
 		var next []*Instance
 		for _, owner := range owners {
-			if fv, held := owner.FeatureValues[name]; held && fv.Materialized {
+			fv, held := owner.FeatureValues[name]
+			if !held {
+				continue
+			}
+			written = written || fv.Written
+			if fv.Materialized {
 				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
 			}
 		}
 		owners = next
 	}
-	return slices.ContainsFunc(owners, func(owner *Instance) bool {
-		fv, held := owner.FeatureValues[segments[len(segments)-1]]
-		return held && fv.Written
-	})
+	return owners, written
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each

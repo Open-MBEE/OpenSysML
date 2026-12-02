@@ -154,6 +154,12 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 			"a_constructor_value": `ref part source : Operator = new Operator();`,
 			"a_bound_feature_chain": `part def Relay { part sender : Operator; } part relay : Relay;
 		ref part source : Operator; bind source = relay.sender;`,
+			"a_chain_led_by_a_constructed_reference": `part def Relay { part sender : Operator; }
+		ref part relay : Relay = new Relay();
+		ref part source : Operator; bind source = relay.sender;`,
+			"a_chain_value_ending_at_another_sender": `part other : Operator;
+		part def Relay { ref part sender : Operator; } part relay : Relay { ref part redefines sender = other; }
+		ref part source : Operator [0..1] = relay.sender;`,
 			"a_chain_ending_at_a_reference_redefined_to_another_sender": `part other : Operator;
 		part def Relay { ref part sender : Operator; } part relay : Relay { ref part redefines sender = other; }
 		ref part source : Operator; bind source = relay.sender;`,
@@ -258,6 +264,9 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 			"bound_to_a_chain": `part def Relay { ref part target : Operator [0..1]; ref part sender : Operator [0..1] = target; }
 		part relay : Relay { ref part redefines target = operator; }
 		ref part source : Operator [0..1]; bind source = relay.sender;`,
+			"valued_by_a_chain": `part def Relay { ref part target : Operator [0..1]; ref part sender : Operator [0..1] = target; }
+		part relay : Relay { ref part redefines target = operator; }
+		ref part source : Operator [0..1] = relay.sender;`,
 			"valued_by_the_usage": `ref part source : Operator = operator;`,
 		} {
 			for _, readFirst := range []bool{true, false} {

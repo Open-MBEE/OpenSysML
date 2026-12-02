@@ -28,10 +28,10 @@ func TestRuntimeRobustnessSendViaNamespaceChainLedByReference(t *testing.T) {
 	}
 }
 
-// A chain ending at a reference a behavior assigned carries the send of the part it now holds.
+// A chain through a reference a behavior assigned carries the send of the part it now reaches.
 func TestRuntimeRobustnessSendViaNamespaceChainReassigned(t *testing.T) {
 	head, _, _ := strings.Cut(namespaceEndpointHead, "part def Operator")
-	file := parseAndBuild(t, head+`item def Go;
+	head += `item def Go;
 		part def Operator {
 			port outp : ~Wire;
 			perform action go {
@@ -42,7 +42,9 @@ func TestRuntimeRobustnessSendViaNamespaceChainReassigned(t *testing.T) {
 			}
 		}
 		part system : Receiver; part operator : Operator; part other : Operator;
-		part def Relay { ref part sender : Operator = other;
+		`
+	for name, body := range map[string]string{
+		"its_last_feature": `part def Relay { ref part sender : Operator = other;
 			perform action swap {
 				first start;
 				then assign sender := operator;
@@ -50,23 +52,40 @@ func TestRuntimeRobustnessSendViaNamespaceChainReassigned(t *testing.T) {
 				then done;
 			} }
 		part relay : Relay;
-		ref part source : Operator; bind source = relay.sender;
+		ref part source : Operator; bind source = relay.sender;`,
+		"a_feature_on_the_way": `part def Relay { ref part sender : Operator [0..1]; }
+		part early : Relay { ref part redefines sender = other; }
+		part late : Relay { ref part redefines sender = operator; }
+		part def Hub { ref part relay : Relay = early;
+			perform action swap {
+				first start;
+				then assign relay := late;
+				then action tell send new Go() to operator;
+				then done;
+			} }
+		part relay : Hub;
+		ref part source : Operator; bind source = relay.relay.sender;`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			file := parseAndBuild(t, head+body+`
 		interface link connect source.outp to system.inp; }`)
-	idx, _, ctx := buildRuntime(t, "<test>", file)
-	if _, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::relay")); err != nil {
-		t.Fatalf("instantiate relay: %v", err)
-	}
-	for _, b := range ctx.objectBehaviors {
-		if b.Err != nil {
-			t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
-		}
-	}
-	system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
-	if err != nil {
-		t.Fatalf("read system: %v", err)
-	}
-	if got := heardBy(t, ctx, system, "m"); got != 1 {
-		t.Errorf("system heard %d, want 1", got)
+			idx, _, ctx := buildRuntime(t, "<test>", file)
+			if _, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::relay")); err != nil {
+				t.Fatalf("instantiate relay: %v", err)
+			}
+			for _, b := range ctx.objectBehaviors {
+				if b.Err != nil {
+					t.Fatalf("behavior of object #%d: %v", b.Object.ID, b.Err)
+				}
+			}
+			system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+			if err != nil {
+				t.Fatalf("read system: %v", err)
+			}
+			if got := heardBy(t, ctx, system, "m"); got != 1 {
+				t.Errorf("system heard %d, want 1", got)
+			}
+		})
 	}
 }
 
