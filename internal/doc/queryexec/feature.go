@@ -74,10 +74,11 @@ func (e *executor) featurePathValues(row Value, property string) ([]Value, bool,
 	if _, _, isObject := row.Object(); !isObject {
 		return nil, false, nil
 	}
-	segments, ok := parseMemberPath(property)
+	parsed, ok := parseMemberPath(property)
 	if !ok {
 		return nil, false, nil
 	}
+	segments := segmentNames(parsed)
 	current := []Value{row}
 	for _, segment := range segments[:len(segments)-1] {
 		var next []Value
