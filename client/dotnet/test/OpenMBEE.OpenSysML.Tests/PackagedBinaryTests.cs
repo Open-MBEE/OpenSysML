@@ -114,7 +114,7 @@ public sealed class PackagedBinaryTests : IDisposable
         var searched = new List<string>();
         var request = ReleaseRequest.From(new ConnectionOptions { DownloadVersion = ReleaseRequest.BuiltAgainst }, _ => null);
 
-        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], new ConnectionOptions().Logger, searched, Token);
+        var found = await BinaryResolver.FindPackagedAsync(request, ReleaseServer.Offline(Pinned), [application], null, new ConnectionOptions().Logger, searched, Token);
 
         Assert.Null(found);
         Assert.Empty(searched);
@@ -177,6 +177,7 @@ public sealed class PackagedBinaryTests : IDisposable
             ReleaseRequest.From(new ConnectionOptions(), _ => null),
             ReleaseServer.Offline(pins),
             [application],
+            null,
             new ConnectionOptions().Logger,
             searched,
             Token,
@@ -184,6 +185,32 @@ public sealed class PackagedBinaryTests : IDisposable
 
         Assert.Equal(BinaryResolver.Canonical(packaged), found?.Path);
         Assert.Empty(searched);
+    }
+
+    [Fact]
+    public async Task ThePackagedBinaryOfTheDigestRequiredIsStartedPastAnotherThePinAlsoVouchesFor()
+    {
+        var emulated = "the x64 release"u8.ToArray();
+        var pins = ReleaseServer.Pins(
+            (ReleaseServer.Repo, ReleaseRequest.BuiltAgainst, "sysml-grpc-darwin-arm64", TestCache.Sha256(Release)),
+            (ReleaseServer.Repo, ReleaseRequest.BuiltAgainst, "sysml-grpc-darwin-amd64", TestCache.Sha256(emulated)));
+        var native = Write(Path.Combine(application, "runtimes", "osx-arm64", "native", Name), Release, executable: true);
+        var required = Write(Path.Combine(application, "runtimes", "osx-x64", "native", Name), emulated, executable: true);
+        var refused = new List<ResolvedBinary>();
+
+        var found = await BinaryResolver.FindPackagedAsync(
+            ReleaseRequest.From(new ConnectionOptions(), _ => null),
+            ReleaseServer.Offline(pins),
+            [application],
+            TestCache.Sha256(emulated),
+            new ConnectionOptions().Logger,
+            [],
+            Token,
+            ReleasePlatform.Runnable("darwin", Architecture.Arm64, Architecture.X64),
+            refused);
+
+        Assert.Equal(BinaryResolver.Canonical(required), found?.Path);
+        Assert.Equal(BinaryResolver.Canonical(native), Assert.Single(refused).Path);
     }
 
     [Fact]
