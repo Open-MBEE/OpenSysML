@@ -174,6 +174,22 @@ func Declared(fqn string) string {
 	return strings.Join(segments, "::")
 }
 
+// DeclaredNames is Declared over the names fqn joins, outermost first: one holding `::` is
+// quoted too, so it stays one segment. Names that do not join to fqn leave it to Declared.
+func DeclaredNames(fqn string, names []string) string {
+	if !strings.Contains(fqn, "@") && len(names) == strings.Count(fqn, "::")+1 || strings.Join(names, "::") != fqn {
+		return Declared(fqn)
+	}
+	segments := make([]string, len(names))
+	for i, name := range names {
+		segments[i] = name
+		if PositionalSegment(name) || strings.Contains(name, "::") {
+			segments[i] = Segment(name)
+		}
+	}
+	return strings.Join(segments, "::")
+}
+
 // Recorded is the spelling the index records for an identity: Segment's quoting removed.
 func Recorded(identity string) string {
 	if !strings.Contains(identity, "'") {

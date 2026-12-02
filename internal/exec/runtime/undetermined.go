@@ -627,6 +627,9 @@ func (ec *EvalContext) openFeatureRead(inst *Instance, fv *FeatureValue, open *o
 		lower.Known && !lower.Infinite && lower.Value > 0 {
 		return unsetFeatureValue(spelled, feature.Multiplicity, feature.Symbol), true
 	}
+	if unset, ok := ec.ctx.boundToUnset(inst, fv); ok {
+		return unset, true
+	}
 	if !fv.Assumed && (fv.Materialized || fv.HeldValue().Kind != ValInvalid) {
 		return Value{}, false
 	}
@@ -712,4 +715,26 @@ func (ctx *Context) unboundParameter(fv *FeatureValue) bool {
 // model leaves open.
 func openCountReason(feature string, count semantics.Range) string {
 	return fmt.Sprintf("%s has multiplicity %s, which fixes no count", feature, count.Text())
+}
+
+// boundToUnset is the model-level value of a feature holding nothing that a binding identifies whole with a
+// required feature nothing gives a value to: that one's, as a feature stating it reads.
+func (ctx *Context) boundToUnset(inst *Instance, fv *FeatureValue) (Value, bool) {
+	if fv.Feature == nil || fv.Written || fv.Feature.statesValue() {
+		return Value{}, false
+	}
+	for _, bound := range ctx.boundSiblings(inst, fv.Feature.Name) {
+		other := inst.FeatureValues[bound]
+		if other == nil || other.Feature == nil || other.Feature.Symbol == nil || other.Written || other.Feature.statesValue() ||
+			other.HeldValue().Kind != ValInvalid || fewestOf(other.Feature.Multiplicity) == 0 ||
+			ctx.CompositeTypeOf(other.Feature) != nil || ctx.holdsData(other.Feature) {
+			continue
+		}
+		// Asked last, of a bound feature alone: listing what a large collection holds is charged.
+		if len(elementsOf(fv.HeldValue())) != 0 {
+			break
+		}
+		return unsetFeatureValue(bound, other.Feature.Multiplicity, other.Feature.Symbol), true
+	}
+	return Value{}, false
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -1594,6 +1595,7 @@ func isLiteralAnswerError(err error) bool {
 		runtime.ErrTypeMismatch,
 		runtime.ErrDivisionByZero,
 		runtime.ErrMultiplicityViolation,
+		runtime.ErrSubsettingViolation,
 		runtime.ErrStepLimitExceeded,
 		runtime.ErrElementLimitExceeded,
 	} {
@@ -2777,8 +2779,8 @@ func (s *Session) objectLabel(inst *runtime.Instance) string {
 // where it has one, else by its own name.
 func (s *Session) objectLabelOf(sym *symbols.Symbol) string {
 	if idx := s.symbolIndex(); idx != nil {
-		if fqn := idx.GetFQN(sym); fqn != "" {
-			return s.declaredName(fqn)
+		if idx.GetFQN(sym) != "" {
+			return declarationNotation(sym)
 		}
 	}
 	return notationName(sym.Name)
@@ -2885,20 +2887,27 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 	if typ := a.StatingType(); typ != nil {
 		if idx := s.symbolIndex(); idx != nil {
 			if fqn := idx.GetFQN(typ); fqn != "" {
-				return fqn
+				return heldName(typ, fqn)
 			}
 		}
 		return typ.Name
 	}
 	if a.SubjectChain != nil {
 		if root := s.rootName(a); root != "" {
-			return strings.Join(append([]string{root}, a.SubjectPath...), "::")
+			held := []string{root}
+			for _, name := range a.SubjectPath {
+				if strings.Contains(name, "::") {
+					name = naming.Segment(name)
+				}
+				held = append(held, name)
+			}
+			return strings.Join(held, "::")
 		}
 		return a.SubjectRef
 	}
 	if idx := s.symbolIndex(); idx != nil && a.Subject != nil {
 		if fqn := idx.GetFQN(a.Subject); fqn != "" {
-			return fqn
+			return heldName(a.Subject, fqn)
 		}
 	}
 	return a.SubjectRef
@@ -2908,7 +2917,7 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 // from, "" when it resolves to nothing.
 func (s *Session) rootName(a *runtime.SatisfyAssertion) string {
 	if idx := s.symbolIndex(); idx != nil && a.SubjectRoot != nil {
-		return idx.GetFQN(a.SubjectRoot)
+		return heldName(a.SubjectRoot, idx.GetFQN(a.SubjectRoot))
 	}
 	return ""
 }

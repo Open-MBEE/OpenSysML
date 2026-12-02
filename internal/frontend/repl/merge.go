@@ -60,7 +60,7 @@ func (s *Session) mergeSubmission(src string, root *ast.RootNamespace, comments 
 		if i != target {
 			continue
 		}
-		edits, replaced, gone := nsmerge.MergeEdits(sn.src, oldDecl, src, newDecl, newDecl.Name, describeMember)
+		edits, replaced, gone := nsmerge.MergeEdits(sn.src, oldDecl, src, newDecl, nsmerge.PathSegment(newDecl.Name), describeMember)
 		// Comments typed above the addition document the declaration, so they go
 		// above it rather than at the tail of the buffer.
 		if comments != "" {

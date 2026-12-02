@@ -1016,7 +1016,12 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 	if fv, err := inst.shotFeatureValue(ctx, name); fv != nil || err != nil {
 		return fv, err
 	}
+	inst.settleSubsetting(ctx)
 	key := featureValueRef{instance: inst.ID, feature: name}
+	if refused := ctx.settledRefusals[key]; refused != nil {
+		return nil, refused
+	}
+	inst.readBoundData(ctx, name)
 	ctx.materializing[key]++
 	fv, err := inst.materializeFeatureValue(ctx, name, open)
 	if ctx.materializing[key]--; ctx.materializing[key] == 0 {
@@ -1026,9 +1031,153 @@ func (inst *Instance) getFeatureValue(ctx *Context, name string, open *openPopul
 		err = inst.refuseBoundOutside(ctx, fv, key)
 	}
 	if err != nil {
+		// A default read back by what replaces it is one cycle, told the same way by every feature in it.
+		var back *defaultReadBack
+		if errors.As(err, &back) {
+			return nil, back
+		}
+		// A refusal of this feature met again through the features it reads is that refusal, told the same way.
+		if own := ownRefusal(err, inst, name); own != nil {
+			return nil, own
+		}
 		return nil, &FeatureValueError{Err: err, Instance: inst, Feature: name}
 	}
 	return fv, nil
+}
+
+// readBoundData reads, before a data feature stating no value is first read, the features bound whole to it:
+// it holds what they do, whichever is read first.
+func (inst *Instance) readBoundData(ctx *Context, name string) {
+	fv := inst.FeatureValues[name]
+	if fv.Materialized || fv.Feature == nil || fv.Feature.statesValue() || !ctx.holdsData(fv.Feature) {
+		return
+	}
+	// One below a feature stating a single value holds that value, unless that value is being derived from it.
+	if above := ctx.fixedAbove(inst, fv.Feature); above != "" && !ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: above}] {
+		return
+	}
+	key := featureValueRef{instance: inst.ID, feature: name}
+	if ctx.readingBound[key] {
+		return
+	}
+	ctx.readingBound[key] = true
+	defer delete(ctx.readingBound, key)
+	for _, bound := range ctx.boundSiblings(inst, name) {
+		other := inst.FeatureValues[bound]
+		otherKey := featureValueRef{instance: inst.ID, feature: bound}
+		if other == nil || other.Materialized || ctx.materializing[otherKey] > 0 || ctx.readingBound[otherKey] {
+			continue
+		}
+		// What that read reports is reported by the read of the feature it is of.
+		_, _ = inst.GetFeatureValue(ctx, bound)
+	}
+}
+
+// ownRefusal is the refusal of inst's named feature that err wraps, or nil.
+func ownRefusal(err error, inst *Instance, name string) *FeatureValueError {
+	switch wrapped := err.(type) {
+	case *FeatureValueError:
+		// A cycle is told by the read that closes it, along the features it runs through.
+		if errors.Is(wrapped.Err, ErrCyclicFeatureValue) || errors.Is(wrapped.Err, errBindingCycle) {
+			return nil
+		}
+		if wrapped.Instance == inst && wrapped.Feature == name {
+			return wrapped
+		}
+		return ownRefusal(wrapped.Err, inst, name)
+	case interface{ Unwrap() error }:
+		return ownRefusal(wrapped.Unwrap(), inst, name)
+	}
+	return nil
+}
+
+// settleSubsetting reads, before the first read of any feature of the object, each of its features that
+// subsets another of them and the one it subsets, in a fixed order: what they hold then depends on no read order.
+func (inst *Instance) settleSubsetting(ctx *Context) {
+	if ctx.settled[inst.ID] || len(ctx.materializing) > 0 {
+		return
+	}
+	ctx.settled[inst.ID] = true
+	ctx.noteProbeUndo(func() { ctx.unsettle(inst) })
+	for _, name := range ctx.subsettingGroup(inst) {
+		// What a read reports is reported again by each later read of the feature.
+		if _, err := inst.GetFeatureValue(ctx, name); err != nil {
+			ctx.settleRefusal(inst, name, err)
+		}
+	}
+}
+
+// settleRefusal records what the read of inst's named feature reported, and for each other feature of inst
+// whose own refusal that was, that refusal: it reports it whichever of them is read.
+func (ctx *Context) settleRefusal(inst *Instance, name string, err error) {
+	key := featureValueRef{instance: inst.ID, feature: name}
+	if ctx.settledRefusals[key] == nil {
+		ctx.settledRefusals[key] = err
+	}
+	for cause := err; cause != nil; {
+		switch wrapped := cause.(type) {
+		case *FeatureValueError:
+			if wrapped.Instance == inst && wrapped.Feature != name {
+				ctx.settleRefusal(inst, wrapped.Feature, wrapped)
+				return
+			}
+			cause = wrapped.Err
+		case interface{ Unwrap() error }:
+			cause = wrapped.Unwrap()
+		default:
+			return
+		}
+	}
+}
+
+// unsettle forgets that the subsetting features of inst were read together, and what those reads reported.
+func (ctx *Context) unsettle(inst *Instance) {
+	delete(ctx.settled, inst.ID)
+	for key := range ctx.settledRefusals {
+		if key.instance == inst.ID {
+			delete(ctx.settledRefusals, key)
+		}
+	}
+}
+
+// subsettingGroup is the features of inst subsetted by a declared subsetting of another of them, each before
+// those subsetting it, in name order, then the features bound whole to either.
+func (ctx *Context) subsettingGroup(inst *Instance) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, name := range inst.featureNames() {
+		fv := inst.FeatureValues[name]
+		if fv.Feature == nil || fv.Feature.Symbol == nil || ctx.libraryDeclared(fv.Feature.Symbol) ||
+			ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) {
+			continue
+		}
+		grouped := false
+		for _, above := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+			// A collection of objects is made up to its count by a read, which a read of another feature does not ask for.
+			subsetted, ok := inst.FeatureValues[above]
+			if !ok || subsetted.Feature == nil || !subsetted.Feature.Scalar() && ctx.CompositeTypeOf(subsetted.Feature) != nil {
+				continue
+			}
+			grouped = true
+			if !seen[above] {
+				seen[above] = true
+				out = append(out, above)
+			}
+		}
+		if grouped && !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, name := range slices.Clone(out) {
+		for _, bound := range ctx.boundSiblings(inst, name) {
+			if _, ok := inst.FeatureValues[bound]; ok && !seen[bound] {
+				seen[bound] = true
+				out = append(out, bound)
+			}
+		}
+	}
+	return out
 }
 
 // SetFeatureValue writes a value to the named feature value of the object, which is how a
@@ -1099,6 +1248,9 @@ func (inst *Instance) storeFeatureValue(ctx *Context, fv *FeatureValue, name str
 			return fmt.Errorf("feature %s.%s: %w", inst.Type.Name, name, err)
 		}
 		ctx.noteProbeWrite(fv)
+		// A write changes what the features read together hold, so they are read together again.
+		clear(ctx.settled)
+		clear(ctx.settledRefusals)
 		before := ctx.beforeWrite(fv)
 		held := fv.HeldValue()
 		if fv.Feature.Scalar() {
@@ -1257,6 +1409,9 @@ func (inst *Instance) materializeBoundOrIntrinsic(ctx *Context, fv *FeatureValue
 	if val, found, err := ctx.resolveBindingValue(inst, name); err != nil {
 		return err
 	} else if found {
+		if val, err = inst.fixedForOpen(ctx, fv, name, val); err != nil {
+			return err
+		}
 		return ctx.assignBindingValue(inst, fv, name, val)
 	} else if !fv.Materialized {
 		_, err := inst.materializeIntrinsicValue(ctx, name, open)
@@ -1368,7 +1523,12 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 				return inst.holdContributed(ctx, fv, name, contributed)
 			}
 		}
-		return inst.materializeUnvalued(ctx, fv, name, open)
+		// Data the features below leave open populates nothing: the default applies.
+		held, err := inst.materializeUnvalued(ctx, fv, name, open)
+		if unread := !fv.Materialized && ctx.holdsData(fv.Feature); err != nil || !unread && !ctx.leftOpen(fv) {
+			return held, err
+		}
+		fv.Materialized = false
 	}
 	if ctx.valueBinds(fv.Feature) && fv.Feature.defaultIsFallback() && !fv.Feature.defaultsToOne() {
 		contributed, err := ctx.subsettingContributions(inst, name)
@@ -1385,9 +1545,75 @@ func (inst *Instance) materializeIntrinsic(ctx *Context, fv *FeatureValue, name 
 	// The feature holds what the default states, once that conforms to the
 	// feature's multiplicity and type.
 	if ctx.valueBinds(fv.Feature) && !(fv.Feature.YieldsToBinding && ctx.bindingDeclaredFor(inst, name)) {
-		return inst.materializeDerived(ctx, fv, name)
+		held, err := inst.materializeDerived(ctx, fv, name)
+		if err == nil && ctx.leftOpen(fv) {
+			err = inst.holdFixedAbove(ctx, fv, name)
+		}
+		return held, err
 	}
 	return inst.materializeUnvalued(ctx, fv, name, open)
+}
+
+// fixedForOpen is the one value a feature above fv or above a feature bound whole to it fixes, in place of a
+// bound value the model leaves open; val where none does.
+func (inst *Instance) fixedForOpen(ctx *Context, fv *FeatureValue, name string, val Value) (Value, error) {
+	open := elementsOf(val)
+	if len(open) == 0 || !ctx.holdsData(fv.Feature) || slices.ContainsFunc(open, func(value Value) bool {
+		return value.Kind != ValUndetermined && !ctx.HoldsNoValue(value)
+	}) {
+		return val, nil
+	}
+	for _, below := range append([]string{name}, ctx.boundSiblings(inst, name)...) {
+		bound := inst.FeatureValues[below]
+		if bound == nil || bound.Feature == nil {
+			continue
+		}
+		if fixed, ok, err := inst.fixedFrom(ctx, bound, below, fv); err != nil || ok {
+			return fixed, err
+		}
+	}
+	return val, nil
+}
+
+// holdFixedAbove gives fv, whose stated value the model leaves open, the one value the feature it subsets
+// states, where that one is determined.
+func (inst *Instance) holdFixedAbove(ctx *Context, fv *FeatureValue, name string) error {
+	fixed, ok, err := inst.fixedFrom(ctx, fv, name, fv)
+	if ok {
+		fv.Value = fixed
+	}
+	return err
+}
+
+// fixedFrom is the one value the feature the named below subsets states for it, read on behalf of reader; none
+// where that feature's own value is being derived or is left open, and a refusal where below's type admits no such value.
+func (inst *Instance) fixedFrom(ctx *Context, below *FeatureValue, name string, reader *FeatureValue) (Value, bool, error) {
+	above := ctx.fixedAbove(inst, below.Feature)
+	if above == "" || ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: above}] {
+		return Value{}, false, nil
+	}
+	fixed, err := inst.GetFeatureValue(ctx, above)
+	if err != nil {
+		return Value{}, false, fmt.Errorf("subsetted feature %s of %s: %w", above, name, err)
+	}
+	ctx.listRead(fixed, reader)
+	elements := elementsOf(fixed.HeldValue())
+	if len(elements) != 1 || ctx.leftOpen(fixed) {
+		return Value{}, false, nil
+	}
+	if admits, err := ctx.poolAdmits(inst, below, nil, elements[0]); err != nil || admits {
+		return elements[0], admits, err
+	}
+	// The one value the feature may hold is not of its type, so it holds none (KerML 1.1 §7.3.4.4).
+	return Value{}, false, inst.lacksFixedValue(name)
+}
+
+// lacksFixedValue refuses the named feature, held to the one value of the feature it subsets, holding none of it:
+// stating no multiplicity, it inherits that one's (SysML v2 §7.6.3).
+func (inst *Instance) lacksFixedValue(name string) error {
+	one := semantics.Bound{Value: 1, Known: true}
+	msg := semantics.Range{Lower: one, Upper: one}.CountViolation(0)
+	return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, ErrMultiplicityViolation, msg)
 }
 
 // holdsOnlyContributions reports whether a feature no value populates makes no object or value of
@@ -1808,6 +2034,11 @@ func (inst *Instance) holdContributions(ctx *Context, fv *FeatureValue, name str
 	return inst.holdContributed(ctx, fv, name, contributed)
 }
 
+// defaultReadBack is the cycle of a feature whose default is read by the value that takes its place.
+type defaultReadBack struct{ error }
+
+func (e *defaultReadBack) Unwrap() error { return e.error }
+
 // holdSubsetterObjects makes a single-valued fv hold what its leading subsetter holds rather than an
 // object of its own, as a collection holds its subsetters' as members (KerML 1.1 §7.3.4.4); false where that holds none.
 func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name string) (bool, error) {
@@ -1816,11 +2047,16 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 	}
 	var contributed []Value
 	var led *FeatureValue
+	open := map[string]bool{}
 	leader := ctx.leadingSubsetter(inst, name)
 	for leader != nil {
 		key := featureValueRef{instance: inst.ID, feature: name}
 		// Features subsetting each other in a ring hold one object, made where the ring closes; so does a
 		// subsetter whose stated value, being read, reads this feature.
+		// A default read while the value that would take its place is being read is no value of the feature.
+		if ctx.leadingSubsetters[key] && fv.Feature.DefaultValue != nil && ctx.holdsData(fv.Feature) {
+			return false, &defaultReadBack{error: fmt.Errorf("%w: %s.%s subsets itself", ErrCyclicFeatureValue, inst.Type.Name, name)}
+		}
 		if ctx.leadingSubsetters[key] || leader.DefaultValue != nil && ctx.materializing[featureValueRef{instance: inst.ID, feature: leader.Name}] > 0 {
 			return false, nil
 		}
@@ -1832,15 +2068,23 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 		if errors.Is(err, errWrittenApart) {
 			return false, ctx.apartBelow(inst, name, err)
 		}
+		if ctx.readsBack(inst, name, err) {
+			return false, nil
+		}
 		if err != nil {
 			return false, ctx.belowErr(inst, "subsetting", leader.Name, name, err)
 		}
 		if contributed, err = ctx.HeldElements(led.HeldValue()); err != nil {
 			return false, err
 		}
-		// One stating no value leads nothing: the next subsetter does.
-		next := ctx.leadingSubsetter(inst, name)
-		if len(contributed) != 0 || next == nil || next.Name == leader.Name {
+		// One stating no value, or data the model leaves open, leads nothing: the next subsetter does.
+		if len(contributed) != 0 && !ctx.statesNone(inst, leader) {
+			break
+		}
+		// A data feature bound to one left unset holds nothing to read as none.
+		open[leader.Name] = ctx.boundToData(inst, leader) || len(ctx.boundSiblings(inst, leader.Name)) > 0
+		next := ctx.leadingSubsetterBut(inst, name, maps.Clone(open))
+		if next == nil || next.Name == leader.Name {
 			break
 		}
 		leader, led = next, nil
@@ -1871,8 +2115,12 @@ func (inst *Instance) holdSubsetterObjects(ctx *Context, fv *FeatureValue, name 
 // refuseBoundOutside reports a feature stating a value (bound, default or initial) other than the one a feature
 // it subsets holds, on every read of it: a subsetter holds no value outside what it subsets (KerML 1.1 §7.3.4.4).
 func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key featureValueRef) error {
-	if fv.Feature == nil || fv.Feature.Symbol == nil || !fv.Materialized {
+	if fv.Feature == nil || fv.Feature.Symbol == nil {
 		return nil
+	}
+	if !fv.Materialized {
+		// A reference holding no object still holds at most one of the parts the features below it name.
+		return ctx.namesPartsApart(inst, key.feature, map[string]bool{})
 	}
 	if err, checked := ctx.boundOutside[key]; checked {
 		// A verdict being reached answers nothing yet: the read asking waits for it.
@@ -1886,7 +2134,10 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	ctx.checkingOutside[key] = true
 	outer := ctx.awaitedOutside
 	ctx.awaitedOutside = map[featureValueRef]bool{}
-	err := inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	err := ctx.namesPartsApart(inst, key.feature, map[string]bool{})
+	if err == nil {
+		err = inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
+	}
 	switch seen := map[string]bool{key.feature: true}; {
 	case err != nil:
 	case fv.Feature.DefaultValue != nil || fv.Written:
@@ -1942,7 +2193,10 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 		}
 		stated, held := elementsOf(again), elementsOf(fv.HeldValue())
 		if len(stated) != len(held) || slices.ContainsFunc(stated, func(value Value) bool {
-			return !slices.ContainsFunc(held, func(in Value) bool { return ctx.equalValues(value, in) })
+			return !slices.ContainsFunc(held, func(in Value) bool {
+				// Two values the model leaves undetermined are no two values to disagree.
+				return ctx.equalValues(value, in) || value.Kind == ValUndetermined && in.Kind == ValUndetermined
+			})
 		}) {
 			return fmt.Errorf("%w: %s.%s: the value of %s reads %s, and no value %s draws from it agrees with it",
 				ErrCyclicFeatureValue, inst.Type.Name, key.feature, key.feature, below.Name, below.Name)
@@ -2034,7 +2288,7 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 			return nil
 		}
 		seen[subKey] = true
-		if !feat.statesValue() && !ctx.written(holder, feat.Name) {
+		if !feat.statesValue() && !ctx.written(holder, feat.Name) && !ctx.boundToData(holder, feat) {
 			// A feature stating none is passed through to those below it that do, without being read.
 			for _, below := range ctx.subsettingFeaturesOf(holder, feat.Name) {
 				if err := stated(holder, &below); err != nil {
@@ -2060,13 +2314,18 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		if errors.Is(err, ErrCyclicFeatureValue) || errors.Is(err, ErrNoValue) {
 			return nil
 		}
+		// One whose value is what reads this feature has none to compare yet: this verdict waits for it.
+		if errors.Is(err, errBindingCycle) && len(ctx.derivingFeatureValues) > 0 {
+			ctx.awaitedOutside[subKey] = true
+			return nil
+		}
 		return err
 	}
 	_, err := ctx.eachSubsetterOf(inst, key.feature, false, stated,
 		func(values []Value) { denotedOutside = denotedOutside || slices.ContainsFunc(values, outside) })
 	if err == nil && denotedOutside {
-		err = fmt.Errorf("feature value %s.%s: %w: a usage subsetting %s states a value that %s, stating another, does not hold",
-			inst.Type.Name, key.feature, ErrMultiplicityViolation, key.feature, key.feature)
+		err = fmt.Errorf("feature value %s.%s: %w: a usage subsetting %s states a value that is no value of %s",
+			inst.Type.Name, key.feature, ErrSubsettingViolation, key.feature, key.feature)
 	}
 	return err
 }
@@ -2104,7 +2363,18 @@ func (inst *Instance) boundOutsideSubsetted(ctx *Context, fv, above *FeatureValu
 					return outside
 				}
 			}
-			if err != nil && !fv.readAsWritten(err) {
+			// A subsetted feature the model leaves open refuses no value of this one.
+			if err != nil && !errors.Is(err, ErrNoValue) && !fv.readAsWritten(err) {
+				return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
+			}
+		}
+		// A single-valued one no feature leads is refused for holding this collection's values: more than it may.
+		if subsetted.Feature.Scalar() && !fv.Feature.Scalar() && ctx.statingValueOf(inst, subsetted, name) == fv.Feature.Name {
+			if ctx.materializing[featureValueRef{instance: inst.ID, feature: name}] > 0 {
+				return errStillMaterializing
+			}
+			if _, err := inst.GetFeatureValue(ctx, name); err != nil && errors.Is(err, ErrMultiplicityViolation) &&
+				!errors.Is(err, errWrittenApart) && ownRefusal(err, inst, name) != nil {
 				return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
 			}
 		}
@@ -2134,7 +2404,9 @@ func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen
 		if ctx.materializing[subsettedKey] > 0 || !subsetted.Materialized && len(ctx.materializing) > 0 {
 			return errStillMaterializing
 		}
-		if _, err := inst.GetFeatureValue(ctx, name); err != nil && ctx.boundOutside[subsettedKey] != nil {
+		// What the subsetted feature's own value is refused for is reported as a value outside it is.
+		if _, err := inst.GetFeatureValue(ctx, name); err != nil &&
+			(ctx.boundOutside[subsettedKey] != nil || !errors.Is(err, ErrNoValue) && !errors.Is(err, errWrittenApart) && ownRefusal(err, inst, name) != nil) {
 			return ctx.belowErr(inst, "subsetted", name, fv.Feature.Name, err)
 		}
 	}
@@ -2144,7 +2416,7 @@ func (inst *Instance) subsettedBoundOutside(ctx *Context, fv *FeatureValue, seen
 // statedBeside reports a subsetter of the named feature of inst, other than the one named, stating a value or assigned one.
 func (ctx *Context) statedBeside(inst *Instance, name, other string) bool {
 	return slices.ContainsFunc(ctx.holdingSubsetters(inst, name, map[string]bool{}), func(feat EffectiveFeature) bool {
-		return feat.Name != other && (feat.statesValue() || ctx.written(inst, feat.Name))
+		return feat.Name != other && (feat.statesValue() || ctx.written(inst, feat.Name) || ctx.boundToData(inst, &feat))
 	})
 }
 
@@ -2157,7 +2429,7 @@ func (ctx *Context) statingValueOf(inst *Instance, subsetted *FeatureValue, name
 	if !subsetted.Feature.Scalar() || !ctx.holdsOneValue(inst, name) {
 		return ""
 	}
-	if leader := ctx.leadingSubsetter(inst, name); leader != nil && (leader.DefaultValue != nil || ctx.written(inst, leader.Name)) {
+	if leader := ctx.leadingSubsetter(inst, name); leader != nil && (leader.DefaultValue != nil || ctx.written(inst, leader.Name) || ctx.boundToData(inst, leader)) {
 		return leader.Name
 	}
 	return ""
@@ -2172,7 +2444,23 @@ func (ctx *Context) written(inst *Instance, name string) bool {
 // valueOutside reports a value of fv that held, whose value other states, does not hold: values that must
 // differ violate held's multiplicity, and two objects made apart that may be one are not merged.
 func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other string, own bool) error {
+	// The refusal is fv's own, whichever feature's read finds it.
+	if err := ctx.outsideRefusal(inst, fv, held, other, own); err != nil && fv.Feature != nil && !errors.Is(err, errWrittenApart) {
+		return &FeatureValueError{Err: err, Instance: inst, Feature: fv.Feature.Name}
+	} else {
+		return err
+	}
+}
+
+// outsideRefusal is the refusal valueOutside reports.
+func (ctx *Context) outsideRefusal(inst *Instance, fv, held *FeatureValue, other string, own bool) error {
 	within := elementsOf(held.HeldValue())
+	// A value the model leaves open differs from none.
+	if slices.ContainsFunc(append(elementsOf(fv.HeldValue()), within...), func(value Value) bool {
+		return value.Kind == ValUndetermined || ctx.HoldsNoValue(value)
+	}) {
+		return nil
+	}
 	for _, value := range elementsOf(fv.HeldValue()) {
 		if slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) }) {
 			continue
@@ -2205,9 +2493,11 @@ func (ctx *Context) valueOutside(inst *Instance, fv, held *FeatureValue, other s
 				return fmt.Errorf("feature value %s.%s: %w: %s", inst.Type.Name, name, ErrTypeMismatch, refusal)
 			}
 		}
-		if other == subsetted {
-			return fmt.Errorf("feature value %s.%s: %w: %s states a value that %s, stating another, does not hold",
-				inst.Type.Name, name, ErrMultiplicityViolation, name, subsetted)
+		// A value the subsetted feature states itself is one its subsetter's must be (KerML 1.1 §7.3.4.4); one it
+		// takes from a subsetter is another value of a feature holding one.
+		if other == subsetted && !held.Feature.defaultIsFallback() {
+			return fmt.Errorf("feature value %s.%s: %w: %s states %s, which is no value of %s",
+				inst.Type.Name, name, ErrSubsettingViolation, name, ctx.heldNames(inst, fv), subsetted)
 		}
 		return fmt.Errorf("feature value %s.%s: %w: %s states a value other than the one %s gives %s, which holds at most one",
 			inst.Type.Name, name, ErrMultiplicityViolation, name, other, subsetted)
@@ -2287,7 +2577,7 @@ func (ctx *Context) heldNames(inst *Instance, fv *FeatureValue) string {
 
 // readAsWritten reports a written value read as written though the feature it subsets holds more than it may.
 func (fv *FeatureValue) readAsWritten(err error) bool {
-	return fv.Written && errors.Is(err, ErrMultiplicityViolation)
+	return fv.Written && (errors.Is(err, ErrMultiplicityViolation) || errors.Is(err, ErrSubsettingViolation))
 }
 
 // mayBeOneObject reports whether value and each of the others are objects of types that are not disjoint,
@@ -2369,6 +2659,9 @@ func (inst *Instance) holdSubsettersBeside(ctx *Context, fv *FeatureValue, name 
 	// A subsetter stating or making a value is read itself: an optional one above it may not hold it yet.
 	for _, holder := range ctx.holdingSubsetters(inst, name, map[string]bool{}) {
 		sub, err := inst.GetFeatureValue(ctx, holder.Name)
+		if ctx.readsBack(inst, name, err) {
+			continue
+		}
 		if err != nil {
 			return ctx.belowErr(inst, "subsetting", holder.Name, name, err)
 		}
@@ -2442,8 +2735,12 @@ func (ctx *Context) reachedBelow(inst *Instance, name string, seen map[string]bo
 // leadingSubsetter is the subsetter whose value a single-valued feature of inst holds: the first stating
 // a value, else the first required one making its own, each reached through optional ones; nil where none is.
 func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeature {
+	return ctx.leadingSubsetterBut(inst, name, map[string]bool{})
+}
+
+// leadingSubsetterBut is leadingSubsetter over the subsetters not named in none, which it adds to.
+func (ctx *Context) leadingSubsetterBut(inst *Instance, name string, none map[string]bool) *EffectiveFeature {
 	// A subsetter read to state no value (`= ()`) leads nothing: the next one does.
-	none := map[string]bool{}
 	for {
 		leader := ctx.leaderBut(inst, name, none)
 		if leader == nil || !ctx.statesNone(inst, leader) {
@@ -2490,17 +2787,34 @@ func (ctx *Context) writtenBelow(inst *Instance, name string, seen map[string]bo
 	return nil
 }
 
-// statesNone reports a feature of inst whose stated value, read, is empty.
+// leftOpen reports a data feature read to hold only values the model leaves undetermined or unset.
+func (ctx *Context) leftOpen(fv *FeatureValue) bool {
+	return ctx.holdsData(fv.Feature) && ctx.holdsOnlyOpen(fv)
+}
+
+// holdsOnlyOpen reports a feature read to hold values, each one the model leaves undetermined or unset.
+func (ctx *Context) holdsOnlyOpen(fv *FeatureValue) bool {
+	held := elementsOf(fv.HeldValue())
+	return len(held) > 0 && !slices.ContainsFunc(held, func(value Value) bool {
+		return value.Kind != ValUndetermined && !ctx.HoldsNoValue(value)
+	})
+}
+
+// statesNone reports a feature of inst whose stated value, read, is empty, or is data the model leaves open.
 func (ctx *Context) statesNone(inst *Instance, feat *EffectiveFeature) bool {
 	fv := inst.FeatureValues[feat.Name]
-	return fv != nil && (feat.DefaultValue != nil || fv.Written) && fv.Materialized && len(elementsOf(fv.HeldValue())) == 0
+	if fv == nil || !fv.Materialized || feat.DefaultValue == nil && !fv.Written && !ctx.boundToData(inst, feat) && len(ctx.boundSiblings(inst, feat.Name)) == 0 {
+		return false
+	}
+	// A part stating or bound to data holds that data, open as the data is.
+	return len(elementsOf(fv.HeldValue())) == 0 || ctx.holdsOnlyOpen(fv)
 }
 
 // settledLeader is leadingSubsetter once each subsetter stating a value ahead of it is read, as one stating none leads nothing.
 func (ctx *Context) settledLeader(inst *Instance, name string) *EffectiveFeature {
 	for {
 		leader := ctx.leadingSubsetter(inst, name)
-		if leader == nil || leader.DefaultValue == nil {
+		if leader == nil || leader.DefaultValue == nil && !ctx.boundToData(inst, leader) {
 			return leader
 		}
 		key := featureValueRef{instance: inst.ID, feature: leader.Name}
@@ -2526,7 +2840,8 @@ func (ctx *Context) statingBelow(inst *Instance, name string, seen map[string]bo
 		if seen[feat.Name] {
 			continue
 		}
-		if feat.DefaultValue != nil {
+		// One bound whole to a part declared alone holds that part, as one stating it does.
+		if feat.DefaultValue != nil || ctx.boundToPartAlone(inst, feat.Name) {
 			return &feat
 		}
 		if stating := ctx.statingBelow(inst, feat.Name, seen); stating != nil {
@@ -2566,8 +2881,8 @@ func (ctx *Context) valueHolder(inst *Instance, feat *EffectiveFeature) *Effecti
 	if feat.DefaultValue != nil || ctx.requiresOwnObject(feat) {
 		return feat
 	}
-	// A required feature a binding identifies with another holds that one's value.
-	if fewestOf(feat.Multiplicity) > 0 && !ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) && ctx.boundByOwners(inst, feat.Name) {
+	// A feature a binding identifies with another holds that one's value.
+	if !ctx.model.semantics.IsConnectorObjectUsage(feat.Symbol) && ctx.boundByOwners(inst, feat.Name) {
 		return feat
 	}
 	for _, name := range ctx.boundConnectorsOf(inst, feat.Name) {
@@ -2656,11 +2971,13 @@ func (ctx *Context) singleValuedAmong(inst *Instance, names []string) *FeatureVa
 // subsetter leads, so the subsetters of one hold one object; false where fv subsets none such.
 func (inst *Instance) holdLedValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
 	subFV := ctx.ledFeature(inst, fv.Feature)
-	if subFV == nil {
+	// A data feature a binding binds to another holds that one's value, set or not, rather than the led one.
+	if subFV == nil || ctx.boundToData(inst, fv.Feature) && ctx.fixedAbove(inst, fv.Feature) == "" {
 		return false, nil
 	}
 	key := featureValueRef{instance: inst.ID, feature: name}
-	if ctx.readingLed[key] {
+	// A led feature gathering what its subsetters hold takes what fv makes rather than giving fv its own.
+	if ctx.readingLed[key] || ctx.collectingSubsets[featureValueRef{instance: inst.ID, feature: subFV.Feature.Name}] {
 		return false, nil
 	}
 	ctx.readingLed[key] = true

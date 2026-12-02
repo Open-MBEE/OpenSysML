@@ -1,0 +1,471 @@
+unset|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+unset|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+unset|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+unset|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+unset||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+unset||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset||r = 3	plain	SysML 7.6.3	r = 3; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+unset||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+unset||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+unset||r = 4	plain	SysML 7.6.3	r = 4; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset||r = 4	stated	SysML 7.6.3	r = 4; w = 4; v = 4
+unset||r = 4	bind	SysML 7.6.3	r = 4; w = 4; v = 4
+unset||r = 4	ref	SysML 7.6.3	r = 4; w = 4; v = 4
+unset|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = []
+unset|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+unset|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: w has no value in the model; v = <undetermined>: v has no value in the model
+unset|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: w has no value in the model; v = []
+unset|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+unset|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: w has no value in the model; v = []
+unset|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+unset|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+unset|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+undet|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+undet|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+undet||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet||r = 3	plain	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet||r = 3	stated	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet||r = 3	bind	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet||r = 3	ref	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet||r = 4	plain	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: k has no value in the model
+undet||r = 4	stated	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet||r = 4	bind	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet||r = 4	ref	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = []
+undet|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+undet|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+undet|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = []
+undet|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+undet|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = []
+undet|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+undet|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+fixed|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+fixed|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+fixed|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[1]|r = 4	plain	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = 3; v = 3
+fixed|[1]|r = 4	stated	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed|[1]|r = 4	bind	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed|[1]|r = 4	ref	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+fixed||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+fixed||r	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r = 3	plain	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+fixed||r = 4	plain	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = 3; v = 3
+fixed||r = 4	stated	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed||r = 4	bind	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed||r = 4	ref	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = []
+fixed|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: r has no value in the model
+fixed|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: v has no value in the model
+fixed|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: v has no value in the model
+fixed|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = []
+fixed|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+fixed|[0..1]|r = 4	plain	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = 3; v = []
+fixed|[0..1]|r = 4	stated	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed|[0..1]|r = 4	bind	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+fixed|[0..1]|r = 4	ref	KerML 8.3.3.3.10 (the pilot reads both values and checks none)	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[1]|r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r	bind	SysML 7.6.3	r = error: subsetted feature w of v: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r	ref	SysML 7.6.3	r = error: subsetted feature w of v: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r = 3	plain	SysML 7.6.3	r = 3; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r = 3	stated	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[1]|r = 3	bind	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[1]|r = 3	ref	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[1]|r = 4	plain	SysML 7.6.3	r = 4; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider|[1]|r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[1]|r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[1]|r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r	bind	SysML 7.6.3	r = error: subsetted feature w of v: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r	ref	SysML 7.6.3	r = error: subsetted feature w of v: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r = 3	plain	SysML 7.6.3	r = 3; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r = 3	stated	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider||r = 3	bind	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider||r = 3	ref	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider||r = 4	plain	SysML 7.6.3	r = 4; w = 2.5; v = error: feature value h.v: multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1
+wider||r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider||r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider||r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[0..1]|r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = []
+wider|[0..1]|r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = <undetermined>: r has no value in the model
+wider|[0..1]|r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = <undetermined>: v has no value in the model
+wider|[0..1]|r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 2.5; v = <undetermined>: v has no value in the model
+wider|[0..1]|r = 3	plain	SysML 7.6.3	r = 3; w = 2.5; v = []
+wider|[0..1]|r = 3	stated	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[0..1]|r = 3	bind	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[0..1]|r = 3	ref	SysML 7.6.3	r = 3; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 3, which is no value of w; v = error: feature value h.v: subsetting violation: v states 3, which is no value of w
+wider|[0..1]|r = 4	plain	SysML 7.6.3	r = 4; w = 2.5; v = []
+wider|[0..1]|r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[0..1]|r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+wider|[0..1]|r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[1]|r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+widerok|[1]|r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+widerok|[1]|r	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r = 3	plain	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[1]|r = 4	plain	SysML 7.6.3	r = 4; w = 3; v = 3
+widerok|[1]|r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[1]|r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[1]|r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+widerok||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = 3
+widerok||r	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r = 3	plain	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok||r = 4	plain	SysML 7.6.3	r = 4; w = 3; v = 3
+widerok||r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok||r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok||r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[0..1]|r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = []
+widerok|[0..1]|r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: r has no value in the model
+widerok|[0..1]|r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: v has no value in the model
+widerok|[0..1]|r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 3; v = <undetermined>: v has no value in the model
+widerok|[0..1]|r = 3	plain	SysML 7.6.3	r = 3; w = 3; v = []
+widerok|[0..1]|r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[0..1]|r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[0..1]|r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+widerok|[0..1]|r = 4	plain	SysML 7.6.3	r = 4; w = 3; v = []
+widerok|[0..1]|r = 4	stated	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[0..1]|r = 4	bind	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+widerok|[0..1]|r = 4	ref	SysML 7.6.3	r = 4; w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+coll|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+coll|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+coll|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+coll|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+coll||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+coll||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll||r = 3	plain	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll||r = 3	stated	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+coll||r = 3	bind	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+coll||r = 3	ref	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+coll||r = 4	plain	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll||r = 4	stated	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+coll||r = 4	bind	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+coll||r = 4	ref	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+coll|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = []
+coll|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+coll|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+coll|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = []
+coll|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+coll|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = []
+coll|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+coll|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+coll|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+collall|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+collall||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall||r = 3	plain	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall||r = 3	stated	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+collall||r = 3	bind	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+collall||r = 3	ref	SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = [3]
+collall||r = 4	plain	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall||r = 4	stated	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+collall||r = 4	bind	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+collall||r = 4	ref	SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = [4]
+collall|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = []
+collall|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: r has no value in the model
+collall|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: k has no value in the model; v = <undetermined>: v has no value in the model
+collall|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = []
+collall|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = <undetermined>: k has no value in the model; v = 3
+collall|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = []
+collall|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+collall|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = <undetermined>: k has no value in the model; v = 4
+self|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+self|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+self|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+self|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+self||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+self||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self||r = 3	plain	SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+self||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+self||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+self||r = 4	plain	SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self||r = 4	stated	SysML 7.6.3	r = 4; w = 4; v = 4
+self||r = 4	bind	SysML 7.6.3	r = 4; w = 4; v = 4
+self||r = 4	ref	SysML 7.6.3	r = 4; w = 4; v = 4
+self|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+self|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+self|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+self|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+self|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+self|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+self|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+selfx|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+selfx||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx||r = 3	plain	SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+selfx||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+selfx||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+selfx||r = 4	plain	SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx||r = 4	stated	SysML 7.6.3	r = 4; w = 4; v = 4
+selfx||r = 4	bind	SysML 7.6.3	r = 4; w = 4; v = 4
+selfx||r = 4	ref	SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+selfx|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = <undetermined>: v has no value in the model; v = <undetermined>: v has no value in the model
+selfx|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+selfx|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = error: feature value h.w: subsetted feature w of v: cyclic feature value dependency: h.w; v = error: subsetted feature w of v: cyclic feature value dependency: h.w
+selfx|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+selfx|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default|[1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = 5
+default|[1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: r has no value in the model
+default|[1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default|[1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default|[1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 5; v = 5
+default|[1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 5; v = 5
+default|[1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default|[1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default|[1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default||r	plain	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = 5
+default||r	stated	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: r has no value in the model
+default||r	bind	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default||r	ref	SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default||r = 3	plain	SysML 7.6.3	r = 3; w = 5; v = 5
+default||r = 3	stated	SysML 7.6.3	r = 3; w = 3; v = 3
+default||r = 3	bind	SysML 7.6.3	r = 3; w = 3; v = 3
+default||r = 3	ref	SysML 7.6.3	r = 3; w = 3; v = 3
+default||r = 4	plain	SysML 7.6.3	r = 4; w = 5; v = 5
+default||r = 4	stated	SysML 7.6.3	r = 4; w = 4; v = 4
+default||r = 4	bind	SysML 7.6.3	r = 4; w = 4; v = 4
+default||r = 4	ref	SysML 7.6.3	r = 4; w = 4; v = 4
+default|[0..1]|r	plain	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = []
+default|[0..1]|r	stated	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: r has no value in the model
+default|[0..1]|r	bind	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default|[0..1]|r	ref	KerML 7.3.4.4, SysML 7.6.3	r = <undetermined>: r has no value in the model; w = 5; v = <undetermined>: v has no value in the model
+default|[0..1]|r = 3	plain	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 5; v = []
+default|[0..1]|r = 3	stated	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[0..1]|r = 3	bind	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[0..1]|r = 3	ref	KerML 7.3.4.4, SysML 7.6.3	r = 3; w = 3; v = 3
+default|[0..1]|r = 4	plain	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 5; v = []
+default|[0..1]|r = 4	stated	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default|[0..1]|r = 4	bind	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+default|[0..1]|r = 4	ref	KerML 7.3.4.4, SysML 7.6.3	r = 4; w = 4; v = 4
+Iqeq	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 1; w = 1; v = 1; u = 1
+Iqequv	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 1; w = 1; u = 1; v = 1
+Iqeq	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 1; w = 1; v = 1; u = 1
+Iqequv	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 1; w = 1; u = 1; v = 1
+Iqset	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 2; w = error: subsetting feature u of w: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: subsetted feature w of v: subsetting feature u of w: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Iqsetuv	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 2; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: subsetted feature w of u: subsetting feature v of w: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Iqset	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 2; w = error: subsetting feature u of w: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: subsetted feature w of v: subsetting feature u of w: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Iqsetuv	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = 2; w = error: subsetting feature v of w: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: subsetted feature w of u: subsetting feature v of w: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Iqunset	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = <undetermined>: q has no value in the model; w = 1; v = 1; u = <undetermined>: u has no value in the model
+Iqunsetuv	bind	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = <undetermined>: q has no value in the model; w = 1; u = <undetermined>: u has no value in the model; v = 1
+Iqunset	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = <undetermined>: q has no value in the model; w = 1; v = 1; u = <undetermined>: q has no value in the model
+Iqunsetuv	stated	KerML 7.3.4.4, SysML 7.6.3	p = 1; q = <undetermined>: q has no value in the model; w = 1; u = <undetermined>: q has no value in the model; v = 1
+Poptbodyunsetuv	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyunsetuv	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyunsetuv	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyunsetvu	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbodyunsetvu	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbodyunsetvu	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbodyuv	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyuv	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyuv	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Poptbodyvu	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbodyvu	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbodyvu	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Poptbounduv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptbounduv	ref	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptbounduv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptboundvu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Poptboundvu	ref	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Poptboundvu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Poptemptyuv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptemptyuv	ref	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptemptyuv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+Poptemptyvu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Poptemptyvu	ref	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Poptemptyvu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+Prequv	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Prequv	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Prequv	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; u = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one; v = error: feature value h.v: multiplicity violation: v states a value other than the one u gives w, which holds at most one
+Preqvu	bind	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Preqvu	ref	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+Preqvu	stated	KerML 7.3.4.4, SysML 7.6.3	p = object A; q = object B; w = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; v = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one; u = error: feature value h.u: multiplicity violation: u states a value other than the one v gives w, which holds at most one
+a	bind	KerML 7.3.4.4, SysML 7.6.3	w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; r = 4; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+a	ref	KerML 7.3.4.4, SysML 7.6.3	w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; r = 4; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+a	stated	KerML 7.3.4.4, SysML 7.6.3	w = error: subsetting feature v of w: feature value h.v: subsetting violation: v states 4, which is no value of w; r = 4; v = error: feature value h.v: subsetting violation: v states 4, which is no value of w
+d	stated	KerML 7.3.4.4, SysML 7.6.3	w = error: cyclic feature value dependency: h.w subsets itself; r = error: cyclic feature value dependency: h.w subsets itself; v = error: cyclic feature value dependency: h.w subsets itself
+d	bind	KerML 7.3.4.4, SysML 7.6.3	w = error: cyclic feature value dependency: h.w subsets itself; r = error: cyclic feature value dependency: h.w subsets itself; v = error: cyclic feature value dependency: h.w subsets itself
+d	ref	KerML 7.3.4.4, SysML 7.6.3	w = error: cyclic feature value dependency: h.w subsets itself; r = error: cyclic feature value dependency: h.w subsets itself; v = error: cyclic feature value dependency: h.w subsets itself
+p	bind	KerML 7.3.4.4, SysML 7.6.3	w = object A; r = object A; v = object A
+p	ref	KerML 7.3.4.4, SysML 7.6.3	w = object A; r = object A; v = object A
+q1	bind	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = 3; v = 3
+q1	ref	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = 3; v = 3
+q1	stated	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = 3; v = 3
+q2	bind	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = 3; v = [3]
+q2	stated	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = 3; v = [3]
+q3	bind	KerML 7.3.4.4, SysML 7.6.3	w = error: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1; r = [3, 4]; v = error: subsetted feature w of v: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1
+q3	ref	KerML 7.3.4.4, SysML 7.6.3	w = error: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1; r = [3, 4]; v = error: subsetted feature w of v: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1
+q3	stated	KerML 7.3.4.4, SysML 7.6.3	w = error: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1; r = [3, 4]; v = error: subsetted feature w of v: feature value h.w: multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1
+q4	bind	KerML 7.3.4.4, SysML 7.6.3	o = object A; w = object A; r = []; v = []
+q4	ref	KerML 7.3.4.4, SysML 7.6.3	o = object A; w = object A; r = []; v = []
+q4	stated	KerML 7.3.4.4, SysML 7.6.3	o = object A; w = object A; r = []; v = []
+u	bind	KerML 7.3.4.4, SysML 7.6.3	w = <undetermined>: w has no value in the model; r = <undetermined>: w has no value in the model; v = <undetermined>: w has no value in the model
+u	stated	KerML 7.3.4.4, SysML 7.6.3	w = <undetermined>: w has no value in the model; r = <undetermined>: w has no value in the model; v = <undetermined>: w has no value in the model
+manyunset	stated	KerML 7.3.4.4, SysML 7.6.3	w = <undetermined>: r has no value in the model; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+manyunset	bind	KerML 7.3.4.4, SysML 7.6.3	w = <undetermined>: w has no value in the model; r = <undetermined>: r has no value in the model; v = <undetermined>: v has no value in the model
+manyunset	ref	KerML 7.3.4.4, SysML 7.6.3	w = <undetermined>: w has no value in the model; r = <undetermined>: r has no value in the model; v = <undetermined>: v has no value in the model
+manyfixed	stated	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+manyfixed	bind	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = <undetermined>: r has no value in the model; v = <undetermined>: v has no value in the model
+manyfixed	ref	KerML 7.3.4.4, SysML 7.6.3	w = 3; r = <undetermined>: r has no value in the model; v = <undetermined>: v has no value in the model
+twoopt	stated	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+twoopt	bind	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+twoopt	ref	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+twooptmany	stated	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+twooptmany	bind	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+twooptmany	ref	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = []; v = []
+tworef	stated	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+tworef	bind	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+tworef	ref	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+tworefmany	stated	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+tworefmany	bind	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+tworefmany	ref	KerML 7.3.4.4, SysML 7.6.3	w = [<undetermined>, object A]; r = <undetermined>: r has no value in the model; v = <undetermined>: r has no value in the model
+twotwo	stated	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+twotwo	bind	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+twotwo	ref	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+twotwomany	stated	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+twotwomany	bind	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+twotwomany	ref	KerML 7.3.4.4, SysML 7.6.3	w = [object A, object B]; r = [object A, object B]; v = [object A, object B]
+emptysrc_optw_plain_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; v = []; u = object B
+emptysrc_optw_plain_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; v = []; u = object B
+emptysrc_optw_plain_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; u = object B; v = []
+emptysrc_optw_plain_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; u = object B; v = []
+emptysrc_optw_both_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+emptysrc_optw_both_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+emptysrc_optw_both_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+emptysrc_optw_both_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+emptysrc_manyw_plain_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object B]; v = []; u = object B
+emptysrc_manyw_plain_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object B]; v = []; u = object B
+emptysrc_manyw_plain_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object B]; u = object B; v = []
+emptysrc_manyw_plain_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object B]; u = object B; v = []
+emptysrc_manyw_both_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object A]; v = []; u = [object A]
+emptysrc_manyw_both_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object A]; v = []; u = [object A]
+emptysrc_manyw_both_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object A]; u = [object A]; v = []
+emptysrc_manyw_both_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = [object A]; u = [object A]; v = []
+emptysrc_refw_plain_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; v = []; u = object B
+emptysrc_refw_plain_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; v = []; u = object B
+emptysrc_refw_plain_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; u = object B; v = []
+emptysrc_refw_plain_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object B; u = object B; v = []
+emptysrc_refw_both_vu	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+emptysrc_refw_both_vu	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; v = []; u = object A
+emptysrc_refw_both_uv	stated	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []
+emptysrc_refw_both_uv	bind	KerML 7.3.4.4, SysML 7.6.3	p = []; q = object A; w = object A; u = object A; v = []

@@ -503,7 +503,7 @@ func (ctx *Context) unstatedMultiplicity(sym, owner *symbols.Symbol, path map[*s
 // subsettedBound bounds a valued feature declaring none by the upper bound of the type-owned feature
 // it subsets, references or crosses: no default of one is declared for it (SysML v2 §7.6.3).
 func (ctx *Context) subsettedBound(sym, owner *symbols.Symbol, path map[*symbols.Symbol]bool) (semantics.Range, bool, bool) {
-	if !bindsValue(sym) || ctx.model.semantics.ImplicitMultiplicityApplies(sym) {
+	if !bindsValue(sym) && !ctx.boundWhole(sym, owner) || ctx.model.semantics.ImplicitMultiplicityApplies(sym) {
 		return semantics.Range{}, false, false
 	}
 	inherited, ok, stated := ctx.inheritedMultiplicity(sym, owner, path, true)
@@ -511,6 +511,15 @@ func (ctx *Context) subsettedBound(sym, owner *symbols.Symbol, path map[*symbols
 		return semantics.Range{}, false, false
 	}
 	return semantics.Range{Lower: semantics.Bound{Known: true}, Upper: inherited.Upper}, stated, true
+}
+
+// boundWhole reports a feature of owner that one of owner's bindings binds whole to another: it is valued
+// as one stating that feature is.
+func (ctx *Context) boundWhole(sym, owner *symbols.Symbol) bool {
+	return slices.ContainsFunc(ctx.objectBindings(owner), func(binding lower.Binding) bool {
+		return wholeFeatureEnd(binding.Ends[0]) && wholeFeatureEnd(binding.Ends[1]) && !ctx.bindingStatesLinks(binding) &&
+			(binding.Ends[0].Path == sym.Name || binding.Ends[1].Path == sym.Name)
+	})
 }
 
 // bindsValue reports a feature whose declaration binds it a value (`= v`, `default v`).

@@ -65,13 +65,14 @@ client always handles it and only these functions act on it.")
   (or (lsp-workspace-root) (sysml--project-root)))
 
 (defun sysml-lsp--find-server ()
-  "Return the language server executable, or nil when none is found."
-  (sysml--find-server (sysml-lsp--project-root)))
+  "Return the language server executable, or nil when none is found.
+For a buffer on another host it is one of that host."
+  (sysml--find-server (sysml-lsp--project-root) t))
 
 (defun sysml-lsp--find-tool ()
   "Return the `sysml' executable to run Run and Evaluate lenses with, or nil.
 See `sysml-find-tool'."
-  (sysml-find-tool (sysml-lsp--find-server) (sysml-lsp--project-root)))
+  (sysml-find-tool (sysml-lsp--find-server) (sysml-lsp--project-root) t))
 
 ;;;; Commands the server's code lenses invoke
 
@@ -117,7 +118,10 @@ See `sysml-run-element'."
 (defun sysml-lsp--workspace ()
   "Return the current buffer's `sysml-lsp' workspace, or nil."
   (seq-find (lambda (ws)
-              (eq (lsp--client-server-id (lsp--workspace-client ws)) 'sysml-lsp))
+              ;; lsp-mode registers the client again, under the second name,
+              ;; for buffers on another host.
+              (memq (lsp--client-server-id (lsp--workspace-client ws))
+                    '(sysml-lsp sysml-lsp-tramp)))
             (lsp-workspaces)))
 
 (defun sysml-lsp-stdlib-buffer (uri)
@@ -156,15 +160,18 @@ They follow the locations in files."
 (advice-add 'lsp--locations-to-xref-items :around #'sysml-lsp--xref-library-items)
 
 (defun sysml-lsp--server-command ()
-  "Return the command to start the language server with."
-  (sysml--server-command (sysml-lsp--project-root)))
+  "Return the command to start the language server with.
+The executable is named as its own host names it, since lsp-mode starts
+it there."
+  (let ((command (sysml--server-command (sysml-lsp--project-root) t)))
+    (cons (file-local-name (car command)) (cdr command))))
 
 (defun sysml-lsp--server-found-p ()
   "Return non-nil when a language server is found for this buffer.
 Say so when the only one is a build the project may not run, which
 lsp-mode would otherwise report as no server at all."
   (let ((root (sysml-lsp--project-root)))
-    (cond ((sysml--find-server root) t)
+    (cond ((sysml--find-server root t) t)
           ((sysml--refused-project-build sysml--server-executable root)
            (message "%s" (sysml--missing-server root))
            nil))))

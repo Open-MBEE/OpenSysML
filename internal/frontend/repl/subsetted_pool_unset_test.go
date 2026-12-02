@@ -5,12 +5,12 @@ import (
 	"testing"
 )
 
-// A collection naming a feature with no value reads as undetermined beside a required subsetter that draws no
-// value, a multiplicity violation; one naming its optional subsetter is a cycle on both. Either read order.
+// A collection naming a feature with no value reads as undetermined, and so does a required subsetter below it,
+// as open as the collection; one naming its optional subsetter is a cycle on both. Either read order.
 func TestEvalReadsASubsettedCollectionWithAnUnsetElement(t *testing.T) {
 	cases := []struct{ name, body, subsetter, pool, sub string }{
 		{"required subsetter", "attribute vals : Integer [*] = (1, k); attribute pick : Integer [1] :> vals;", "pick",
-			"<undetermined>: k has no value in the model", "multiplicity violation: 0 value(s) bound to a feature with multiplicity lower bound 1"},
+			"<undetermined>: k has no value in the model", "<undetermined>: b.pick has no value in the model"},
 		{"named optional subsetter", "attribute vals : Integer [*] = (s, k); attribute s : Integer [0..1] :> vals;", "s",
 			"cyclic feature value dependency: b.vals", "cyclic feature value dependency: b.vals"},
 	}

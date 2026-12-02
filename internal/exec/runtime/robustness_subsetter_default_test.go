@@ -227,26 +227,34 @@ func TestRuntimeRobustnessCollectionReadBeforeSubsetterWrite(t *testing.T) {
 }
 
 // A required reference draws from the feature it subsets that states its values, or from the binding
-// that identifies it, not from a `default` it also subsets, which yields to the value it holds.
+// that identifies it, not from a `default` it also subsets, which yields to the value it holds. One its
+// owner binds whole states no multiplicity as one stating a value does, so it takes the collection's (SysML v2 §7.6.3).
 func TestRuntimeRobustnessCollectionDefaultBesideAnotherSource(t *testing.T) {
 	cases := []struct {
 		name, body string
 		paths      []string
+		many       bool
 	}{
 		{"a stated collection", "part y : Node; part z : Node; part f : Node [*] = (y); part w : Node [*] default z; ref part v : Node :> w, f;",
-			[]string{"v", "w", "y", "z"}},
+			[]string{"v", "w", "y", "z"}, false},
 		{"a binding of the owner", "part y : Node; part bag { part z : Node; part w : Node [*] default z; ref part v : Node :> w; } bind bag.v = y;",
-			[]string{"bag.v", "bag.w", "y", "bag.z"}},
+			[]string{"bag.v", "bag.w", "y", "bag.z"}, false},
 		{"a binding", "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w; bind v = y;",
-			[]string{"v", "w", "y", "z"}},
+			[]string{"v", "w", "y", "z"}, true},
+		{"a stated value", "part y : Node; part z : Node; part w : Node [*] default z; ref part v : Node :> w = y;",
+			[]string{"v", "w", "y", "z"}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			for _, order := range readOrders(tc.paths) {
 				held := readsOfBox(t, tc.body, order, nil)
 				v, w, y, z := held[tc.paths[0]], held[tc.paths[1]], held[tc.paths[2]], held[tc.paths[3]]
-				if want := "[" + y + "]"; v != y || w != want || z == y {
-					t.Errorf("read order %v: v = %s, w = %s, want %s and %s", order, v, w, y, want)
+				want, wantV := "["+y+"]", y
+				if tc.many {
+					wantV = want
+				}
+				if v != wantV || w != want || z == y {
+					t.Errorf("read order %v: v = %s, w = %s, want %s and %s", order, v, w, wantV, want)
 				}
 			}
 		})
@@ -286,8 +294,13 @@ func TestRuntimeRobustnessBoundReferenceHoldsOtherEnd(t *testing.T) {
 			}
 			for _, order := range readOrders(paths) {
 				held := readsOfBox(t, tc.body, order, nil)
-				if held["v"] != held["y"] {
-					t.Errorf("read order %v: v = %s, want the object of y, %s", order, held["v"], held["y"])
+				// Below a collection it states no multiplicity, so it takes the collection's (SysML v2 §7.6.3).
+				wantV := held["y"]
+				if tc.w == "[%s]" {
+					wantV = "[" + wantV + "]"
+				}
+				if held["v"] != wantV {
+					t.Errorf("read order %v: v = %s, want the object of y, %s", order, held["v"], wantV)
 				}
 				if want := strings.Replace(tc.w, "%s", held["y"], 1); held["w"] != want {
 					t.Errorf("read order %v: w = %s, want %s", order, held["w"], want)

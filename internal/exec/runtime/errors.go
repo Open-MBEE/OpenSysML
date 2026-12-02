@@ -62,6 +62,10 @@ var (
 	// ErrMultiplicityViolation is returned when a feature value access/assignment violates multiplicity bounds.
 	ErrMultiplicityViolation = errors.New("multiplicity violation")
 
+	// ErrSubsettingViolation is returned when a feature states a value that the feature it subsets, stating
+	// another, does not hold: its values are values of that feature (KerML 1.1 §7.3.4.4).
+	ErrSubsettingViolation = errors.New("subsetting violation")
+
 	// errInfiniteLowerBound is returned when a collection is filled to a lower bound of *,
 	// which requires no finite number of values; it is a multiplicity violation.
 	errInfiniteLowerBound = fmt.Errorf("%w: infinite lower bound", ErrMultiplicityViolation)

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -34,6 +35,8 @@ type Context struct {
 	// interrupt, when set, stops every run at its next step once raised: a
 	// shared flag, so a driver stops runs under way without holding them.
 	interrupt *atomic.Bool
+	// traceStop is scoped to one trace search branch; the driver flag stays independent.
+	traceStop context.Context
 	// flowShares caches, by graph, whether two moves of its flow may touch what another does.
 	flowShares map[*lower.ActionGraph]bool
 	created    []int64
@@ -398,6 +401,12 @@ type Context struct {
 	checkingOutside map[featureValueRef]bool
 	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
 	awaitedOutside map[featureValueRef]bool
+	// settled is the objects whose subsetting features were read together (settleSubsetting).
+	settled map[int64]bool
+	// settledRefusals is what those reads reported, by the feature read.
+	settledRefusals map[featureValueRef]error
+	// readingBound is the features whose bound features are being read ahead of them (readBoundData).
+	readingBound map[featureValueRef]bool
 	// materializing counts the reads materializing each feature value.
 	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
@@ -504,6 +513,9 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		boundOutside:            make(map[featureValueRef]error),
 		checkingOutside:         make(map[featureValueRef]bool),
 		awaitedOutside:          make(map[featureValueRef]bool),
+		settled:                 make(map[int64]bool),
+		settledRefusals:         make(map[featureValueRef]error),
+		readingBound:            make(map[featureValueRef]bool),
 		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
@@ -1232,9 +1244,10 @@ func (ctx *Context) incrementStep() error {
 // with ErrInterrupted. The flag is shared, and the driver lowers it again.
 func (ctx *Context) SetInterrupt(flag *atomic.Bool) { ctx.interrupt = flag }
 
-// interrupted reports whether the interrupt flag is raised.
+// interrupted reports whether the driver stopped execution or the trace search ended.
 func (ctx *Context) interrupted() bool {
-	return ctx.interrupt != nil && ctx.interrupt.Load()
+	return (ctx.interrupt != nil && ctx.interrupt.Load()) ||
+		(ctx.traceStop != nil && ctx.traceStop.Err() != nil)
 }
 
 // stepLimitExceeded reports the step budget spent, naming the variable that raises

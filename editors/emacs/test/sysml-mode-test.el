@@ -14,6 +14,7 @@
 (require 'ert-x)
 (require 'imenu)
 (require 'sysml-mode)
+(require 'sysml-test)
 
 ;; No test reads or writes the answers of whoever runs the suite.
 (setq sysml-project-builds-file
@@ -657,6 +658,274 @@ user's other settings."
             (should (equal (sysml-find-tool nil nil) (expand-file-name "sysml" beside)))))
       (delete-directory root t)
       (delete-directory beside t))))
+
+;;;; Running on another host
+
+(ert-deftest sysml-mode-finds-the-tool-on-the-host-of-a-remote-directory ()
+  (sysml-test--with-remote-host root path
+    (let ((tool (expand-file-name "sysml" path))
+          (default-directory root)
+          (exec-path nil))
+      (sysml-test--executable tool)
+      ;; On that host's `exec-path', named as the host names it.
+      (should (equal (sysml-find-tool nil nil t) tool))
+      (should-not (sysml-find-tool nil nil))
+      ;; Beside a server the host names, which is where Emacs must look.
+      (cl-letf (((symbol-function 'executable-find) #'ignore))
+        (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                       (concat (file-remote-p root) tool))))
+      ;; In the remote project's own build.
+      (let ((build (expand-file-name "bin/sysml" root))
+            (sysml-project-builds (list (cons root t))))
+        (sysml-test--executable build)
+        (should (equal (sysml-find-tool nil root t) build))))))
+
+(ert-deftest sysml-mode-checks-a-configured-server-on-the-host-it-runs-on ()
+  (sysml-test--with-remote-host root path
+    (let* ((default-directory root)
+           (sysml-lsp-server-path (expand-file-name "sysml-lsp" path))
+           (checked nil))
+      (sysml-test--executable sysml-lsp-server-path)
+      (cl-letf* ((executable-p (symbol-function 'file-executable-p))
+                 ((symbol-function 'file-executable-p)
+                  (lambda (file) (push file checked) (funcall executable-p file))))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))
+        (should (equal checked (list (concat (file-remote-p root) sysml-lsp-server-path))))))))
+
+(ert-deftest sysml-mode-names-a-configured-server-of-a-home-directory-in-full ()
+  (sysml-test--with-remote-host root _path
+    (let ((default-directory root)
+          (sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (let ((server (sysml--find-server nil t)))
+          (should (file-name-absolute-p server))
+          (should-not (string-prefix-p "~" server))
+          (should (equal server
+                         (file-local-name
+                          (expand-file-name (concat (file-remote-p root)
+                                                    sysml-lsp-server-path))))))))
+    ;; On this machine the name is left as it was written.
+    (let ((sysml-lsp-server-path "~/bin/sysml-lsp"))
+      (cl-letf (((symbol-function 'file-executable-p) #'always))
+        (should (equal (sysml--find-server nil t) sysml-lsp-server-path))))))
+
+(ert-deftest sysml-mode-does-not-find-an-executable-in-a-remote-directory-itself ()
+  (sysml-test--with-remote-host root path
+    (let ((default-directory root)
+          (sysml-lsp-server-path nil)
+          (exec-path nil))
+      (dolist (f '("sysml-lsp" "sysml"))
+        (sysml-test--executable (expand-file-name f root)))
+      (should-not (sysml--find-server root t))
+      (should-not (sysml-find-tool nil root t))
+      ;; Nor when that host's path holds no other directory.
+      (cl-letf (((symbol-function 'exec-path)
+                 (lambda () (list (file-local-name root)))))
+        (should-not (sysml--find-server root t))
+        (should-not (sysml-find-tool nil root t)))
+      ;; Written under its remote name, so that TRAMP forgets it was not there.
+      (sysml-test--executable (concat (file-remote-p root) (expand-file-name "sysml" path)))
+      (should (equal (sysml-find-tool nil root t) (expand-file-name "sysml" path))))))
+
+;; Emacs on Windows names its own executables with `.exe', which a host
+;; reached over TRAMP does not.
+(ert-deftest sysml-mode-names-an-executable-as-its-host-does ()
+  (sysml-test--with-remote-host root path
+    (let* ((host (file-remote-p root))
+           (local (file-name-as-directory (make-temp-file "local" t)))
+           (default-directory root)
+           (sysml-lsp-server-path nil)
+           (sysml-project-builds (list (cons root t) (cons local t))))
+      (unwind-protect
+          (progn
+            (dolist (f '("sysml-lsp" "sysml"))
+              (sysml-test--executable (expand-file-name f path))
+              (sysml-test--executable (expand-file-name (concat "bin/" f) root))
+              (sysml-test--executable (expand-file-name (concat "bin/" f ".exe") local)))
+            (let ((sysml--executable-suffix ".exe")
+                  (exec-suffixes '(".exe" ""))
+                  (exec-path nil))
+              ;; On the path of the other host, and beside the server there.
+              (should (equal (sysml--find-server nil t) (expand-file-name "sysml-lsp" path)))
+              (should (equal (sysml-find-tool nil nil t) (expand-file-name "sysml" path)))
+              (should (equal (sysml-find-tool (expand-file-name "sysml-lsp" path) nil t)
+                             (concat host (expand-file-name "sysml" path))))
+              ;; A build of the other host, and one of this machine.
+              (should (equal (sysml--find-server root t)
+                             (expand-file-name "bin/sysml-lsp" root)))
+              (should (equal (sysml-find-tool nil root t)
+                             (expand-file-name "bin/sysml" root)))
+              (let ((default-directory local))
+                (should (equal (sysml--find-server local)
+                               (expand-file-name "bin/sysml-lsp.exe" local)))
+                (should (equal (sysml-find-tool nil local)
+                               (expand-file-name "bin/sysml.exe" local)))
+                (should (equal (sysml-find-tool (expand-file-name "bin/sysml-lsp.exe" local)
+                                                nil)
+                               (expand-file-name "bin/sysml.exe" local))))))
+        (delete-directory local t)))))
+
+(ert-deftest sysml-mode-run-paths-are-those-of-the-host-of-the-file ()
+  (let ((file "/sysmlmock:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/work/a" "/sysmlmock:far:/work/a"
+                                           "/sysmlmock:other:/work/b" "/sysmlmock:far:/lib"))
+                   '("/sysmlmock:far:/work/a" "/sysmlmock:far:/lib")))
+    ;; The same directory of this machine does not hold a file of that host.
+    (should (equal (sysml-run-paths file '("/work/a")) (list file)))
+    (should (equal (sysml-run-paths "/work/a/m.sysml" '("/work/a" "/sysmlmock:far:/work/a"))
+                   '("/work/a")))))
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-reached-by-another-method ()
+  ;; `scp' and `ssh' log in with the same command: the same account of a
+  ;; host, which is run on under the name of the file.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml")
+        ;; The same program given another argument may reach another machine.
+        (tramp-methods (cons '("sshelsewhere"
+                               (tramp-login-program "ssh")
+                               (tramp-login-args (("-F" "elsewhere") ("%h")))
+                               (tramp-remote-shell "/bin/sh")
+                               (tramp-remote-shell-args ("-c")))
+                             tramp-methods)))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/scp:far:/lib"
+                                           "/scp:other:/lib" "/scp:someone@far:/lib"
+                                           "/sudo:far:/lib" "/sshelsewhere:far:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib")))
+    (should (equal (sysml-run-paths file '("/sshelsewhere:far:/work/a" "/scp:far:/work"))
+                   '("/ssh:far:/work")))
+    ;; `sshx' differs from `ssh' in the terminal and the shell it asks for only.
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/sshx:far:/lib"
+                                           "/scpx:far:/more" "/sshx:other:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))))
+
+(defmacro sysml-test--with-ssh-config (config &rest body)
+  "Run BODY with the methods `sysmlssh' and `sysmlscp' reading the ssh CONFIG.
+It is skipped where `ssh' cannot say how it would log in."
+  (declare (indent 1))
+  `(let* ((file (make-temp-file "ssh-config" nil nil ,config))
+          (method `((tramp-login-program "ssh")
+                    (tramp-login-args (("-F" ,file) ("-l" "%u") ("-p" "%p") ("%h")))
+                    (tramp-remote-shell "/bin/sh")
+                    (tramp-remote-shell-args ("-c")))))
+     (require 'tramp)
+     (unwind-protect
+         (let ((tramp-methods `(("sysmlssh" ,@method) ("sysmlscp" ,@method)
+                                ,@tramp-methods)))
+           (skip-unless (eq 0 (ignore-errors
+                                (call-process "ssh" nil nil nil "-F" file "-G" "far"))))
+           ,@body)
+       (delete-file file))))
+
+(ert-deftest sysml-mode-run-paths-match-the-user-ssh-would-log-in ()
+  ;; No connection is open: the configuration of `ssh' names the account.
+  (sysml-test--with-ssh-config "Host far\n  User root\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:root@far:/lib"
+                                      "/sysmlscp:someone@far:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:root@far:/work/a/m.sysml"
+                                    '("/sysmlssh:root@far:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:root@far:/work/a" "/sysmlssh:root@far:/lib")))))
+
+(ert-deftest sysml-mode-run-paths-match-the-port-ssh-would-reach ()
+  ;; The configuration of `ssh' gives the port of a name that has none.
+  (sysml-test--with-ssh-config "Host far\n  Port 2222\n"
+    (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                    '("/sysmlssh:far:/work/a" "/sysmlscp:far#2222:/lib"
+                                      "/sysmlscp:far#22:/more"))
+                   '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+    (should (equal (sysml-run-paths "/sysmlssh:far#22:/work/a/m.sysml"
+                                    '("/sysmlssh:far#22:/work/a" "/sysmlscp:far:/lib"))
+                   '("/sysmlssh:far#22:/work/a")))))
+
+(ert-deftest sysml-mode-run-paths-leave-out-an-alias-another-method-sends-elsewhere ()
+  ;; Two methods of `ssh' whose arguments send one alias to two machines.
+  (sysml-test--with-ssh-config "Host far\n  HostName one.example\n"
+    (let* ((elsewhere (make-temp-file "ssh-config" nil nil
+                                      "Host far\n  HostName two.example\n"))
+           (tramp-methods
+            `(("sysmlelsewhere"
+               (tramp-login-program "ssh")
+               (tramp-login-args (("-F" ,elsewhere) ("-l" "%u") ("-p" "%p") ("%h")))
+               (tramp-remote-shell "/bin/sh")
+               (tramp-remote-shell-args ("-c")))
+              ,@tramp-methods)))
+      (unwind-protect
+          (progn
+            (should (equal (sysml-run-paths "/sysmlssh:far:/work/a/m.sysml"
+                                            '("/sysmlssh:far:/work/a" "/sysmlscp:far:/lib"
+                                              "/sysmlelsewhere:far:/more"))
+                           '("/sysmlssh:far:/work/a" "/sysmlssh:far:/lib")))
+            ;; The run is on the host of the model, whichever folder is last.
+            (should (equal (sysml-run-paths "/sysmlelsewhere:far:/work/a/m.sysml"
+                                            '("/sysmlelsewhere:far:/work/a"
+                                              "/sysmlssh:far:/lib"))
+                           '("/sysmlelsewhere:far:/work/a"))))
+        (delete-file elsewhere)))))
+
+;; Stands for `tramp-get-remote-uid': the test account may have no name.
+(defun sysml-test--remote-uid (_vec _id-format) "someone")
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-default-port ()
+  ;; `ssh' reaches port 22 when the file name gives none.
+  (require 'tramp)
+  (let ((file "/ssh:far:/work/a/m.sysml"))
+    (should (equal (sysml-run-paths file '("/ssh:far:/work/a" "/ssh:far#22:/lib"
+                                           "/scp:far#22:/more" "/ssh:far#2222:/lib"))
+                   '("/ssh:far:/work/a" "/ssh:far:/lib" "/ssh:far:/more")))
+    (should (equal (sysml-run-paths "/ssh:far#22:/work/a/m.sysml"
+                                    '("/ssh:far#22:/work/a" "/scp:far:/lib"))
+                   '("/ssh:far#22:/work/a" "/ssh:far#22:/lib")))
+    ;; No port is known for a method that logs in with another program.
+    (should-not (sysml--same-host-p "/sudo:far:/lib" "/sudo:far#22:/lib"))))
+
+(ert-deftest sysml-mode-run-paths-keep-a-folder-naming-the-account-logged-in ()
+  ;; A file name that gives no user is of the account its connection logged in.
+  (sysml-test--with-remote-host root _path
+    (cl-letf (((symbol-function 'tramp-get-remote-uid) #'sysml-test--remote-uid))
+      (let* ((host (tramp-file-name-host (tramp-dissect-file-name root)))
+             (named (format "/sysmlmock:someone@%s:" host))
+             (other (format "/sysmlmock:another@%s:" host))
+             (folder (directory-file-name root))
+             (local (file-local-name folder)))
+        (should (file-exists-p root))
+        (should (equal (sysml-run-paths (concat root "m.sysml")
+                                        (list folder (concat named "/lib")
+                                              (concat other "/lib")))
+                       (list folder (concat (file-remote-p root) "/lib"))))
+        (should (equal (sysml-run-paths (concat named "/work/m.sysml")
+                                        (list (concat named "/work") folder))
+                       (list (concat named "/work") (concat named local))))
+        (should (equal (sysml-run-paths (concat other "/work/m.sysml")
+                                        (list (concat other "/work") folder))
+                       (list (concat other "/work"))))))))
+
+(ert-deftest sysml-mode-runs-an-element-on-the-host-of-its-model ()
+  (sysml-test--with-remote-host root path
+    (let* ((tool (expand-file-name "sysml" path))
+           (model (expand-file-name "model.sysml" root))
+           (ran (expand-file-name "ran" root))
+           (exec-path nil)
+           (compilation-buffer nil))
+      ;; Stands for `sysml': records where it ran and what it was given.
+      (sysml-test--executable tool "#!/bin/sh\n{ pwd; printf '%s\\n' \"$@\"; } > ran\n")
+      (write-region "package Demo { action def Fly; }\n" nil model)
+      (unwind-protect
+          (progn
+            (setq compilation-buffer
+                  (sysml-run-element "action" "Demo::Fly" (list root)
+                                     (let ((default-directory root))
+                                       (sysml-find-tool nil root t))))
+            (sysml-test--wait (lambda () (file-exists-p ran)))
+            (should (equal (with-temp-buffer
+                             (insert-file-contents ran)
+                             (split-string (buffer-string) "\n" t))
+                           (list (directory-file-name (file-local-name root))
+                                 "-action" "Demo::Fly" (file-local-name root)))))
+        (when (buffer-live-p compilation-buffer)
+          (when-let* ((process (get-buffer-process compilation-buffer)))
+            (delete-process process))
+          (kill-buffer compilation-buffer))))))
 
 ;;;; Files and imenu
 

@@ -90,6 +90,27 @@ func (m *Model) SatisfiesElementFilter(f symbols.ElementFilter, cand *symbols.Sy
 	return ok
 }
 
+// filterSubject is the memberElement a condition is judged on: what an alias names
+// (KerML 8.3.4.13.4). A miss is not kept, so the alias's own reference still reports.
+func (m *Model) filterSubject(cand *symbols.Symbol) *symbols.Symbol {
+	if cand.Kind != symbols.SymbolAlias || m.resolver == nil {
+		return cand
+	}
+	seen := map[*symbols.Symbol]bool{}
+	for cur := cand; cur != nil && !seen[cur]; {
+		if cur.Kind != symbols.SymbolAlias {
+			return cur
+		}
+		seen[cur] = true
+		next, ok := m.resolver.AliasTarget(cur)
+		if !ok {
+			break
+		}
+		cur = next
+	}
+	return cand
+}
+
 // EvalElementFilter evaluates a filter condition for one candidate element,
 // returning whether the candidate is selected, or a *FilterError saying why no
 // verdict is possible.
@@ -101,6 +122,7 @@ func (m *Model) EvalElementFilter(f symbols.ElementFilter, cand *symbols.Symbol)
 	if pred == nil {
 		return true, &FilterError{Err: ErrFilterUnevaluable, Reason: "the condition is empty", Span: f.Span}
 	}
+	cand = m.filterSubject(cand)
 	defer m.own(cand).LeaveDoc()
 	key := filterKey{pred: pred, cand: cand}
 	if v, ok := m.filterVerdicts[key]; ok {
@@ -1723,13 +1745,13 @@ func spanOf(n ast.Node) source.Span {
 	return n.Span()
 }
 
-// SimpleSymbolName is a symbol's own name, without the qualification an indexed
-// symbol's name may carry.
+// SimpleSymbolName is a symbol's own name (symbols.MemberName), without the
+// qualification the name of one restored without its scope may carry.
 func SimpleSymbolName(sym *symbols.Symbol) string {
 	if sym == nil {
 		return ""
 	}
-	return symbols.LastSegment(sym.Name)
+	return symbols.MemberName(sym)
 }
 
 // ownerSymbol returns the element a symbol is a member of.
