@@ -85,6 +85,7 @@ const (
 	CapabilityStateTrace                     = sysmlgrpc.CapabilityStateTrace
 	CapabilityActionTrace                    = sysmlgrpc.CapabilityActionTrace
 	CapabilityElementProperties              = sysmlgrpc.CapabilityElementProperties
+	CapabilityElementPropertiesImplied       = sysmlgrpc.CapabilityElementPropertiesImplied
 	CapabilityEngines                        = sysmlgrpc.CapabilityEngines
 	CapabilityUndeterminedValue              = sysmlgrpc.CapabilityUndeterminedValue
 	CapabilityCoordinateFrameValues          = sysmlgrpc.CapabilityCoordinateFrameValues
