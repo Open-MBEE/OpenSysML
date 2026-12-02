@@ -3,6 +3,8 @@ package convert
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
 // ExperimentalNotice is the wording every surface reports the RDF mapping's
@@ -33,6 +35,10 @@ func IsExperimental(from, to Format) bool {
 	return from == FormatTurtle || to == FormatTurtle ||
 		from == FormatAPIJSON || to == FormatAPIJSON || from == FormatXMI || from == FormatFMU
 }
+
+// ImpliedOmittedNotice says what output in the notation leaves out when implied relationships are
+// asked for or read (export.ImpliedOmittedNotice).
+const ImpliedOmittedNotice = export.ImpliedOmittedNotice
 
 // Notices lists the experimental notices a conversion between these formats
 // carries, migration first; empty when the conversion is stable.
