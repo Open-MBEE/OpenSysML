@@ -51,6 +51,6 @@
                 (*ast.QualifiedName))))))
       (Alias visibility="default" name="Al" for="Holder::it's")
       (Membership visibility="default"
-        (Usage kind="attribute" name="n" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+        (Usage kind="attribute" name="n" ref=true direction="none" composite=false derived=false ordered=false nonunique=false
           (FeatureChainExpr member="it's"
             (FeatureReference name="h")))))))

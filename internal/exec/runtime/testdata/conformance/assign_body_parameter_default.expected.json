@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"loc": {"type": "Integer", "value": 7},
+		"byDefault": {"type": "Integer", "value": 1},
+		"byBinding": {"type": "Integer", "value": 6},
+		"afterStep": {"type": "Integer", "value": 7},
+		"w": {"type": "Integer", "value": 3}
+	}
+}

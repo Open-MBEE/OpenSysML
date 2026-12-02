@@ -148,6 +148,9 @@ type Run struct {
 	Text        string
 	Destination string
 	Span        Span
+	// Written is where the body writes a link's destination, between the angle
+	// brackets of a Markdown destination that has them; empty where it is not found.
+	Written Span
 }
 
 // RefScheme is the URI scheme under which a link destination names a model
