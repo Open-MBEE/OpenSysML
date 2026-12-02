@@ -54,8 +54,7 @@ func TestGetElementPropertiesTypesAFeatureChainExpression(t *testing.T) {
 }
 
 // The result of an index or select expression has its first operand's types, the operand's
-// kind's when it is untyped (KerML checkIndexExpressionResultSpecialization,
-// checkSelectExpressionResultSpecialization).
+// kind's when it is untyped (KerML 8.3.4.8.6, 8.3.4.8.18).
 func TestGetElementPropertiesTypesAnIndexOrSelectResultByItsOperand(t *testing.T) {
 	r := parseForElementProperties(t, `package Example {
 		part def M { attribute n : ScalarValues::Integer; }
