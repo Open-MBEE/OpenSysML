@@ -430,6 +430,7 @@ func (c *checker) searchFrom(stop context.Context, fresh func() (*Context, error
 	c.inv, c.run = run.inv, run
 	c.asserted = assertedProperties(run.inv)
 	c.watch()
+	c.watchBindings()
 	if c.progress != nil {
 		if run.inv.Horizon != (Horizon{}) {
 			return nil, ErrProgressTimed
@@ -461,6 +462,9 @@ type checker struct {
 	// reduction may order by them, nothing else of the invocation asserting.
 	watched   []lower.Place
 	watchable bool
+	// unordered is set where a flow binds features the search cannot name: no two
+	// moves then commute.
+	unordered bool
 	progress  *progressWalk
 
 	visited map[stateKey]*visitedState

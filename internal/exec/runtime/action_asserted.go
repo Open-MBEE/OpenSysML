@@ -134,8 +134,8 @@ func (perf *actionFrame) ownBindingConflict(ctx *Context) error {
 		if ctx.bindingLinksNothing(binding.Binding) {
 			continue
 		}
-		left, heldLeft, errLeft := own.read(ctx, binding.Ends[0])
-		right, heldRight, errRight := own.read(ctx, binding.Ends[1])
+		left, heldLeft, errLeft := own.read(ctx, perf.heldKey(ctx, binding.In[0], binding.Ends[0]))
+		right, heldRight, errRight := own.read(ctx, perf.heldKey(ctx, binding.In[1], binding.Ends[1]))
 		if errLeft == nil && errRight == nil && heldLeft && heldRight && !ctx.equalValues(left, right) {
 			return &bindingConflictError{Left: binding.Ends[0], Right: binding.Ends[1], LeftValue: left, RightValue: right}
 		}

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -388,6 +389,78 @@ func (c *checker) watch() {
 	}
 }
 
+// watchBindings adds the ends of the bindings the started flows hold between their own
+// features, with what a bound end's value reads; an end it cannot name leaves every
+// move ordered against every other.
+func (c *checker) watchBindings() {
+	seen := make(map[*lower.ActionGraph]bool)
+	for _, exec := range c.inv.Actions {
+		c.watchOwnBindings(exec.graph, seen)
+	}
+	for _, machine := range c.inv.States {
+		for _, behaviors := range machine.graph.Behaviors {
+			for _, behavior := range slices.Concat(behaviors.Entry, behaviors.Do, behaviors.Exit) {
+				c.watchOwnBindings(statedFlow(behavior), seen)
+			}
+		}
+	}
+}
+
+// watchOwnBindings is watchBindings over one flow and the flows nested in it; a flow
+// not yet lowered may bind what the search cannot name.
+func (c *checker) watchOwnBindings(graph *lower.ActionGraph, seen map[*lower.ActionGraph]bool) {
+	if graph == nil || seen[graph] {
+		return
+	}
+	seen[graph] = true
+	for _, binding := range graph.OwnBindings {
+		if c.ctx.bindingLinksNothing(binding.Binding) {
+			continue
+		}
+		for i, end := range binding.Ends {
+			sym, found := c.ctx.model.resolvedName(binding.In[i], end, nil)
+			if !found || sym == nil {
+				c.unordered = true
+				return
+			}
+			c.watchFeature(sym)
+		}
+	}
+	for _, sub := range graph.Subflows {
+		if sub.Graph == nil {
+			c.unordered = true
+			return
+		}
+		c.watchOwnBindings(sub.Graph, seen)
+	}
+}
+
+// watchFeature watches the feature and, where its value is bound to an expression,
+// every feature that expression reads.
+func (c *checker) watchFeature(sym *symbols.Symbol) {
+	at := lower.Place{Sym: sym, Name: sym.Name}
+	if slices.ContainsFunc(c.watched, at.Conflicts) {
+		return
+	}
+	c.watched = append(c.watched, at)
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil || usage.ValueIsInitial {
+		return
+	}
+	fp := c.ctx.model.expressionFootprint(sym.OwnerScope, usage.Value)
+	if fp.Dynamic || fp.Creates || fp.Routes || len(fp.Sends) > 0 || len(fp.Accepts) > 0 {
+		c.unordered = true
+		return
+	}
+	for _, read := range fp.Reads {
+		if read.Sym == nil {
+			c.unordered = true
+			return
+		}
+		c.watchFeature(read.Sym)
+	}
+}
+
 // watchBound adds the other end of each binding connector of the performing object
 // ending at a watched feature, which a write to changes what the constraint reads; it
 // reports whether every such end is a feature of the object itself.
@@ -472,11 +545,11 @@ func (ctx *Context) nestedAsserts(graph *lower.ActionGraph, seen map[*lower.Acti
 // writing a place one of them reads is ordered against every other such move, and
 // against every move where several actions assert, each ending its own.
 func (c *checker) observed(fp lower.Footprint) lower.Footprint {
-	if len(c.watched) == 0 || fp.Dynamic {
+	if len(c.watched) == 0 && !c.unordered || fp.Dynamic {
 		return fp
 	}
 	out := fp
-	if (lower.Relation{}).PlacesMeet(fp.Writes, c.watched) {
+	if c.unordered || (lower.Relation{}).PlacesMeet(fp.Writes, c.watched) {
 		out.Writes = append(out.Writes[:len(out.Writes):len(out.Writes)], assertedOrder)
 	}
 	if len(c.inv.Actions) > 1 {

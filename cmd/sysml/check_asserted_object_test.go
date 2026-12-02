@@ -169,6 +169,40 @@ const assertedObjectModel = `package Ob {
         bind a = Qualified::b;
         first start; then action w { assign b := 9; } then done;
     }
+    action def Forked {
+        attribute n : Integer := 0;
+        attribute m : Integer := 1;
+        attribute a : Integer = n * m;
+        attribute b : Integer := 0;
+        bind a = b;
+        first start;
+        then fork f;
+        then x;
+        then y;
+        action x { assign m := 0; }
+        action y { assign n := 1; }
+    }
+    action def General {
+        attribute a : Integer := 0;
+        attribute b : Integer := 0;
+        bind a = General::b;
+    }
+    action def Hidden :> General {
+        attribute b : Integer := 5;
+        first start; then action w { assign b := 6; } then done;
+    }
+    action def HiddenParted :> General {
+        attribute b : Integer := 5;
+        first start; then action w { assign a := 6; } then done;
+    }
+    action def Plain {
+        attribute b : Integer := 0;
+    }
+    action def Inherited :> Plain {
+        attribute c : Integer := 0;
+        bind c = Plain::b;
+        first start; then action w { assign b := 9; } then done;
+    }
 }
 `
 
@@ -232,6 +266,13 @@ func TestBindingBetweenAnActionsOwnFeaturesIsHeld(t *testing.T) {
 		{"Unlinked", 0, 0, "", 0, []string{"no deadlock or failure"}},
 		// An end qualified by the action names its feature as the plain name does.
 		{"Qualified", 2, 1, "binding conflict: a = 0, b = 9", 2, []string{"standing: not covered", refused}},
+		// Two branches writing what a derived end reads are ordered against each other.
+		{"Forked", 2, 1, "binding conflict: a = 1, b = 0", 2, []string{"standing: not covered", refused}},
+		// An inherited binding reads the general's feature, not a same-named one hiding it.
+		{"Hidden", 0, 0, "", 2, []string{"standing: not covered", refused}},
+		{"HiddenParted", 2, 1, "binding conflict: a = 6, b = 0", 2, []string{"standing: not covered", refused}},
+		// An end qualified by a general names the feature the action inherits.
+		{"Inherited", 2, 1, "binding conflict: c = 0, b = 9", 2, []string{"standing: not covered", refused}},
 	}
 	for _, row := range rows {
 		start := []string{"-action", "Ob::" + row.action}
