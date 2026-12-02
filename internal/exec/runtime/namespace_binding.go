@@ -218,8 +218,12 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
 		_, held := ctx.namespaceBindings[m]
 		_, made := ctx.occurrences[m]
-		// A member with a value of its own keeps the object that value made.
-		return held || made || slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == m })
+		// A member with a value of its own keeps the object that value made, unless the value
+		// is a chain: that is read again.
+		return held || made || slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+			_, chain := m.Decl.(*ast.Usage).Value.(*ast.FeatureChainExpr)
+			return src.usage == m && !chain
+		})
 	})
 	release := ctx.holdStarts(member)
 	objs, bound, err = ctx.resolveNamespaceClass(class, member)
