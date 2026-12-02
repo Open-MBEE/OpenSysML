@@ -283,6 +283,16 @@ func mappingExpressionBodyMemberSubject(graph *rdf.Graph, subject rdf.Term) bool
 	return false
 }
 
+// mappingExpressionBodyParameter reports whether the subject is a parameter an expression body
+// declares (`{ in k { … } … }`): the expression writes it and what its own body declares.
+func mappingExpressionBodyParameter(graph *rdf.Graph, subject rdf.Term) bool {
+	if graph == nil || !strings.HasPrefix(subject.Value, rdf.Expression) {
+		return false
+	}
+	body := firstIRI(graph, firstIRI(graph, subject, pOwningMembership), pMembershipOwningNamespace)
+	return body.IsIRI() && slices.Contains(graph.ObjectsView(body, rdf.OpenSysML+"bodyParameter"), subject)
+}
+
 // MappingMembershipMemberIsElement reports whether the forward mapping emits a
 // membership's member as an Element rather than as an expression part.
 func MappingMembershipMemberIsElement(graph *rdf.Graph, membership, member rdf.Term) bool {
@@ -342,7 +352,7 @@ func mappingMembershipMemberIsElementUncached(
 	if mappingExpressionType(graph, owner) && !ownerIsElement {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(graph, owner) {
+	if mappingExpressionBodyMemberSubject(graph, owner) || mappingExpressionBodyParameter(graph, owner) {
 		return false
 	}
 	// A `for` loop's variable is written in the loop's head, not as a member of its body.

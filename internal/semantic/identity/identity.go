@@ -446,6 +446,12 @@ func (b *builder) qualifiedName(sym *symbols.Symbol) (fqn, derived string, ok bo
 	}
 	fqn = b.idx.GetFQN(sym)
 	if !sym.Named() {
+		// A branch or loop body has no owner of its own: its unnamed member is under the node's.
+		if owner := enclosingSymbol(sym); fqn == "" && owner != nil {
+			if ownerFQN, _, ok := b.qualifiedName(owner); ok {
+				fqn = ownerFQN + "::"
+			}
+		}
 		return fqn, fqn, fqn != ""
 	}
 	return fqn, QualifiedSegments(symbols.NameChain(sym)), true
@@ -543,7 +549,11 @@ func newMemberPositions(scope *symbols.Scope) *memberPositions {
 	case *ast.Definition:
 		positions.members, positions.prefixes = n.Members, n.Prefixes
 	case *ast.Usage:
-		positions.members, positions.prefixes = n.Members, n.Prefixes
+		positions.members, positions.prefixes = ast.UsageBodyMembers(n), n.Prefixes
+	case *ast.SendStatement:
+		positions.members = n.Members
+	case *ast.AssignmentActionNode:
+		positions.members = n.Members
 	}
 	return positions
 }

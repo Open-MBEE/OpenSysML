@@ -15,5 +15,5 @@ package 'esc\'aped' {
 		part :>> Holder::'a\\b';
 	}
 	alias Al for Holder::'it\'s';
-	attribute n = h.'it\'s';
+	ref n = h.'it\'s';
 }
