@@ -211,6 +211,7 @@ func (h *heldObjects) queryContext() queryexec.Context {
 		ElementID: func(sym *symbols.Symbol) (string, error) {
 			return queryexec.ElementIDOf(h.model.elementIDReader(), h.idx, sym)
 		},
+		Rendered: h.model.renderElementIDs,
 	}
 }
 

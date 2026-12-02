@@ -106,6 +106,8 @@ type Session struct {
 	resultViewNames map[string]bool
 	// elementIDs is the reader the session's queries share (elementIDReader).
 	elementIDs sessionElementIDs
+	// renderedIDs caches the table renderings read element ids from.
+	renderedIDs sessionRenderedIDs
 
 	// interrupt is raised by Interrupt to stop the command under way; every
 	// runtime context the session builds watches it. command holds the context

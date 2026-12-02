@@ -3504,3 +3504,8 @@
 [OSML0001]override OpenMBEE.OpenSysML.ExcludedDocument.ToString() -> string!
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator !=(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ExcludedDocument.operator ==(OpenMBEE.OpenSysML.ExcludedDocument? left, OpenMBEE.OpenSysML.ExcludedDocument? right) -> bool
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.RenderNodeShape = "render_node_shape" -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewEdge.ElementId.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewNode.ElementId.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewNode.Shape.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.ViewPort.ElementId.get -> string!

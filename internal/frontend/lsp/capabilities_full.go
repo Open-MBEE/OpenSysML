@@ -20,6 +20,7 @@ func customCapabilities() map[string]any {
 		RenderElementsCapability:     renderElementNames(),
 		RenderDepthCapability:        true,
 		RenderIncludeCapability:      true,
+		RenderNodeShapeCapability:    true,
 		RelatedElementsCapability:    relatedKindNames(),
 		RenderOverlaysCapability:     renderOverlayNames(),
 	}
