@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -212,12 +213,34 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 		}
 		return nil, false, nil
 	}
+	written := ctx.classChainWritten(class)
+	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
+		_, held := ctx.namespaceBindings[m]
+		return held || !isReferenceUsage(m)
+	})
 	release := ctx.holdStarts(member)
 	objs, bound, err = ctx.resolveNamespaceClass(class, member)
 	if started := release(); err == nil && started != nil {
 		return nil, true, started
 	}
-	return objs, bound, err
+	if err != nil || written || !ctx.classChainWritten(class) {
+		return objs, bound, err
+	}
+	// A part this read started assigned a bound chain's end: the references hold that.
+	for _, m := range fresh {
+		delete(ctx.occurrences, m)
+		ctx.unbindNamespace(m)
+	}
+	return ctx.resolveNamespaceClass(class, member)
+}
+
+// classChainWritten reports whether a behavior assigned a feature on a chain the class binds.
+func (ctx *Context) classChainWritten(class *namespaceClass) bool {
+	return slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+		end := src.binding.Ends[src.end]
+		return src.usage == nil && end.Path != "" && end.Index == nil &&
+			ctx.chainWritten(src.binding.Scope, strings.Split(end.Path, "."))
+	})
 }
 
 // namespaceClassMember is the binding class sym belongs to and its member

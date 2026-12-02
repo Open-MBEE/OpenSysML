@@ -178,6 +178,8 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 	construction.expr, _ = value.(*ast.ConstructorExpr)
 	ec.ctx.heldConstruction = construction
 	defer func() { ec.ctx.heldConstruction = construction.outer }()
+	chain, _ := value.(*ast.FeatureChainExpr)
+	written := chain == nil || ec.ctx.chainWritten(sym.OwnerScope, chainSegments(chain))
 	release := ec.ctx.holdStarts(sym)
 	val, err := ec.evaluateDeclared(sym, value)
 	if err != nil {
@@ -191,6 +193,15 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 		ec.ctx.unbindNamespace(sym)
 		rollback()
 		return Value{}, err
+	}
+	// A part this read started assigned the chain's end: the reference holds that.
+	if !written && ec.ctx.chainWritten(sym.OwnerScope, chainSegments(chain)) {
+		if val, err = ec.evaluateDeclared(sym, value); err != nil {
+			ec.ctx.unbindNamespace(sym)
+			rollback()
+			return Value{}, err
+		}
+		ec.ctx.bindNamespace(sym, val)
 	}
 	if construction.object != nil {
 		if err := ec.ctx.startClassifierBehaviors(construction.object, len(ec.ctx.created)); err != nil {

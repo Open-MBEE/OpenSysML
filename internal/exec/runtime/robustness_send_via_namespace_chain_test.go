@@ -467,3 +467,34 @@ func TestRuntimeRobustnessSendViaNamespaceChainUnvaluedShortNarrowerType(t *test
 		}
 	}
 }
+
+// A reference read first holds the object the relay it starts assigns at the chain's end,
+// the one whose send is routed through it.
+func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartRead(t *testing.T) {
+	relay := `part def Relay { ref part sender : Operator [0..1];
+			perform action pin { first start; then assign sender := operator; then done; } }
+		part relay : Relay;
+		`
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) {
+			idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+relay+source+" }", []supplyStep{{"read", 1, false}})
+			for n := range 2 {
+				held, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source"))
+				if err != nil {
+					t.Fatalf("read %d of source: %v", n+1, err)
+				}
+				relay, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::relay"))
+				if err != nil {
+					t.Fatalf("read relay: %v", err)
+				}
+				sender := heldObjects(relay.FeatureValues["sender"].HeldValue())
+				if len(held) != 1 || len(sender) != 1 || held[0].ID != sender[0] {
+					t.Errorf("read %d: source holds %d object(s), relay.sender %v: want the same one", n+1, len(held), sender)
+				}
+			}
+		})
+	}
+}
