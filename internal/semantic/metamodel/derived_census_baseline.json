@@ -61,7 +61,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 72,
-        "digest": "sha256:93e5be13f53220ca299d686330bb998e173cfb6e2dc335c2c8b3fa7ecc901bf9"
+        "digest": "sha256:7aeca66c4a234c0233d02670e40b26566a638d30b879e457e50c7eeafbc971c9"
       },
       {
         "name": "probes",
@@ -85,7 +85,7 @@
         "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
       }
     ],
-    "recorded": "2026-12-01"
+    "recorded": "2026-12-02"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
