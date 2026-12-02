@@ -356,7 +356,7 @@ func mappingQualifiedNameLocalNameUncached(
 		}
 	}
 	if subjectParameters[subject.Value] {
-		return "_subject", true
+		return rdf.SubjectParameterSuffix, true
 	}
 	name := mappingRelationshipMemberName(graph, subject)
 	if name != "" {

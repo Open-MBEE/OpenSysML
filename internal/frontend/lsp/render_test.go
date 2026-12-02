@@ -1509,6 +1509,8 @@ func TestRenderDrawsVerdictsWhenAsked(t *testing.T) {
 	}
 }
 
+// assertEngineRenderMatchesLSP holds the engine to the LSP rendering less its element ids, which
+// the engine, linking no converter, reports none of.
 func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderResult, ports string, show []string) {
 	t.Helper()
 	eng, err := engine.New()
@@ -1548,6 +1550,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 		converted := engine.JRenderNode{
 			ID: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Parent: node.Parent, Inherited: node.Inherited,
+			Shape: node.Shape,
 		}
 		if node.X != nil && node.Y != nil {
 			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed}

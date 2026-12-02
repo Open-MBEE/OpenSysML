@@ -914,7 +914,10 @@ ports, `Route` and `Label`, a tabular rendering its `Columns` and `Rows`, and th
 rendering, its `Frame`: the view's name and view definition and the lines of its exposes,
 filters and annotations compartments (null for a frameless rendering). An item box drawn on a
 connection line names the end the item goes toward as its `Arrow` (`right` or `left`), and a
-state whose substates run in parallel is `Parallel`. What a view leaves unstated
+state whose substates run in parallel is `Parallel`. A node, a port and an edge name the
+element they draw by its `ElementId`, the id the model's written forms give it, which stays the
+same across renderings (empty when no element declares them), and a node names the notation
+outline of its metaclass as its `Shape` (`rectangle`, `stadium`, `actor`). What a view leaves unstated
 stays absent: a node no layout places has a null `Geometry`, one no style colours a null
 `Style`, a view stating no canvas a null `Canvas`, and an element the service located nowhere
 a null `Origin`, never zeros. A layout that only folds or hides a node is `Unplaced`, and one
