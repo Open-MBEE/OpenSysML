@@ -468,15 +468,20 @@ func TestCoreDependencies(t *testing.T) {
 	})
 }
 
-func checkWasmDependencies(t *testing.T, command string, required []string, forbidden func(dependency string) bool) {
+func checkWasmDependencies(t *testing.T, command string, required []string, forbidden func(dependency string) bool, tags ...string) {
 	t.Helper()
 	for _, target := range wasmTargets {
 		t.Run(target.name, func(t *testing.T) {
-			output, err := goFor(target, "list", "-deps", command)
+			args := []string{"-deps"}
+			if len(tags) > 0 {
+				args = append(args, "-tags", strings.Join(tags, ","))
+			}
+			args = append(args, command)
+			output, err := goFor(target, "list", args...)
 			if err != nil {
 				t.Fatalf("go list -deps for %s: %v\n%s", command, err, output)
 			}
-			t.Logf("%s deps of %s:\n%s", target.name, command, output)
+			t.Logf("%s deps of %s (tags %q):\n%s", target.name, command, strings.Join(tags, ","), output)
 			deps := make(map[string]bool)
 			for _, dependency := range strings.Fields(string(output)) {
 				deps[dependency] = true

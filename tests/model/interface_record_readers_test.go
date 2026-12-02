@@ -497,8 +497,8 @@ func TestInterfaceRecordOwnsItsContent(t *testing.T) {
 }
 
 // A record answers the conformance question it was written under: it installs
-// only into a workspace asking the same, and a workspace holding one keeps its
-// mode until the document is hydrated.
+// only into a workspace asking the same, and a workspace holding one hydrates
+// it to change its mode.
 func TestInterfaceRecordConformanceMode(t *testing.T) {
 	t.Parallel()
 	a := []byte("package A { part def P; part def Q :> Missing; }")
@@ -521,28 +521,19 @@ func TestInterfaceRecordConformanceMode(t *testing.T) {
 	}
 
 	ws := model.NewWorkspace()
-	if err := ws.SetConformanceMode(diag.ConformanceStrict); err != nil {
-		t.Fatalf("SetConformanceMode over no recorded document: %v", err)
-	}
-	if err := ws.SetConformanceMode(diag.ConformanceDefault); err != nil {
-		t.Fatal(err)
-	}
 	if err := ws.OpenRecorded(rec, a); err != nil {
 		t.Fatal(err)
 	}
-	var needs *symbols.NeedsHydration
-	err = ws.SetConformanceMode(diag.ConformanceStrict)
-	if !errors.Is(err, symbols.ErrNeedsHydration) || !errors.As(err, &needs) || needs.Doc != "a.sysml" {
-		t.Fatalf("SetConformanceMode over a recorded document: got %v, want a NeedsHydration for a.sysml", err)
-	}
-	if ws.ConformanceMode() != diag.ConformanceDefault {
-		t.Fatalf("the mode moved to %s under a recorded document", ws.ConformanceMode())
+	ws.SetConformanceMode(diag.ConformanceDefault)
+	if !ws.Recorded("a.sysml") {
+		t.Fatal("setting the mode held hydrated a.sysml")
 	}
 	if diags := ws.Diagnostics("a.sysml"); len(diags) != len(rec.Diagnostics) {
 		t.Fatalf("a.sysml reports %d diagnostics, its record stores %d", len(diags), len(rec.Diagnostics))
 	}
-	if err := ws.SetConformanceMode(diag.ConformanceDefault); err != nil {
-		t.Fatalf("SetConformanceMode to the mode held: %v", err)
+	ws.SetConformanceMode(diag.ConformanceStrict)
+	if ws.ConformanceMode() != diag.ConformanceStrict || ws.Recorded("a.sysml") {
+		t.Fatalf("mode %s, recorded %v: a switch hydrates the document and moves the mode", ws.ConformanceMode(), ws.Recorded("a.sysml"))
 	}
 }
 

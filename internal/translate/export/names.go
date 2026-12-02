@@ -345,6 +345,10 @@ func addParserAlias(aliases map[string]string, parsed, identity string) {
 // declaration itself, or the one whose expression body declares that declaration.
 func (e *encoder) memberOf(ref resolve.Reference) string {
 	if ref.Within != nil {
+		// A named node's statement is keyed as the node, inside a body as outside one.
+		if member := e.triggerMembers[ref.Within]; member != "" {
+			return member
+		}
 		return e.names.FQN[ref.Within]
 	}
 	if member := e.triggerMembers[ref.Member]; member != "" {
@@ -363,6 +367,9 @@ func (e *encoder) memberOf(ref resolve.Reference) string {
 
 func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
 	if ref.Within != nil {
+		if member := e.triggerMembers[ref.Within]; member != "" {
+			return [][]string{{member}}
+		}
 		return [][]string{e.memberNameCandidates(ref.Within)}
 	}
 	if member := e.triggerMembers[ref.Member]; member != "" {
