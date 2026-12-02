@@ -52,3 +52,12 @@ func TestCompletionAfterAChainOffersWhatTheChainReads(t *testing.T) {
 		}
 	}
 }
+
+// After a dot in a subsetting target, a member the usage reaches only through the chain is offered:
+// `ref r :> a.x.y` validates, though `y` is not accessible from `r` directly.
+func TestCompletionAfterADotInASubsettingTargetOffersAChainOnlyMember(t *testing.T) {
+	const before = "package P {\n\tpart def A { part x { part y; } }\n\tpart a : A;\n\tpart def B {\n\t\tref r :> a.x."
+	if _, offered := completionAt(t, before+";\n\t}\n}\n", before)["y"]; !offered {
+		t.Error("y is not offered after `ref r :> a.x.`")
+	}
+}

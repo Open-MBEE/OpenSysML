@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -69,6 +70,40 @@ func TestMemberOfAConstructedInstanceResolvesInItsType(t *testing.T) {
 			}
 			if len(got) != len(want) || len(got) == 1 && got[0] != want[0] {
 				t.Fatalf("diagnostics %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// A model's `connection def Interface` in a package `Interfaces` is no library interface, so its
+// declared ends hide `source` and `target` of a usage typed by it, as the pilot's do.
+func TestLibraryNamesakeConnectionHidesItsReplacedEnds(t *testing.T) {
+	for _, c := range []struct{ member, unresolved string }{
+		{"source", "source"},
+		{"target", "target"},
+		{"e1", ""},
+	} {
+		t.Run(c.member, func(t *testing.T) {
+			src := `package Interfaces {
+	part def Pd;
+	connection def Interface {
+		end part e1 : Pd;
+		end part e2 : Pd;
+	}
+	part w { part p1 : Pd; part p2 : Pd; }
+	connection i1 : Interface connect w.p1 to w.p2;
+	ref read = i1.` + c.member + `;
+}
+`
+			var got []string
+			for _, d := range libraryDiags(t, src) {
+				if d.Code == "unresolved" {
+					got = append(got, d.Message)
+				}
+			}
+			if want := "unresolved member: " + c.unresolved; c.unresolved == "" && len(got) != 0 ||
+				c.unresolved != "" && !slices.Equal(got, []string{want}) {
+				t.Errorf("unresolved = %v, want %q", got, c.unresolved)
 			}
 		})
 	}
