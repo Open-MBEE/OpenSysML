@@ -114,6 +114,8 @@ func NodeBodyMembers(n Node) []Node {
 		return v.Members
 	case *SendStatement:
 		return v.Members
+	case *AssignmentActionNode:
+		return v.Members
 	}
 	return nil
 }
@@ -131,6 +133,9 @@ type AssignmentActionNode struct {
 	NodeBase
 	Target Node // feature reference or qualified name
 	Value  Node // expression to assign
+	// Members and HasBody carry the body SysML.xtext AssignmentNode ends in.
+	Members []Node
+	HasBody bool
 }
 
 // PerformActionNode represents a perform statement: perform action;

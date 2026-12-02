@@ -200,6 +200,7 @@ func (w ExprWalker) Decl(scope *Scope, decl ast.Node) {
 	case *ast.AssignmentActionNode:
 		w.Expr(scope, d.Target)
 		w.Expr(scope, d.Value)
+		w.Members(nodeBodyScope(scope, d), d.Members)
 	case *ast.ActionExecutionNode:
 		w.Expr(scope, d.Expression)
 	case *ast.PerformActionNode:

@@ -91,14 +91,14 @@ package test {
 	attribute packageActorId = checkThree.who.id;
 	attribute packageVerdict = checkThree.verdict;
 	attribute unboundSubject = checkNothing.n;
-	attribute unboundActor = scaledFour.who;
+	ref unboundActor = scaledFour.who;
 	attribute scaledResult = scaledFour.r;
-	attribute manyActors = checkMany.many;
+	ref manyActors = checkMany.many;
 	attribute manyVerdict = checkMany.verdict;
 	attribute suppliedOpen = checkMany.open;
 	attribute unsuppliedOpen = checkThree.open;
 	attribute unsuppliedVals = checkThree.vals;
-	attribute unboundMany = checkThree.many;
+	ref unboundMany = checkThree.many;
 	attribute bodyLocal = checkThree.depth;
 	attribute bodyPartId = checkThree.gear.id;
 	attribute calcInput = twoTimes.x;

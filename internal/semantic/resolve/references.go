@@ -489,6 +489,7 @@ func (c *refCollector) behaviorDecl(scope *symbols.Scope, decl ast.Node) bool {
 	case *ast.AssignmentActionNode:
 		c.expr(scope, d.Target)
 		c.expr(scope, d.Value)
+		c.walkMembers(c.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.ActionExecutionNode:
 		c.add(scope, d.ActionRef)

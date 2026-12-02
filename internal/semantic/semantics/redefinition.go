@@ -91,12 +91,11 @@ func declMembers(sym *symbols.Symbol) []ast.Node {
 	case *ast.Definition:
 		return d.Members
 	case *ast.Usage:
-		// A send node's body is the send statement's (SysML.xtext SendNode).
-		if send := symbols.SendStatementOf(d); send != nil {
-			return send.Members
-		}
-		return d.Members
+		// A send or assignment node's body is its statement's (SysML.xtext SendNode, AssignmentNode).
+		return ast.UsageBodyMembers(d)
 	case *ast.SendStatement:
+		return d.Members
+	case *ast.AssignmentActionNode:
 		return d.Members
 	case *ast.AssumeMember:
 		return d.Body

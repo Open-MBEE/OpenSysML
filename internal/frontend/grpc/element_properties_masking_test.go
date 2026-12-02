@@ -8,7 +8,7 @@ func TestGetElementPropertiesResolvesPastARedefinedInheritedSubject(t *testing.T
 	r := parseForElementProperties(t, `package P {
 	part def Lander;
 	requirement def R { subject lander : Lander; }
-	analysis def A { subject lander : Lander; objective o : R { subject s = lander; attribute q = lander; } }
+	analysis def A { subject lander : Lander; objective o : R { subject s = lander; ref q = lander; } }
 	analysis def B { subject lander : Lander; objective o : R { subject = lander; } }
 }`)
 	for element, want := range map[string]string{
