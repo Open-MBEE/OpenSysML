@@ -712,14 +712,20 @@ func statusWithOrigin(code connect.Code, err error, origin symbols.Origin) error
 // belongs to, and behind them from the library files its index holds, for the
 // labels a diagram rendering takes verbatim.
 func cachedSourceText(model *CachedModel) view.SourceText {
-	sources := make(map[string]*source.SourceFile, len(model.Documents))
-	for _, doc := range model.Documents {
+	return documentSourceText(model.Documents, model.Library)
+}
+
+// documentSourceText reads the notation of documents and of the library they
+// resolve against, or is nil when there is neither.
+func documentSourceText(documents []*CachedDocument, library libs.Source) source.Lookup {
+	sources := make(map[string]*source.SourceFile, len(documents))
+	for _, doc := range documents {
 		if doc.Source != nil {
 			sources[doc.Source.Name()] = doc.Source
 		}
 	}
-	if len(sources) == 0 && model.Library == nil {
+	if len(sources) == 0 && library == nil {
 		return nil
 	}
-	return source.TextOf(sources, libs.Text(model.Library))
+	return source.TextOf(sources, libs.Text(library))
 }

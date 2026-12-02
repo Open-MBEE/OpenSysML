@@ -39,7 +39,7 @@ package test {
 		out afterRebind : Boolean;
 		attribute k : Real = 2.0;
 		calc byK { in x : Real; return : Real = x * k; }
-		attribute held = byK;
+		ref held = byK;
 
 		first start;
 		then action same { assign beforeRebind := held == byK; }

@@ -1,10 +1,12 @@
 package lsp
 
 import (
+	"bytes"
 	"context"
 
 	"go.lsp.dev/protocol"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
@@ -104,19 +106,35 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	return c.list(), nil
 }
 
-// completionItems accumulates items, keeping the first offered under a label so
-// a nearer declaration wins over an inherited or library name.
+// completionItems accumulates items, keeping the first offered for the text it
+// inserts so a nearer declaration wins over an inherited or library name, while a
+// name spelling a keyword (`'part'`) and the keyword are each offered.
 type completionItems struct {
 	seen  map[string]bool
 	items []protocol.CompletionItem
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
-	if item.Label == "" || c.seen[item.Label] {
+	inserted := item.Label
+	if text, ok := item.InsertText.Get(); ok {
+		inserted = text
+	}
+	if item.Label == "" || c.seen[inserted] {
 		return
 	}
-	c.seen[item.Label] = true
+	c.seen[inserted] = true
 	c.items = append(c.items, item)
+}
+
+// addNamed offers item under the name label, inserted as the notation spells it: a name
+// that is no basic name is quoted, so `pkg::T` completes to the one name it is.
+func (c *completionItems) addNamed(item protocol.CompletionItem, label string) {
+	item.Label = label
+	item.InsertText.Clear()
+	if text := source.NameText(label); text != label {
+		item.InsertText.Set(text)
+	}
+	c.add(item)
 }
 
 // addSymbol offers a declared element with its real kind, detail and docs, under
@@ -127,17 +145,16 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 		return
 	}
 	item := protocol.CompletionItem{
-		Label:  symbols.LastSegment(sym.Name),
 		Kind:   completionKind(sym.Kind),
 		Detail: protocol.NewOptional(s.completionDetail(sym)),
 	}
 	if doc := s.symbolDocumentation(sym); doc != nil {
 		item.Documentation = doc
 	}
-	c.add(item)
-	if short := s.ws.ShortNameOf(sym); short != "" && short != item.Label {
-		item.Label = short
-		c.add(item)
+	name := symbols.MemberName(sym)
+	c.addNamed(item, name)
+	if short := s.ws.ShortNameOf(sym); short != "" && short != name {
+		c.addNamed(item, short)
 	}
 }
 
@@ -148,14 +165,13 @@ func (c *completionItems) addNamedSymbol(s *Server, label string, sym *symbols.S
 		return
 	}
 	item := protocol.CompletionItem{
-		Label:  label,
 		Kind:   completionKind(sym.Kind),
 		Detail: protocol.NewOptional(s.completionDetail(sym)),
 	}
 	if doc := s.symbolDocumentation(sym); doc != nil {
 		item.Documentation = doc
 	}
-	c.add(item)
+	c.addNamed(item, label)
 }
 
 func (c *completionItems) list() *protocol.CompletionList {
@@ -290,13 +306,13 @@ func completionKind(k symbols.SymbolKind) protocol.CompletionItemKind {
 }
 
 // memberPathBefore returns the segments of the member access ending at offset:
-// `v.`, `v.wh` and `A::B::` yield [v], [v] and [A B]. The partial name being
+// `v.`, `v.wh` and `A::'b c'::` yield [v], [v] and [A, b c]. The partial name being
 // typed is excluded, since the client filters on it.
 func memberPathBefore(content []byte, offset int) ([]string, bool) {
 	if offset > len(content) {
 		offset = len(content)
 	}
-	i := identStart(content, offset)
+	i := typedNameStart(content, offset)
 	var path []string
 	for {
 		sep := separatorBefore(content, i)
@@ -304,13 +320,13 @@ func memberPathBefore(content []byte, offset int) ([]string, bool) {
 			break
 		}
 		i -= sep
-		start := identStart(content, i)
+		start := nameStart(content, i)
 		if start == i || isDigit(content[start]) {
 			// A separator with no name before it, or a numeric literal such
 			// as `1.` — neither is a member access.
 			return nil, false
 		}
-		path = append([]string{string(content[start:i])}, path...)
+		path = append([]string{naming.Unquote(string(content[start:i]))}, path...)
 		i = start
 	}
 	return path, len(path) > 0
@@ -336,6 +352,63 @@ func identStart(content []byte, i int) int {
 		start--
 	}
 	return start
+}
+
+// nameStart returns the offset at which the name ending at i begins, a quoted name
+// (`'b c'`) at its opening quote, or i itself when no name ends there.
+func nameStart(content []byte, i int) int {
+	if open, closed := quoteOpenBefore(content, i); closed {
+		return open
+	}
+	return identStart(content, i)
+}
+
+// typedNameStart returns the offset at which the name being typed at i begins: the
+// opening quote of a quoted name not yet closed, else as nameStart.
+func typedNameStart(content []byte, i int) int {
+	if open, closed := quoteOpenBefore(content, i); open < i && !closed {
+		return open
+	}
+	return nameStart(content, i)
+}
+
+// quoteOpenBefore returns the opening quote of the quoted name that ends at i (closed)
+// or is still open there, reading i's line from its start past string literals; i when
+// neither holds.
+func quoteOpenBefore(content []byte, i int) (open int, closed bool) {
+	line := bytes.LastIndexByte(content[:i], '\n') + 1
+	for at := line; at < i; at++ {
+		switch content[at] {
+		case '\'', '"':
+			quote, from := content[at], at
+			for at++; at < i && content[at] != quote; at++ {
+				if content[at] == '\\' {
+					at++
+				}
+			}
+			if quote != '\'' {
+				continue
+			}
+			if at >= i {
+				return from, false
+			}
+			if at == i-1 {
+				return from, true
+			}
+		case '/':
+			if at+1 < i && content[at+1] == '/' {
+				return i, false
+			}
+			if at+1 < i && content[at+1] == '*' {
+				end := bytes.Index(content[at+2:i], []byte("*/"))
+				if end < 0 {
+					return i, false
+				}
+				at += 2 + end + 1
+			}
+		}
+	}
+	return i, false
 }
 
 func isIdentByte(b byte) bool {
@@ -416,13 +489,13 @@ func memberPathStart(content []byte, offset int) int {
 	if offset > len(content) {
 		offset = len(content)
 	}
-	i := identStart(content, offset)
+	i := typedNameStart(content, offset)
 	for {
 		sep := separatorBefore(content, i)
 		if sep == 0 {
 			return i
 		}
-		i = identStart(content, i-sep)
+		i = nameStart(content, i-sep)
 	}
 }
 

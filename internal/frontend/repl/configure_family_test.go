@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -195,4 +196,36 @@ func TestConfigureASatisfactionWithoutBy(t *testing.T) {
 	wants(t, run(t, s, "%solve Asserted::Car"), "✓ Part def Car has values satisfying it")
 	wants(t, run(t, s, "%solve Asserted::Truck"), "✗ Part def Truck has no values consistent with the value already fixed",
 		"In the conflict: Asserted::Truck::mass = 50")
+}
+
+// A variation point named `'a::b'` beside a nested one reached as `a.b` are two
+// variation points, and a variant named `'x::y'` is one variant: each is chosen
+// by its own name and reported under it.
+func TestConfigureTellsAQuotedVariationPointFromThePath(t *testing.T) {
+	requireSolver(t)
+	s := checkSession(t, `
+package Fam {
+    part def E;
+    abstract part fam {
+        variation part 'a::b' : E { variant 'x::y' : E; variant z : E; }
+        part a { variation part b : E { variant p : E; variant q : E; } }
+        assert constraint { ('a::b' == 'a::b'::z and a.b == a.b::p) xor ('a::b' == 'a::b'::'x::y' and a.b == a.b::q) }
+    }
+}
+`)
+	wants(t, run(t, s, "%configure Fam::fam all"),
+		"✓ Abstract part fam permits 2 selections of variants, which are all of them",
+		"Fam::fam::'a::b' = Fam::fam::'a::b'::z", "Fam::fam::'a.b' = Fam::fam::a::b::p",
+		"Fam::fam::'a::b' = Fam::fam::'a::b'::'x::y'", "Fam::fam::'a.b' = Fam::fam::a::b::q")
+	wants(t, run(t, s, "%configure Fam::fam 'a::b'='x::y'"),
+		"✓ the chosen variants are consistent with Abstract part fam",
+		"Fam::fam::'a::b' = Fam::fam::'a::b'::'x::y'  (chosen)", "Fam::fam::'a.b' = Fam::fam::a::b::q")
+	wants(t, run(t, s, "%configure Fam::fam a.b=p"),
+		"Fam::fam::'a.b' = Fam::fam::a::b::p  (chosen)", "Fam::fam::'a::b' = Fam::fam::'a::b'::z")
+	wants(t, run(t, s, "%configure Fam::fam 'a::b'='x::y' a.b=p"),
+		"✗ the chosen variants are not consistent with Abstract part fam")
+	// The path names neither: no variation point here is the member b of a.
+	if out, _, err := s.RunMeta("%configure Fam::fam a::b=p"); err == nil && !strings.Contains(strings.Join(out, "\n"), "a::b is not a variation point") {
+		t.Errorf("%%configure a::b=p = %v, want the path refused", out)
+	}
 }

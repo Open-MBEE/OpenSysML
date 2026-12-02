@@ -234,6 +234,7 @@ package OpenSysMLPipeline {
             attribute :>> elementScoped = true;
         }
         part constraints : ConstraintCheck { attribute :>> goType = "ConstraintPass"; }
+        part strictRedefinitions : ConstraintCheck { attribute :>> goType = "StrictRedefinitionPass"; }
         part documentQueries : ConstraintCheck {
             attribute :>> goType = "QueryPass";
             attribute :>> elementScoped = true;

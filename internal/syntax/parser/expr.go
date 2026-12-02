@@ -265,6 +265,22 @@ func (p *Parser) atUnaryExprStart() bool {
 	return p.atExprStart() || p.atPrefixOperator()
 }
 
+// atDeclarationAfterDot reports whether the keyword after a `.` begins the next
+// declaration rather than naming a member: a name or `def` follows it, which
+// nothing after a feature chain is. The chain is then one still being written.
+func (p *Parser) atDeclarationAfterDot() bool {
+	if !p.at(lexer.Keyword) {
+		return false
+	}
+	switch next := p.peekN(1); next.Kind {
+	case lexer.Identifier, lexer.UnrestrictedName:
+		return true
+	case lexer.Keyword:
+		return next.KeywordID == "def"
+	}
+	return false
+}
+
 // parsePostfixes applies zero or more postfix operators to expr.
 func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 	for {
@@ -291,7 +307,12 @@ func (p *Parser) parsePostfixes(start int, expr ast.Node) ast.Node {
 				}
 			}
 			// Use relaxed parsing to allow keywords as feature names (e.g., oSP.exit, state.entry)
-			member := p.parseQualifiedNameRelaxed()
+			var member *ast.QualifiedName
+			if p.atDeclarationAfterDot() {
+				p.error(p.peek().Span, "expected a name after '.'")
+			} else {
+				member = p.parseQualifiedNameRelaxed()
+			}
 			fc := &ast.FeatureChainExpr{Operand: expr, Member: member}
 			fc.NodeSpan = p.spanFrom(start)
 			expr = fc
@@ -453,15 +474,8 @@ func (p *Parser) parseBase() ast.Node {
 		if p.at(lexer.LParen) {
 			return setBase(p.parseInvocationTail(start, nil, qn))
 		}
-		// Handle body expression invocations: `forAll { in i; expr }`
-		// Only if LBrace followed by 'in' keyword (body expression parameter)
-		if p.at(lexer.LBrace) && p.peekN(1).Kind == lexer.Keyword && p.peekN(1).KeywordID == "in" {
-			bodyStart := p.peek().Span.Offset
-			bodyExpr := p.parseBodyExpr(bodyStart)
-			inv := &ast.InvocationExpr{Type: qn, Args: []ast.Node{bodyExpr}, BareArgument: true}
-			inv.NodeSpan = p.spanFrom(start)
-			return setBase(inv)
-		}
+		// A '{' after a name is the body of the declaration the name is a value in, never a body the
+		// name is invoked with: that is written `f({ … })`, or after a receiver, `xs->forAll { … }`.
 		fr := &ast.FeatureReference{Name: qn}
 		fr.NodeSpan = p.spanFrom(start)
 		return setBase(fr)
@@ -625,7 +639,7 @@ func (p *Parser) parseInvocationTail(start int, recv ast.Node, typ *ast.Qualifie
 // one (`private attribute lbcf = …;`), neither of which starts an expression.
 func (p *Parser) atBodyExprMember() bool {
 	if !p.at(lexer.Keyword) {
-		return false
+		return p.atKindlessBodyExprMember(true)
 	}
 	switch p.peek().KeywordID {
 	case "public", "private", "protected":
@@ -639,6 +653,51 @@ func (p *Parser) atBodyExprMember() bool {
 	switch p.peekN(1).Kind {
 	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
 		return true
+	}
+	return false
+}
+
+// atKindlessBodyExprMember reports a feature declared with no kind keyword (`{ a { … } a }`,
+// `{ a = 1; a }`): a plain name followed by what no result expression continues with.
+func (p *Parser) atKindlessBodyExprMember(typedAlone bool) bool {
+	if !p.at(lexer.Identifier) && !p.at(lexer.UnrestrictedName) {
+		return false
+	}
+	next := 1
+	if p.peekN(next).Kind == lexer.LBracket {
+		// A multiplicity may come first (`a [1] { … }`); `x [mm]` with no declaration part is a result.
+		for next++; p.peekN(next).Kind != lexer.RBracket; next++ {
+			if k := p.peekN(next).Kind; k == lexer.EOF || k == lexer.LBrace || k == lexer.RBrace || k == lexer.Semicolon {
+				return false
+			}
+		}
+		next++
+	}
+	switch p.peekN(next).Kind {
+	case lexer.LBrace, lexer.Semicolon, lexer.Eq, lexer.ColonEq, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt:
+		return true
+	case lexer.Keyword:
+		switch p.peekN(next).KeywordID {
+		case "subsets", "redefines", "references", "specializes", "default", "ordered", "nonunique":
+			return true
+		}
+	case lexer.Colon:
+		// `a : T;` opening the body is the shorthand parameter (typedAlone false), elsewhere a feature.
+		for next++; ; next++ {
+			switch t := p.peekN(next); t.Kind {
+			case lexer.LBrace, lexer.Eq, lexer.ColonEq, lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.Comma:
+				return true
+			case lexer.Keyword:
+				switch t.KeywordID {
+				case "subsets", "redefines", "references", "default", "ordered", "nonunique":
+					return true
+				}
+			case lexer.Semicolon:
+				return typedAlone
+			case lexer.RBrace, lexer.EOF:
+				return false
+			}
+		}
 	}
 	return false
 }
@@ -658,7 +717,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 	// Check for shorthand param syntax: {name : Type; expr} without "in" keyword
 	// Common in collection operators like ->exists{p : Point; condition}
 	hasShorthandParam := false
-	if p.atName() && p.peekN(1).Kind == lexer.Colon {
+	if p.atName() && p.peekN(1).Kind == lexer.Colon && !p.atKindlessBodyExprMember(false) {
 		hasShorthandParam = true
 	}
 
@@ -706,7 +765,7 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 		var paramType *ast.QualifiedName
 		var paramMult *ast.Multiplicity
 		var paramValue ast.Node
-		var isRef bool
+		var isRef, paramHasBody bool
 
 		// Check for 'ref' modifier after 'in'
 		if p.atKeyword("ref") {
@@ -755,7 +814,8 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				paramValue = p.ParseExpression()
 			}
 			// Parse optional body members: in ref a { doc ... }
-			if p.at(lexer.LBrace) {
+			paramHasBody = p.at(lexer.LBrace)
+			if paramHasBody {
 				p.advance() // {
 				leave := p.pushBodyContext(bodyOther)
 				for !p.at(lexer.RBrace) && !p.atEOF() {
@@ -775,14 +835,23 @@ func (p *Parser) parseBodyExpr(start int) ast.Node {
 				Value:         paramValue,
 				IsReference:   isRef,
 				Members:       paramMembers,
+				HasBody:       paramHasBody,
 				Relationships: paramRels,
 				Span:          seg.Span,
 			})
 		}
-		// No semicolon expected if param has body
-		if len(b.Params) == 0 || len(b.Params[len(b.Params)-1].Members) == 0 {
+		// A parameter's body ends it, an empty one too: a ';' after it is a stray token, as the pilot has it.
+		switch {
+		case !paramHasBody:
 			p.expectSemicolon("body parameter")
+		case p.at(lexer.Semicolon) && p.peekN(1).Kind != lexer.RBrace:
+			p.error(p.peek().Span, "unexpected ';' after a body parameter's body; to invoke a name with a body, write it as an argument, `f({ … })`")
+			p.advance()
 		}
+	}
+	// One ';' before the body's '}' states nothing, as the pilot reads it (`{ attribute a { … }; }`).
+	if p.at(lexer.Semicolon) && p.peekN(1).Kind == lexer.RBrace {
+		p.advance()
 	}
 	if !p.at(lexer.RBrace) {
 		b.Members = append(b.Members, p.memberStart()...)

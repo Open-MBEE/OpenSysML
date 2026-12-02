@@ -1466,19 +1466,19 @@ func TestCheckReplaysRacingSends(t *testing.T) {
 
     part def Receiver {
         attribute permitted : Boolean = false;
-        attribute accepted : Boolean = false;
+        attribute granted : Boolean = false;
 
         exhibit state Gate {
             entry; then waiting;
             state waiting;
             state ready { entry action { assign permitted := true; } }
 
-            transition first waiting accept Request do assign accepted := true then waiting;
+            transition first waiting accept Request do assign granted := true then waiting;
             transition first waiting accept Permit then ready;
         }
     }
 
-    constraint onlyWithPermit { not endpoint.accepted or endpoint.permitted }
+    constraint onlyWithPermit { not endpoint.granted or endpoint.permitted }
 
     part endpoint : Receiver;
 

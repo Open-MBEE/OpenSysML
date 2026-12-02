@@ -1373,7 +1373,10 @@ The rules the tree follows:
   `ownedFeatureMembership`, and a `FeatureValue` membership whose `value` is
   the operand expression. An operator's operand membership states
   `sysml:visibility "private"`, an invocation's argument membership none (public),
-  as the pilot writes them. `sysml:parameter`/`sysml:input` identify the
+  as the pilot writes them. A graph stating a name invoked with one
+  `private` body argument and no receiver is written back `F({ in i; i })`, braces after a
+  name being its declaration's body, and reads back with the public membership of an
+  argument list. `sysml:parameter`/`sysml:input` identify the
   parameters, while the JSON annotation preserves their RDF order. An
   invocation also lists under `parameter` the invoked behavior's parameters no
   argument binds — `Time::DurationOf::clock` for `DurationOf(o)`, an `out`, a

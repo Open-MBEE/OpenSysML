@@ -1,6 +1,7 @@
 package docplan
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -42,6 +43,8 @@ const (
 const diagramSourceName = "source"
 
 type compiler struct {
+	// ctx stops the converters of markup bodies once it is done.
+	ctx      context.Context
 	index    *symbols.Index
 	model    *semantics.Model
 	resolver *resolve.Resolver
@@ -151,7 +154,13 @@ func QueryReference(index *symbols.Index, model *semantics.Model, resolver *reso
 
 // Compile compiles a document definition into an immutable document plan.
 func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
-	plan, _, err := compile(index, model, resolver, entry, false)
+	return CompileContext(context.Background(), index, model, resolver, entry)
+}
+
+// CompileContext is Compile stopped by ctx: once it is done, a markup body's
+// converter is stopped and the error wraps the context's, naming no body.
+func CompileContext(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*Plan, error) {
+	plan, _, err := compile(ctx, index, model, resolver, entry, false)
 	return plan, err
 }
 
@@ -160,11 +169,27 @@ func Compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Res
 // language, so the rest of the document is still checked. A rendering needs
 // every body parsed and uses Compile, which stops at such a body.
 func Validate(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
-	_, warnings, err = compile(index, model, resolver, entry, true)
+	return ValidateContext(context.Background(), index, model, resolver, entry)
+}
+
+// ValidateContext is Validate stopped by ctx, as CompileContext is Compile:
+// a stopped validation answers no warnings, its report being partial.
+func ValidateContext(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (warnings []*Error, err error) {
+	_, warnings, err = compile(ctx, index, model, resolver, entry, true)
 	return warnings, err
 }
 
-func compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
+// compile plans entry, and answers a done ctx alone: whatever a body failed
+// with once its converter was stopped says nothing of the document.
+func compile(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
+	plan, warnings, err := compileIn(ctx, index, model, resolver, entry, lenient)
+	if stopped := ctx.Err(); stopped != nil {
+		return nil, nil, fmt.Errorf("document planning stopped: %w", stopped)
+	}
+	return plan, warnings, err
+}
+
+func compileIn(ctx context.Context, index *symbols.Index, model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, lenient bool) (*Plan, []*Error, error) {
 	if index == nil || model == nil || resolver == nil {
 		return nil, nil, &Error{Kind: ErrorInvalidContext}
 	}
@@ -198,6 +223,7 @@ func compile(index *symbols.Index, model *semantics.Model, resolver *resolve.Res
 		return nil, nil, &Error{Kind: ErrorNotDocumentDefinition, Document: name, Origin: entry.Origin()}
 	}
 	c := &compiler{
+		ctx:      ctx,
 		index:    index,
 		model:    model,
 		resolver: resolver,

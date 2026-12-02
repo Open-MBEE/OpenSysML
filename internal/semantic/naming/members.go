@@ -135,14 +135,10 @@ func DeclaredNameAndMembers(node ast.Node) (Name, []ast.Node) {
 // says (`#M action a[1] : A assign x := y;` is one AssignmentActionUsage, SysML.xtext ActionNodePrefix), or nil.
 func NodeStatement(n *ast.Usage) ast.Node {
 	// A `perform`, `entry`, `do` or `exit` action is a PerformActionUsage owning its statement.
-	if n.Kind != ast.UsageAction || !n.IsActionNode || len(n.Members) != 1 || n.PrefixKeyword != "" {
+	if n.PrefixKeyword != "" {
 		return nil
 	}
-	statement := n.Members[0]
-	if m, ok := statement.(*ast.Membership); ok {
-		statement = m.Member
-	}
-	switch s := statement.(type) {
+	switch s := ast.ActionNodeStatement(n).(type) {
 	case *ast.SendStatement:
 		return s
 	case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:

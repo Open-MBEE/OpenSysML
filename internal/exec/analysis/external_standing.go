@@ -207,6 +207,14 @@ func hostValue(ctx *runtime.Context, v enginewire.Value) (runtime.Value, error) 
 		return runtime.Value{}, &WireValueError{Name: v.Name, Held: err.Error()}
 	}
 	switch {
+	case tool.Enum != nil && ctx == nil:
+		return runtime.Value{}, &WireValueError{Name: v.Name, Held: "the enumeration literal " + tool.Enum.LiteralID + ", which no run resolves"}
+	case tool.Enum != nil:
+		val, err := ctx.ToolLiteralValue(tool.Enum)
+		if err != nil {
+			return runtime.Value{}, &WireValueError{Name: v.Name, Held: err.Error()}
+		}
+		return val, nil
 	case tool.Value.Kind == semantics.ValInvalid:
 		return runtime.NewStringValue(tool.Text), nil
 	case tool.Unit == "":
