@@ -1,6 +1,9 @@
 package grpc
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // A control action inherits the inputs of the library action its form subsets (SysML v2 8.3.17
 // check*ActionUsageSpecialization): a while without `until` still has WhileLoopAction::untilTest.
@@ -48,5 +51,30 @@ func TestElementPropertiesReadControlActionInputs(t *testing.T) {
 	}
 	if !until {
 		t.Error("P__A__plainWhile does not inherit Actions::WhileLoopAction::untilTest")
+	}
+}
+
+// A redefining assignment keeps its own two inputs whatever was read before it: reading a sibling
+// that redefines the same assignment without a body first must not change the answer.
+func TestElementPropertiesReadRedefinedAssignmentInputsInAnyOrder(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package R {
+		private import ScalarValues::*;
+		action def Flow {
+			attribute x : Integer;
+			action named assign x := 2;
+		}
+		action def Spec :> Flow {
+			action redefNamed :>> named assign x := 9;
+			action plainRedef :>> named;
+		}
+	}`)
+	r.read("R__Spec__plainRedef", "input", "output")
+	properties := r.read("R__Spec__redefNamed", "input", "output").Properties
+	wantInputs := []string{"R__Spec__redefNamed_ptargetParameter", "R__Spec__redefNamed_pvalueParameter"}
+	if got := propertyElementIDs(properties[0].Values); !slices.Equal(got, wantInputs) {
+		t.Errorf("input = %v, want %v", got, wantInputs)
+	}
+	if got := propertyElementIDs(properties[1].Values); len(got) != 0 {
+		t.Errorf("output = %v, want none", got)
 	}
 }

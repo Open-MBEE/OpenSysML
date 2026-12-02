@@ -5979,16 +5979,22 @@ func (e *Evaluator) structureOwnedRedefinedFeatureKeys(owner Element, generalEnd
 		if value.Kind != ElementValue {
 			return nil, false
 		}
-		targets, ok := e.structureRedefinitionTargets(value.Element)
-		if !ok {
-			return nil, false
-		}
-		masked, ok := e.structureMaskedParameterRedefinitions(value.Element)
-		if !ok {
-			return nil, false
-		}
-		for _, target := range append(targets, masked...) {
-			redefined[e.structureFeatureKey(target)] = true
+		// Redefinition is transitive (KerML 8.3.3.3.8): what a redefined feature redefines or masks goes too.
+		for queue := []Element{value.Element}; len(queue) > 0; queue = queue[1:] {
+			targets, ok := e.structureRedefinitionTargets(queue[0])
+			if !ok {
+				return nil, false
+			}
+			masked, ok := e.structureMaskedParameterRedefinitions(queue[0])
+			if !ok {
+				return nil, false
+			}
+			for _, target := range append(targets, masked...) {
+				if key := e.structureFeatureKey(target); !redefined[key] {
+					redefined[key] = true
+					queue = append(queue, target)
+				}
+			}
 		}
 	}
 	ownedEnds, handled, ok := e.structureOwnedEndFeatures(owner)
