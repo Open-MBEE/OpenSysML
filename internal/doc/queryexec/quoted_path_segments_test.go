@@ -65,6 +65,8 @@ var quotedPathCells = []quotedPathCell{
 	{path: `plain.'name'`, want: []string{"plain"}},
 	{path: `plain.'@annotations'`, want: []string{}},
 	{path: `plain.'absent'`, unknown: true},
+	{path: `'symbolKind'`, want: []string{"partUsage"}},
+	{path: `child.'symbolKind'`, unknown: true, object: []string{"partUsage"}},
 	// middle position
 	{path: `outer.'@annotations'.x`, want: []string{"through-annotations"}},
 	{path: `outer.'@annotations'.@annotations`, want: []string{"Observatory::Tag::label=inner"}},
@@ -111,7 +113,7 @@ func TestQueryQuotedPathSegments(t *testing.T) {
 						context.Runtime, context.Roots = ctx, []Root{{Label: "host", Object: host}}
 					}
 					result, err := Execute(fixture.program(t, fmt.Sprintf("%s%s%d", row, form, i)), context, Bindings{}, Options{})
-					if cell.unknown {
+					if cell.unknown && (row == "Element" || cell.object == nil) {
 						if err == nil || !strings.Contains(err.Error(), "unknown property") {
 							t.Fatalf("err = %v, want an unknown property", err)
 						}
@@ -250,8 +252,10 @@ func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
 // TestQueryQuotedNameFilterDefersToItsShadow filters rows on a quoted built-in name that one row
 // declares as a number: the rows without it defer to that feature, as under the unquoted name.
 func TestQueryQuotedNameFilterDefersToItsShadow(t *testing.T) {
+	const objects = `Objects(type = "PartUsage")`
+	const elements = `OwnedElements(source = Named(qualifiedName = "Observatory::host"))`
 	const filter = `calc def %s :> Query {
-	Project(source = WhereFeature(source = Objects(type = "PartUsage"),
+	Project(source = WhereFeature(source = %s,
 		'feature' = "%s", operator = ">", value = "1"), properties = ("name"))
 }
 `
@@ -264,16 +268,19 @@ part host {
 	part numbered { attribute 'annotations' : Integer = 5; }
 	part tagged { @Tag { label = "x"; } }
 }
-`+fmt.Sprintf(filter, "Unquoted", "annotations")+fmt.Sprintf(filter, "Quoted", "'annotations'"))
+`+fmt.Sprintf(filter, "ObjectUnquoted", objects, "annotations")+fmt.Sprintf(filter, "ObjectQuoted", objects, "'annotations'")+
+		fmt.Sprintf(filter, "ElementUnquoted", elements, "annotations")+fmt.Sprintf(filter, "ElementQuoted", elements, "'annotations'"))
 	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
 	host, err := ctx.Instantiate(fixture.symbol(t, "host"))
 	if err != nil {
 		t.Fatalf("Instantiate host: %v", err)
 	}
-	for _, name := range []string{"Unquoted", "Quoted"} {
+	for _, name := range []string{"ObjectUnquoted", "ObjectQuoted", "ElementUnquoted", "ElementQuoted"} {
 		t.Run(name, func(t *testing.T) {
 			context := fixture.context()
-			context.Runtime, context.Roots = ctx, []Root{{Label: "host", Object: host}}
+			if strings.HasPrefix(name, "Object") {
+				context.Runtime, context.Roots = ctx, []Root{{Label: "host", Object: host}}
+			}
 			result, err := Execute(fixture.program(t, name), context, Bindings{}, Options{})
 			if err != nil {
 				t.Fatalf("execute: %v", err)

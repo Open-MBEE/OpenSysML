@@ -2164,8 +2164,12 @@ func (e *executor) tolerateArgument(expression queryplan.Expression) (bool, erro
 // the frontier; nil for a non-element row or a metamodel property every element answers.
 func (e *executor) missingFeature(expression queryplan.Expression, property string, row Value) *Error {
 	sym, isElement := row.Element()
+	name := property
+	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 {
+		name = segments[0].Name
+	}
 	if !isElement || sym == nil || strings.Contains(property, "::") ||
-		(isQueryableProperty(property) && readsAnnotationProperty(sym, property)) {
+		(isQueryableProperty(name) && readsAnnotationProperty(sym, name)) {
 		// A metadata path names an annotation the element may simply not carry.
 		return nil
 	}
