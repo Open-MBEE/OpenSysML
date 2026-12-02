@@ -2,6 +2,8 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -152,6 +154,13 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 			"a_constructor_value": `ref part source : Operator = new Operator();`,
 			"a_bound_feature_chain": `part def Relay { part sender : Operator; } part relay : Relay;
 		ref part source : Operator; bind source = relay.sender;`,
+			"a_chain_ending_at_a_reference_redefined_to_another_sender": `part other : Operator;
+		part def Relay { ref part sender : Operator; } part relay : Relay { ref part redefines sender = other; }
+		ref part source : Operator; bind source = relay.sender;`,
+			"a_chain_through_a_sibling_redefined_to_another_sender": `part other : Operator;
+		part def Relay { ref part target : Operator; ref part sender : Operator = target; }
+		part relay : Relay { ref part redefines target = other; }
+		ref part source : Operator; bind source = relay.sender;`,
 		} {
 			t.Run(name, func(t *testing.T) {
 				file := parseAndBuild(t, namespaceEndpointHead+`
@@ -238,6 +247,52 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 					t.Errorf("system heard %d, want 1", got)
 				}
 			})
+		}
+	})
+
+	// Each object made of the usage a reference is valued with sends over the reference's
+	// connection, whether the reference was read before the first of them or after.
+	t.Run("a_reference_joins_each_object_made_of_the_usage_it_names", func(t *testing.T) {
+		counting := strings.Replace(namespaceEndpointHead, "then counted;", "then waiting;", 1)
+		for name, body := range map[string]string{
+			"bound_to_a_chain": `part def Relay { ref part target : Operator [0..1]; ref part sender : Operator [0..1] = target; }
+		part relay : Relay { ref part redefines target = operator; }
+		ref part source : Operator [0..1]; bind source = relay.sender;`,
+			"valued_by_the_usage": `ref part source : Operator = operator;`,
+		} {
+			for _, readFirst := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s/read_first_%t", name, readFirst), func(t *testing.T) {
+					file := parseAndBuild(t, counting+`
+		part system : Receiver; part operator : Operator;
+		`+body+`
+		interface link connect source.outp to system.inp; }`)
+					idx, _, ctx := buildRuntime(t, "<test>", file)
+					want := int64(0)
+					if readFirst {
+						if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source")); err != nil {
+							t.Fatalf("read source: %v", err)
+						}
+						want++
+					}
+					for range 2 {
+						made, err := ctx.Instantiate(oneSymbol(t, idx, "test::operator"))
+						if err != nil {
+							t.Fatalf("Instantiate(operator): %v", err)
+						}
+						if err := startFailure(ctx, made); err != nil {
+							t.Fatalf("the send of object #%d: %v", made.ID, err)
+						}
+						want++
+						system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+						if err != nil {
+							t.Fatalf("read system: %v", err)
+						}
+						if got := heardBy(t, ctx, system, "m"); got != want {
+							t.Errorf("system heard %d, want %d", got, want)
+						}
+					}
+				})
+			}
 		}
 	})
 
