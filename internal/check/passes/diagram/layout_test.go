@@ -679,3 +679,25 @@ func TestDiagramStyleOfAnInheritedTransitionJudgedByDeclaration(t *testing.T) {
 	}
 	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 9, "Style about", "P::Base::t", "already stated")
 }
+
+// An empty Style naming a role as an inheriting case's stands in for the general's, leaving
+// that case's role uncolored: it is placed and no duplicate of the general's.
+func TestDiagramEmptyStyleOfAnInheritedRoleIsPlaced(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Leaf :> Trip;
+	view all : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip; expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+	view descendant : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
