@@ -300,6 +300,8 @@ type session struct {
 	limit   int
 	timeout time.Duration
 	cmd     *exec.Cmd
+	// tree is the process with its descendants, as the platform ends them together.
+	tree    processTree
 	stdin   io.WriteCloser
 	stderr  *BoundedBuffer
 	writeMu sync.Mutex
@@ -334,7 +336,6 @@ func startSession(ctx context.Context, entry EngineEntry, limit int, timeout tim
 	s := newSession(entry, limit, timeout)
 	s.cmd = exec.Command(entry.Executable, entry.Command[1:]...) // #nosec G204 -- the manifest names the command
 	s.cmd.Dir = entry.Dir
-	ownProcessGroup(s.cmd)
 	s.stderr = NewBoundedBuffer(limit, s.stderrOver)
 	s.cmd.Stderr = s.stderr
 	stdout, err := s.launch()
@@ -364,6 +365,7 @@ func abandoned(ctx context.Context, engine string) error {
 // launch starts the process and returns its standard output, a pipe the host owns so that
 // collecting the exit never closes it under the reader.
 func (s *session) launch() (io.Reader, error) {
+	s.tree.own(s.cmd)
 	stdin, err := s.cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -378,6 +380,14 @@ func (s *session) launch() (io.Reader, error) {
 	err = s.cmd.Start()
 	_ = engineEnd.Close()
 	if err != nil {
+		_ = stdin.Close()
+		_ = stdout.Close()
+		return nil, err
+	}
+	if err := s.tree.adopt(s.cmd); err != nil {
+		s.tree.kill(s.cmd)
+		s.tree.release()
+		_ = s.cmd.Wait()
 		_ = stdin.Close()
 		_ = stdout.Close()
 		return nil, err
@@ -890,6 +900,7 @@ func (s *session) failed() error {
 // kill closes the engine's standard input, gives it grace to end, then ends it and its
 // children and waits for it.
 func (s *session) kill(grace time.Duration) {
+	defer s.tree.release()
 	_ = s.stdin.Close()
 	if grace > 0 {
 		select {
@@ -898,7 +909,7 @@ func (s *session) kill(grace time.Duration) {
 		case <-time.After(grace):
 		}
 	}
-	killProcessGroup(s.cmd)
+	s.tree.kill(s.cmd)
 	<-s.waited
 }
 
