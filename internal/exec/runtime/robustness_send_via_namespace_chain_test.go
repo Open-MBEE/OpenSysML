@@ -499,8 +499,20 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartRead(t *testing.T)
 	}
 }
 
-// A part bound with the reference holds the assigned chain end too, and a member that cannot
-// hold it fails every read of the class rather than leaving the others bound.
+// namespaceChainHeard checks what system has counted.
+func namespaceChainHeard(t *testing.T, idx *symbols.Index, ctx *Context, want int64) {
+	t.Helper()
+	system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+	if err != nil {
+		t.Fatalf("read system: %v", err)
+	}
+	if got := heardBy(t, ctx, system, "m"); got != want {
+		t.Errorf("system heard %d, want %d", got, want)
+	}
+}
+
+// A part bound with the reference holds the assigned chain end too and its send is carried; a
+// member that cannot hold it fails every read of the class, binds none, and carries no send.
 func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *testing.T) {
 	relay := `part def Relay { ref part sender : Operator [0..1];
 			perform action pin { first start; then assign sender := operator; then done; } }
@@ -522,6 +534,7 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *test
 				t.Errorf("%s holds %d object(s), want the operator alone", name, len(held))
 			}
 		}
+		namespaceChainHeard(t, idx, ctx, 1)
 	})
 	t.Run("a_member_of_another_type", func(t *testing.T) {
 		idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+relay+`ref part pilot : Pilot [0..1]; bind source = pilot; }`, nil)

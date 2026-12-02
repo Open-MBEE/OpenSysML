@@ -531,7 +531,11 @@ func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, er
 			}
 		}
 		for _, member := range class.members {
-			if member = ctx.declaredSymbol(member); member != lead && !isReferenceUsage(member) {
+			if member = ctx.declaredSymbol(member); member == lead || isReferenceUsage(member) {
+				continue
+			}
+			// An optional part with no object of its own takes the class's value: it supplies none.
+			if len(ctx.liveInstances(ctx.occurrences[member])) != 0 || !admitsNone(ctx.featureMultiplicity(member, ctx.findOwnerType(member))) {
 				names(member)
 			}
 		}
