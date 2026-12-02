@@ -3,6 +3,7 @@
 package lsp
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 )
 
 // A statement about one case's role and a namesake case's, written by a shorter name that
-// ends the first's, is about two: a drag through the first is refused.
+// ends the first's, is about two: a drag through the first splits its own out.
 func TestApplyModelEditThroughOneCaseOfAStatementAboutItsNamesake(t *testing.T) {
 	const src = `package Trips {
 	use case def Base {
@@ -35,11 +36,11 @@ package Views {
 	drawn := render(t, s, docURI, "Views::both")
 	out := applyModelEdit(t, s, docURI, drawn.Version,
 		ModelEditOperation{Kind: EditSetLayout, Target: "Trips::Trip::driver", View: "Views::both", Layout: &ModelEditLayout{X: float(50), Y: float(5)}})
-	if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
-		t.Fatalf("result = %+v, want the drag refused as shared-annotation", out)
-	}
-	if message := out.Refused[0].Message; !strings.Contains(message, "is about Trip::driver as well as ") {
-		t.Errorf("refusal = %q, want it to name Trip::driver", message)
+	applied, _ := redraw(t, s, docURI, src, out, 2, "Views::both")
+	for _, want := range []string{"Layout about Trip::driver { x = 10; y = 5; }", "Layout about Trips::Trip::driver { x = 50; y = 5; }"} {
+		if strings.Count(applied, want) != 1 {
+			t.Errorf("want one %q in:\n%s", want, applied)
+		}
 	}
 }
 
@@ -71,7 +72,7 @@ func TestApplyModelEditThroughACaseOfAStatementRepeatingIt(t *testing.T) {
 }
 
 // A statement about one case's role and the role an unrelated case declares under the same
-// name is about two nodes: an edit through either, the declaring case included, is refused.
+// name is about two nodes: an edit through either, the declaring case included, splits its own out.
 func TestApplyModelEditThroughOneCaseOfAStatementAboutAnotherCasesOwnRole(t *testing.T) {
 	model := strings.Replace(caseRoleModel(), "\tview trips", "\tuse case def Other {\n\t\tsubject s;\n\t\tactor driver;\n\t}\n\tview trips", 1)
 	model = strings.Replace(model, "expose Leaf;", "expose Leaf; expose Other;", 1)
@@ -82,15 +83,26 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutAnotherCasesOwnRole(t *tes
 				t.Run(kind+" through "+through+" about "+about, func(t *testing.T) {
 					stated := "\t\tmetadata DiagramLayout::Layout about " + about + " { x = 10; y = 5; }\n" +
 						"\t\tmetadata DiagramLayout::Route about " + about + " { points = (10, 5, 10, 9); }\n"
-					s, docURI := renderServer(t, "trips.sysml", strings.Replace(model, "\t}\n}\n", stated+"\t}\n}\n", 1))
+					src := strings.Replace(model, "\t}\n}\n", stated+"\t}\n}\n", 1)
+					s, docURI := renderServer(t, "trips.sysml", src)
 					drawn := render(t, s, docURI, "Trips::trips")
 					op := dragTo(caseRoles(drawn, "driver")[through], "Trips::trips", 50)
 					if kind == "Route" {
 						op = steerTo(caseRoleEdges(drawn, "driver")[through], "Trips::trips", 50)
 					}
 					out := applyModelEdit(t, s, docURI, drawn.Version, op)
-					if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
-						t.Fatalf("result = %+v, want the edit refused as shared-annotation", out)
+					_, again := redraw(t, s, docURI, src, out, 2, "Trips::trips")
+					for owner, was := range caseRoles(drawn, "driver") {
+						node, e := caseRoles(again, "driver")[owner], caseRoleEdges(again, "driver")[owner]
+						follows := owner == through || through != "Other" && owner != "Other" && caseFollows(owner, through, first, second)
+						switch {
+						case !follows && (placedX(node) != placedX(was) || !slices.Equal(e.Route, caseRoleEdges(drawn, "driver")[owner].Route)):
+							t.Errorf("%s's driver is at x = %v routed %v after the edit, want it kept at %v", owner, placedX(node), e.Route, placedX(was))
+						case follows && kind == "Layout" && placedX(node) != 50:
+							t.Errorf("%s's driver is at x = %v, want 50", owner, placedX(node))
+						case follows && kind == "Route" && (len(e.Route) == 0 || e.Route[0].X != 50):
+							t.Errorf("%s's Route = %v, want through x = 50", owner, e.Route)
+						}
 					}
 				})
 			}

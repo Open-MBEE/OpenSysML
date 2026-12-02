@@ -189,8 +189,8 @@ func TestApplyModelEditSetRouteInNoViewBesideAnInheritingCasesRoute(t *testing.T
 	}
 }
 
-// An edit through one case of a statement naming other targets too is refused, in a view and
-// in none: rewriting or removing the statement would change the other case's as well.
+// An edit through one case of a statement naming other targets too splits that case's out, in a
+// view and in none: the case edited and those following it change, the other target's keep theirs.
 func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
 	statements := map[string]string{
 		"Layout": "metadata DiagramLayout::Layout about %s { x = 10; y = 5; }",
@@ -229,24 +229,23 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
 						drawn := render(t, s, docURI, viewName)
 						kind, op := edit(drawn, view)
 						out := applyModelEdit(t, s, docURI, drawn.Version, op)
-						if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Failure != "shared-annotation" {
-							t.Fatalf("result = %+v, want the edit refused as shared-annotation", out)
-						}
-						other := second
-						if through+"::driver" == second {
-							other = first
-						}
-						message := out.Refused[0].Message
-						if !strings.Contains(message, "the "+kind+" at ") || !strings.Contains(message, "is about "+other+" as well as ") {
-							t.Errorf("refusal = %q, want it to name the %s and %s", message, kind, other)
-						}
-						again := render(t, s, docURI, viewName)
-						if again.Version != drawn.Version {
-							t.Errorf("document version = %d after the refusal, want %d", again.Version, drawn.Version)
-						}
+						_, again := redraw(t, s, docURI, src, out, 2, viewName)
 						for owner, e := range caseRoleEdges(drawn, "driver") {
-							if now := caseRoleEdges(again, "driver")[owner]; !slices.Equal(now.Route, e.Route) {
-								t.Errorf("%s's route = %v after the refusal, want %v", owner, now.Route, e.Route)
+							now, node := caseRoleEdges(again, "driver")[owner], caseRoles(again, "driver")[owner]
+							was := caseRoles(drawn, "driver")[owner]
+							if !caseFollows(owner, through, first, second) {
+								if !slices.Equal(now.Route, e.Route) || placedX(node) != placedX(was) {
+									t.Errorf("%s's driver is at x = %v routed %v after the edit, want it kept at %v routed %v", owner, placedX(node), now.Route, placedX(was), e.Route)
+								}
+								continue
+							}
+							switch {
+							case name == "drag" && placedX(node) != 50:
+								t.Errorf("%s's driver is at x = %v, want 50", owner, placedX(node))
+							case name == "steer" && (len(now.Route) == 0 || now.Route[0].X != 50):
+								t.Errorf("%s's %s = %v, want through x = 50", owner, kind, now.Route)
+							case name == "remove the last waypoint" && len(now.Route) != 0:
+								t.Errorf("%s's %s = %v, want none", owner, kind, now.Route)
 							}
 						}
 					})
@@ -254,4 +253,24 @@ func TestApplyModelEditThroughOneCaseOfAStatementAboutTwo(t *testing.T) {
 			}
 		}
 	}
+}
+
+// caseFollows reports whether owner's role takes what is stated about through's: through is the
+// nearest of the cases named, itself or a general, in the model of caseRoleModel.
+func caseFollows(owner, through string, named ...string) bool {
+	generals := map[string]string{"Leaf": "Trip", "Trip": "Base", "Commute": "Base"}
+	for c := owner; c != ""; c = generals[c] {
+		if slices.Contains(named, c+"::driver") {
+			return c == through
+		}
+	}
+	return false
+}
+
+// placedX is the x a Layout gives n, or -1 where none places it.
+func placedX(n RenderNode) float64 {
+	if n.X == nil {
+		return -1
+	}
+	return *n.X
 }

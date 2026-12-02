@@ -126,6 +126,8 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 						layoutTypeName(op.Annotation), aboutText(site), target.sym.Name, m.label(op), m.label(op))}
 			case target.owner != nil && len(refs) > 1 && lone == nil:
 				// Only views drawing a node for each usage read it: the usage named is split out.
+			case target.owner == nil && in.namesInheriting(r, sem, site, target.sym):
+				// One naming the member as an inheriting definition's too draws that definition's node: the declared one's is split out.
 			default:
 				target.site = site
 			}
@@ -197,6 +199,9 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 		switch {
 		case site == nil:
 			splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
+		case shared != nil:
+			// The statement stays the general's it also names: the owner's name leaves it for an empty one of its own.
+			splices = append(in.dropAboutRefs(site, shared), in.insertAnnotation(op.Annotation, nil, target))
 		case statesAny(site):
 			splices = in.updateAnnotation(site, nil, features)
 		default:
@@ -1730,6 +1735,23 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 		return nil, false
 	}
 	return naming, true
+}
+
+// namesInheriting reports whether site's `about` clause names sym as the member of a definition
+// inheriting it, whose node that name draws apart from the declaring owner's.
+func (m Model) namesInheriting(r *resolve.Resolver, sem *semantics.Model, site *semantics.LayoutSite, sym *symbols.Symbol) bool {
+	declaring := sym.Owner()
+	if declaring == nil || !memberAnnotation(site.TypeFQN) {
+		return false
+	}
+	for _, qn := range m.namesOf(r, site, sym) {
+		if n := len(qn.Parts); n > 1 {
+			if via, ok := r.PartSymbol(qn, n-2); ok && via != nil && via.Decl != declaring.Decl && via.Kind.IsDefinition() && sem.Conforms(via, declaring) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // namesOf are the names of site's `about` clause that resolve to sym.
