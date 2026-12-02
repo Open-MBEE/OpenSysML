@@ -103,6 +103,7 @@ var packageLayer = map[string]string{
 	"internal/translate/rdf/ontology":      "translate",
 	"internal/translate/convert":           "translate",
 	"internal/translate/export":            "translate",
+	"internal/translate/elementids":        "translate",
 	"internal/translate/filename":          "translate",
 	"internal/translate/fmi":               "translate",
 	"internal/translate/migrate":           "translate",

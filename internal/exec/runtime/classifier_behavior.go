@@ -479,10 +479,7 @@ func (ctx *Context) forgetVariantsNaming(abandoned map[int64]bool) {
 			continue
 		}
 		delete(ctx.variantObjects, key)
-		if key.variation == nil {
-			continue
-		}
-		selection := variantSelection{owner: key.owner, variation: key.variation.Name}
+		selection := variantSelection{owner: key.owner, variation: ctx.model.semantics.VariationPointOwning(key.variant)}
 		if ctx.selectedVariants[selection] == key.variant.Name {
 			delete(ctx.selectedVariants, selection)
 		}

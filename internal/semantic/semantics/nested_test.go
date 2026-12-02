@@ -324,6 +324,58 @@ func TestImplicitSubsettingsRefStep(t *testing.T) {
 	}
 }
 
+// A state's `entry`, `do` and `exit` actions are perform action usages, so referential: the state
+// encloses them, and none is its subaction or subperformance, the library's own included.
+func TestImplicitSubsettingsStateActions(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		state def S {
+			entry action en;
+			do action during;
+			exit action ex;
+		}
+	}`)
+	subjects := map[string]*symbols.Symbol{}
+	for _, name := range []string{"en", "during", "ex"} {
+		subjects["P::S::"+name] = nestedSym(t, root, "P::S::"+name)
+	}
+	for _, name := range []string{"entryAction", "doAction", "exitAction"} {
+		subjects["States::StateAction::"+name] = m.symbolByFQN("States::StateAction::" + name)
+	}
+	for name, sym := range subjects {
+		got := m.ImplicitSubsettings(sym)
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Performances::Performance::enclosedPerformances" {
+			t.Errorf("ImplicitSubsettings(%s) = %v, want [Performances::Performance::enclosedPerformances]", name, fqns(got))
+		}
+	}
+}
+
+// An accept in a state's `entry`, `do` or `exit` role is an accept action usage the state owns, not
+// a perform action usage: it keeps the collection its role names.
+func TestImplicitSubsettingsStateAccepts(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+		attribute def Sig;
+		state def S {
+			entry accept Sig;
+			do accept Sig;
+			exit accept Sig;
+		}
+	}`)
+	want := []string{
+		"Performances::Performance::subperformances",
+		"Actions::Action::acceptSubactions",
+		"Performances::Performance::subperformances",
+	}
+	var got []string
+	for _, member := range nestedSym(t, root, "P::S").Scope.Declarations() {
+		if member.Kind == symbols.SymbolAcceptActionUsage {
+			got = append(got, strings.Join(fqns(m.ImplicitSubsettings(member)), ","))
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("implicit subsettings of the entry, do and exit accepts = %v, want %v", got, want)
+	}
+}
+
 // A requirement's composite `assume`/`require` constraint — braced, typed, in the reference form,
 // of a definition or a usage — subsets the collection its kind names; a `ref` or plain one does not.
 func TestImplicitSubsettingsRequirementConstraints(t *testing.T) {

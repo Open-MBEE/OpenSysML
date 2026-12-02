@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -535,6 +536,45 @@ func TestUndirectedPortsReceiveInEitherDirection(t *testing.T) {
 		receiving, outbound := ctx.receivingEnds(conns, from, nil)
 		if len(receiving) != 1 || len(outbound) != 0 {
 			t.Errorf("from %s: receiving = %v, outbound = %v, want one receiving end", from, receiving, outbound)
+		}
+	}
+}
+
+// A message sent through a port reaches the ports the selected `variant interface` joins it to
+// (SysML v2 §7.20); a connection belonging to no variation always routes.
+func TestRoutingHonorsTheSelectedVariantConnection(t *testing.T) {
+	link := &symbols.Symbol{Name: "link"}
+	conns := []lower.Connection{
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "inPort"}}, Variation: "link", Variant: "direct", VariationDecl: link},
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "bypass"}}, Variation: "link", Variant: "indirect", VariationDecl: link},
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "always"}}},
+	}
+	for _, tt := range []struct {
+		selected string
+		want     []string
+	}{
+		{"", []string{"always"}},
+		{"direct", []string{"inPort", "always"}},
+		{"indirect", []string{"bypass", "always"}},
+	} {
+		_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package test { }`))
+		if tt.selected != "" {
+			ctx.selectedVariants[variantSelection{variation: link}] = tt.selected
+		}
+		if err := ctx.postVia(nil, conns, Message{SignalType: "Ping"}, lower.Send{Target: "outPort", IsVia: true}, nil, nil, nil); err != nil {
+			t.Fatalf("selection %q: %v", tt.selected, err)
+		}
+		var got []string
+		for _, msg := range ctx.PendingMessages() {
+			got = append(got, msg.Port)
+		}
+		if len(got) != len(tt.want) {
+			t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
+		}
+		for i, port := range tt.want {
+			if got[i] != port {
+				t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
+			}
 		}
 	}
 }

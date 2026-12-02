@@ -37,7 +37,7 @@ func RenderDocumentMarkdown(ws *model.Workspace, fqn string, opts docrender.Mark
 			var document *docir.Document
 			document, err = docset.Evaluate(queryexec.Context{Index: idx, Resolver: resolver, Model: sem, LineIndex: func(doc string) *source.LineIndex {
 				return lineIndexes[doc]
-			}, ElementID: elementIDs(idx, r)}, sym, r.SourceText())
+			}, ElementID: elementIDs(idx, r), Rendered: r.RenderedElementIDs}, sym, r.SourceText())
 			if err != nil {
 				return
 			}

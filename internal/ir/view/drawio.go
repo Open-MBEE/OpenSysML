@@ -387,8 +387,8 @@ func drawioEdgeName(edge Edge) drawioName {
 
 // link is a declaration's site, `file:line`, or the link template's URL when
 // one is set; nothing for an origin with no source.
-func (w *drawioWriter) link(origin Origin) string {
-	if url, ok := w.links.URL(origin); ok {
+func (w *drawioWriter) link(origin Origin, elementID string) string {
+	if url, ok := w.links.URL(origin, elementID); ok {
 		return url
 	}
 	if !origin.Located() || w.links.Sites == nil {
@@ -471,7 +471,7 @@ func (w *drawioWriter) writeNode(node *Node, parent, parentFQN string) {
 			label, name = before+head, drawioName{Offset: len(before), Len: len(head)}
 		}
 	}
-	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin), name: name})
+	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin, node.ElementID), name: name})
 	w.attr("style", w.nodeStyle(node, header, len(compartments) > 0 || ellipsis > 0))
 	w.b.WriteString(` vertex="1"`)
 	if collapsed(node) {
@@ -548,7 +548,7 @@ func (w *drawioWriter) writePorts(node *Node, fqn string) {
 		if portFQN == "" && fqn != "" && port.Name != "" && !port.NameSynthesized {
 			portFQN = fqn + "::" + port.Name
 		}
-		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin), name: drawioPortName(port)})
+		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin, port.ElementID), name: drawioPortName(port)})
 		w.attr("style", drawioPortStyle(port, side)+drawioStyleOf(nil, ""))
 		w.b.WriteString(` vertex="1"`)
 		w.attr("parent", node.ID)
@@ -935,7 +935,7 @@ func (w *drawioWriter) writeEdge(i int, edge Edge) {
 		// No route, but an end at a port still leaves through the port's face.
 		anchors = w.faceAnchor("exit", source, w.inward[i]&drawioFrom != 0) + w.faceAnchor("entry", target, w.inward[i]&drawioTo != 0)
 	}
-	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin), name: drawioEdgeName(edge)})
+	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin, edge.ElementID), name: drawioEdgeName(edge)})
 	w.attr("style", drawioEdgeFullStyle(edge, anchors))
 	w.b.WriteString(` edge="1"`)
 	w.attr("parent", "1")

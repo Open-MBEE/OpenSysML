@@ -25,7 +25,8 @@ const valueDocument = `
 		attribute margin : Real;
 		attribute 'wet (mass)' : Real = 3;
 		attribute '@isActive' : Real = 7;
-		ref gain :> aperture = 1.2;
+		attribute readings : Real [0..*];
+		ref gain :> readings = 1.2;
 	}
 	part telescope : Telescope;
 	part def Report :> Document {
