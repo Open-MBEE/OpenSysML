@@ -52,19 +52,24 @@ var quotedPathCells = []quotedPathCell{
 	// first position
 	{path: `'type'`, want: []string{"host-type"}},
 	{path: `'child'.'type'`, want: []string{"child-type"}},
+	{path: `'name'`, want: []string{"host"}},
+	{path: `'@annotations'`, want: []string{"Observatory::M.k::type=meta"}},
 	// last position, after `.`
 	{path: `child.'type'`, want: []string{"child-type"}},
 	{path: `child.type`, want: []string{"child-type"}, object: []string{"Observatory::host::child"}},
 	{path: `child.'name'`, want: []string{"child-name"}},
 	{path: `child.'@annotations'`, want: []string{"child-annotations"}},
 	{path: `child.@annotations`, want: []string{"Observatory::Tag::label=x"}},
-	{path: `plain.'type'`, unknown: true},
-	{path: `plain.'@annotations'`, unknown: true},
+	// no feature declared: the built-in, as the unquoted name
+	{path: `plain.'type'`, want: []string{"Parts::Part"}, object: []string{"Observatory::host::plain"}},
+	{path: `plain.'name'`, want: []string{"plain"}},
+	{path: `plain.'@annotations'`, want: []string{}},
+	{path: `plain.'absent'`, unknown: true},
 	// middle position
 	{path: `outer.'@annotations'.x`, want: []string{"through-annotations"}},
 	{path: `outer.'@annotations'.@annotations`, want: []string{"Observatory::Tag::label=inner"}},
 	{path: `outer.'type'.x`, want: []string{"through-type"}},
-	{path: `outer.'type'.'name'`, unknown: true},
+	{path: `outer.'type'.'name'`, want: []string{"type"}, object: []string{"'type'"}},
 	// escaped quotes and a dot inside a quoted name
 	{path: `'it\'s'.'type'`, want: []string{"escaped"}},
 	{path: `'it\'s'.'a.b'.v`, want: []string{"deep"}},
@@ -72,8 +77,8 @@ var quotedPathCells = []quotedPathCell{
 	{path: `Observatory::'M.k'::'type'`, want: []string{"meta"}, elementOnly: true},
 }
 
-// A quoted segment keeps its quoting in every position of a path, so a name the evaluator answers
-// itself reads the declared feature; a property and a named column agree on element and object rows.
+// A quoted segment keeps its quoting in every position of a path, so a name the evaluator answers itself reads the
+// declared feature, else the built-in; a property and a named column agree on element and object rows.
 func TestQueryQuotedPathSegments(t *testing.T) {
 	var model strings.Builder
 	model.WriteString(quotedPathSegmentsModel)
@@ -132,7 +137,7 @@ func TestQueryQuotedPathSegments(t *testing.T) {
 	}
 }
 
-// hostCellStrings are the strings the row named host holds in a column.
+// hostCellStrings are the values, as text, the row named host holds in a column.
 func hostCellStrings(t *testing.T, result *RowSet, column string) []string {
 	t.Helper()
 	position := map[string]int{}
@@ -151,11 +156,7 @@ func hostCellStrings(t *testing.T, result *RowSet, column string) []string {
 		}
 		out := []string{}
 		for _, value := range row.Cells()[at].Values() {
-			text, ok := value.String()
-			if !ok {
-				t.Fatalf("%s cell = %+v, want strings", column, value)
-			}
-			out = append(out, text)
+			out = append(out, valueText(t, value))
 		}
 		return out
 	}
@@ -163,7 +164,7 @@ func hostCellStrings(t *testing.T, result *RowSet, column string) []string {
 	return nil
 }
 
-const quotedSegmentRowsFixture = `
+const quotedSegmentRowsModel = `
 private import DocumentQueries::*;
 private import ScalarValues::*;
 state def Machine {
@@ -172,37 +173,41 @@ state def Machine {
 }
 part def Device { exhibit state machine : Machine; }
 part device : Device;
-part host { part child; }
-calc def Reflective :> Query {
-	Project(source = Named(qualifiedName = "Observatory::host"),
-		properties = ("ownedMember.name", "'ownedMember'.name"),
-		columns = (Column(name = "quoted", path = "'ownedMember'.name")))
-}
-calc def StateFeature :> Query {
-	in root : Element;
-	Project(source = States(source = root), properties = ("name", "'annotations'"),
-		columns = (Column(name = "quoted", path = "'annotations'")))
-}
+part host { part child { part grand; } }
 `
 
-// A quoted name the evaluator does not answer reads as the unquoted one in a named column too, and
-// a state row reads a quoted evaluator name from the features its state declares.
-func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
-	fixture := loadExecutionFixture(t, quotedSegmentRowsFixture)
-	reflective, err := Execute(fixture.program(t, "Reflective"), fixture.context(), Bindings{}, Options{})
-	if err != nil {
-		t.Fatalf("execute Reflective: %v", err)
-	}
-	want := cellStrings(t, reflective, "ownedMember.name")
-	if !reflect.DeepEqual(want, [][]string{{"child"}}) {
-		t.Fatalf("ownedMember.name = %q", want)
-	}
-	for _, column := range []string{"'ownedMember'.name", "quoted"} {
-		if got := cellStrings(t, reflective, column); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s = %q, want %q", column, got, want)
-		}
-	}
+// quotedSegmentRowCells are quoted paths and what each reads: of the element row host through
+// a metaclass feature, and of the state row of device, whose state declares 'annotations' alone.
+var quotedSegmentRowCells = []struct {
+	state bool
+	path  string
+	want  []string
+}{
+	{path: `'ownedMember'.name`, want: []string{"child"}},
+	{path: `'ownedMember'.'name'`, want: []string{"child"}},
+	{path: `'nestedPart'.name`, want: []string{"child"}},
+	{path: `'owner'.name`, want: []string{"Observatory"}},
+	{path: `'child'.'ownedMember'.name`, want: []string{"grand"}},
+	{state: true, path: `'annotations'`, want: []string{"declared"}},
+	{state: true, path: `'name'`, want: []string{"idle"}},
+	{state: true, path: `'type'`, want: []string{}},
+	{state: true, path: `'isActive'`, want: []string{"true"}},
+}
 
+// A quoted name with no feature declared under it reads as the unquoted one in a property and a named
+// column, and a state row reads a quoted evaluator name from the features its state declares first.
+func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
+	var model strings.Builder
+	model.WriteString(quotedSegmentRowsModel)
+	for i, cell := range quotedSegmentRowCells {
+		source := `Named(qualifiedName = "Observatory::host")`
+		if cell.state {
+			source = `States(source = Objects(type = "PartUsage"))`
+		}
+		fmt.Fprintf(&model, "calc def Property%d :> Query { Project(source = %s, properties = (\"%s\")) }\n", i, source, cell.path)
+		fmt.Fprintf(&model, "calc def Column%d :> Query { Project(source = %s, properties = (\"name\"), columns = (Column(name = \"cell\", path = \"%s\"))) }\n", i, source, cell.path)
+	}
+	fixture := loadExecutionFixture(t, model.String())
 	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
 	device, err := ctx.Instantiate(fixture.symbol(t, "device"))
 	if err != nil {
@@ -211,19 +216,33 @@ func TestQueryQuotedSegmentOnReflectiveAndStateRows(t *testing.T) {
 	if _, err := ctx.Advance(1); err != nil {
 		t.Fatalf("advance: %v", err)
 	}
-	states, err := Execute(fixture.program(t, "StateFeature"), Context{
-		Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
-		Roots: []Root{{Label: "device", Object: device}},
-	}, Bindings{"root": {ObjectValue(device, "device")}}, Options{})
-	if err != nil {
-		t.Fatalf("execute StateFeature: %v", err)
-	}
-	if got := cellStrings(t, states, "name"); !reflect.DeepEqual(got, [][]string{{"idle"}}) {
-		t.Fatalf("state rows = %q, want idle", got)
-	}
-	for _, column := range []string{"'annotations'", "quoted"} {
-		if got := cellStrings(t, states, column); !reflect.DeepEqual(got, [][]string{{"declared"}}) {
-			t.Errorf("%s = %q, want the declared feature", column, got)
+	for i, cell := range quotedSegmentRowCells {
+		for _, form := range []string{"Property", "Column"} {
+			t.Run(cell.path+"/"+form, func(t *testing.T) {
+				context := fixture.context()
+				if cell.state {
+					context.Runtime, context.Roots = ctx, []Root{{Label: "device", Object: device}}
+				}
+				result, err := Execute(fixture.program(t, fmt.Sprintf("%s%d", form, i)), context, Bindings{}, Options{})
+				if err != nil {
+					t.Fatalf("execute: %v", err)
+				}
+				if len(result.Rows()) != 1 {
+					t.Fatalf("%d rows, want one", len(result.Rows()))
+				}
+				cells := result.Rows()[0].Cells()
+				got := []string{}
+				for _, value := range cells[len(cells)-1].Values() {
+					if flag, ok := value.Boolean(); ok {
+						got = append(got, fmt.Sprint(flag))
+						continue
+					}
+					got = append(got, valueText(t, value))
+				}
+				if !reflect.DeepEqual(got, cell.want) {
+					t.Errorf("read %q, want %q", got, cell.want)
+				}
+			})
 		}
 	}
 }

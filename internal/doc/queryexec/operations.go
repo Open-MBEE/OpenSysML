@@ -1380,7 +1380,7 @@ func (e *executor) shadowEvidenceReach(row Value, property string) (values []Val
 }
 
 func (e *executor) propertyReachWithSourceMode(row Value, property string, evidence bool) ([]Value, pathReach, []valueSource, error) {
-	// A quoted name the evaluator answers itself reads the declared feature alone.
+	// A quoted name the evaluator answers itself reads the declared feature first.
 	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 && segments[0].Quoted && shadowsEvaluatorProperty(segments[0].Name) {
 		values, present, origins, err := e.quotedSegmentValues(row, segments[0].Name, evidence)
 		return values, reachOf(present), origins, err

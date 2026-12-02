@@ -34,14 +34,14 @@ func segmentNames(segments []source.PathName) []string {
 }
 
 // shadowsEvaluatorProperty reports a name the evaluator answers itself: a built-in, a spelling
-// of one, or a queryable property. Quoted, such a name reads only a declared feature.
+// of one, or a queryable property. Quoted, such a name reads the declared feature first.
 func shadowsEvaluatorProperty(name string) bool {
 	_, builtin := query.BuiltinProperty(name)
 	return builtin || isQueryableProperty(name)
 }
 
 // quotedSegmentValues reads a quoted name of a row: the feature so named that the row declares
-// or holds; absent where the name is the evaluator's own, any other name reading as unquoted.
+// or holds, else what the unquoted name reads.
 func (e *executor) quotedSegmentValues(row Value, name string, evidence bool) ([]Value, bool, []valueSource, error) {
 	if !shadowsEvaluatorProperty(name) {
 		return e.propertyValuesBeforeMemberPathWithSourceMode(row, name, evidence)
@@ -58,7 +58,10 @@ func (e *executor) quotedSegmentValues(row Value, name string, evidence bool) ([
 	} else if sym := declaringSymbol(row); sym != nil {
 		values, present, err = e.declaredFeatureValues(sym, name)
 	}
-	return values, present, sourcesOf(len(values), sourceModel), err
+	if err != nil || present {
+		return values, present, sourcesOf(len(values), sourceModel), err
+	}
+	return e.propertyValuesBeforeMemberPathWithSourceMode(row, name, evidence)
 }
 
 // declaringSymbol is the declaration a row's features are read from: an element row's element, a state row's state.
@@ -80,16 +83,13 @@ func (e *executor) segmentValues(row Value, segment source.PathName, evidence bo
 	return e.propertyValuesBeforeMemberPathWithSourceMode(row, segment.Name, evidence)
 }
 
-// memberPathStep resolves one inner segment on an element: the member it names, own members first, else the elements of
-// the metaclass feature it names, unless it quotes a name the evaluator answers; known is false where it names neither.
-func (e *executor) memberPathStep(current *symbols.Symbol, segment source.PathName) (elements []*symbols.Symbol, known bool) {
-	if member, ok := e.context.Model.LookupMember(current, segment.Name); ok && member != nil {
+// memberPathStep resolves one inner segment on an element: the member it names, own members first, else
+// the elements of the metaclass feature it names; known is false where it names neither.
+func (e *executor) memberPathStep(current *symbols.Symbol, segment string) (elements []*symbols.Symbol, known bool) {
+	if member, ok := e.context.Model.LookupMember(current, segment); ok && member != nil {
 		return []*symbols.Symbol{member}, true
 	}
-	if segment.Quoted && shadowsEvaluatorProperty(segment.Name) {
-		return nil, false
-	}
-	return e.context.Model.StatedReflectiveElements(current, segment.Name)
+	return e.context.Model.StatedReflectiveElements(current, segment)
 }
 
 // pathReach is how far a row carries a property path: not at all, to a step it has that holds no element, or to its end.
@@ -164,15 +164,14 @@ func (e *executor) builtinSegmentValues(current *symbols.Symbol, last string, ev
 	return values, present, err == nil, err
 }
 
-// memberPathValuesWithSource walks the path. A last segment quoted reads a declared feature alone, one spelled "@"
-// the built-in alone; settled marks a built-in read of the element reached, which no other reading may replace.
+// memberPathValuesWithSource walks the path. A last segment spelled "@" unquoted reads the built-in alone; settled marks a built-in read of the element reached, which no other reading may replace.
 func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []source.PathName, evidence bool) (values []Value, reach pathReach, sources []valueSource, overflow *memberOverflow, settled bool, err error) {
 	reached := []*symbols.Symbol{sym}
 	for _, segment := range segments[:len(segments)-1] {
 		var next []*symbols.Symbol
 		known := false
 		for _, current := range reached {
-			elements, ok := e.memberPathStep(current, segment)
+			elements, ok := e.memberPathStep(current, segment.Name)
 			known = known || ok
 			next = append(next, elements...)
 		}
@@ -187,7 +186,6 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []so
 	final := segments[len(segments)-1]
 	last := final.Name
 	explicit := !final.Quoted && query.IsBuiltinAlias(last)
-	declaredOnly := final.Quoted && shadowsEvaluatorProperty(last)
 	present, vacant := false, false
 	for _, current := range reached {
 		var found []Value
@@ -205,7 +203,7 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []so
 			if m, _ := e.context.Model.LookupMember(current, last); m != nil && overflow == nil && e.exceedsMultiplicity(m, len(found)) {
 				overflow = &memberOverflow{member: m, count: len(found)}
 			}
-		} else if !declaredOnly {
+		} else {
 			if !explicit {
 				found, ok, err = e.metaclassSegmentValues(current, last)
 				if err != nil {
@@ -261,7 +259,7 @@ func (e *executor) metaclassSegmentValues(current *symbols.Symbol, last string) 
 func (e *executor) memberPathStop(sym *symbols.Symbol, segments []source.PathName) (*symbols.Symbol, string) {
 	current := sym
 	for _, segment := range segments {
-		next, _ := e.memberPathStep(current, segment)
+		next, _ := e.memberPathStep(current, segment.Name)
 		if len(next) == 0 {
 			return current, segment.Name
 		}
