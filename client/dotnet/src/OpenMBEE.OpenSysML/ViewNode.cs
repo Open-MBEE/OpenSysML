@@ -150,7 +150,8 @@ public sealed record ViewNode
 
     /// <summary>
     /// The notation outline of the node's metaclass, as the service spells it (<c>rectangle</c>, <c>rounded</c>,
-    /// <c>stadium</c>, <c>actor</c>, <c>note</c>, <c>diamond</c>); empty when the service names none.
+    /// <c>stadium</c>, <c>actor</c>, <c>note</c>, <c>diamond</c>); empty from a service without
+    /// <see cref="Capabilities.RenderNodeShape"/>.
     /// </summary>
     public string Shape { get; }
 }
