@@ -453,6 +453,7 @@ Subsetting::relatedElement	4	export-13
 Subsetting::subsettedFeature	5	export-08
 Subsetting::subsettingFeature	1	symbol-48
 Subsetting::target	4	export-14
+SuccessionAsUsage::connectorEnd	4	symbol-58
 SuccessionAsUsage::endFeature	4	symbol-58
 SuccessionAsUsage::feature	12	symbol-51
 SuccessionAsUsage::featureMembership	12	symbol-51

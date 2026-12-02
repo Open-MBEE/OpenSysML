@@ -228,7 +228,6 @@ Conjugation::source	2	symbol-11
 Conjugation::target	2	symbol-12
 ConnectionUsage::association	64	symbol-20
 ConnectionUsage::connectionDefinition	38	symbol-45
-ConnectionUsage::connectorEnd	18	symbol-45
 ConnectionUsage::defaultFeaturingType	81	symbol-39
 ConnectionUsage::definition	38	symbol-37
 ConnectionUsage::itemDefinition	38	symbol-33
@@ -236,21 +235,14 @@ ConnectionUsage::occurrenceDefinition	38	symbol-41
 ConnectionUsage::owningDefinition	2	symbol-45
 ConnectionUsage::partDefinition	38	symbol-34
 ConnectionUsage::relatedElement	18	symbol-10
-ConnectionUsage::relatedFeature	18	symbol-21
 ConnectionUsage::source	18	symbol-11
-ConnectionUsage::sourceFeature	18	symbol-22
 ConnectionUsage::target	18	symbol-12
-ConnectionUsage::targetFeature	18	symbol-23
 ConnectionUsage::type	38	symbol-19
 Connector::association	6	symbol-20
-Connector::connectorEnd	2	symbol-45
 Connector::defaultFeaturingType	10	symbol-39
 Connector::relatedElement	3	symbol-10
-Connector::relatedFeature	3	symbol-21
 Connector::source	3	symbol-11
-Connector::sourceFeature	3	symbol-22
 Connector::target	3	symbol-12
-Connector::targetFeature	3	symbol-23
 Connector::type	5	symbol-19
 ConstraintDefinition::expression	13	symbol-28
 ConstraintDefinition::isModelLevelEvaluable	13	symbol-45
@@ -368,7 +360,6 @@ FlowEnd::type	54	symbol-19
 FlowUsage::actionDefinition	109	symbol-35
 FlowUsage::association	118	symbol-20
 FlowUsage::behavior	115	symbol-26
-FlowUsage::connectorEnd	36	symbol-45
 FlowUsage::defaultFeaturingType	123	symbol-39
 FlowUsage::definition	109	symbol-37
 FlowUsage::flowDefinition	112	symbol-45
@@ -647,7 +638,6 @@ Subsetting::originalType	1	symbol-45
 Subsetting::ownedAnnotation	1	symbol-05
 Subsetting::ownedElement	1	symbol-50
 SuccessionAsUsage::association	483	symbol-20
-SuccessionAsUsage::connectorEnd	4	symbol-45
 SuccessionAsUsage::defaultFeaturingType	443	symbol-39
 SuccessionAsUsage::definition	474	symbol-37
 SuccessionAsUsage::nestedReference	4	symbol-58
@@ -661,9 +651,7 @@ SuccessionAsUsage::ownedMembership	4	symbol-58
 SuccessionAsUsage::owningFeatureMembership	1	symbol-45
 SuccessionAsUsage::owningType	1	symbol-45
 SuccessionAsUsage::relatedElement	1	symbol-10
-SuccessionAsUsage::relatedFeature	1	symbol-21
 SuccessionAsUsage::source	10	symbol-11
-SuccessionAsUsage::sourceFeature	4	symbol-22
 SuccessionAsUsage::target	5	symbol-81
 SuccessionAsUsage::targetFeature	3	symbol-81
 SuccessionAsUsage::type	483	symbol-19
@@ -671,7 +659,6 @@ SuccessionAsUsage::usage	4	symbol-58
 SuccessionFlowUsage::actionDefinition	4	symbol-35
 SuccessionFlowUsage::association	4	symbol-20
 SuccessionFlowUsage::behavior	4	symbol-26
-SuccessionFlowUsage::connectorEnd	1	symbol-45
 SuccessionFlowUsage::defaultFeaturingType	2	symbol-39
 SuccessionFlowUsage::definition	4	symbol-37
 SuccessionFlowUsage::flowDefinition	4	symbol-45
