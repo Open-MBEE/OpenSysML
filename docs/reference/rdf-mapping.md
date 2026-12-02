@@ -367,7 +367,9 @@ Namespace's or Type's inherited and imported members — `membership`, `member`,
 `inheritedFeature` — are written
 only with `-inherited-members` (or `ConvertRequest.inherited_members`, advertised as
 `convert_inherited_members`): they follow from `ownedMembership`, the specializations and the
-imports, and repeating them on every element is most of a large model's document. Element ids
+imports, and repeating them on every element is most of a large model's document. A type annotated
+with semantic metadata inherits through the `baseType` it implicitly specializes (SysML v2
+§7.27.3) in these lists, though no specialization element is written for it. Element ids
 and every other property are the same with or without them. The library members a model only
 inherits are referenced by those lists alone, so without them the library-reference table and
 a graph read back from the document name only the library elements the owned structure
