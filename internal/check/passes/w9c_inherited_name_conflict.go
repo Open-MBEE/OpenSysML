@@ -583,6 +583,16 @@ func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols
 			walk(general)
 		}
 	}
+	// So does the kind's own definition where the supertypes left reach it no more.
+	for _, def := range c.model.KindBases(sym) {
+		if len(but) == 0 {
+			break
+		}
+		reaches := func(base *symbols.Symbol) bool { return base == def || c.model.Conforms(base, def) }
+		if c.idx.Library(def) && !slices.ContainsFunc(out.bases, reaches) {
+			out.bases = append(out.bases, def)
+		}
+	}
 	return out
 }
 

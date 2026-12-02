@@ -53,3 +53,57 @@ func TestCompletionOffersNoRedefinitionStrictValidationRefuses(t *testing.T) {
 		})
 	}
 }
+
+// A payload's redefinition is offered the feature it names in each spelling the pilot accepts:
+// under an import, under an alias, and after its qualifier.
+func TestCompletionOffersARedefinitionNamedByAnAliasOrAQualifiedName(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "check", "passes", "testdata", "redefinition_named_forms", "*.sysml"))
+	if err != nil || len(files) != 48 {
+		t.Fatalf("fixtures = %d (%v), want 48", len(files), err)
+	}
+	for _, file := range files {
+		t.Run(filepath.Base(file), func(t *testing.T) {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := string(data)
+			end := strings.Index(src, " from a.o")
+			start := 1 + strings.LastIndexAny(src[:end], " :")
+			if end < 0 || start == end {
+				t.Fatalf("no payload target in %s", file)
+			}
+			if _, offered := completionAt(t, src[:start]+src[end:], src[:start])[src[start:end]]; !offered {
+				t.Errorf("%s is not offered after %q", src[start:end], src[strings.LastIndex(src[:start], "flow f"):start])
+			}
+		})
+	}
+}
+
+// A target chosen in place of a written one is offered as the empty slot offers it: the usage keeps
+// its kind's definition, so a feature whose type draws a second `self` beside it is left out.
+func TestCompletionReplacingAWrittenTargetOffersWhatTheEmptySlotDoes(t *testing.T) {
+	const before = "package M {\n\titem def Fuel;\n\tpart def P {\n\t\taction a { out o : Fuel; }\n\t\taction b { in i : Fuel; }\n" +
+		"\t\tpart pa; part child :> "
+	const after = "; part pb;\n\t\tflow f0 of p : Fuel from a.o to b.i;\n\t\tmessage m4 of Fuel from pa to pb;\n" +
+		"\t\tsuccession flow f7 of Fuel from a.o to b.i;\n\t}\n}\n"
+	word, empty := completionAt(t, before+"pa"+after, before), completionAt(t, before+after, before)
+	for _, refused := range []string{"ownedPorts", "f7", "performedActions", "incomingTransfers"} {
+		if _, offered := word[refused]; offered {
+			t.Errorf("%s is offered in place of `pa`: strict validation refuses it", refused)
+		}
+	}
+	if _, offered := word["pa"]; !offered {
+		t.Error("pa is not offered in place of itself")
+	}
+	for name := range word {
+		if _, offered := empty[name]; !offered {
+			t.Errorf("%s is offered in place of `pa` and not in the empty slot", name)
+		}
+	}
+	for name := range empty {
+		if _, offered := word[name]; !offered {
+			t.Errorf("%s is offered in the empty slot and not in place of `pa`", name)
+		}
+	}
+}
