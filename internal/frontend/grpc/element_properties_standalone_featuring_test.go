@@ -108,6 +108,7 @@ func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
 		featuring Base::things by T;
 		featuring Links::links by Base::Anything;
 		featuring Links::BinaryLink::source by U;
+		featuring Occurrences::Occurrence::self by T;
 	}`},
 	})
 	if err != nil {
@@ -119,14 +120,18 @@ func TestElementPropertiesLibraryFeatureReadsTheModelsFeaturing(t *testing.T) {
 		"Links::links":     {"Base::Anything"},
 		"Base::dataValues": nil,
 		"Objects::objects": nil,
-		// The library document's own featuring types come first.
-		"Links::BinaryLink::source": append(r.libraryFeaturingTypes("Links::BinaryLink::source"), "P::U"),
+		// The declared type comes ahead of the owning type, as the reflective read orders them.
+		"Links::BinaryLink::source":     append([]string{"P::U"}, r.libraryFeaturingTypes("Links::BinaryLink::source")...),
+		"Occurrences::Occurrence::self": append([]string{"P::T"}, r.libraryFeaturingTypes("Occurrences::Occurrence::self")...),
 	} {
 		if got := elementNames(r.property(name, "featuringType").Values); !slices.Equal(got, want) {
 			t.Errorf("%s featuringType = %v, want %v", name, got, want)
 		}
+		if got := r.reflectiveFeaturingTypes(name); !slices.Equal(got, want) {
+			t.Errorf("%s reflective featuringType = %v, the property read answers %v", name, got, want)
+		}
 		// The model declares what the read adds: an owned feature's owning type is the form's.
-		if got := r.modelFeaturingTypes(name); !slices.Equal(got, want) && name != "Links::BinaryLink::source" {
+		if got := r.modelFeaturingTypes(name); !slices.Equal(got, want) && name != "Links::BinaryLink::source" && name != "Occurrences::Occurrence::self" {
 			t.Errorf("Model.FeaturingTypes(%s) = %v, want %v", name, got, want)
 		}
 	}
@@ -179,6 +184,28 @@ func (p *elementReaderProbe) modelFeaturingTypes(element string) []string {
 	var names []string
 	for _, featuring := range reader.semantics.FeaturingTypes(sym) {
 		names = append(names, reader.semantics.QualifiedNameOf(featuring))
+	}
+	return names
+}
+
+// reflectiveFeaturingTypes names the featuring types the reflective read answers for an element.
+func (p *elementReaderProbe) reflectiveFeaturingTypes(element string) []string {
+	p.t.Helper()
+	cached, ok := p.srv.cache.Get(p.hash)
+	if !ok {
+		p.t.Fatal("the parsed model is not cached")
+	}
+	reader := cached.elementReader()
+	sym, ok := reader.lookup(element)
+	if !ok {
+		p.t.Fatalf("%s is not an element of the model", element)
+	}
+	reader.mu.Lock()
+	defer reader.mu.Unlock()
+	var names []string
+	featuring, _ := reader.semantics.ReflectiveElements(sym, "featuringType")
+	for _, typ := range featuring {
+		names = append(names, reader.semantics.QualifiedNameOf(typ))
 	}
 	return names
 }

@@ -102,19 +102,32 @@ func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.Get
 			types = append(types, typ)
 		}
 	}
+	names := func(typ *symbols.Symbol) func(*pb.ElementPropertyValue) bool {
+		ref := r.ref(typ, r.structure.ElementFor(typ))
+		return func(value *pb.ElementPropertyValue) bool {
+			element := value.GetElement()
+			return element != nil && (element.Id == ref.Id || ref.QualifiedName != "" && element.QualifiedName == ref.QualifiedName)
+		}
+	}
+	declared := r.semantics.FeaturingTypes(sym)
 	added := false
 	for _, property := range resp.Properties {
 		if len(types) == 0 || !isFeaturingType(property) {
 			continue
 		}
 		added = true
+		// The declared types come first and the owning type after, as every other read orders them.
+		at := slices.IndexFunc(property.Values, func(value *pb.ElementPropertyValue) bool {
+			return !slices.ContainsFunc(declared, func(typ *symbols.Symbol) bool { return names(typ)(value) })
+		})
+		if at < 0 {
+			at = len(property.Values)
+		}
 		for _, typ := range types {
-			ref := r.ref(typ, r.structure.ElementFor(typ))
-			if !slices.ContainsFunc(property.Values, func(value *pb.ElementPropertyValue) bool {
-				element := value.GetElement()
-				return element != nil && (element.Id == ref.Id || ref.QualifiedName != "" && element.QualifiedName == ref.QualifiedName)
-			}) {
-				property.Values = append(property.Values, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: ref}})
+			if !slices.ContainsFunc(property.Values, names(typ)) {
+				ref := r.ref(typ, r.structure.ElementFor(typ))
+				property.Values = slices.Insert(property.Values, at, &pb.ElementPropertyValue{Value: &pb.ElementPropertyValue_Element{Element: ref}})
+				at++
 			}
 		}
 	}
