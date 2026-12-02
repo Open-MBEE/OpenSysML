@@ -1,0 +1,9 @@
+{
+  "type": "instance",
+  "instantiate": "test::holder",
+  "materialization": {
+    "errors": [
+      "subsetted feature pool of s: cyclic feature value dependency: holder.pool"
+    ]
+  }
+}

@@ -11,6 +11,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -188,6 +189,25 @@ type Operation struct {
 	// Rendering names the view, or the pseudo-view (`#<kind>` or `#<kind>:<fqn>`) of the
 	// edited document, that swimlane was moved in, for a Layout written inline, without View.
 	Rendering string
+	// ImportedFrom names the view an inline Layout, Route or Style was read from the drawing of:
+	// one that view's body already states about Target is rewritten instead, as it is what the view draws.
+	ImportedFrom string
+	// Declared is the name Target's element is declared by, which an inline annotation the
+	// view of ImportedFrom does not state is written about instead: the one in the element's body.
+	Declared string
+	// Copies are the nodes the drawing an operation was read from draws of Target's element,
+	// when more than one: those one annotation is about are edited alike or not at all.
+	Copies []view.DrawioCopy
+	// Dragged marks an operation read from a node the drawing's file moved, not one pinned with it.
+	Dragged bool
+	// Drawn marks an operation read from a drawing, inline or not: it edits the node as the view draws it.
+	Drawn bool
+	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
+	// clearing what that one cleared is no failure.
+	repeats bool
+	// clearedBeside marks an operation whose request also edits the annotation that is about its node
+	// beside the one it writes.
+	clearedBeside bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -207,6 +227,24 @@ func (op Operation) InLane(within ...string) Operation {
 // MovedIn names the view or pseudo-view the swimlane an inline Layout operation moved is drawn in.
 func (op Operation) MovedIn(rendering string) Operation {
 	op.Rendering = rendering
+	return op
+}
+
+// DrawnWith names every node drawn of the operation's element, its own among them, in the drawing it was read from.
+func (op Operation) DrawnWith(copies []view.DrawioCopy) Operation {
+	op.Copies = copies
+	return op
+}
+
+// ReadFrom names the view an inline annotation operation was read from the drawing of.
+func (op Operation) ReadFrom(view string) Operation {
+	op.ImportedFrom = view
+	return op
+}
+
+// DeclaredAs names the element an inline annotation operation read from a drawing falls back to.
+func (op Operation) DeclaredAs(name string) Operation {
+	op.Declared = name
 	return op
 }
 
@@ -680,6 +718,12 @@ func apply(m Model, ops []Operation, sequential bool) (*Result, []int, error) {
 	m.deferred = new(deferredRefs)
 	m.tokens = new(modelTokenCache)
 	ops = append([]Operation(nil), ops...)
+	if err := m.checkCopies(ops); err != nil {
+		return nil, nil, err
+	}
+	if err := m.checkDragged(ops); err != nil {
+		return nil, nil, err
+	}
 	if !needsSequential(ops) {
 		result, err := applyBatch(m, ops)
 		if err != nil {
