@@ -3199,8 +3199,8 @@ jobs:
             - run:
                 name: Sign the checksum manifest with cosign keyless
                 command: |
-                  go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
-                  export PATH="$(go env GOPATH)/bin:$PATH"
+                  # The release binary, held to the digest scripts/ci-install-cosign.sh pins.
+                  scripts/ci-install-cosign.sh
 
                   # Fulcio requires the 'sigstore' audience, which the ambient
                   # $CIRCLE_OIDC_TOKEN_V2 does not carry.
@@ -3219,7 +3219,6 @@ jobs:
             - run:
                 name: Verify the signature against the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   cosign verify-blob SHA256SUMS.txt \
                     --bundle SHA256SUMS.txt.bundle \
@@ -3235,7 +3234,6 @@ jobs:
             - run:
                 name: Attest the release's SLSA provenance with cosign keyless
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   python3 scripts/release-provenance.py \
                     --manifest dist/SHA256SUMS.txt --out dist/provenance.intoto.json
                   SIGSTORE_ID_TOKEN="$(circleci run oidc get --claims '{"aud": "sigstore"}')"
@@ -3255,7 +3253,6 @@ jobs:
             - run:
                 name: Verify the provenance names the artifacts under the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   for artifact in opensysml-linux-amd64.tar.gz grpc/sysml-grpc-linux-amd64 jupyter/sysml-jupyter-kernel-linux-amd64 wasm/sysml-wasm.wasm opensysml-*-py3-none-any.whl jupyter_opensysml_kernel-*-py3-none-*.whl npm/openmbee-opensysml-[0-9]*.tgz sbom/opensysml-linux-amd64.tar.gz.spdx.json sbom/opensysml-*-py3-none-any.whl.spdx.json sbom/sysml-wasm.wasm.spdx.json; do
                     cosign verify-blob-attestation "$artifact" \
