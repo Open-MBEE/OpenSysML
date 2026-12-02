@@ -129,6 +129,24 @@ func TestConformingLibraryDiamondStillWarns(t *testing.T) {
 	}
 }
 
+// A feature the surviving candidates redefine is not inherited, so it pairs
+// with neither: Occurrence::self, a KerML Feature reached through the Life an
+// individual definition specializes, leaves the Action/Part diamond as clean
+// as it is without `individual`.
+func TestRedefinedLibraryFeatureIsNoMetaclassPartner(t *testing.T) {
+	for _, tc := range []metaclassCase{
+		{"a.sysml", "package P {\n\taction def A;\n\tpart p : A;\n}", nil},
+		{"a.sysml", "package P {\n\tindividual action def A;\n\tpart p : A;\n}", nil},
+		{"a.sysml", "package P {\n\taction def A;\n\tindividual part def B;\n\tpart q : B, A;\n}", nil},
+		{"a.sysml", "package P {\n\tindividual action def A;\n\tpart p : A {\n\t\tpart self;\n\t}\n}", nil},
+		// Conforming survivors still warn beside the hidden feature.
+		{"a.sysml", "package P {\n\tindividual part def B;\n\tport def Q;\n\tpart q : B, Q;\n}",
+			[]string{"4: Duplicate of inherited member name 'self' from Part, Port"}},
+	} {
+		tc.run(t)
+	}
+}
+
 // The metaclass clause does not change name resolution: a member name still
 // resolves to the same declaration it did when every duplicate warned.
 func TestDistinguishableByMetaclassResolution(t *testing.T) {

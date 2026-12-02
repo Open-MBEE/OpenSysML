@@ -105,7 +105,7 @@ func (c *w9cConflictChecker) check(sym *symbols.Symbol) {
 	}
 	spans := append([]source.Span{sym.DeclSpan}, c.chainSpans(sym)...)
 	for _, name := range names {
-		if from := c.conflictingBases(c.metaclassPartners(contributionsOf(contribs, name))); len(from) > 1 {
+		if from := c.conflictingBases(c.metaclassPartners(c.surviving(contributionsOf(contribs, name)))); len(from) > 1 {
 			for _, span := range spans {
 				c.report(span, name, from)
 			}
@@ -231,7 +231,7 @@ func (c *w9cConflictChecker) checkOwnedNames(sym *symbols.Symbol, contribs []w9c
 				if len(cands) == 0 {
 					continue
 				}
-				if from := c.conflictingBases(c.metaclassConformers(mem, c.notSpecializedBy(mem, cands))); len(from) > 0 {
+				if from := c.conflictingBases(c.metaclassConformers(mem, c.notSpecializedBy(mem, c.surviving(cands)))); len(from) > 0 {
 					c.report(key.span, key.name, from)
 				}
 			}
@@ -466,20 +466,29 @@ func (c *w9cConflictChecker) referenceSubsettings(sym *symbols.Symbol) []*symbol
 	return out
 }
 
-// conflictingBases names the types declaring the features one name reaches
-// that survive: a feature another candidate redefines is not inherited, and
-// two candidates naming the same feature are one member reached twice.
-// Conflicts among the document's own members alone are the resolver's.
-func (c *w9cConflictChecker) conflictingBases(cands []w9cCandidate) []string {
+// surviving are the candidates one name still reaches, each feature once: a
+// feature another candidate redefines is not inherited, so it conflicts with
+// nothing and makes no pair of the features that hide it.
+func (c *w9cConflictChecker) surviving(cands []w9cCandidate) []w9cCandidate {
 	seen := map[*symbols.Symbol]bool{}
-	names := map[string]bool{}
-	library := false
+	out := make([]w9cCandidate, 0, len(cands))
 	for _, cand := range cands {
 		if seen[cand.member] || c.redefinedByOther(cand.member, cands) ||
 			c.declaredBySubtype(cand, cands) {
 			continue
 		}
 		seen[cand.member] = true
+		out = append(out, cand)
+	}
+	return out
+}
+
+// conflictingBases names the types declaring the surviving features of one
+// name, sorted. Conflicts among the document's own members alone are the resolver's.
+func (c *w9cConflictChecker) conflictingBases(cands []w9cCandidate) []string {
+	names := map[string]bool{}
+	library := false
+	for _, cand := range cands {
 		library = library || c.idx.Library(cand.member)
 		names[symbols.LastSegment(symbols.FQNOf(cand.declaredBy))] = true
 	}
