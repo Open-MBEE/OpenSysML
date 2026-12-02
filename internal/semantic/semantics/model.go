@@ -236,7 +236,9 @@ type Model struct {
 	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
 	includesImplied bool
 	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
-	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	impliedRels map[*symbols.Symbol][]*symbols.Symbol
+	// successionPaths memoizes qualifiedSuccessionPath.
+	successionPaths   map[successionPathKey][]*symbols.Symbol
 	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
 	// impliedMemberships memoizes ImpliedMemberships.
 	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
