@@ -440,7 +440,10 @@ func (ctx *Context) namespaceLeadHoldsVia(
 	seen[lead] = true
 	if !pending && !ctx.namespaceCollecting[lead] {
 		held, err := ctx.namespaceLeadObjects(lead)
-		return slices.Contains(held, top) || ctx.holdsDisplacedBy(lead, held, top) || ctx.holdsAssigned(lead, top), err
+		if err != nil || slices.Contains(held, top) || ctx.holdsDisplacedBy(lead, held, top) {
+			return err == nil, err
+		}
+		return ctx.holdsAssigned(lead, top)
 	}
 	for _, sub := range ctx.namespaceSubsetters()[lead] {
 		if holds, err := ctx.namespaceLeadHoldsVia(sub, usages, top, pending, seen); err != nil || holds {
@@ -463,21 +466,63 @@ func (ctx *Context) holdsDisplacedBy(lead *symbols.Symbol, held []*Instance, top
 
 // holdsAssigned reports whether a feature chain lead is bound to ends at top now through a
 // feature a behavior assigned: the binding holds though lead, once read, is not read again.
-func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) bool {
-	ends := func(scope *symbols.Scope, segments []string) bool {
-		end, written := ctx.chainEnd(scope, segments)
-		return written && slices.Contains(end, top)
+// A supply of lead that holds another object conflicts with it, as when lead is read.
+func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, error) {
+	var chain, apart string
+	var apartHeld []*Instance
+	differs := func(text string, held []*Instance) {
+		apart, apartHeld = text, held
 	}
-	if decl, ok := lead.Decl.(*ast.Usage); ok {
-		if chain, chained := decl.Value.(*ast.FeatureChainExpr); chained && ends(lead.OwnerScope, chainSegments(chain)) {
-			return true
+	ends := func(text string, scope *symbols.Scope, segments []string) error {
+		end, written, err := ctx.chainEnd(scope, segments, true)
+		switch holds := slices.Contains(end, top); {
+		case err != nil:
+		case holds && written:
+			chain = text
+		case !holds:
+			differs(text, end)
+		}
+		return err
+	}
+	names := func(usage *symbols.Symbol) {
+		if held := ctx.liveInstances(ctx.occurrences[usage]); !slices.Contains(held, top) {
+			differs(SymbolText(usage), held)
 		}
 	}
-	class, _ := ctx.namespaceClassMember(lead)
-	return class != nil && slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
-		end := src.binding.Ends[src.end]
-		return src.usage == nil && end.Path != "" && end.Index == nil && ends(src.binding.Scope, strings.Split(end.Path, "."))
-	})
+	if decl, ok := lead.Decl.(*ast.Usage); ok {
+		if value, chained := decl.Value.(*ast.FeatureChainExpr); chained {
+			if err := ends(SymbolText(lead), lead.OwnerScope, chainSegments(value)); err != nil {
+				return false, err
+			}
+		} else if named, ok := ctx.namedByValue(lead); ok && decl.Value != nil && ast.AsQualifiedName(decl.Value) != nil {
+			names(named)
+		}
+	}
+	if class, _ := ctx.namespaceClassMember(lead); class != nil {
+		for _, src := range class.sources {
+			if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && end.Index == nil {
+				if err := ends(end.Path, src.binding.Scope, strings.Split(end.Path, ".")); err != nil {
+					return false, err
+				}
+			}
+		}
+		for _, member := range class.members {
+			if member = ctx.declaredSymbol(member); member != lead && !isReferenceUsage(member) {
+				names(member)
+			}
+		}
+	}
+	if chain == "" || apart == "" {
+		return chain != "", nil
+	}
+	held := make([]Value, len(apartHeld))
+	for i, inst := range apartHeld {
+		held[i] = Value{Kind: ValInstance, Instance: inst.ID}
+	}
+	return false, &bindingConflictError{
+		Left: chain, LeftValue: Value{Kind: ValInstance, Instance: top.ID},
+		Right: apart, RightValue: sequenceOf(held).Sole(),
+	}
 }
 
 // constructionPending reports whether top is the object a usage's value constructed
@@ -673,19 +718,20 @@ func (ctx *Context) namedByValue(ref *symbols.Symbol) (*symbols.Symbol, bool) {
 // chainWritten reports whether an object the chain's leading usage already denotes reaches
 // the chain's last feature through a feature a behavior assigned, that feature included.
 func (ctx *Context) chainWritten(scope *symbols.Scope, segments []string) bool {
-	_, written := ctx.chainEnd(scope, segments)
+	_, written, _ := ctx.chainEnd(scope, segments, false)
 	return written
 }
 
 // chainEnd is the objects a feature chain ends at now, from the objects its leading usage
 // already denotes through the values they hold, and whether a behavior assigned one of those.
-func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string) ([]*Instance, bool) {
+// With read, a value an assignment reopened is read again; without, the walk stops at it.
+func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, read bool) ([]*Instance, bool, error) {
 	if len(segments) < 2 {
-		return nil, false
+		return nil, false, nil
 	}
 	head, ok := ctx.pathSymbol(scope, segments[:1])
 	if !ok {
-		return nil, false
+		return nil, false, nil
 	}
 	written := false
 	owners := ctx.liveInstances(ctx.occurrences[ctx.declaredSymbol(head)])
@@ -696,14 +742,36 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string) ([]*Instan
 			if !held {
 				continue
 			}
-			written = written || fv.Written
-			if fv.Materialized {
+			written = written || ctx.assigned(owner, name, map[string]bool{})
+			switch {
+			case fv.Materialized:
 				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
+			case written && read:
+				objects, err := ctx.fvObjects(owner, name)
+				if err != nil {
+					return nil, written, err
+				}
+				next = append(next, objects...)
 			}
 		}
 		owners = next
 	}
-	return owners, written
+	return owners, written, nil
+}
+
+// assigned reports whether a behavior assigned the feature name of owner, or the
+// feature of owner its value names.
+func (ctx *Context) assigned(owner *Instance, name string, walked map[string]bool) bool {
+	fv, held := owner.FeatureValues[name]
+	if !held || walked[name] {
+		return false
+	}
+	walked[name] = true
+	if fv.Written || fv.Feature == nil {
+		return fv.Written
+	}
+	qn := ast.AsQualifiedName(fv.Feature.DefaultValue)
+	return qn != nil && len(qn.Parts) == 1 && ctx.assigned(owner, qn.Parts[0].Text, walked)
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each

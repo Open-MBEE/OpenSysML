@@ -2,8 +2,11 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // A chain led by a reference ends at what the object the reference holds gives the feature.
@@ -109,5 +112,103 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedPins(t *testing.T) {
 	}
 	if err := startFailure(ctx, made); !errors.Is(err, errUnroutableSend) {
 		t.Errorf("the replacement's send: %v, want errUnroutableSend", err)
+	}
+}
+
+// namespaceChainSwapHead is the looping receiver with two operators and a trigger that has
+// test::relay run the behavior it accepts Swap in.
+var namespaceChainSwapHead = strings.Replace(namespaceEndpointHead, "then counted;", "then waiting;", 1) + `
+		item def Swap;
+		part system : Receiver; part operator : Operator; part other : Operator;
+		part def Trigger { perform action fire { first start; then action tell send new Swap() to relay; then done; } }
+		part trigger : Trigger;
+		interface link connect source.outp to system.inp;
+`
+
+// namespaceChainSteps instantiates each named usage of src in turn and checks what test::system
+// has heard after it, and whether that object's send was unroutable.
+func namespaceChainSteps(t *testing.T, src string, steps []supplyStep) (*symbols.Index, *Context) {
+	t.Helper()
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+	for n, step := range steps {
+		at := fmt.Sprintf("step %d (%s)", n+1, step.do)
+		made, err := ctx.Instantiate(oneSymbol(t, idx, "test::"+step.do))
+		if err != nil {
+			t.Fatalf("%s: %v", at, err)
+		}
+		if err := startFailure(ctx, made); errors.Is(err, errUnroutableSend) != step.unroutable || (err != nil && !step.unroutable) {
+			t.Errorf("%s: the send of object #%d: %v, want unroutable %t", at, made.ID, err, step.unroutable)
+		}
+		system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+		if err != nil {
+			t.Fatalf("%s: read system: %v", at, err)
+		}
+		if got := heardBy(t, ctx, system, "m"); got != step.heard {
+			t.Errorf("%s: system heard %d, want %d", at, got, step.heard)
+		}
+	}
+	return idx, ctx
+}
+
+// A chain ending at a reference valued by a sibling follows an assignment to that sibling,
+// whether or not the bound reference was read before it.
+func TestRuntimeRobustnessSendViaNamespaceChainSiblingAssigned(t *testing.T) {
+	relay := `part def Relay {
+			ref part target : Operator [0..1] default = operator;
+			ref part sender : Operator [0..1] = target;
+			perform action swap { first start; then action w accept Swap; then assign target := other; then done; } }
+		part relay : Relay;
+		`
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = relay.sender;`,
+	} {
+		for order, steps := range map[string][]supplyStep{
+			"assigned_first": {{"trigger", 1, false}},
+			"read_first":     {{"operator", 1, false}, {"trigger", 2, false}},
+		} {
+			t.Run(form+"/"+order, func(t *testing.T) {
+				namespaceChainSteps(t, namespaceChainSwapHead+relay+source+" }", steps)
+			})
+		}
+	}
+}
+
+// A chain through a reference a behavior assigned after the bound reference was read ends at
+// the sender the newly held part gives; the part held before no longer supplies one.
+func TestRuntimeRobustnessSendViaNamespaceChainReassignedAfterRead(t *testing.T) {
+	hub := `part def Relay { ref part sender : Operator [0..1]; }
+		part early : Relay { ref part redefines sender = other; }
+		part late : Relay { ref part redefines sender = operator; }
+		part def Hub { ref part relay : Relay = early;
+			perform action swap { first start; then assign relay := late; then done; } }
+		part hub : Hub;
+		`
+	steps := []supplyStep{{"other", 1, false}, {"hub", 1, false}, {"operator", 2, false}, {"other", 2, true}}
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = hub.relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = hub.relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) {
+			namespaceChainSteps(t, namespaceChainSwapHead+hub+source+" }", steps)
+		})
+	}
+}
+
+// A reference valued by one sender and bound to a chain a behavior assigned another has two
+// supplies that disagree: the assigned sender's send fails with the conflict and reaches nothing.
+func TestRuntimeRobustnessSendViaNamespaceChainConflictingBindings(t *testing.T) {
+	idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+`
+		part def Relay { ref part sender : Operator [0..1] = operator;
+			perform action swap { first start; then action w accept Swap; then assign sender := other; then done; } }
+		part relay : Relay;
+		ref part source : Operator [0..1] = operator; bind source = relay.sender; }`,
+		[]supplyStep{{"operator", 1, false}, {"trigger", 1, false}})
+	other, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::other"))
+	if err != nil {
+		t.Fatalf("read other: %v", err)
+	}
+	if err := startFailure(ctx, other); !errors.Is(err, errBindingConflict) {
+		t.Errorf("the assigned sender's send: %v, want errBindingConflict", err)
 	}
 }
