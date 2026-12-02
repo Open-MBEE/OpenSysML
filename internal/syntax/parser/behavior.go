@@ -2755,7 +2755,7 @@ func (p *Parser) parseMemberLeadingSuccession(start int) ast.Node {
 
 // atAcceptNode reports whether the parser is at an accept node declaration
 // (SysML.xtext `AcceptNode`): the `accept` keyword, optionally preceded by the
-// `action` keyword and the node's own name.
+// `action` keyword and the node's own usage declaration.
 func (p *Parser) atAcceptNode() bool {
 	return p.atAcceptNodeAt(0)
 }
@@ -2769,50 +2769,63 @@ func (p *Parser) atAcceptNodeAt(i int) bool {
 	if tok := p.peekN(i); tok.Kind != lexer.Keyword || tok.KeywordID != "action" {
 		return false
 	}
-	if p.peekN(i+1).Kind == lexer.Keyword && p.peekN(i+1).KeywordID == "accept" {
-		return true
-	}
-	switch p.peekN(i + 1).Kind {
-	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
-	default:
-		return false
-	}
-	// `action <name> accept …`, and `action <shortName> name accept …`, whose
-	// identification spends four tokens before the keyword.
-	for j := i + 1; j <= i+5; j++ {
+	// `action <UsageDeclaration>? accept …`: the declaration is a name, a
+	// multiplicity and specializations, so `accept` is found before whatever
+	// ends a plain action declaration (its `;`, body or value).
+	depth := 0
+	for j := i + 1; ; j++ {
 		tok := p.peekN(j)
-		if tok.Kind == lexer.Keyword {
-			return tok.KeywordID == "accept"
-		}
 		switch tok.Kind {
-		case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt, lexer.Gt:
-			continue
-		default:
+		case lexer.EOF:
 			return false
+		case lexer.LBracket, lexer.LParen:
+			depth++
+		case lexer.RBracket, lexer.RParen:
+			if depth == 0 {
+				return false
+			}
+			depth--
+		case lexer.Semicolon, lexer.LBrace, lexer.RBrace, lexer.Eq, lexer.ColonEq:
+			if depth == 0 {
+				return false
+			}
+		case lexer.Keyword:
+			if depth > 0 {
+				continue
+			}
+			switch tok.KeywordID {
+			case "accept":
+				return true
+			case "default", "then":
+				return false
+			}
 		}
 	}
-	return false
 }
 
 // parseAcceptNode parses an accept node: an action that waits for the occurrence
 // its payload parameter describes, optionally at a port (`via`), and may carry a
 // body like any other action node.
 //
-//	('action' <name>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
+//	('action' <declaration>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
 func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Trivia, prefixes []*ast.PrefixMetadata) ast.Node {
-	var ident ast.Identification
-	// `action accept …` names no node of its own, so the keyword must not be read
-	// as the declaration's name.
-	if p.acceptKeyword("action") && !p.atKeyword("accept") {
-		ident = p.parseIdentification()
-	}
-	p.advance() // consume 'accept'
-
 	action := &ast.Usage{
 		Prefixes: prefixes,
 		Kind:     ast.UsageAction,
 		Keyword:  "action",
-		Ident:    ident,
+	}
+	// `action accept …` declares nothing of its own, so the keyword must not be
+	// read as the declaration's name.
+	if p.acceptKeyword("action") && !p.atKeyword("accept") {
+		if p.atName() || p.at(lexer.Lt) {
+			action.Ident = p.parseIdentification()
+		}
+		p.parseFeatureSpecializationPart(action)
+	}
+	if !p.acceptKeyword("accept") {
+		en := p.errorNodeSkip(start, "expected 'accept' after the accept node's declaration")
+		en.SetLeadingTrivia(trivia)
+		return en
 	}
 
 	param := p.parsePayloadParameter()
