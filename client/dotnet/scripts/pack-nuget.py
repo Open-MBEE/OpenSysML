@@ -3,6 +3,7 @@
 
     python3 client/dotnet/scripts/pack-nuget.py pack --tag vX.Y.Z --binaries DIR --manifest SHA256SUMS.txt \
         --output DIR [--dotnet DOTNET]
+    python3 client/dotnet/scripts/pack-nuget.py version --tag vX.Y.Z
     python3 client/dotnet/scripts/pack-nuget.py smoke --packages DIR --version X.Y.Z [--dotnet DOTNET]
 
 `pack` writes nine packages of one version, the core's, to --output:
@@ -46,6 +47,7 @@ PROPS = os.path.join(DOTNET_DIR, "Directory.Build.props")
 TABLE = os.path.join(DOTNET_DIR, "src", "OpenMBEE.OpenSysML", "release-digests.json")
 SERVICE_PROJECT = os.path.join(DOTNET_DIR, "packaging", "Service", "Service.csproj")
 PIN_SCRIPT = os.path.join(REPO_ROOT, "client", "python", "scripts", "pin_release_checksums.py")
+CHECK_VERSION = os.path.join(REPO_ROOT, "client", "python", "scripts", "check_version.py")
 LICENSE = os.path.join(REPO_ROOT, "LICENSE")
 REPOSITORY = "Open-MBEE/OpenSysML"
 
@@ -92,11 +94,16 @@ def declared_version(props=PROPS):
 
 
 def version_of(tag, props=PROPS):
-    """The package version a tag names: the declared Version, which the tag must spell."""
-    version = declared_version(props)
-    if tag != "v" + version:
-        raise PackError(f"tag {tag} does not name the version {version} that {os.path.relpath(props, REPO_ROOT)} declares")
-    return version
+    """The package version a tag names: the declared Version, which the tag must name.
+
+    check_version.py decides whether it does, since a pre-release tag spells the version another
+    way (`v0.9.0-rc1` for `0.9.0-rc.1`); such a version is a NuGet pre-release as it stands.
+    """
+    checked = subprocess.run(
+        [sys.executable, CHECK_VERSION, "--dotnet", "--tag", tag], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+    if checked.returncode != 0:
+        raise PackError(checked.stderr.strip() or f"tag {tag} does not name the declared version")
+    return declared_version(props)
 
 
 def read_manifest(path):
@@ -364,12 +371,17 @@ def main(argv=None):
     pck.add_argument("--manifest", required=True, help="the release's verified SHA256SUMS.txt")
     pck.add_argument("--output", required=True, help="empty directory the packages are written to")
     pck.add_argument("--dotnet", default="dotnet")
+    ver = commands.add_parser("version", help="print the package version a release tag names")
+    ver.add_argument("--tag", required=True)
     smk = commands.add_parser("smoke", help="run an application built on the packed packages")
     smk.add_argument("--packages", required=True, help="directory pack wrote")
     smk.add_argument("--version", required=True, help="the version packed")
     smk.add_argument("--dotnet", default="dotnet")
     args = parser.parse_args(argv)
     try:
+        if args.command == "version":
+            print(version_of(args.tag))
+            return 0
         if args.command == "smoke":
             smoke(args.dotnet, os.path.abspath(args.packages), args.version)
             return 0

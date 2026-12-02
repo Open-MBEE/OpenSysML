@@ -92,13 +92,11 @@ class PackTest(unittest.TestCase):
         self.assertLess(ids.index(pack.CLIENT), ids.index(pack.GENERATOR))
 
     def test_the_tag_must_name_the_declared_version(self):
-        props = os.path.join(self.root, "Directory.Build.props")
-        with open(props, "w", encoding="utf-8") as handle:
-            handle.write(f"<Project><PropertyGroup><Version>{VERSION}</Version></PropertyGroup></Project>")
-        self.assertEqual(pack.version_of("v" + VERSION, props), VERSION)
-        for tag in ("v1.2.4", VERSION, "v1.2.3-rc.1"):
+        declared = pack.declared_version()
+        self.assertEqual(pack.version_of("v" + declared), declared)
+        for tag in ("v999.0.0", declared, "release-" + declared):
             with self.assertRaises(pack.PackError):
-                pack.version_of(tag, props)
+                pack.version_of(tag)
 
     def test_a_binary_the_manifest_does_not_vouch_for_is_refused(self):
         tampered = os.path.join(self.release, pack.asset("linux-arm64"))

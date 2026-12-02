@@ -2528,9 +2528,9 @@ large models* under *Proposed*: the module's size against a browser's patience.
 
 ## I9 — a .NET client (implemented; checkout distribution)
 
-`client/dotnet` is an asynchronous C# client for .NET 10, `OpenMBEE.OpenSysML`, consumed by
-`ProjectReference` from a checkout and released as the checkout of the core `v*` tag; nothing is
-published to NuGet. Every RPC of the schema is called by a typed public method, and the conformance
+`client/dotnet` is an asynchronous C# client for .NET 10, `OpenMBEE.OpenSysML`, published to
+NuGet by the core `v*` tag with its metamodel, its generator as a .NET tool and the release's
+`sysml-grpc` in per-platform packages the client starts after checking their digest. Every RPC of the schema is called by a typed public method, and the conformance
 run, which drives the client through that API, fails on a scenario it skips unless
 `client/dotnet/test/testdata/expected-skips.json` lists it. It speaks gRPC by
 default and Connect with protobuf or JSON bodies on request, starts private services that end with
@@ -2544,7 +2544,7 @@ dotnet-generate`) writes typed C# interfaces and classes over a model's definiti
 it cannot type soundly. The standalone `OpenMBEE.OpenSysML.Metamodel` assembly holds the metamodel
 as C# types generated from the metamodel table (`make dotnet-metamodel`), and reads exported JSON
 into them without a service, as the Python client's reader does (`MetamodelGraph.ReadJson`). Out of scope, and
-stated as such: NuGet publication, Native AOT and trimming, browser hosts and synchronous mirrors.
+stated as such: Native AOT and trimming, browser hosts and synchronous mirrors.
 
 # Track B — bindings from modeled elements to external data and services
 

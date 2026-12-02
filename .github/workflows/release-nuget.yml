@@ -83,7 +83,7 @@ jobs:
             v[0-9]*.[0-9]*.[0-9]*) ;;
             *) echo "::error::tag '$TAG' must look like v<major>.<minor>.<patch>[-suffix]"; exit 1 ;;
           esac
-          VERSION="$(python client/python/scripts/check_version.py --dotnet --tag "$TAG")"
+          VERSION="$(python client/dotnet/scripts/pack-nuget.py version --tag "$TAG")"
           python client/dotnet/scripts/dotnet-gates.py promote-api --check
           echo "Publishing the .NET packages ${VERSION} from ${TAG} to nuget.org (dry run: ${DRY_RUN})"
           {
@@ -153,9 +153,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Trusted publishing: registered on nuget.org as Open-MBEE/OpenSysML, workflow
-  # release-nuget.yml, environment nuget; no stored API key, only the hour-long one
-  # NuGet/login exchanges the job's OIDC token for.
+  # Trusted publishing, registered on nuget.org for this workflow file and the `nuget`
+  # environment: the only key is the hour-long one NuGet/login exchanges the OIDC token for.
   nuget:
     name: Publish the packages to nuget.org
     needs: pack
@@ -179,9 +178,8 @@ jobs:
           name: ${{ env.PACKAGES_ARTIFACT }}
           path: dist/nuget/
 
-      # A nuget.org version is immutable. The nine packages are one release: when all are
-      # there a re-run fails by design, and when some are, the rest are what is published,
-      # so a run interrupted between two pushes is finished by running it again.
+      # A nuget.org version is immutable: with all nine there a re-run fails by design, and
+      # with some, the rest are published, which finishes a run interrupted between pushes.
       - name: Find the packages the index does not have
         id: index
         env:

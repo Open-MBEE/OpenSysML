@@ -1,12 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!--
-    Packs the release's sysml-grpc for NuGet; it compiles nothing and is not in the solution.
-    With ServiceRid and ServiceBinary it packs OpenMBEE.OpenSysML.Service.<rid>, the binary under
-    runtimes/<rid>/native/, which NuGet copies beside an application that references it. Without
-    them it packs OpenMBEE.OpenSysML.Service, which depends on all five at exactly its own version.
-    NuGet extracts files without their execute bit, so each Unix package carries the build target
-    ServiceTargets names, which restores it before the binary is copied. scripts/pack-nuget.py runs both.
-  -->
+  <!-- Packs sysml-grpc for NuGet through scripts/pack-nuget.py, whose docstring describes the
+       packages: one per ServiceRid, or without it the package that depends on all five. -->
   <PropertyGroup>
     <IsPackable>true</IsPackable>
     <IncludeBuildOutput>false</IncludeBuildOutput>
