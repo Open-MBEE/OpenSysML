@@ -154,6 +154,19 @@ func (c *content) set(id string) (*Set, error) {
 	return NewSet(release, classes, properties, enums, c.library), nil
 }
 
+// FetchError reports a release that could not be reached, as against one
+// that does not exist or does not read.
+type FetchError struct {
+	Release string
+	Err     error
+}
+
+func (e *FetchError) Error() string {
+	return fmt.Sprintf("fetch release %s from %s: %v", e.Release, PilotRepository, e.Err)
+}
+
+func (e *FetchError) Unwrap() error { return e.Err }
+
 // fetch downloads the archive of the tag and keeps the metamodel and the
 // library files out of it.
 func (r *Remote) fetch(ctx context.Context, id string) (*content, error) {
@@ -163,14 +176,14 @@ func (r *Remote) fetch(ctx context.Context, id string) (*content, error) {
 	}
 	resp, err := r.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("fetch release %s from %s: %w", id, PilotRepository, err)
+		return nil, &FetchError{Release: id, Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, fmt.Errorf("release %s is not a tag of %s", id, PilotRepository)
 	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("fetch release %s from %s: %s", id, PilotRepository, resp.Status)
+		return nil, &FetchError{Release: id, Err: errors.New(resp.Status)}
 	}
 	c, err := readArchive(io.LimitReader(resp.Body, maxArchiveBytes+1))
 	if err != nil {

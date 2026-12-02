@@ -2,9 +2,11 @@ package runtimetools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"connectrpc.com/connect"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
@@ -60,7 +62,7 @@ func (g *group) registerReference(s *mcp.Server) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceLookupInput) (*mcp.CallToolResult, reference.Answer, error) {
 		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
 		if err != nil {
-			return nil, reference.Answer{}, argumentError("%v", err)
+			return nil, reference.Answer{}, releaseError(err)
 		}
 		a, err := set.Lookup(in.Name)
 		if err != nil {
@@ -78,7 +80,7 @@ func (g *group) registerReference(s *mcp.Server) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceSearchInput) (*mcp.CallToolResult, reference.Results, error) {
 		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
 		if err != nil {
-			return nil, reference.Results{}, argumentError("%v", err)
+			return nil, reference.Results{}, releaseError(err)
 		}
 		res, err := set.Search(in.Query, in.Limit)
 		if err != nil {
@@ -90,6 +92,16 @@ func (g *group) registerReference(s *mcp.Server) {
 
 func referenceText(text string) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.TrimRight(text, "\n")}}}
+}
+
+// releaseError is UNAVAILABLE for a release that could not be reached and
+// INVALID_ARGUMENT for one that cannot be named.
+func releaseError(err error) error {
+	var fetch *reference.FetchError
+	if errors.As(err, &fetch) {
+		return toolError(connect.NewError(connect.CodeUnavailable, err))
+	}
+	return argumentError("%v", err)
 }
 
 func releaseText(r reference.Release) string {

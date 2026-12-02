@@ -78,3 +78,23 @@ func decode(t *testing.T, structured, into any) {
 		t.Fatalf("%s: %v", raw, err)
 	}
 }
+
+func TestReferenceToolsSayAReleaseCouldNotBeReached(t *testing.T) {
+	// The proxy is a closed port, so the fetch fails without leaving the machine.
+	t.Setenv(reference.RemoteEnvVar, "1")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+	t.Setenv("NO_PROXY", "")
+	h := attach(t, newService(t))
+	res := h.call("reference_lookup", map[string]any{"name": "PartUsage", "release": "2025-12"})
+	if !res.IsError || !strings.HasPrefix(text(res), "UNAVAILABLE: fetch release 2025-12 from "+reference.PilotRepository) {
+		t.Errorf("reference_lookup with no network = %q", text(res))
+	}
+	res = h.call("reference_lookup", map[string]any{"name": "PartUsage", "release": "main"})
+	if !res.IsError || !strings.HasPrefix(text(res), `INVALID_ARGUMENT: release "main" is not a release tag`) {
+		t.Errorf("reference_lookup of no tag = %q", text(res))
+	}
+	if res = h.call("reference_lookup", map[string]any{"name": "PartUsage"}); res.IsError {
+		t.Errorf("the bundled release needs no network: %q", text(res))
+	}
+}

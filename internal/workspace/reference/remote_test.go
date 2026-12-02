@@ -243,7 +243,8 @@ func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 func TestRemoteDoesNotFollowARedirect(t *testing.T) {
 	r, _ := serve(t, "", map[string][]byte{"2024-07": goodArchive(t)})
 	r.url = strings.TrimSuffix(r.url, "/") + "/moved?"
-	if _, err := r.Set(t.Context(), "2024-07"); err == nil || !strings.Contains(err.Error(), "302") {
+	var fetch *FetchError
+	if _, err := r.Set(t.Context(), "2024-07"); !errors.As(err, &fetch) || !strings.Contains(err.Error(), "302") {
 		t.Errorf("a redirected fetch = %v, want it refused with the status", err)
 	}
 }
