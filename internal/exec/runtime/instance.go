@@ -2522,6 +2522,9 @@ func (e *writtenApartError) Error() string {
 // belowErr words a failed read of a feature related to the named one of inst; values written apart at or below
 // the named feature are reported as that feature's own.
 func (ctx *Context) belowErr(inst *Instance, relation, related, name string, err error) error {
+	if many := (*namedManyError)(nil); errors.As(err, &many) && many.in == inst && many.feature == name {
+		return err
+	}
 	apart := (*writtenApartError)(nil)
 	if !errors.As(err, &apart) || apart.in != inst {
 		return fmt.Errorf("%s feature %s of %s: %w", relation, related, name, err)
