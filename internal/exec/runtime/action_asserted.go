@@ -148,7 +148,7 @@ func (perf *actionFrame) ownBindingConflict(ctx *Context) error {
 // and a calculation's flow, whose case reports its assertions as verdicts.
 func (e *ActionExecutor) movedViolation() error {
 	if err := e.root.ownBindingConflict(e.ctx); err != nil {
-		e.conflict = err
+		e.failure = err
 		return err
 	}
 	seen := make(map[*actionFrame]bool)
@@ -156,7 +156,7 @@ func (e *ActionExecutor) movedViolation() error {
 		for perf := t.frame; perf != nil && perf != e.root && !seen[perf]; perf = perf.parent {
 			seen[perf] = true
 			if err := perf.ownBindingConflict(e.ctx); err != nil {
-				e.conflict = err
+				e.failure = err
 				return err
 			}
 			if err := e.nodeViolation(perf); err != nil {

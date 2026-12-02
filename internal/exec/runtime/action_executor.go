@@ -104,8 +104,9 @@ type ActionExecutor struct {
 	// moved is set once a token acted — a failed step included — or the body wrote a
 	// feature, and cleared when the start that attached the execution to its object settles.
 	moved bool
-	// conflict is the binding conflict a move left: the run has failed and stays so.
-	conflict error
+	// failure is the binding conflict a move left or what the run's last step failed
+	// on: the run has failed and stays so.
+	failure error
 	// awaiting is the subflow whose parked tokens a run waits on the clock for,
 	// nil for the action's own.
 	awaiting *actionFrame
@@ -507,14 +508,26 @@ func (e *ActionExecutor) Step() error {
 		}
 	}
 	if err := e.step(); err != nil {
-		return err
+		return e.failedEnding(err)
 	}
 	if err := assertedViolation(e); err != nil {
 		e.endPausedBodies()
-		return err
+		return e.failedEnding(err)
 	}
 	return nil
 }
+
+// failedEnding keeps err as the run's failure where the step it failed ended the run,
+// which no later step would otherwise judge again.
+func (e *ActionExecutor) failedEnding(err error) error {
+	if e.state.Ended() && e.failure == nil {
+		e.failure = err
+	}
+	return err
+}
+
+// Failure is what the run failed on for good, nil while it has not.
+func (e *ActionExecutor) Failure() error { return e.failure }
 
 // step is Step less the constraints the action asserts, which a check judges as properties.
 func (e *ActionExecutor) step() error {
@@ -525,8 +538,8 @@ func (e *ActionExecutor) step() error {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
 	}
 
-	if e.conflict != nil {
-		return e.conflict
+	if e.failure != nil {
+		return e.failure
 	}
 
 	if e.state.Ended() {
@@ -880,6 +893,10 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
+	}
+
+	if e.failure != nil {
+		return e.failure
 	}
 
 	if !e.held {
