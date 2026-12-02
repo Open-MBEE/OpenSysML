@@ -164,3 +164,35 @@ func TestApplyModelEditInNoViewOfAStatementAboutTwoCasesNoViewDraws(t *testing.T
 		})
 	}
 }
+
+// A Layout stated beside the cases naming one case's role twice is about that role alone: a
+// drag through the case in the panel's own drawing rewrites the statement in place.
+func TestApplyModelEditInNoViewOfAStatementRepeatingACasesRole(t *testing.T) {
+	const src = `package InlineQA {
+ private import DiagramLayout::*;
+ part def Person;
+ use case def Base {
+   @DiagramLayout::Layout { x = 400; y = 30; }
+   subject s : Person;
+   actor driver : Person { @DiagramLayout::Layout { x = 80; y = 80; } }
+ }
+ use case def Commute :> Base { @DiagramLayout::Layout { x = 400; y = 370; } }
+ use case def Leaf :> Trip { @DiagramLayout::Layout { x = 400; y = 540; } }
+ use case def Trip :> Base { @DiagramLayout::Layout { x = 400; y = 200; } }
+        metadata Layout about Trip::driver, Trip::driver { x = 160; y = 220; }
+}
+`
+	s, docURI := renderServer(t, "trips.sysml", src)
+	drawn := render(t, s, docURI, "#case")
+	at := slices.IndexFunc(drawn.Nodes, func(n RenderNode) bool {
+		return n.Name == "driver" && n.PlacedAs != nil && n.PlacedAs.Target == "InlineQA::Trip::driver"
+	})
+	if at < 0 {
+		t.Fatalf("the drawing has no driver of Trip: %+v", drawn.Nodes)
+	}
+	out := applyModelEdit(t, s, docURI, drawn.Version, dragTo(drawn.Nodes[at], "", 50))
+	applied, _ := redraw(t, s, docURI, src, out, 2, "#case")
+	if want := "metadata Layout about Trip::driver, Trip::driver { x = 50; y = 5; }"; !strings.Contains(applied, want) || strings.Count(applied, "Layout about") != 1 {
+		t.Errorf("want the one statement rewritten as %q:\n%s", want, applied)
+	}
+}

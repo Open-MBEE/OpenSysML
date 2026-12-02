@@ -107,8 +107,12 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
 						m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))}
-			case target.throughDefinition() && isShared(in.sharedAboutRefs(r, sem, site, target)):
-				// A definition's member is drawn as its own in the drawing of no view too: its name is split out.
+			case target.throughDefinition():
+				// A definition's member is drawn as its own in the drawing of no view too: its name is split out
+				// of a statement about others, and one naming it alone, however often, is rewritten in place.
+				if _, shared := in.sharedAboutRefs(r, sem, site, target); !shared {
+					target.site = site
+				}
 			case target.owner != nil && len(refs) > 1 && !read:
 				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
 					Message: fmt.Sprintf("one %s is about %s and %d more, and no view draws %s by it; edit %s in a view, or the statement by the declared name of what it is about",
@@ -1760,9 +1764,6 @@ func (m Model) sharedAboutRefs(r *resolve.Resolver, sem *semantics.Model, site *
 	}
 	return naming, true
 }
-
-// isShared reports whether a statement names other targets beside the names found for one.
-func isShared(_ []*ast.QualifiedName, shared bool) bool { return shared }
 
 // namesInheriting reports whether site's `about` clause names sym as the member of a definition
 // inheriting it, whose node that name draws apart from the declaring owner's.
