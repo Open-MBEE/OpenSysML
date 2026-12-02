@@ -288,11 +288,11 @@ func (e *executor) rowMemberValues(
 			return nil, nil
 		}
 	} else {
-		key := path
-		if segments, ok := source.MemberPathSegments(path); ok && len(segments) == 1 {
-			key = segments[0]
+		segment := source.PathName{Name: path}
+		if segments, ok := parsePathSegments(path); ok && len(segments) == 1 {
+			segment = segments[0]
 		}
-		values, present, err := e.propertyValuesBeforeMemberPath(row, key)
+		values, present, _, err := e.segmentValues(row, segment, false)
 		if err != nil {
 			return nil, e.unevaluable(expression, path, row, err)
 		}
@@ -335,7 +335,7 @@ func (e *executor) memberPathRowValues(expression queryplan.Expression, column s
 	if !ok || len(segments) <= 1 {
 		return nil, pathAbsent, nil
 	}
-	values, reach, overflow, err := e.memberPathValues(sym, segments, endsInBuiltinAlias(path))
+	values, reach, overflow, err := e.memberPathValues(sym, segments)
 	if err != nil {
 		return nil, pathAbsent, e.unevaluable(expression, path, row, err)
 	}
