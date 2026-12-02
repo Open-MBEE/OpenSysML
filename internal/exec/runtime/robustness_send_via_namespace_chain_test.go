@@ -10,7 +10,7 @@ import (
 func TestRuntimeRobustnessSendViaNamespaceChainLedByReference(t *testing.T) {
 	file := parseAndBuild(t, namespaceEndpointHead+`
 		part system : Receiver; part operator : Operator; part other : Operator;
-		part def Relay { ref part sender : Operator = other; }
+		part def Relay { ref part sender : Operator default = other; }
 		part actual : Relay { ref part redefines sender = operator; }
 		ref part relay : Relay = actual;
 		ref part source : Operator; bind source = relay.sender;
