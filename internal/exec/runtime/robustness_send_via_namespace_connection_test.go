@@ -194,7 +194,7 @@ func TestRuntimeRobustnessSendViaNamespaceVariantConnection(t *testing.T) {
 		t.Helper()
 		idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
 		if selected != "" {
-			ctx.selectedVariants[variantSelection{variation: "link"}] = selected
+			ctx.selectVariant(variantSelection{variation: oneSymbol(t, idx, "test::link")}, selected)
 		}
 		if _, err := instantiateReporting(ctx, oneSymbol(t, idx, "test::operator")); err != nil {
 			return 0, 0, err
