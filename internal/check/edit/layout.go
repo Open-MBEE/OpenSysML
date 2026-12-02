@@ -776,7 +776,8 @@ func (m Model) checkCopies(ops []Operation) error {
 				copies[key], unalike[key] = append(copies[key], c.FQN), true
 			case !follows && own == key:
 				copies[key] = append(copies[key], c.FQN)
-			case at >= 0 && own.site != nil:
+			case at >= 0 && own.site != nil && (key.view == "" || key.view == own.view):
+				// One stated in another view draws nothing of this one.
 				ops[at].generalStated = op.Route != nil || op.Style != nil
 			}
 		}

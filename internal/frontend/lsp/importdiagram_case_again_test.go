@@ -271,10 +271,18 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 	}
 }
 `
-	const cleared = "n7"
-	for _, c := range []struct{ name, recolored, written string }{
-		{"its general's", "n11", "actor driver {\n\t\t\t@DiagramLayout::Style { fill = \"#00FF00\"; }\n\t\t}"},
-		{"its own", "n14", "use case def Trip :> Base {\n\t\tmetadata DiagramLayout::Style about driver { fill = \"#00FF00\"; }\n\t}"},
+	const cleared, empty = "n7", "metadata Style about Trip::driver { }"
+	for _, c := range []struct {
+		name, recolored string
+		inline, emptied bool
+		written         string
+	}{
+		{"its general's, beside the elements", "n11", true, true, "actor driver {\n\t\t\t@DiagramLayout::Style { fill = \"#00FF00\"; }\n\t\t}"},
+		{"its own, beside the elements", "n14", true, true, "use case def Trip :> Base {\n\t\tmetadata DiagramLayout::Style about driver { fill = \"#00FF00\"; }\n\t}"},
+		// One stated in the other view draws nothing of the cleared one, whose Style is removed.
+		{"its general's, in the other view", "n11", false, false, "metadata DiagramLayout::Style about Trips::Base::driver { fill = \"#00FF00\"; }"},
+		{"its own, in the other view", "n14", false, false, "metadata DiagramLayout::Style about Trips::Trip::driver { fill = \"#00FF00\"; }"},
+		{"its general's, in the same view", "n4", false, true, "metadata DiagramLayout::Style about Trips::Base::driver { fill = \"#00FF00\"; }"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, docURI := renderServer(t, "trips.sysml", src)
@@ -291,7 +299,11 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 				}
 				edited = node.ReplaceAllString(edited, "${1}"+edit[1])
 			}
-			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
+			params := &ImportDiagramParams{TextDocument: doc, View: "Trips::v", Content: edited}
+			if c.inline {
+				params = &ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited}
+			}
+			out, err := s.ImportDiagram(params)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -299,10 +311,11 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 				t.Fatalf("import = %+v, want the clear and the recolor written", out)
 			}
 			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
-			for _, want := range []string{"metadata Style about Trip::driver { }", c.written} {
-				if !strings.Contains(applied, want) {
-					t.Errorf("import wrote no %q:\n%s", want, applied)
-				}
+			if !strings.Contains(applied, c.written) {
+				t.Errorf("import wrote no %q:\n%s", c.written, applied)
+			}
+			if strings.Contains(applied, "#C0C0C0") || strings.Contains(applied, empty) != c.emptied {
+				t.Errorf("import left an empty Style in the cleared view = %v, want %v, and no fill of it:\n%s", !c.emptied, c.emptied, applied)
 			}
 		})
 	}
