@@ -114,7 +114,7 @@ the metadata usages annotating an element (`symbol_annotating_metadata`). `TypeF
 (`Feature::type`), beside the typing as written. `ElementPropertiesAsync` reads an element's
 metamodel properties by specification name (`element_properties`), each an `ElementProperty` whose
 `Values` are `ElementPropertyValue` arms, an element among them an `ElementRef` whose `Id` it accepts
-back. An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
+back; `includeImplied: true` reads the implied relationships as elements too (`element_properties_implied`). An instantiated `Instance` says how it was reached, `ReachedBy`, and `InstancePathsAsync` (by
 id) or `InstancePathsAtAsync` (by object path) lists every `InstancePath` to it (`instance_paths`).
 
 Each takes its own options class (`EvalOptions`, `RunOptions`, `CheckOptions`, `VerifyOptions`,

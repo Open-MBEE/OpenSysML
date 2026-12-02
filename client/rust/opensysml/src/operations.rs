@@ -8,6 +8,7 @@ use crate::capabilities::{
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS, CAPABILITY_CONVERT_COMPACT, CAPABILITY_CONVERT_DOCUMENTS,
     CAPABILITY_CONVERT_INHERITED_MEMBERS, CAPABILITY_CONVERT_LIBRARY_STUBS,
     CAPABILITY_CONVERT_PROJECTION, CAPABILITY_DOCUMENT_QUERY, CAPABILITY_ELEMENT_PROPERTIES,
+    CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_ENGINES, CAPABILITY_ENUM_VALUES, CAPABILITY_EXPORT_GRAPHS,
     CAPABILITY_FUNCTION_VALUES, CAPABILITY_IMPORT_DATA, CAPABILITY_INFINITY_VALUE,
     CAPABILITY_INLINE_DOCUMENT_QUERY, CAPABILITY_INLINE_LANGUAGE, CAPABILITY_MEASUREMENT_REFS,
@@ -28,7 +29,7 @@ use crate::document::{
     document_event_from_wire, rendered_view_of, result_of, DocumentForm, DocumentQueryResult,
     DocumentValue, RenderViewCompartments, RenderViewPorts, RenderedView,
 };
-use crate::domain::{Lookup, Model, Value};
+use crate::domain::{ElementRead, Lookup, Model, Value};
 use crate::element_properties::{element_properties_of, ElementProperties};
 use crate::encode::value_to_wire;
 use crate::error::Error;
@@ -501,7 +502,27 @@ impl Connection {
         lookup: Lookup,
         properties: &[&str],
     ) -> Result<ElementProperties, Error> {
-        let capabilities = [CAPABILITY_ELEMENT_PROPERTIES];
+        let read = ElementRead {
+            lookup,
+            ..ElementRead::default()
+        };
+        self.element_properties_read(model_hash, element, read, properties)
+    }
+
+    /// Read the metamodel properties of one element as `read` states: the kind its string
+    /// names, and whether the model's implied relationships are read as elements too, which
+    /// is refused by a service without `element_properties_implied`.
+    pub fn element_properties_read(
+        &self,
+        model_hash: &str,
+        element: &str,
+        read: ElementRead,
+        properties: &[&str],
+    ) -> Result<ElementProperties, Error> {
+        let mut capabilities = vec![CAPABILITY_ELEMENT_PROPERTIES];
+        if read.include_implied {
+            capabilities.push(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED);
+        }
         self.require_all(&capabilities)?;
         let response: wire::GetElementPropertiesResponse = self.gated_rpc(
             "GetElementProperties",
@@ -509,8 +530,8 @@ impl Connection {
                 model_hash: model_hash.to_owned(),
                 element_id: element.to_owned(),
                 properties: properties.iter().map(|p| (*p).to_owned()).collect(),
-                lookup: self.lookup_kind(lookup),
-                include_implied: false,
+                lookup: self.lookup_kind(read.lookup),
+                include_implied: read.include_implied,
             },
             &capabilities,
         )?;

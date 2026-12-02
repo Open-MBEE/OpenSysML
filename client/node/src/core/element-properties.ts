@@ -167,8 +167,11 @@ export function propertyValueOf(message: ElementPropertyValueMessage): PropertyV
   }
 }
 
-/** The element a read names, by kind: its qualified name, or an element form id or symbol id. */
-export type ElementLookup = { name: string } | { id: string };
+/**
+ * The element a read names, by kind: its qualified name, or an element form id or symbol id.
+ * `includeImplied` reads the model with its implied relationships included as elements.
+ */
+export type ElementLookup = ({ name: string } | { id: string }) & { includeImplied?: boolean };
 
 /** Decodes a `GetElementPropertiesResponse` the service answered without error. */
 export function elementPropertiesOf(response: GetElementPropertiesResponse): ElementProperties {

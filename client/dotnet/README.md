@@ -544,7 +544,8 @@ empty or null, never invented.
 `ElementPropertiesAsync` names an element by qualified name, by the positional id of an unnamed
 member, or by the element form's `@id`, which every `ElementRef` in an answer carries, so the
 element graph is walked with one vocabulary; its `lookup` states which kind the string is, so a
-declaration spelled like a generated id does not shadow the element the id names. Each `ElementProperty` has its `DefiningClass`,
+declaration spelled like a generated id does not shadow the element the id names, and
+`includeImplied: true` reads the model's implied relationships as elements (`element_properties_implied`). Each `ElementProperty` has its `DefiningClass`,
 whether it `IsMany` and `IsDerived`, its `Values` in order, each an `ElementPropertyValue` arm
 (an element, a string, a boolean, an integer, a real, or a number beyond both as its digits),
 and, for one the element's metaclass does not declare or OpenSysML does not derive yet,

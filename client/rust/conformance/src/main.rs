@@ -15,8 +15,9 @@ use compare::{compare, label_instance_ids, status_matches};
 use normalize::normalize;
 use opensysml::{
     wire, AnalysisOptions, Connection, ConvertOptions, ConvertSource, DocumentForm, DocumentValue,
-    EditError, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language, Layout,
-    Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection, Query,
+    EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language,
+    Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection,
+    Query,
     RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
     Status, SweepOptions, SweepRange, SymbolOptions, Value as SysmlValue, VerifyOptions,
 };
@@ -822,10 +823,13 @@ impl Runner {
             Err(answer) => return answer,
         };
         let properties: Vec<&str> = request.properties.iter().map(String::as_str).collect();
-        match self.connection.element_properties_of(
+        match self.connection.element_properties_read(
             &request.model_hash,
             &request.element_id,
-            lookup_of(request.lookup),
+            ElementRead {
+                lookup: lookup_of(request.lookup),
+                include_implied: request.include_implied,
+            },
             &properties,
         ) {
             Ok(read) => Answer::Response(self.wire_json(

@@ -153,6 +153,9 @@ public final class Capabilities {
   /** The {@code GetElementProperties} RPC: an element's metamodel properties by their specification names. */
   public static final String ELEMENT_PROPERTIES = "element_properties";
 
+  /** {@code GetElementProperties} reads the model's implied relationships as elements on request. */
+  public static final String ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
+
   /** The {@code InstancePaths} RPC, and {@code Instance.reached_by} on every instantiated object. */
   public static final String INSTANCE_PATHS = "instance_paths";
 
