@@ -2657,6 +2657,69 @@ apply `checkMetadataUsageSpecialization` when the declared metaclass does not sp
 `MetadataUsage::metadataDefinition` by `MetadataDefinition` rather than `Metaclass`.
 ````
 
+## Proposed specification issue: which imported memberships of one name are hidden
+
+**Not filed — awaiting maintainer authorisation.** Against **KerML 1.1 Beta 2** (Release 2026-07)
+§7.2.5.4, §8.3.2.4.3 and §8.3.2.4.5. The reading OpenSysML takes meanwhile is
+[adjudications.md](adjudications.md#two-imported-members-of-one-name-hide-each-other-only-when-their-metaclasses-conform),
+and the pilot's behaviour is
+[spec-pilot-gap-register.md §13](spec-pilot-gap-register.md#13-indistinguishable-memberships-severity-and-anonymous-performed-actions).
+
+````markdown
+**Title:** The prose, the operation description and the operation body disagree on which imported memberships of one name a Namespace keeps
+
+**Nature:** clarification. **Severity:** significant.
+
+In
+
+```sysml
+package N4 { attribute def C; package Inner { part def C; } }
+package N3 { public import N4::**; }
+package P { attribute a : N3::C; }
+```
+
+the recursive import brings `N3` two memberships named `C`, `N4::C` (an `AttributeDefinition`)
+and `N4::Inner::C` (a `PartDefinition`). Two imports, `import A::*; import B::*;`, bringing the
+same pair pose the same question. The specification answers it three ways.
+
+1. §7.2.5.4 (Imports) hides by name: "If the member name or member short name of any imported
+   membership conflicts with the name of any owned member, or with the name of any visible
+   membership from any other imported namespace, then the conflicting membership is hidden and is
+   not included in the set of imported memberships of the importing namespace. As a result of
+   this rule and the distinguishability rule for owned members (see 7.2.5.2), the names of all
+   owned and imported members will always be distinct from each other." Both memberships are
+   hidden and `N3::C` does not resolve.
+2. §8.3.2.4.5 describes `Namespace::importedMemberships(excluded)` as "excluding Memberships that
+   have distinguisibility collisions with each other or with any ownedMembership". By §8.3.2.4.3
+   `Membership::isDistinguishableFrom`, two memberships are distinguishable when "neither of the
+   metaclasses of the memberElement of this Membership and the memberElement of the other
+   Membership conform to the other". `AttributeDefinition` and `PartDefinition` conform in
+   neither direction, so neither membership is excluded, `N3` has two members named `C`, and
+   `validateNamespaceDistinguishibility` holds.
+3. The body of the same operation is `ownedImport.importedMemberships(excluded->including(self))`,
+   which excludes no collision of either kind, so two `part def C` are both imported and
+   `validateNamespaceDistinguishibility` fails for a namespace whose only fault is its imports.
+   `Namespace::resolveVisible` then selects the memberships of the name and returns
+   `memberships->first()`, so `N3::C` is `N4::C` under readings 2 and 3 alike.
+
+Readings 1 and 2 differ on every pair of unrelated metaclasses; reading 3 differs from both on
+every pair of related ones. The closing sentence of the §7.2.5.4 paragraph ("the names of all
+owned and imported members will always be distinct") holds under reading 1 only, while
+`isDistinguishableFrom` lets one namespace own `part def C; attribute def C;`.
+
+**Proposal:** state one rule in all three places. If imported memberships are hidden by
+distinguishability, reword §7.2.5.4 to say that an imported membership is hidden when it is not
+distinguishable (§8.3.2.4.3) from an owned membership or from a membership another import
+brings, drop or qualify "the names … will always be distinct", and give
+`Namespace::importedMemberships` a body that performs the exclusion its description states. If
+they are hidden by name alone, say so in the description of `importedMemberships`, give it a
+body that excludes by `memberName` and `memberShortName`, and state whether the same holds for
+an owned membership hiding an imported one of an unrelated metaclass.
+````
+
+Not yet submitted; the text above is the draft a maintainer would file through the
+[OMG issue reporting form](https://issues.omg.org/issues/create-new-issue).
+
 ## Specification issues already filed that the pilot's source cites
 
 Two of the issues the pinned pilot's source cites are open, so no new draft is needed. Each has
