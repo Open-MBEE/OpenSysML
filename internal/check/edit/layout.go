@@ -919,21 +919,6 @@ func (m Model) statedInRendering(i int, op Operation, read string, sem *semantic
 	return ok && site.View != nil && site.View.Decl == viewSym.Decl
 }
 
-// aboutNames are the names the `about` clause of an annotating declaration lists, as written.
-func aboutNames(decl ast.Node) []string {
-	var names []string
-	for i := 0; ; i++ {
-		switch clause := ast.AboutClauseNode(decl, i).(type) {
-		case nil:
-			return names
-		case *ast.QualifiedName:
-			names = append(names, clause.Text())
-		case *ast.Relationship:
-			names = append(names, ast.AsQualifiedName(clause.Target).Text())
-		}
-	}
-}
-
 // layoutTarget is what a layout operation annotates: the element, the view whose
 // body states the annotation (nil inline), and, for a member reached through an
 // owner inheriting it (`Machines::VehicleStates::start`), that owner and the
