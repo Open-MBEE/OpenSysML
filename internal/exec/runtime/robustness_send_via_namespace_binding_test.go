@@ -112,41 +112,9 @@ func namespaceBindingRow(t *testing.T, src string, steps []string) string {
 // Whatever a chain-bound sending reference is bound with, and in whichever order the bindings
 // are declared and the steps run, a read and a send agree on what the reference holds.
 func TestRuntimeRobustnessSendViaNamespaceBindingStates(t *testing.T) {
-	states := namespaceBindingStates()
-	for name, state := range states {
-		for order, steps := range namespaceBindingOrders {
-			want, ok := state.rows[order]
-			if !ok {
-				continue
-			}
-			declared := map[string]string{"chain_first": "bind source = relay.sender; " + state.member}
-			if state.member != "" {
-				declared["member_first"] = state.member + " bind source = relay.sender;"
-			}
-			for declaration, bindings := range declared {
-				t.Run(name+"/"+order+"/"+declaration, func(t *testing.T) {
-					pins := ""
-					if state.pins != "" {
-						pins = "then assign sender := " + state.pins + "; "
-					}
-					src := namespaceChainSwapHead + `part def Pilot { port outp : ~Wire; }
-		part def Relay { ref part sender : Operator [0..1]` + state.sender + `;
-			perform action pin { first start; ` + pins + `then action w accept Swap; then assign sender := other; then done; } }
-		part relay : Relay;
-		ref part source : Operator [0..1]` + state.source + `; ` + bindings + ` }`
-					if got := namespaceBindingRow(t, src, steps); got != want {
-						t.Errorf("row is\n  %s\nwant\n  %s", got, want)
-					}
-				})
-			}
-		}
-	}
-}
-
-// namespaceBindingStates is the binding states and the row each order of steps gives: per step,
-// what a read of source holds or how the made object's send went, then what system has heard.
-func namespaceBindingStates() map[string]namespaceBindingState {
-	return map[string]namespaceBindingState{
+	// states is the binding states and the row each order of steps gives: per step, what a read
+	// of source holds or how the made object's send went, then what system has heard.
+	states := map[string]namespaceBindingState{
 		"unvalued": {
 			pins: "operator",
 			rows: map[string]string{
@@ -286,5 +254,35 @@ func namespaceBindingStates() map[string]namespaceBindingState {
 				"failed_read_then_trigger": "read [a] 1, trigger started 2, read [a] 2, read [a] 2, relay.sender [b]",
 			},
 		},
+	}
+	for name, state := range states {
+		t.Run(name, func(t *testing.T) {
+			for order, steps := range namespaceBindingOrders {
+				want, ok := state.rows[order]
+				if !ok {
+					continue
+				}
+				declared := map[string]string{"chain_first": "bind source = relay.sender; " + state.member}
+				if state.member != "" {
+					declared["member_first"] = state.member + " bind source = relay.sender;"
+				}
+				for declaration, bindings := range declared {
+					t.Run(order+"/"+declaration, func(t *testing.T) {
+						pins := ""
+						if state.pins != "" {
+							pins = "then assign sender := " + state.pins + "; "
+						}
+						src := namespaceChainSwapHead + `part def Pilot { port outp : ~Wire; }
+			part def Relay { ref part sender : Operator [0..1]` + state.sender + `;
+				perform action pin { first start; ` + pins + `then action w accept Swap; then assign sender := other; then done; } }
+			part relay : Relay;
+			ref part source : Operator [0..1]` + state.source + `; ` + bindings + ` }`
+						if got := namespaceBindingRow(t, src, steps); got != want {
+							t.Errorf("row is\n  %s\nwant\n  %s", got, want)
+						}
+					})
+				}
+			}
+		})
 	}
 }

@@ -86,34 +86,36 @@ func TestRuntimeRobustnessSendViaNamespaceSupply(t *testing.T) {
 				"read_first":   {{"read", 1, false}, {"read", 1, false}, {"operator", 1, true}},
 			}},
 	} {
-		for event, steps := range form.events {
-			t.Run(form.name+"/"+event, func(t *testing.T) {
-				file := parseAndBuild(t, head+form.body+" }")
-				idx, _, ctx := buildRuntime(t, "<test>", file)
-				for n, step := range steps {
-					at := fmt.Sprintf("step %d (%s)", n+1, step.do)
-					if step.do == "read" {
-						if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source")); err != nil {
-							t.Fatalf("%s: %v", at, err)
+		t.Run(form.name, func(t *testing.T) {
+			for event, steps := range form.events {
+				t.Run(event, func(t *testing.T) {
+					file := parseAndBuild(t, head+form.body+" }")
+					idx, _, ctx := buildRuntime(t, "<test>", file)
+					for n, step := range steps {
+						at := fmt.Sprintf("step %d (%s)", n+1, step.do)
+						if step.do == "read" {
+							if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source")); err != nil {
+								t.Fatalf("%s: %v", at, err)
+							}
+						} else {
+							made, err := ctx.Instantiate(oneSymbol(t, idx, "test::"+step.do))
+							if err != nil {
+								t.Fatalf("%s: %v", at, err)
+							}
+							if err := startFailure(ctx, made); errors.Is(err, errUnroutableSend) != step.unroutable || (err != nil && !step.unroutable) {
+								t.Errorf("%s: the send of object #%d: %v, want unroutable %t", at, made.ID, err, step.unroutable)
+							}
 						}
-					} else {
-						made, err := ctx.Instantiate(oneSymbol(t, idx, "test::"+step.do))
+						system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
 						if err != nil {
-							t.Fatalf("%s: %v", at, err)
+							t.Fatalf("%s: read system: %v", at, err)
 						}
-						if err := startFailure(ctx, made); errors.Is(err, errUnroutableSend) != step.unroutable || (err != nil && !step.unroutable) {
-							t.Errorf("%s: the send of object #%d: %v, want unroutable %t", at, made.ID, err, step.unroutable)
+						if got := heardBy(t, ctx, system, "m"); got != step.heard {
+							t.Errorf("%s: system heard %d, want %d", at, got, step.heard)
 						}
 					}
-					system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
-					if err != nil {
-						t.Fatalf("%s: read system: %v", at, err)
-					}
-					if got := heardBy(t, ctx, system, "m"); got != step.heard {
-						t.Errorf("%s: system heard %d, want %d", at, got, step.heard)
-					}
-				}
-			})
-		}
+				})
+			}
+		})
 	}
 }
