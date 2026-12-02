@@ -496,7 +496,7 @@ func (ctx *Context) selectedVariant(conn lower.Connection, self *Instance) strin
 	if conn.Owner == lower.OwnerObject && self != nil {
 		return ctx.heldVariant(self, conn.Variation)
 	}
-	if variant, ok := ctx.selectedVariants[variantSelection{variation: conn.Variation}]; ok {
+	if variant, ok := ctx.selectedVariants[variantSelection{variation: conn.VariationDecl}]; ok && conn.VariationDecl != nil {
 		return variant
 	}
 	return ""
