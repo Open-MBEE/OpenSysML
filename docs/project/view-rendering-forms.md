@@ -1832,7 +1832,7 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
 §10.2). Four mechanisms bound it, all applied by the containment walks (`Renderer.walkMembers`,
 `Renderer.walkBound`), so the DOT, Mermaid, PlantUML, D2 and text forms and `Rendering.Data` agree:
 
-- **`expose` and `filter`** (SysML v2 §7.24, normative). What a view exposes are its roots; its
+- **`expose` and `filter`** (SysML v2 §7.26, normative). What a view exposes are its roots; its
   filter conditions — `filter` members, the `[…]` clauses of its `expose` lines, and those
   inherited from its view definition and that definition's supertypes — also decide which contained
   members the walk draws beneath each root: a member a condition rejects is not drawn, nor its
@@ -1924,7 +1924,7 @@ A whitelist is the filter's other direction: `expose rover::**[@Shown]` selects 
 elements and draws each as a root, the condition pruning their unmarked contents as any filter
 does, and nothing synthesizes the ancestors between them; `filter @Shown` on `expose rover`
 rejects an unmarked root and renders empty, naming the filter. The specification's filter
-conditions exclude, they never add (SysML v2 §7.24), so a picture of a few deep elements with
+conditions exclude, they never add (SysML v2 §7.26), so a picture of a few deep elements with
 their context is stated by exposing the context and bounding its `depth`, not by a whitelist.
 
 ## Surfaces

@@ -78,9 +78,8 @@ func (r *Resolver) namespaceFilters(scope *symbols.Scope) []symbols.ElementFilte
 	return filters
 }
 
-// inheritedViewConditions are the `filter` members of the views the view owning
-// scope specializes or is typed by: what a view exposes has to satisfy the
-// conditions of its definition too (SysML v2 7.24.2).
+// inheritedViewConditions are the `filter` members of the views the view owning scope
+// specializes or is typed by, which what it exposes has to satisfy too (SysML v2 7.26.2).
 func (r *Resolver) inheritedViewConditions(scope *symbols.Scope) []symbols.ElementFilter {
 	if scope == nil || !isViewSymbol(scope.Owner()) {
 		return nil

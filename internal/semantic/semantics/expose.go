@@ -7,9 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// A view's exposed elements (SysML v2 8.3.26 Expose, 7.24 Views and Viewpoints)
-// are what its Expose relationships import, enumerated through the same import
-// admission name resolution makes — element filters included.
+// A view's exposed elements (SysML v2 8.3.26 Expose, 7.26 Views and Viewpoints) are what its
+// Expose relationships import, by the admission name resolution makes, element filters included.
 
 // ErrNotAView is returned when the exposed set is asked of an element that is no
 // view. A view definition owns no expose, so its own set is empty.
