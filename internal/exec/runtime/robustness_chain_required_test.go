@@ -61,17 +61,3 @@ func TestRuntimeRobustnessChainOverObjectsChargesRequiredMembers(t *testing.T) {
 		t.Errorf("n: %v, want %v", err, ErrElementLimitExceeded)
 	}
 }
-
-// Counting a large required collection read off a usage lists none of its members.
-func TestRuntimeRobustnessCountOfALargeRequiredCollectionListsNoMember(t *testing.T) {
-	src := `package test { private import SequenceFunctions::*; part def Node;
-		part def Box { part many : Node [1000000000]; attribute n = size(many); } }`
-	ctx, inst, err := instantiateWithLibraries(t, src, "test::Box")
-	if err != nil {
-		t.Fatalf("instantiate: %v", err)
-	}
-	val, err := inst.GetFeatureValue(ctx, "n")
-	if err != nil || FormatValue(val.HeldValue()) != "1000000000" {
-		t.Errorf("n = %v, %v, want 1000000000", val, err)
-	}
-}

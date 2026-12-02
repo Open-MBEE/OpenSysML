@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -33,5 +34,21 @@ func TestEvalReadsASubsettedCollectionWithAnUnsetElement(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Counting a large required collection read off a usage lists none of its members.
+func TestEvalCountsALargeRequiredCollectionWithoutListingIt(t *testing.T) {
+	s := NewSession()
+	submitModel(t, s, "package P { private import SequenceFunctions::*; part def Node; part def Box { part many : Node [1000000000]; } part b : Box; }")
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	lines, err := s.EvalExpr("size(P::b.many)")
+	runtime.ReadMemStats(&after)
+	if got := strings.Join(lines, "\n"); err != nil || !strings.Contains(got, "1000000000") {
+		t.Errorf("size(P::b.many) = %q, %v, want 1000000000", got, err)
+	}
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > 64<<20 {
+		t.Errorf("counting many allocated %d bytes", grown)
 	}
 }
