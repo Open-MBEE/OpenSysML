@@ -1837,8 +1837,8 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
   inherited from its view definition and that definition's supertypes — also decide which contained
   members the walk draws beneath each root: a member a condition rejects is not drawn, nor its
   subtree. The one admission (`semantics.Model.SatisfiesElementFilter`) decides roots and children
-  alike. A `filter` member holds for every member; the `[…]` clause of an `expose` filters what
-  that expose brings in, so of several clauses a member satisfies one — a view exposing
+  alike. A `filter` member holds for every member; the `[…]` clause of an `expose` bounds only
+  what that expose brings in, and the view draws the union of its exposes — a view exposing
   `P::**[@SysML::RequirementDefinition]` and `P::**[@SysML::ActorMembership]` draws a nested
   requirement definition under its owner, though it is no actor membership. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
   standard metadata marker blacklists single elements:

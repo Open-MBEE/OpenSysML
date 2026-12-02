@@ -62,8 +62,8 @@ func TestGeneralGraphLinksNestedDefinitionToOwner(t *testing.T) {
 	}
 }
 
-// The filter clause of an expose filters what that expose brings in: a member
-// one clause admits is drawn under its owner whatever the other exposes state.
+// The filter clause of an expose bounds what that expose brings in: a member
+// one expose brings in is drawn under its owner whatever the others state.
 func TestWalkAdmitsMemberOfAnyExposeClause(t *testing.T) {
 	for _, render := range []string{"asTreeDiagram", "asInterconnectionDiagram"} {
 		t.Run(render, func(t *testing.T) {
@@ -88,8 +88,8 @@ func TestWalkAdmitsMemberOfAnyExposeClause(t *testing.T) {
 	}
 }
 
-// A filter the view's body states holds for every member, whichever expose
-// brought it in, and an expose stating no clause admits no member of its own.
+// A member is drawn when the expose that brought it in admits it and every
+// filter of the view's body does; the clause of another expose does not count.
 func TestWalkBodyFilterAndOpenExpose(t *testing.T) {
 	cases := []struct {
 		name, members string
@@ -99,6 +99,12 @@ func TestWalkBodyFilterAndOpenExpose(t *testing.T) {
 			[]string{"Level1_1", "Level1_2"}, []string{"check", "Fixture"}},
 		{"open expose", "expose Group::Level1;\n\t\texpose Group::**[@SysML::PartDefinition];",
 			[]string{"Fixture"}, []string{"Level1_1", "Level1_2", "check"}},
+		{"two clauses", "expose Group::**[@SysML::RequirementDefinition];\n\t\texpose Group::**[@SysML::PartDefinition];",
+			[]string{"Level1_1", "Level1_2", "Fixture"}, []string{"check"}},
+		{"two clauses under a body filter", "filter @SysML::RequirementDefinition;\n\t\texpose Group::**[@SysML::RequirementDefinition];\n\t\texpose Group::**[@SysML::PartDefinition];",
+			[]string{"Level1_1", "Level1_2"}, []string{"Fixture", "check"}},
+		{"clause of another expose", "expose Group::Level1;\n\t\texpose Group::Level1::Level1_1::**[@SysML::RequirementDefinition];",
+			[]string{"Level1_1", "Level1_1_1"}, []string{"Level1_2", "Fixture", "check"}},
 		{"one clause", "expose Group::**[@SysML::RequirementDefinition];",
 			[]string{"Level1_1", "Level1_2"}, []string{"check", "Fixture"}},
 	}
