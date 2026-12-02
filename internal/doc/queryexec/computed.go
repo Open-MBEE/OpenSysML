@@ -301,8 +301,17 @@ func (e *executor) rowMemberValues(
 			return values, nil
 		}
 		if !isElement {
-			tracker.record(path, pathAbsent)
-			return nil, nil
+			reach := pathAbsent
+			if _, _, isObject := row.Object(); isObject {
+				// An object's member path reads the objects its features hold, as a property does.
+				values, present, _, err = e.propertyPathValuesWithSourceMode(row, path, false)
+				if err != nil {
+					return nil, e.unevaluable(expression, path, row, err)
+				}
+				reach = reachOf(present)
+			}
+			tracker.record(path, reach)
+			return values, nil
 		}
 	}
 	if isElement {

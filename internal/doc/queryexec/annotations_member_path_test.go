@@ -3,6 +3,8 @@ package queryexec
 import (
 	"reflect"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 )
 
 const annotationsMemberPathFixture = `
@@ -188,6 +190,54 @@ func TestQueryMemberPathBuiltinAliasIsExplicit(t *testing.T) {
 	for _, column := range []string{"annotations", "@annotations"} {
 		if got := cellStrings(t, own, column); !reflect.DeepEqual(got, empty) {
 			t.Errorf("own row %s = %q, want an empty cell", column, got)
+		}
+	}
+}
+
+const objectRowColumnPathFixture = `
+metadata def Tag { attribute label : String; }
+part host {
+	part child { @Tag { label = "x"; } }
+}
+calc def Properties :> Query {
+	Project(source = Objects(type = "PartUsage"),
+		properties = ("name", "child.name", "child.annotations", "child.@annotations"))
+}
+calc def Columns :> Query {
+	Project(source = Objects(type = "PartUsage"), properties = ("name"), columns = (
+		Column(name = "child.name", path = "child.name"),
+		Column(name = "child.annotations", path = "child.annotations"),
+		Column(name = "child.@annotations", path = "child.@annotations")))
+}
+`
+
+// A named column reads a member path of an object row as a projected property does.
+func TestQueryObjectRowColumnReadsAMemberPath(t *testing.T) {
+	fixture := loadExecutionFixture(t, objectRowColumnPathFixture)
+	ctx := runtime.NewContext(runtime.NewModel(fixture.model, fixture.resolver), runtime.DefaultMaxSteps)
+	host, err := ctx.Instantiate(fixture.symbol(t, "host"))
+	if err != nil {
+		t.Fatalf("Instantiate host: %v", err)
+	}
+	run := func(name string) *RowSet {
+		t.Helper()
+		result, err := Execute(fixture.program(t, name), Context{
+			Index: fixture.index, Resolver: fixture.resolver, Model: fixture.model, Runtime: ctx,
+			Roots: []Root{{Label: "host", Object: host}},
+		}, Bindings{}, Options{})
+		if err != nil {
+			t.Fatalf("execute %s: %v", name, err)
+		}
+		return result
+	}
+	properties, columns := run("Properties"), run("Columns")
+	if got := cellStrings(t, columns, "child.name"); !reflect.DeepEqual(got, [][]string{{"child"}, {}}) {
+		t.Errorf("child.name = %q", got)
+	}
+	for _, column := range []string{"name", "child.name", "child.annotations", "child.@annotations"} {
+		want, got := cellStrings(t, properties, column), cellStrings(t, columns, column)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("column %s = %q, property reads %q", column, got, want)
 		}
 	}
 }
