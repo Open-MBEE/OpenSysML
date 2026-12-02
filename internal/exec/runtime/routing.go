@@ -345,11 +345,9 @@ func (ctx *Context) namespaceSendingPaths(
 			if !ctx.namespaceSupplies(lead, usage, map[*symbols.Symbol]bool{}) {
 				continue
 			}
-			held, err := ctx.namespaceLeadObjects(lead)
-			if err != nil {
+			if holds, err := ctx.namespaceLeadHolds(lead, top); err != nil {
 				return nil, nil, err
-			}
-			if !slices.Contains(held, top) {
+			} else if !holds {
 				continue
 			}
 		}
@@ -357,6 +355,24 @@ func (ctx *Context) namespaceSendingPaths(
 		outTargets = append(outTargets, targets[i])
 	}
 	return outPaths, outTargets, nil
+}
+
+// namespaceLeadHolds reports whether lead holds top. A collection still taking in its
+// subsetters, one of which started top, is asked through them rather than read again.
+func (ctx *Context) namespaceLeadHolds(lead *symbols.Symbol, top *Instance) (bool, error) {
+	if lead == ctx.declaredSymbol(top.Type) {
+		return true, nil
+	}
+	if !ctx.namespaceCollecting[lead] {
+		held, err := ctx.namespaceLeadObjects(lead)
+		return slices.Contains(held, top), err
+	}
+	for _, sub := range ctx.namespaceSubsetters()[lead] {
+		if holds, err := ctx.namespaceLeadHolds(sub, top); err != nil || holds {
+			return holds, err
+		}
+	}
+	return false, nil
 }
 
 // namespaceSupplies reports whether the model has usage supply objects to lead: by

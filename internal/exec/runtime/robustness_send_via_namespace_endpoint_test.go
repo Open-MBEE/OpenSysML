@@ -134,6 +134,34 @@ func TestRuntimeRobustnessSendViaNamespaceEndpoint(t *testing.T) {
 		}
 	})
 
+	// A collection read first starts the sender subsetting it, whose send is then routed
+	// while the collection is still taking its members in.
+	t.Run("a_collection_read_first_routes_its_subsetters_send", func(t *testing.T) {
+		for _, connect := range []string{"operator.outp", "operators.outp"} {
+			t.Run(connect, func(t *testing.T) {
+				file := parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver;
+		part operators : Operator [0..2]; part operator : Operator :> operators;
+		interface link connect `+connect+` to system.inp; }`)
+				idx, _, ctx := buildRuntime(t, "<test>", file)
+				members, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::operators"))
+				if err != nil || len(members) != 1 {
+					t.Fatalf("read operators = %v, %v, want one member", members, err)
+				}
+				if err := startFailure(ctx, members[0]); err != nil {
+					t.Fatalf("the member's send: %v", err)
+				}
+				system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
+				if err != nil {
+					t.Fatalf("read system: %v", err)
+				}
+				if got := heardBy(t, ctx, system, "m"); got != 1 {
+					t.Errorf("system heard %d, want 1", got)
+				}
+			})
+		}
+	})
+
 	// An object a read made for a reference nothing supplies is still no receiver.
 	t.Run("a_read_unsupplied_reference_receives_nothing", func(t *testing.T) {
 		file := parseAndBuild(t, namespaceEndpointHead+`
