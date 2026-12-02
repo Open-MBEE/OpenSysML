@@ -167,14 +167,16 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	}
 	var beside []*semantics.LayoutSite
 	besideFeatures := features
+	// A Layout set unfolded writes no `collapsed`, so the `false` its statements write stands.
+	placed := op.Annotation == semantics.LayoutFQN
 	if bindings != nil && lone != nil {
 		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 && op.Drawn {
 			// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
 			besideFeatures = setFeatures(features, lone, nil, bindings)
-			features = in.lessWrittenFalse(features, lone, beside, bindings)
+			features = in.lessWrittenFalse(features, lone, beside, bindings, placed)
 		} else if len(beside) > 0 {
-			features = setFeatures(features, lone, beside, bindings)
-			besideFeatures = features
+			besideFeatures = setFeatures(features, lone, beside, bindings)
+			features = in.lessWrittenFalse(besideFeatures, lone, nil, bindings, placed)
 		}
 	}
 	var splices []splice
@@ -402,9 +404,9 @@ func setFeatures(known []string, site *semantics.LayoutSite, beside []*semantics
 	return features
 }
 
-// lessWrittenFalse is known less the features site binds `false` where one of beside, the other
-// statements, binds none and the drawing states none: a drawing shows no such switch.
-func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
+// lessWrittenFalse is known less the features site binds `false` that the edit states none of,
+// where every or one of beside, the other statements, binds none: no drawing shows such a switch.
+func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue, every bool) []string {
 	content := m.Source.Bytes()
 	return slices.DeleteFunc(slices.Clone(known), func(feature string) bool {
 		if slices.ContainsFunc(bindings, func(b MetadataValue) bool { return b.Feature == feature }) {
@@ -415,9 +417,9 @@ func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, besi
 			return false
 		}
 		span := m.tokenSpan(site.Bindings[at].Value.Span())
-		return string(content[span.Offset:span.End()]) == "false" && slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool {
+		return string(content[span.Offset:span.End()]) == "false" && (every || slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool {
 			return !slices.ContainsFunc(other.Bindings, func(b semantics.MetadataBinding) bool { return b.Feature == feature })
-		})
+		}))
 	})
 }
 
@@ -431,8 +433,8 @@ func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, site *semanti
 			return nil, err
 		}
 		features := all
-		if op.Drawn {
-			features = in.lessWrittenFalse(all, other, append(slices.Concat(beside[:k], beside[k+1:]), site), bindings)
+		if placed := op.Annotation == semantics.LayoutFQN; op.Drawn || placed {
+			features = in.lessWrittenFalse(all, other, append(slices.Concat(beside[:k], beside[k+1:]), site), bindings, placed)
 		}
 		if all := in.namesOf(r, other, target.sym); len(all) < len(symbols.MetadataAboutRefs(other.Node)) {
 			// One about another element too keeps that element's, and what it alone states of the node.

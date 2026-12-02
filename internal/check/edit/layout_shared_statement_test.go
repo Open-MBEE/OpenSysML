@@ -155,6 +155,24 @@ func TestMovingAMergedNodeKeepsTheCompartmentSwitchesItsLayoutsState(t *testing.
 	}
 }
 
+// A drag keeps the `collapsed = false` both Layouts of the one node state, as it keeps a switch.
+func TestDraggingAMergedNodeKeepsTheCollapsedFalseItsLayoutsState(t *testing.T) {
+	src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
+		"\t\tmetadata Layout about Plant::tank1::valve { x = 300; y = 200; collapsed = false; }\n" +
+		"\t\tmetadata Layout about Plant::tank2::valve { x = 500; y = 200; collapsed = false; }\n\t}\n}\n"
+	for _, drawn := range []bool{false, true} {
+		op := SetLayout("P::Plant::tank2::valve", "P::v", &semantics.Layout{X: 340, Y: 200})
+		op.Drawn = drawn
+		res, err := Apply(loadContent(t, "model.sysml", src), []Operation{op})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(res.Content); strings.Count(got, "x = 340; y = 200; collapsed = false;") != 2 {
+			t.Errorf("drawn %v: the drag wrote:\n%s", drawn, got)
+		}
+	}
+}
+
 // A drawing states the whole Style of the node it draws: an outline it no longer has is removed
 // from the Style drawing the node, where a set naming one property keeps what only it states.
 func TestADrawingRemovingAnOutlineOfAMergedNodeRemovesIt(t *testing.T) {
