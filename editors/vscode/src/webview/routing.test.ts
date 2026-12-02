@@ -15,7 +15,7 @@ import { headerBox, layoutCanvas, type PlacedEdge, type PlacedNode } from "./lay
 const {
   "header-crossing tree": tree,
   "owner-bindings mixed": bindings,
-  "positioned-views tree": positioned,
+  "exposed-members tree": positioned,
   ...fixture
 } = JSON.parse(
   readFileSync("src/webview/testdata/routing.json", "utf8"),

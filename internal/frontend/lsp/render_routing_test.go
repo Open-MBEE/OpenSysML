@@ -24,7 +24,7 @@ func TestRenderPanelRoutingFixture(t *testing.T) {
 		{"depth-interconnection mixed", filepath.Join(views, "depth-interconnection.sysml"), "#mixed"},
 		{"mixed-memberships memberships", filepath.Join(views, "mixed-memberships.sysml"), "MixedMemberships::memberships"},
 		{"header-crossing tree", filepath.Join(dir, "header-crossing.sysml"), "#tree"},
-		{"positioned-views tree", filepath.Join(views, "positioned-views.sysml"), "#tree"},
+		{"exposed-members tree", filepath.Join(dir, "exposed-members.sysml"), "#tree"},
 		{"owner-bindings mixed", filepath.Join(views, "interconnection-constraints.sysml"), "ParametricViews::mixedView"},
 	} {
 		src, err := os.ReadFile(rendering.model)

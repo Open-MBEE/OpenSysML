@@ -92,10 +92,13 @@ func DeclaredNameAndMembers(node ast.Node) (Name, []ast.Node) {
 		if ShorthandRelationship(n) {
 			return Name{}, BodyMembers(n)
 		}
-		// A named send node is the statement it is written as, whose body
+		// A named send or assignment node is the statement it is written as, whose body
 		// declares the node's own members.
-		if send, ok := NodeStatement(n).(*ast.SendStatement); ok {
-			return identName(n.Ident), send.Members
+		switch statement := NodeStatement(n).(type) {
+		case *ast.SendStatement:
+			return identName(n.Ident), statement.Members
+		case *ast.AssignmentActionNode:
+			return identName(n.Ident), statement.Members
 		}
 		return identName(n.Ident), BodyMembers(n)
 	case *ast.Import:
@@ -132,14 +135,10 @@ func DeclaredNameAndMembers(node ast.Node) (Name, []ast.Node) {
 // says (`#M action a[1] : A assign x := y;` is one AssignmentActionUsage, SysML.xtext ActionNodePrefix), or nil.
 func NodeStatement(n *ast.Usage) ast.Node {
 	// A `perform`, `entry`, `do` or `exit` action is a PerformActionUsage owning its statement.
-	if n.Kind != ast.UsageAction || !n.IsActionNode || len(n.Members) != 1 || n.PrefixKeyword != "" {
+	if n.PrefixKeyword != "" {
 		return nil
 	}
-	statement := n.Members[0]
-	if m, ok := statement.(*ast.Membership); ok {
-		statement = m.Member
-	}
-	switch s := statement.(type) {
+	switch s := ast.ActionNodeStatement(n).(type) {
 	case *ast.SendStatement:
 		return s
 	case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:
@@ -171,6 +170,10 @@ func BehaviorNameAndMembers(node ast.Node) (Name, []ast.Node, bool) {
 		return NameOf(n.Name), nil, true
 	case *ast.WhileLoopActionNode:
 		return Name{}, n.Body, true
+	case *ast.SendStatement:
+		return Name{}, n.Members, true
+	case *ast.AssignmentActionNode:
+		return Name{}, n.Members, true
 	case *ast.IfActionNode:
 		branches := make([]ast.Node, 0, 2)
 		for _, branch := range n.Branches() {

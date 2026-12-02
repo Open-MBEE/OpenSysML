@@ -732,7 +732,7 @@ func (r *Rendering) writeFlowchartLinks(b *strings.Builder, options Options, use
 	}
 	var walk func(*Node)
 	walk = func(node *Node) {
-		if url, ok := options.Links.URL(node.Origin); ok {
+		if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 			// A subgraph takes no click; the anchor node drawn inside one does.
 			id, linked := node.ID, true
 			if r.Kind != KindTree && r.flowchartSubgraph(node, used) {
@@ -1680,7 +1680,7 @@ func (r *Rendering) writeStateLinks(b *strings.Builder, options Options, chart *
 	var walk func(*Node)
 	walk = func(node *Node) {
 		if len(node.Children) == 0 && node.Kind != startKind && !chart.convertedFinals[node.ID] {
-			if url, ok := options.Links.URL(node.Origin); ok {
+			if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 				fmt.Fprintf(b, "  click %s href \"%s\"\n", node.ID, url)
 			}
 		}
@@ -1786,7 +1786,7 @@ func (r *Rendering) writeSequenceDiagram(b *strings.Builder, labels labeller, op
 			label = mermaidText(runParticipantLabel(node))
 		}
 		fmt.Fprintf(b, "  participant %s as %s\n", node.ID, label)
-		if url, ok := options.Links.URL(node.Origin); ok {
+		if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 			fmt.Fprintf(b, "  link %s: Source @ %s\n", node.ID, url)
 		}
 	}

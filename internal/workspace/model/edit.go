@@ -82,6 +82,7 @@ func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Documen
 		NewIndex:   ei.build,
 		Indexed:    ei.indexed,
 		Analysis:   w.analysis,
+		Text:       w.sourceText(),
 		Other:      w.otherDocumentLocked(name),
 		Documents:  w.otherDocumentNamesLocked(name),
 	}

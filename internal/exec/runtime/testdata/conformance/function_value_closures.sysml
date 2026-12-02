@@ -7,7 +7,7 @@ package test {
 	calc def Apply { in calc f { in v : Real; return : Real; } in a : Real; return : Real = f(a); }
 	// A function chosen at run time, returned, stored and reassigned.
 	calc def Pick { in b : Boolean; return r = if b ? sqU else halfU; }
-	calc def Stored { in b : Boolean; in a : Real; attribute g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a) + Apply(g, 1.0); }
+	calc def Stored { in b : Boolean; in a : Real; ref g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a) + Apply(g, 1.0); }
 	// A body-local calc returned keeps the run that read it; two runs give two functions.
 	calc def Mk { in k : Real; calc s { in v : Real; return : Real = v * k; } return r = s; }
 	// A closure calling itself, and one returning a sibling, read the same run.

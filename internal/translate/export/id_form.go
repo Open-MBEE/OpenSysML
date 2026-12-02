@@ -95,3 +95,43 @@ func rootOf(qualifiedName string) string {
 	}
 	return qualifiedName
 }
+
+// uuidLength is the length of a uuid as an id spells it.
+const uuidLength = 36
+
+// canonicalID is id as the uuid form spells it: an id a uuid subject's was extended to names the
+// element minted under that subject, uuid5 of its package namespace and its local id so extended.
+func (f *identityFacts) canonicalID(id string) (string, bool) {
+	if f.form != IDUUID || len(id) <= uuidLength {
+		return "", false
+	}
+	parent, ok := f.parentIRI(id[:uuidLength])
+	if !ok || f.pkgOf[parent] == "" {
+		return "", false
+	}
+	if _, written := f.parentIRI(id); written {
+		return id, true
+	}
+	pkg, local := f.pkgOf[parent], f.localOf[parent]+id[uuidLength:]
+	minted := identity.DerivedID(pkg, local)
+	if _, written := f.parentIRI(minted); !written {
+		subject := rdf.ElementIRIForID(minted)
+		f.record(subject, pkg, local)
+		f.iriOf[minted] = subject.Value
+		f.indexed = len(f.localOf)
+	}
+	return minted, true
+}
+
+// parentIRI is the subject written with id, among those ids are derived under.
+func (f *identityFacts) parentIRI(id string) (string, bool) {
+	if f.iriOf == nil || f.indexed != len(f.localOf) {
+		f.iriOf = make(map[string]string, len(f.localOf))
+		for iri := range f.localOf {
+			f.iriOf[rdf.LocalName(iri)] = iri
+		}
+		f.indexed = len(f.localOf)
+	}
+	parent, ok := f.iriOf[id]
+	return parent, ok
+}

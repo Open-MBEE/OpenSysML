@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 38331,
-      "presentDifferent": 2843,
+      "presentEqual": 38333,
+      "presentDifferent": 2841,
       "oursMissing": 5060,
       "pilotMissing": 1182,
       "absentBoth": 39854,
@@ -752,7 +752,7 @@
     "ConnectionUsage.textualRepresentation": [0,0,0,0,5,0,0],
     "ConnectionUsage.type": [0,1,4,0,0,0,0],
     "ConnectionUsage.unioningType": [0,0,0,0,5,0,0],
-    "ConnectionUsage.usage": [3,2,0,0,0,0,0],
+    "ConnectionUsage.usage": [5,0,0,0,0,0,0],
     "ConnectionUsage.variant": [0,0,0,0,5,0,0],
     "ConnectionUsage.variantMembership": [0,0,0,0,5,0,0],
     "Dependency.aliasIds": [0,0,0,0,1,0,0],

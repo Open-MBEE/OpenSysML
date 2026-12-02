@@ -1,0 +1,213 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+)
+
+// -include-implied writes a model's implied relationships to Turtle and API JSON, leaves the default
+// output as it was, says what output in the notation leaves out, and is refused where it has no meaning.
+func TestConvertIncludeImplied(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	model := filepath.Join(dir, "p.sysml")
+	const text = "package P {\n    part def A;\n    part a : A;\n}\n"
+	if err := os.WriteFile(model, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	convertFile := func(file string, args ...string) (stdout, stderr string) {
+		t.Helper()
+		cmd := exec.Command(binary, append([]string{file}, args...)...)
+		var out, errs bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &out, &errs
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, errs.String())
+		}
+		return out.String(), errs.String()
+	}
+	convertTo := func(args ...string) (stdout, stderr string) {
+		t.Helper()
+		return convertFile(model, args...)
+	}
+	for _, form := range []struct{ format, implied, included string }{
+		{"ttl", `sysml:isImplied "true"^^xsd:boolean`, `sysml:isImpliedIncluded "true"^^xsd:boolean`},
+		{"api-json", `"isImplied": true`, `"isImpliedIncluded": true`},
+	} {
+		if plain, _ := convertTo("-convert", form.format); strings.Contains(plain, form.implied) || strings.Contains(plain, form.included) {
+			t.Errorf("-convert %s states an implied relationship without -include-implied", form.format)
+		}
+		included, _ := convertTo("-convert", form.format, "-include-implied")
+		if !strings.Contains(included, form.implied) || !strings.Contains(included, form.included) {
+			t.Errorf("-convert %s -include-implied states no %s or no %s", form.format, form.implied, form.included)
+		}
+		// Read back, the included output is the model as written, and the reader says what it left out.
+		saved := filepath.Join(dir, "included."+map[string]string{"ttl": "ttl", "api-json": "json"}[form.format])
+		if err := os.WriteFile(saved, []byte(included), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		back, notes := convertFile(saved, "-convert", "sysml")
+		if back != text {
+			t.Errorf("the %s written with -include-implied reads back as\n%s\nwant\n%s", form.format, back, text)
+		}
+		if !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+			t.Errorf("reading the %s written with -include-implied said %q, want the notice that implied relationships are left out", form.format, notes)
+		}
+	}
+	out, notes := convertTo("-convert", "sysml", "-include-implied")
+	if out != text {
+		t.Errorf("-convert sysml -include-implied wrote\n%s\nwant the model as written", out)
+	}
+	if !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-convert sysml -include-implied said %q, want the notice that implied relationships are left out", notes)
+	}
+	if _, notes := convertTo("-convert", "sysml"); strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Error("-convert sysml gives the notice without -include-implied")
+	}
+
+	ttl := filepath.Join(dir, "included.ttl")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"without -convert", []string{model, "-include-implied"}, "-include-implied requires -convert"},
+		{"of a graph", []string{ttl, "-convert", "api-json", "-include-implied"}, "-include-implied applies to a model in the textual notation"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, err := exec.Command(binary, tc.args...).CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+				t.Fatalf("exit = %v, want status 2\n%s", err, out)
+			}
+			if !strings.Contains(string(out), tc.want) {
+				t.Errorf("stderr = %q, want it to say %q", out, tc.want)
+			}
+		})
+	}
+}
+
+// A conversion that records a run first says the same as a plain one: the notation it writes
+// holds no implied relationship.
+func TestRecordedConversionReportsImpliedOmitted(t *testing.T) {
+	binary := buildCLI(t)
+	source := writeRecordModel(t)
+	run := func(args ...string) string {
+		t.Helper()
+		var notes bytes.Buffer
+		cmd := exec.Command(binary, append([]string{source, "-record-run", "Demo::timed", "-convert", "sysml", "-o", filepath.Join(t.TempDir(), "out.sysml")}, args...)...)
+		cmd.Stderr = &notes
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("-record-run -convert sysml %v: %v\n%s", args, err, notes.String())
+		}
+		return notes.String()
+	}
+	if notes := run("-include-implied"); !strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-record-run -convert sysml -include-implied said %q, want the notice that implied relationships are left out", notes)
+	}
+	if notes := run(); strings.Contains(notes, convert.ImpliedOmittedNotice) {
+		t.Errorf("-record-run -convert sysml without the option said %q", notes)
+	}
+}
+
+// Two project scopes convert with implied relationships included whatever the id form.
+func TestConvertIncludeImpliedAcrossProjectScopes(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	var files []string
+	for name, project := range map[string]string{"P": "one", "Q": "two"} {
+		file := filepath.Join(dir, name+".sysml")
+		text := "package " + name + " { @IdentityMetadata::ProjectRef { projectId = \"" + project + "\"; branch = \"main\"; } part def A { attribute x = 1; } }\n"
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	for _, form := range [][]string{{"ttl"}, {"ttl", "-id", "uuid"}, {"api-json"}, {"api-json", "-id", "uuid"}} {
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, append(append([]string{"-include-implied", "-convert"}, form...), files...)...)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err != nil {
+			t.Errorf("-convert %v: %v\n%s", form, err, notes.String())
+			continue
+		}
+		implied := `"isImplied": true`
+		if form[0] == "ttl" {
+			implied = `sysml:isImplied "true"^^xsd:boolean`
+		}
+		if !strings.Contains(out.String(), implied) {
+			t.Errorf("-convert %v states no %s", form, implied)
+		}
+	}
+}
+
+// The interchange form carries no marker to read included implied relationships back by, so the
+// two are refused together, for one document and for several, and nothing is written.
+func TestConvertRefusesInterchangeIncludingImplied(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	var files []string
+	for name, text := range map[string]string{
+		"m4": "package M4 { part def A { part x; } part a : A { part y; } }\n",
+		"m5": "package M5 { part def A; part a : A; }\n",
+	} {
+		file := filepath.Join(dir, name+".sysml")
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	for _, inputs := range [][]string{files[:1], files[1:], files} {
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, append([]string{"-convert", "api-json", "-interchange", "-include-implied"}, inputs...)...)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err == nil {
+			t.Errorf("-interchange -include-implied of %d document(s) is accepted", len(inputs))
+		}
+		if !strings.Contains(notes.String(), convert.ErrInterchangeIncludesImplied.Error()) || out.Len() != 0 {
+			t.Errorf("-interchange -include-implied of %d document(s) wrote %d bytes and said %q", len(inputs), out.Len(), notes.String())
+		}
+		// Without the option the same documents convert.
+		if err := exec.Command(binary, append([]string{"-convert", "api-json", "-interchange"}, inputs...)...).Run(); err != nil {
+			t.Errorf("-interchange of %d document(s): %v", len(inputs), err)
+		}
+	}
+}
+
+func TestConvertRefusesInterchangeOfAnIncludedGraph(t *testing.T) {
+	// Converting the included output again is the same document by two steps, so it is refused alike.
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	model := filepath.Join(dir, "m.sysml")
+	if err := os.WriteFile(model, []byte("package M4 { part def A { part x; } part a : A { part y; } }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, form := range []string{"ttl", "api-json"} {
+		ext := map[string]string{"ttl": ".ttl", "api-json": ".json"}[form]
+		included, plain := filepath.Join(dir, "included"+ext), filepath.Join(dir, "plain"+ext)
+		if err := exec.Command(binary, "-convert", form, "-include-implied", "-o", included, model).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command(binary, "-convert", form, "-o", plain, model).Run(); err != nil {
+			t.Fatal(err)
+		}
+		var out, notes bytes.Buffer
+		cmd := exec.Command(binary, "-convert", "api-json", "-interchange", included)
+		cmd.Stdout, cmd.Stderr = &out, &notes
+		if err := cmd.Run(); err == nil {
+			t.Errorf("-interchange of included %s is accepted", form)
+		}
+		if !strings.Contains(notes.String(), convert.ErrInterchangeIncludesImplied.Error()) || out.Len() != 0 {
+			t.Errorf("-interchange of included %s wrote %d bytes and said %q", form, out.Len(), notes.String())
+		}
+		if err := exec.Command(binary, "-convert", "api-json", "-interchange", plain).Run(); err != nil {
+			t.Errorf("-interchange of default %s: %v", form, err)
+		}
+	}
+}

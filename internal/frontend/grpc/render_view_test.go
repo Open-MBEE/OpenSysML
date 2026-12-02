@@ -341,8 +341,8 @@ func TestRenderViewMatchesEngineJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gRPC RenderView: %v", err)
 	}
-	if !proto.Equal(grpcView, &engineView) {
-		t.Errorf("engine RenderView JSON differs from the gRPC answer:\nengine: %s\ngRPC: %s",
+	if !proto.Equal(withoutElementIDs(grpcView), &engineView) {
+		t.Errorf("engine RenderView JSON differs from the gRPC answer beyond its element ids:\nengine: %s\ngRPC: %s",
 			engineBody, protojson.Format(grpcView))
 	}
 }

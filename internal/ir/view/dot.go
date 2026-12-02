@@ -1440,7 +1440,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	if collapsed(node) {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
-	attrs = append(attrs, w.dotLinkAttributes(node.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
 	return attrs
 }
 
@@ -2157,8 +2157,8 @@ func (w *dotWriter) dotAnchorAttributes(node *Node) []string {
 	return attrs
 }
 
-func (w *dotWriter) dotLinkAttributes(origin Origin) []string {
-	url, ok := w.links.URL(origin)
+func (w *dotWriter) dotLinkAttributes(origin Origin, elementID string) []string {
+	url, ok := w.links.URL(origin, elementID)
 	if !ok {
 		return nil
 	}
@@ -2196,7 +2196,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	if g := node.Geometry; g != nil && g.Collapsed {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
-	attrs = append(attrs, w.dotLinkAttributes(node.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
 	return attrs
 }
 
@@ -2379,7 +2379,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 			attrs = append(attrs, "head_lp="+dotQuote(w.dotPoint(w.placeLabel(route, to, w.edgePts(edge), labelTo))))
 		}
 	}
-	attrs = append(attrs, w.dotLinkAttributes(edge.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(edge.Origin, edge.ElementID)...)
 	return attrs
 }
 
