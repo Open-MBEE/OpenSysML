@@ -342,8 +342,7 @@ func (m *Model) assignedFeature(parts *controlParts) *symbols.Symbol {
 }
 
 // AssignmentReferent is the feature the assignment action sym names after its target (SysML v2
-// 8.3.17.5 deriveAssignmentActionUsageReferent); nil for another symbol, an unresolved name or a
-// name that is no feature.
+// 8.3.17.5 deriveAssignmentActionUsageReferent); nil when sym or that name is no such thing.
 func (m *Model) AssignmentReferent(sym *symbols.Symbol) *symbols.Symbol {
 	if m == nil || sym == nil {
 		return nil
