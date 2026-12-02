@@ -442,11 +442,12 @@ func TestImportDiagramRecolorsARoleEdgeAsItsCases(t *testing.T) {
 // changing both writes both changes, and one resetting a color a general's Style gives
 // leaves the case an empty Style of its own, so the general's keeps coloring the others.
 func TestImportDiagramRoleStyleSharedByNodeAndEdge(t *testing.T) {
-	stroke := func(to string) func(string) string {
+	strokeOf := func(node, to string) func(string) string {
 		return func(a string) string {
-			return regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="n5")`).ReplaceAllString(a, to+"${1}")
+			return regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="`+node+`")`).ReplaceAllString(a, to+"${1}")
 		}
 	}
+	stroke := func(to string) func(string) string { return strokeOf("n5", to) }
 	tests := []struct {
 		name   string
 		styles []string
@@ -462,6 +463,13 @@ func TestImportDiagramRoleStyleSharedByNodeAndEdge(t *testing.T) {
 			},
 			[]string{`Style about Trip::driver { fill = "#00FF00"; line = "#C000D0"; }`},
 			map[string]string{"Trip": "#C000D0", "Leaf": "#C000D0"}, "#00FF00"},
+		{"the declaring case's node and edge recolored together", []string{`Base::driver { fill = "#B3D9FF"; line = "#236FA1"; }`},
+			func(a string) string {
+				a = regexp.MustCompile(`(?s)(<object id="n2".*?)fillColor=#B3D9FF`).ReplaceAllString(a, "${1}fillColor=#00FF00")
+				return strokeOf("n2", "strokeColor=#C000D0;")(a)
+			},
+			[]string{`Style about Base::driver { fill = "#00FF00"; line = "#C000D0"; }`},
+			map[string]string{"Base": "#C000D0", "Commute": "#C000D0", "Trip": "#C000D0", "Leaf": "#C000D0"}, "#00FF00"},
 		{"a general's color reset", []string{`Base::driver { line = "#236FA1"; }`}, stroke(""),
 			[]string{`Style about Base::driver { line = "#236FA1"; }`, `Style about Trips::Trip::driver { }`},
 			map[string]string{"Base": "#236FA1", "Commute": "#236FA1"}, ""},
