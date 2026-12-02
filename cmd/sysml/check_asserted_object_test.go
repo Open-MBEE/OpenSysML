@@ -245,6 +245,13 @@ const assertedObjectModel = `package Ob {
         action x { assign m := 0; }
         action y { assign n := 1; }
     }
+    action def RG { attribute n : Integer := 0; attribute m : Integer := 1; attribute a : Integer := 0; attribute b : Integer; bind a = b; }
+    action def RDerSeq :> RG {
+        attribute :>> b = n * m;
+        first start;
+        then action w { assign n := 3; }
+        then done;
+    }
 }
 `
 
@@ -321,6 +328,8 @@ func TestBindingBetweenAnActionsOwnFeaturesIsHeld(t *testing.T) {
 		// Branches writing what a hidden or a redefining derived end reads are ordered too.
 		{"HiddenDerived", 2, 1, "binding conflict: b = 0, b = 1", 2, []string{"standing: not covered", refused}},
 		{"Redefined", 2, 1, "binding conflict: a = 0, b = 1", 2, []string{"standing: not covered", refused}},
+		// An inherited binding reads its redefining end afresh after a write to what that reads.
+		{"RDerSeq", 2, 1, "binding conflict: a = 0, b = 3", 2, []string{"standing: not covered", refused}},
 	}
 	for _, row := range rows {
 		start := []string{"-action", "Ob::" + row.action}
