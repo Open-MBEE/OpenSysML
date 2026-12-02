@@ -330,9 +330,10 @@ func (t *Table) PrefixIndex(node ast.Node) int {
 }
 
 // SendArguments are a send's payload, sender and receiver in parameter order, and which of the three slots
-// its head states: a `to` alone states an empty sender slot (SysML.xtext SendNode, SenderReceiverPart).
+// its head states: a `to` alone states an empty sender slot, a `via` or `to` with no message an empty payload
+// slot, and a head with neither no slot at all (SysML.xtext SendNode, SenderReceiverPart).
 func SendArguments(send *ast.SendStatement) (arguments [3]ast.Node, written [3]bool) {
-	arguments[0], written[0] = send.Message, true
+	arguments[0], written[0] = send.Message, send.Message != nil || send.Target != nil
 	switch {
 	case send.IsVia:
 		arguments[1], written[1] = send.Target, true

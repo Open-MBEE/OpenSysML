@@ -620,7 +620,8 @@ expr:FeaturePrefixes__C__pv_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:owningRelationship expr:FeaturePrefixes__C__pv_pvalue_pout_om ;
-    sysml:owningMembership expr:FeaturePrefixes__C__pv_pvalue_pout_om .
+    sysml:owningMembership expr:FeaturePrefixes__C__pv_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:FeaturePrefixes__C__pv_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -636,6 +637,7 @@ expr:FeaturePrefixes__C__pv_pvalue_pout_om
     sysml:relatedElement expr:FeaturePrefixes__C__pv_pvalue, expr:FeaturePrefixes__C__pv_pvalue_pout ;
     sysml:ownedMemberFeature expr:FeaturePrefixes__C__pv_pvalue_pout ;
     sysml:ownedMemberParameter expr:FeaturePrefixes__C__pv_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__C__pv_pvalue\"},{\"@id\":\"FeaturePrefixes__C__pv_pvalue_pout\"}]" .
 
 expr:FeaturePrefixes__C__pv_pvalue_om

@@ -473,7 +473,7 @@ func modelEncodersIncluding(documents []ModelDocument, form IDForm, implied bool
 	res, model := analyzeModel(documents)
 	res, encoders, err := modelEncodersOver(documents, form, res, model)
 	if err == nil && implied {
-		includeImplied(res, model, encoders)
+		includeImplied(model, encoders)
 	}
 	return res, encoders, err
 }
@@ -503,6 +503,7 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 			e.ids.qualified = true
 		}
 	}
+	reflectModel(res, model, encoders)
 	return res, encoders, nil
 }
 
@@ -606,7 +607,7 @@ func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library st
 		return nil, err
 	}
 	if implied {
-		includeImplied(e.res, e.ids.model, []*encoder{e})
+		includeImplied(e.ids.model, []*encoder{e})
 	}
 	if err := e.encodeDocument(root); err != nil {
 		return nil, err
@@ -643,6 +644,7 @@ func (e *encoder) encodeDocument(root *ast.RootNamespace) error {
 	}
 	e.importedMemberships()
 	e.materializeNormative()
+	e.effectiveNames()
 	e.writeImplied()
 	if e.idErr != nil {
 		return e.idErr
@@ -745,12 +747,15 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 	}
 	e.names = names
 	e.indexTriggerMembers()
+	reflectModel(res, model, []*encoder{e})
 	return e, nil
 }
 
 type encoder struct {
 	// implied is set when the conversion includes the model's implied relationships (writeImplied).
-	implied *impliedInclusion
+	implied bool
+	// reflection is the model's own elements by the ids this conversion mints, shared by the model's encoders.
+	reflection *modelReflection
 	// sysmlTerms are the SysML vocabulary terms the document's triples have used, by name.
 	sysmlTerms map[string]rdf.Term
 	// libraryRefs are the standard library elements the document links to, by

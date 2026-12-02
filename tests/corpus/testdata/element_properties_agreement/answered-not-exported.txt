@@ -18,12 +18,10 @@ ActionDefinition::step	133	symbol-24
 ActionUsage::actionDefinition	307	symbol-35
 ActionUsage::behavior	307	symbol-26
 ActionUsage::definition	327	symbol-37
-ActionUsage::name	19	symbol-86
 ActionUsage::nestedFlow	8	symbol-45
 ActionUsage::nestedTransition	5	symbol-45
 ActionUsage::occurrenceDefinition	327	symbol-41
 ActionUsage::parameter	84	symbol-27
-ActionUsage::qualifiedName	5	symbol-86
 ActionUsage::type	323	symbol-19
 AllocationDefinition::ownedAllocation	1	symbol-45
 AllocationUsage::allocationDefinition	77	symbol-45
@@ -330,7 +328,6 @@ Feature::featuringType	1	symbol-17
 Feature::inheritedFeature	340	symbol-72
 Feature::inheritedMembership	340	symbol-72
 Feature::input	1	symbol-72
-Feature::name	6971	symbol-72
 Feature::output	1	symbol-72
 Feature::ownedRedefinition	340	symbol-72
 Feature::ownedSpecialization	340	symbol-72
@@ -345,7 +342,6 @@ FeatureInverting::documentation	1	symbol-50
 FeatureInverting::ownedAnnotation	1	symbol-05
 FeatureInverting::ownedElement	1	symbol-50
 FeatureMembership::ownedMemberFeature	174	symbol-16
-FeatureMembership::ownedMemberName	456	export-68
 FeatureReferenceExpression::isModelLevelEvaluable	1307	symbol-45
 FeatureReferenceExpression::name	2	symbol-86
 FeatureReferenceExpression::qualifiedName	2	symbol-86
@@ -495,7 +491,7 @@ OwningMembership::ownedMemberFeature	9	symbol-16
 OwningMembership::owningType	9	symbol-45
 Package::filterCondition	25	symbol-45
 ParameterMembership::ownedMemberFeature	16	symbol-16
-ParameterMembership::ownedMemberName	3580	symbol-85
+ParameterMembership::ownedMemberName	16	symbol-85
 PartDefinition::ownedFlow	11	symbol-45
 PartDefinition::ownedInterface	3	symbol-45
 PartDefinition::ownedRequirement	1	symbol-45
@@ -543,7 +539,7 @@ ReferenceSubsetting::relatedElement	3	symbol-10
 ReferenceSubsetting::subsettedFeature	3	symbol-45
 ReferenceSubsetting::target	3	symbol-12
 ReferenceUsage::crossFeature	3	symbol-45
-ReferenceUsage::definition	3855	symbol-37
+ReferenceUsage::definition	3853	symbol-37
 ReferenceUsage::feature	37	symbol-14
 ReferenceUsage::featureMembership	37	symbol-15
 ReferenceUsage::featuringType	3	symbol-17
@@ -551,12 +547,12 @@ ReferenceUsage::inheritedFeature	37	symbol-51
 ReferenceUsage::inheritedMembership	37	symbol-51
 ReferenceUsage::member	37	symbol-51
 ReferenceUsage::membership	37	symbol-51
-ReferenceUsage::name	1044	symbol-47
+ReferenceUsage::name	2	symbol-47
 ReferenceUsage::owningDefinition	1	symbol-45
 ReferenceUsage::owningFeatureMembership	3	symbol-45
 ReferenceUsage::owningType	3	symbol-45
-ReferenceUsage::qualifiedName	208	symbol-47
-ReferenceUsage::type	3952	symbol-19
+ReferenceUsage::qualifiedName	4	symbol-47
+ReferenceUsage::type	3950	symbol-19
 ReferenceUsage::usage	6	symbol-50
 RenderingDefinition::ownedRendering	1	symbol-45
 RenderingDefinition::ownedView	1	symbol-45
@@ -590,7 +586,6 @@ RequirementUsage::type	84	symbol-19
 RequirementVerificationMembership::verifiedRequirement	29	symbol-45
 ResultExpressionMembership::ownedMemberFeature	2	symbol-16
 ReturnParameterMembership::ownedMemberFeature	1	symbol-16
-ReturnParameterMembership::ownedMemberName	4012	symbol-85
 SatisfyRequirementUsage::assertedConstraint	61	symbol-45
 SatisfyRequirementUsage::behavior	10	symbol-26
 SatisfyRequirementUsage::constraintDefinition	10	symbol-32
@@ -610,6 +605,7 @@ SendActionUsage::actionDefinition	41	symbol-35
 SendActionUsage::behavior	41	symbol-26
 SendActionUsage::definition	41	symbol-37
 SendActionUsage::occurrenceDefinition	41	symbol-41
+SendActionUsage::parameter	1	symbol-64
 SendActionUsage::type	41	symbol-19
 Specialization::conjugatedType	3	symbol-45
 Specialization::documentation	1	symbol-50

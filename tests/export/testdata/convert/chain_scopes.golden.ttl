@@ -744,7 +744,8 @@ expr:Chains__Car__a_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__a_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__a_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__a_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__a_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__a_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -760,6 +761,7 @@ expr:Chains__Car__a_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__a_pvalue_pa0, expr:Chains__Car__a_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__a_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__a_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__a_pvalue_pa0\"},{\"@id\":\"Chains__Car__a_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__a_pvalue_pin0
@@ -771,7 +773,8 @@ expr:Chains__Car__a_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__a_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__a_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__a_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__a_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__a_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__a_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -788,6 +791,7 @@ expr:Chains__Car__a_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__a_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__a_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__a_pvalue\"},{\"@id\":\"Chains__Car__a_pvalue_pin0\"}]" .
 
 expr:Chains__Car__a_pvalue_pa0_om
@@ -824,7 +828,8 @@ expr:Chains__Car__a_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__a_pvalue ;
     sysml:owningRelationship expr:Chains__Car__a_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__a_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__a_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__a_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -840,6 +845,7 @@ expr:Chains__Car__a_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__a_pvalue, expr:Chains__Car__a_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__a_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__a_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__a_pvalue\"},{\"@id\":\"Chains__Car__a_pvalue_pout\"}]" .
 
 expr:Chains__Car__a_pvalue_om
@@ -984,7 +990,8 @@ expr:Chains__Car__b_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__b_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__b_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__b_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__b_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__b_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1000,6 +1007,7 @@ expr:Chains__Car__b_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__b_pvalue_pa0, expr:Chains__Car__b_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__b_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__b_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__b_pvalue_pa0\"},{\"@id\":\"Chains__Car__b_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__b_pvalue_pin0
@@ -1011,7 +1019,8 @@ expr:Chains__Car__b_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__b_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__b_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__b_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__b_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__b_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__b_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1028,6 +1037,7 @@ expr:Chains__Car__b_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__b_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__b_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__b_pvalue\"},{\"@id\":\"Chains__Car__b_pvalue_pin0\"}]" .
 
 expr:Chains__Car__b_pvalue_pa0_om
@@ -1064,7 +1074,8 @@ expr:Chains__Car__b_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__b_pvalue ;
     sysml:owningRelationship expr:Chains__Car__b_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__b_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__b_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__b_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1080,6 +1091,7 @@ expr:Chains__Car__b_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__b_pvalue, expr:Chains__Car__b_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__b_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__b_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__b_pvalue\"},{\"@id\":\"Chains__Car__b_pvalue_pout\"}]" .
 
 expr:Chains__Car__b_pvalue_om
@@ -1224,7 +1236,8 @@ expr:Chains__Car__c_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__c_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__c_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__c_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__c_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__c_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1240,6 +1253,7 @@ expr:Chains__Car__c_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__c_pvalue_pa0, expr:Chains__Car__c_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__c_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__c_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__c_pvalue_pa0\"},{\"@id\":\"Chains__Car__c_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__c_pvalue_pin0
@@ -1251,7 +1265,8 @@ expr:Chains__Car__c_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__c_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__c_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__c_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__c_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__c_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__c_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1268,6 +1283,7 @@ expr:Chains__Car__c_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__c_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__c_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__c_pvalue\"},{\"@id\":\"Chains__Car__c_pvalue_pin0\"}]" .
 
 expr:Chains__Car__c_pvalue_pa0_om
@@ -1304,7 +1320,8 @@ expr:Chains__Car__c_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__c_pvalue ;
     sysml:owningRelationship expr:Chains__Car__c_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__c_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__c_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__c_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1320,6 +1337,7 @@ expr:Chains__Car__c_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__c_pvalue, expr:Chains__Car__c_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__c_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__c_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__c_pvalue\"},{\"@id\":\"Chains__Car__c_pvalue_pout\"}]" .
 
 expr:Chains__Car__c_pvalue_om
@@ -1488,7 +1506,8 @@ expr:Chains__Car__d_pvalue_pa0_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__d_pvalue_pa0_pa0 ;
     sysml:owningRelationship expr:Chains__Car__d_pvalue_pa0_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__d_pvalue_pa0_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__d_pvalue_pa0_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__d_pvalue_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1504,6 +1523,7 @@ expr:Chains__Car__d_pvalue_pa0_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__d_pvalue_pa0_pa0, expr:Chains__Car__d_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__d_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__d_pvalue_pa0_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__d_pvalue_pa0_pa0\"},{\"@id\":\"Chains__Car__d_pvalue_pa0_pa0_pout\"}]" .
 
 expr:Chains__Car__d_pvalue_pa0_pin0
@@ -1515,7 +1535,8 @@ expr:Chains__Car__d_pvalue_pa0_pin0
     sysml:owningRelationship expr:Chains__Car__d_pvalue_pa0_pin0_om ;
     sysml:owningMembership expr:Chains__Car__d_pvalue_pa0_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__d_pvalue_pa0_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__d_pvalue_pa0_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__d_pvalue_pa0_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__d_pvalue_pa0_pin0_om
     a sysml:ParameterMembership ;
@@ -1532,6 +1553,7 @@ expr:Chains__Car__d_pvalue_pa0_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__d_pvalue_pa0_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__d_pvalue_pa0_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__d_pvalue_pa0\"},{\"@id\":\"Chains__Car__d_pvalue_pa0_pin0\"}]" .
 
 expr:Chains__Car__d_pvalue_pa0_pa0_om
@@ -1568,7 +1590,8 @@ expr:Chains__Car__d_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__d_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__d_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__d_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__d_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__d_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1584,6 +1607,7 @@ expr:Chains__Car__d_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__d_pvalue_pa0, expr:Chains__Car__d_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__d_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__d_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__d_pvalue_pa0\"},{\"@id\":\"Chains__Car__d_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__d_pvalue_pin0
@@ -1595,7 +1619,8 @@ expr:Chains__Car__d_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__d_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__d_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__d_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__d_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__d_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__d_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1612,6 +1637,7 @@ expr:Chains__Car__d_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__d_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__d_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__d_pvalue\"},{\"@id\":\"Chains__Car__d_pvalue_pin0\"}]" .
 
 expr:Chains__Car__d_pvalue_pa0_om
@@ -1648,7 +1674,8 @@ expr:Chains__Car__d_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__d_pvalue ;
     sysml:owningRelationship expr:Chains__Car__d_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__d_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__d_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__d_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1664,6 +1691,7 @@ expr:Chains__Car__d_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__d_pvalue, expr:Chains__Car__d_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__d_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__d_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__d_pvalue\"},{\"@id\":\"Chains__Car__d_pvalue_pout\"}]" .
 
 expr:Chains__Car__d_pvalue_om
@@ -1832,7 +1860,8 @@ expr:Chains__Car__e_pvalue_pa0_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__e_pvalue_pa0_pa0 ;
     sysml:owningRelationship expr:Chains__Car__e_pvalue_pa0_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__e_pvalue_pa0_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__e_pvalue_pa0_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__e_pvalue_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1848,6 +1877,7 @@ expr:Chains__Car__e_pvalue_pa0_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__e_pvalue_pa0_pa0, expr:Chains__Car__e_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__e_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__e_pvalue_pa0_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__e_pvalue_pa0_pa0\"},{\"@id\":\"Chains__Car__e_pvalue_pa0_pa0_pout\"}]" .
 
 expr:Chains__Car__e_pvalue_pa0_pin0
@@ -1859,7 +1889,8 @@ expr:Chains__Car__e_pvalue_pa0_pin0
     sysml:owningRelationship expr:Chains__Car__e_pvalue_pa0_pin0_om ;
     sysml:owningMembership expr:Chains__Car__e_pvalue_pa0_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__e_pvalue_pa0_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__e_pvalue_pa0_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__e_pvalue_pa0_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__e_pvalue_pa0_pin0_om
     a sysml:ParameterMembership ;
@@ -1876,6 +1907,7 @@ expr:Chains__Car__e_pvalue_pa0_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__e_pvalue_pa0_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__e_pvalue_pa0_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__e_pvalue_pa0\"},{\"@id\":\"Chains__Car__e_pvalue_pa0_pin0\"}]" .
 
 expr:Chains__Car__e_pvalue_pa0_pa0_om
@@ -1912,7 +1944,8 @@ expr:Chains__Car__e_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__e_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__e_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__e_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__e_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__e_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1928,6 +1961,7 @@ expr:Chains__Car__e_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__e_pvalue_pa0, expr:Chains__Car__e_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__e_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__e_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__e_pvalue_pa0\"},{\"@id\":\"Chains__Car__e_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__e_pvalue_pin0
@@ -1939,7 +1973,8 @@ expr:Chains__Car__e_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__e_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__e_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__e_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__e_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__e_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__e_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1956,6 +1991,7 @@ expr:Chains__Car__e_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__e_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__e_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__e_pvalue\"},{\"@id\":\"Chains__Car__e_pvalue_pin0\"}]" .
 
 expr:Chains__Car__e_pvalue_pa0_om
@@ -1992,7 +2028,8 @@ expr:Chains__Car__e_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__e_pvalue ;
     sysml:owningRelationship expr:Chains__Car__e_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__e_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__e_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__e_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -2008,6 +2045,7 @@ expr:Chains__Car__e_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__e_pvalue, expr:Chains__Car__e_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__e_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__e_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__e_pvalue\"},{\"@id\":\"Chains__Car__e_pvalue_pout\"}]" .
 
 expr:Chains__Car__e_pvalue_om
@@ -2193,7 +2231,8 @@ expr:Chains__Car__f_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__f_pvalue_pa0 ;
     sysml:owningRelationship expr:Chains__Car__f_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Chains__Car__f_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Chains__Car__f_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__f_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -2209,6 +2248,7 @@ expr:Chains__Car__f_pvalue_pa0_pout_om
     sysml:relatedElement expr:Chains__Car__f_pvalue_pa0, expr:Chains__Car__f_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__f_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__f_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__f_pvalue_pa0\"},{\"@id\":\"Chains__Car__f_pvalue_pa0_pout\"}]" .
 
 expr:Chains__Car__f_pvalue_pin0
@@ -2220,7 +2260,8 @@ expr:Chains__Car__f_pvalue_pin0
     sysml:owningRelationship expr:Chains__Car__f_pvalue_pin0_om ;
     sysml:owningMembership expr:Chains__Car__f_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Chains__Car__f_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Chains__Car__f_pvalue_pa0_om .
+    sysml:ownedMembership expr:Chains__Car__f_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Chains__Car__f_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -2237,6 +2278,7 @@ expr:Chains__Car__f_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Chains__Car__f_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Chains__Car__f_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__f_pvalue\"},{\"@id\":\"Chains__Car__f_pvalue_pin0\"}]" .
 
 expr:Chains__Car__f_pvalue_pa0_om
@@ -2273,7 +2315,8 @@ expr:Chains__Car__f_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Chains__Car__f_pvalue ;
     sysml:owningRelationship expr:Chains__Car__f_pvalue_pout_om ;
-    sysml:owningMembership expr:Chains__Car__f_pvalue_pout_om .
+    sysml:owningMembership expr:Chains__Car__f_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Chains__Car__f_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -2289,6 +2332,7 @@ expr:Chains__Car__f_pvalue_pout_om
     sysml:relatedElement expr:Chains__Car__f_pvalue, expr:Chains__Car__f_pvalue_pout ;
     sysml:ownedMemberFeature expr:Chains__Car__f_pvalue_pout ;
     sysml:ownedMemberParameter expr:Chains__Car__f_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Chains__Car__f_pvalue\"},{\"@id\":\"Chains__Car__f_pvalue_pout\"}]" .
 
 expr:Chains__Car__f_pvalue_om
