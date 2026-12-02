@@ -1263,13 +1263,13 @@
         "name": "validateElementIsImpliedIncluded"
       },
       "checks": "An element has no implied relationships unless marked as including them (`Element cannot have implied relationships included`); derived-property — `isImplied` relationships are created only by the pilot's own transformation (`ElementUtil.transformAll`), which sets `isImpliedIncluded` on the elements it gives them, so text never contradicts it. Shapes tried: subsetting, conjugation, connectors, bindings, successions, flows, invocations, redefinition, association ends, behavior parameters",
-      "implementation": "—",
+      "implementation": "internal/translate/export/implied_out.go:encoder.writeImplied; internal/translate/export/implied_in.go:checkImpliedIncluded; internal/semantic/metamodel/structure_rules.go:Evaluator.structureProperty (`isImplied`)",
       "message": "—",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "unknown",
-      "rationale": "no case and no identifiable pass yet"
+      "status": "deliberate",
+      "rationale": "the textual notation has no form for an implied relationship, so no textual model violates the rule and no diagnostic reports it; the model holds it as derived truth instead: with implied relationships included (`sysml -convert ttl -include-implied`, or `api-json`) `writeImplied` states `isImplied` on each and `isImpliedIncluded` on every element, a missing one failing the conversion rather than leaving a partial set, reflection answers both the same way (`Relationship::isImplied`, `Element::isImpliedIncluded`), and without the option neither is true of any element. A graph converted to the notation is checked, one converted between Turtle and API JSON is not: `checkImpliedIncluded` refuses an element that owns a relationship stating `isImplied` without stating `isImpliedIncluded`"
     },
     {
       "name": "validateEndFeatureMembershpIsEnd",
@@ -13530,6 +13530,12 @@
       "pass": "ActionStepMultiplicityPass",
       "basis": "spec",
       "note": "An action step whose declared multiplicity the executor cannot honour under the succession semantics of SysML §8.3.17.6 (an open or excluded count at an endpoint or control node); the pilot names no `validate*` constraint for it, and spec-compliance.md tracks it under action semantics."
+    },
+    {
+      "file": "internal/check/passes/strict_redefinition.go",
+      "pass": "StrictRedefinitionPass",
+      "basis": "extension",
+      "note": "OpenSysML strict-only export-integrity check: rejects a `:>>` clause whose name resolves through an import or an enclosing namespace while the declaring type owns or inherits no such member, preventing a redefines handle with no target in the element form. The default mode reports nothing; no SysML or KerML validation constraint states this rule."
     },
     {
       "file": "internal/check/passes/mosa.go",

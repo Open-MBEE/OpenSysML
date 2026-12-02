@@ -8,12 +8,12 @@ import (
 
 var servedRules = []Rule{
 	{DefiningClass: "Element", Property: "documentation", Constraint: "deriveElementDocumentation"},
-	{DefiningClass: "Element", Property: "isImpliedIncluded", Basis: "owned attribute; implied relationships are not included"},
+	{DefiningClass: "Element", Property: "isImpliedIncluded", Basis: "owned attribute; true where the model includes implied relationships"},
 	{DefiningClass: "Element", Property: "isLibraryElement", Constraint: "deriveElementIsLibraryElement"},
 	{DefiningClass: "Element", Property: "name", Constraint: "deriveElementName"},
 	{DefiningClass: "Element", Property: "ownedAnnotation", Constraint: "deriveElementOwnedAnnotation"},
 	{DefiningClass: "Element", Property: "ownedElement", Constraint: "deriveElementOwnedElement"},
-	{DefiningClass: "Element", Property: "ownedRelationship", Basis: "owned relationships, excluding implied relationships"},
+	{DefiningClass: "Element", Property: "ownedRelationship", Basis: "owned relationships, implied ones only where the model includes them"},
 	{DefiningClass: "Element", Property: "owner", Constraint: "deriveElementOwner"},
 	{DefiningClass: "Element", Property: "owningRelationship", Basis: "owning related element of the relationship"},
 	{DefiningClass: "Element", Property: "owningMembership", Basis: "opposite of Element::owningRelationship"},
@@ -22,6 +22,7 @@ var servedRules = []Rule{
 	{DefiningClass: "Element", Property: "shortName", Constraint: "deriveElementShortName"},
 	{DefiningClass: "Element", Property: "textualRepresentation", Constraint: "deriveElementTextualRepresentation"},
 	{DefiningClass: "Classifier", Property: "ownedSubclassification", Constraint: "deriveClassifierOwnedSubclassification"},
+	{DefiningClass: "Relationship", Property: "isImplied", Basis: "owned attribute; true where the model includes the relationship for an implied one"},
 	{DefiningClass: "Annotation", Property: "owningAnnotatedElement", Basis: "opposite of Element::ownedAnnotation"},
 	{DefiningClass: "Annotation", Property: "annotatingElement", Constraint: "deriveAnnotationAnnotatingElement"},
 	{DefiningClass: "Annotation", Property: "ownedAnnotatingElement", Constraint: "deriveAnnotationOwnedAnnotatingElement"},

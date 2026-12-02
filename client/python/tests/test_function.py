@@ -184,7 +184,7 @@ package Demo {
         calc scale { in x : Real; return : Real[1] = x * k; }
     }
     part holder : Scaler;
-    attribute scaler = holder.scale;
+    ref scaler = holder.scale;
 }
 """
 
