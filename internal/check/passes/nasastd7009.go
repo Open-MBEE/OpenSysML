@@ -447,8 +447,10 @@ type nasastd7009RegisterRead struct {
 // registerReads returns what the matrix's RequirementsIdentificationRegister rows read: the
 // `root` and `depth` the document planner resolves for each, bound or defaulted. A register
 // the planner refuses, or whose depth its Descendants refuses, renders no table and reads
-// nothing. registers reports whether the matrix has any such rows at all.
-func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) (reads []nasastd7009RegisterRead, registers bool) {
+// nothing. whole reports that the audit reads the whole document instead: the matrix has no
+// such rows, or one of them takes a value this pass cannot evaluate ahead of the executor.
+func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) (reads []nasastd7009RegisterRead, whole bool) {
+	registers := false
 	for _, register := range a.nested(matrix) {
 		if !a.isA(register, nasastd7009IdentificationRegister) {
 			continue
@@ -459,46 +461,142 @@ func (a *nasastd7009Audit) registerReads(matrix *symbols.Symbol) (reads []nasast
 			continue
 		}
 		query := docplan.QueryTarget(a.ctx.Index, a.model, a.ctx.Resolver(), register)
-		if read, ok := a.registerRead(reference, query); ok && !slices.Contains(reads, read) {
-			reads = append(reads, read)
-		}
-	}
-	return reads, registers
-}
-
-// registerRead reads the root and depth of a planned register, typed by query, from the
-// values its usage binds and, for a parameter left unbound, the default the planner retained.
-func (a *nasastd7009Audit) registerRead(reference *docplan.QueryRef, query *symbols.Symbol) (nasastd7009RegisterRead, bool) {
-	read := nasastd7009RegisterRead{unbounded: true}
-	planned := map[string]queryplan.Parameter{}
-	for _, definition := range reference.Program().Definitions() {
-		if definition.Name() == reference.Entry() {
-			for _, parameter := range definition.Parameters() {
-				planned[parameter.Name] = parameter
+		switch read, outcome := a.registerRead(reference, query); outcome {
+		case registerUndetermined:
+			whole = true
+		case registerRendered:
+			if !slices.Contains(reads, read) {
+				reads = append(reads, read)
 			}
 		}
 	}
+	return reads, whole || !registers
+}
+
+// registerOutcome is what the audit can say of a planned register before it is executed.
+type registerOutcome int
+
+const (
+	// registerRefused: the query executor refuses the values, so no table is rendered.
+	registerRefused registerOutcome = iota
+	// registerRendered: the read is known.
+	registerRendered
+	// registerUndetermined: a value comes from an expression only the executor evaluates.
+	registerUndetermined
+)
+
+// registerValue is one value of a planned register's parameter, as the executor binds it:
+// nothing (null), one element, one integer, or a value this pass does not evaluate.
+type registerValue struct {
+	element    *symbols.Symbol
+	integer    int64
+	isInteger  bool
+	unknown    bool
+	unbindable bool
+}
+
+// registerRead reads the root and depth of a planned register, typed by query, as the query
+// executor binds them: the values its usage states, then each default in parameter order.
+func (a *nasastd7009Audit) registerRead(reference *docplan.QueryRef, query *symbols.Symbol) (nasastd7009RegisterRead, registerOutcome) {
+	read := nasastd7009RegisterRead{unbounded: true}
+	var parameters []queryplan.Parameter
+	for _, definition := range reference.Program().Definitions() {
+		if definition.Name() == reference.Entry() {
+			parameters = definition.Parameters()
+		}
+	}
+	values := map[string]registerValue{}
+	var defaulted []queryplan.Parameter
+	for _, parameter := range parameters {
+		if bound, ok := boundValues(reference, parameter.Name); ok {
+			values[parameter.Name] = boundRegisterValue(bound)
+		} else if parameter.HasDefault {
+			defaulted = append(defaulted, parameter)
+		} else {
+			values[parameter.Name] = registerValue{}
+		}
+	}
+	for _, parameter := range defaulted {
+		values[parameter.Name] = defaultRegisterValue(parameter.Default, values)
+	}
+	outcome := registerRendered
 	for _, declared := range a.model.BehaviorParametersOf(query) {
-		parameter, ok := planned[declared.Symbol.Name]
+		value, ok := values[declared.Symbol.Name]
 		if !ok {
 			continue
 		}
-		switch a.registerParameter(declared.Symbol) {
-		case "root":
-			for _, value := range boundValues(reference, parameter.Name) {
-				if element, ok := value.Element(); ok && element.Scope != nil {
-					read.root = element.Scope
-				}
+		role := a.registerParameter(declared.Symbol)
+		if role != "root" && role != "depth" {
+			continue
+		}
+		switch {
+		case value.unbindable:
+			return read, registerRefused
+		case value.unknown:
+			outcome = registerUndetermined
+		case role == "root":
+			if value.element == nil || value.element.Scope == nil {
+				return read, registerRefused
 			}
-		case "depth":
-			depth, bounded, ok := registerDepth(reference, parameter)
-			if !ok {
-				return read, false
+			read.root = value.element.Scope
+		case value.isInteger:
+			if value.integer < 0 {
+				return read, registerRefused
 			}
-			read.depth, read.unbounded = depth, !bounded
+			read.depth, read.unbounded = value.integer, false
+		case value.element != nil:
+			return read, registerRefused
 		}
 	}
-	return read, read.root != nil
+	if outcome == registerRendered && read.root == nil {
+		return read, registerRefused
+	}
+	return read, outcome
+}
+
+// boundRegisterValue reads the values a register's usage binds to one parameter.
+func boundRegisterValue(bound []docplan.BindingValue) registerValue {
+	switch len(bound) {
+	case 0:
+		return registerValue{}
+	case 1:
+		if element, ok := bound[0].Element(); ok {
+			return registerValue{element: element}
+		}
+		if integer, ok := bound[0].Integer(); ok {
+			return registerValue{integer: integer, isInteger: true}
+		}
+	}
+	return registerValue{unbindable: true}
+}
+
+// defaultRegisterValue evaluates a parameter's default over the values bound so far, for
+// the forms that need no query: a literal, an element, and another parameter.
+func defaultRegisterValue(expression queryplan.Expression, values map[string]registerValue) registerValue {
+	switch expression.Operation() {
+	case queryplan.OperationParameter:
+		value, ok := values[expression.Target()]
+		if !ok {
+			return registerValue{unbindable: true}
+		}
+		return value
+	case queryplan.OperationElement:
+		if element, ok := expression.Element(); ok {
+			return registerValue{element: element}
+		}
+		return registerValue{unbindable: true}
+	case queryplan.OperationLiteral:
+		switch kind, raw := expression.Literal(); kind {
+		case queryplan.LiteralNull:
+			return registerValue{}
+		case queryplan.LiteralInteger:
+			if integer, err := strconv.ParseInt(strings.ReplaceAll(raw, "_", ""), 10, 64); err == nil {
+				return registerValue{integer: integer, isInteger: true}
+			}
+		}
+		return registerValue{unbindable: true}
+	}
+	return registerValue{unknown: true}
 }
 
 // registerParameter names the parameter of the library register that parameter is or
@@ -520,42 +618,15 @@ func (a *nasastd7009Audit) registerParameter(parameter *symbols.Symbol) string {
 	return ""
 }
 
-// boundValues returns the values a planned register binds to the named parameter.
-func boundValues(reference *docplan.QueryRef, name string) []docplan.BindingValue {
+// boundValues returns the values a planned register binds to the named parameter, and
+// whether it binds the parameter at all.
+func boundValues(reference *docplan.QueryRef, name string) ([]docplan.BindingValue, bool) {
 	for _, binding := range reference.Bindings() {
 		if binding.Parameter() == name {
-			return binding.Values()
+			return binding.Values(), true
 		}
 	}
-	return nil
-}
-
-// registerDepth reads the depth a planned register walks to, as the register's Descendants
-// reads its maxDepth: so many levels, or unbounded when it is null or was never stated. It is
-// not ok for a depth the query executor refuses.
-func registerDepth(reference *docplan.QueryRef, parameter queryplan.Parameter) (depth int64, bounded, ok bool) {
-	for _, binding := range reference.Bindings() {
-		if binding.Parameter() != parameter.Name {
-			continue
-		}
-		values := binding.Values()
-		if len(values) == 0 {
-			return 0, false, true
-		}
-		depth, ok = values[0].Integer()
-		return depth, true, ok && len(values) == 1 && depth >= 0
-	}
-	if !parameter.HasDefault {
-		return 0, false, true
-	}
-	switch kind, value := parameter.Default.Literal(); kind {
-	case queryplan.LiteralNull:
-		return 0, false, true
-	case queryplan.LiteralInteger:
-		depth, err := strconv.ParseInt(value, 10, 64)
-		return depth, true, err == nil && depth >= 0
-	}
-	return 0, false, false
+	return nil, false
 }
 
 // walkRead visits the symbols a register read reaches, each once: the members of its root
@@ -583,7 +654,8 @@ func walkRead(read nasastd7009RegisterRead, visit func(*symbols.Symbol)) {
 
 // checkMatrix expects a Requirements Identification Matrix to have an entry for every
 // requirement of the Standard (Appendix A, Table 1): among the rows its registers read,
-// or anywhere in the document when its rows come from no RequirementsIdentificationRegister.
+// or anywhere in the document when its rows come from no RequirementsIdentificationRegister
+// or from one whose values only the query executor can evaluate.
 func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols.Scope) {
 	a.loadRequirements()
 	covered := map[*symbols.Symbol]bool{}
@@ -599,11 +671,11 @@ func (a *nasastd7009Audit) checkMatrix(matrix *symbols.Symbol, document *symbols
 			}
 		}
 	}
-	reads, registers := a.registerReads(matrix)
+	reads, whole := a.registerReads(matrix)
 	for _, read := range reads {
 		walkRead(read, credit)
 	}
-	if !registers {
+	if whole {
 		kit.WalkSymbols(a.ctx, document, credit)
 	}
 	var missing []string

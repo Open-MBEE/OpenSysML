@@ -353,6 +353,9 @@ func TestNASASTD7009MatrixReadsItsRegistersDepthAsThePlannerResolvesIt(t *testin
 		{"default redeclared at one level", `calc def OneLevel :> RequirementsIdentificationRegister { in d :>> depth default 1; }`, `calc register : OneLevel { in :>> root = entries; }`, 42},
 		{"redeclared default bound by the rows", shallow, `calc register : Shallow { in :>> root = entries; in :>> d = 1; }`, 42},
 		{"two types, the first one's default", flat, `calc register : RequirementsIdentificationRegister, Flat { in :>> root = entries; }`, 41},
+		{"root defaulted by a specialization", `calc def Rooted :> RequirementsIdentificationRegister { in :>> root default entries; }`, `calc register : Rooted;`, 41},
+		{"root defaulted and depth bound", `calc def Rooted :> RequirementsIdentificationRegister { in :>> root default entries; }`, `calc register : Rooted { in :>> depth = 1; }`, 42},
+		{"depth defaulted from another input", `calc def Levelled :> RequirementsIdentificationRegister { in :>> root; in :>> depth default levels; in levels : ScalarValues::Integer; }`, `calc register : Levelled { in :>> root = entries; in :>> levels = 1; }`, 42},
 		{"two types, the specialization first", shallow, `calc register : Shallow, RequirementsIdentificationRegister { in :>> root = entries; }`, 43},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
