@@ -273,6 +273,7 @@ declaration kinds are not merged.
 | `abstract` | `true` | an `abstract` definition or usage, and every variation (a variation is always abstract, SysML v2.1 §7.6.7) |
 | `variation` | `true` | a `variation` definition or usage, and every enumeration definition (SysML v2.1 §8.3: an enumeration is a variation of its values) |
 | `variant` | `true` | a `variant` usage, and every enumerated value of an enumeration definition |
+| `end` | `true` | an end feature (KerML `Feature::isEnd`): an end of a `connect` clause, a body feature declared `end`, an end a succession or a flow owns |
 
 ```console
 $ … /GetSymbol -d '{"modelHash":"…","symbolId":"PLE::EngineChoices"}'
