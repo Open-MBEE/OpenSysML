@@ -1,0 +1,77 @@
+package runtimetools
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
+)
+
+func TestReferenceToolsNameTheReleaseAndTheSource(t *testing.T) {
+	h := attach(t, newService(t))
+	bundled := reference.BundledRelease()
+
+	res := h.call("reference_releases", map[string]any{})
+	var releases ReferenceReleases
+	decode(t, res.StructuredContent, &releases)
+	if res.IsError || releases.Bundled != bundled || !strings.Contains(text(res), "release "+bundled.ID) {
+		t.Fatalf("reference_releases = %+v: %s", releases, text(res))
+	}
+
+	res = h.call("reference_lookup", map[string]any{"name": "ScalarValues::Real", "release": bundled.ID})
+	var answer reference.Answer
+	decode(t, res.StructuredContent, &answer)
+	if res.IsError || answer.Release != bundled || len(answer.Declarations) != 1 {
+		t.Fatalf("reference_lookup = %+v: %s", answer, text(res))
+	}
+	d := answer.Declarations[0]
+	if !strings.Contains(d.Source.URL, "/blob/"+bundled.ID+"/sysml.library/") || !strings.Contains(text(res), d.Source.URL) {
+		t.Errorf("declaration source %+v is not linked in %q", d.Source, text(res))
+	}
+
+	res = h.call("reference_lookup", map[string]any{"name": "PartUsage"})
+	answer = reference.Answer{}
+	decode(t, res.StructuredContent, &answer)
+	if res.IsError || answer.Metaclass == nil || !strings.Contains(text(res), "PartUsage::partDefinition : PartDefinition [0..*] derived") {
+		t.Errorf("reference_lookup PartUsage: %s", text(res))
+	}
+
+	res = h.call("reference_search", map[string]any{"query": "real", "limit": 1})
+	var results reference.Results
+	decode(t, res.StructuredContent, &results)
+	if res.IsError || len(results.Hits) != 1 || results.Hits[0].QualifiedName != "ScalarValues::Real" || results.Total < 2 ||
+		!strings.Contains(text(res), "1 of ") {
+		t.Errorf("reference_search = %+v: %s", results, text(res))
+	}
+}
+
+func TestReferenceToolsRefuseWhatTheyCannotAnswer(t *testing.T) {
+	h := attach(t, newService(t))
+	for _, tc := range []struct {
+		tool string
+		args map[string]any
+		want string
+	}{
+		{"reference_lookup", map[string]any{"name": "No::Such"}, "names no metamodel element and no standard library declaration in release"},
+		{"reference_lookup", map[string]any{"name": "PartUsage", "release": "1999-01"}, "release 1999-01 is not available"},
+		{"reference_search", map[string]any{"query": "x", "release": "1999-01"}, "release 1999-01 is not available"},
+		{"reference_search", map[string]any{"query": " "}, "query is empty"},
+	} {
+		res := h.call(tc.tool, tc.args)
+		if !res.IsError || !strings.HasPrefix(text(res), "INVALID_ARGUMENT: ") || !strings.Contains(text(res), tc.want) {
+			t.Errorf("%s %v = %q, want an INVALID_ARGUMENT naming %q", tc.tool, tc.args, text(res), tc.want)
+		}
+	}
+}
+
+func decode(t *testing.T, structured, into any) {
+	t.Helper()
+	raw, err := json.Marshal(structured)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		t.Fatalf("%s: %v", raw, err)
+	}
+}

@@ -134,6 +134,7 @@ var packageLayer = map[string]string{
 	"internal/semantic/highlight":    "semantic",
 	"internal/workspace/libs":        "workspace",
 	"internal/workspace/libs/errata": "workspace",
+	"internal/workspace/reference":   "workspace",
 	"internal/workspace/project":     "workspace",
 	"internal/workspace/notebook":    "workspace",
 	"internal/workspace/envvar":      "workspace",

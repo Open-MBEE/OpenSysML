@@ -1,0 +1,183 @@
+package reference
+
+import (
+	"sort"
+	"strconv"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
+)
+
+// Metaclass is one class of the metamodel with the properties its instances have.
+type Metaclass struct {
+	Name     string `json:"name"`
+	Abstract bool   `json:"abstract"`
+	// Parents are the direct superclasses; Ancestors every superclass, sorted.
+	Parents   []string `json:"parents"`
+	Ancestors []string `json:"ancestors"`
+	// Properties are the class's own, in the metamodel's order, then the
+	// inherited ones by defining class and name.
+	Properties []Property `json:"properties"`
+	Source     Source     `json:"source"`
+}
+
+// Property is one metamodel property as a class declares it.
+type Property struct {
+	Name          string `json:"name"`
+	DefiningClass string `json:"definingClass"`
+	// Type is the local name of the property's type: a metaclass, an
+	// enumeration or a primitive.
+	Type string `json:"type"`
+	// Multiplicity is "lower..upper", upper "*" when unbounded.
+	Multiplicity string   `json:"multiplicity"`
+	Derived      bool     `json:"derived"`
+	Ordered      bool     `json:"ordered,omitempty"`
+	Nonunique    bool     `json:"nonunique,omitempty"`
+	Default      *string  `json:"default,omitempty"`
+	Redefines    []string `json:"redefines,omitempty"`
+	Subsets      []string `json:"subsets,omitempty"`
+	Opposite     string   `json:"opposite,omitempty"`
+	// IRI names the property in the RDF vocabulary of the metamodel.
+	IRI    string `json:"iri"`
+	Source Source `json:"source"`
+}
+
+// Enumeration is one metamodel enumeration with its literals in declaration order.
+type Enumeration struct {
+	Name     string   `json:"name"`
+	Literals []string `json:"literals"`
+	Source   Source   `json:"source"`
+}
+
+// metamodelPackages are the names a metaclass may be qualified with: the
+// reflective library packages that declare the metaclasses.
+var metamodelPackages = map[string]bool{"SysML": true, "KerML": true}
+
+// metamodelName is the unqualified metamodel name segments spell, when they
+// name one: the name alone, or qualified by a reflective package.
+func metamodelName(segments []string) (string, bool) {
+	switch {
+	case len(segments) == 1:
+		return segments[0], true
+	case len(segments) == 2 && metamodelPackages[segments[0]]:
+		return segments[1], true
+	}
+	return "", false
+}
+
+// Metaclass describes the named class with its own and inherited properties.
+func (s *Set) Metaclass(name string) (Metaclass, bool) {
+	class, ok := s.classes[name]
+	if !ok {
+		return Metaclass{}, false
+	}
+	ancestors := s.ancestors(name)
+	m := Metaclass{
+		Name:       class.Name,
+		Abstract:   class.Abstract,
+		Parents:    append([]string{}, class.Parents...),
+		Ancestors:  ancestors,
+		Properties: []Property{},
+		Source:     s.metamodelSource(),
+	}
+	for _, p := range s.props[name] {
+		m.Properties = append(m.Properties, s.property(p))
+	}
+	for _, ancestor := range ancestors {
+		inherited := append([]ontology.Property{}, s.props[ancestor]...)
+		sort.SliceStable(inherited, func(i, j int) bool { return inherited[i].Name < inherited[j].Name })
+		for _, p := range inherited {
+			m.Properties = append(m.Properties, s.property(p))
+		}
+	}
+	return m, true
+}
+
+// ancestors are every superclass of the class, sorted.
+func (s *Set) ancestors(name string) []string {
+	seen := map[string]bool{}
+	var walk func(string)
+	walk = func(n string) {
+		for _, parent := range s.classes[n].Parents {
+			if !seen[parent] {
+				seen[parent] = true
+				walk(parent)
+			}
+		}
+	}
+	walk(name)
+	out := make([]string, 0, len(seen))
+	for n := range seen {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Property finds the property a class has under name: its own, else the one
+// the nearest superclass declares. Superclasses at one distance are read in
+// name order, so the answer does not depend on the metamodel's listing.
+func (s *Set) Property(class, name string) (Property, bool) {
+	if _, ok := s.classes[class]; !ok {
+		return Property{}, false
+	}
+	seen := map[string]bool{class: true}
+	for level := []string{class}; len(level) > 0; {
+		var next []string
+		for _, c := range level {
+			for _, p := range s.props[c] {
+				if p.Name == name {
+					return s.property(p), true
+				}
+			}
+			for _, parent := range s.classes[c].Parents {
+				if !seen[parent] {
+					seen[parent] = true
+					next = append(next, parent)
+				}
+			}
+		}
+		sort.Strings(next)
+		level = next
+	}
+	return Property{}, false
+}
+
+// Enumeration describes the named enumeration.
+func (s *Set) Enumeration(name string) (Enumeration, bool) {
+	e, ok := s.enums[name]
+	if !ok {
+		return Enumeration{}, false
+	}
+	return Enumeration{Name: e.Name, Literals: append([]string{}, e.Literals...), Source: s.metamodelSource()}, true
+}
+
+func (s *Set) property(p ontology.Property) Property {
+	out := Property{
+		Name:          p.Name,
+		DefiningClass: p.DefiningClass,
+		Type:          ontology.LocalName(p.Range),
+		Multiplicity:  multiplicity(p.Lower, p.UpperBound()),
+		Derived:       p.Derived,
+		Ordered:       p.Ordered,
+		Nonunique:     p.Nonunique,
+		Redefines:     p.Redefines,
+		Subsets:       p.Subsets,
+		Opposite:      p.Opposite,
+		IRI:           p.IRI,
+		Source:        s.metamodelSource(),
+	}
+	if p.HasDefault {
+		out.Default = &p.Default
+	}
+	return out
+}
+
+// multiplicity writes ecore bounds as "lower..upper": -1 is unbounded and -2
+// unspecified, both written "*" since neither states a bound.
+func multiplicity(lower, upper int) string {
+	hi := "*"
+	if upper >= 0 {
+		hi = strconv.Itoa(upper)
+	}
+	return strconv.Itoa(lower) + ".." + hi
+}
