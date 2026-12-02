@@ -32,8 +32,9 @@ type assumedSupertypes struct {
 // collect or a collection function call as declared; call it before the model answers.
 func (m *Model) TypeBySpecification() { m.bySpecification = true }
 
-// TypedBySpecification reports a model that TypeBySpecification was called on.
-func (m *Model) TypedBySpecification() bool { return m != nil && m.bySpecification }
+// InferredTyping reports a model that has answered by a type OpenSysML infers inside a
+// collection operation, where one typed by specification answers otherwise.
+func (m *Model) InferredTyping() bool { return m != nil && m.inferredTyping }
 
 // inferredBodyParameterTypes is BodyParameterElementTypes as a supertype of the
 // parameter, which the specification does not make it.
@@ -41,7 +42,9 @@ func (m *Model) inferredBodyParameterTypes(sym *symbols.Symbol) []*symbols.Symbo
 	if m.bySpecification {
 		return nil
 	}
-	return m.BodyParameterElementTypes(sym)
+	types := m.BodyParameterElementTypes(sym)
+	m.inferredTyping = m.inferredTyping || len(types) > 0
+	return types
 }
 
 // BodyParameterElementTypes is the element types of the collection a collection function

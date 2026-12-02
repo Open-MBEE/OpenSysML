@@ -26,35 +26,51 @@ type specificationTyping struct {
 	failed      bool
 	failedLevel PassLevel
 	byLevel     map[PassLevel][]source.Span
+	// agreed are the passes run before the inferred typing answered anything, whose
+	// findings the two typings share.
+	agreed []agreedPass
+	// bodies are the document's body expressions, gathered once for the quick fixes.
+	bodies []*ast.BodyExpr
+	scopes map[*ast.BodyExpr]*symbols.Scope
 }
 
-// newSpecificationTyping is nil for a document applying no collection operation, whose
-// typing the two readings agree on.
+type agreedPass struct {
+	pass     Pass
+	failures []source.Span
+}
+
 func newSpecificationTyping(ctx *Context, root *ast.RootNamespace) *specificationTyping {
-	if ctx == nil || ctx.Index == nil || root == nil || !appliesCollectionOperation(root) {
+	if ctx == nil || ctx.Index == nil || root == nil {
 		return nil
 	}
-	return &specificationTyping{ctx: ctx, spec: ctx.Specification(), root: root, byLevel: map[PassLevel][]source.Span{}}
+	return &specificationTyping{ctx: ctx, root: root, byLevel: map[PassLevel][]source.Span{}}
 }
 
-// appliesCollectionOperation reports a body expression, `xs.{…}`, `xs.?{…}` or `xs->f …`.
-func appliesCollectionOperation(root *ast.RootNamespace) bool {
-	found := false
-	ast.Inspect(root, func(n ast.Node) bool {
-		switch e := n.(type) {
-		case *ast.BodyExpr, *ast.CollectExpr, *ast.SelectExpr:
-			found = true
-		case *ast.InvocationExpr:
-			found = found || e.Operand != nil
-		}
-		return !found
-	})
-	return found
+// begun reports the second judging under way, starting it once the inferred typing has
+// answered: until then p is only kept, to bring the second resolver and model to this point.
+func (s *specificationTyping) begun(p Pass, name string, failures []source.Span) bool {
+	if s.spec != nil {
+		return true
+	}
+	if !s.ctx.Model().InferredTyping() {
+		s.agreed = append(s.agreed, agreedPass{p, failures})
+		return false
+	}
+	s.spec = s.ctx.Specification()
+	for _, earlier := range s.agreed {
+		s.spec.SetFailures(earlier.failures)
+		earlier.pass.Run(s.spec, name, s.root)
+	}
+	s.agreed = nil
+	return true
 }
 
 // reconcile runs p under the specification's typing and returns diags, p's findings under
 // the inferred typing, with those of one reading alone marked and rated as such.
 func (s *specificationTyping) reconcile(p Pass, name string, failures []source.Span, diags []diag.Diagnostic) []diag.Diagnostic {
+	if !s.begun(p, name, failures) {
+		return diags
+	}
 	_, elementScoped := p.(ElementScoped)
 	if s.failed && p.Level() > s.failedLevel && !elementScoped {
 		return s.aroundFailures(p.Level(), diags)
@@ -129,17 +145,7 @@ func (s *specificationTyping) aroundFailures(level PassLevel, diags []diag.Diagn
 // declareParameterFixes writes the inferred type on each untyped parameter of the
 // innermost body expression around span.
 func (s *specificationTyping) declareParameterFixes(span source.Span) []diag.Fix {
-	var body *ast.BodyExpr
-	ast.Inspect(s.root, func(n ast.Node) bool {
-		if b, ok := n.(*ast.BodyExpr); ok && encloses(b.Span(), span) {
-			body = b
-		}
-		return true
-	})
-	if body == nil {
-		return nil
-	}
-	scope := scopeOfNode(s.ctx.Index.DocumentRoot(s.ctx.Name), body)
+	body, scope := s.bodyAround(span)
 	if scope == nil {
 		return nil
 	}
@@ -168,6 +174,27 @@ func (s *specificationTyping) declareParameterFixes(span source.Span) []diag.Fix
 	return fixes
 }
 
+// bodyAround is the innermost body expression around span and the scope it declares into.
+func (s *specificationTyping) bodyAround(span source.Span) (*ast.BodyExpr, *symbols.Scope) {
+	if s.scopes == nil {
+		s.scopes = map[*ast.BodyExpr]*symbols.Scope{}
+		ast.Inspect(s.root, func(n ast.Node) bool {
+			if b, ok := n.(*ast.BodyExpr); ok {
+				s.bodies = append(s.bodies, b)
+			}
+			return true
+		})
+		bodyScopes(s.ctx.Index.DocumentRoot(s.ctx.Name), s.scopes)
+	}
+	var body *ast.BodyExpr
+	for _, b := range s.bodies {
+		if encloses(b.Span(), span) {
+			body = b
+		}
+	}
+	return body, s.scopes[body]
+}
+
 // nameFrom is a name sym resolves by from scope: its own where that reaches it, else
 // its qualified name; empty where neither does.
 func (s *specificationTyping) nameFrom(scope *symbols.Scope, sym *symbols.Symbol) string {
@@ -191,18 +218,15 @@ func encloses(outer, inner source.Span) bool {
 	return outer.Offset <= inner.Offset && inner.Offset+inner.Len <= outer.Offset+outer.Len
 }
 
-// scopeOfNode is the scope node declares into, at or below scope; nil when none does.
-func scopeOfNode(scope *symbols.Scope, node ast.Node) *symbols.Scope {
+// bodyScopes fills into with the scope each body expression at or below scope declares into.
+func bodyScopes(scope *symbols.Scope, into map[*ast.BodyExpr]*symbols.Scope) {
 	if scope == nil {
-		return nil
+		return
 	}
-	if scope.Node() == node {
-		return scope
+	if b, ok := scope.Node().(*ast.BodyExpr); ok {
+		into[b] = scope
 	}
 	for _, child := range scope.Children() {
-		if found := scopeOfNode(child, node); found != nil {
-			return found
-		}
+		bodyScopes(child, into)
 	}
-	return nil
 }

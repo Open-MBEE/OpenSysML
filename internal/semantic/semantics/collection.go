@@ -210,6 +210,13 @@ func (m *Model) invocationSources(scope *symbols.Scope, e *ast.InvocationExpr, f
 	if fn == nil || e == nil || m.bySpecification {
 		return nil, false
 	}
+	srcs, ok := m.inferredInvocationSources(scope, e, fn)
+	m.inferredTyping = m.inferredTyping || ok
+	return srcs, ok
+}
+
+// inferredInvocationSources is invocationSources under the typing OpenSysML infers.
+func (m *Model) inferredInvocationSources(scope *symbols.Scope, e *ast.InvocationExpr, fn *symbols.Symbol) ([]collectionSource, bool) {
 	switch fn {
 	case m.libSymbol(fqnCollect):
 		return m.appliedSources(scope, m.argumentTo(scope, e, fn, 1))
@@ -539,6 +546,7 @@ func (m *Model) collectSources(scope *symbols.Scope, e *ast.CollectExpr) ([]coll
 	if !ok || m.bySpecification {
 		return nil, false
 	}
+	m.inferredTyping = true
 	return m.bodySources(scope, body)
 }
 

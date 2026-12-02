@@ -2,6 +2,7 @@ package passes
 
 import (
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"strings"
 	"testing"
 
@@ -167,6 +168,48 @@ func TestInferredBodyParameterTypeQuickFix(t *testing.T) {
 	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
 		if after := specificationTypingDiags(t, mode, `attribute m = vs.{ in v : Vehicle; v.mass };`); len(after) != 0 {
 			t.Errorf("after the fix (%v): got %v, want none", mode, after)
+		}
+	}
+}
+
+// countedPass counts the times a document is judged after the type passes.
+type countedPass struct{ runs *int }
+
+func (countedPass) Level() PassLevel { return LevelConstraint }
+
+func (p countedPass) Run(*Context, string, *ast.RootNamespace) []diag.Diagnostic {
+	*p.runs++
+	return nil
+}
+
+func judgings(t *testing.T, member string) int {
+	t.Helper()
+	src := fmt.Sprintf(specificationTypingModel, member)
+	root := parser.New(source.New("<t>", []byte(src))).ParseFile()
+	idx := newTestIndex()
+	idx.AddDocument("<t>", root)
+	idx.ExpandWildcardImports()
+	runs := 0
+	reg := NewRegistry()
+	reg.Register(NameResolutionPass{})
+	reg.Register(TypeCheckPass{})
+	reg.Register(countedPass{&runs})
+	reg.Run(NewContextWithOptions("<t>", source.KindSysML, idx, nil, Options{}), "<t>", root)
+	return runs
+}
+
+// A document is judged a second time only once an inferred collection type has answered:
+// an operation whose declared types say as much as the inferred ones leaves one judging.
+func TestSpecificationTypingJudgesOnlyInferredAnswers(t *testing.T) {
+	for member, want := range map[string]int{
+		"attribute n : Integer = SequenceFunctions::size(vs);":                 1,
+		"attribute n : Integer = counts#(1);":                                  1,
+		"attribute ok : Boolean = vs->exists{ in v : Vehicle; v.mass > 1.0 };": 1,
+		"attribute ds : Real[*] = vs.{ in v : Vehicle; v.mass };":              2,
+		"attribute ds : Real[*] = vs->collect{ in v : Vehicle; v.mass };":      2,
+	} {
+		if got := judgings(t, member); got != want {
+			t.Errorf("%s: judged %d times, want %d", member, got, want)
 		}
 	}
 }
