@@ -373,10 +373,11 @@ role's node and its edge as the one `Style` they share: changes to both are writ
 
 A statement naming several targets (`about Trip::driver, Commute::driver`) is one site of
 each. An edit through one inheriting owner, or of a case's role through the case declaring
-it — a drag, a steered edge, a removed last waypoint, in a view or in none — would change
-the others with it, so it is refused as `shared-annotation`, naming the statement and the
-other targets; give the owner a statement of its own to edit it. The targets are counted by
-what the names resolve to: one target named twice is one. A Note or Picture edited by its
+it — a drag, a steered edge, a removed last waypoint, in a view or in none — splits that
+owner's name out, as an edit of one usage of a shared statement does: the statement keeps
+the other targets and what it states, and the owner edited is given a statement of its own
+on the next line. The targets are counted by what the names resolve to: one target named
+twice is one, and the statement is rewritten in place. A Note or Picture edited by its
 own declaration is rewritten whole.
 
 An edit in no view — a pseudo-view of the panel, an inline draw.io import — follows the
@@ -385,7 +386,12 @@ annotation on the declaration (`actor driver { @Layout { … } }`), every inheri
 fallback; made through an owner inheriting the member it is stated in that owner's own
 body, by the member's name (`use case def Trip :> Base { metadata DiagramLayout::Layout
 about driver { … } }`), and holds for that owner and those specializing it in every view
-that states nothing nearer. An edit through one owner never rewrites another's statement,
+that states nothing nearer. A usage inheriting the member from its definition
+(`part a : S`) takes the statement in its body the same way where the drawing shows the
+member once; where it shows the member under several usages the edit is refused, naming them.
+A draw.io import that changes a case's role and leaves the nodes of the cases specializing
+it as they were writes that case's statement, which those follow; nodes one statement
+draws that are no specialization's must still be edited alike. An edit through one owner never rewrites another's statement,
 and rewrites its own where it is stated, in another document too. An inline draw.io
 import of an element the imported view's body states an annotation about rewrites that
 statement: the view draws the element by it, so one beside the element would change nothing there.

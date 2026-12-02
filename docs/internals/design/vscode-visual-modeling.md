@@ -446,9 +446,7 @@ when the result is invalid in any of them. The operations refuse a target no
 document of the workspace declares (`unknown-target`), a view that is none
 (`not-a-view`), a view-local placement of an element the view does not expose
 (`not-exposed`), an element no rendering draws as the node or edge the annotation
-positions (`not-drawn`), a clearing with nothing to clear (`not-annotated`), an edit
-through one owner of a statement naming a member as other owners' too
-(`shared-annotation`), and a
+positions (`not-drawn`), a clearing with nothing to clear (`not-annotated`), and a
 destination it may not rewrite — a bundled library file, or a document the index
 holds without the workspace holding its source — naming the file
 (`referenced-elsewhere`). `opensysml/applyModelEdit` exposes them as `setLayout`,
