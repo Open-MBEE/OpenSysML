@@ -1,15 +1,21 @@
 package queryexec
 
 import (
+	"strings"
+
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// parseMemberPath reads a member path: two or more `.`-joined names, each a
-// basic or a 'quoted name'; anything else is no member path.
+// parseMemberPath reads a member path: two or more `.`-joined names, each a basic or a
+// 'quoted name', the last also an "@" spelling of a built-in; anything else is no member path.
 func parseMemberPath(property string) ([]string, bool) {
+	if at := strings.LastIndex(property, ".@"); at > 0 && query.IsBuiltinAlias(property[at+1:]) {
+		segments, ok := source.MemberPathSegments(property[:at])
+		return append(segments, property[at+1:]), ok
+	}
 	segments, ok := source.MemberPathSegments(property)
 	return segments, ok && len(segments) >= 2
 }
@@ -63,7 +69,7 @@ type memberOverflow struct {
 // memberPathValues walks a member path from the row element. A segment naming neither a member nor a metaclass
 // feature makes the path absent, one holding no element leaves it vacant. The first overfull member is reported.
 func (e *executor) memberPathValues(sym *symbols.Symbol, segments []string) ([]Value, pathReach, *memberOverflow, error) {
-	values, reach, _, overflow, err := e.memberPathValuesWithSource(sym, segments)
+	values, reach, _, overflow, err := e.memberPathValuesWithSource(sym, segments, false)
 	return values, reach, overflow, err
 }
 
@@ -80,7 +86,22 @@ func (e *executor) memberPathSegmentSource(sym *symbols.Symbol, segment string) 
 	return sourceBuiltin
 }
 
-func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []string) ([]Value, pathReach, []valueSource, *memberOverflow, error) {
+// builtinSegmentValues reads a last segment naming a built-in as the reached element's own row does; served
+// reports the built-in read, a value held or not. An evidence read evaluates no built-in.
+func (e *executor) builtinSegmentValues(current *symbols.Symbol, last string, evidence bool) (values []Value, present, served bool, err error) {
+	builtin, ok := query.BuiltinProperty(last)
+	if !ok || evidence {
+		return nil, false, false, nil
+	}
+	if builtin == query.PropertyIsActive {
+		values, present, err = e.stateActivityValues(current)
+	} else {
+		values, present, err = e.annotationValues(current)
+	}
+	return values, present, err == nil, err
+}
+
+func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []string, evidence bool) ([]Value, pathReach, []valueSource, *memberOverflow, error) {
 	reached := []*symbols.Symbol{sym}
 	for _, segment := range segments[:len(segments)-1] {
 		var next []*symbols.Symbol
@@ -102,7 +123,7 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []st
 	var values []Value
 	var sources []valueSource
 	var overflow *memberOverflow
-	present := false
+	present, vacant := false, false
 	for _, current := range reached {
 		found, ok, err := e.declaredFeatureValues(current, last)
 		source := e.shadowFeatureSource(current, last)
@@ -119,6 +140,15 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []st
 				return nil, pathAbsent, nil, nil, err
 			}
 			source = e.memberPathSegmentSource(current, last)
+			if !ok {
+				var served bool
+				found, ok, served, err = e.builtinSegmentValues(current, last, evidence)
+				if err != nil {
+					return nil, pathAbsent, nil, nil, err
+				}
+				vacant = vacant || served
+				source = sourceBuiltin
+			}
 		}
 		if ok {
 			present = true
@@ -127,6 +157,9 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []st
 		}
 	}
 	if !present {
+		if vacant {
+			return nil, pathVacant, nil, nil, nil
+		}
 		return nil, pathAbsent, nil, nil, nil
 	}
 	return values, pathPresent, sources, overflow, nil

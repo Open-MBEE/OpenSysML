@@ -1,0 +1,1 @@
+- **A query reads `annotations` and `@annotations` through a declared member path.** `child.annotations` and `child.@annotations` on a row that declares `child` answer what `annotations` on `child` itself answers, and `child.isActive` likewise; a feature `child` declares under the bare name still wins it. The read was reported as an unknown property before.

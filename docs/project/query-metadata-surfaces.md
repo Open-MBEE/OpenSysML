@@ -228,6 +228,7 @@ this change.
 | A text-only shadow filtered out by an earlier term still rejects an ordering operand on the built-in | `internal/doc/queryexec/shadow_deferral_regressions_test.go:TestQueryFilteredTextShadowStillRejectsOrderingOperand` |
 | A mixed computed column with only nonmatching comparable cells returns no rows, and a projected declared feature keeps strict operand validation | `internal/doc/queryexec/shadow_deferral_regressions_test.go:TestQueryValidNonmatchingComputedCellIsNotAnOperatorError`, `:TestQueryProjectedDeclaredFeatureKeepsStrictOperandValidation` |
 | A delegated dotted read on a state row keeps its built-in value's source, and a union's empty arm supplies no operand evidence | `internal/doc/queryexec/shadow_deferral_regressions_test.go:TestQueryStateDelegatedDottedReadKeepsBuiltinProvenance`, `:TestQueryUnionEmptyArmDoesNotSupplyOperandEvidence` |
+| `annotations` and `@annotations` at the end of a declared member path read the member reached as its own row does: inherited, nested and quoted members, a shadowing feature under the bare name, an empty cell for a member no annotation binds | `internal/doc/queryexec/annotations_member_path_test.go:TestQueryReadsAnnotationsThroughAMemberPath`, `:TestQueryMemberPathAnnotationsEdges` |
 | An explicit `@annotations` read on a held object leaves a namesake lazy part unmaterialized | `internal/doc/queryexec/object_explicit_annotation_lazy_part_test.go:TestExplicitAnnotationsOnAHeldObjectDoNotMaterializeANamesakePart` |
 | A live value written into a held object's otherwise uninitialized `annotations` feature supplies operand evidence beside a built-in annotation's text | `internal/doc/queryexec/shadow_deferral_regressions_test.go:TestQueryLiveHeldShadowSuppliesOperandEvidence` |
 | A directly projected shadowing feature keeps the deferral of the same unprojected read | `internal/doc/queryexec/shadow_deferral_regressions_test.go:TestQueryProjectedShadowKeepsDeferralEligibility` |
@@ -291,8 +292,3 @@ All commands were run from the repository root.
 - An annotation with several matching bindings of the same metadata type on one
   element is refused until the caller names the annotation usage; the
   single-binding case is the common one.
-- `annotations` and `@annotations` are not read through a declared member
-  path: `child.annotations` on a row that declares `child` is reported as an
-  unknown property, while `child.name` and `annotations` on `child` itself
-  answer. Tracked in
-  [issue #2778](https://github.com/Open-MBEE/OpenSysML/issues/2778).
