@@ -545,6 +545,13 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *test
 		}
 		namespaceChainHeard(t, idx, ctx, 0)
 	})
+	t.Run("a_part_of_another_type", func(t *testing.T) {
+		idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+relay+`part pilot : Pilot [0..1]; bind source = pilot; }`, nil)
+		if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source")); !errors.Is(err, errBindingConflict) {
+			t.Errorf("read source: %v, want a binding conflict", err)
+		}
+		namespaceChainHeard(t, idx, ctx, 0)
+	})
 	for name, value := range map[string]string{"a_constructed_part": "", "a_constructed_part_the_chain_defaults_to": " = twin"} {
 		t.Run(name, func(t *testing.T) {
 			idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+`part def Relay { ref part sender : Operator [0..1]`+value+`;
