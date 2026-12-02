@@ -281,7 +281,8 @@ func (sc *Context) ownedMembers(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil {
 		return nil
 	}
-	if ownsUndeclaredMembers(sym) {
+	// Without an element form the undeclared members have no id to be listed under, so the scope's are.
+	if ownsUndeclaredMembers(sym) && sc.elementForm() != nil {
 		owned, _ := sc.Semantics.ReflectiveElements(sym, "ownedMember")
 		return owned
 	}
