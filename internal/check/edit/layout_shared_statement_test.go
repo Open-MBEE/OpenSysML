@@ -173,3 +173,33 @@ func TestADrawingRemovingAnOutlineOfAMergedNodeRemovesIt(t *testing.T) {
 		}
 	}
 }
+
+// A `bold = false` or `collapsed = false` only one of a merged node's statements states is kept
+// where it is written, whichever states it, by a set and by a drawing recoloured and dragged.
+func TestAMergedNodesWrittenFalseIsKeptWhereOnlyOneStatementStatesIt(t *testing.T) {
+	for _, first := range []bool{true, false} {
+		in := [2]string{"bold = false; ", "collapsed = false; "}
+		var out [2]string
+		if !first {
+			in, out = out, in
+		}
+		src := usageChainHead + undrawnTanks + "\tview v : GeneralView { expose Plant::tank1::valve; expose Plant::tank2::valve;\n" +
+			"\t\tmetadata Style about Plant::tank1::valve { fill = \"#00FF00\"; " + in[0] + "}\n" +
+			"\t\tmetadata Style about Plant::tank2::valve { fill = \"#00FF00\"; " + out[0] + "}\n" +
+			"\t\tmetadata Layout about Plant::tank1::valve { x = 300; y = 200; " + in[1] + "}\n" +
+			"\t\tmetadata Layout about Plant::tank2::valve { x = 300; y = 200; " + out[1] + "}\n\t}\n}\n"
+		for _, drawn := range []bool{false, true} {
+			style := SetStyle("P::Plant::tank2::valve", "P::v", &semantics.Style{Fill: "#FFCC00"})
+			layout := SetLayout("P::Plant::tank2::valve", "P::v", &semantics.Layout{X: 340, Y: 200})
+			style.Drawn, layout.Drawn = drawn, drawn
+			res, err := Apply(loadContent(t, "model.sysml", src), []Operation{style, layout})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(res.Content); strings.Count(got, "bold = false;") != 1 || strings.Count(got, "collapsed = false;") != 1 ||
+				strings.Count(got, "fill = \"#FFCC00\";") != 2 || strings.Count(got, "x = 340; y = 200;") != 2 {
+				t.Errorf("stated first %v, drawn %v: the edits wrote:\n%s", first, drawn, got)
+			}
+		}
+	}
+}

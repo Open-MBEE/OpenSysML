@@ -170,6 +170,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if bindings != nil && lone != nil {
 		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 && op.Drawn {
 			// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
+			features = in.lessWrittenFalse(features, lone, beside, bindings)
 			besideFeatures = setFeatures(features, lone, nil, bindings)
 		} else if len(beside) > 0 {
 			features = setFeatures(features, lone, beside, bindings)
@@ -399,6 +400,25 @@ func setFeatures(known []string, site *semantics.LayoutSite, beside []*semantics
 		}
 	}
 	return features
+}
+
+// lessWrittenFalse is known less the features site binds `false` where one of beside binds none
+// and the drawing states none: a drawing shows no such switch, so it is left as written.
+func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, beside []*semantics.LayoutSite, bindings []MetadataValue) []string {
+	content := m.Source.Bytes()
+	return slices.DeleteFunc(slices.Clone(known), func(feature string) bool {
+		if slices.ContainsFunc(bindings, func(b MetadataValue) bool { return b.Feature == feature }) {
+			return false
+		}
+		at := slices.IndexFunc(site.Bindings, func(b semantics.MetadataBinding) bool { return b.Feature == feature && b.Value != nil })
+		if at < 0 || symbols.DocNameOf(site.Scope) != m.Source.Name() {
+			return false
+		}
+		span := m.tokenSpan(site.Bindings[at].Value.Span())
+		return string(content[span.Offset:span.End()]) == "false" && slices.ContainsFunc(beside, func(other *semantics.LayoutSite) bool {
+			return !slices.ContainsFunc(other.Bindings, func(b semantics.MetadataBinding) bool { return b.Feature == feature })
+		})
+	})
 }
 
 // setBeside gives each of beside, the other annotations about the one node of target, what the

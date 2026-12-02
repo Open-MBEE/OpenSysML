@@ -374,7 +374,8 @@ or its declared name, is about that node. An edit naming the view by any of thos
 or clears each of them: two statements are both set, in what the edit states and what both
 state, keeping what only one of them states (a `bold`, whichever is written first) and what a
 set never writes (a `showParts` switch). An imported drawing states the node whole, so an
-outline the drawing no longer has is removed from the statement drawing the node. A
+outline the drawing no longer has is removed from the statement drawing the node; a switch
+only one of them writes `false` (`bold = false;`), which no drawing shows, stays as written. A
 statement naming another element as well keeps that element's part, what
 it alone states of the valve going with the valve's names into a statement of their own. An
 inline edit leaves a statement outside the view that another view draws a node of each usage by
