@@ -510,7 +510,8 @@ func (g *generalGraph) structuralEdges(sym *symbols.Symbol) {
 			continue
 		}
 		if to := g.drawn(target); to != nil && to != from {
-			g.add(Edge{From: from.ID, To: to.ID, Kind: kind, Label: label, Origin: symbolOrigin(sym)})
+			g.add(Edge{From: from.ID, To: to.ID, Kind: kind, Label: label, Origin: symbolOrigin(sym),
+				ElementID: g.r.structuralID(sym, rel, kind, target)})
 		}
 	}
 	g.featureEdges(sym, from)
@@ -628,7 +629,8 @@ func (g *generalGraph) featureEdges(sym *symbols.Symbol, from *Node) {
 		role := g.requirementRole(sym, member)
 		for _, typ := range g.roleTypes(member, role) {
 			if to := g.drawn(typ); to != nil {
-				edge := Edge{From: from.ID, To: to.ID, Kind: kind, Label: role, ToLabel: symbols.LastSegment(g.r.fqn(member)), Origin: symbolOrigin(member)}
+				edge := Edge{From: from.ID, To: to.ID, Kind: kind, Label: role, ToLabel: symbols.LastSegment(g.r.fqn(member)), Origin: symbolOrigin(member),
+					ElementID: g.r.elementID(member)}
 				// Unnamed features of one type read the same and are still one edge each.
 				g.addKeyed(edge, member.Name == "" || edge.Kind == EdgeImport || g.exposed != nil)
 			}
@@ -771,7 +773,8 @@ func (g *generalGraph) importEdges(pkg *symbols.Symbol, node *Node) {
 			}
 		}
 		if to != nil && to != node {
-			g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeImport, Label: label, Origin: nodeOrigin(pkg.DocName, imp)})
+			g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeImport, Label: label, Origin: nodeOrigin(pkg.DocName, imp),
+				ElementID: g.r.importID(pkg, imp)})
 		}
 	}
 }
@@ -1466,13 +1469,14 @@ func (r *Renderer) exposedRelationships(view *symbols.Symbol, exposed []*symbols
 			continue
 		}
 		used[sym] = true
+		out.drawn.noteExposedEdge(sym)
 		if len(edges) == 0 {
 			out.Notices = append(out.Notices, fmt.Sprintf("%s %s is drawn between the nodes of its ends; the view does not show both, so no edge is drawn",
 				declKind(sym), r.notationName(sym)))
 		}
 		var route []Point
 		if g.hubbed(sym) {
-			if len(r.unsteeredRoute(view, sym, out)) > 0 {
+			if len(r.dotRoute(view, sym, out)) > 0 {
 				out.Notices = append(out.Notices, fmt.Sprintf("%s %s states a route; its ends are drawn as a dot and segments, which the route does not steer",
 					declKind(sym), r.notationName(sym)))
 			}

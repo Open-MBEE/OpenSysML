@@ -1,6 +1,7 @@
 package rdf
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -53,6 +54,28 @@ func DecodeOwningMembershipID(id string) (string, bool) {
 		return "", false
 	}
 	return DecodeElementID(member)
+}
+
+// SubjectParameterSuffix follows a satisfy usage's id in the id of the subject
+// parameter its `by` clause declares.
+const SubjectParameterSuffix = "_subject"
+
+// SubjectParameterID is the id of the subject parameter a `by` clause declares
+// for the satisfy usage with id owner.
+func SubjectParameterID(owner string) string {
+	return owner + SubjectParameterSuffix
+}
+
+// ConnectorEndPosition is the position the end at index of a connector's head
+// holds under the connector, as ExpressionNodeID reads it.
+func ConnectorEndPosition(index int) string {
+	return "end" + strconv.Itoa(index)
+}
+
+// ConnectorEndID is the id of the end feature at index of the head of the
+// connector with id owner.
+func ConnectorEndID(owner string, index int) string {
+	return ExpressionNodeID(owner, ConnectorEndPosition(index))
 }
 
 // expressionPositionSeparator joins an expression node's id to the position it
