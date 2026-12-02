@@ -386,8 +386,8 @@ dimension defects in the published `SI.sysml` and `USCustomaryUnits.sysml` — w
 `v0.9.0`) put under the declared errata overlay, so the bundled library reads with
 the three that have one correction applied and the six that do not documented, the vendored bytes
 untouched. Filed since and fixed on the other side: the pilot's multiplicity-domain delegate
-(`SysML-v2-Pilot-Implementation#802`, confirmed and fixed upstream on 2026-10-02, not yet in a
-pilot release). All are in [omg-issues.md](omg-issues.md), body and status; none needs code here until
+(`SysML-v2-Pilot-Implementation#802`, confirmed and fixed upstream on 2026-10-02, shipped in
+pilot release `2026-09`). All are in [omg-issues.md](omg-issues.md), body and status; none needs code here until
 an answer arrives.
 
 ---
