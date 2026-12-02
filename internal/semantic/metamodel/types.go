@@ -259,7 +259,8 @@ func membershipKind(sym *symbols.Symbol) string {
 	}
 	owner := sym.Owner()
 	// A type owns its multiplicity through an OwningMembership (KerML 8.3.3.1.10 Type::multiplicity).
-	if sym.IsFeature() && isType(owner) && !semantics.IsImpliedMultiplicity(sym) {
+	// So does it a feature declared `member` (KerML.xtext TypeFeatureMember).
+	if sym.IsFeature() && isType(owner) && !semantics.IsImpliedMultiplicity(sym) && !semantics.IsDeclaredTypeFeatureMember(sym) {
 		if ownerUsage, ok := owner.Decl.(*ast.Usage); ok && ownerUsage.IsVariant {
 			return "VariantMembership"
 		}
@@ -269,7 +270,8 @@ func membershipKind(sym *symbols.Symbol) string {
 }
 
 func isFeatureMembership(sym, owner *symbols.Symbol) bool {
-	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) {
+	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) ||
+		semantics.IsDeclaredTypeFeatureMember(sym) {
 		return false
 	}
 	// A variant, an enumerated value included, is held by a VariantMembership (SysML 8.3.6.5).

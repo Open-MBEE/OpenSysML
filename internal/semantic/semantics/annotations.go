@@ -1897,12 +1897,18 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 				return out, true
 			}
 		}
-		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") {
-			out = append(out, m.variantFeaturingTypes(sym, owner)...)
-		}
+		// The declared types come first and the owning type after, as DerivedFeaturingTypes orders them.
 		for _, target := range m.FeaturingTypes(sym) {
 			if m.reflectiveMetaclassConforms(target, "Type") && !containsElement(out, target) {
 				out = append(out, target)
+			}
+		}
+		// A `member` feature has no FeatureMembership, so its holder does not feature it (KerML 8.3.3.3.4).
+		if owner := m.ownerOf(sym); owner != nil && m.reflectiveMetaclassConforms(owner, "Type") && !m.IsTypeFeatureMember(sym) {
+			for _, implied := range m.variantFeaturingTypes(sym, owner) {
+				if !containsElement(out, implied) {
+					out = append(out, implied)
+				}
 			}
 		}
 		return out, true

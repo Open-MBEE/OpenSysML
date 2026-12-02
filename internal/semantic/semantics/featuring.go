@@ -203,10 +203,25 @@ func (m *Model) IsTypeFeatureMember(feature *symbols.Symbol) bool {
 	if m == nil || feature == nil {
 		return false
 	}
+	return isTypeFeatureMemberOf(m.ownerOf(feature), feature)
+}
+
+// IsDeclaredTypeFeatureMember is IsTypeFeatureMember for a reader that holds no model, by the
+// owner feature is declared in.
+func IsDeclaredTypeFeatureMember(feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
+	return isTypeFeatureMemberOf(feature.Owner(), feature)
+}
+
+func isTypeFeatureMemberOf(owner, feature *symbols.Symbol) bool {
+	if feature == nil {
+		return false
+	}
 	if feature.Recorded() {
 		return feature.Facts.Modifiers.Has(symbols.ModTypeFeatureMember)
 	}
-	owner := m.ownerOf(feature)
 	if owner == nil || feature.Decl == nil {
 		return false
 	}
