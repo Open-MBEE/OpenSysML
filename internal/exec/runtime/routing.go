@@ -559,6 +559,8 @@ type namespaceSupply struct {
 	seen  map[*symbols.Symbol]bool
 	// declared has a value only reading would tell count as no supply rather than as one.
 	declared bool
+	// unvalued reports whether the chain being followed ends at one of usage's objects now.
+	unvalued func() bool
 }
 
 func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
@@ -643,6 +645,12 @@ func (s *namespaceSupply) pathSupplies(scope *symbols.Scope, segments []string) 
 		}
 		owner = held
 	}
+	outer := s.unvalued
+	defer func() { s.unvalued = outer }()
+	s.unvalued = func() bool {
+		end, _, _ := s.ctx.chainEnd(scope, segments, nil)
+		return slices.ContainsFunc(end, func(inst *Instance) bool { return inst.Type == s.usage })
+	}
 	return s.memberSupplies(owner, segments[last], map[*symbols.Symbol]bool{})
 }
 
@@ -659,8 +667,9 @@ func (s *namespaceSupply) memberSupplies(owner *symbols.Symbol, name string, wal
 		return !s.declared
 	}
 	if decl.Value == nil {
-		// A reference given no value may be bound to any object; a part holds one of its own.
-		return isReferenceUsage(member) && !s.declared
+		// A reference given no value holds what an object that exists was given there: no
+		// send starts its owner to learn it. A part holds one of its own.
+		return isReferenceUsage(member) && !s.declared && s.unvalued != nil && s.unvalued()
 	}
 	if _, constructs := decl.Value.(*ast.ConstructorExpr); constructs {
 		return false
@@ -775,7 +784,7 @@ func (ctx *Context) memberMayHold(owner *Instance, name string, sender *Instance
 	if owner.Type == nil || sender.Type == nil {
 		return true
 	}
-	supply := &namespaceSupply{ctx: ctx, usage: sender.Type, seen: map[*symbols.Symbol]bool{}}
+	supply := &namespaceSupply{ctx: ctx, usage: sender.Type, seen: map[*symbols.Symbol]bool{}, declared: true}
 	return supply.memberSupplies(owner.Type, name, map[*symbols.Symbol]bool{})
 }
 

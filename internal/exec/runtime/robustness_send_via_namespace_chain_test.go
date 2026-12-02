@@ -125,19 +125,25 @@ var namespaceChainSwapHead = strings.Replace(namespaceEndpointHead, "then counte
 		interface link connect source.outp to system.inp;
 `
 
-// namespaceChainSteps instantiates each named usage of src in turn and checks what test::system
-// has heard after it, and whether that object's send was unroutable.
+// namespaceChainSteps instantiates each named usage of src in turn, or reads test::source, and
+// checks what test::system has heard after it and whether that object's send was unroutable.
 func namespaceChainSteps(t *testing.T, src string, steps []supplyStep) (*symbols.Index, *Context) {
 	t.Helper()
 	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
 	for n, step := range steps {
 		at := fmt.Sprintf("step %d (%s)", n+1, step.do)
-		made, err := ctx.Instantiate(oneSymbol(t, idx, "test::"+step.do))
-		if err != nil {
-			t.Fatalf("%s: %v", at, err)
-		}
-		if err := startFailure(ctx, made); errors.Is(err, errUnroutableSend) != step.unroutable || (err != nil && !step.unroutable) {
-			t.Errorf("%s: the send of object #%d: %v, want unroutable %t", at, made.ID, err, step.unroutable)
+		if step.do == "read" {
+			if _, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::source")); err != nil {
+				t.Fatalf("%s: %v", at, err)
+			}
+		} else {
+			made, err := ctx.Instantiate(oneSymbol(t, idx, "test::"+step.do))
+			if err != nil {
+				t.Fatalf("%s: %v", at, err)
+			}
+			if err := startFailure(ctx, made); errors.Is(err, errUnroutableSend) != step.unroutable || (err != nil && !step.unroutable) {
+				t.Errorf("%s: the send of object #%d: %v, want unroutable %t", at, made.ID, err, step.unroutable)
+			}
 		}
 		system, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::system"))
 		if err != nil {
@@ -258,5 +264,54 @@ func TestRuntimeRobustnessSendViaNamespaceChainReassignedDormant(t *testing.T) {
 				t.Errorf("spare heard %d, want 1", got)
 			}
 		})
+	}
+}
+
+// A send over another connection starts no part to learn what an unvalued reference holds:
+// the relay whose behavior would assign the chain's end stays dormant, and so does its sender.
+func TestRuntimeRobustnessSendViaNamespaceChainUnvaluedDormant(t *testing.T) {
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver; part spare : Receiver; part operator : Operator; part lone : Operator;
+		part def Relay { ref part sender : Operator [0..1];
+			perform action pin { first start; then assign sender := operator; then done; } }
+		part relay : Relay;
+		ref part source : Operator [0..1]; bind source = relay.sender;
+		interface link connect source.outp to system.inp;
+		interface side connect lone.outp to spare.inp; }`))
+	made, err := ctx.Instantiate(oneSymbol(t, idx, "test::lone"))
+	if err != nil {
+		t.Fatalf("Instantiate(lone): %v", err)
+	}
+	if err := startFailure(ctx, made); err != nil {
+		t.Errorf("the unrelated send: %v", err)
+	}
+	for _, name := range []string{"relay", "operator"} {
+		if started := ctx.occurrences[oneSymbol(t, idx, "test::"+name)]; len(started) != 0 {
+			t.Errorf("the unrelated send started %s: objects %v", name, started)
+		}
+	}
+	for name, want := range map[string]int64{"spare": 1, "system": 0} {
+		receiver, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::"+name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got := heardBy(t, ctx, receiver, "m"); got != want {
+			t.Errorf("%s heard %d, want %d", name, got, want)
+		}
+	}
+}
+
+// A reference valued by a chain written with its package joins each object made of the usage
+// the chain ends at, as one valued by the plain chain does, read first or not.
+func TestRuntimeRobustnessSendViaNamespaceChainQualifiedValue(t *testing.T) {
+	src := namespaceChainSwapHead + `
+		part def Relay { ref part sender : Operator [0..1] = operator; }
+		part relay : Relay;
+		ref part source : Operator [0..1] = test::relay.sender; }`
+	for order, steps := range map[string][]supplyStep{
+		"instantiated": {{"operator", 1, false}, {"operator", 2, false}, {"operator", 3, false}},
+		"read first":   {{"read", 1, false}, {"operator", 2, false}, {"operator", 3, false}},
+	} {
+		t.Run(order, func(t *testing.T) { namespaceChainSteps(t, src, steps) })
 	}
 }
