@@ -1,0 +1,1 @@
+- A variant selected with no selecting object applies only to the variation declaring that variant: reading `Config::link`, bound to a variant named `direct` of another variation, no longer realizes the `variant interface direct` of a behavior's own `variation interface link`, so a `send … via` port is not routed over a connection nothing selected (SysML v2 §7.20, #2794).

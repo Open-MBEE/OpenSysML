@@ -1,0 +1,10 @@
+{
+	"type": "instance",
+	"libraries": true,
+	"instantiate": "test::box",
+	"slots": {
+		"heard": {"type": "Integer", "value": 0},
+		"links": {"type": "Integer", "value": 0}
+	},
+	"startFailures": ["send reaches no receiving port: port \"outp\" is joined to no port that can receive it"]
+}

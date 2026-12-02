@@ -285,6 +285,10 @@ const CapabilityConvertLibraryStubs = "convert_library_stubs"
 // the converted output.
 const CapabilityConvertCheckDiagnostics = "convert_check_diagnostics"
 
+// CapabilityConvertProjection names ConvertRequest.projection: writing only the
+// api-json elements named by qualified name, metaclass or annotation type.
+const CapabilityConvertProjection = "convert_projection"
+
 // CapabilityParseSourcesAffected names ParseSourcesRequest.base_model_hash and
 // ParseSourcesResponse.affected: the documents whose results may differ from
 // the base model's, so a client re-reads only those after an edit.
@@ -402,9 +406,17 @@ const CapabilityUndeterminedValue = "undetermined_value"
 // and a coordinate transformation on their own Value arms rather than as unsupported nulls.
 const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 
+// CapabilityRenderNodeShape names the capability of carrying a node's notation
+// shape on RenderNode, so a canvas draws notation without parsing a written form.
+const CapabilityRenderNodeShape = "render_node_shape"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
+
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
 
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
@@ -465,6 +477,7 @@ var capabilities = []string{
 	CapabilityConvertLibraryStubs,
 	CapabilityConvertInheritedMembers,
 	CapabilityConvertCheckDiagnostics,
+	CapabilityConvertProjection,
 	CapabilityParseSourcesAffected,
 	CapabilityParseSourcesKeep,
 	CapabilityRenderDocumentFileName,
@@ -479,6 +492,8 @@ var capabilities = []string{
 	CapabilitySymbolMemberDirection,
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
+	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
 }
 
 type capabilityAvailability struct {

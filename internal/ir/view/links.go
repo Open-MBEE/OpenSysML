@@ -7,9 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -37,8 +35,9 @@ type Links struct {
 // Enabled reports whether links have both a template and source locations.
 func (l Links) Enabled() bool { return l.Template != "" && l.Sites != nil }
 
-// URL fills the template for a located origin.
-func (l Links) URL(o Origin) (string, bool) {
+// URL fills the template for what is drawn at a located origin: {id} is elementID, the id of the
+// element drawn, or the id of the declaration at the origin when the drawing carries none.
+func (l Links) URL(o Origin, elementID string) (string, bool) {
 	if !o.Located() || !l.Enabled() {
 		return "", false
 	}
@@ -48,6 +47,9 @@ func (l Links) URL(o Origin) (string, bool) {
 	site, ok := l.Sites(o)
 	if !ok {
 		return "", false
+	}
+	if elementID != "" {
+		site.ID = elementID
 	}
 	return fillLinkTemplate(l.Template, site), true
 }
@@ -74,11 +76,20 @@ func ParseLinkTemplate(template string) error {
 	return nil
 }
 
-// Sites resolves origins to files and memoizes each located result.
+// Sites resolves origins to files and memoizes each located result. It links the annotation
+// bodies of the workspace documents, so it is called before sites are read concurrently.
 func (r *Renderer) Sites(locate Locator) Sites {
 	type result struct {
 		site Site
 		ok   bool
+	}
+	// Analysing a document makes a metadata definition the owner of each annotation body typed by
+	// it, and a qualified name follows the owner; linking them here names a site the same whether
+	// or not its document was analysed first.
+	if r.resolver != nil {
+		for _, name := range r.resolver.Index().WorkspaceDocuments() {
+			r.resolver.LinkMetadataBodies(name)
+		}
 	}
 	cache := map[Origin]result{}
 	var mu sync.Mutex
@@ -97,20 +108,7 @@ func (r *Renderer) Sites(locate Locator) Sites {
 			return Site{}, false
 		}
 		site := Site{File: filepath.ToSlash(file), Line: pos.Line, Col: pos.Col}
-		if r != nil && r.resolver != nil && r.model != nil {
-			if index := r.resolver.Index(); index != nil {
-				if scope := index.DocumentRoot(origin.Doc); scope != nil {
-					if sym := scope.DeclaredAt(origin.Span); sym != nil {
-						if sym.Named() {
-							site.QualifiedName = source.QualifiedNameOf(symbols.NameChain(sym))
-						}
-						if info, ok := identity.Of(r.model, r.resolver, sym); ok && info != nil {
-							site.ID = info.EffectiveID
-						}
-					}
-				}
-			}
-		}
+		site.QualifiedName, site.ID = r.identityOf(origin)
 		cache[origin] = result{site: site, ok: true}
 		return site, true
 	}

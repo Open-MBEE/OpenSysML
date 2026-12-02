@@ -127,6 +127,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `action_trace` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_view` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_view_form` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `render_node_shape` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_lookup_kind` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `export_graphs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `import_data` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -139,12 +140,14 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `convert_library_stubs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_inherited_members` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_check_diagnostics` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `convert_projection` | bound | bound | bound | bound | bound | bound | bound | not bound |
 | `parse_sources_affected` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | not bound |
 | `render_document_file_name` | bound | not bound | bound | bound | bound | bound | not bound | bound |
 | `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `element_properties_implied` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 
@@ -196,6 +199,12 @@ gives `NOT_FOUND` by subject, `UNAUTHENTICATED` and a missing capability, whethe
 or the service's own `UNIMPLEMENTED` shows it, exceptions of their own;
 any other status is a `ServiceException`, or a `TransportException` for a deadline or a network
 failure, both `CallException`s carrying its `StatusCode`, rather than an exception type per status.
+
+Element ids on a rendering: every client reads `elementId` on a `RenderView` node, port and
+edge from a service, and gets none from the in-process WebAssembly engine (Node's
+`connectWasm`), which links no converter to read ids from; see the
+[wire contract](wire-contract.md#renderview). A client built on both treats the field as
+optional rather than expecting the engine to match the service there.
 
 ## Open gaps
 

@@ -122,6 +122,10 @@ type CachedModel struct {
 	// GetElementProperties, built on first use.
 	elementReaderOnce  sync.Once
 	elementReaderValue *elementReader
+	// impliedElementReaderValue is the same over the model with its implied relationships
+	// included, for a request stating include_implied.
+	impliedElementReaderOnce  sync.Once
+	impliedElementReaderValue *elementReader
 	// propertyTable is the reflective property table the query translator
 	// reads, built once per model.
 	queryTableOnce sync.Once

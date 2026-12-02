@@ -188,7 +188,7 @@ var symbolKindNames = map[SymbolKind]string{
 	SymbolConcernUsage:            "concernUsage",
 	SymbolConnectionUsage:         "connectionUsage",
 	SymbolBindingUsage:            "bindingConnectorAsUsage",
-	SymbolSuccessionUsage:         "successionUsage",
+	SymbolSuccessionUsage:         "successionAsUsage",
 	SymbolFlowUsage:               "flowUsage",
 	SymbolSuccessionFlowUsage:     "successionFlowUsage",
 	SymbolPortUsage:               "portUsage",
@@ -240,6 +240,8 @@ func (k SymbolKind) Family() string {
 		return "action"
 	case k == SymbolSuccessionFlowUsage:
 		return "flow"
+	case k == SymbolSuccessionUsage:
+		return "succession"
 	}
 	name := k.String()
 	name = strings.TrimSuffix(strings.TrimSuffix(name, "Def"), "Usage")
@@ -404,6 +406,10 @@ func (s *Symbol) Notation() string {
 	// A declaration the notation has no keyword of its own for — and a cached
 	// library symbol, which carries no declaration at all — is named by its
 	// classification.
+	if s.Kind == SymbolSuccessionUsage {
+		// The classification spells the metaclass, SuccessionAsUsage; the notation says no `as`.
+		return "succession usage"
+	}
 	return spacedWords(s.Kind.String())
 }
 

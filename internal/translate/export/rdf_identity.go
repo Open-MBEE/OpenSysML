@@ -67,10 +67,14 @@ type identityFacts struct {
 	pkg     map[string]string
 	pkgOf   map[string]string
 	localOf map[string]string
+	// iriOf is the subject IRI each id of localOf is the local name of, built on first need (canonicalID).
+	// indexed is how many subjects localOf held when iriOf was built.
+	iriOf   map[string]string
+	indexed int
 	// multiplicities holds, by owner subject IRI, the ids the library fixes for the
 	// MultiplicityRange a library feature declares; catalog places it, built on first need.
 	multiplicities map[string]elementIdentity
-	catalog        *identity.Catalog
+	catalog        func() *identity.Catalog
 }
 
 // analyzeModel indexes the documents of one model together over the standard
@@ -139,8 +143,9 @@ func analyzeDocument(file *source.SourceFile, root *ast.RootNamespace, library s
 
 // documentIdentity builds the identity side table for one parsed document,
 // refusing an id that is not a constant string or is outside the id alphabet.
-func documentIdentity(table *identity.Table, model *semantics.Model, res *resolve.Resolver, form IDForm) (*identityFacts, error) {
+func documentIdentity(table *identity.Table, catalog func() *identity.Catalog, model *semantics.Model, res *resolve.Resolver, form IDForm) (*identityFacts, error) {
 	facts := newIdentityFacts(form, model, res)
+	facts.catalog = catalog
 	scopeKeys := map[string]bool{}
 	for _, sym := range table.Symbols() {
 		info, ok := table.Info(sym)
@@ -254,10 +259,7 @@ func (f *identityFacts) indexMultiplicityRange(sym *symbols.Symbol, info *identi
 	if member == nil {
 		return
 	}
-	if f.catalog == nil {
-		f.catalog = identity.LibraryCatalogWithOpenSysML(f.res.Index())
-	}
-	anonymous, ok := identity.AnonymousMemberOf(f.model, f.catalog, member)
+	anonymous, ok := identity.AnonymousMemberOf(f.model, f.catalog(), member)
 	if !ok {
 		return
 	}
@@ -272,10 +274,7 @@ func (f *identityFacts) libraryAliasMembership(alias *symbols.Symbol) (rdf.Term,
 	if _, declared := f.byNode[alias.Decl]; declared || !f.res.Index().Library(alias) {
 		return rdf.Term{}, false
 	}
-	if f.catalog == nil {
-		f.catalog = identity.LibraryCatalogWithOpenSysML(f.res.Index())
-	}
-	membership, ok := identity.AliasMembershipOf(f.model, f.catalog, alias)
+	membership, ok := identity.AliasMembershipOf(f.model, f.catalog(), alias)
 	if !ok {
 		return rdf.Term{}, false
 	}
