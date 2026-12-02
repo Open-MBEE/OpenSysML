@@ -189,7 +189,7 @@ func (ec *EvalContext) declaredValue(sym *symbols.Symbol, value ast.Node) (Value
 		if err := ec.ctx.startClassifierBehaviors(construction.object, len(ec.ctx.created)); err != nil {
 			ec.ctx.unbindNamespace(sym)
 			rollback()
-			return Value{}, err
+			return Value{}, fmt.Errorf("new %s: %w", construction.object.Type.Name, err)
 		}
 	}
 	commit()

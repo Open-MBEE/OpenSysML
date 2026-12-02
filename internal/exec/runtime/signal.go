@@ -1814,6 +1814,7 @@ func (e *EvalContext) evalConstructor(x lowered) (Value, error) {
 // whose life begins here and that performs T's behaviors. A construction that fails at any
 // step — an argument, the materialization, a behavior's start — leaves nothing: the objects
 // its arguments made, the values written and the messages sent along the way are rolled back.
+// With start false the behaviors are left for the caller to start once the object is held.
 func (e *EvalContext) constructObject(build func() (Message, error), what string, start bool) (Message, *Instance, error) {
 	ctx := e.ctx
 	commit, rollback := ctx.beginJournal()

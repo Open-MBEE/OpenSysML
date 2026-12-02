@@ -1816,20 +1816,21 @@ func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, d
 	}
 	ctx.heldConstruction = construction
 	defer func() { ctx.heldConstruction = construction.outer }()
-	val, clean, reads, err := ctx.deriveFeatureValue(inst, fv, derive)
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.checkDefault(inst, fv, name, &val, admitDeclared); err != nil {
-		return nil, err
-	}
-	if val, err = ctx.holdDeclared(inst, fv, val); err != nil {
-		return nil, err
-	}
-	// A made object whose start fails leaves the feature as it was.
+	// A constructor value is held whole or not at all: refused, it leaves no object behind.
 	commit, rollback := func() {}, func() {}
-	if construction.object != nil {
+	if construction.expr != nil {
 		commit, rollback = ctx.beginJournal()
+	}
+	val, clean, reads, err := ctx.deriveFeatureValue(inst, fv, derive)
+	if err == nil {
+		err = ctx.checkDefault(inst, fv, name, &val, admitDeclared)
+	}
+	if err == nil {
+		val, err = ctx.holdDeclared(inst, fv, val)
+	}
+	if err != nil {
+		rollback()
+		return nil, err
 	}
 	ctx.noteProbeWrite(fv)
 	if fv.Feature.Scalar() {
@@ -1844,7 +1845,7 @@ func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, d
 		made.constructedFor, made.constructedFeature = inst, name
 		if err := ctx.startClassifierBehaviors(made, len(ctx.created)); err != nil {
 			rollback()
-			return nil, err
+			return nil, fmt.Errorf("new %s: %w", made.Type.Name, err)
 		}
 	}
 	commit()
