@@ -321,9 +321,9 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 	}
 }
 
-// TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder recolors a member and its inherited
-// copy apart where one Style in the member's body draws both: the refusal reads the same whichever cell comes first.
-func TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder(t *testing.T) {
+// TestImportDiagramRecolorsAMemberAndItsNestedCopyApartInEitherOrder recolors a member and the copy a nested
+// view draws where one Style in the member's body draws both: refused in the same words beside the elements, written in the views.
+func TestImportDiagramRecolorsAMemberAndItsNestedCopyApartInEitherOrder(t *testing.T) {
 	const src = `package Trips {
 	private import DiagramLayout::*;
 	part def Base {
@@ -338,11 +338,25 @@ func TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder(t *testing.T)
 	}
 }
 `
-	const want = "one Style is about Trips::Base::valve and Trips::Trip::valve; edit them alike"
+	const refusal = "one Style is about Trips::Base::valve and Trips::Trip::valve; edit them alike"
+	// In the views, the nested view's copy takes a Style of its own there and v's copy follows the member's.
+	written := strings.NewReplacer(`expose Trip::**;
+		}
+`, `expose Trip::**;
+			metadata DiagramLayout::Style about Trips::Trip::valve { fill = "#00FF00"; }
+		}
+		metadata DiagramLayout::Style about Trips::Base::valve { fill = "#FF0000"; }
+`).Replace(src)
 	for _, c := range []struct {
 		name           string
 		inheritedFirst bool
-	}{{"the member's node first", false}, {"the inherited copy's node first", true}} {
+		inline         bool
+	}{
+		{"beside the elements, the member's node first", false, true},
+		{"beside the elements, the inherited copy's node first", true, true},
+		{"in the views, the member's node first", false, false},
+		{"in the views, the inherited copy's node first", true, false},
+	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, docURI := renderServer(t, "trips.sysml", src)
 			doc := protocol.TextDocumentIdentifier{URI: docURI}
@@ -368,12 +382,25 @@ func TestImportDiagramRefusesTwoColorsOfOneStyleAlikeInEitherOrder(t *testing.T)
 				}
 				edited = edited[:at[0]] + moved + edited[at[0]:]
 			}
-			out, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited})
+			params := &ImportDiagramParams{TextDocument: doc, View: "Trips::v", Content: edited}
+			if c.inline {
+				params = &ImportDiagramParams{TextDocument: doc, Inline: true, Content: edited}
+			}
+			out, err := s.ImportDiagram(params)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Message != want {
-				t.Fatalf("import = %+v, want nothing written and the one refusal %q", out, want)
+			if !c.inline {
+				if out.Edit == nil {
+					t.Fatalf("import = %+v, want both recolors written", out)
+				}
+				if applied := applyWorkspaceEdit(t, src, out.Edit, docURI); applied != written {
+					t.Errorf("import wrote:\n%s\nwant:\n%s", applied, written)
+				}
+				return
+			}
+			if out.Edit != nil || len(out.Refused) != 1 || out.Refused[0].Message != refusal {
+				t.Fatalf("import = %+v, want nothing written and the one refusal %q", out, refusal)
 			}
 		})
 	}

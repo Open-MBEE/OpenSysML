@@ -771,8 +771,9 @@ func (m Model) checkCopies(ops []Operation) error {
 			})
 			own := written(i, copied)
 			switch follows := m.followsDefinition(i, op, copied, sem); {
-			case follows && at >= 0 && (own.site == nil || own.site == key.site):
+			case follows && at >= 0 && (own.site == nil && own.view == key.view || own.site != nil && own.site == key.site):
 				// A specialization's node follows the statement: another value for it needs a statement of its own.
+				// One another view draws follows no statement of this view.
 				copies[key], unalike[key] = append(copies[key], c.FQN), true
 			case !follows && own == key:
 				copies[key] = append(copies[key], c.FQN)
