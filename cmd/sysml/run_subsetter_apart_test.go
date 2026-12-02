@@ -41,7 +41,7 @@ func TestActionNamesValuesWrittenApartBesideALargeCollection(t *testing.T) {
         attribute n = SequenceFunctions::size(h.many);
         assign h.w := h.p;
         assign h.s := h.o;
-        attribute r = h.w;
+        attribute r = SequenceFunctions::size(h.w);
     }
 }
 `
