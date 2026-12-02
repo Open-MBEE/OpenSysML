@@ -216,7 +216,8 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 	written := ctx.classChainWritten(class)
 	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
 		_, held := ctx.namespaceBindings[m]
-		return held || !isReferenceUsage(m)
+		_, made := ctx.occurrences[m]
+		return held || made
 	})
 	release := ctx.holdStarts(member)
 	objs, bound, err = ctx.resolveNamespaceClass(class, member)
@@ -226,7 +227,7 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 	if err != nil || written || !ctx.classChainWritten(class) {
 		return objs, bound, err
 	}
-	// A part this read started assigned a bound chain's end: the references hold that.
+	// A part this read started assigned a bound chain's end: the members it bound hold that.
 	for _, m := range fresh {
 		delete(ctx.occurrences, m)
 		ctx.unbindNamespace(m)

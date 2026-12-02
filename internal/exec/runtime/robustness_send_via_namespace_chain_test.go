@@ -498,3 +498,28 @@ func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartRead(t *testing.T)
 		})
 	}
 }
+
+// A part bound with the reference holds the assigned chain end too.
+func TestRuntimeRobustnessSendViaNamespaceChainAssignedByStartReadShared(t *testing.T) {
+	relay := `part def Relay { ref part sender : Operator [0..1];
+			perform action pin { first start; then assign sender := operator; then done; } }
+		part relay : Relay; part def Pilot { port outp : ~Wire; }
+		ref part source : Operator [0..1]; bind source = relay.sender;
+		`
+	t.Run("a_part", func(t *testing.T) {
+		idx, ctx := namespaceChainSteps(t, namespaceChainSwapHead+relay+`part twin : Operator [0..1]; bind source = twin; }`, nil)
+		for _, name := range []string{"source", "twin", "source"} {
+			held, err := ctx.denotedSubsetObjects(oneSymbol(t, idx, "test::"+name))
+			if err != nil {
+				t.Fatalf("read %s: %v", name, err)
+			}
+			operator, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::operator"))
+			if err != nil {
+				t.Fatalf("read operator: %v", err)
+			}
+			if len(held) != 1 || held[0] != operator {
+				t.Errorf("%s holds %d object(s), want the operator alone", name, len(held))
+			}
+		}
+	})
+}
