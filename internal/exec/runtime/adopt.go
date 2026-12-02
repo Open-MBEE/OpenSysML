@@ -1111,9 +1111,14 @@ func (a *adoption) carryDerived(adopted map[int64]bool) {
 		a.ctx.variantObjects[variantObject{owner: key.owner, variation: variation, variant: variant}] = id
 	}
 	for key, variant := range a.prev.selectedVariants {
-		if adopted[key.owner] {
-			a.ctx.selectedVariants[key] = variant
+		if !adopted[key.owner] {
+			continue
 		}
+		variation, err := a.rebind(key.variation, "a variation of it")
+		if err != nil {
+			continue
+		}
+		a.ctx.selectedVariants[variantSelection{owner: key.owner, variation: variation}] = variant
 	}
 	carried := make(map[*symbols.Symbol]bool)
 	for sym := range a.prev.namespaceBindings {

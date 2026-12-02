@@ -189,7 +189,12 @@ type subsettingKey struct {
 
 func (ctx *Context) walkSubsetsTransitively(feature, owner, target *symbols.Symbol) bool {
 	seen := map[*symbols.Symbol]bool{feature: true}
-	for queue := []*symbols.Symbol{feature}; len(queue) > 0; {
+	queue := []*symbols.Symbol{feature}
+	for _, restated := range ctx.unnamedRestatements(owner, feature) {
+		seen[restated] = true
+		queue = append(queue, restated)
+	}
+	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
 		for _, next := range [][]*symbols.Symbol{
@@ -209,6 +214,27 @@ func (ctx *Context) walkSubsetsTransitively(feature, owner, target *symbols.Symb
 		}
 	}
 	return false
+}
+
+// unnamedRestatements lists the unnamed members of owner, own and inherited, that redefine
+// feature and so share its value under its name (`entry accept S;` as `entryAction`).
+func (ctx *Context) unnamedRestatements(owner, feature *symbols.Symbol) []*symbols.Symbol {
+	sem := ctx.model.semantics
+	var out []*symbols.Symbol
+	for i, source := range append([]*symbols.Symbol{owner}, sem.MemberSources(owner)...) {
+		if source == nil || source.Scope == nil {
+			continue
+		}
+		for _, member := range source.Scope.AnonymousMembers() {
+			if (i > 0 && !semantics.Inheritable(member)) || !semantics.IsShapeFeature(member) {
+				continue
+			}
+			if ctx.redefinesTransitively(member, feature) {
+				out = append(out, member)
+			}
+		}
+	}
+	return out
 }
 
 // intersectsOnlySubsetted reports whether every feature sym intersects is one it also subsets,
