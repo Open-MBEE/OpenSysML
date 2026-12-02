@@ -404,9 +404,14 @@ func (ctx *Context) namespaceSendingPaths(
 		}
 		if !slices.Contains(usages, lead) {
 			// Only a usage the model has top's usage supply is asked for its objects, which starts them.
+			supply := &namespaceSupply{ctx: ctx}
 			if !slices.ContainsFunc(usages, func(usage *symbols.Symbol) bool {
-				return ctx.namespaceSupplies(lead, usage)
+				supply.usage, supply.seen = usage, map[*symbols.Symbol]bool{}
+				return supply.supplies(lead)
 			}) {
+				if err := ctx.namespaceShortfall(lead, supply); err != nil {
+					return nil, nil, err
+				}
 				continue
 			}
 			if holds, err := ctx.namespaceLeadHolds(lead, usages, top); err != nil {
@@ -451,6 +456,18 @@ func (ctx *Context) namespaceLeadHoldsVia(
 		}
 	}
 	return false, nil
+}
+
+// namespaceShortfall is the multiplicity violation of a sending reference whose only supply
+// is a chain ending at an unvalued reference that holds too few objects to carry a send.
+func (ctx *Context) namespaceShortfall(lead *symbols.Symbol, supply *namespaceSupply) error {
+	if _, read := ctx.namespaceBindings[lead]; read || !supply.unheld || len(ctx.namespaceSubsetters()[lead]) != 0 {
+		return nil
+	}
+	if msg := ctx.featureMultiplicity(lead, ctx.findOwnerType(lead)).CountViolation(supply.held); msg != "" {
+		return fmt.Errorf("usage %s: %w: %s", SymbolText(lead), ErrMultiplicityViolation, msg)
+	}
+	return nil
 }
 
 // holdsDisplacedBy reports whether held has an object top displaced from the usage both were
@@ -540,14 +557,8 @@ func (ctx *Context) constructionPending(top *Instance) bool {
 	return false
 }
 
-// namespaceSupplies reports whether the model may have usage supply objects to lead: by
-// subsetting it, as the usage its value names, or through a binding joining the two.
-func (ctx *Context) namespaceSupplies(lead, usage *symbols.Symbol) bool {
-	return (&namespaceSupply{ctx: ctx, usage: usage, seen: map[*symbols.Symbol]bool{}}).supplies(lead)
-}
-
-// namespaceDeclaresSupply is namespaceSupplies by declarations alone: no value only reading
-// would tell, such as a reference a behavior assigns, counts as supplying usage's objects.
+// namespaceDeclaresSupply reports whether the declarations have usage supply objects to lead: no
+// value only reading would tell, such as a reference a behavior assigns, counts as a supply.
 func (ctx *Context) namespaceDeclaresSupply(lead, usage *symbols.Symbol) bool {
 	return (&namespaceSupply{ctx: ctx, usage: usage, seen: map[*symbols.Symbol]bool{}, declared: true}).supplies(lead)
 }
@@ -559,10 +570,16 @@ type namespaceSupply struct {
 	seen  map[*symbols.Symbol]bool
 	// declared has a value only reading would tell count as no supply rather than as one.
 	declared bool
-	// unvalued reports whether the chain being followed ends at one of usage's objects now.
-	unvalued func() bool
+	// unvalued is the objects the chain being followed ends at now, starting none.
+	unvalued func() []*Instance
+	// unheld records that a chain ended at an unvalued reference holding none of usage's
+	// objects, and held how many objects it does hold.
+	unheld bool
+	held   int64
 }
 
+// supplies reports whether the model may have usage supply objects to lead: by subsetting
+// it, as the usage its value names, or through a binding joining the two.
 func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
 	if lead == s.usage {
 		return true
@@ -647,9 +664,9 @@ func (s *namespaceSupply) pathSupplies(scope *symbols.Scope, segments []string) 
 	}
 	outer := s.unvalued
 	defer func() { s.unvalued = outer }()
-	s.unvalued = func() bool {
+	s.unvalued = func() []*Instance {
 		end, _, _ := s.ctx.chainEnd(scope, segments, nil)
-		return slices.ContainsFunc(end, func(inst *Instance) bool { return inst.Type == s.usage })
+		return end
 	}
 	return s.memberSupplies(owner, segments[last], map[*symbols.Symbol]bool{})
 }
@@ -667,9 +684,26 @@ func (s *namespaceSupply) memberSupplies(owner *symbols.Symbol, name string, wal
 		return !s.declared
 	}
 	if decl.Value == nil {
-		// A reference given no value holds what an object that exists was given there: no
-		// send starts its owner to learn it. A part holds one of its own.
-		return isReferenceUsage(member) && !s.declared && s.unvalued != nil && s.unvalued()
+		// A reference given no value holds what the sibling it references holds, or what an object
+		// that exists was given there: no send starts its owner to learn it. A part holds its own.
+		if !isReferenceUsage(member) {
+			return false
+		}
+		if target := s.ctx.model.semantics.ReferencedFeature(member); target != nil && target != member {
+			if sibling, ok := s.ctx.model.semantics.LookupMember(owner, target.Name); ok && sibling != nil &&
+				(sibling == target || slices.Contains(s.ctx.redefinedFeatures(sibling, owner), target)) {
+				return s.memberSupplies(owner, target.Name, walked)
+			}
+		}
+		if s.declared || s.unvalued == nil {
+			return false
+		}
+		end := s.unvalued()
+		if slices.ContainsFunc(end, func(inst *Instance) bool { return inst.Type == s.usage }) {
+			return true
+		}
+		s.unheld, s.held = true, int64(len(end))
+		return false
 	}
 	if _, constructs := decl.Value.(*ast.ConstructorExpr); constructs {
 		return false
@@ -753,7 +787,7 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, sender *In
 	}
 	written := false
 	owners := ctx.liveInstances(ctx.occurrences[ctx.declaredSymbol(head)])
-	for _, name := range segments[1:] {
+	for n, name := range segments[1:] {
 		var next []*Instance
 		for _, owner := range owners {
 			fv, held := owner.FeatureValues[name]
@@ -765,7 +799,7 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, sender *In
 			switch {
 			case fv.Materialized:
 				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
-			case sender != nil && (assigned || written && ctx.memberMayHold(owner, name, sender)):
+			case sender != nil && (assigned || written && ctx.memberMayHold(owner, segments[n+1:], sender)):
 				objects, err := ctx.fvObjects(owner, name)
 				if err != nil {
 					return nil, written, err
@@ -778,14 +812,26 @@ func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, sender *In
 	return owners, written, nil
 }
 
-// memberMayHold reports whether the value owner's usage declares for its feature name may
-// hold sender, an object of a usage.
-func (ctx *Context) memberMayHold(owner *Instance, name string, sender *Instance) bool {
+// memberMayHold reports whether the values owner's usage declares along the features names
+// may end at sender, an object of a usage: a reference on the way holds what its value names.
+func (ctx *Context) memberMayHold(owner *Instance, names []string, sender *Instance) bool {
 	if owner.Type == nil || sender.Type == nil {
 		return true
 	}
+	at, last := owner.Type, len(names)-1
+	for _, name := range names[:last] {
+		member, ok := ctx.model.semantics.LookupMember(at, name)
+		if !ok || member == nil {
+			return false
+		}
+		if at = member; isReferenceUsage(member) {
+			if at, ok = ctx.namedByValue(member); !ok {
+				return false
+			}
+		}
+	}
 	supply := &namespaceSupply{ctx: ctx, usage: sender.Type, seen: map[*symbols.Symbol]bool{}, declared: true}
-	return supply.memberSupplies(owner.Type, name, map[*symbols.Symbol]bool{})
+	return supply.memberSupplies(at, names[last], map[*symbols.Symbol]bool{})
 }
 
 // assigned reports whether a behavior assigned the feature name of owner, or the

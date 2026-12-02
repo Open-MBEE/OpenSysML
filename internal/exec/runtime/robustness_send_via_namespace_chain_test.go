@@ -315,3 +315,73 @@ func TestRuntimeRobustnessSendViaNamespaceChainQualifiedValue(t *testing.T) {
 		t.Run(order, func(t *testing.T) { namespaceChainSteps(t, src, steps) })
 	}
 }
+
+// A sending reference that must hold one object and holds none carries no send: the send of
+// an object its chain may end at fails on the shortfall, delivers nothing and starts no part.
+func TestRuntimeRobustnessSendViaNamespaceChainUnvaluedShort(t *testing.T) {
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, namespaceEndpointHead+`
+		part system : Receiver; part spare : Receiver; part operator : Operator;
+		part def Relay { ref part sender : Operator; }
+		part relay : Relay;
+		ref part source : Operator; bind source = relay.sender;
+		interface direct connect operator.outp to system.inp;
+		interface relayed connect source.outp to spare.inp; }`))
+	made, err := ctx.Instantiate(oneSymbol(t, idx, "test::operator"))
+	if err != nil {
+		t.Fatalf("Instantiate(operator): %v", err)
+	}
+	if err := startFailure(ctx, made); !errors.Is(err, ErrMultiplicityViolation) {
+		t.Errorf("the send: %v, want ErrMultiplicityViolation: source holds no object", err)
+	}
+	if started := ctx.occurrences[oneSymbol(t, idx, "test::relay")]; len(started) != 0 {
+		t.Errorf("the send started relay: objects %v", started)
+	}
+	for _, name := range []string{"system", "spare"} {
+		receiver, err := ctx.occurrenceOf(oneSymbol(t, idx, "test::"+name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if got := heardBy(t, ctx, receiver, "m"); got != 0 {
+			t.Errorf("%s heard %d, want 0", name, got)
+		}
+	}
+}
+
+// A reassigned chain is followed through a reference on the way that was not read yet, to
+// the sender the part it names holds.
+func TestRuntimeRobustnessSendViaNamespaceChainReassignedThroughUnread(t *testing.T) {
+	hub := `part third : Operator;
+		part def Relay { ref part sender : Operator [0..1]; }
+		part early : Relay { ref part redefines sender = other; }
+		part late : Relay { ref part redefines sender = third; }
+		part def Mid { ref part relay : Relay default = early; }
+		part near : Mid; part far : Mid { ref part redefines relay = late; }
+		part def Hub { ref part mid : Mid = near;
+			perform action swap { first start; then assign mid := far; then done; } }
+		part hub : Hub;
+		`
+	steps := []supplyStep{{"other", 1, false}, {"hub", 1, false}, {"third", 2, false}}
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = hub.mid.relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = hub.mid.relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) { namespaceChainSteps(t, namespaceChainSwapHead+hub+source+" }", steps) })
+	}
+}
+
+// A chain ending at a reference that reference-subsets a valued sibling carries the send of the part
+// the sibling names, before anything read the reference.
+func TestRuntimeRobustnessSendViaNamespaceChainSubsetsSibling(t *testing.T) {
+	relay := `part def Relay { ref part target : Operator [0..1] = operator; ref part sender : Operator [0..1] ::> target; }
+		part relay : Relay;
+		`
+	for form, source := range map[string]string{
+		"bound":  `ref part source : Operator [0..1]; bind source = relay.sender;`,
+		"valued": `ref part source : Operator [0..1] = relay.sender;`,
+	} {
+		t.Run(form, func(t *testing.T) {
+			namespaceChainSteps(t, namespaceChainSwapHead+relay+source+" }",
+				[]supplyStep{{"operator", 1, false}, {"other", 1, true}})
+		})
+	}
+}
