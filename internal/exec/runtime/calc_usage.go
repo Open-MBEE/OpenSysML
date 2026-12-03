@@ -735,7 +735,7 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 	// inputs being bound here, so every input resolves names in the enclosing
 	// environment alike.
 	var nested *EvalContext
-	if enclosedByBehaviorBody(shape.Sym) {
+	if writtenInBody(shape.Sym) {
 		nested = reader.nestedEnv(ctx.calcScope(shape.Sym, shape.Sym, reader.scope))
 	}
 
@@ -761,6 +761,12 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 // rather than in a part or a package, whose members hold no running values.
 func enclosedByBehaviorBody(sym *symbols.Symbol) bool {
 	return holdsRunningValues(enclosingBehavior(sym))
+}
+
+// writtenInBody reports whether sym is declared in a body whose evaluation holds the
+// values sym's own bindings read: a behavior holding running values, or a constraint.
+func writtenInBody(sym *symbols.Symbol) bool {
+	return enclosedByBehaviorBody(sym) || isConstraintSymbol(enclosingBehavior(sym))
 }
 
 // holdsRunningValues reports a behavior whose runs bind values: a calc, an action

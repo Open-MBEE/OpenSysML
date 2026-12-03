@@ -174,6 +174,9 @@ type loadedCalc struct {
 	members map[*symbols.Symbol]string
 	// restated reports a body holding a declaration a more specific calc restates.
 	restated bool
+	// hosted reports a usage declared in a constraint's body, whose own bindings
+	// read the evaluation invoking it: no run of the constraint encloses it.
+	hosted bool
 }
 
 // resultExpr is the expression a binding connector binds to `result`, nil for none.
@@ -290,6 +293,7 @@ func (ctx *Context) loadCalc(calc *program.Calc, trees *lower.CalcTrees) *loaded
 			shape.restated = true
 		}
 	}
+	shape.hosted = isConstraintSymbol(enclosingBehavior(shape.Sym))
 	return shape
 }
 
@@ -360,6 +364,9 @@ type calcArgs struct {
 	// site is where the invocation is evaluated, kept for a calc whose body holds a
 	// restated declaration; empty otherwise.
 	site statingSite
+	// written is the evaluation invoking a usage declared in a constraint's body,
+	// which the bindings the usage itself declares are read in; nil otherwise.
+	written *EvalContext
 }
 
 // InvokeCalc invokes a calculation with the given positional arguments and
@@ -539,7 +546,8 @@ func (ctx *Context) invokeCalcShape(shape *loadedCalc, args calcArgs, callerScop
 func (ctx *Context) invokeCalcShapeIn(shape *loadedCalc, args calcArgs, callerScope *symbols.Scope, self *Instance, enclosing []frame) (Value, error) {
 	if shape != nil && ctx.scheduling().ordersStatements() &&
 		ctx.reordersTransitively(shape.Sym) && ctx.pureTransitively(shape.Sym) {
-		return ctx.invokeWithStatementOrderResults(shape, args, self, len(enclosing) == 0, func() (Value, error) {
+		closed := len(enclosing) == 0 && args.site.empty() && args.written == nil
+		return ctx.invokeWithStatementOrderResults(shape, args, self, closed, func() (Value, error) {
 			return ctx.invokeCalcShapeDirect(shape, args, callerScope, self, enclosing)
 		})
 	}
@@ -558,7 +566,7 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 	// sub-expression, an argument is not a scalar, a bound object may answer
 	// a library constant the body reads before the library does, or the body
 	// reads the bindings enclosing it.
-	if ctx.compileCalcs && ctx.trace == nil && len(enclosing) == 0 {
+	if ctx.compileCalcs && ctx.trace == nil && len(enclosing) == 0 && args.written == nil {
 		if compiled := ctx.compiledCalcOf(shape); compiled != nil &&
 			(!ctx.scheduling().ordersStatements() || !ctx.reordersTransitively(shape.Sym)) &&
 			(self == nil || !compiled.readsLibrary) {
@@ -614,7 +622,13 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		ec.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
 
-	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, calcBindingSite{occurrence: occurrence}); err != nil {
+	site := calcBindingSite{occurrence: occurrence}
+	if args.written != nil {
+		// The usage's own bindings read the invoking evaluation and the inputs bound so far.
+		site.nested = args.written
+		site.nested.pushFrame(locals)
+	}
+	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, site); err != nil {
 		if ec.trace != nil {
 			ec.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
@@ -626,12 +640,12 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 	if shape.Tool != nil {
 		result, err = ctx.computeCalcResultByTool(shape, ec.scope, locals.lookup)
 	} else {
-		site := args.site
-		if shape.restated && site.empty() {
+		stating := args.site
+		if shape.restated && stating.empty() {
 			// A function value closes over its enclosing run alone.
-			site = statingSite{frames: enclosing}
+			stating = statingSite{frames: enclosing}
 		}
-		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, site, occurrence)
+		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, stating, occurrence)
 	}
 	if ec.trace != nil {
 		if err != nil {

@@ -37,6 +37,19 @@
     "nestedSibling": {"type": "Integer", "value": 30},
     "ownAttribute": {"type": "Integer", "value": 50},
     "ownAttributeBound": {"type": "Boolean", "value": true},
-    "hostedWithin": {"type": "Boolean", "value": true}
+    "hostedWithin": {"type": "Boolean", "value": true},
+    "hostedInCalc": {"type": "Boolean", "value": true},
+    "hostedArgument": {"type": "Boolean", "value": true},
+    "hostedArgumentOver": {"type": "Boolean", "value": false},
+    "renamedInput": {"type": "Integer", "value": 77},
+    "chainedLow": {"type": "Boolean", "value": true},
+    "chainedHigh": {"type": "Boolean", "value": false},
+    "chainedInvokedLow": {"type": "Boolean", "value": true},
+    "chainedInvokedHigh": {"type": "Boolean", "value": false},
+    "chainedBelowLow": {"type": "Boolean", "value": true},
+    "chainedBelowHigh": {"type": "Boolean", "value": false},
+    "passedLow": {"type": "Boolean", "value": false},
+    "passedHigh": {"type": "Boolean", "value": true},
+    "clashingInput": {"type": "Integer", "value": 31}
   }
 }

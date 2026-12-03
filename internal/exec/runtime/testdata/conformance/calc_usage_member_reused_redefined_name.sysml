@@ -91,6 +91,48 @@ package test {
 		constraint inner : Below { in v = 50; }
 		inner()
 	}
+	calc def HostingCalc {
+		in limit : Integer;
+		constraint inner : Below;
+		return b : Boolean = inner(50);
+	}
+	calc def HostingArgument {
+		in limit : Integer;
+		constraint inner : Below { in v = limit; }
+		return b : Boolean = inner();
+	}
+	calc def Renaming :> Nesting { in y : Integer :>> x; }
+	calc def Next { in n : Integer; return r : Integer = n + 1; }
+	calc def NextOf { in x : Integer; in n : Integer; return r : Integer = n + 1; }
+	constraint def Chained {
+		in x : Integer;
+		calc c : Scaled { attribute :>> tol = x; }
+		calc inner : Next { in n = c.r; }
+		inner.r < 35
+	}
+	constraint def ChainedInvoked {
+		in x : Integer;
+		calc c : Scaled { attribute :>> tol = x; }
+		calc inner : NextOf { in x = 7; in n = c.r; }
+		inner() < 35
+	}
+	constraint def ChainedBelow {
+		in x : Integer;
+		calc c : Scaled { attribute :>> tol = x; }
+		constraint inner : Below { in v = c.r; }
+		inner()
+	}
+	constraint def Passing {
+		in x : Integer;
+		calc inner : Next { in n = x; }
+		inner.r > 25
+	}
+	calc def Clashing {
+		in x : Integer;
+		calc c : Scaled { attribute :>> tol = x; }
+		calc inner : NextOf { in x = 7; in n = c.r; }
+		return o : Integer = inner();
+	}
 	attribute k : Integer = 2;
 	calc def Outside :> Scaled { attribute :>> tol = k; }
 	calc def Shadowing {
@@ -170,6 +212,19 @@ package test {
 		attribute ownAttribute : Integer = Owning(1);
 		attribute ownAttributeBound : Boolean = OwningBound(1);
 		attribute hostedWithin : Boolean = Hosting(10);
+		attribute hostedInCalc : Boolean = HostingCalc(10);
+		attribute hostedArgument : Boolean = HostingArgument(10);
+		attribute hostedArgumentOver : Boolean = HostingArgument(200);
+		attribute renamedInput : Integer = Renaming(4);
+		attribute chainedLow : Boolean = Chained(3);
+		attribute chainedHigh : Boolean = Chained(4);
+		attribute chainedInvokedLow : Boolean = ChainedInvoked(3);
+		attribute chainedInvokedHigh : Boolean = ChainedInvoked(4);
+		attribute chainedBelowLow : Boolean = ChainedBelow(3);
+		attribute chainedBelowHigh : Boolean = ChainedBelow(10);
+		attribute passedLow : Boolean = Passing(3);
+		attribute passedHigh : Boolean = Passing(30);
+		attribute clashingInput : Integer = Clashing(3);
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;

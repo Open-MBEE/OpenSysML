@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -80,7 +81,8 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 
 	// The conditions are evaluated over one frame, so the enclosing run's bindings
 	// and the parameters share it, an inner binding shadowing an outer one.
-	env := flattenFrames(ec.enclosingRun(shape))
+	enclosing := ec.enclosingRun(shape)
+	env := flattenFrames(enclosing)
 	env.aliases = mergeAliases(env.aliases, shape.Aliases)
 	env.owner, env.run = shape, ctx.newRun()
 	binder := &EvalContext{
@@ -94,14 +96,20 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	if binder.trace != nil {
 		binder.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
-	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, calcBindingSite{}); err != nil {
+	var site calcBindingSite
+	if shape.hosted {
+		// No run of the constraint the usage is declared in encloses it: its own
+		// bindings read the evaluation invoking it.
+		site.nested = ec.nestedEnv(ctx.calcScope(sym, sym, ec.scope))
+	}
+	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, site); err != nil {
 		if binder.trace != nil {
 			binder.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
 		return Value{}, err
 	}
 
-	holds, err := ctx.evaluateConditions(conditionCheck{
+	check := conditionCheck{
 		sym:      sym,
 		kind:     shape.Kind,
 		what:     "require condition",
@@ -109,7 +117,11 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		self:     ec.self,
 		bindings: env,
 		negated:  NegatedDecl(sym),
-	}, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
+	}
+	if len(enclosing) > 0 {
+		check.host, check.inherited = enclosingBehavior(sym), env.only(shape.ParamNames)
+	}
+	holds, err := ctx.evaluateConditions(check, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
 	if errors.Is(err, ErrViolated) {
 		holds, err = false, nil
 	}
@@ -229,6 +241,17 @@ func flattenFrames(frames []frame) frame {
 		out.merged = append(out.merged, f.merged...)
 	}
 	return out
+}
+
+// only is f with the bindings of names alone visible.
+func (f frame) only(names []string) frame {
+	visible := make(map[string]bool, len(names))
+	for _, name := range names {
+		name = program.Canonical(f.aliases, name)
+		visible[name] = f.visible == nil || f.visible[name]
+	}
+	f.visible = visible
+	return f
 }
 
 // mergeAliases is into with each alias of from added, from's winning on a name.

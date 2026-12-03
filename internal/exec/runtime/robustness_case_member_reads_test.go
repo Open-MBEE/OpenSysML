@@ -266,6 +266,69 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 	})
 
+	t.Run("a usage nested in a constraint binds its own inputs from the constraint's", func(t *testing.T) {
+		chained := `package test {
+			private import ScalarValues::*;
+			calc def Scaled {
+				attribute tol : Integer default = 1;
+				return r : Integer = tol * 10;
+			}
+			calc def Next { in n : Integer; return r : Integer = n + 1; }
+			constraint def Below { in v : Integer; attribute lim : Integer default = 35; v < lim }
+			constraint def Chained {
+				in x : Integer;
+				calc c : Scaled { attribute :>> tol = x; }
+				calc inner : Next { in n = c.r; }
+				inner.r < 35
+			}
+			constraint def ChainedBelow {
+				in x : Integer;
+				calc c : Scaled { attribute :>> tol = x; }
+				constraint inner : Below { in v = c.r; }
+				inner()
+			}
+			constraint def Passing {
+				in x : Integer;
+				calc inner : Next { in n = x; }
+				inner.r < 35
+			}
+			part def Holder {
+				attribute low : Integer default = 3;
+				attribute high : Integer default = 40;
+				constraint chained : Chained { in x = low; }
+				constraint chainedOver : Chained { in x = high; }
+				constraint below : ChainedBelow { in x = low; }
+				constraint belowOver : ChainedBelow { in x = high; }
+				constraint passing : Passing { in x = low; }
+				constraint passingOver : Passing { in x = high; }
+			}
+			part holder : Holder;
+		}`
+		ctx, idx := libraryShapeContext(t, chained)
+		for name, want := range map[string]bool{
+			"test::Holder::chained": true, "test::Holder::chainedOver": false,
+			"test::Holder::below": true, "test::Holder::belowOver": false,
+			"test::Holder::passing": true, "test::Holder::passingOver": false,
+		} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		for _, name := range []string{"test::Chained", "test::ChainedBelow", "test::Passing"} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range map[int64]bool{3: true, 40: false} {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
+		}
+	})
+
 	t.Run("a name the case declares nothing under is an unknown output", func(t *testing.T) {
 		_, err := evalIn(t, ctx, root, "test::checkThree.nope")
 		if !errors.Is(err, errUnknownOutput) || !strings.Contains(err.Error(), "verdict") {

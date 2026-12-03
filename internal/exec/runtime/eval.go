@@ -2538,10 +2538,14 @@ func (ec *EvalContext) applyInvocation(target *invocationTarget, callArgs calcAr
 }
 
 // atSite is args with the site of the invocation, for a calc whose body holds a
-// restated declaration: its value reads what is held where the calc is invoked.
+// restated declaration, whose value reads what is held where the calc is invoked,
+// and for a usage declared in a constraint's body, whose own bindings do.
 func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
 	if shape.restated {
 		args.site = ec.statingSite()
+	}
+	if shape.hosted {
+		args.written = ec.nestedEnv(ec.ctx.calcScope(shape.Sym, shape.Sym, ec.scope))
 	}
 	return args
 }

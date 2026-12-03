@@ -1818,7 +1818,7 @@ func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
 		for _, f := range site.frames {
 			visible := f.visibleNames()
 			for name := range visible {
-				if !e.ctx.statedAround(s.Scope, name, stating) {
+				if !e.ctx.boundAround(f, s.Scope, name, stating) {
 					delete(visible, name)
 				}
 			}
@@ -1829,7 +1829,7 @@ func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
 	}
 	if ec.features == nil {
 		for name, feature := range site.features {
-			if e.ctx.statedAround(s.Scope, name, stating) {
+			if e.ctx.statedAround(s.Scope, name, stating) != nil {
 				if ec.features == nil {
 					ec.features = make(map[string]scopedExpr)
 				}
@@ -1855,24 +1855,46 @@ func (ec *EvalContext) statingSite() statingSite {
 	return statingSite{frames: slices.Clone(ec.frames), features: ec.features}
 }
 
-// statedAround reports whether name, written in scope, denotes a feature of a behavior
-// the calc stating is nested in: one its expressions read from that behavior's run.
-func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
-	sym, ok := ctx.model.resolvedName(scope, name, nil)
-	if !ok || sym == nil {
-		return false
+// boundAround reports whether f binds, under name, a feature of a behavior around the calc
+// stating that f holds a run of: name as written in scope, or a name written there that f
+// binds under name.
+func (ctx *Context) boundAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	if ctx.heldAround(f, scope, name, stating) {
+		return true
 	}
-	owner := enclosingBehavior(sym)
-	if owner == nil {
-		return false
-	}
-	// A part or a package around the calc is no run: its features are read as declared.
-	for around := enclosingBehavior(stating); holdsRunningValues(around) || isConstraintSymbol(around); around = enclosingBehavior(around) {
-		if ctx.isOrSpecializes(around, owner) {
+	for written, bound := range f.aliases {
+		if bound == name && ctx.heldAround(f, scope, written, stating) {
 			return true
 		}
 	}
 	return false
+}
+
+// heldAround reports whether name, written in scope, denotes a feature of a behavior the
+// calc stating is nested in, of which f holds a run or plain bindings.
+func (ctx *Context) heldAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	owner := ctx.statedAround(scope, name, stating)
+	return owner != nil && (f.running() == nil && len(f.merged) == 0 || f.runs(ctx, owner))
+}
+
+// statedAround is the behavior the calc stating is nested in that name, written in scope,
+// denotes a feature of: one its expressions read from that behavior's run. nil for none.
+func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) *symbols.Symbol {
+	sym, ok := ctx.model.resolvedName(scope, name, nil)
+	if !ok || sym == nil {
+		return nil
+	}
+	owner := enclosingBehavior(sym)
+	if owner == nil {
+		return nil
+	}
+	// A part or a package around the calc is no run: its features are read as declared.
+	for around := enclosingBehavior(stating); holdsRunningValues(around) || isConstraintSymbol(around); around = enclosingBehavior(around) {
+		if ctx.isOrSpecializes(around, owner) {
+			return owner
+		}
+	}
+	return nil
 }
 
 // assign runs an assignment statement and returns the value it wrote.

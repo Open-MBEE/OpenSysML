@@ -674,12 +674,56 @@ type conditionCheck struct {
 	// the performance's own values and those around it. empty outside a run.
 	frames []frame
 
+	// host is the behavior whose run an invoked predicate declared in its body also
+	// reads in bindings, and inherited the bindings without that run: what a condition
+	// written outside host, which the predicate inherits, reads. nil outside a run.
+	host      *symbols.Symbol
+	inherited frame
+
 	// negated inverts the verdict: the element asserts that its required
 	// conditions do not all hold (`assert not …`, Invariant::isNegated).
 	negated bool
 
 	// about is the requirement whose claim a satisfaction judges; nil reads sym.
 	about *symbols.Symbol
+}
+
+// readBy is the check as cond reads it: without the enclosing run's bindings for a
+// condition written outside the behavior that run is of.
+func (c conditionCheck) readBy(cond Condition) conditionCheck {
+	if c.host == nil {
+		return c
+	}
+	if scope := cond.writtenIn(); scope != nil && !scopeWithin(scope, c.host) {
+		c.bindings = c.inherited
+	}
+	return c
+}
+
+// writtenIn is the scope the condition's expressions are written in; nil for an empty group.
+func (c Condition) writtenIn() *symbols.Scope {
+	if c.Scope != nil {
+		return c.Scope
+	}
+	for _, member := range c.Group {
+		if scope := member.writtenIn(); scope != nil {
+			return scope
+		}
+	}
+	return nil
+}
+
+// scopeWithin reports whether scope is the body of behavior or of a declaration in it.
+func scopeWithin(scope *symbols.Scope, behavior *symbols.Symbol) bool {
+	for ; scope != nil; scope = scope.Parent() {
+		if owner := scope.Owner(); owner != nil {
+			return owner == behavior || declaredWithin(owner, behavior)
+		}
+		if !scope.BodyLocal() {
+			return false
+		}
+	}
+	return false
 }
 
 // name returns how the checked element is named in messages.
@@ -735,10 +779,11 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 		if err := ctx.circularCondition(check, cond); err != nil {
 			return conditionVerdict{}, err
 		}
+		read := check.readBy(cond)
 		if cond.Steps != nil && !cond.Negated {
 			// The body's steps ran once; each condition it left is judged on its
 			// own Required, as the conditions of a body stating no steps are.
-			verdict, done, err := ctx.evaluateStepsConditions(activation, check, cond, features, self)
+			verdict, done, err := ctx.evaluateStepsConditions(activation, read, cond, features, self)
 			if err != nil {
 				return conditionVerdict{}, err
 			}
@@ -747,7 +792,7 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 			}
 			continue
 		}
-		holds, err := ctx.conditionHolds(activation, cond, features, self, check.occurrence, check.frames, check.bindings)
+		holds, err := ctx.conditionHolds(activation, cond, features, self, check.occurrence, check.frames, read.bindings)
 		if err != nil {
 			return conditionVerdict{}, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
