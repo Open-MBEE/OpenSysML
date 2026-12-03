@@ -507,7 +507,7 @@ func (s *SymbolIDs) implicitMembershipID(rel *symbols.ImplicitRelationship, doc 
 		if !ok {
 			return "", false
 		}
-		return base + filterMembershipSuffix, true
+		return base + filterMembershipSuffixAt(rel.Member.Expr.Index), true
 	}
 	if node, ok := semantics.SubactionMemberOf(rel.Owner, rel.Member); ok {
 		// An action a subaction performs is owned through the member written as the membership.
@@ -642,14 +642,14 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// The wrapper's referent is the condition, minted off the wrapper (changeArgument).
 		return s.partID(owner, "change")
 	case symbols.ExpressionChainFeature, symbols.ExpressionOperand:
-		if sym.Expr.Slot == "filter" && owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
+		if owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
 			// A filter package's condition is minted off the import written with the filter.
 			filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
 			base, ok := s.of(filtered)
 			if !ok {
 				return "", false
 			}
-			return rdf.ExpressionNodeID(base, xFilter), true
+			return rdf.ExpressionNodeID(base, sym.Expr.Slot), true
 		}
 		return s.partID(owner, sym.Expr.Slot)
 	case symbols.ExpressionAccess:

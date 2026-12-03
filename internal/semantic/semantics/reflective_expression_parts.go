@@ -478,7 +478,7 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		return out
 	}
 	if IsFilterPackage(sym) {
-		out := []*symbols.Symbol{m.filterPackagePartsOf(sym).membership}
+		out := m.filterPackagePartsOf(sym).memberships
 		m.memberships[sym] = out
 		return out
 	}

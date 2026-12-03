@@ -529,6 +529,7 @@ func (p *Parser) parseParenOrSequence(start int) ast.Node {
 	}
 	seq := &ast.SequenceExpr{Elements: elems}
 	seq.NodeSpan = p.spanFrom(start)
+	seq.LinkTail()
 	return seq
 }
 
@@ -543,6 +544,7 @@ func (p *Parser) parseSequenceExpr(close lexer.Kind) ast.Node {
 	}
 	seq := &ast.SequenceExpr{Elements: elems}
 	seq.NodeSpan = p.spanFrom(start)
+	seq.LinkTail()
 	return seq
 }
 

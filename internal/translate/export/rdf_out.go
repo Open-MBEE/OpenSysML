@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -879,6 +880,15 @@ func importMetaclass(imported, exposed string, expose bool) string {
 	return imported
 }
 
+// filterMembershipSuffixAt is the suffix of a filter package's ElementFilterMembership for
+// the bracket at index: the plain one for the first, numbered from the second on.
+func filterMembershipSuffixAt(index int) string {
+	if index == 0 {
+		return filterMembershipSuffix
+	}
+	return filterMembershipSuffix + strconv.Itoa(index)
+}
+
 // importTarget types the import subject by what it imports and states the
 // target: a namespace directly, a membership once the walk has minted it.
 func (e *encoder) importTarget(subject, owner rdf.Term, head func(rdf.Term), n *ast.Import) {
@@ -906,8 +916,6 @@ func (e *encoder) importTarget(subject, owner rdf.Term, head func(rdf.Term), n *
 func (e *encoder) filterPackage(subject, owner rdf.Term, within string, n *ast.Import) error {
 	pkg := e.ids.minted(rdf.RelationshipIRI(subject, filterPackageSuffix), subject, filterPackageSuffix)
 	inner := e.ids.minted(rdf.RelationshipIRI(pkg, filterImportSuffix), pkg, filterImportSuffix)
-	membership := e.ids.minted(rdf.RelationshipIRI(pkg, filterMembershipSuffix), pkg, filterMembershipSuffix)
-	condition := e.ids.mintedNode(rdf.ExpressionIRI(subject, xFilter), subject, xFilter)
 	outerClass := e.metaclassOf(subject)
 
 	e.typed(pkg, mPackage)
@@ -938,15 +946,26 @@ func (e *encoder) filterPackage(subject, owner rdf.Term, within string, n *ast.I
 	e.graph.Add(pkg, e.sysml(pOwnedImport), inner)
 
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
-	e.graph.Add(subject, e.sysx(xFilter), condition)
-	if err := e.expressionNode(condition, within, n.FilterExpr); err != nil {
-		return err
+	conditions := n.FilterConditions()
+	for i, written := range conditions {
+		suffix, slot := filterMembershipSuffixAt(i), semantics.FilterConditionSlot(i)
+		membership := e.ids.minted(rdf.RelationshipIRI(pkg, suffix), pkg, suffix)
+		condition := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+		if len(conditions) == 1 {
+			e.graph.Add(subject, e.sysx(xFilter), condition)
+		} else {
+			// One membership per bracket (KerML 8.2.3.4.2), in the order written.
+			e.graph.Add(membership, e.sysx(xMemberIndex), rdf.Int(i))
+		}
+		if err := e.expressionNode(condition, within, written); err != nil {
+			return err
+		}
+		e.emitMembershipCore(membership, condition, pkg, mElementFilterMembership, true)
+		e.graph.Add(membership, e.sysml(pVisibility), rdf.String("private"))
+		e.graph.Add(membership, e.sysml(pCondition), condition)
+		e.graph.Add(pkg, e.sysml(pOwnedRelationship), membership)
+		e.graph.Add(pkg, e.sysml(pOwnedMembership), membership)
 	}
-	e.emitMembershipCore(membership, condition, pkg, mElementFilterMembership, true)
-	e.graph.Add(membership, e.sysml(pVisibility), rdf.String("private"))
-	e.graph.Add(membership, e.sysml(pCondition), condition)
-	e.graph.Add(pkg, e.sysml(pOwnedRelationship), membership)
-	e.graph.Add(pkg, e.sysml(pOwnedMembership), membership)
 	return nil
 }
 

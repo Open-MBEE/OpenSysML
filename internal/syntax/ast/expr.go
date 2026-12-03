@@ -208,6 +208,24 @@ type BodyParam struct {
 type SequenceExpr struct {
 	NodeBase
 	Elements []Node
+	tail     *SequenceExpr
+}
+
+// Tail is the `b, c` that the binary `,` of `a, b, c` applies to (KerML 8.2.5.8.2), nil for
+// two elements or fewer; it is no node of the tree.
+func (s *SequenceExpr) Tail() *SequenceExpr { return s.tail }
+
+// LinkTail builds the tails of s once its elements and their spans are set.
+func (s *SequenceExpr) LinkTail() {
+	for ; len(s.Elements) > 2; s = s.tail {
+		rest := s.Elements[1:]
+		first, last := rest[0], rest[len(rest)-1]
+		if first == nil || last == nil {
+			return
+		}
+		s.tail = &SequenceExpr{Elements: rest}
+		s.tail.NodeSpan = source.Span{Offset: first.Span().Offset, Len: last.Span().End() - first.Span().Offset}
+	}
 }
 
 // MetadataAccessExpr is `ref . metadata`.
