@@ -172,6 +172,28 @@
               (Membership visibility="default"
                 (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
                   (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s20>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s21>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s22>" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (Multiplicity range=false
+                (LiteralInteger value="2"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
                     (*ast.QualifiedName))))))))
       (Membership visibility="default"
         (Definition kind="state" abstract=false variation=false name="S"

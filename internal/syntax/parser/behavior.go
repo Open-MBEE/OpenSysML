@@ -2813,14 +2813,20 @@ func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Tri
 	// read as the declaration's name.
 	if p.acceptKeyword("action") && !p.atKeyword("accept") {
 		if p.atName() || p.at(lexer.Lt) {
-			action.Ident = p.parseIdentification()
+			action.Ident = p.parseIdentificationStopping("accept", "ordered", "nonunique")
 		}
 		p.parseFeatureSpecializationPart(action)
 	}
 	if !p.acceptKeyword("accept") {
-		en := p.errorNodeSkip(start, "expected 'accept' after the accept node's declaration")
-		en.SetLeadingTrivia(trivia)
-		return en
+		// An unfinished clause took `accept` for its target: the declaration
+		// read so far is kept, as a plain action's is, and parsing resumes here.
+		p.error(p.peek().Span, "expected 'accept' after the accept node's declaration")
+		action.NodeSpan = p.spanFrom(start)
+		action.SetLeadingTrivia(trivia)
+		m := &ast.Membership{Visibility: vis, Member: action}
+		m.NodeSpan = action.Span()
+		m.SetLeadingTrivia(trivia)
+		return m
 	}
 
 	param := p.parsePayloadParameter()

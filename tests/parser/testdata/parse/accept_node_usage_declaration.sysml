@@ -29,6 +29,9 @@ package AcceptNodeUsageDeclaration {
 		action n16 [2] : T accept sig : Sig;
 		then action n17 : T accept sig : Sig;
 		action n19 references base accept sig : Sig;
+		action <s20> accept sig : Sig;
+		action <s21> : T accept sig : Sig;
+		action <s22> [2] ordered accept sig : Sig;
 	}
 	state def S {
 		state s1 {

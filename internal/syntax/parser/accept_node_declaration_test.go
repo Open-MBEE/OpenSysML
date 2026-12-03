@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -28,6 +29,10 @@ func TestAcceptNodeUsageDeclaration(t *testing.T) {
 		{"redefinition", "action n :>> base accept sig : Sig;", "n", []ast.RelationshipKind{ast.RelRedefines}, false},
 		{"references", "action n references base accept sig : Sig;", "n", []ast.RelationshipKind{ast.RelReferences}, false},
 		{"typing and subsetting", "action n : T :> base accept sig : Sig via pt;", "n", []ast.RelationshipKind{ast.RelTyping, ast.RelSubsets, ast.RelVia}, false},
+		{"short name only", "action <s> accept sig : Sig;", "", nil, false},
+		{"short name then typing", "action <s> : T accept sig : Sig;", "", []ast.RelationshipKind{ast.RelTyping}, false},
+		{"short name then ordered", "action <s> [2] ordered accept sig : Sig;", "", nil, true},
+		{"short name then nonunique", "action <s> [2] nonunique accept sig : Sig;", "", nil, true},
 		{"unnamed typing", "action : T accept sig : Sig;", "", []ast.RelationshipKind{ast.RelTyping}, false},
 		{"unnamed redefinition", "action :>> base accept sig : Sig;", "", []ast.RelationshipKind{ast.RelRedefines}, false},
 		{"body", "action n : T accept sig : Sig { action inner; }", "n", []ast.RelationshipKind{ast.RelTyping}, false},
@@ -125,6 +130,54 @@ func TestActionDeclarationNotAnAcceptNode(t *testing.T) {
 					t.Errorf("declaration %q was read as an accept node", name)
 				}
 			}
+		}
+	}
+}
+
+// TestKerMLFeatureNamedActionTypedByAccept keeps `action` and `accept` as the
+// plain names they are in KerML, where neither is reserved.
+func TestKerMLFeatureNamedActionTypedByAccept(t *testing.T) {
+	p := New(source.New("t.kerml", []byte(`package K {
+		class accept;
+		class B {
+			action : accept;
+			feature action : accept;
+		}
+	}`)))
+	file := p.ParseFile()
+	if len(p.Diagnostics) != 0 {
+		t.Fatalf("expected no diagnostics, got %v", p.Diagnostics)
+	}
+	b := file.Members[0].(*ast.Membership).Member.(*ast.Package).Members[1].(*ast.Membership).Member.(*ast.Usage)
+	for i, m := range b.Members {
+		u, ok := m.(*ast.Membership).Member.(*ast.Usage)
+		if !ok || u.Ident.Name != "action" || u.IsAccept || len(u.Members) != 0 {
+			t.Errorf("member %d is not a feature named action: %#v", i, m.(*ast.Membership).Member)
+		}
+	}
+}
+
+// TestUnfinishedActionAboveAcceptKeepsBoth pins recovery: an unfinished clause
+// that takes `accept` for its target keeps the action and the member below it.
+func TestUnfinishedActionAboveAcceptKeepsBoth(t *testing.T) {
+	for _, head := range []string{"action x :", "action x :>", "action x : T :>"} {
+		p := New(source.New("test", []byte("package P { action def A {\n"+head+"\naccept sig : Sig;\naction last; } }")))
+		file := p.ParseFile()
+		if len(p.Diagnostics) != 1 {
+			t.Errorf("%s: expected one diagnostic, got %v", head, p.Diagnostics)
+		}
+		def := file.Members[0].(*ast.Membership).Member.(*ast.Package).Members[0].(*ast.Membership).Member.(*ast.Definition)
+		var names []string
+		for _, m := range def.Members {
+			if pm, ok := m.(*ast.Membership); ok {
+				m = pm.Member
+			}
+			if u, ok := m.(*ast.Usage); ok {
+				names = append(names, u.Ident.Name)
+			}
+		}
+		if got := strings.Join(names, ","); got != "x,sig,last" {
+			t.Errorf("%s: members %q, want x,sig,last", head, got)
 		}
 	}
 }
