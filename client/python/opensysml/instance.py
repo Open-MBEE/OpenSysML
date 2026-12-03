@@ -3,6 +3,9 @@
 from opensysml.errors import FeatureValueError
 from opensysml.values import UNSET, InstanceRef, feature_value_to_python, value_to_python
 
+# The codes of the warnings a graph cut short carries, one per reason.
+GRAPH_CUTOFF_CODES = ("graph-object-bound", "graph-depth-bound", "graph-recursive-type")
+
 
 class Instance:
     """Represents a runtime instance of a part/usage.
@@ -15,6 +18,7 @@ class Instance:
     always wins: a feature named like one of the class's own members —
     ``id``, ``type_symbol_id``, ``features``, ``owner``, ``feature``,
     ``feature_symbol_id``, ``index``, ``path``, ``reached_by``, ``paths``,
+    ``diagnostics``, ``cutoffs``, ``complete``,
     ``get`` or any other method — is read by name instead, ``inst["path"]``
     or ``inst.get("path")``.
 
@@ -22,9 +26,13 @@ class Instance:
         id (int): Unique instance identifier
         type_symbol_id (str): FQN of the def/usage this instantiates
         features (dict): Feature name → Python value
+        diagnostics (list): the Diagnostic warnings the graph came with
+        complete (bool): False when the graph was cut short; ``cutoffs`` are
+            the warnings naming the references left unexpanded
     """
 
-    def __init__(self, pb_instance, graph=None, _wrappers=None, _connection=None, _model_hash=None):
+    def __init__(self, pb_instance, graph=None, _wrappers=None, _connection=None, _model_hash=None,
+                 _diagnostics=None):
         """Initialize from protobuf Instance message.
 
         Args:
@@ -35,8 +43,11 @@ class Instance:
             _connection: the connection that instantiated the graph, which
                 ``paths()`` asks for every path to the object
             _model_hash: the model the graph was instantiated in
+            _diagnostics: the Diagnostic list the response carried, shared by
+                every instance of one graph
         """
         self._pb = pb_instance
+        self._diagnostics = _diagnostics if _diagnostics is not None else []
         self._connection = _connection
         self._model_hash = _model_hash
         # The graph is shared by every instance of one response, never mutated.
@@ -48,6 +59,27 @@ class Instance:
             self._graph = {**graph, pb_instance.id: pb_instance}
         self._wrappers = _wrappers if _wrappers is not None else {}
         self._wrappers[pb_instance.id] = self
+
+    @property
+    def diagnostics(self):
+        """The diagnostics the service answered the graph with (list of
+        Diagnostic), the same list on every instance of one graph. A graph cut
+        short carries one warning per reason, coded ``graph-object-bound``,
+        ``graph-depth-bound`` or ``graph-recursive-type``, whose message names
+        the references left unexpanded."""
+        return list(self._diagnostics)
+
+    @property
+    def cutoffs(self):
+        """The warnings saying the graph was cut short (list of Diagnostic);
+        empty for a whole graph."""
+        return [d for d in self._diagnostics if d.code in GRAPH_CUTOFF_CODES]
+
+    @property
+    def complete(self):
+        """False when the graph was cut short, so that some feature value names
+        an object the graph does not hold; ``cutoffs`` says where and why."""
+        return not self.cutoffs
 
     @property
     def id(self):
@@ -115,7 +147,8 @@ class Instance:
         pb_child = self._graph.get(instance_id)
         if pb_child is None:
             return InstanceRef(instance_id)
-        return Instance(pb_child, self._graph, self._wrappers, self._connection, self._model_hash)
+        return Instance(pb_child, self._graph, self._wrappers, self._connection, self._model_hash,
+                        self._diagnostics)
 
     @property
     def reached_by(self):

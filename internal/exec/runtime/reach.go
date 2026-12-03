@@ -77,6 +77,26 @@ func (b TraversalBounds) within(depth, objects int) bool {
 	return (b.Depth <= 0 || depth <= b.Depth) && (b.Objects <= 0 || objects < b.Objects)
 }
 
+// CutoffReason is why a traversal did not reach an object a reached one holds.
+type CutoffReason int
+
+const (
+	// CutObjects is the object bound: the traversal already held bounds.Objects.
+	CutObjects CutoffReason = iota + 1
+	// CutDepth is the depth bound: the holder is bounds.Depth steps from the root.
+	CutDepth
+	// CutRecursiveType is the recursive-type stop: an object on the path from
+	// the root already has the held object's type. No bound lifts it.
+	CutRecursiveType
+)
+
+// Cutoff is one object the traversal did not reach, with the first reference
+// to it the traversal passed: Reach is how it would have been reached.
+type Cutoff struct {
+	Reason CutoffReason
+	Reach  Reach
+}
+
 // Reached is what Traverse reached.
 type Reached struct {
 	// Reaches are the objects reached, the root first, each once in the order
@@ -84,6 +104,9 @@ type Reached struct {
 	Reaches []Reach
 	// Truncated reports that the object bound cut the traversal short.
 	Truncated bool
+	// Cutoffs are the held objects not reached, each once by the first reference
+	// to it, those at the depth bound last. Empty when Reaches is the whole graph.
+	Cutoffs []Cutoff
 }
 
 // Traverse walks the objects reachable from root through their feature values
@@ -99,7 +122,18 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 	seen := make(map[int64]bool)
 	onPath := make(map[*Instance]bool)
 	typesOnPath := make(map[*symbols.Symbol]bool)
+	var passed []Cutoff
+	var atDepth []Reach
 
+	held := func(reach Reach, step PathStep) Reach {
+		return Reach{
+			Object:  step.Object,
+			Holder:  reach.Object,
+			Feature: step.Feature,
+			Index:   step.Index,
+			Steps:   append(slices.Clip(reach.Steps), step),
+		}
+	}
 	var walk func(reach Reach)
 	walk = func(reach Reach) {
 		cur := reach.Object
@@ -109,12 +143,14 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		if !bounds.within(reach.Depth(), len(t.Reaches)) {
 			if bounds.Objects > 0 && len(t.Reaches) >= bounds.Objects {
 				t.Truncated = true
+				passed = append(passed, Cutoff{Reason: CutObjects, Reach: reach})
 			}
 			return
 		}
 		seen[cur.ID] = true
 		t.Reaches = append(t.Reaches, reach)
 		if bounds.Depth > 0 && reach.Depth() >= bounds.Depth {
+			atDepth = append(atDepth, reach)
 			return
 		}
 		onPath[cur] = true
@@ -125,18 +161,28 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		}()
 		for _, step := range ctx.heldSteps(cur) {
 			if typesOnPath[step.Object.Type] {
+				passed = append(passed, Cutoff{Reason: CutRecursiveType, Reach: held(reach, step)})
 				continue
 			}
-			walk(Reach{
-				Object:  step.Object,
-				Holder:  cur,
-				Feature: step.Feature,
-				Index:   step.Index,
-				Steps:   append(slices.Clip(reach.Steps), step),
-			})
+			walk(held(reach, step))
 		}
 	}
 	walk(Reach{Object: root})
+
+	// Read after the walk, in the order a serializer reads Reaches, so the
+	// objects this reading materializes keep the ids they had before.
+	for _, reach := range atDepth {
+		for _, step := range ctx.heldSteps(reach.Object) {
+			passed = append(passed, Cutoff{Reason: CutDepth, Reach: held(reach, step)})
+		}
+	}
+	for _, cut := range passed {
+		if seen[cut.Reach.Object.ID] {
+			continue // reached by another path, or already reported
+		}
+		seen[cut.Reach.Object.ID] = true
+		t.Cutoffs = append(t.Cutoffs, cut)
+	}
 	return t
 }
 

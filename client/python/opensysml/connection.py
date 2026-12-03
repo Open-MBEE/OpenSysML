@@ -2617,7 +2617,9 @@ class Connection:
             model_hash (str): Hash from ParseFile response
             
         Returns:
-            Instance object
+            Instance object. Its ``diagnostics`` are the warnings the service
+            answered with, and ``complete`` is False when the graph was cut
+            short and a feature value names an object the graph does not hold.
             
         Raises:
             ExecutionError: If instantiation fails
@@ -2640,7 +2642,10 @@ class Connection:
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+        )
 
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the

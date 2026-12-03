@@ -1567,10 +1567,12 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	}
 	held.hold(sym, inst)
 
+	// A graph cut short says so: the response then names ids it does not hold.
+	diagnostics := append(RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached), graph.CutoffDiagnostics(nil)...)
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }
 

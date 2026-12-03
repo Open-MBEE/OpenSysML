@@ -76,6 +76,31 @@ class TestRuntimeIntegration:
         assert instance.type_symbol_id == "Test::SimplePart"
         assert instance.id > 0
     
+    def test_instantiate_reports_a_graph_cut_short(self):
+        """A recursive type stops the graph, and the instance says where."""
+        from opensysml.values import InstanceRef
+
+        src = '''
+        package Demo {
+            part def Leaf { attribute v = 1; }
+            part def Node { attribute v = 1; part next : Node; part leaf : Leaf; }
+        }
+        '''
+        model = self.conn.load_from_content(src)
+
+        node = self.conn.instantiate("Demo::Node", model.hash)
+        assert isinstance(node.next, InstanceRef)
+        assert not node.complete and not node.leaf.complete
+        assert [d.code for d in node.cutoffs] == ["graph-recursive-type"]
+        assert node.cutoffs[0].severity == "warning"
+        assert node.cutoffs[0].message == (
+            "graph stops at a recursive type: 1 object not expanded: "
+            f"next -> #{node.next.id} (a Node within a Node)"
+        )
+
+        leaf = self.conn.instantiate("Demo::Leaf", model.hash)
+        assert leaf.complete and leaf.cutoffs == []
+
     def test_instantiate_returns_pythonic_values(self):
         """Slot values arrive as Python scalars, not protobuf messages."""
         src = '''
