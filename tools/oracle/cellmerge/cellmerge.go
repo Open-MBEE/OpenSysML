@@ -3,6 +3,7 @@
 package cellmerge
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
@@ -97,10 +98,60 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 	}
 	result.Content = []byte(content)
 	// Lines are merged without their syntax, so a list may come out with a separator astray.
-	if json.Valid(ours) && json.Valid(theirs) && !json.Valid(result.Content) {
-		return nil, &Conflict{Reason: "the merged lines are no JSON document, as both sides are"}
+	// Nor do they tell a row both sides added from two rows, where each side wrote its own text.
+	if json.Valid(ours) && json.Valid(theirs) {
+		switch {
+		case !json.Valid(result.Content):
+			return nil, &Conflict{Reason: "the merged lines are no JSON document, as both sides are"}
+		case twiceNamed(result.Content) && !twiceNamed(ours) && !twiceNamed(theirs):
+			return nil, &Conflict{Reason: "the merged lines name a member of a JSON object twice, as neither side does"}
+		}
 	}
 	return result, nil
+}
+
+// twiceNamed reports a JSON document an object of which names a member twice, of which a reader
+// keeps one value without a word.
+func twiceNamed(document []byte) bool {
+	// names is nil in a list; name tells that an object's next token names a member.
+	type level struct {
+		names map[string]bool
+		name  bool
+	}
+	var open []level
+	decoder := json.NewDecoder(bytes.NewReader(document))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		switch token {
+		case json.Delim('{'):
+			open = append(open, level{names: make(map[string]bool), name: true})
+			continue
+		case json.Delim('['):
+			open = append(open, level{})
+			continue
+		case json.Delim('}'), json.Delim(']'):
+			open = open[:len(open)-1]
+		}
+		if len(open) == 0 {
+			continue
+		}
+		top := &open[len(open)-1]
+		if top.names == nil {
+			continue
+		}
+		if !top.name {
+			top.name = true
+			continue
+		}
+		name := token.(string)
+		if top.names[name] {
+			return true
+		}
+		top.names[name], top.name = true, false
+	}
 }
 
 // merging is the merged file under construction: the lines placed so far and the lines theirs

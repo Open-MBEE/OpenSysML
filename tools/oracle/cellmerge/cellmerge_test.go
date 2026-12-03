@@ -172,3 +172,25 @@ func TestAMergeThatBreaksAJSONDocumentConflicts(t *testing.T) {
 	requireConflict(t, base, lastRemoved, oneInserted, "no JSON document")
 	requireConflict(t, base, oneInserted, lastRemoved, "no JSON document")
 }
+
+// A row both sides added with different tallies is two rows of one name, which a reader takes for the later one.
+func TestARowBothSidesAddedWithDifferentTalliesConflicts(t *testing.T) {
+	const name, added = "\"Feature.name\": [9,0,8],", "\n    \"Feature.named\": "
+	ours := strings.Replace(rows, name, name+added+"[1,0,0],", 1)
+	theirs := strings.Replace(rows, name, name+added+"[0,2,0],", 1)
+	requireConflict(t, rows, ours, theirs, "a member of a JSON object twice")
+	requireConflict(t, rows, theirs, ours, "a member of a JSON object twice")
+	// Nor where ours rewrote the row theirs added it after.
+	ours = strings.Replace(ours, "[9,0,8]", "[17,0,0]", 1)
+	requireConflict(t, rows, ours, theirs, "a member of a JSON object twice")
+	requireConflict(t, rows, theirs, ours, "a member of a JSON object twice")
+}
+
+// A member named twice by a side already is that side's, not the merge's.
+func TestAMemberASideNamedTwiceMerges(t *testing.T) {
+	twice := strings.Replace(rows, "\"Feature.output\": [0,0,8]", "\"Feature.output\": [0,0,8],\n    \"Feature.output\": [0,0,8]", 1)
+	theirs := strings.Replace(twice, "[9,0,8]", "[17,0,0]", 1)
+	if got := string(merge(t, twice, twice, theirs).Content); got != theirs {
+		t.Errorf("got %s, want %s", got, theirs)
+	}
+}
