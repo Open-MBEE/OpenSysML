@@ -27,6 +27,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		offset := at.offset(params.Position)
 		c.replaced = protocol.NewOptional(at.rangeOf(writtenName(doc.Content, offset)))
 		c.qualifier = at.rangeOf(writtenQualifier(doc.Content, offset))
+		c.segment = at.rangeOf(writtenSegment(doc.Content, offset))
 		scope := enclosingScope(doc.Scope, offset)
 		if path, ok := memberPathBefore(doc.Content, offset); ok {
 			members := s.ws.MembersOnPath(scope, path, separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
@@ -238,6 +239,8 @@ type completionItems struct {
 	replaced protocol.Optional[protocol.Range]
 	// qualifier is the first segment of that name with its `::`, which a qualifier takes the place of.
 	qualifier protocol.Range
+	// segment is the segment of that name at the cursor, which a package or namespace takes the place of.
+	segment protocol.Range
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -299,8 +302,11 @@ func (c *completionItems) addSymbol(s *Server, sym *symbols.Symbol) {
 		item.Documentation = doc
 	}
 	named := c.addNamed
-	if c.usageTarget && qualifies {
+	switch {
+	case c.usageTarget && qualifies:
 		named = c.addQualifier
+	case qualifies:
+		named = c.addSegment
 	}
 	name := symbols.MemberName(sym)
 	if shadowed {
@@ -402,6 +408,15 @@ func (c *completionItems) addQualifier(item protocol.CompletionItem, label strin
 		item.TextEdit = &protocol.TextEdit{Range: c.qualifier, NewText: text}
 	}
 	c.add(item)
+}
+
+// addSegment offers item under the name label in place of the segment at the cursor alone, so the
+// members written after a package or namespace stay: `Mod|::Motor` becomes `Modules::Motor`.
+func (c *completionItems) addSegment(item protocol.CompletionItem, label string) {
+	if !c.replaced.IsZero() {
+		item.TextEdit = &protocol.TextEdit{Range: c.segment, NewText: source.NameText(label)}
+	}
+	c.addNamed(item, label)
 }
 
 // addNamedSymbol offers sym under a visible spelling of its own — an alias name
@@ -667,6 +682,16 @@ func writtenQualifier(content []byte, i int) source.Span {
 		return source.Span{Offset: start, Len: end + 2 - start}
 	}
 	return source.Span{Offset: start, Len: i - start}
+}
+
+// writtenSegment returns the span of the one segment the cursor at i is in or before: `Mod` of
+// `Mod|::Motor`, and what is typed up to i where the name there does not reach it.
+func writtenSegment(content []byte, i int) source.Span {
+	if i > len(content) {
+		i = len(content)
+	}
+	start := typedNameStart(content, i)
+	return source.Span{Offset: start, Len: max(nameEnd(content, start), i) - start}
 }
 
 // nameEnd returns the offset at which the name starting at i ends, a quoted name past its closing
