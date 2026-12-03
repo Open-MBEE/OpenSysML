@@ -17,3 +17,5 @@
   `loop` whose body is declared (`loop action l { … } until c;`) stays that loop instead of
   gaining an `in attribute;` member, and a named `if` whose named branch refers to a member
   outside it (`action t if c action a { perform q; }`) is no longer refused.
+- A succession to an unnamed member inside a branch or loop body (`if c { perform q; action r;
+  first r then q; }`) reads back from `-interchange`, where it was refused.

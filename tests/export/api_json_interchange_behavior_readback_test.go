@@ -182,6 +182,18 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			laid:  "        } else if x > 1 action a2 {\n            perform q;\n        } else action a3 {\n            perform q;\n        }\n",
 		},
 		{
+			name:  "succession to a perform inside a named branch",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 3 action a1 { perform q; action r; first r then q; } }\n}\n",
+			want:  "first r then q;",
+			laid:  "        if x > 3 action a1 {\n            perform q;\n            action r;\n            succession first r then q;\n        }\n",
+		},
+		{
+			name:  "succession to a perform inside a braced branch and a loop body",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 3 { perform q; action r; first r then q; } while x > 3 action w { perform q; action r; first r then q; } }\n}\n",
+			want:  "first r then q;",
+			laid:  "        while x > 3 action w {\n            perform q;\n            action r;\n            succession first r then q;\n        }\n",
+		},
+		{
 			name:  "while loop with a typed unnamed body",
 			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
 			want:  "while x > 1 action : A {",

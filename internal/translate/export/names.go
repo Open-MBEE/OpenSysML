@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -400,12 +401,15 @@ func writtenKeys(references map[nameKey]wantedReference) map[nameKey]nameKey {
 	written := map[nameKey]nameKey{}
 	shared := map[nameKey]bool{}
 	for key, ref := range references {
-		as := nameKey{member: key.member, target: ref.written}
-		if _, dup := written[as]; dup {
-			shared[as] = true
-			continue
+		// A spelling through an anonymous member reads back with that member's place quoted.
+		for _, spelling := range slices.Compact([]string{ref.written, mappingQualifiedNameFromSpec(ref.written)}) {
+			as := nameKey{member: key.member, target: spelling}
+			if _, dup := written[as]; dup {
+				shared[as] = true
+				continue
+			}
+			written[as] = key
 		}
-		written[as] = key
 	}
 	for as := range shared {
 		delete(written, as)
