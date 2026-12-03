@@ -4798,9 +4798,15 @@ type GetElementPropertiesRequest struct {
 	Properties []string `protobuf:"bytes,3,rep,name=properties,proto3" json:"properties,omitempty"`
 	// What element_id is, stated rather than guessed; read with the "symbol_lookup_kind"
 	// capability. An alias named by qualified name answers as its membership.
-	Lookup        LookupKind `protobuf:"varint,4,opt,name=lookup,proto3,enum=sysml.LookupKind" json:"lookup,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Lookup LookupKind `protobuf:"varint,4,opt,name=lookup,proto3,enum=sysml.LookupKind" json:"lookup,omitempty"`
+	// Read the model with its implied relationships included (KerML 8.3.2.1), as Convert's
+	// include-implied form writes it: every element states isImpliedIncluded and owns the
+	// relationships the semantic constraints imply, so a succession's unwritten source end
+	// has its ReferenceSubsetting. Unset, no element owns an implied relationship. Read with
+	// the "element_properties_implied" capability.
+	IncludeImplied bool `protobuf:"varint,5,opt,name=include_implied,json=includeImplied,proto3" json:"include_implied,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetElementPropertiesRequest) Reset() {
@@ -4859,6 +4865,13 @@ func (x *GetElementPropertiesRequest) GetLookup() LookupKind {
 		return x.Lookup
 	}
 	return LookupKind_LOOKUP_KIND_UNSPECIFIED
+}
+
+func (x *GetElementPropertiesRequest) GetIncludeImplied() bool {
+	if x != nil {
+		return x.IncludeImplied
+	}
+	return false
 }
 
 // GetElementPropertiesResponse is one property entry per requested name, in
@@ -20699,7 +20712,7 @@ const file_sysml_proto_rawDesc = "" +
 	"\tmember_of\x18\x06 \x01(\tR\bmemberOf\"Q\n" +
 	"\x0eSymbolResponse\x12)\n" +
 	"\x06symbol\x18\x01 \x01(\v2\x11.sysml.SymbolInfoR\x06symbol\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\xa6\x01\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\xcf\x01\n" +
 	"\x1bGetElementPropertiesRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x1d\n" +
@@ -20708,7 +20721,8 @@ const file_sysml_proto_rawDesc = "" +
 	"\n" +
 	"properties\x18\x03 \x03(\tR\n" +
 	"properties\x12)\n" +
-	"\x06lookup\x18\x04 \x01(\x0e2\x11.sysml.LookupKindR\x06lookup\"\xe1\x01\n" +
+	"\x06lookup\x18\x04 \x01(\x0e2\x11.sysml.LookupKindR\x06lookup\x12'\n" +
+	"\x0finclude_implied\x18\x05 \x01(\bR\x0eincludeImplied\"\xe1\x01\n" +
 	"\x1cGetElementPropertiesResponse\x12+\n" +
 	"\aelement\x18\x01 \x01(\v2\x11.sysml.ElementRefR\aelement\x126\n" +
 	"\n" +

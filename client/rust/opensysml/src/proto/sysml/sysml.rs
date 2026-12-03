@@ -1206,6 +1206,13 @@ pub struct GetElementPropertiesRequest {
     /// capability. An alias named by qualified name answers as its membership.
     #[prost(enumeration="LookupKind", tag="4")]
     pub lookup: i32,
+    /// Read the model with its implied relationships included (KerML 8.3.2.1), as Convert's
+    /// include-implied form writes it: every element states isImpliedIncluded and owns the
+    /// relationships the semantic constraints imply, so a succession's unwritten source end
+    /// has its ReferenceSubsetting. Unset, no element owns an implied relationship. Read with
+    /// the "element_properties_implied" capability.
+    #[prost(bool, tag="5")]
+    pub include_implied: bool,
 }
 /// GetElementPropertiesResponse is one property entry per requested name, in
 /// the request's order, or every property the element carries when none was

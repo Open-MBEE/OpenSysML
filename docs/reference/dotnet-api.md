@@ -6,10 +6,10 @@ between the clients, see [client libraries](clients.md); for a task-oriented wal
 [client/dotnet/README.md](../../client/dotnet/README.md), states every rule below in full, with
 its build, test and conformance procedures.
 
-The client is consumed from a checkout by `ProjectReference`, never from NuGet:
+The client is installed from NuGet, or consumed from a checkout by `ProjectReference`:
 
 ```xml
-<ProjectReference Include="path/to/OpenSysML/client/dotnet/src/OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+<PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
 ```
 
 It is experimental until declared stable, and a release may change any of what this page lists:
@@ -414,7 +414,6 @@ never retried.
 
 ## What the client does not do
 
-- It is not on NuGet, and has no packaged `dotnet` tool, symbol package or SourceLink.
 - It targets `net10.0` only, and makes no Native AOT, trimming, browser or Blazor claim.
 - It has no synchronous API, no notebook display hooks and no DataFrame integration.
 - Its standalone metamodel reader reads the API's element array and sysml-toolkit JSON, not the

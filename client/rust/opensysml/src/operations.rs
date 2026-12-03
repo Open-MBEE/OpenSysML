@@ -510,6 +510,7 @@ impl Connection {
                 element_id: element.to_owned(),
                 properties: properties.iter().map(|p| (*p).to_owned()).collect(),
                 lookup: self.lookup_kind(lookup),
+                include_implied: false,
             },
             &capabilities,
         )?;
