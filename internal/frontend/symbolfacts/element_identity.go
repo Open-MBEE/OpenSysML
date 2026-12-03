@@ -114,7 +114,8 @@ func (sc *Context) ownedElements(sem *semantics.Model, root *symbols.Symbol, dep
 	if depth == 0 || sem == nil {
 		return found
 	}
-	for _, feature := range []string{"ownedElement", "ownedRelationship"} {
+	// ownedMember reaches the ends a `then` succession mints, which its ownedElement leaves out.
+	for _, feature := range []string{"ownedElement", "ownedMember", "ownedRelationship"} {
 		owned, _ := sem.ReflectiveElements(root, feature)
 		for _, element := range owned {
 			found = sc.ownedElements(sem, element, depth-1, seen, found, keep)
@@ -157,8 +158,7 @@ func (sc *Context) composedEndID(end *symbols.Symbol) string {
 	if ownerID == "" {
 		return ""
 	}
-	ends, _ := sc.Semantics.OwnedConnectorEnds(owner)
-	at := slices.Index(ends, end)
+	at := slices.Index(sc.ownedEnds(owner), end)
 	if at < 0 {
 		return ""
 	}
@@ -174,8 +174,7 @@ func (sc *Context) composedEnds(id string) []*symbols.Symbol {
 	var found []*symbols.Symbol
 	// The owner is stated by the id it is reported under, which escapedID may have encoded.
 	for _, connector := range append(sc.Lookup(owner), sc.escapedRoots(owner)...) {
-		ends, _ := sc.Semantics.OwnedConnectorEnds(connector)
-		for _, end := range ends {
+		for _, end := range sc.ownedEnds(connector) {
 			if sc.Identity(end) == "" && sc.composedEndID(end) == id {
 				found = append(found, end)
 			}
