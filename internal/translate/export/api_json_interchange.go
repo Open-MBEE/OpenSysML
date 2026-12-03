@@ -71,6 +71,12 @@ func (w *apiJSONElementWriter) interchangeElement(subject rdf.Term, metaclass st
 		return !declared
 	})
 	semanticElement, evaluated := w.completionElement(subject, metaclass)
+	if membership := firstIRI(w.graph, subject, pOwningMembership); evaluated && membership.Value != "" &&
+		firstIRI(w.graph, subject, pOwner) == membership {
+		// The graph states an `entry` action's owner as the membership it is written through; the
+		// schema's owner is the element that membership belongs to, which the rule derives.
+		element = slices.DeleteFunc(element, func(member apiJSONMember) bool { return member.key == pOwner })
+	}
 	var redefined []apiJSONMetaclassCompletion
 	for _, completion := range apiJSONCompletedPropertiesOf(metaclass) {
 		if completion.redefinedBy != "" {

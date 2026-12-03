@@ -249,6 +249,29 @@ type IfBranchNode struct {
 	Body []Node // statements in the branch body
 }
 
+// Parameter is the element the branch is written as: the action of `action a { … }` (SysML v2
+// § 8.2.2.17.7 ActionBodyParameter) or the `if` after `else` (IfNodeParameterMember); nil for a block.
+func (n *IfBranchNode) Parameter() Node {
+	if n == nil || len(n.Body) != 1 {
+		return nil
+	}
+	member := n.Body[0]
+	if wrapper, ok := member.(*Membership); ok {
+		member = wrapper.Member
+	}
+	switch written := member.(type) {
+	case *Usage:
+		if written.IsBodyParameter {
+			return written
+		}
+	case *IfActionNode:
+		if n.Kind == IfBranchElse {
+			return written
+		}
+	}
+	return nil
+}
+
 // IfActionNode represents conditional: if condition { thenBody } else { elseBody }
 type IfActionNode struct {
 	NodeBase
