@@ -457,6 +457,13 @@ func (d *decoder) payloadText(el *element) (string, error) {
 		}
 	}
 	mult += flags
+	// A value with no specialization takes no multiplicity part: `of p [1] = v` is no PayloadFeature.
+	if valued && mult != "" && len(typed) == 0 && len(rest) == 0 {
+		return "", &UnsupportedError{
+			What: fmt.Sprintf("the payload <%s>", payload.iri),
+			Note: "it states a value and a multiplicity or ordering and no specialization, and a payload written after `of` states those only beside a specialization",
+		}
+	}
 	// A multiplicity part written ahead of the specializations follows the name (`of p[*] ordered : Fuel`)
 	// or opens the declaration (`of [1] : Fuel`), as does one with no typing to follow.
 	if placed, leads := d.multiplicityPlacement(payload); mult != "" && (leads || !placed && len(typed) == 0) {

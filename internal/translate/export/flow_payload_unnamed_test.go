@@ -1,11 +1,13 @@
 package export
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
-
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
@@ -134,34 +136,68 @@ func TestFlagOnANamedFlowPayloadKeepsItsSourceText(t *testing.T) {
 	}
 }
 
-// A payload a graph gives a value and bounds and no specialization has no notation (`of p [1] = v`
-// is no PayloadFeature), so it is refused and no document is written.
+// A payload a graph gives a value and a multiplicity part and no specialization has no notation
+// (`of p [1] = v` is no PayloadFeature), so it is refused as that and no document is written; the
+// same payload with the value alone is written and reads back.
 func TestFlowPayloadWithAValueAndBoundsAndNoSpecializationIsRefused(t *testing.T) {
-	const src = `package M {
-    item def Fuel;
-    part def P {
-        item base : Fuel;
-        action a { out o : Fuel; }
-        action b { in i : Fuel; }
-        flow f of p : Fuel [1] = base from a.o to b.i;
-    }
+	for _, c := range []struct{ payload, written string }{
+		{"p : Fuel [1] = base", ""},
+		{"p [1] : Fuel = base", ""},
+		{"[1] : Fuel = base", ""},
+		{": Fuel [1] default base", ""},
+		{"p : Fuel [1..2] ordered := base", ""},
+		{"p : Fuel ordered = base", ""},
+		{"p : Fuel nonunique = base", ""},
+		{"p : Fuel = base", "flow f of p = base from a.o to b.i;"},
+		{": Fuel = base", "flow f of = base from a.o to b.i;"},
+	} {
+		t.Run(c.payload, func(t *testing.T) {
+			src := "package M {\n    item def Fuel;\n    part def P {\n        item base : Fuel;\n" +
+				"        action a { out o : Fuel; }\n        action b { in i : Fuel; }\n" +
+				"        flow f of " + c.payload + " from a.o to b.i;\n    }\n}\n"
+			notation, err := ToSysML(withoutPayloadTyping(t, withoutSourceLayout(normativeGraph(t, src))))
+			if c.written != "" {
+				if err != nil || !strings.Contains(string(notation), c.written) {
+					t.Fatalf("ToSysML wrote %q with error %v, want %q in it", notation, err, c.written)
+				}
+				if file := parser.New(source.New("m.sysml", notation)); file.ParseFile() == nil || len(file.Diagnostics) != 0 {
+					t.Fatalf("the notation written does not read back: %v\n%s", file.Diagnostics, notation)
+				}
+				return
+			}
+			var unsupported *UnsupportedError
+			if !errors.As(err, &unsupported) || len(notation) != 0 ||
+				!strings.Contains(unsupported.Note, "a value and a multiplicity or ordering and no specialization") {
+				t.Fatalf("ToSysML wrote %q with error %v, want the payload refused for its value and multiplicity part", notation, err)
+			}
+		})
+	}
 }
-`
-	graph := withoutSourceLayout(normativeGraph(t, src))
-	out, typings := rdf.NewGraph(), 0
+
+// withoutPayloadTyping returns graph without the typing of its one flow payload: the FeatureTyping
+// element, every triple naming it, and the payload's own lists of what it owns, which name it too.
+func withoutPayloadTyping(t *testing.T, graph *rdf.Graph) *rdf.Graph {
+	t.Helper()
+	typings := map[string]bool{}
 	for _, triple := range graph.Triples() {
-		if graph.Type(triple.Subject) == rdf.SysML+mPayloadFeature &&
-			triple.Predicate.Value == rdf.SysML+relationshipProperty[ast.RelTyping] {
-			typings++
-			continue
+		if graph.Type(triple.Subject) == rdf.SysML+"FeatureTyping" && triple.Predicate.Value == rdf.SysML+"typedFeature" &&
+			graph.Type(rdf.IRI(triple.Object.Value)) == rdf.SysML+mPayloadFeature {
+			typings[triple.Subject.Value] = true
 		}
-		out.AddTriple(triple)
 	}
-	if typings != 1 {
-		t.Fatalf("dropped %d payload typings, want the one the fixture states", typings)
+	if len(typings) != 1 {
+		t.Fatalf("the graph holds %d payload typings, want the one the fixture states", len(typings))
 	}
-	notation, err := ToSysML(out)
-	if err == nil || len(notation) != 0 {
-		t.Fatalf("ToSysML wrote %q with error %v, want a refusal and no document", notation, err)
+	out := rdf.NewGraph()
+	for _, triple := range graph.Triples() {
+		payload := graph.Type(triple.Subject) == rdf.SysML+mPayloadFeature
+		switch {
+		case typings[triple.Subject.Value], typings[triple.Object.Value]:
+		case payload && triple.Predicate.Value == rdf.SysML+relationshipProperty[ast.RelTyping]:
+		case payload && strings.HasPrefix(triple.Predicate.Value, rdf.AnnotationJSON):
+		default:
+			out.AddTriple(triple)
+		}
 	}
+	return out
 }
