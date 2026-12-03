@@ -279,6 +279,13 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      # A module cache restored from actions/cache is otherwise trusted as it stands; this rehashes it against go.sum.
+      - name: Verify the Go modules against go.sum
+        run: |
+          go mod verify
+          go mod download -C tools
+          go mod verify -C tools
+
       # The installer's offline path, taken when no Ubuntu mirror answers, runs only here.
       - name: Test the apt installer
         run: scripts/ci-apt-install-test.sh
@@ -1560,6 +1567,11 @@ jobs:
       # reader cannot tell that from a current figure unless the page says so.
       - name: Check quoted oracle figures name the round they measured
         run: python3 scripts/check-doc-figures.py
+
+      # README.md and docs/internals/architecture.md carry generated figure blocks but run only this
+      # job, not the Go suite whose test makes the same check, so a stale block there fails here.
+      - name: Check the committed documentation counts are current
+        run: go run -C tools ./cmd/doc-counts -check
 
       # The census figures are derived from the committed baseline, and every
       # table row must be a constraint the baseline records (and vice versa).
