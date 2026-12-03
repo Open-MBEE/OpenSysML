@@ -228,6 +228,10 @@ pilot_install_dir() {
 pilot_fetch_subtrees() {
 	local paths=() targets=() counts=() entry source_path target work index pin stamp reason
 	pin="$(pilot_pin)"
+	if [[ ! -f "$PILOT_MANIFESTS" ]]; then
+		echo "error: $PILOT_MANIFESTS is missing, so no fetched subtree can be checked against its pinned manifest" >&2
+		return 1
+	fi
 	for entry in "$@"; do
 		source_path="${entry%%:*}"
 		target="${entry#*:}"

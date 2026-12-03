@@ -184,6 +184,16 @@ fi
 : >"$manifests"
 fetch "$commit" "sysml.library.xmi:$target"
 
+name="a fetch without the manifest pins is refused, an intact destination included"
+rm "$manifests"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -ne 0 ]] && [[ $output == *"is missing, so no fetched subtree can be checked"* ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+: >"$manifests"
+
 name="a stamped destination that holds no file is re-fetched"
 find "$target" -type f -not -name .pilot-pin -delete
 fetch "$commit" "sysml.library.xmi:$target"
