@@ -233,14 +233,14 @@ commands:
 
       - restore_cache:
           keys:
-            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG training corpus
           command: ./scripts/download-training-examples.sh
 
       - save_cache:
-          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/sysml-v2-training
 
@@ -249,14 +249,14 @@ commands:
       # (tools/referee/diff) needs Java validators and is not run in CI.
       - restore_cache:
           keys:
-            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG pilot corpora
           command: ./scripts/download-pilot-corpora.sh
 
       - save_cache:
-          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/pilot-corpora
 
@@ -264,7 +264,7 @@ commands:
       # the PDFs are cached and the extraction reruns from them.
       - restore_cache:
           keys:
-            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Extract the OMG specification examples
@@ -273,7 +273,7 @@ commands:
             ./scripts/download-spec-examples.sh
 
       - save_cache:
-          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/spec-docs/pdf
 
@@ -324,14 +324,14 @@ commands:
       # The pilot's XMI of the standard library, gated by tests/identity.
       - restore_cache:
           keys:
-            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot library XMI
           command: ./scripts/download-pilot-library-xmi.sh
 
       - save_cache:
-          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-library-xmi
 
@@ -1025,14 +1025,14 @@ jobs:
       # a pin bump without regenerating it fails here.
       - restore_cache:
           keys:
-            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot metamodel
           command: ./scripts/download-pilot-metamodel.sh
 
       - save_cache:
-          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-metamodel
 

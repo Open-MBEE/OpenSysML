@@ -33,6 +33,10 @@ PILOT_RELEASE_COMMIT="${PILOT_RELEASE_COMMIT:-9546486f49f704d1df092e3f252f4fcfbc
 PILOT_SOURCE_REPO="$PILOT_REPO"
 PILOT_SOURCE_COMMIT="$PILOT_COMMIT"
 
+# One line per fetched subtree, "<SHA-256 of its pilot_manifest> <commit> <path>": what a
+# destination, a restored cache included, must hold. Re-pinned with the commits above.
+PILOT_MANIFESTS="${PILOT_MANIFESTS:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pilot-manifests.sha256}"
+
 # pilot_from_release points the fetch functions at the release repository.
 pilot_from_release() {
 	PILOT_SOURCE_REPO="$PILOT_RELEASE_REPO"
@@ -55,7 +59,7 @@ pilot_clone() {
 	local dir="$1" head path patterns=()
 	shift
 	echo "Fetching $* from $PILOT_SOURCE_REPO at $PILOT_TAG ($PILOT_SOURCE_COMMIT) ..."
-	if ! git -c advice.detachedHead=false clone --quiet --filter=blob:none --sparse --depth 1 \
+	if ! git -c advice.detachedHead=false clone --quiet --filter=blob:none --sparse --depth 1 --config core.autocrlf=false \
 		--branch "$PILOT_TAG" "$PILOT_SOURCE_REPO" "$dir"; then
 		echo "error: could not clone $PILOT_SOURCE_REPO at $PILOT_TAG, the tag scripts/pilot-pin.sh pins" >&2
 		return 1
@@ -139,6 +143,50 @@ pilot_count_files() {
 	return 0
 }
 
+# pilot_manifest prints a SHA-256 line per file under $1, in byte order of path; the stamp and the manifest are left out.
+pilot_manifest() {
+	local dir="$1" tool=(sha256sum)
+	command -v sha256sum >/dev/null 2>&1 || tool=(shasum -a 256)
+	(
+		cd "$dir" || exit 1
+		find . -type f ! -path ./.pilot-pin ! -path ./.pilot-manifest -print0 | LC_ALL=C sort -z | xargs -0 "${tool[@]}"
+	)
+}
+
+# pilot_manifest_pinned prints the manifest digest scripts/pilot-manifests.sha256 pins for
+# subtree $1 at the current source commit, or nothing when it pins none (an overridden pin).
+pilot_manifest_pinned() {
+	local source_path="$1" digest commit path
+	while read -r digest commit path; do
+		if [[ "$commit" == "$PILOT_SOURCE_COMMIT" ]] && [[ "$path" == "$source_path" ]]; then
+			printf '%s' "$digest"
+			return 0
+		fi
+	done < <(grep -v '^#' "$PILOT_MANIFESTS")
+	return 0
+}
+
+# pilot_manifest_verify reports why directory $2, a copy of subtree $1, is not the pinned content:
+# its files against the pinned manifest digest, or against its own .pilot-manifest where none is pinned.
+pilot_manifest_verify() {
+	local source_path="$1" dir="$2" pinned got
+	pinned="$(pilot_manifest_pinned "$source_path")"
+	if [[ -n "$pinned" ]]; then
+		got="$(pilot_manifest "$dir" | pilot_sha256)"
+		if [[ "$got" != "$pinned" ]]; then
+			echo "its files have manifest SHA-256 $got, $PILOT_MANIFESTS pins $pinned for $source_path"
+			return 1
+		fi
+	elif [[ ! -f "$dir/.pilot-manifest" ]]; then
+		echo "it has no manifest and none is pinned for $source_path at $PILOT_SOURCE_COMMIT"
+		return 1
+	elif [[ "$(pilot_manifest "$dir")" != "$(cat "$dir/.pilot-manifest")" ]]; then
+		echo "its files are not the ones its manifest recorded at install"
+		return 1
+	fi
+	return 0
+}
+
 # pilot_recover_dir puts back the $1.old backup an interrupted pilot_install_dir left behind.
 pilot_recover_dir() {
 	local dst="$1"
@@ -173,11 +221,12 @@ pilot_install_dir() {
 }
 
 # pilot_fetch_subtrees copies "<path in the pilot repository>:<destination>" subtrees
-# out of one sparse clone; a destination whose .pilot-pin stamp is not the current pin, or
-# that holds no PILOT_FETCH_GLOBS file, is re-fetched. A subtree that holds none fails the
+# out of one sparse clone; a destination whose .pilot-pin stamp is not the current pin, that
+# holds no PILOT_FETCH_GLOBS file, or that pilot_manifest_verify refuses (a partial or edited
+# copy, a restored cache included), is re-fetched. A subtree that holds none fails the
 # fetch and installs nothing, so a destination is never stamped complete while empty.
 pilot_fetch_subtrees() {
-	local paths=() targets=() counts=() entry source_path target work index pin stamp
+	local paths=() targets=() counts=() entry source_path target work index pin stamp reason
 	pin="$(pilot_pin)"
 	for entry in "$@"; do
 		source_path="${entry%%:*}"
@@ -185,12 +234,15 @@ pilot_fetch_subtrees() {
 		if [[ -d "$target" ]]; then
 			stamp="$target/.pilot-pin"
 			if [[ -f "$stamp" ]] && [[ "$(cat "$stamp")" == "$pin" ]]; then
-				if [[ "$(pilot_count_files "$target")" -gt 0 ]]; then
-					echo "Already present at $target (pin $PILOT_TAG $PILOT_SOURCE_COMMIT)"
+				if [[ "$(pilot_count_files "$target")" -eq 0 ]]; then
+					echo "Empty copy at $target: stamped $PILOT_TAG but holding no ${PILOT_FETCH_GLOBS[*]} file; re-downloading."
+				elif ! reason="$(pilot_manifest_verify "$source_path" "$target")"; then
+					echo "Changed copy at $target: $reason; re-downloading."
+				else
+					echo "Already present at $target (pin $PILOT_TAG $PILOT_SOURCE_COMMIT, manifest verified)"
 					echo "Remove that directory to re-download."
 					continue
 				fi
-				echo "Empty copy at $target: stamped $PILOT_TAG but holding no ${PILOT_FETCH_GLOBS[*]} file; re-downloading."
 			elif [[ -f "$stamp" ]]; then
 				echo "Stale pin at $target: fetched from $(cat "$stamp"), pin is now $pin; re-downloading."
 			else
@@ -221,6 +273,14 @@ pilot_fetch_subtrees() {
 		if [[ "${counts[$index]}" -eq 0 ]]; then
 			echo "error: $source_path at $PILOT_SOURCE_REPO $PILOT_TAG holds no ${PILOT_FETCH_GLOBS[*]} file; ${targets[$index]} is left as it was" >&2
 			return 1
+		fi
+		pilot_manifest "$work/pilot/$source_path" >"$work/pilot/$source_path/.pilot-manifest"
+		if ! reason="$(pilot_manifest_verify "$source_path" "$work/pilot/$source_path")"; then
+			echo "error: the fetched $source_path is not the pinned content: $reason; ${targets[$index]} is left as it was" >&2
+			return 1
+		fi
+		if [[ -z "$(pilot_manifest_pinned "$source_path")" ]]; then
+			echo "No manifest pinned for $source_path at $PILOT_SOURCE_COMMIT; fetched: $(pilot_sha256 "$work/pilot/$source_path/.pilot-manifest") $PILOT_SOURCE_COMMIT $source_path"
 		fi
 	done
 

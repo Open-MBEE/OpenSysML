@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -99,5 +100,51 @@ func TestCircleCICancellationFailsWithoutItsToken(t *testing.T) {
 	}
 	if code, stderr := run("CIRCLE_TAG=v1.0.0"); code != 0 {
 		t.Errorf("on a tag the step exits %d, want 0; stderr: %s", code, stderr)
+	}
+}
+
+// Every subtree a download script fetches has its manifest digest pinned at the commit it is
+// fetched from, so no restored cache is accepted on its stamp and file count alone.
+func TestPilotSubtreesHaveAPinnedManifest(t *testing.T) {
+	pin := readRepoFile(t, "scripts/pilot-pin.sh")
+	commit := func(variable string) string {
+		match := regexp.MustCompile(variable + `="\$\{` + variable + `:-([0-9a-f]{40})\}"`).FindStringSubmatch(pin)
+		if match == nil {
+			t.Fatalf("scripts/pilot-pin.sh does not pin %s", variable)
+		}
+		return match[1]
+	}
+	pinned := map[string]bool{}
+	for _, line := range strings.Split(readRepoFile(t, "scripts/pilot-manifests.sha256"), "\n") {
+		if fields := strings.SplitN(line, " ", 3); len(fields) == 3 && !strings.HasPrefix(line, "#") {
+			pinned[fields[1]+" "+fields[2]] = true
+		}
+	}
+	scripts, err := filepath.Glob("../../scripts/download-*.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subtree := regexp.MustCompile(`"([^":$]+):\$`)
+	checked := 0
+	for _, script := range scripts {
+		text := readRepoFile(t, "scripts/"+filepath.Base(script))
+		_, call, ok := strings.Cut(text, "\npilot_fetch_subtrees ")
+		if !ok {
+			continue
+		}
+		variable := "PILOT_COMMIT"
+		if strings.Contains(text, "\npilot_from_release\n") {
+			variable = "PILOT_RELEASE_COMMIT"
+		}
+		call, _, _ = strings.Cut(call, "\n\n")
+		for _, match := range subtree.FindAllStringSubmatch(call, -1) {
+			checked++
+			if !pinned[commit(variable)+" "+match[1]] {
+				t.Errorf("%s fetches %s, which scripts/pilot-manifests.sha256 does not pin at %s", filepath.Base(script), match[1], variable)
+			}
+		}
+	}
+	if checked < 9 {
+		t.Fatalf("found %d fetched subtrees, want at least the 9 known ones: the scan no longer reads the calls", checked)
 	}
 }

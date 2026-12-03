@@ -38,6 +38,10 @@ failures=0
 status=0
 output=
 
+# The manifest pins the fetch reads: none to begin with, as under an overridden pin.
+manifests="$work/pilot-manifests.sha256"
+: >"$manifests"
+
 # fetch <commit the pin expects> <entries...>: runs pilot_fetch_subtrees the way the
 # download scripts do (errexit on, XMI globs), leaving its output and exit status
 # in $output and $status.
@@ -48,7 +52,7 @@ fetch() {
 	status=0
 	output=$(
 		PILOT_TAG=test-tag PILOT_RELEASE_REPO="file://$release" PILOT_RELEASE_COMMIT="$expected_commit" \
-			bash -euo pipefail -c '
+			PILOT_MANIFESTS="$manifests" bash -euo pipefail -c '
 				. "$1"; shift
 				pilot_from_release
 				PILOT_FETCH_GLOBS=("*.sysmlx" "*.kermlx")
@@ -106,6 +110,79 @@ if [[ $status -eq 0 ]] && [[ $output == *"Already present"* ]] && [[ $(count_xmi
 else
 	fail "$name"
 fi
+
+name="a stamped destination that lost a file is re-fetched whole"
+lost=$(find "$target" -type f -name '*.sysmlx' | LC_ALL=C sort | head -n 1)
+rm "$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ -f "$lost" ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an edited file is re-fetched"
+original=$(cat "$lost")
+echo "edited" >>"$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ $(cat "$lost") == "$original" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an added file is re-fetched"
+echo "<xmi/>" >"$target/Added.sysmlx"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Added.sysmlx" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with no manifest is re-fetched"
+rm "$target/.pilot-manifest"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"has no manifest"* ]] && [[ -s "$target/.pilot-manifest" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+# With the subtree's manifest digest pinned, the copy's own manifest is not what is trusted.
+pinned_digest=$(sha256sum "$target/.pilot-manifest" | cut -d' ' -f1)
+echo "$pinned_digest $commit sysml.library.xmi" >"$manifests"
+
+name="a destination matching the pinned manifest is left alone"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"manifest verified"* ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a partial copy whose own manifest was rewritten to match is re-fetched"
+rm "$lost"
+(cd "$target" && find . -type f ! -name '.pilot-*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >.pilot-manifest)
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"*"pins $pinned_digest"* ]] && [[ -f "$lost" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a fetch that is not the pinned manifest is refused and installs nothing"
+echo "0000000000000000000000000000000000000000000000000000000000000000 $commit sysml.library.xmi" >"$manifests"
+before=$(cat "$target/.pilot-manifest")
+echo "edited" >>"$lost"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -ne 0 ]] && [[ $output == *"is not the pinned content"* ]] && [[ $(cat "$target/.pilot-manifest") == "$before" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+: >"$manifests"
+fetch "$commit" "sysml.library.xmi:$target"
 
 name="a stamped destination that holds no file is re-fetched"
 find "$target" -type f -not -name .pilot-pin -delete
