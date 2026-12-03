@@ -349,12 +349,40 @@ func (ctx *Context) startClassifierBehaviorsOf(objects []*Instance, mark int) er
 	if ctx.declarative {
 		return nil
 	}
+	if ctx.heldStarts != nil {
+		ctx.heldStarts.objects = append(ctx.heldStarts.objects, objects...)
+		return nil
+	}
 	attached := len(ctx.objectBehaviors)
 	if err := ctx.startBehaviorsOfAll(objects); err != nil {
 		ctx.abandonCreationSince(mark, attached)
 		return err
 	}
 	return nil
+}
+
+// heldStarts is the objects whose start waits for a package's reference to take its value.
+type heldStarts struct {
+	objects []*Instance
+	outer   *heldStarts
+}
+
+// holdStarts keeps the objects made from here on unstarted until release, which starts
+// those still live: a reference read first holds its objects before any of them sends.
+func (ctx *Context) holdStarts(sym *symbols.Symbol) (release func() error) {
+	if !isReferenceUsage(sym) {
+		return func() error { return nil }
+	}
+	held := &heldStarts{outer: ctx.heldStarts}
+	ctx.heldStarts = held
+	return func() error {
+		ctx.heldStarts = held.outer
+		live := slices.DeleteFunc(held.objects, func(inst *Instance) bool { return ctx.instances[inst.ID] != inst })
+		if len(live) == 0 {
+			return nil
+		}
+		return ctx.startClassifierBehaviorsOf(live, len(ctx.created))
+	}
 }
 
 // abandonCreationSince undoes a creation that failed: neither the objects it
