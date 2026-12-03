@@ -3131,6 +3131,14 @@ func (p *Parser) parseBodyMember() ast.Node {
 		if p.leadingPrefixIsActionNode(false) {
 			return p.parseActionMember()
 		}
+		if p.leadingPrefixIsMisplacedActionNode() {
+			p.error(p.peek().Span, msgExpectedBodyMember)
+			p.skipStatement()
+			en := &ast.ErrorNode{Message: msgExpectedBodyMember}
+			en.NodeSpan = p.spanFrom(start)
+			en.SetLeadingTrivia(trivia)
+			return en
+		}
 		if p.leadingPrefixIsPackage() {
 			m := &ast.Membership{Visibility: vis, Member: p.parsePackage(start)}
 			m.NodeSpan = p.spanFrom(start)

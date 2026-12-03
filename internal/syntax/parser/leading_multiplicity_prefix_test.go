@@ -290,20 +290,52 @@ func TestUserKeywordBeforeKerMLFeatureNamedAsActionKeywordIsKept(t *testing.T) {
 	}
 }
 
-// An action node stands where ActionBodyItem does: `#M send x;` in a part definition is refused
-// as `send x;` is.
+// An action node stands where ActionBodyItem does: in a part, requirement or state definition
+// `#M send x;` and `#M fork f;` are refused with one report, the node skipped whole. The pilot
+// (0.63.1) refuses each.
 func TestUserKeywordBeforeActionNodeOutsideActionBodyIsRefused(t *testing.T) {
-	for _, member := range []string{
-		"#M send x;", "#M assign v := 1;", "#M if true { }", "#M while true { }", "#M for i in (1, 2) { }",
-	} {
-		t.Run(member, func(t *testing.T) {
-			text := "metadata def M; part x; part def D { attribute v = 0; " + member + " }"
-			p := New(source.New("user_keyword_action_node_part.sysml", []byte(text)))
-			p.ParseFile()
-			if len(p.Diagnostics) == 0 {
-				t.Errorf("%s in a part definition was accepted", member)
-			}
-		})
+	for _, body := range []string{"part def D", "requirement def D", "state def D"} {
+		for _, member := range []string{
+			"#M fork f;", "#M join j;", "#M merge m;", "#M decide d;", "#M send x;", "#M assign v := 1;",
+			"#M terminate;", "#M if true { }", "#M while true { }", "#M for i in (1, 2) { }", "#M loop { }",
+		} {
+			t.Run(body+" "+member, func(t *testing.T) {
+				text := "metadata def M; part x; " + body + " { attribute v = 0; " + member + " }"
+				p := New(source.New("user_keyword_action_node_misplaced.sysml", []byte(text)))
+				p.ParseFile()
+				if len(p.Diagnostics) != 1 || p.Diagnostics[0].Message != msgExpectedBodyMember {
+					t.Errorf("diagnostics = %v, want one %q", p.Diagnostics, msgExpectedBodyMember)
+				}
+			})
+		}
+	}
+}
+
+// A constraint body is a calculation body, which carries action nodes (SysML.xtext
+// CalculationBodyItem): a prefixed node is read there as the bare one is, keyword kept.
+func TestUserKeywordBeforeActionNodeInConstraintBodyIsKept(t *testing.T) {
+	for _, body := range []string{"constraint def K { %s }", "constraint def K { in p; %s }"} {
+		for _, member := range []string{
+			"#M fork f;", "#M join j;", "#M merge m;", "#M decide d;", "#M send x;", "#M assign v := 1;",
+			"#M terminate;", "#M if true { }", "#M while true { }", "#M for i in (1, 2) { }", "#M loop { }",
+		} {
+			t.Run(strings.Replace(body, "%s", member, 1), func(t *testing.T) {
+				text := "metadata def M; part x; attribute v = 0; " + strings.Replace(body, "%s", member, 1)
+				p := New(source.New("user_keyword_action_node_constraint.sysml", []byte(text)))
+				root := p.ParseFile()
+				if len(p.Diagnostics) != 0 {
+					t.Fatalf("diagnostics = %v, want none", p.Diagnostics)
+				}
+				kept := 0
+				ast.Inspect(root, func(n ast.Node) bool {
+					kept += len(ast.ActionNodePrefixes(n))
+					return true
+				})
+				if kept != 1 {
+					t.Errorf("action nodes keep %d user keywords, want 1", kept)
+				}
+			})
+		}
 	}
 }
 

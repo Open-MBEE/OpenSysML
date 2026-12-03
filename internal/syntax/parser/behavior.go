@@ -57,7 +57,7 @@ func (p *Parser) parseCalcBody() []ast.Node {
 		// `return` declares the result parameter (SysML.xtext ReturnParameterMember).
 		if p.isResultKeyword() {
 			body.add(p.parseResultMember())
-		} else if p.atCalcBodyItem() {
+		} else if p.atCalcBodyItem() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 		} else {
 			// An expression start that does not declare a member is the body's
@@ -1912,6 +1912,8 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 			}
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
+		case p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true):
+			member = p.parseActionMember()
 		case p.atConstraintBodyDeclaration():
 			member = p.parseBodyMember()
 		case p.atCalcBodyItem():

@@ -570,6 +570,29 @@ func (p *Parser) errorNodeSkip(start int, msg string) *ast.ErrorNode {
 	return en
 }
 
+// skipStatement skips a refused statement whole, through its `;` or the `{ … }` that ends it,
+// so recovery resumes at the member after it.
+func (p *Parser) skipStatement() {
+	depth := 0
+	for !p.atEOF() {
+		switch {
+		case p.at(lexer.RBrace) && depth == 0:
+			return
+		case p.at(lexer.Semicolon) && depth == 0:
+			p.advance()
+			return
+		case p.at(lexer.LBrace):
+			depth++
+		case p.at(lexer.RBrace):
+			if depth--; depth == 0 {
+				p.advance()
+				return
+			}
+		}
+		p.advance()
+	}
+}
+
 // expectCommentBody consumes a trailing /* */ regular comment and returns its
 // span. It peeks first to force any trailing comment into the pending feature value.
 func (p *Parser) expectCommentBody(start int) source.Span {
@@ -936,15 +959,33 @@ func (p *Parser) leadingPrefixIsActionNode(statements bool) bool {
 	if t.Kind != lexer.Keyword {
 		return false
 	}
+	admitted := statements || p.bodyContext().carriesActions()
 	switch t.KeywordID {
 	case "fork", "join", "merge", "decide":
-		return true
+		return admitted || p.src.Kind() == source.KindKerML
 	case "assign", "while", "loop", "for", "if", "send", "terminate":
 		// SysML ActionNode keywords, admitted where ActionBodyItem is; in KerML they are names.
-		return p.src.Kind() != source.KindKerML && (statements || p.bodyContext().carriesActions())
+		return admitted && p.src.Kind() != source.KindKerML
 	default:
 		return false
 	}
+}
+
+// leadingPrefixIsMisplacedActionNode reports whether user keywords lead an action node in a
+// SysML body that carries none: refused, where reading on would drop the keywords unreported.
+func (p *Parser) leadingPrefixIsMisplacedActionNode() bool {
+	if p.src.Kind() == source.KindKerML || p.bodyContext().carriesActions() {
+		return false
+	}
+	t := p.peekN(p.prefixLookahead())
+	if t.Kind != lexer.Keyword {
+		return false
+	}
+	switch t.KeywordID {
+	case "fork", "join", "merge", "decide", "assign", "while", "loop", "for", "if", "send", "terminate":
+		return true
+	}
+	return false
 }
 
 func (p *Parser) leadingPrefixIsDefUsage() bool {
