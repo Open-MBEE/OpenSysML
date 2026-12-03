@@ -1,9 +1,11 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -115,6 +117,8 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 	})
 	for _, class := range out.classes {
 		sort.SliceStable(class.members, func(i, j int) bool { return declaredBefore(class.members[i], class.members[j]) })
+		// A member's own value is read before a chain, whichever binding is declared first.
+		sort.SliceStable(class.sources, func(i, j int) bool { return class.sources[i].usage != nil && class.sources[j].usage == nil })
 		for _, member := range class.members {
 			if member.Decl != nil {
 				out.memberDecls[member.Decl] = member
@@ -212,7 +216,40 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 		}
 		return nil, false, nil
 	}
+	written := ctx.classChainWritten(class)
+	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
+		_, held := ctx.namespaceBindings[m]
+		_, made := ctx.occurrences[m]
+		// A member with a value of its own keeps the object that value made, unless the value
+		// is a chain: that is read again.
+		return held || made || slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+			_, chain := m.Decl.(*ast.Usage).Value.(*ast.FeatureChainExpr)
+			return src.usage == m && !chain
+		})
+	})
+	release := ctx.holdStarts(member)
+	objs, bound, err = ctx.resolveNamespaceClass(class, member)
+	if started := release(); err == nil && started != nil {
+		return nil, true, started
+	}
+	if (err != nil && !errors.Is(err, errBindingConflict)) || written || !ctx.classChainWritten(class) {
+		return objs, bound, err
+	}
+	// A part this read started assigned a bound chain's end: the members it bound hold that.
+	for _, m := range fresh {
+		delete(ctx.occurrences, m)
+		ctx.unbindNamespace(m)
+	}
 	return ctx.resolveNamespaceClass(class, member)
+}
+
+// classChainWritten reports whether a behavior assigned a feature on a chain the class binds.
+func (ctx *Context) classChainWritten(class *namespaceClass) bool {
+	return slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+		end := src.binding.Ends[src.end]
+		return src.usage == nil && end.Path != "" && end.Index == nil &&
+			ctx.chainWritten(src.binding.Scope, strings.Split(end.Path, "."))
+	})
 }
 
 // namespaceClassMember is the binding class sym belongs to and its member
@@ -503,10 +540,15 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// lazily: each member shares them through the tail recorded for it, so
 		// its occurrences see every object the value denotes. The tail belongs
 		// to the source's population, so a failure only undoes these records.
-		var recorded []*symbols.Symbol
+		var recorded, taken []*symbols.Symbol
 		fail := func(err error) ([]*Instance, bool, error) {
 			for _, member := range recorded {
 				delete(ctx.occurrenceTails, member)
+			}
+			// A member that cannot take the value leaves none of the others holding it.
+			for _, member := range taken {
+				delete(ctx.occurrences, member)
+				ctx.unbindNamespace(member)
 			}
 			return nil, true, err
 		}
@@ -532,6 +574,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				recorded = append(recorded, member)
 			}
 			ctx.bindNamespace(member, v)
+			taken = append(taken, member)
 		}
 	}
 	// The class is resolved and recorded: the older behaviors a connector it made woke may
@@ -683,6 +726,12 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	var contributed []*Instance
 	var optional []*symbols.Symbol
 	for _, sub := range subs {
+		// A reference nothing supplies holds no object to contribute, and none is made for it.
+		if unsupplied, err := ctx.unsuppliedReference(sub); err != nil {
+			return fail(fmt.Errorf("subsetting usage %s of %s: %w", SymbolText(sub), SymbolText(sym), err))
+		} else if unsupplied {
+			continue
+		}
 		objs, err := ctx.denotedSubsetObjects(sub)
 		// A valueless optional subsetter holding nothing of its own may still be filled.
 		if err == nil && len(objs) == 0 && ctx.optionalValueless(sub) {
@@ -703,7 +752,8 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	mult := ctx.featureMultiplicity(sym, ctx.findOwnerType(sym))
 	abstract := symbols.IsAbstract(sym)
 	commit, rollback, drain := noJournal()
-	if !abstract {
+	// A reference holds the objects supplied to it alone: none is made to fill its lower bound.
+	if !abstract && !decl.IsReference {
 		count, err := ctx.lowerBoundCount(mult, len(contributed), fmt.Sprintf("usage %s", SymbolText(sym)))
 		if err != nil {
 			return fail(err)
@@ -800,6 +850,21 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 		return nil, true, err
 	}
 	return contributed, true, nil
+}
+
+// unsuppliedReference reports whether a namespace usage is a reference that no value,
+// binding or subsetting supplies: it holds no object, and none is made for its bound.
+func (ctx *Context) unsuppliedReference(sym *symbols.Symbol) (bool, error) {
+	u, isUsage := sym.Decl.(*ast.Usage)
+	if !isUsage || !u.IsReference || !isOccurrenceUsage(sym) {
+		return false, nil
+	}
+	if ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
+		return false, nil
+	}
+	// An object an earlier read made for the reference is no supply: only what subsets it is.
+	_, subsetted, err := ctx.namespacedSubsetObjects(sym)
+	return err == nil && !subsetted, err
 }
 
 // namespaceValued reports whether a binding connector or a class of bound usages
