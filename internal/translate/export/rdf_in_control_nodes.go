@@ -70,7 +70,7 @@ func deriveIfParts(graph *rdf.Graph, meta func(rdf.Term) string, subject rdf.Ter
 		if !graph.HasProperty(branch, rdf.OpenSysML+xHasBody) {
 			graph.Add(branch, rdf.OpenSysMLTerm(xHasBody), rdf.Bool(true))
 		}
-		if !graph.HasProperty(branch, rdf.SysML+pDeclaredName) && !graph.HasProperty(branch, rdf.SysML+pDeclaredShortName) {
+		if !declaresBodyParameter(graph, branch) {
 			placeAsBracedBranch(graph, subject, branch)
 		}
 	}
@@ -144,13 +144,13 @@ func markLoopBody(graph *rdf.Graph, meta func(rdf.Term) string, loop, body rdf.T
 	if meta(body) != usageMetaclass[ast.UsageAction] {
 		return false
 	}
-	// A named body is written as `action a { … }` after the head; an unnamed one is the loop's braces.
-	named := graph.HasProperty(body, rdf.SysML+pDeclaredName)
-	if !named {
+	// A declared body is written as `action a { … }` after the head; any other is the loop's braces.
+	declared := declaresBodyParameter(graph, body)
+	if !declared {
 		graph.Add(body, rdf.OpenSysMLTerm(xIsLoopBody), rdf.Bool(true))
 	}
 	if !graph.HasProperty(loop, rdf.OpenSysML+xHasBody) {
-		graph.Add(loop, rdf.OpenSysMLTerm(xHasBody), rdf.Bool(!named))
+		graph.Add(loop, rdf.OpenSysMLTerm(xHasBody), rdf.Bool(!declared))
 	}
 	return true
 }

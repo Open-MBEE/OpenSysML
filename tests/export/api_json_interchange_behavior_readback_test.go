@@ -113,6 +113,36 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			model: "package P {\n    action def D { action a; then b; action b; then a; }\n}\n",
 			want:  "then a;",
 		},
+		{
+			name:  "if action with a typed unnamed branch",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 action : A { perform q; } }\n}\n",
+			want:  "if x > 1 action : A {",
+		},
+		{
+			name:  "if action with a short-named branch",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 action <t> { action w; } }\n}\n",
+			want:  "if x > 1 action <t> {",
+		},
+		{
+			name:  "if action with a subsetting unnamed branch",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 { perform q; } else action subsets q { } }\n}\n",
+			want:  "else action subsets q {",
+		},
+		{
+			name:  "while loop with a typed unnamed body",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
+			want:  "while x > 1 action : A {",
+		},
+		{
+			name:  "for loop with a short-named body",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; for i in (1, 2) action <s> { action w; } }\n}\n",
+			want:  "action <s> {",
+		},
+		{
+			name:  "for loop with a typed unnamed body",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; for i in (1, 2) action : A { perform q; } }\n}\n",
+			want:  "action : A {",
+		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()

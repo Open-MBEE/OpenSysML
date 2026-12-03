@@ -2020,9 +2020,29 @@ func (d *decoder) ifBranch(el *element) bool {
 // writtenBranch reports a branch of `if` written as an element of its own rather than a braced
 // block: the `if` after `else`, or `action a { … }` (SysML v2 § 8.2.2.17.7).
 func writtenBranch(graph *rdf.Graph, branch rdf.Term, metaclass string) bool {
-	return metaclass == mIfAction ||
-		graph.HasProperty(branch, rdf.SysML+pDeclaredName) ||
-		graph.HasProperty(branch, rdf.SysML+pDeclaredShortName)
+	return metaclass == mIfAction || declaresBodyParameter(graph, branch)
+}
+
+// declaresBodyParameter reports whether the action a loop or branch owns as its body states a
+// declaration, so that it is written `action <a> : A { … }` rather than as bare braces
+// (SysML v2 § 8.2.2.17.7 ActionBodyParameter: `( 'action' UsageDeclaration? )?`).
+func declaresBodyParameter(graph *rdf.Graph, body rdf.Term) bool {
+	if graph.HasProperty(body, rdf.SysML+pDeclaredName) || graph.HasProperty(body, rdf.SysML+pDeclaredShortName) {
+		return true
+	}
+	for _, relationship := range graph.Objects(body, rdf.SysML+pOwnedRelationship) {
+		if graph.BoolValue(relationship, rdf.SysML+pIsImplied) {
+			continue
+		}
+		metaclass := rdf.LocalName(graph.Type(relationship))
+		if ontology.IsAncestorOrSelf(metaclass, mSpecialization) {
+			return true
+		}
+		if member, ok := graph.Object(relationship, rdf.SysML+pMemberElement); ok && rdf.LocalName(graph.Type(member)) == mMultiplicityRange {
+			return true
+		}
+	}
+	return false
 }
 
 // branchText writes one branch of `if`: the element it was written as, or its braced block.

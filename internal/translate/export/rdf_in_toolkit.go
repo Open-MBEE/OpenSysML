@@ -1211,7 +1211,8 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		}
 		index := 0
 		for i, sibling := range siblings {
-			if sibling == subject {
+			if sibling == subject && !n.declaredLoopBody(owner, subject) {
+				// A loop's declared body is the one member naming.Table gives the loop.
 				index = n.bodyPosition(siblings, i)
 				break
 			}
@@ -1248,6 +1249,17 @@ func (n *normalizer) headMember(member rdf.Term) bool {
 	}
 	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature &&
 		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
+}
+
+// declaredLoopBody reports the action a `while` or `for` loop owns as the body it declares
+// (`while c action : A { … }`), which is no braces of the loop's own (xIsLoopBody).
+func (n *normalizer) declaredLoopBody(loop, body rdf.Term) bool {
+	if m := n.meta(loop); m != mWhileLoop && m != mForLoop {
+		return false
+	}
+	return n.meta(n.memberMembership[body.Value]) == mParameterMembership &&
+		n.meta(body) == usageMetaclass[ast.UsageAction] &&
+		!n.graph.BoolValue(body, rdf.OpenSysML+xIsLoopBody)
 }
 
 // bodyPosition is the place naming.Table gives siblings[i]: a body member's among the body members,
