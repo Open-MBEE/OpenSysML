@@ -348,6 +348,15 @@ checks, all only-ours: the reference has no such rules. The pilot adds three
 | `examples`: only ours | 14 | **19** |
 | `examples`: only pilot | 73 | **76** |
 
+### NPR7150 register queries round
+
+The `NPR7150` library's `RequirementMappingEntries` and `SoftwareClassificationRegister` queries now
+keep usages only (a `WhereType` on `RequirementUsage` and on `PartUsage`), so a reusable definition
+is no row of a project's register. This moves **no row**: 945 files, 545 fully agreeing, 1119
+agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read the two nested query
+invocations as they read the ones they replace, so the baseline is re-recorded for the
+`opensysml-libraries` digest alone.
+
 ### HDBK1009 library round
 
 `examples/hdbk1009-demo/hdbk1009-demo.sysml` is one file added to the `examples` root, and
