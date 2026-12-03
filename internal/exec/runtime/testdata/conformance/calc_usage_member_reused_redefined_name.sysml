@@ -223,6 +223,13 @@ package test {
 		calc s { return r : Integer = v + 1; }
 		s() < 100
 	}
+	constraint def NestedCalcAttr {
+		in v : Integer;
+		attribute lim : Integer default = 60;
+		calc s { return r : Integer = lim - v; }
+		s() > 0
+	}
+	constraint def NestedCalcStricter :> NestedCalcAttr { attribute :>> lim = 10; }
 	calc def NestedCalcDeep {
 		in cap : Integer;
 		constraint inner {
@@ -351,6 +358,9 @@ package test {
 		attribute siblingReadLow : Boolean = SiblingRead(50);
 		attribute nestedCalcLow : Boolean = NestedCalc(50);
 		attribute nestedCalcHigh : Boolean = NestedCalc(100);
+		attribute nestedCalcAttr : Boolean = NestedCalcAttr(50);
+		attribute nestedCalcStricterLow : Boolean = NestedCalcStricter(5);
+		attribute nestedCalcStricterHigh : Boolean = NestedCalcStricter(50);
 		attribute nestedCalcDeepLow : Boolean = NestedCalcDeep(10);
 		attribute nestedCalcDeepHigh : Boolean = NestedCalcDeep(60);
 		attribute sameNameHigh : Boolean = SameName(5);

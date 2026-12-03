@@ -610,6 +610,9 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 		enclosing = shape.bodyEnclosing(start.nested.enclosingRun(shape))
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
+	if shape.hosted && start.nested != nil {
+		start.engine.features = start.nested.hostFeatures(enclosingBehavior(shape.Sym))
+	}
 	if shape.restated {
 		start.engine.env.restating = reader.statingSite()
 	}

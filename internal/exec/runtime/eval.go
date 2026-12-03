@@ -2546,6 +2546,7 @@ func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
 	}
 	if shape.hosted {
 		args.written = ec.nestedEnv(ec.ctx.calcScope(shape.Sym, shape.Sym, ec.scope))
+		args.hosting = ec.hostFeatures(enclosingBehavior(shape.Sym))
 	}
 	return args
 }
