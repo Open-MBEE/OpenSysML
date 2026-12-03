@@ -334,7 +334,9 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.collapseRelationships()
 	n.collapseLiteralRelationships()
 	deriveControlNodeParts(graph, meta)
-	n.placeUnderControlNodes()
+	if err := n.placeUnderControlNodes(); err != nil {
+		return nil, nil, err
+	}
 	if err := n.deriveChainingFeatures(); err != nil {
 		return nil, nil, err
 	}
@@ -1305,7 +1307,7 @@ func (n *normalizer) restatementsBefore(member rdf.Term) int {
 
 // placeUnderControlNodes restates the qualified name of every member of a named `if`, `while` or
 // `for` action as the address naming.Table gives it: under the statement, the usage's one member.
-func (n *normalizer) placeUnderControlNodes() {
+func (n *normalizer) placeUnderControlNodes() error {
 	graph := n.graph
 	nodes := map[string]string{}
 	for _, subject := range graph.Subjects() {
@@ -1320,7 +1322,7 @@ func (n *normalizer) placeUnderControlNodes() {
 		}
 	}
 	if len(nodes) == 0 {
-		return
+		return nil
 	}
 	placed := map[rdf.Term]string{}
 	for _, subject := range graph.Subjects() {
@@ -1330,7 +1332,12 @@ func (n *normalizer) placeUnderControlNodes() {
 		}
 		moved := false
 		// Ancestors run innermost first, so each insertion leaves the shorter prefixes in place.
+		walked := map[string]bool{subject.Value: true}
 		for owner, owned := n.memberOwner[subject.Value]; owned; owner, owned = n.memberOwner[owner.Value] {
+			if walked[owner.Value] {
+				return n.ownershipCycle(owner)
+			}
+			walked[owner.Value] = true
 			if prefix, ok := nodes[owner.Value]; ok && strings.HasPrefix(address, prefix+"::") {
 				address = naming.Positional(prefix, 0) + address[len(prefix):]
 				moved = true
@@ -1341,7 +1348,7 @@ func (n *normalizer) placeUnderControlNodes() {
 		}
 	}
 	if len(placed) == 0 {
-		return
+		return nil
 	}
 	graph.RewriteTriples(func(triple *rdf.Triple) bool {
 		address, ok := placed[triple.Subject]
@@ -1354,6 +1361,20 @@ func (n *normalizer) placeUnderControlNodes() {
 		triple.Predicate, triple.Object = rdf.OpenSysMLTerm(xPositionalName), rdf.String(address)
 		return true
 	})
+	return nil
+}
+
+// ownershipCycle refuses a document whose memberships make an element its own owner, naming the
+// elements of the cycle from member in owner order.
+func (n *normalizer) ownershipCycle(member rdf.Term) error {
+	cycle := []string{"<" + member.Value + ">"}
+	for owner := n.memberOwner[member.Value]; owner != member; owner = n.memberOwner[owner.Value] {
+		cycle = append(cycle, "<"+owner.Value+">")
+	}
+	return &UnsupportedError{
+		What: fmt.Sprintf("the ownership of %s", cycle[0]),
+		Note: fmt.Sprintf("its owners form a cycle (%s), where no element is among its own owners", strings.Join(append(cycle, cycle[0]), " owned by ")),
+	}
 }
 
 // transitionLink reports the nameless ReferenceUsage a transition owns last through a plain
