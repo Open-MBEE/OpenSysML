@@ -53,6 +53,10 @@ type Instance struct {
 	// through it.
 	owner        *Instance
 	ownerFeature string
+	// constructedFor is the object whose feature constructedFeature has a constructor value
+	// that made this one: it owns it not, yet its connections join the ports it reads it by.
+	constructedFor     *Instance
+	constructedFeature string
 
 	// performance is the action node performance this object is, nil for any other;
 	// performed marks an object an action's or a node's performance runs or ran as.
@@ -1805,14 +1809,27 @@ func (inst *Instance) materializeDerived(ctx *Context, fv *FeatureValue, name st
 // holdDerived holds what derive states for the feature, recording what it reads, once
 // that conforms to the feature's multiplicity and type.
 func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, derive func() (Value, error)) (*FeatureValue, error) {
+	// The object a constructor value makes starts as the feature takes it, not as it is made.
+	construction := &heldConstruction{holder: inst, feature: name, outer: ctx.heldConstruction}
+	if fv.body == nil {
+		construction.expr, _ = fv.Feature.DefaultValue.(*ast.ConstructorExpr)
+	}
+	ctx.heldConstruction = construction
+	defer func() { ctx.heldConstruction = construction.outer }()
+	// A constructor value is held whole or not at all: refused, it leaves no object behind.
+	commit, rollback := func() {}, func() {}
+	if construction.expr != nil {
+		commit, rollback = ctx.beginJournal()
+	}
 	val, clean, reads, err := ctx.deriveFeatureValue(inst, fv, derive)
+	if err == nil {
+		err = ctx.checkDefault(inst, fv, name, &val, admitDeclared)
+	}
+	if err == nil {
+		val, err = ctx.holdDeclared(inst, fv, val)
+	}
 	if err != nil {
-		return nil, err
-	}
-	if err := ctx.checkDefault(inst, fv, name, &val, admitDeclared); err != nil {
-		return nil, err
-	}
-	if val, err = ctx.holdDeclared(inst, fv, val); err != nil {
+		rollback()
 		return nil, err
 	}
 	ctx.noteProbeWrite(fv)
@@ -1823,6 +1840,15 @@ func (inst *Instance) holdDerived(ctx *Context, fv *FeatureValue, name string, d
 	}
 	fv.Materialized, fv.intrinsic = true, clean
 	ctx.shareDerived(inst, fv, val, clean, reads)
+	if made := construction.object; made != nil {
+		ctx.noteProbeUndo(func() { made.constructedFor, made.constructedFeature = nil, "" })
+		made.constructedFor, made.constructedFeature = inst, name
+		if err := ctx.startClassifierBehaviors(made, len(ctx.created)); err != nil {
+			rollback()
+			return nil, fmt.Errorf("new %s: %w", made.Type.Name, err)
+		}
+	}
+	commit()
 	return fv, nil
 }
 
