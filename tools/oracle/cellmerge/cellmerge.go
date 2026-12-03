@@ -52,6 +52,9 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 	if err := replacedByBoth(b, o, t, inOurs, inTheirs); err != nil {
 		return nil, err
 	}
+	if err := changedAmongPlacedObjects(b, o, t); err != nil {
+		return nil, err
+	}
 	result := &Result{}
 	at := make(map[string]int, len(b))
 	for i, l := range b {
@@ -581,6 +584,60 @@ func replacedByBoth(base, ours, theirs []line, inOurs, inTheirs map[string]line)
 	return nil
 }
 
+// placedObjects is the objects of one list that only their place tells apart, those without a
+// name or of one name, as a side has them: their keys, and their lines as written.
+type placedObjects struct {
+	keys  map[string]bool
+	lines []string
+}
+
+// changedAmongPlacedObjects refuses a change one side made within objects of a list that only
+// their place tells apart, where the other side has more, fewer or other such objects there: the
+// change would be written into whichever object then has that place.
+func changedAmongPlacedObjects(base, ours, theirs []line) error {
+	parent := func(key string) string { return key[:max(strings.LastIndex(key, "\x01"), 0)] }
+	groups := func(side []line) (map[string]*placedObjects, map[string]bool) {
+		byKey := index(side)
+		found, placed := make(map[string]*placedObjects), make(map[string]bool)
+		for _, l := range side {
+			for object := l.key; object != ""; object = parent(object) {
+				if strings.TrimSpace(byKey[object].text()) != "{" || !strings.HasSuffix(byKey[parent(object)].text(), "[") {
+					continue
+				}
+				group := unnumbered(object)
+				if found[group] == nil {
+					found[group] = &placedObjects{keys: make(map[string]bool)}
+				}
+				found[group].keys[object] = true
+				found[group].lines = append(found[group].lines, l.key+"\x00"+l.text())
+				if object != group || !strings.Contains(group[len(parent(group)):], "\x03") {
+					placed[group] = true
+				}
+			}
+		}
+		return found, placed
+	}
+	inBase, placedInBase := groups(base)
+	inOurs, placedInOurs := groups(ours)
+	inTheirs, placedInTheirs := groups(theirs)
+	for _, placed := range []map[string]bool{placedInBase, placedInOurs, placedInTheirs} {
+		for group := range placed {
+			was, mine, yours := inBase[group], inOurs[group], inTheirs[group]
+			if was == nil || mine == nil || yours == nil || slices.Equal(mine.lines, yours.lines) {
+				continue // objects a side added or removed altogether are merged as lines are
+			}
+			weChanged, theyChanged := !slices.Equal(mine.lines, was.lines), !slices.Equal(yours.lines, was.lines)
+			if weChanged && !maps.Equal(yours.keys, was.keys) || theyChanged && !maps.Equal(mine.keys, was.keys) {
+				return &Conflict{Reason: fmt.Sprintf(
+					"one side changed an object of a list under %q that only its place tells from the others, and the other side has other objects there",
+					strings.TrimSpace(index(base)[parent(group)].text()),
+				)}
+			}
+		}
+	}
+	return nil
+}
+
 // mergeCounts merges one line's counts and reports whether any took the sum of two movements.
 func mergeCounts(base, ours, theirs []int) ([]int, bool) {
 	merged, summed := make([]int, len(ours)), false
@@ -639,11 +696,13 @@ func parse(content []byte) ([]line, error) {
 	type ancestor struct {
 		indent int
 		key    string
+		raw    string
 	}
 	var stack []ancestor
 	seen := make(map[string]int)
 	var lines []line
-	for _, raw := range strings.Split(text, "\n") {
+	raws := strings.Split(text, "\n")
+	for n, raw := range raws {
 		l := split(raw)
 		template := strings.Join(l.parts, "\x00")
 		indent := len(raw) - len(strings.TrimLeft(raw, " \t"))
@@ -657,6 +716,9 @@ func parse(content []byte) ([]line, error) {
 			parent = stack[len(stack)-1].key
 		}
 		key := parent + "\x01" + template
+		if len(stack) > 0 && strings.HasSuffix(stack[len(stack)-1].raw, "[") && n+1 < len(raws) {
+			key += named(raw, raws[n+1:])
+		}
 		seen[key]++
 		if n := seen[key]; n > 1 {
 			key += "\x02" + strconv.Itoa(n)
@@ -664,10 +726,32 @@ func parse(content []byte) ([]line, error) {
 		l.key = key
 		lines = append(lines, l)
 		if strings.TrimSpace(raw) != "" && !closes(raw) {
-			stack = append(stack, ancestor{indent: indent, key: key})
+			stack = append(stack, ancestor{indent: indent, key: key, raw: raw})
 		}
 	}
 	return lines, nil
+}
+
+// named is what tells the object a list element opens from the others of its list: its first
+// member and its members that are a text, as a file's path or a diagnostic's line, severity and
+// category are. One whose first is a list or an object is told by its place.
+func named(opener string, rest []string) string {
+	indent := func(raw string) int { return len(raw) - len(strings.TrimLeft(raw, " \t")) }
+	first := strings.TrimSpace(rest[0])
+	if strings.TrimSpace(opener) != "{" || closes(rest[0]) || strings.HasSuffix(first, "[") || strings.HasSuffix(first, "{") {
+		return ""
+	}
+	name := "\x03" + strings.TrimSuffix(first, ",")
+	for _, raw := range rest[1:] {
+		if indent(raw) <= indent(opener) {
+			break
+		}
+		member := strings.TrimSuffix(strings.TrimSpace(raw), ",")
+		if indent(raw) == indent(rest[0]) && strings.HasSuffix(member, "\"") && strings.Contains(member, "\": \"") {
+			name += "\x03" + member
+		}
+	}
+	return name
 }
 
 // closes reports a line that only closes a JSON object or list, which heads nothing.

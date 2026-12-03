@@ -535,3 +535,115 @@ func TestEveryMergeOfAShortFileIsAConflictOrSound(t *testing.T) {
 		}
 	}
 }
+
+func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t *testing.T) {
+	doc := func(files ...string) string {
+		return "{\n  \"files\": [\n    {\n" + strings.Join(files, "    },\n    {\n") + "    }\n  ]\n}\n"
+	}
+	both := func(t *testing.T, base, ours, theirs string, check func(*testing.T, *Result, error)) {
+		for _, sides := range [][2]string{{ours, theirs}, {theirs, ours}} {
+			result, err := Merge([]byte(base), []byte(sides[0]), []byte(sides[1]))
+			check(t, result, err)
+		}
+	}
+	t.Run("an element named by its first member", func(t *testing.T) {
+		file := func(path string, count int) string {
+			return fmt.Sprintf("      \"path\": %q,\n      \"count\": %d\n", path, count)
+		}
+		base := doc(file("a", 1), file("c", 1), file("d", 1))
+		added := doc(file("a", 1), file("b", 1), file("c", 1), file("d", 1))
+		moved := doc(file("a", 1), file("c", 5), file("d", 1))
+		want := doc(file("a", 1), file("b", 1), file("c", 5), file("d", 1))
+		both(t, base, added, moved, func(t *testing.T, result *Result, err error) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(result.Content); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	})
+	t.Run("an element named by a number", func(t *testing.T) {
+		row := func(line, count int) string {
+			return fmt.Sprintf("      \"line\": %d,\n      \"count\": %d\n", line, count)
+		}
+		base := doc(row(10, 1), row(30, 1), row(40, 1))
+		added := doc(row(10, 1), row(20, 1), row(30, 1), row(40, 1))
+		moved := doc(row(10, 1), row(30, 5), row(40, 1))
+		want := doc(row(10, 1), row(20, 1), row(30, 5), row(40, 1))
+		both(t, base, added, moved, func(t *testing.T, result *Result, err error) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := string(result.Content); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+		})
+	})
+	t.Run("an element told by its place alone", func(t *testing.T) {
+		row := func(only string, count int) string {
+			return fmt.Sprintf("      \"only\": [\n        %q\n      ],\n      \"count\": %d\n", only, count)
+		}
+		base := doc(row("a", 1), row("c", 1), row("d", 1))
+		conflicts := func(t *testing.T, _ *Result, err error) {
+			var conflict *Conflict
+			if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, "only its place tells from the others") {
+				t.Errorf("want a conflict naming the list, got %v", err)
+			}
+		}
+		added := doc(row("a", 1), row("b", 1), row("c", 1), row("d", 1))
+		both(t, base, added, doc(row("a", 1), row("c", 5), row("d", 1)), conflicts)
+		both(t, base, added, doc(row("a", 1), row("c", 1), row("d", 5)), conflicts)
+		removed := doc(row("a", 1), row("d", 1))
+		both(t, base, removed, doc(row("a", 1), row("c", 1), row("d", 5)), func(t *testing.T, _ *Result, err error) {
+			if !errors.As(err, new(*Conflict)) {
+				t.Errorf("want a conflict, got %v", err)
+			}
+		})
+	})
+	t.Run("elements of one first member", func(t *testing.T) {
+		type diagnostic struct {
+			line     int
+			category string
+			count    int
+		}
+		list := func(diagnostics ...diagnostic) string {
+			rows := make([]string, len(diagnostics))
+			for i, d := range diagnostics {
+				rows[i] = fmt.Sprintf("      \"line\": %d,\n      \"category\": %q,\n      \"count\": %d\n", d.line, d.category, d.count)
+			}
+			return doc(rows...)
+		}
+		gives := func(want string) func(*testing.T, *Result, error) {
+			return func(t *testing.T, result *Result, err error) {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := string(result.Content); got != want {
+					t.Errorf("got %s, want %s", got, want)
+				}
+			}
+		}
+		units, typing, other := diagnostic{25, "units", 1}, diagnostic{25, "typing", 1}, diagnostic{30, "units", 1}
+		syntax, moved := diagnostic{25, "syntax", 1}, diagnostic{25, "typing", 8}
+		// Two of one line differ in their category, so each is told by its own.
+		base := list(units, typing, other)
+		both(t, base, list(syntax, units, typing, other), list(units, moved, other), gives(list(syntax, units, moved, other)))
+		both(t, base, list(typing, other), list(units, moved, other), gives(list(moved, other)))
+		// Two alike are told by their place, which stands while neither side has more or fewer of them.
+		alike := list(units, units, other)
+		movedSecond, movedFirst := list(units, diagnostic{25, "units", 8}, other), list(diagnostic{25, "units", 8}, units, other)
+		both(t, alike, list(syntax, units, units, other), movedSecond,
+			gives(list(syntax, units, diagnostic{25, "units", 8}, other)))
+		conflicts := func(t *testing.T, _ *Result, err error) {
+			var conflict *Conflict
+			if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, "only its place tells from the others") {
+				t.Errorf("want a conflict naming the list, got %v", err)
+			}
+		}
+		for _, changed := range []string{list(units, units, units, other), list(units, other)} {
+			both(t, alike, changed, movedSecond, conflicts)
+			both(t, alike, changed, movedFirst, conflicts)
+		}
+	})
+}
