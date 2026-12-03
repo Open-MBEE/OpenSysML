@@ -289,13 +289,6 @@ func (d *Decoder) Fill() {
 	}
 	if !d.r.Done() {
 		d.r.Fail("bytes after the node fields")
-		return
-	}
-	for _, n := range d.table[1:] {
-		// A sequence's tails follow from its elements' spans, which every node now has.
-		if seq, ok := n.(*ast.SequenceExpr); ok {
-			seq.LinkTail()
-		}
 	}
 }
 

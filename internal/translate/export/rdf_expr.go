@@ -340,7 +340,7 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.SequenceExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(opSequence))
-		if tail := n.Tail(); tail != nil {
+		if tail := ast.SequenceTail(n); tail != nil {
 			// `,` is binary: `a, b, c` applies it to a and to the `,` of the rest (KerML 8.2.5.8.2).
 			rest := e.ids.mintedNode(rdf.ExpressionIRI(subject, "a1"), subject, "a1")
 			e.graph.Add(rest, e.sysx(xIsSequenceTail), rdf.Bool(true))

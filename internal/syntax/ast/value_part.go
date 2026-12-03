@@ -94,7 +94,7 @@ func ExpressionOperands(node Node) (operands []ExpressionOperand, typeArgument i
 	case *SelectExpr:
 		positional([]Node{n.Operand, n.Body}, 0, false)
 	case *SequenceExpr:
-		if tail := n.Tail(); tail != nil {
+		if tail := SequenceTail(n); tail != nil {
 			positional([]Node{n.Elements[0], tail}, 0, false)
 		} else {
 			positional(n.Elements, 0, false)
