@@ -13,8 +13,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
 
-    <!-- Checkout and ProjectReference only: nothing here is a NuGet package. -->
+    <!-- A project is a NuGet package only when it says so; the metadata below is every package's. -->
     <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageProjectUrl>https://runtime.opensysml.org/clients/dotnet/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Open-MBEE/OpenSysML</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>sysml;sysml-v2;kerml;mbse;opensysml</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
 
     <Deterministic>true</Deterministic>
     <!-- The informational version is the declared Version alone, not suffixed with a commit. -->
