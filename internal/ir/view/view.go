@@ -393,6 +393,9 @@ type Node struct {
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing
 	// of the owner's. A redefining usage the owner declares is its own, not inherited.
 	Inherited bool
+	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
+	// a state or step of a general's body: a Layout about its name there places it.
+	InheritedBy Origin
 	// Parallel marks a state whose substates run in parallel (`state s parallel { … }`):
 	// the notation writes «parallel» after the name in its name compartment.
 	Parallel bool
@@ -549,6 +552,9 @@ type Edge struct {
 	// Origin is where the connection, transition, succession or flow was
 	// declared, the zero Origin for one with no locatable declaration.
 	Origin Origin
+	// InheritedBy is the owner the edge of an inherited member is drawn for — a case's
+	// role: a Route naming the member as that owner's steers it.
+	InheritedBy Origin
 	// Route is the waypoints the edge follows, from the Route annotation of the
 	// element it was declared as; empty leaves the routing to the writer.
 	Route []Point

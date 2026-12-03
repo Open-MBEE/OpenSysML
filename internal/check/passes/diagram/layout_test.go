@@ -572,3 +572,132 @@ func TestViewDepthValueMustBeANonNegativeIntegerLiteral(t *testing.T) {
 	wantLayoutDiag(t, src, got[0], diag.SeverityError, "view-depth-value", 6, "view P::negative", "depth")
 	wantLayoutDiag(t, src, got[1], diag.SeverityError, "view-depth-value", 7, "view P::real", "depth")
 }
+
+// A Layout naming a role as an inheriting case's places the node of a case specializing
+// that one, so it is placed where only such a case is drawn, not where only others are.
+func TestDiagramLayoutInheritedRoleJudgedThroughTheCasesGenerals(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	use case def Leaf :> Trip;
+	view leaf : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Layout about Trip::driver { x = 10; y = 10; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-unplaced", 14,
+		"Layout positions", "P::Base::driver", "case rendering of view P::others does not draw as a node")
+}
+
+// A Route naming a role as an inheriting case's steers that case's edge beside the declaring
+// case's, so the two are no duplicate; it steers nothing where no such case is drawn.
+func TestDiagramRouteOfAnInheritedRoleJudgedPerCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Commute :> Base;
+	view trips : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip;
+		metadata Route about Base::driver { points = (1, 1, 2, 2); }
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+		metadata Route about Trip::driver { points = (5, 5, 6, 6); }
+	}
+	view others : OpenSysMLRenderings::CaseView {
+		expose Base; expose Commute;
+		metadata Route about Trip::driver { points = (3, 3, 4, 4); }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 2 {
+		t.Fatalf("got %d diagnostics, want 2: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 11, "Route about", "P::Base::driver", "already stated")
+	wantLayoutDiag(t, src, diags[1], diag.SeverityWarning, "diagram-layout-unplaced", 15,
+		"Route steers", "P::Base::driver", "case rendering of view P::others does not draw as an edge")
+}
+
+// A Style naming a role as an inheriting case's colours that case's node and edge beside
+// the declaring case's, so the two are no duplicate; a second naming it as the same case's is.
+func TestDiagramStyleOfAnInheritedRoleJudgedPerCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	view trips : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { line = "#222222"; }
+		metadata Style about Trip::driver { line = "#333333"; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 10, "Style about", "P::Base::driver", "already stated")
+}
+
+// A Style naming a role as a general's of the only case drawn colours that case's role,
+// so it is placed.
+func TestDiagramStyleOfAGeneralsRolePlacedByAnInheritingCase(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Mid :> Base;
+	use case def Leaf :> Mid;
+	view declaring : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+	}
+	view between : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Mid::driver { line = "#111111"; }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// A state diagram draws an inherited transition once, styled by its declaration, so a
+// Style naming it through an inheriting machine restates the declaring machine's.
+func TestDiagramStyleOfAnInheritedTransitionJudgedByDeclaration(t *testing.T) {
+	src := layoutModel(`	state def Base { state a; state b; transition t first a then b; }
+	state def Derived :> Base;
+	view v : StandardViewDefinitions::StateTransitionView {
+		expose Base; expose Derived;
+		metadata Style about Base::t { line = "#111111"; }
+		metadata Style about Derived::t { line = "#222222"; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 9, "Style about", "P::Base::t", "already stated")
+}
+
+// An empty Style naming a role as an inheriting case's stands in for the general's, leaving
+// that case's role uncolored: it is placed and no duplicate of the general's.
+func TestDiagramEmptyStyleOfAnInheritedRoleIsPlaced(t *testing.T) {
+	src := layoutModel(`	use case def Base { subject s; actor driver; }
+	use case def Trip :> Base;
+	use case def Leaf :> Trip;
+	view all : OpenSysMLRenderings::CaseView {
+		expose Base; expose Trip; expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+	view descendant : OpenSysMLRenderings::CaseView {
+		expose Leaf;
+		metadata Style about Base::driver { line = "#111111"; }
+		metadata Style about Trip::driver { }
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}

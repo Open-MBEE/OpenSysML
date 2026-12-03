@@ -161,20 +161,9 @@ func (ctx *Context) ownerDeliveries(
 	var out []ownerDelivery
 	mismatch := false
 	seen := map[ownerDelivery]bool{}
-	// A port is known by its path from each owner and by every path a
-	// binding connector of that owner joins it to (SysML v2 §7.16).
-	sendingPaths := []string{send.Target}
-	targetSyms := []*symbols.Symbol{send.TargetSym}
-	for child := ctx.viaPortHolder(self, send); child != nil && child.owner != nil; child = child.owner {
-		if child.ownerFeature == "" {
-			break
-		}
-		owner := child.owner
-		sendingPaths, targetSyms = ctx.heldPortPaths(owner, child.ownerFeature, sendingPaths, targetSyms)
-		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
-		conns := ctx.realizedConnections(nil, ctx.connectionsOf(owner), owner, func(conn lower.Connection) bool {
-			return ctx.joinsAnyTarget(conn, sendingPaths, targetSyms)
-		})
+	// scan adds where the connections conns, declared by owner or by the namespace
+	// when owner is nil, deliver a message sent through sendingPaths.
+	scan := func(owner *Instance, conns []lower.Connection, sendingPaths []string, targetSyms []*symbols.Symbol) error {
 		for _, conn := range conns {
 			if !ctx.joinsAnyTarget(conn, sendingPaths, targetSyms) {
 				continue
@@ -195,9 +184,16 @@ func (ctx *Context) ownerDeliveries(
 				if !accepts {
 					continue
 				}
-				addrs, err := ctx.featureAddresses(conn.Scope, owner, strings.Split(end, "."))
+				segments := strings.Split(end, ".")
+				var addrs []messageAddress
+				var err error
+				if owner == nil {
+					addrs, err = ctx.namespaceEndAddresses(conn.Scope, segments)
+				} else {
+					addrs, err = ctx.featureAddresses(conn.Scope, owner, segments)
+				}
 				if err != nil {
-					return nil, mismatch, err
+					return err
 				}
 				for _, addr := range addrs {
 					if addr.Delivery != deliverPort || addr.Object == 0 {
@@ -212,8 +208,670 @@ func (ctx *Context) ownerDeliveries(
 				}
 			}
 		}
+		return nil
+	}
+	// A port is known by its path from each owner and by every path a
+	// binding connector of that owner joins it to (SysML v2 §7.16).
+	sendingPaths := []string{send.Target}
+	targetSyms := []*symbols.Symbol{send.TargetSym}
+	child := ctx.viaPortHolder(self, send)
+	for child != nil {
+		// An object a feature's constructor value made is joined as that feature's value.
+		owner, feature := ctx.constructionHolder(child)
+		var referred []string
+		var referredSyms []*symbols.Symbol
+		if owner == nil {
+			if child.owner == nil || child.ownerFeature == "" {
+				break
+			}
+			owner, feature = child.owner, child.ownerFeature
+			var err error
+			if referred, referredSyms, err = ctx.referredPortPaths(owner, child, sendingPaths, targetSyms); err != nil {
+				return nil, mismatch, err
+			}
+		}
+		sendingPaths, targetSyms = ctx.heldPortPaths(owner, feature, sendingPaths, targetSyms)
+		sendingPaths, targetSyms = append(sendingPaths, referred...), append(targetSyms, referredSyms...)
+		sendingPaths, targetSyms = ctx.boundPortPaths(owner, sendingPaths, targetSyms)
+		conns := ctx.realizedConnections(nil, ctx.connectionsOf(owner), owner, func(conn lower.Connection) bool {
+			return ctx.joinsAnyTarget(conn, sendingPaths, targetSyms)
+		})
+		if err := scan(owner, conns, sendingPaths, targetSyms); err != nil {
+			return nil, mismatch, err
+		}
+		child = owner
+	}
+	// An object no other holds that a package's usage stands for is joined by the
+	// connections packages declare, whose ends name that usage however they spell it.
+	if usages := ctx.namespaceUsagesOf(child); len(usages) > 0 {
+		// No object owns them: a variant's is realized by the selection made without one, and
+		// none is read for the connector it holds, so an optional one routes (#2792).
+		unread := func(lower.Connection) bool { return false }
+		for _, conn := range ctx.realizedConnections(nil, ctx.namespaceConnections(), nil, unread) {
+			paths, syms, err := ctx.namespaceSendingPaths(conn, child, usages, sendingPaths, targetSyms)
+			if err != nil {
+				return nil, mismatch, err
+			}
+			if len(paths) == 0 {
+				continue
+			}
+			if err := scan(nil, []lower.Connection{conn}, paths, syms); err != nil {
+				return nil, mismatch, err
+			}
+		}
 	}
 	return out, mismatch, nil
+}
+
+// constructionHolder is the object and feature whose constructor value made the ownerless
+// object top and still holds it, or is taking it for its value now; nil where none does.
+func (ctx *Context) constructionHolder(top *Instance) (*Instance, string) {
+	if top.owner != nil {
+		return nil, ""
+	}
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if held.object == top && held.holder != nil {
+			return held.holder, held.feature
+		}
+	}
+	if holder := top.constructedFor; holder != nil {
+		if fv := holder.FeatureValues[top.constructedFeature]; fv != nil && fv.Materialized {
+			for _, v := range heldElements(fv.HeldValue()) {
+				if v.Kind == ValInstance && v.Instance == top.ID {
+					return holder, top.constructedFeature
+				}
+			}
+		}
+	}
+	return nil, ""
+}
+
+// namespaceHeld reports whether the object top stands for a usage a package or
+// namespace declares, rather than being held by another object or of no usage.
+func namespaceHeld(top *Instance) bool {
+	if top == nil || top.owner != nil || top.Type == nil {
+		return false
+	}
+	if _, usage := top.Type.Decl.(*ast.Usage); !usage {
+		return false
+	}
+	return top.Type.OwnerScope != nil && namespaceScope(top.Type.OwnerScope)
+}
+
+// namespaceUsagesOf is the usages of a package the object top stands for: the one it was
+// made for, or the references whose value constructed it when it is of no usage.
+func (ctx *Context) namespaceUsagesOf(top *Instance) []*symbols.Symbol {
+	if namespaceHeld(top) {
+		return []*symbols.Symbol{ctx.declaredSymbol(top.Type)}
+	}
+	if top == nil || top.owner != nil {
+		return nil
+	}
+	var usages []*symbols.Symbol
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if held.object == top && held.usage != nil {
+			usages = append(usages, held.usage)
+		}
+	}
+	for sym, val := range ctx.namespaceBindings {
+		if slices.Contains(usages, sym) {
+			continue
+		}
+		if decl, ok := sym.Decl.(*ast.Usage); ok && val.Kind == ValInstance && val.Instance == top.ID {
+			if _, constructed := decl.Value.(*ast.ConstructorExpr); constructed {
+				usages = append(usages, sym)
+			}
+		}
+	}
+	return usages
+}
+
+// namespaceConnections returns the lowered connections every package or namespace declares
+// at its own level, in document then declaration order. They are lowered once per model.
+func (ctx *Context) namespaceConnections() []lower.Connection {
+	if ctx.model.namespaceConnsBuilt {
+		return ctx.model.namespaceConns
+	}
+	var conns []lower.Connection
+	ctx.eachNamespaceUsage(func(*symbols.Symbol) {}, func(scope *symbols.Scope) {
+		if owner := scope.Owner(); owner != nil {
+			conns = append(conns, lower.ToNamespaceConnections(owner.Decl, scope)...)
+		}
+	})
+	ctx.model.namespaceConns, ctx.model.namespaceConnsBuilt = conns, true
+	return conns
+}
+
+// namespaceEndLead splits an end a package's connection names into the usage leading it,
+// past any package qualifying that usage, and the path walked from the usage's objects.
+func (ctx *Context) namespaceEndLead(scope *symbols.Scope, segments []string) (*symbols.Symbol, []string, bool) {
+	for n := 1; n < len(segments); n++ {
+		sym, ok := ctx.pathSymbol(scope, segments[:n])
+		if !ok {
+			return nil, nil, false
+		}
+		if sym.Kind == symbols.SymbolAlias && ctx.model.resolver != nil {
+			if target, aliased := ctx.model.resolver.ResolveAliasTarget(sym); aliased {
+				sym = target
+			}
+		}
+		// A usage given a value leads the end as well: it holds the objects of that value.
+		if isOccurrenceUsage(sym) || namespaceObjectUsage(sym) && sym.Kind != symbols.SymbolPortUsage {
+			return ctx.declaredSymbol(sym), segments[n:], true
+		}
+	}
+	return nil, nil, false
+}
+
+// namespaceLeadObjects is the objects the usage leading a package connection's end holds:
+// its occurrences, or what a value, binding or subsetting supplies to a reference.
+func (ctx *Context) namespaceLeadObjects(lead *symbols.Symbol) ([]*Instance, error) {
+	if unsupplied, err := ctx.unsuppliedReference(lead); err != nil || unsupplied {
+		return nil, err
+	}
+	return ctx.denotedSubsetObjects(lead)
+}
+
+// namespaceEndAddresses resolves an end a package's connection names to one address
+// per object its leading usage holds, as an end led by a part's feature resolves.
+func (ctx *Context) namespaceEndAddresses(scope *symbols.Scope, segments []string) ([]messageAddress, error) {
+	lead, rest, ok := ctx.namespaceEndLead(scope, segments)
+	if !ok {
+		return nil, nil
+	}
+	owners, err := ctx.namespaceLeadObjects(lead)
+	if err != nil {
+		return nil, err
+	}
+	return ctx.addressesFrom(owners, rest)
+}
+
+// namespaceSendingPaths is the ends of a package's connection, as written, that name a
+// port of top known by one of paths: led by one of top's usages, or by a usage one supplies.
+func (ctx *Context) namespaceSendingPaths(
+	conn lower.Connection, top *Instance, usages []*symbols.Symbol, paths []string, targets []*symbols.Symbol,
+) ([]string, []*symbols.Symbol, error) {
+	var outPaths []string
+	var outTargets []*symbols.Symbol
+	for _, end := range conn.Ends {
+		lead, rest, ok := ctx.namespaceEndLead(conn.Scope, strings.Split(end.Path, "."))
+		if !ok || slices.Contains(outPaths, end.Path) {
+			continue
+		}
+		i := slices.Index(paths, strings.Join(rest, "."))
+		if i < 0 {
+			continue
+		}
+		if !slices.Contains(usages, lead) {
+			// Only a usage the model has top's usage supply is asked for its objects, which starts them.
+			supply := &namespaceSupply{ctx: ctx}
+			if !slices.ContainsFunc(usages, func(usage *symbols.Symbol) bool {
+				supply.usage, supply.seen = usage, map[*symbols.Symbol]bool{}
+				return supply.supplies(lead)
+			}) {
+				if err := ctx.namespaceShortfall(lead, supply, top); err != nil {
+					return nil, nil, err
+				}
+				continue
+			}
+			if holds, err := ctx.namespaceLeadHolds(lead, usages, top); err != nil {
+				return nil, nil, err
+			} else if !holds {
+				continue
+			}
+		}
+		outPaths = append(outPaths, end.Path)
+		outTargets = append(outTargets, targets[i])
+	}
+	return outPaths, outTargets, nil
+}
+
+// namespaceLeadHolds reports whether lead holds top. A collection still taking in its
+// subsetters, one of which started top, is asked through them rather than read again;
+// so is any lead while the usage constructing top is still taking its value.
+func (ctx *Context) namespaceLeadHolds(lead *symbols.Symbol, usages []*symbols.Symbol, top *Instance) (bool, error) {
+	return ctx.namespaceLeadHoldsVia(lead, usages, top, ctx.constructionPending(top), map[*symbols.Symbol]bool{})
+}
+
+func (ctx *Context) namespaceLeadHoldsVia(
+	lead *symbols.Symbol, usages []*symbols.Symbol, top *Instance, pending bool, seen map[*symbols.Symbol]bool,
+) (bool, error) {
+	if slices.Contains(usages, lead) {
+		return true, nil
+	}
+	if seen[lead] {
+		return false, nil
+	}
+	seen[lead] = true
+	if !pending && !ctx.namespaceCollecting[lead] {
+		held, err := ctx.namespaceLeadObjects(lead)
+		if err != nil || slices.Contains(held, top) || ctx.holdsDisplacedBy(lead, held, top) {
+			return err == nil, err
+		}
+		return ctx.holdsAssigned(lead, top)
+	}
+	for _, sub := range ctx.namespaceSubsetters()[lead] {
+		if holds, err := ctx.namespaceLeadHoldsVia(sub, usages, top, pending, seen); err != nil || holds {
+			return holds, err
+		}
+	}
+	return false, nil
+}
+
+// namespaceShortfall is the multiplicity violation of a sending reference top's type lets hold
+// it, whose only supply is a chain ending at an unvalued reference that holds too few objects.
+func (ctx *Context) namespaceShortfall(lead *symbols.Symbol, supply *namespaceSupply, top *Instance) error {
+	if _, read := ctx.namespaceBindings[lead]; read || !supply.unheld || len(ctx.namespaceSubsetters()[lead]) != 0 {
+		return nil
+	}
+	if slices.ContainsFunc(ctx.declaredTypes(lead), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
+		return nil
+	}
+	if msg := ctx.featureMultiplicity(lead, ctx.findOwnerType(lead)).CountViolation(supply.held); msg != "" {
+		return fmt.Errorf("usage %s: %w: %s", SymbolText(lead), ErrMultiplicityViolation, msg)
+	}
+	return nil
+}
+
+// holdsDisplacedBy reports whether held has an object top displaced from the usage both were
+// made of, which lead is declared to hold: lead then joins the object the usage denotes now.
+func (ctx *Context) holdsDisplacedBy(lead *symbols.Symbol, held []*Instance, top *Instance) bool {
+	if top.Type == nil || !ctx.registersOccurrence(top.Type) || !ctx.denotesOccurrence(top) {
+		return false
+	}
+	return slices.ContainsFunc(held, func(inst *Instance) bool {
+		return inst.Type == top.Type && ctx.displacedRoot(inst)
+	}) && ctx.namespaceDeclaresSupply(lead, top.Type)
+}
+
+// holdsAssigned reports whether a feature chain lead is bound to ends at top now through a
+// feature a behavior assigned: the binding holds though lead, once read, is not read again.
+// A supply of lead that holds another object conflicts with it, as when lead is read.
+func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, error) {
+	var chain, apart string
+	var apartHeld []*Instance
+	differs := func(text string, held []*Instance) {
+		apart, apartHeld = text, held
+	}
+	ends := func(text string, scope *symbols.Scope, segments []string) error {
+		if len(segments) < 2 {
+			// A chain not led by a plain or qualified name is not walked: it tells nothing.
+			return nil
+		}
+		end, written, err := ctx.chainEnd(scope, segments, top)
+		switch holds := slices.Contains(end, top); {
+		case err != nil:
+		case holds && written:
+			chain = text
+		case !holds:
+			differs(text, end)
+		}
+		return err
+	}
+	names := func(usage *symbols.Symbol) {
+		if held := ctx.liveInstances(ctx.occurrences[usage]); !slices.Contains(held, top) {
+			differs(SymbolText(usage), held)
+		}
+	}
+	if decl, ok := lead.Decl.(*ast.Usage); ok {
+		if value, chained := decl.Value.(*ast.FeatureChainExpr); chained {
+			if err := ends(SymbolText(lead), lead.OwnerScope, chainSegments(value)); err != nil {
+				return false, err
+			}
+		} else if named, ok := ctx.namedByValue(lead); ok && decl.Value != nil && ast.AsQualifiedName(decl.Value) != nil {
+			names(named)
+		}
+	}
+	if class, _ := ctx.namespaceClassMember(lead); class != nil {
+		for _, src := range class.sources {
+			if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && end.Index == nil {
+				if err := ends(end.Path, src.binding.Scope, strings.Split(end.Path, ".")); err != nil {
+					return false, err
+				}
+			}
+		}
+		for _, member := range class.members {
+			if member = ctx.declaredSymbol(member); member == lead {
+				continue
+			}
+			// A member whose type cannot hold top fails the binding, as reading it does.
+			if chain != "" && slices.ContainsFunc(ctx.declaredTypes(member), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
+				return false, fmt.Errorf("%w: %s holds instance(%d), which %s, typed another way, cannot hold",
+					errBindingConflict, chain, top.ID, SymbolText(member))
+			}
+			if isReferenceUsage(member) {
+				continue
+			}
+			// A part with no value of its own takes the class's value: it supplies none.
+			valued := slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == member })
+			if val, bound := ctx.namespaceBindings[member]; bound {
+				if held := ctx.liveInstances(boundPrefixObjects(val)); valued && !slices.Contains(held, top) {
+					differs(SymbolText(member), held)
+				}
+				continue
+			}
+			if len(ctx.liveInstances(ctx.occurrences[member])) != 0 || !admitsNone(ctx.featureMultiplicity(member, ctx.findOwnerType(member))) {
+				names(member)
+			}
+		}
+	}
+	if chain == "" || apart == "" {
+		return chain != "", nil
+	}
+	held := make([]Value, len(apartHeld))
+	for i, inst := range apartHeld {
+		held[i] = Value{Kind: ValInstance, Instance: inst.ID}
+	}
+	return false, &bindingConflictError{
+		Left: chain, LeftValue: Value{Kind: ValInstance, Instance: top.ID},
+		Right: apart, RightValue: sequenceOf(held).Sole(),
+	}
+}
+
+// constructionPending reports whether top is the object a usage's value constructed
+// that the usage is not yet bound to: reading that usage now would be a cyclic read.
+func (ctx *Context) constructionPending(top *Instance) bool {
+	for held := ctx.heldConstruction; held != nil; held = held.outer {
+		if _, bound := ctx.namespaceBindings[held.usage]; held.object == top && held.usage != nil && !bound {
+			return true
+		}
+	}
+	return false
+}
+
+// namespaceDeclaresSupply reports whether the declarations have usage supply objects to lead: no
+// value only reading would tell, such as a reference a behavior assigns, counts as a supply.
+func (ctx *Context) namespaceDeclaresSupply(lead, usage *symbols.Symbol) bool {
+	return (&namespaceSupply{ctx: ctx, usage: usage, seen: map[*symbols.Symbol]bool{}, declared: true}).supplies(lead)
+}
+
+// namespaceSupply is one walk from a leading usage to what the model has supply usage's objects.
+type namespaceSupply struct {
+	ctx   *Context
+	usage *symbols.Symbol
+	seen  map[*symbols.Symbol]bool
+	// declared has a value only reading would tell count as no supply rather than as one.
+	declared bool
+	// unvalued is the objects the chain being followed ends at now, starting none.
+	unvalued func() []*Instance
+	// unheld records that a chain ended at an unvalued reference holding none of usage's
+	// objects, and held how many objects it does hold.
+	unheld bool
+	held   int64
+}
+
+// supplies reports whether the model may have usage supply objects to lead: by subsetting
+// it, as the usage its value names, or through a binding joining the two.
+func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
+	if lead == s.usage {
+		return true
+	}
+	if lead == nil || s.seen[lead] {
+		return false
+	}
+	s.seen[lead] = true
+	sources := slices.Clone(s.ctx.namespaceSubsetters()[lead])
+	if class, _ := s.ctx.namespaceClassMember(lead); class != nil {
+		if slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+			return src.usage == nil && s.chainSupplies(src)
+		}) {
+			return true
+		}
+		sources = append(sources, class.members...)
+	}
+	if decl, ok := lead.Decl.(*ast.Usage); ok && decl.Value != nil {
+		// A constructor value makes an object of its own, started by this usage alone, and a
+		// feature chain binds as a binding to it does; any other value that is no plain name
+		// may hold any object: only evaluating it tells.
+		qn := ast.AsQualifiedName(decl.Value)
+		switch value := decl.Value.(type) {
+		case *ast.ConstructorExpr:
+		case *ast.FeatureChainExpr:
+			if s.pathSupplies(lead.OwnerScope, chainSegments(value)) {
+				return true
+			}
+		default:
+			if qn == nil && !s.declared {
+				return true
+			}
+		}
+		if qn != nil {
+			if named, ok := s.ctx.resolveQualified(lead.OwnerScope, qn); ok && named != nil {
+				sources = append(sources, named)
+			}
+		}
+	}
+	for _, source := range sources {
+		if s.supplies(s.ctx.declaredSymbol(source)) {
+			return true
+		}
+	}
+	return false
+}
+
+// chainSupplies reports whether a binding end that names no usage may supply usage's objects:
+// all but a feature chain whose last feature is valued with what is not usage's.
+func (s *namespaceSupply) chainSupplies(src namespaceSource) bool {
+	end := src.binding.Ends[src.end]
+	if end.Path == "" || end.Index != nil {
+		return !s.declared
+	}
+	return s.pathSupplies(src.binding.Scope, strings.Split(end.Path, "."))
+}
+
+// pathSupplies is chainSupplies of the feature chain segments name in scope.
+func (s *namespaceSupply) pathSupplies(scope *symbols.Scope, segments []string) bool {
+	if len(segments) < 2 {
+		return !s.declared
+	}
+	last := len(segments) - 1
+	owner, owned := s.ctx.pathSymbol(scope, segments[:last])
+	if !owned || s.ctx.chainWritten(scope, segments) {
+		return !s.declared
+	}
+	// A reference on the way holds an object of what its value names, or else of any type.
+	for n := range last {
+		mid, ok := s.ctx.pathSymbol(scope, segments[:n+1])
+		if !ok {
+			return !s.declared
+		}
+		if !isReferenceUsage(mid) {
+			continue
+		}
+		held, named := s.ctx.namedByValue(mid)
+		if n != last-1 || !named {
+			return !s.declared
+		}
+		owner = held
+	}
+	outer := s.unvalued
+	defer func() { s.unvalued = outer }()
+	s.unvalued = func() []*Instance {
+		end, _, _ := s.ctx.chainEnd(scope, segments, nil)
+		return end
+	}
+	return s.memberSupplies(owner, segments[last], map[*symbols.Symbol]bool{})
+}
+
+// memberSupplies reports whether the feature owner's objects hold under name may hold usage's
+// objects, by the value owner gives it: a sibling it names is followed as owner redefines it.
+func (s *namespaceSupply) memberSupplies(owner *symbols.Symbol, name string, walked map[*symbols.Symbol]bool) bool {
+	member, ok := s.ctx.model.semantics.LookupMember(owner, name)
+	if !ok || member == nil || walked[member] {
+		return !s.declared
+	}
+	walked[member] = true
+	decl, declared := member.Decl.(*ast.Usage)
+	if !declared {
+		return !s.declared
+	}
+	if decl.Value == nil {
+		// A reference given no value holds what the sibling it references holds, or what an object
+		// that exists was given there: no send starts its owner to learn it. A part holds its own.
+		if !isReferenceUsage(member) {
+			return false
+		}
+		if target := s.ctx.model.semantics.ReferencedFeature(member); target != nil && target != member {
+			if sibling, ok := s.ctx.model.semantics.LookupMember(owner, target.Name); ok && sibling != nil &&
+				(sibling == target || slices.Contains(s.ctx.redefinedFeatures(sibling, owner), target)) {
+				return s.memberSupplies(owner, target.Name, walked)
+			}
+		}
+		if s.declared || s.unvalued == nil {
+			return false
+		}
+		end := s.unvalued()
+		if slices.ContainsFunc(end, func(inst *Instance) bool { return inst.Type == s.usage }) {
+			return true
+		}
+		s.unheld, s.held = true, int64(len(end))
+		return false
+	}
+	if _, constructs := decl.Value.(*ast.ConstructorExpr); constructs {
+		return false
+	}
+	qn := ast.AsQualifiedName(decl.Value)
+	if qn == nil {
+		return !s.declared
+	}
+	named, ok := s.ctx.resolveQualified(member.OwnerScope, qn)
+	if !ok || named == nil {
+		return !s.declared
+	}
+	if sibling, held := s.ctx.model.semantics.LookupMember(owner, named.Name); held && len(qn.Parts) == 1 &&
+		(sibling == named || slices.Contains(s.ctx.redefinedFeatures(sibling, owner), named)) {
+		return s.memberSupplies(owner, named.Name, walked)
+	}
+	return s.supplies(s.ctx.declaredSymbol(named))
+}
+
+// chainSegments is the names a feature chain led by a name is written with, a qualified
+// leading name as one of them, else none.
+func chainSegments(chain *ast.FeatureChainExpr) []string {
+	base, parts := ast.FeatureChainBase(chain)
+	qn := ast.AsQualifiedName(base)
+	if qn == nil || qn.Global || ast.QualifiedNameHasChain(qn) {
+		return nil
+	}
+	segments := []string{qn.Parts[0].Text}
+	if len(qn.Parts) > 1 {
+		segments[0] = ast.QualifiedNameText(qn)
+	}
+	for _, part := range parts {
+		segments = append(segments, part.Text)
+	}
+	return segments
+}
+
+// namedByValue is what a reference's declared value has it hold the features of: the usage
+// a plain name names, or the definition a constructor given no argument makes an object of.
+func (ctx *Context) namedByValue(ref *symbols.Symbol) (*symbols.Symbol, bool) {
+	decl, ok := ref.Decl.(*ast.Usage)
+	if !ok || decl.Value == nil {
+		return nil, false
+	}
+	if made, constructs := decl.Value.(*ast.ConstructorExpr); constructs {
+		if made.Type == nil || len(made.Args) != 0 || len(made.NamedArgs) != 0 {
+			return nil, false
+		}
+		typ, ok := ctx.resolveQualified(ref.OwnerScope, made.Type)
+		return typ, ok && typ != nil
+	}
+	qn := ast.AsQualifiedName(decl.Value)
+	if qn == nil {
+		return nil, false
+	}
+	named, ok := ctx.resolveQualified(ref.OwnerScope, qn)
+	if !ok || named == nil || isReferenceUsage(named) {
+		return nil, false
+	}
+	return ctx.declaredSymbol(named), true
+}
+
+// chainWritten reports whether an object the chain's leading usage already denotes reaches
+// the chain's last feature through a feature a behavior assigned, that feature included.
+func (ctx *Context) chainWritten(scope *symbols.Scope, segments []string) bool {
+	_, written, _ := ctx.chainEnd(scope, segments, nil)
+	return written
+}
+
+// chainEnd is the objects a feature chain ends at now, from the objects its leading usage
+// already denotes through the values they hold, and whether a behavior assigned one of those.
+// For a sender, a value an assignment reopened is read again where a behavior assigned that
+// feature or its declared value may hold the sender; else the walk stops at it, starting nothing.
+func (ctx *Context) chainEnd(scope *symbols.Scope, segments []string, sender *Instance) ([]*Instance, bool, error) {
+	if len(segments) < 2 {
+		return nil, false, nil
+	}
+	head, ok := ctx.pathSymbol(scope, segments[:1])
+	if !ok {
+		return nil, false, nil
+	}
+	written := false
+	owners := ctx.liveInstances(ctx.occurrences[ctx.declaredSymbol(head)])
+	for n, name := range segments[1:] {
+		var next []*Instance
+		for _, owner := range owners {
+			fv, held := owner.FeatureValues[name]
+			if !held {
+				continue
+			}
+			assigned := ctx.assigned(owner, name, map[string]bool{})
+			written = written || assigned
+			switch {
+			case fv.Materialized:
+				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
+			case sender != nil && (assigned || written && ctx.memberMayHold(owner, segments[n+1:], sender)):
+				objects, err := ctx.fvObjects(owner, name)
+				if err != nil {
+					return nil, written, err
+				}
+				next = append(next, objects...)
+			}
+		}
+		owners = next
+	}
+	return owners, written, nil
+}
+
+// memberMayHold reports whether the values owner's usage declares along the features names
+// may end at sender, an object of a usage: a reference on the way holds what its value names.
+func (ctx *Context) memberMayHold(owner *Instance, names []string, sender *Instance) bool {
+	if owner.Type == nil || sender.Type == nil {
+		return true
+	}
+	at, last := owner.Type, len(names)-1
+	for _, name := range names[:last] {
+		member, ok := ctx.model.semantics.LookupMember(at, name)
+		if !ok || member == nil {
+			return false
+		}
+		if at = member; isReferenceUsage(member) {
+			if at, ok = ctx.namedByValue(member); !ok {
+				return false
+			}
+		}
+	}
+	supply := &namespaceSupply{ctx: ctx, usage: sender.Type, seen: map[*symbols.Symbol]bool{}, declared: true}
+	return supply.memberSupplies(at, names[last], map[*symbols.Symbol]bool{})
+}
+
+// assigned reports whether a behavior assigned the feature name of owner, or the
+// feature of owner its value names or it reference-subsets.
+func (ctx *Context) assigned(owner *Instance, name string, walked map[string]bool) bool {
+	fv, held := owner.FeatureValues[name]
+	if !held || walked[name] {
+		return false
+	}
+	walked[name] = true
+	if fv.Written || fv.Feature == nil {
+		return fv.Written
+	}
+	if referenced := ctx.referencedFeatureName(owner, fv.Feature.Symbol); referenced != "" {
+		return ctx.assigned(owner, referenced, walked)
+	}
+	qn := ast.AsQualifiedName(fv.Feature.DefaultValue)
+	return qn != nil && len(qn.Parts) == 1 && ctx.assigned(owner, qn.Parts[0].Text, walked)
 }
 
 // heldPortPaths prefixes the paths a port is known by from a held object with each
@@ -238,6 +896,41 @@ func (ctx *Context) heldPortPaths(owner *Instance, feature string, paths []strin
 		}
 	}
 	return outPaths, outTargets
+}
+
+// referredPortPaths is the paths a port of held is known by from owner through owner's
+// references holding held: only one leading a connection end over that port is read.
+func (ctx *Context) referredPortPaths(
+	owner, held *Instance, paths []string, targets []*symbols.Symbol,
+) ([]string, []*symbols.Symbol, error) {
+	var outPaths []string
+	var outTargets []*symbols.Symbol
+	for _, conn := range ctx.connectionsOf(owner) {
+		for _, end := range conn.Ends {
+			lead, rest, nested := strings.Cut(end.Path, ".")
+			i := slices.Index(paths, rest)
+			if !nested || i < 0 || lead == held.ownerFeature || slices.Contains(outPaths, end.Path) {
+				continue
+			}
+			fv := owner.FeatureValues[lead]
+			if fv == nil || fv.Feature == nil || !isReferenceUsage(fv.Feature.Symbol) {
+				continue
+			}
+			// An object a constructor value makes has no owner: unread, the reference holds no held.
+			if _, constructs := fv.Feature.DefaultValue.(*ast.ConstructorExpr); constructs && fv.body == nil && !fv.Materialized {
+				continue
+			}
+			objects, err := ctx.fvObjects(owner, lead)
+			if err != nil {
+				return nil, nil, err
+			}
+			if slices.Contains(objects, held) {
+				outPaths = append(outPaths, end.Path)
+				outTargets = append(outTargets, targets[i])
+			}
+		}
+	}
+	return outPaths, outTargets, nil
 }
 
 // joinsAnyTarget reports whether a connection has an end naming one of the
