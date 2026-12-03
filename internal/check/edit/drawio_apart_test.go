@@ -216,3 +216,39 @@ func TestDrawioMoveKeepsASpecializingDefinitionsPlaces(t *testing.T) {
 		}
 	}
 }
+
+const subsettingModel = `package T {
+	part def Tank { attribute level; }
+	part def Plant { part tank : Tank; part spare : Tank; part 'my tank' :> tank; }
+	view parts { expose Plant; expose Tank; }
+}
+`
+
+// A member drawn under a part subsetting the one that inherits it keeps its place with the rest.
+func TestDrawioMoveKeepsAMembersPlaceUnderASubsettingPart(t *testing.T) {
+	everyMoveKeepsEveryPlace(t, subsettingModel, "T::parts", false)
+}
+
+// Unchanged: an inline import that must state a member under several parts inheriting it is refused
+// whole, at any depth of inherited parts and under a subsetting part.
+func TestDrawioInlineImportOfInheritedMembersStaysRefused(t *testing.T) {
+	for _, c := range []struct{ name, model, moved, want string }{
+		{"a part inherited through an inherited part", chainedModel, "T::site2", "T::Site::plant and T::site2::plant are a member their owners inherit, declared elsewhere; state a Layout about each in the body of a view"},
+		{"a part two parts inherit", chainedModel, "T::Site", "T::Plant::tank and T::Site::plant::tank and T::site2::plant::tank are a member their owners inherit"},
+		{"a subsetting part", subsettingModel, "T::Plant", "T::Plant::'my tank'::level and T::Plant::spare::level and T::Plant::tank::level and T::Tank::level are a member their owners inherit"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, rendering, options := drawioModel(t, c.model, "T::parts")
+			document, exported := drawioExport(t, rendering, options)
+			cell := cellNamed(c.moved)(exported)
+			if cell == nil {
+				t.Fatalf("the export draws no %s", c.moved)
+			}
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, shifted(t, 40, 30)(document, cell.ID))
+			res, err := ImportDrawio(imp, true, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("inline import: %v, result %v, want a refusal saying %q", err, res, c.want)
+			}
+		})
+	}
+}
