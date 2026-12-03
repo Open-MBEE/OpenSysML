@@ -183,7 +183,7 @@ The geometry is on every node and edge the server sends (`x`, `y`,
 `width`, `height`, `route`) and in the Mermaid the REPL and the document pipeline write as
 `%% layout:` comments, so other clients can honor it; see
 [Diagram layout annotations](../project/diagram-layout-annotations.md). A drag applies to the
-tree, interconnection, state and action diagrams, which read the annotations back.
+tree, interconnection, state, action and case diagrams, which read the annotations back.
 
 The `opensysml.diagram.routing` setting decides whose routes the edges follow. Under `model`,
 the default, a stated `Route` is drawn through its waypoints exactly as above, so a diagonal
@@ -298,7 +298,12 @@ port or edge whose text you retyped with only its name changed renames the eleme
 reference to it. Cells that name no element, elements the rendering no longer has and cells you
 deleted are reported, not created or deleted, as are a label edited beyond its name, a name that
 is not valid or already taken, an emptied note and a picture given embedded data or a file outside
-the view's directory. The same import is
+the view's directory. The `opensysml.diagram.importInto` setting says where the metadata goes:
+`view`, the default, writes it in the view's body, so it holds in that view alone; `elements`
+writes it beside the elements, so it holds in every view — inline on a declaration, and in the
+body of the definition inheriting a member for one drawn there. An element the view's body
+already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
+statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
 planned edits and a diff first.
 

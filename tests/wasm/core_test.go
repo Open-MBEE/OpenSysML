@@ -22,8 +22,8 @@ import (
 )
 
 // coreGzipBudget bounds the gzipped js sysml-core the gate links (-trimpath, stripped, the library snapshot embedded, as
-// every Makefile build target does): 7,512,867 bytes under go1.27.4 on 2026-11-29 at develop 04dafbd118, up from 7,487,903 on 2026-11-16 at f67172df95.
-const coreGzipBudget = 7900000
+// every Makefile build target does): 7,893,547 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, up from 7,512,867 on 2026-11-29 at 04dafbd118.
+const coreGzipBudget = 7925000
 
 const cleanCoreModel = `
 package Demo {
