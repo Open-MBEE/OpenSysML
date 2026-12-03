@@ -8,18 +8,18 @@
       "oursOnly": 24,
       "pilotOnly": 32,
       "pilotOnlyImplied": 0,
-      "typeMismatch": 17
+      "typeMismatch": 12
     },
     "properties": {
       "presentEqual": 2985,
       "presentDifferent": 302,
       "oursMissing": 134,
-      "pilotMissing": 229,
+      "pilotMissing": 214,
       "absentBoth": 2634,
       "indeterminate": 16,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 201,
+    "unkeyedReferences": 193,
     "extensionProperties": 455,
     "duplicateElements": {
       "ours": 0,
@@ -220,12 +220,12 @@
     "Feature.isLibraryElement": [13,0,0,0,0,0,0],
     "Feature.isOrdered": [13,0,0,0,0,0,0],
     "Feature.isPortion": [13,0,0,0,0,0,0],
-    "Feature.isReference": [0,0,0,13,0,0,0],
+    "Feature.isReference": [0,0,0,8,0,0,0],
     "Feature.isSufficient": [13,0,0,0,0,0,0],
     "Feature.isUnique": [13,0,0,0,0,0,0],
     "Feature.isVariable": [13,0,0,0,0,0,0],
-    "Feature.isVariation": [0,0,0,13,0,0,0],
-    "Feature.mayTimeVary": [0,0,0,13,0,0,0],
+    "Feature.isVariation": [0,0,0,8,0,0,0],
+    "Feature.mayTimeVary": [0,0,0,8,0,0,0],
     "Feature.member": [0,13,0,0,0,0,0],
     "Feature.membership": [0,13,0,0,0,0,0],
     "Feature.multiplicity": [1,0,0,4,0,0,0],

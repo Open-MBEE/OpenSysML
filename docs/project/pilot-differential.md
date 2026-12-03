@@ -1070,7 +1070,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -3078,14 +3078,20 @@ harness never got the question asked. Evidence, in the pinned release `2026-05`
 
 | Probe | Pilot `2026-05` | OpenSysML |
 |---|---|---|
-| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 error, `constraint/specialization-cycle` |
-| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 errors |
-| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 errors |
+| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 warning, `constraint/specialization-cycle` |
+| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 warnings |
+| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 warnings |
 
 That the pilot reports *something* in such a file when there is something to report was checked
 the same way: adding `part p : Nowhere;` to the pair probe makes it emit
 `Couldn't resolve reference to Type 'Nowhere'.` and exit 1. Silence on the cycle is therefore a
 result, not an unreached validation stage.
+
+The pilot's silence is also what the specification asks for: KerML 7.3.2.3 says specialization
+relationships can form cycles, whose types then have the same instances. Our report was an error when
+this section was written and is a warning now, so these rows stay only-ours and `unmapped` but no
+longer reject a model; the adjudication is in
+[adjudications.md](adjudications.md#a-specialization-cycle-is-a-warning-and-the-pilot-has-no-such-check).
 
 The probes are part of the `probes` root, so their six only-ours diagnostics are in the results
 table and the refreshed baseline above.
