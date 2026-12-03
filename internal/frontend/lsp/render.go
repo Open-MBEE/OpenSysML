@@ -326,9 +326,7 @@ type RenderCanvas struct {
 }
 
 // RenderStyle is how a node or edge is drawn where a Style annotation says so:
-// `#RRGGBB` colours of fill, line and text, the thickness of its outline or
-// line in points, and the face, size in points and weight of its text; each
-// empty or zero when unstated.
+// `#RRGGBB` colours, a line width and the text's face, size and weight.
 type RenderStyle struct {
 	Fill     string  `json:"fill,omitempty"`
 	Line     string  `json:"line,omitempty"`

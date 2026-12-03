@@ -18,11 +18,8 @@ type Point struct {
 	X, Y float64
 }
 
-// Geometry is where a node is drawn, from the DiagramLayout::Layout positioning
-// it in the rendered view; HasSize says whether Width and Height were given.
-// Hidden are the compartments the Layout's show… switches turn off for this
-// symbol, which its box neither lists nor counts as clipped, and its «kind»
-// line when showKeyword does.
+// Geometry is where a DiagramLayout::Layout draws a node; HasSize says Width and
+// Height were given, Hidden what its show… switches leave out, unclipped.
 type Geometry struct {
 	X, Y          float64
 	Width, Height float64
@@ -60,10 +57,8 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how a node or edge is drawn, from the DiagramLayout::Style annotating
-// it: colours as "#RRGGBB", the thickness of its outline or line in points and
-// a font face, size in points and weight. Each field is optional; the empty
-// value leaves it to the drawing style.
+// Style is how a DiagramLayout::Style draws a node or edge: "#RRGGBB" colours,
+// a line width and font size in points; an empty field is the drawing style's.
 type Style struct {
 	Fill, Line, Text string
 	LineWidth        float64

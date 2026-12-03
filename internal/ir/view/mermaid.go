@@ -1177,7 +1177,7 @@ func mermaidStyleCSS(style *Style) string {
 }
 
 // mermaidStrokeWidth is a line width as Mermaid's CSS.
-func mermaidStrokeWidth(width float64) string { return fmt.Sprintf("stroke-width:%gpx", width) }
+func mermaidStrokeWidth(width float64) string { return "stroke-width:" + formatCoord(width) + "px" }
 
 func mermaidFontFamily(font string) bool {
 	if strings.TrimSpace(font) == "" {

@@ -721,8 +721,8 @@ func TestStyleOfReportsALineWidthThatIsNotPositive(t *testing.T) {
 		part valve { @Style { lineWidth = "thick"; } }
 	`)
 	for name, want := range map[string]string{
-		"engine": "lineWidth of Style is not positive",
-		"pump":   "lineWidth of Style is not positive",
+		"engine": "lineWidth of Style is not a positive finite number",
+		"pump":   "lineWidth of Style is not a positive finite number",
 		"valve":  "lineWidth of Style is not a constant number",
 	} {
 		site, ok := m.StyleOf(nil, sym(t, p, name))

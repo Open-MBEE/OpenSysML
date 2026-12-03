@@ -224,8 +224,7 @@ type RenderEdge struct {
 }
 
 // RenderGeometry is a node's position and optional size; an Unplaced one only
-// folds or hides the node, its X and Y carrying no position. KeywordHidden
-// marks a node whose Layout hides its keyword line.
+// folds or hides the node, its X and Y carrying no position.
 type RenderGeometry struct {
 	X         float64
 	Y         float64

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"reflect"
 	"slices"
 	"sort"
@@ -1209,6 +1210,10 @@ func (m Model) styleValues(i int, op Operation) ([]MetadataValue, error) {
 	if op.Style.LineWidth < 0 {
 		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
 			Message: fmt.Sprintf("the lineWidth of a Style of %s is negative", m.label(op))}
+	}
+	if math.IsInf(op.Style.LineWidth, 0) || math.IsNaN(op.Style.LineWidth) {
+		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+			Message: fmt.Sprintf("the lineWidth of a Style of %s is not a finite number", m.label(op))}
 	}
 	if op.Style.LineWidth > 0 {
 		out = append(out, MetadataValue{"lineWidth", realLiteral(op.Style.LineWidth)})

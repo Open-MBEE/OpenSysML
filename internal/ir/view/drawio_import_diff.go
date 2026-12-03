@@ -1418,9 +1418,7 @@ func styleDiff(file, base map[string]string, current *Style, keys []string) (*se
 		case "strokeColor":
 			out.Line = drawioColour(fv)
 		case "strokeWidth":
-			// A width that is no positive number is none stated, as a cleared key is.
-			out.LineWidth, _ = strconv.ParseFloat(fv, 64)
-			out.LineWidth = max(out.LineWidth, 0)
+			out.LineWidth = drawioLineWidth(fv)
 		case "fontColor":
 			out.Text = drawioColour(fv)
 		case "fontFamily":
@@ -1505,4 +1503,14 @@ func sameWaypoints(a, b []Point) bool {
 		}
 	}
 	return true
+}
+
+// drawioLineWidth is a strokeWidth value as a line width; one that is no
+// positive finite number states none, as a cleared key does.
+func drawioLineWidth(value string) float64 {
+	width, err := strconv.ParseFloat(value, 64)
+	if err != nil || width <= 0 || math.IsInf(width, 0) || math.IsNaN(width) {
+		return 0
+	}
+	return width
 }

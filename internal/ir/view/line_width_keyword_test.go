@@ -144,3 +144,19 @@ func TestShowKeywordFalseHidesTheKeywordLine(t *testing.T) {
 		t.Errorf("the text form does not say Pump's keyword is hidden:\n%s", text)
 	}
 }
+
+// A draw.io strokeWidth that is no positive finite number states no width.
+func TestDrawioLineWidthReadsOnlyAPositiveFiniteNumber(t *testing.T) {
+	for value, want := range map[string]float64{"2.5": 2.5, "0": 0, "-2": 0, "NaN": 0, "Inf": 0, "wide": 0, "": 0} {
+		if got := drawioLineWidth(value); got != want {
+			t.Errorf("drawioLineWidth(%q) = %v, want %v", value, got, want)
+		}
+	}
+}
+
+// A wide line is written in plain digits, which CSS reads; an exponent it does not.
+func TestMermaidStrokeWidthIsWrittenWithoutAnExponent(t *testing.T) {
+	if got, want := mermaidStrokeWidth(2500000), "stroke-width:2500000px"; got != want {
+		t.Errorf("mermaidStrokeWidth = %q, want %q", got, want)
+	}
+}

@@ -732,10 +732,8 @@ func (s dotSkin) rounded(kind string) bool {
 	return !isDefinitionKind(kind)
 }
 
-// dotStyleAttributes is what a Style annotation sets on a node or edge, after
-// the skin: a solid fill, the pen and its width, the text colour, the font and
-// its size. The fill and pen colour are left out when the palette branch has
-// written them already.
+// dotStyleAttributes is what a Style sets on a node or edge after the skin;
+// coloured leaves out the fill and pen colour the palette branch wrote.
 func dotStyleAttributes(style *Style, coloured bool) []string {
 	if style == nil {
 		return nil

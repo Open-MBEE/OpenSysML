@@ -2,6 +2,7 @@ package edit
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -538,6 +539,8 @@ func TestSetStyleRefusals(t *testing.T) {
 		{"malformed colour", SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "orange"}), FailureInvalidValue, "not a colour written #RRGGBB"},
 		{"negative size", SetStyle("Plant::Loop::pump", "", &semantics.Style{FontSize: -1}), FailureInvalidValue, "negative"},
 		{"negative line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: -1}), FailureInvalidValue, "lineWidth"},
+		{"infinite line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.Inf(1)}), FailureInvalidValue, "not a finite number"},
+		{"line width that is no number", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.NaN()}), FailureInvalidValue, "not a finite number"},
 		{"empty style", SetStyle("Plant::Loop::pump", "", &semantics.Style{}), FailureInvalidValue, "states nothing"},
 	}
 	for _, tc := range cases {

@@ -3,6 +3,7 @@ package semantics
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -48,10 +49,8 @@ type Layout struct {
 	Hidden HiddenParts
 }
 
-// HiddenParts are the parts of one symbol's box a Layout's show… switches
-// turn off, one per switch bound false: the compartments of showAttributes,
-// showParts, showReferences, showPorts, showConstraints, showItems and
-// showActions, and the «kind» line of showKeyword.
+// HiddenParts are the parts of a symbol's box a Layout's show… switches bound
+// false turn off: a compartment each, and the «kind» line of showKeyword.
 type HiddenParts struct {
 	Attributes, Parts, References, Ports, Constraints, Items, Actions bool
 	Keyword                                                           bool
@@ -116,10 +115,8 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how one Style annotation says its element is drawn: colours as
-// "#RRGGBB", each "" when unstated; Font "", FontSize 0 and LineWidth 0
-// likewise. LineWidth is the thickness of the outline, or of an edge's line,
-// in points.
+// Style is how a Style annotation draws its element: "#RRGGBB" colours and a
+// line width and font size in points, each the zero value when unstated.
 type Style struct {
 	Fill, Line, Text string
 	LineWidth        float64
@@ -979,9 +976,8 @@ func (m *Model) readCanvas(site *LayoutSite, bindings []MetadataBinding) {
 	}
 }
 
-// readStyle reads a Style body: colours are "#RRGGBB" strings, lineWidth a
-// positive real, font a string, fontSize a real, bold and italic booleans,
-// every one optional.
+// readStyle reads a Style body, every feature optional: "#RRGGBB" colours, a
+// positive lineWidth, a font, a fontSize, and the bold and italic booleans.
 func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 	style := &Style{}
 	ok := true
@@ -994,10 +990,11 @@ func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 		case "lineWidth":
 			if b.Value != nil {
 				stated := m.readReal(site, b, &style.LineWidth)
-				if stated && style.LineWidth <= 0 {
-					site.Problems = append(site.Problems, LayoutProblem{Node: b.Value, Message: "lineWidth of Style is not positive"})
+				positive := stated && style.LineWidth > 0 && !math.IsInf(style.LineWidth, 1)
+				if stated && !positive {
+					site.Problems = append(site.Problems, LayoutProblem{Node: b.Value, Message: "lineWidth of Style is not a positive finite number"})
 				}
-				ok = stated && style.LineWidth > 0 && ok
+				ok = positive && ok
 			}
 		case "text":
 			ok = m.readColor(site, b, &style.Text) && ok
