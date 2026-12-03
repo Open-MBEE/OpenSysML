@@ -41,6 +41,12 @@ func TestBareLoopAndConditionalOwnTheirUserKeywords(t *testing.T) {
 				}
 				if member.Kind == symbols.SymbolMetadataUsage {
 					keywords++
+					if got := model.OwningMembership(member); got != owned {
+						t.Errorf("the user keyword of %T has owning membership %v, want the one its node lists", node.Decl, got)
+					}
+					if got := model.ownerOf(member); got != node {
+						t.Errorf("the user keyword of %T has owner %v, want its node", node.Decl, got)
+					}
 				}
 				// The `{ … }` body a loop owns shares the loop's scope and none of its keywords.
 				for _, inner := range model.OwnedMemberships(member) {
