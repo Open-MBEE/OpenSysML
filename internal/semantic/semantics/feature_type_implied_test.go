@@ -50,3 +50,41 @@ func TestFeatureTypeSetWithImpliedReachesTheKindsBaseDefinition(t *testing.T) {
 		}
 	}
 }
+
+// Feature::type as the reflective layer answers it reads the implied subsettings of a typed
+// feature too (KerML §8.3.3.3.4 deriveFeatureType: "the union of the types of its typings and
+// the types of the Features it subsets"), and stays unanswered where no typing is reached.
+func TestReflectiveFeatureTypesUnionTheImpliedSubsettingsTypes(t *testing.T) {
+	const src = `package P {
+	item def I;
+	part def PD;
+	part p : I;
+	part r : PD;
+	part s;
+	part def Owner { part q : I; part sub :> q; }
+	action def A {
+		action a;
+		action b;
+		succession named : A first a then b;
+	}
+	action def B :> A {
+		succession redefines named first a then b;
+	}
+	variation part v : PD { variant r; }
+}`
+	m, root := libraryModelWithDoc(t, "reflective-implied-types.sysml", src)
+	for _, tc := range []struct{ path, want string }{
+		{"P::p", "P::I Parts::Part"},
+		{"P::r", "P::PD"},
+		{"P::s", "Parts::Part"},
+		{"P::Owner::sub", "P::I Parts::Part"},
+		{"P::A::named", "P::A Occurrences::HappensBefore"},
+		{"P::B::named", "P::A Occurrences::HappensBefore"},
+		{"P::v::r", "P::PD"},
+	} {
+		types, ok := m.ReflectiveFeatureTypes(nestedSym(t, root, tc.path))
+		if got := fqnsOf(m, types); !ok || got != tc.want {
+			t.Errorf("ReflectiveFeatureTypes(%s) = %q, %t; want %q", tc.path, got, ok, tc.want)
+		}
+	}
+}

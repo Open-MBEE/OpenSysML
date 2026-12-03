@@ -17,13 +17,49 @@ func (m *Model) ReflectiveFeatureTypes(sym *symbols.Symbol) ([]*symbols.Symbol, 
 	if !m.FeatureTypeInputsComplete(sym) {
 		return nil, false
 	}
-	types := m.FeatureTypeSet(sym)
-	if len(types) == 0 {
+	if len(m.FeatureTypeSet(sym)) == 0 {
 		if _, hasBase := m.FeatureBaseFQN(sym); hasBase {
 			return nil, false
 		}
+		return nil, true
 	}
-	return types, true
+	return m.mostSpecificTypes(m.unionGeneralsTypes(sym, nil, make(map[*symbols.Symbol]bool))), true
+}
+
+// unionGeneralsTypes appends to types those of sym's typings and of every feature it subsets,
+// redefines or references, written or implied, each read the same way (KerML 8.3.3.3.4 deriveFeatureType).
+func (m *Model) unionGeneralsTypes(sym *symbols.Symbol, types []*symbols.Symbol, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
+	if sym == nil || seen[sym] {
+		return types
+	}
+	seen[sym] = true
+	add := func(found ...*symbols.Symbol) {
+		for _, typ := range found {
+			if typ != nil && !containsElement(types, typ) {
+				types = append(types, typ)
+			}
+		}
+	}
+	add(m.FeatureTypeSet(sym)...)
+	if isVariantReferenceSymbol(sym) {
+		return types
+	}
+	implied := m.ImplicitGenerals(sym)
+	for _, general := range implied {
+		switch {
+		case general == nil:
+		case general.IsFeature():
+			add(m.baseFeatureTypes(general)...)
+		default:
+			add(general)
+		}
+	}
+	for _, general := range m.DirectSupertypes(sym) {
+		if general.IsFeature() && !containsElement(implied, general) {
+			types = m.unionGeneralsTypes(general, types, seen)
+		}
+	}
+	return m.unionGeneralsTypes(m.ReferencedFeature(sym), types, seen)
 }
 
 // FeatureTypeInputsComplete reports whether every feature Feature::type reads
