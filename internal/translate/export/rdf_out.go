@@ -1180,6 +1180,12 @@ func (e *encoder) provenance(subject rdf.Term, node ast.Node) {
 
 // encode walks the members of one namespace, emitting the triples for each.
 func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) error {
+	return e.encodeAt(members, 0, owner, ownerTerm)
+}
+
+// encodeAt is encode with the member indexes continuing an earlier member
+// group's: a send's body members index after its argument parameters.
+func (e *encoder) encodeAt(members []ast.Node, indexOffset int, owner string, ownerTerm rdf.Term) error {
 	kept := e.names.Kept(members)
 	spans := make([]source.Span, len(kept))
 	for i, member := range kept {
@@ -1211,7 +1217,7 @@ func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) e
 		}
 		e.noteBodies[ownerTerm] = body
 	}
-	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, 0)
+	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, indexOffset)
 }
 
 // encodeInline walks members whose lines interleave with their owner's own
@@ -1780,8 +1786,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if err := e.prefixes(subject, fqn, n.Prefixes, e.names.PrefixIndex(n)); err != nil {
 			return err
 		}
-		if trigger || n.IsAccept {
-			// An accept's parameters are its inputs (SysML.xtext PayloadParameterMember, NodeParameterMember).
+		if n.IsAccept || e.triggerParams[n] == pPayloadParameter {
+			// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+			e.graph.Add(subject, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirInOut)))
+		} else if trigger {
+			// An accept's receiver is an input (SysML.xtext NodeParameterMember).
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
 		} else if keyword := directionKeyword(n.Direction); keyword != "" {
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String(keyword))

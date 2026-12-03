@@ -1,7 +1,8 @@
 # OpenSysML .NET client
 
-`OpenMBEE.OpenSysML` is the C# client for the `sysml-grpc` service, built from a checkout
-of this repository and consumed by `ProjectReference`. It is not published to NuGet.
+`OpenMBEE.OpenSysML` is the C# client for the `sysml-grpc` service. It is
+[installed from NuGet](#installing-from-nuget), or built from a checkout of this repository and
+consumed by `ProjectReference`.
 
 > **Status:** the client connects to a `sysml-grpc` that is already running, or starts a
 > private one from a binary installed locally or from a release it downloads and verifies, over
@@ -49,6 +50,38 @@ For a task-oriented walkthrough, see the [.NET client guide](../../docs/clients/
 
 The library, tests and sample target `net10.0` only. Native AOT and trimming are not
 supported: the assembly makes no `IsAotCompatible` or `IsTrimmable` claim.
+
+## Installing from NuGet
+
+Each core release publishes the client to nuget.org at the core's version:
+
+| Package | What it is |
+|---|---|
+| [`OpenMBEE.OpenSysML`](https://www.nuget.org/packages/OpenMBEE.OpenSysML) | This client, with symbols and Source Link |
+| [`OpenMBEE.OpenSysML.Metamodel`](https://www.nuget.org/packages/OpenMBEE.OpenSysML.Metamodel) | The standalone [metamodel types](#metamodel-types) |
+| [`OpenMBEE.OpenSysML.Generate`](https://www.nuget.org/packages/OpenMBEE.OpenSysML.Generate) | The [generator](#typed-model-classes) as a .NET tool, `opensysml-generate` |
+| [`OpenMBEE.OpenSysML.Service`](https://www.nuget.org/packages/OpenMBEE.OpenSysML.Service) | The release's `sysml-grpc` for every platform; `OpenMBEE.OpenSysML.Service.<rid>` carries one of `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`, `win-x64` |
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);OSML0001</NoWarn>
+</PropertyGroup>
+<ItemGroup>
+  <PackageReference Include="OpenMBEE.OpenSysML" Version="X.Y.Z" />
+  <PackageReference Include="OpenMBEE.OpenSysML.Service" Version="X.Y.Z" />
+</ItemGroup>
+```
+
+The Service reference is optional. With it, the binary is copied under `runtimes/<rid>/native/`
+of the application's output and a client of the same version starts it as its
+[private service](#private-services), fetching nothing; reference one
+`OpenMBEE.OpenSysML.Service.<rid>` instead to carry a single platform (about 20 MB each). Without
+it, the client [downloads the release](#downloading-releases) on first use. Keep the two at one
+version: the client starts a packaged binary only when it is the release it pins.
+
+The packages carry no SMT solver. Calls that solve need `z3` on `PATH` (or `OPENSYSML_SMT`), as
+with every other install: `winget install Microsoft.Z3` on Windows, `brew install z3`,
+`apt install z3`.
 
 ## Using it from a checkout
 
@@ -175,7 +208,9 @@ binds loopback and requires no token; one the connection carries anyway, from `T
 variable, is ignored, as the other clients' private children ignore theirs.
 
 The binary is, in order, the one `ConnectionOptions.BinaryPath` names, the one the
-`OPENSYSML_GRPC_BINARY` environment variable names, the release asked for in the shared cache
+`OPENSYSML_GRPC_BINARY` environment variable names, the one an `OpenMBEE.OpenSysML.Service`
+package put beside the application (see [Packaged binaries](#packaged-binaries)), the release
+asked for in the shared cache
 `~/.opensysml/bin/sysml-grpc` (`sysml-grpc.exe` on Windows, under `%USERPROFILE%`), which is
 downloaded and verified there when the cache does not hold it (see
 [Downloading releases](#downloading-releases)), and, only when the release this client was
@@ -244,6 +279,22 @@ These guarantees hold where the tests that prove them run: Linux, macOS and Wind
 platforms CI runs the whole suite on (see [Building and testing](DEVELOPING.md#building-and-testing)). On
 any other platform the client starts a private service the same way, but nothing proves that
 it ends with the process or that an unloaded copy is collected.
+
+### Packaged binaries
+
+When no binary is named and no release is asked for (`DownloadVersion`, `DownloadRepo`,
+`OPENSYSML_GRPC_VERSION` and `OPENSYSML_GRPC_REPO` all unset), the client looks for
+`runtimes/<rid>/native/sysml-grpc` and then `sysml-grpc` (`.exe` on Windows) in the directory of
+its own assembly and then in the application's base directory, where NuGet copies the file of an
+`OpenMBEE.OpenSysML.Service` package. `<rid>` is the host's: `linux-x64`, `linux-arm64`,
+`osx-x64`, `osx-arm64` or `win-x64`.
+
+A file found there is started only when its SHA-256 is the digest this client pins for the
+`sysml-grpc` of the release it was built with, so it is trusted exactly as a download of that
+release is, and the file of another version, or one that was altered, is passed over with a
+warning in the log and the open continues to the cache. NuGet extracts files without their
+execute bit; a file whose digest matched is made executable. It is started where it is, not
+from a snapshot in the shared cache, and nothing is written to `~/.opensysml`.
 
 ### The shared cache
 
@@ -1180,11 +1231,13 @@ To a service without `rational_values`, a Rational a `double` holds exactly is s
 
 [`src/OpenMBEE.OpenSysML.Generate`](src/OpenMBEE.OpenSysML.Generate/) writes one C# file of typed
 interfaces and classes over the definitions of your SysML model, which you commit beside your code
-and read instances through. It is a console project of this checkout, run from the repository root;
-it is not a Roslyn source generator, an MSBuild task or a packaged `dotnet` tool, and nothing starts a
-service while you build.
+and read instances through. It is a console program, installed as the .NET tool
+`opensysml-generate` (`dotnet tool install OpenMBEE.OpenSysML.Generate`) or run from this checkout
+at the repository root; it is not a Roslyn source generator or an MSBuild task, and nothing starts
+a service while you build.
 
 ```bash
+opensysml-generate model.sysml -o ModelTypes.cs --namespace Acme.Model
 dotnet run --project client/dotnet/src/OpenMBEE.OpenSysML.Generate -- model.sysml -o ModelTypes.cs --namespace Acme.Model
 dotnet run --project client/dotnet/src/OpenMBEE.OpenSysML.Generate -- lib/ top.sysml -o ModelTypes.cs --namespace Acme.Model --check
 make dotnet-generate SOURCES='lib/ top.sysml' OUTPUT=ModelTypes.cs NAMESPACE=Acme.Model [CHECK=1]

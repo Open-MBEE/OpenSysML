@@ -560,11 +560,17 @@ type Edge struct {
 	openFrom, openTo bool
 	// row is the compartment row a folded membership edge leaves, greyed once the edge is drawn.
 	row string
+	// libraryMember marks the membership of a usage the standard library declares.
+	libraryMember bool
 }
 
 // Rendering is what a view or run renders to. It is a value, not a live view of
 // the model: nothing in it points back into the AST.
 type Rendering struct {
+	// owners are the elements whose nodes the walk is drawing in, outermost first.
+	owners []*symbols.Symbol
+	// owned are the declarations of the elements drawn as members of the node they nest in.
+	owned map[ast.Node]bool
 	// View is the rendered view, by qualified name as the notation writes it.
 	View string
 	// Kind is the rendering produced.

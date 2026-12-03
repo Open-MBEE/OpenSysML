@@ -445,10 +445,8 @@ func TestW9CInheritedNameLibraryBaseFixtures(t *testing.T) {
 	}
 }
 
-// A usage subsetting an inherited library feature inherits that feature's own
-// members too: a redefinition naming them is silent, one naming only the
-// typing definition's namesake still conflicts, and an unredefined name reached
-// from both is a diamond. The pinned validate-sysml reports the same three.
+// A usage subsetting an inherited library feature inherits its members too: a name
+// reached from both is a diamond unless the two differ by metaclass (KerML 8.3.2.4.3).
 func TestW9CMembersInheritedThroughLibraryFeature(t *testing.T) {
 	src := `package Test {
 	private import ShapeItems::*;
@@ -463,12 +461,16 @@ func TestW9CMembersInheritedThroughLibraryFeature(t *testing.T) {
 			ref :>> Quadrilateral::edges;
 		}
 	}
+	item def Conforming :> Path {
+		item te : Quadrilateral [1] :> edges;
+	}
 }`
 	for _, warm := range []bool{false, true} {
 		got := w9cMessages(w9cLibraryDiags(t, src, warm), msgW9CDuplicateInherited)
 		want := []string{
-			msgW9CDuplicateInherited + " 'vertices' from Quadrilateral, faces",
+			// Polyhedron::faces::vertices is a reference usage, Quadrilateral::vertices an item usage.
 			msgW9CDuplicateInherited + " 'edges' from faces",
+			msgW9CDuplicateInherited + " 'vertices' from Quadrilateral, edges",
 		}
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Errorf("warm=%v: got %v, want %v", warm, got, want)

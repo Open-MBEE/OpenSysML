@@ -408,6 +408,11 @@ func endClaimed(end *symbols.Symbol, i int, owned, general []*symbols.Symbol) bo
 	return false
 }
 
+// IsEndFeature reports whether sym is an end feature (KerML Feature::isEnd), as declaresEnd reads it.
+func IsEndFeature(sym *symbols.Symbol) bool {
+	return declaresEnd(sym)
+}
+
 // declaresEnd reports whether sym declares an end feature: an end of a
 // `connect` clause, or a body feature declared with the `end` modifier.
 func declaresEnd(sym *symbols.Symbol) bool {
