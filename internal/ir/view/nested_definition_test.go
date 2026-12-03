@@ -107,6 +107,8 @@ func TestWalkBodyFilterAndOpenExpose(t *testing.T) {
 			[]string{"Level1_1", "Level1_1_1"}, []string{"Level1_2", "Fixture", "check"}},
 		{"one clause", "expose Group::**[@SysML::RequirementDefinition];",
 			[]string{"Level1_1", "Level1_2"}, []string{"check", "Fixture"}},
+		{"one clause, not recursive", "expose Group::*[@SysML::RequirementDefinition];",
+			[]string{"Level1_1", "Level1_2"}, []string{"check", "Fixture"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

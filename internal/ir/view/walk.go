@@ -64,10 +64,11 @@ func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // walkFilter is a view's filter conditions: a drawn member satisfies every body
-// filter and, where an expose states a clause, is one the view exposes.
+// filter and, where an expose states a clause, is exposed or passes its owner's clause.
 type walkFilter struct {
 	every   []symbols.ElementFilter
 	exposed map[*symbols.Symbol]bool
+	clauses map[*symbols.Symbol][]symbols.ElementFilter
 }
 
 // none reports a view stating no condition, whose walk draws every member.
@@ -89,6 +90,12 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 		for _, member := range members {
 			filters.exposed[member] = true
 		}
+		filters.clauses = map[*symbols.Symbol][]symbols.ElementFilter{}
+		for _, expose := range r.model.FilteredExposes(view) {
+			for _, member := range expose.Members {
+				filters.clauses[member] = append(filters.clauses[member], expose.Filter)
+			}
+		}
 	}
 	if r.filters == nil {
 		r.filters = map[*symbols.Symbol]walkFilter{}
@@ -97,15 +104,37 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	return filters
 }
 
-// admits reports whether the view's filters admit sym, through the admission
-// the exposed set itself passes.
+// admits reports whether the view's filters admit sym: exposed, or below an
+// exposed owner and passing the clause of an expose that brought the owner in.
 func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
 	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
 			return false
 		}
 	}
-	return filters.exposed == nil || filters.exposed[sym]
+	if filters.exposed == nil || filters.exposed[sym] {
+		return true
+	}
+	for owner := ownerOf(sym); owner != nil; owner = ownerOf(owner) {
+		if !filters.exposed[owner] {
+			continue
+		}
+		for _, clause := range filters.clauses[owner] {
+			if r.model.SatisfiesElementFilter(clause, sym) {
+				return true
+			}
+		}
+		return false
+	}
+	return false
+}
+
+// ownerOf is the element owning sym, nil at the root.
+func ownerOf(sym *symbols.Symbol) *symbols.Symbol {
+	if sym.OwnerScope == nil {
+		return nil
+	}
+	return sym.OwnerScope.Owner()
 }
 
 // collapsedIn reports whether a Layout in view folds sym's children away — what
