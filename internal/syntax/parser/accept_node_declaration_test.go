@@ -7,10 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// TestAcceptNodeUsageDeclaration covers the declaration an accept node states
-// before `accept` (SysML.xtext AcceptNodeDeclaration: `ActionNodeUsageDeclaration?
-// 'accept'`, whose UsageDeclaration is a FeatureDeclaration): a typing, a
-// multiplicity and specializations, with or without a name.
+// TestAcceptNodeUsageDeclaration covers the usage declaration an accept node
+// states before `accept` (SysML.xtext AcceptNodeDeclaration).
 func TestAcceptNodeUsageDeclaration(t *testing.T) {
 	cases := []struct {
 		name, stmt string

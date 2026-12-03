@@ -2753,9 +2753,8 @@ func (p *Parser) parseMemberLeadingSuccession(start int) ast.Node {
 	return en
 }
 
-// atAcceptNode reports whether the parser is at an accept node declaration
-// (SysML.xtext `AcceptNode`): the `accept` keyword, optionally preceded by the
-// `action` keyword and the node's own usage declaration.
+// atAcceptNode reports whether the parser is at an accept node (SysML.xtext
+// `AcceptNode`): `accept`, optionally after `action` and a usage declaration.
 func (p *Parser) atAcceptNode() bool {
 	return p.atAcceptNodeAt(0)
 }
@@ -2769,8 +2768,7 @@ func (p *Parser) atAcceptNodeAt(i int) bool {
 	if tok := p.peekN(i); tok.Kind != lexer.Keyword || tok.KeywordID != "action" {
 		return false
 	}
-	// `action <UsageDeclaration>? accept …`: the declaration is a name, a
-	// multiplicity and specializations, so `accept` is found before whatever
+	// `action <UsageDeclaration>? accept …`: `accept` comes before whatever
 	// ends a plain action declaration (its `;`, body or value).
 	depth := 0
 	for j := i + 1; ; j++ {
@@ -2803,11 +2801,8 @@ func (p *Parser) atAcceptNodeAt(i int) bool {
 	}
 }
 
-// parseAcceptNode parses an accept node: an action that waits for the occurrence
-// its payload parameter describes, optionally at a port (`via`), and may carry a
-// body like any other action node.
-//
-//	('action' <declaration>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
+// parseAcceptNode parses an accept node, an action waiting for its payload:
+// ('action' <declaration>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
 func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Trivia, prefixes []*ast.PrefixMetadata) ast.Node {
 	action := &ast.Usage{
 		Prefixes: prefixes,
