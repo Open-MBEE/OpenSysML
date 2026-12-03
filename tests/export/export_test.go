@@ -272,7 +272,7 @@ func TestMultiplicityBodyMembersLinkTheirReferences(t *testing.T) {
 			t.Errorf("a body member's reference is carried as text %s\n%s", text, graph)
 		}
 	}
-	notation := structuralRoundTrip(t, "multiplicity_body", graph)
+	notation := structuralRoundTrip(t, "multiplicity_body.kerml", graph)
 	for _, want := range []string{"feature f : T;", "feature g subsets base;", "feature h : P::T;"} {
 		if !strings.Contains(string(notation), want) {
 			t.Errorf("notation does not write %q\n%s", want, notation)
