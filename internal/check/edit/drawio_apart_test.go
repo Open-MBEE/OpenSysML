@@ -120,3 +120,25 @@ func TestDrawioImportRefusesWhatElseIsStatedApartForASpecialization(t *testing.T
 		})
 	}
 }
+
+// Two edits of one import giving one node different Layouts are not refused: the later stands, as
+// it did before a definition's member and a specialization's node could be stated apart.
+func TestDrawioImportOfTwoLayoutsForOneNodeKeepsTheLater(t *testing.T) {
+	for _, fqn := range []string{"T::Base::driver", "T::Trip::driver"} {
+		t.Run(fqn, func(t *testing.T) {
+			m, _, _ := drawioModel(t, specializedModel, "T::parts")
+			edits := []view.DrawioEdit{
+				{Kind: view.DrawioEditLayout, FQN: fqn, Layout: at(410, 220)},
+				{Kind: view.DrawioEditLayout, FQN: fqn, Layout: at(630, 240)},
+			}
+			res, err := Apply(m, DrawioOperations(&view.DrawioImport{View: "T::parts", Edits: edits}, false))
+			if err != nil {
+				t.Fatal(err)
+			}
+			content := string(res.Content)
+			if strings.Count(content, "about "+fqn+" { x = 630; y = 240; }") != 1 || strings.Contains(content, "x = 410") {
+				t.Errorf("want only the later Layout about %s in:\n%s", fqn, content)
+			}
+		})
+	}
+}
