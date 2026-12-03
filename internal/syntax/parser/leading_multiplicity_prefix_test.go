@@ -95,3 +95,40 @@ func TestLeadingMultiplicityPartAfterVisibility(t *testing.T) {
 func TestNegativeNameAfterVisibilityMultiplicityPart(t *testing.T) {
 	expectLeadingMultiplicityRefused(t, "private ordered n;")
 }
+
+// An EnumeratedValue is an EnumerationUsage whose declaration is optional (SysML.xtext), so
+// one that is its MultiplicityPart alone is an enumerated value, not an attribute.
+func TestLeadingMultiplicityPartEnumeratedValue(t *testing.T) {
+	tests := []leadingMultiplicityCase{
+		{member: "ordered;", ordered: true},
+		{member: "nonunique;", nonunique: true},
+		{member: "ordered nonunique;", ordered: true, nonunique: true},
+		{member: "private ordered;", ordered: true},
+		{member: "#M ordered;", ordered: true},
+		{member: "enum ordered;", ordered: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			p := New(source.New("enumerated_value.sysml", []byte("metadata def M; enum def E { a; "+tt.member+" }")))
+			root := p.ParseFile()
+			if len(p.Diagnostics) > 0 {
+				t.Fatalf("unexpected diagnostics for %q: %v", tt.member, p.Diagnostics)
+			}
+			u := lastUsage(root.Members)
+			if u == nil || u.Ident.Name != "" || u.Kind != ast.UsageEnumeration {
+				t.Fatalf("%q was not read as a nameless enumerated value: %+v", tt.member, u)
+			}
+			if u.IsOrdered != tt.ordered || u.IsNonunique != tt.nonunique {
+				t.Errorf("%q ordered=%v nonunique=%v", tt.member, u.IsOrdered, u.IsNonunique)
+			}
+		})
+	}
+}
+
+func TestNegativeNameAfterEnumeratedValueMultiplicityPart(t *testing.T) {
+	p := New(source.New("enumerated_value.sysml", []byte("enum def E { ordered n; }")))
+	p.ParseFile()
+	if len(p.Diagnostics) == 0 {
+		t.Error("expected diagnostics for `ordered n;` in an enumeration body, got none")
+	}
+}

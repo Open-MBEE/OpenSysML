@@ -948,6 +948,10 @@ func (p *Parser) atEnumeratedValueDeclaration() bool {
 		off++
 		return p.peekN(off).Kind == lexer.Eq || p.peekN(off).Kind == lexer.ColonEq
 	}
+	// `ordered;`: an enumerated value that is its MultiplicityPart alone.
+	if isPostModifierKeyword(p.peekN(off)) {
+		return true
+	}
 	switch t := p.peekN(off); t.Kind {
 	case lexer.Eq, lexer.ColonEq, lexer.Lt:
 		return true
