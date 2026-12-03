@@ -90,11 +90,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.REBASELINE_TOKEN || github.token }}
 
+      # No cache: setup-go saves one when the job ends, after the branch's code was built, in develop's cache scope.
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with:
           go-version-file: go.mod
-          cache: true
+          cache: false
 
       # The count baselines merge cell by cell (tools/oracle/cellmerge) where git's line merge conflicts. The driver
       # and its paths are develop's, so a branch cut before them merges the same way; the checks below accept the result.

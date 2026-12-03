@@ -399,19 +399,45 @@ func loadActionSteps(t *testing.T, action string) []actionsStep {
 	return parsed.Runs.Steps
 }
 
-// The job runs a pull request's recorders in develop's cache scope, so it saves no corpus cache: an
-// entry saved when the job ends would hold whatever the recorders left in the files.
-func TestRebaselineSavesNoCorpusCache(t *testing.T) {
-	_, job := loadRebaselineWorkflow(t)
+// A pull_request_target job runs a pull request's code in develop's cache scope, so no step of one can
+// save a cache: an entry saved when the job ends would hold whatever that code left behind.
+func TestRebaselineSavesNoCache(t *testing.T) {
+	workflow, _ := loadRebaselineWorkflow(t)
+	var triggers map[string]yaml.Node
+	if err := workflow.On.Decode(&triggers); err != nil {
+		t.Fatalf("decode on: %v", err)
+	}
+	if _, target := triggers["pull_request_target"]; !target {
+		t.Fatal("rebaseline.yml no longer runs on pull_request_target; this test holds its jobs to that trigger's cache scope")
+	}
 	provisions := false
-	for _, step := range job.Steps {
-		if strings.HasPrefix(step.Uses, "actions/cache@") {
-			t.Errorf("step %q saves a cache when the job ends", step.Name)
-		}
-		if step.Uses == corporaAction {
-			provisions = true
-			if step.With["save"] != "false" {
-				t.Errorf("step %q provisions the corpora with save %q, want false", step.Name, step.With["save"])
+	for name, job := range workflow.Jobs {
+		for _, step := range job.Steps {
+			action, _, _ := strings.Cut(step.Uses, "@")
+			switch {
+			case action == "actions/cache" || action == "actions/cache/save":
+				t.Errorf("job %s step %q saves a cache", name, step.Name)
+			case action == "actions/setup-go" && step.With["cache"] != "false":
+				// setup-go caches unless told not to.
+				t.Errorf("job %s step %q sets up Go with cache %q, want false", name, step.Name, step.With["cache"])
+			case strings.HasPrefix(action, "actions/setup-") && action != "actions/setup-go" && step.With["cache"] != "":
+				t.Errorf("job %s step %q caches %q", name, step.Name, step.With["cache"])
+			case step.Uses == corporaAction || step.Uses == fumlSuiteAction:
+				provisions = true
+				if step.With["save"] != "false" {
+					t.Errorf("job %s step %q uses %s with save %q, want false", name, step.Name, step.Uses, step.With["save"])
+				}
+			case step.Uses == pilotValidatorAction || step.Uses == pipInstallAction:
+				if step.With["save"] == "true" {
+					t.Errorf("job %s step %q uses %s with save true", name, step.Name, step.Uses)
+				}
+			case strings.HasPrefix(step.Uses, "./"):
+				// Any other local action is read whole: none of its steps may save.
+				for _, inner := range loadActionSteps(t, step.Uses) {
+					if use, _, _ := strings.Cut(inner.Uses, "@"); use == "actions/cache" || use == "actions/cache/save" || strings.HasPrefix(use, "./") {
+						t.Errorf("job %s step %q uses %s, whose step %q can save a cache", name, step.Name, step.Uses, inner.Name)
+					}
+				}
 			}
 		}
 	}

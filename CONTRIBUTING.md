@@ -455,7 +455,8 @@ pin moved restores the newest earlier entry by the `pilot-validator-` prefix; th
 the stale copy, but from the Maven repository that entry holds rather than from Maven Central.
 `rebaseline.yml` never saves it, since it runs a pull request's recorders in `develop`'s cache scope,
 and for the same reason provisions the corpora with `save: 'false'`, which restores their caches
-without saving one.
+without saving one, and sets up Go with `cache: false`. `tests/hygiene` fails on a step of that job
+that can save a cache.
 
 Python packages are held to the same policy. No workflow or action runs `pip install` against PyPI:
 each names its pins to `.github/actions/pip-install` (`packages`, a pinned `requirements` file, or
