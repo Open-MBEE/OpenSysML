@@ -684,7 +684,11 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's link parameters are minted at linkparam and triggerparam (transitionHeadMembers).
 		return s.partID(owner, []string{"linkparam", "triggerparam"}[sym.Expr.Index])
 	case symbols.ExpressionTriggerAction:
-		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger).
+		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger), off the
+		// transition's qualified name whatever id the transition declares.
+		if element, _, ok := s.ids.OfExpressionPart(doc, owner.Decl, "trigger"); ok && element != "" {
+			return element, true
+		}
 		if base, ok := s.of(owner); ok {
 			return base + encodedSegment(naming.TriggerSegment), true
 		}
@@ -694,10 +698,14 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 			return s.partID(owner, slot)
 		}
 		if owner.Kind == symbols.SymbolSendActionUsage {
-			// A send's argument parameter is its unnamed member at the argument's position (encodeSendArguments).
+			// A send's argument parameter is its unnamed member at the argument's position, minted off the
+			// send's qualified name whatever id the send declares (encodeSendArguments).
 			base, ok := s.of(owner)
 			if !ok {
 				return "", false
+			}
+			if address, ok := s.ids.AddressOf(base); ok {
+				return s.ids.OfAddress(doc, naming.Positional(address, sym.Expr.Index))
 			}
 			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
 		}

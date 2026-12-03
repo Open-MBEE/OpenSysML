@@ -135,3 +135,46 @@ func TestInvocationResultStatesTheFunctionResultName(t *testing.T) {
 		"expr:I__v_pvalue_pout": "verdict",
 	})
 }
+
+// A send that declares an element id still mints its argument parameters off its qualified name, and they are
+// named by the SendAction parameters they redefine like any other send's.
+func TestIdentifiedSendArgumentsStateTheirEffectiveNames(t *testing.T) {
+	src := `package E {
+	private import IdentityMetadata::*;
+	part def M {
+		port p;
+	}
+	part m : M {
+		action a {
+			action s send 1 via p {
+				@ElementId { id = "11111111-1111-4111-8111-111111111111"; }
+			}
+		}
+	}
+}
+`
+	wantImpliedMemberNames(t, src, map[string]string{
+		"elmt:E__m__a__s___400": "payload",
+		"elmt:E__m__a__s___401": "sender",
+	})
+}
+
+// A transition that declares an element id still mints its trigger's accept off its qualified name, so the
+// accept's argument parameter and the parts of its `after` expression are named like any other trigger's.
+func TestIdentifiedTransitionTriggerArgumentsStateTheirEffectiveNames(t *testing.T) {
+	src := `package T {
+    private import IdentityMetadata::*;
+    state def S {
+        state a;
+        state b;
+        transition w first b accept after 5 [SI::s] then a {
+            @ElementId { id = "33333333-3333-4333-8333-333333333333"; }
+        }
+    }
+}
+`
+	wantImpliedMemberNames(t, src, map[string]string{
+		"elmt:T__S__w___40trigger___400":             "payload",
+		"expr:T__S__w___40trigger___400_pvalue_pin0": "delay",
+	})
+}

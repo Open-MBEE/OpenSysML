@@ -1146,6 +1146,20 @@ func (ids *ElementIDs) AddressOf(id string) (string, bool) {
 	return address, ok
 }
 
+// OfAddress is the id the conversion writes for the element at address in doc, a member it mints off its
+// owner's qualified name (a send's argument parameter): the id subjectFor gives the conversion itself.
+func (ids *ElementIDs) OfAddress(doc, address string) (string, bool) {
+	if ids == nil || address == "" {
+		return "", false
+	}
+	for _, e := range ids.encoders {
+		if e.file.Name() == doc {
+			return rdf.LocalName(e.ids.subjectFor(address).Value), true
+		}
+	}
+	return "", false
+}
+
 func (ids *ElementIDs) OfDeclaration(doc string, decl ast.Node, fqn string) (string, bool) {
 	if ids == nil {
 		return "", false
