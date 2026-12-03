@@ -1032,6 +1032,17 @@ func (p *Parser) atFeatureSpecializationPartAt(off int) bool {
 	return false
 }
 
+// extendedUsageDeclarationAt reports whether the token off positions ahead can
+// begin the Usage of an ExtendedUsage, whose declaration, value and body are each optional.
+func (p *Parser) extendedUsageDeclarationAt(off int) bool {
+	switch t := p.peekN(off); t.Kind {
+	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt, lexer.LBracket,
+		lexer.Eq, lexer.ColonEq, lexer.Semicolon, lexer.LBrace:
+		return true
+	}
+	return p.featureSpecializationAt(off)
+}
+
 // atKeywordlessFeature reports whether the cursor is at such a feature, either
 // directly or behind a `var` prefix (`var p : Real;`).
 func (p *Parser) atKeywordlessFeature() bool {
@@ -1894,8 +1905,7 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 		// SysML v2 §7.27.4: a user-defined keyword may declare a usage without
 		// any language-defined keyword (`#cause 'battery old' { ... }`). The
 		// kind of such a usage comes from the metadata, not the syntax.
-		keywordOnlyUsage := len(prefixes) > 0 &&
-			(p.at(lexer.Identifier) || p.at(lexer.UnrestrictedName) || p.atFeatureSpecialization())
+		keywordOnlyUsage := len(prefixes) > 0 && p.extendedUsageDeclarationAt(0)
 		if hasModifiers || hasNameWithMultOrMods || keywordOnlyUsage || keywordlessDecl {
 			kind, keyword := modifierImpliedKind(mods)
 			return applyPrefixes(p.parseUsage(start, kind, keyword, mods, false))
@@ -3089,7 +3099,10 @@ func (p *Parser) parseBodyMember() ast.Node {
 			inner = p.parseDefUsage(start)
 		}
 		if inner == nil {
-			return nil
+			// The user keywords were read and nothing they could extend follows.
+			en := p.errorNodeSkip(start, msgExpectedBodyMember)
+			en.SetLeadingTrivia(trivia)
+			return en
 		}
 		// Wrap in membership if not already wrapped
 		if m, ok := inner.(*ast.Membership); ok {

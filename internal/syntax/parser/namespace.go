@@ -947,7 +947,7 @@ func (p *Parser) leadingPrefixIsDefUsage() bool {
 	t := p.peekN(i)
 	// SysML v2 §7.27.4: a user keyword may declare a usage on its own, with no
 	// language-defined keyword (`#failure 'device shutoff';`).
-	if t.Kind == lexer.Identifier || t.Kind == lexer.UnrestrictedName {
+	if p.extendedUsageDeclarationAt(i) {
 		return true
 	}
 	if t.Kind != lexer.Keyword {
