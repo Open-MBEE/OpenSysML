@@ -6,5 +6,7 @@
   that counts the objects left out and names the first references to them
   (`next -> #2 (a Node within a Node)`), over gRPC, the in-browser engine and the REPL alike, and
   the Python client keeps them on `Instance.diagnostics` with `Instance.complete` saying whether
-  the graph is whole. `%features <object> all` lifts the object and depth bounds but not the
+  the graph is whole — `None` where the service does not say: one without the new
+  `graph_cutoff_warnings` capability, or the objects of a verification or analysis answer.
+  Naming what the depth bound left out makes none of it. `%features <object> all` lifts the object and depth bounds but not the
   recursive-type stop, and the reference now says so.

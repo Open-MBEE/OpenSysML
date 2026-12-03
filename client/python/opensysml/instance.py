@@ -32,7 +32,7 @@ class Instance:
     """
 
     def __init__(self, pb_instance, graph=None, _wrappers=None, _connection=None, _model_hash=None,
-                 _diagnostics=None):
+                 _diagnostics=None, _cutoffs_reported=False):
         """Initialize from protobuf Instance message.
 
         Args:
@@ -48,6 +48,8 @@ class Instance:
         """
         self._pb = pb_instance
         self._diagnostics = _diagnostics if _diagnostics is not None else []
+        # Whether the service says when it cuts this graph short.
+        self._cutoffs_reported = _cutoffs_reported
         self._connection = _connection
         self._model_hash = _model_hash
         # The graph is shared by every instance of one response, never mutated.
@@ -77,9 +79,14 @@ class Instance:
 
     @property
     def complete(self):
-        """False when the graph was cut short, so that some feature value names
-        an object the graph does not hold; ``cutoffs`` says where and why."""
-        return not self.cutoffs
+        """Whether the graph is whole: False when it was cut short, so that some
+        feature value names an object it does not hold (``cutoffs`` says where
+        and why), True when the service reports cuts and reported none, and
+        None when it does not say — a service without ``graph_cutoff_warnings``,
+        or the graph of a verification or analysis response."""
+        if self.cutoffs:
+            return False
+        return True if self._cutoffs_reported else None
 
     @property
     def id(self):
@@ -148,7 +155,7 @@ class Instance:
         if pb_child is None:
             return InstanceRef(instance_id)
         return Instance(pb_child, self._graph, self._wrappers, self._connection, self._model_hash,
-                        self._diagnostics)
+                        self._diagnostics, self._cutoffs_reported)
 
     @property
     def reached_by(self):

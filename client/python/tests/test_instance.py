@@ -444,23 +444,38 @@ def test_instance_reports_a_graph_cut_short():
     ]
     inst = Instance(vehicle, graph, _diagnostics=diagnostics)
 
-    assert not inst.complete
+    assert inst.complete is False
     assert [d.code for d in inst.diagnostics] == ["choice-point", "graph-recursive-type"]
     assert [d.code for d in inst.cutoffs] == ["graph-recursive-type"]
     assert "spare -> #7" in inst.cutoffs[0].message
     assert inst.spare == InstanceRef(7)
-    assert not inst.engine.complete
+    assert inst.engine.complete is False
     assert inst.engine.cutoffs[0] is inst.cutoffs[0]
 
 
 def test_instance_without_cutoff_warnings_is_complete():
-    """A graph with no cutoff warning is whole, other diagnostics or none."""
+    """A graph with no cutoff warning is whole where the service reports cuts,
+    other diagnostics or none."""
     from opensysml.diagnostic import Diagnostic
 
     vehicle, graph = vehicle_graph()
-    assert Instance(vehicle, graph).complete
-    assert Instance(vehicle, graph).diagnostics == []
-    noted = Instance(vehicle, graph, _diagnostics=[
+    whole = Instance(vehicle, graph, _cutoffs_reported=True)
+    assert whole.complete is True
+    assert whole.engine.complete is True
+    assert whole.diagnostics == []
+    noted = Instance(vehicle, graph, _cutoffs_reported=True, _diagnostics=[
         Diagnostic(sysml_pb2.Diagnostic(severity="warning", code="choice-point", message="took a")),
     ])
-    assert noted.complete and len(noted.diagnostics) == 1
+    assert noted.complete is True and len(noted.diagnostics) == 1
+
+
+def test_instance_completeness_is_unknown_where_the_service_does_not_say():
+    """A graph from a response that reports no cuts (a verification's, or an
+    older service's) is not claimed whole: it may name ids it does not hold."""
+    vehicle, graph = vehicle_graph()
+    vehicle.feature_values["spare"].CopyFrom(scalar_feature("spare", instance_id=7))
+    inst = Instance(vehicle, graph)
+    assert inst.spare == InstanceRef(7)
+    assert inst.complete is None
+    assert inst.engine.complete is None
+    assert inst.cutoffs == []

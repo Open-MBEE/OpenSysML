@@ -126,6 +126,10 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
+// cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
+const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
+
 // CapabilityInstancePaths names the InstancePaths RPC, which lists every
 // root-relative path reaching an object, and the `reached_by` of an Instance
 // in an instantiated graph, which says how the traversal reached it.
@@ -494,6 +498,7 @@ var capabilities = []string{
 	CapabilityQueryResultView,
 	CapabilityRenderNodeShape,
 	CapabilityElementPropertiesImplied,
+	CapabilityGraphCutoffWarnings,
 }
 
 type capabilityAvailability struct {
@@ -1568,7 +1573,10 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	held.hold(sym, inst)
 
 	// A graph cut short says so: the response then names ids it does not hold.
-	diagnostics := append(RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached), graph.CutoffDiagnostics(nil)...)
+	diagnostics := RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,

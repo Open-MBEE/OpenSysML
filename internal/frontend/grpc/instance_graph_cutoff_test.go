@@ -1,6 +1,7 @@
 package grpc
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
@@ -139,5 +140,65 @@ func TestInstantiate_ObjectBoundIsReported(t *testing.T) {
 	}
 	if len(dangling) != 26+15 {
 		t.Errorf("dangling ids = %d, want mids[25]'s 26 unread leaves and the 15 mids after it", len(dangling))
+	}
+}
+
+// Naming what the depth bound left out makes none of it: a collection held
+// lazily below the bound stays unmade, so the population is not spent on it.
+func TestInstantiate_DepthBoundWarningMakesNoObject(t *testing.T) {
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package Demo {
+  part def Leaf { attribute v = 1; }
+  part def L8 { part xs : Leaf[10000]; }
+  part def L7 { part c : L8; }
+  part def L6 { part c : L7; }
+  part def L5 { part c : L6; }
+  part def L4 { part c : L5; }
+  part def L3 { part c : L4; }
+  part def L2 { part c : L3; }
+  part def L1 { part c : L2; }
+  part def Top { part c : L1; }
+}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	// Each call would spend 10,000 objects of the population if it made them.
+	for call := 1; call <= 12; call++ {
+		resp, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{ModelHash: parsed.ModelHash, SymbolId: "Demo::Top"})
+		if err != nil {
+			t.Fatalf("call %d: Instantiate failed: %v", call, err)
+		}
+		if resp.Error != "" {
+			t.Fatalf("call %d: Instantiate returned error: %s", call, resp.Error)
+		}
+		got := cutoffWarnings(t, resp)[runtime.CodeGraphDepthBound]
+		if len(resp.Instances) != 9 || !strings.Contains(got, "10000 objects not expanded: c.c.c.c.c.c.c.c.xs[1] -> #") {
+			t.Fatalf("call %d: %d instances, warning %q", call, len(resp.Instances), got)
+		}
+	}
+}
+
+// A service without the capability says nothing of a cut, as one predating it.
+func TestInstantiate_CutoffWarningsFollowTheirCapability(t *testing.T) {
+	srv := mustNewServiceWithout(t, CapabilityGraphCutoffWarnings)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package Demo {
+  part def Node { attribute v = 1; part next : Node; }
+}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	resp, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{ModelHash: parsed.ModelHash, SymbolId: "Demo::Node"})
+	if err != nil || resp.Error != "" {
+		t.Fatalf("Instantiate: %v %s", err, resp.GetError())
+	}
+	if got := cutoffWarnings(t, resp); len(got) != 0 {
+		t.Errorf("cutoff warnings = %v, want none without the capability", got)
+	}
+	if len(danglingIDs(resp)) != 1 {
+		t.Errorf("dangling ids = %v, want the one unexpanded Node", danglingIDs(resp))
 	}
 }

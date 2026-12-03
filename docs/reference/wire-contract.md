@@ -1370,7 +1370,9 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
    "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
   ```
 
-  A response without one of these codes names no id it does not hold. The request has no
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
   field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object

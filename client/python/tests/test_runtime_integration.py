@@ -90,7 +90,7 @@ class TestRuntimeIntegration:
 
         node = self.conn.instantiate("Demo::Node", model.hash)
         assert isinstance(node.next, InstanceRef)
-        assert not node.complete and not node.leaf.complete
+        assert node.complete is False and node.leaf.complete is False
         assert [d.code for d in node.cutoffs] == ["graph-recursive-type"]
         assert node.cutoffs[0].severity == "warning"
         assert node.cutoffs[0].message == (
@@ -99,7 +99,28 @@ class TestRuntimeIntegration:
         )
 
         leaf = self.conn.instantiate("Demo::Leaf", model.hash)
-        assert leaf.complete and leaf.cutoffs == []
+        assert leaf.complete is True and leaf.cutoffs == []
+
+    def test_verification_graph_does_not_claim_to_be_whole(self):
+        """A verification's graph is bounded as an instantiation's is but
+        carries no cutoff warning, so its completeness is unknown."""
+        from opensysml.values import InstanceRef
+
+        src = '''
+        package Demo {
+            part def Node {
+                attribute v = 1;
+                part next : Node;
+                assert constraint positive { v > 0 }
+            }
+        }
+        '''
+        model = self.conn.load_from_content(src)
+
+        validation = self.conn.validate_instance("Demo::Node", model.hash)
+        node = validation.instances[0]
+        assert isinstance(node.next, InstanceRef)
+        assert node.complete is None and node.cutoffs == []
 
     def test_instantiate_returns_pythonic_values(self):
         """Slot values arrive as Python scalars, not protobuf messages."""

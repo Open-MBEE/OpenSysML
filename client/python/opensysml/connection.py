@@ -30,6 +30,7 @@ from opensysml.capabilities import (
     CAPABILITY_AUTHORING,
     CAPABILITY_CONNECTION_AUTHORING,
     CAPABILITY_MEMBER_MODIFIERS,
+    CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
@@ -2645,6 +2646,7 @@ class Connection:
         return Instance(
             response.instance, graph, _connection=self, _model_hash=model_hash,
             _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
         )
 
     def instance_paths(self, instance, model_hash):

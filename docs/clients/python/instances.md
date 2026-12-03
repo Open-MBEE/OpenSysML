@@ -26,8 +26,14 @@ so: `inst.complete` is `False`, and `inst.cutoffs` holds one warning per reason
 whose message names the references left out. `inst.diagnostics` is everything
 the service answered the instantiation with.
 
+`complete` is `True` only when the service reports cuts and reported none. It is
+`None` when the service does not say: one without the `graph_cutoff_warnings`
+capability, or the objects a verification or analysis call returns, whose
+graphs are bounded the same way but carry no such warning. Test
+`inst.complete is True` before relying on a graph being whole.
+
 ```python
-if not inst.complete:
+if inst.complete is False:
     for warning in inst.cutoffs:
         print(warning.code, warning.message)
 # graph-recursive-type graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)
