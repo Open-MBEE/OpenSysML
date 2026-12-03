@@ -63,12 +63,13 @@ func (r *Renderer) walkMembers(view, sym *symbols.Symbol) []*symbols.Symbol {
 	return kept
 }
 
-// walkFilter is a view's filter conditions: a drawn member satisfies every body
-// filter and, where an expose states a clause, is exposed or passes one such clause.
+// walkFilter is a view's filter conditions: a drawn member satisfies every body filter and,
+// where an expose states a clause, is exposed or, reached by no expose, passes one such clause.
 type walkFilter struct {
-	every   []symbols.ElementFilter
-	clauses []symbols.ElementFilter
-	exposed map[*symbols.Symbol]bool
+	every    []symbols.ElementFilter
+	clauses  []symbols.ElementFilter
+	exposed  map[*symbols.Symbol]bool
+	rejected map[*symbols.Symbol]bool
 }
 
 // none reports a view stating no condition, whose walk draws every member.
@@ -90,6 +91,13 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 		for _, member := range members {
 			filters.exposed[member] = true
 		}
+		filters.rejected = map[*symbols.Symbol]bool{}
+		reached, _ := r.model.ExposeReachedMembers(view)
+		for _, member := range reached {
+			if !filters.exposed[member] {
+				filters.rejected[member] = true
+			}
+		}
 	}
 	if r.filters == nil {
 		r.filters = map[*symbols.Symbol]walkFilter{}
@@ -98,8 +106,8 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	return filters
 }
 
-// admits reports whether the view's filters admit sym: one the view exposes,
-// or one an exposed element contains that passes the clause of an expose.
+// admits reports whether the view's filters admit sym: one the view exposes, or one no
+// expose reaches that passes an expose's clause; one an expose reached and rejected stays out.
 func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
 	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
@@ -108,6 +116,9 @@ func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
 	}
 	if filters.exposed == nil || filters.exposed[sym] {
 		return true
+	}
+	if filters.rejected[sym] {
+		return false
 	}
 	for _, clause := range filters.clauses {
 		if r.model.SatisfiesElementFilter(clause, sym) {

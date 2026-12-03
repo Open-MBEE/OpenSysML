@@ -202,3 +202,42 @@ package V {
 		})
 	}
 }
+
+// A member an expose reaches and its clause rejects is not drawn by the clause
+// of another expose, which admits only what no expose reaches.
+func TestWalkKeepsOutMemberAnExposeRejects(t *testing.T) {
+	const model = `package A {
+	part x {
+		part p1 { attribute deep; }
+		attribute a1;
+	}
+	part y { attribute a2; }
+}
+package V {
+	private import Views::*;
+	view shown { %s }
+}`
+	cases := []struct {
+		name, members string
+		drawn         []string
+	}{
+		{"rejected by its expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1"}},
+		{"rejected, interconnection", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asInterconnectionDiagram;", []string{"p1"}},
+		{"reached by no expose", "expose A::x; expose A::x::*[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep"}},
+		{"admitted by another expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep", "a1"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "V::shown", fmt.Sprintf(model, tc.members))
+			under := nodeNames(findNode(t, rendering.Roots, "A::x").Children)
+			for _, want := range tc.drawn {
+				if !under[want] {
+					t.Errorf("%s is not drawn under x; under it: %v", want, under)
+				}
+			}
+			if len(under) != len(tc.drawn) {
+				t.Errorf("under x: %v, want %v", under, tc.drawn)
+			}
+		})
+	}
+}

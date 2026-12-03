@@ -49,6 +49,26 @@ func (m *Model) ExposedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) 
 	return out.elems, nil
 }
 
+// ExposeReachedMembers returns every member the view's exposes reach before any
+// filter chooses among them: those ExposedMembers admits and those it rejects.
+func (m *Model) ExposeReachedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) {
+	if view == nil || !IsView(view) {
+		return nil, ErrNotAView
+	}
+	out := &exposedSet{seen: map[symbols.ElementKey]bool{}}
+	for _, of := range append([]*symbols.Symbol{view}, m.AllSupertypes(view)...) {
+		if !IsView(of) {
+			continue
+		}
+		for _, imp := range exposesIn(of.Decl) {
+			for _, elem := range m.resolver.ImportedMembersUnfiltered(of.Scope, imp, true) {
+				out.add(elem)
+			}
+		}
+	}
+	return out.elems, nil
+}
+
 // NestedViews returns the views declared in view's body, in declaration order,
 // so a caller can walk a view tree.
 func (m *Model) NestedViews(view *symbols.Symbol) ([]*symbols.Symbol, error) {
