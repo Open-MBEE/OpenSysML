@@ -225,7 +225,8 @@ package V {
 	}{
 		{"rejected by its expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1"}},
 		{"rejected, interconnection", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asInterconnectionDiagram;", []string{"p1"}},
-		{"reached by no expose", "expose A::x; expose A::x::*[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep"}},
+		{"below a filtered members expose", "expose A::x; expose A::x::*[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1"}},
+		{"reached by no expose", "expose A::x; expose A::x::p1[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep", "a1"}},
 		{"admitted by another expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep", "a1"}},
 	}
 	for _, tc := range cases {
@@ -295,13 +296,13 @@ package V {
 	}
 }
 
-// A member an exposed element inherits is reached by the `::*` or `::**` expose
-// of that element and judged by its clause, not by the clause of another expose.
+// A member an exposed element inherits, or one below the reach of its filtered `::*` expose,
+// is judged by the clause of that expose, not by the clause of another expose.
 func TestWalkJudgesInheritedMemberByItsExpose(t *testing.T) {
 	const model = `package A {
 	part y { attribute a2; }
 	part def D { attribute da; part dp { attribute dpa; } }
-	part z : D { attribute za; part zp; }
+	part z : D { attribute za; part zp { attribute zpa; part zpp; } }
 }
 package V {
 	private import Views::*;
@@ -311,10 +312,10 @@ package V {
 		name, expose, render string
 		drawn                []string
 	}{
-		{"recursive, tree", "expose A::z::**[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "dp"}},
-		{"recursive, interconnection", "expose A::z::**[@SysML::PartUsage];", "asInterconnectionDiagram", []string{"zp", "dp"}},
-		{"members only", "expose A::z::*[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "dp", "dpa"}},
-		{"no clause", "expose A::z::**;", "asTreeDiagram", []string{"za", "zp", "da", "dp", "dpa"}},
+		{"recursive, tree", "expose A::z::**[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "zpp", "dp"}},
+		{"recursive, interconnection", "expose A::z::**[@SysML::PartUsage];", "asInterconnectionDiagram", []string{"zp", "zpp", "dp"}},
+		{"members only", "expose A::z::*[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "zpp", "dp"}},
+		{"no clause", "expose A::z::**;", "asTreeDiagram", []string{"za", "zp", "zpa", "zpp", "da", "dp", "dpa"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

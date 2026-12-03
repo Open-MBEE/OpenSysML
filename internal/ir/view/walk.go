@@ -96,7 +96,7 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 		filters.rejected = map[*symbols.Symbol]bool{}
 		reaches, _ := r.model.ExposeReaches(view)
 		for _, reach := range reaches {
-			r.reachInherited(reach, filters)
+			r.reachBelow(reach, filters)
 		}
 		for _, reach := range reaches {
 			for _, member := range reach.Members {
@@ -116,18 +116,19 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	return filters
 }
 
-// reachInherited judges by the clause of a `::*` or `::**` expose the members its reach inherits,
-// which name resolution leaves out: one passing is exposed, one failing rejected.
-func (r *Renderer) reachInherited(reach semantics.ExposeReach, filters walkFilter) {
+// reachBelow judges by the clause of a `::*` or `::**` expose what name resolution leaves out of
+// its reach: the members it inherits and, under a filtered `::*`, every member below its reach.
+func (r *Renderer) reachBelow(reach semantics.ExposeReach, filters walkFilter) {
+	below := reach.Namespace != nil && !reach.Recursive && !reach.Clause.IsZero()
 	seen := map[*symbols.Symbol]bool{}
-	var judge func(owner *symbols.Symbol, inherited bool)
-	judge = func(owner *symbols.Symbol, inherited bool) {
+	var judge func(owner *symbols.Symbol, owned bool)
+	judge = func(owner *symbols.Symbol, owned bool) {
 		if seen[owner] {
 			return
 		}
 		seen[owner] = true
 		for _, member := range r.effectiveMembers(owner) {
-			if !inherited && member.Owner() == owner {
+			if !owned && member.Owner() == owner {
 				continue
 			}
 			if reach.Clause.IsZero() || r.model.SatisfiesElementFilter(reach.Clause, member) {
@@ -135,7 +136,7 @@ func (r *Renderer) reachInherited(reach semantics.ExposeReach, filters walkFilte
 			} else {
 				filters.rejected[member] = true
 			}
-			if reach.Recursive {
+			if reach.Recursive || below {
 				judge(member, true)
 			}
 		}
@@ -143,9 +144,9 @@ func (r *Renderer) reachInherited(reach semantics.ExposeReach, filters walkFilte
 	if reach.Namespace != nil {
 		judge(reach.Namespace, false)
 	}
-	if reach.Recursive {
+	if reach.Recursive || below {
 		for _, member := range reach.Members {
-			judge(member, false)
+			judge(member, below)
 		}
 	}
 }
