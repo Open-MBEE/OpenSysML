@@ -90,12 +90,17 @@ func TestInitializedRegistersWatchedFiles(t *testing.T) {
 	}
 }
 
-// A client that did not advertise dynamic registration is sent none: the
-// protocol forbids registering what the client cannot accept.
-func TestInitializedRegistersNothingWithoutDynamicRegistration(t *testing.T) {
+// A client that did not advertise dynamic registration is sent none, as the
+// protocol forbids registering what the client cannot accept; nor is one that
+// watches the files itself, which would report every change twice.
+func TestInitializedRegistersNothingTheClientCannotOrNeedNotAccept(t *testing.T) {
 	for name, capabilities := range map[string]map[string]any{
 		"absent": {},
 		"false":  {"workspace": map[string]any{"didChangeWatchedFiles": map[string]any{"dynamicRegistration": false}}},
+		"client watches": {
+			"workspace":    dynamicWatchedFiles["workspace"],
+			"experimental": map[string]any{WatchesFilesCapability: true},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			client, r := watchedFilesSession(t, capabilities)
@@ -104,7 +109,7 @@ func TestInitializedRegistersNothingWithoutDynamicRegistration(t *testing.T) {
 			}
 			readUntil(t, r, func(msg map[string]any) bool {
 				if msg["method"] == protocol.MethodClientRegisterCapability {
-					t.Fatalf("server sent %v without dynamic registration advertised", msg)
+					t.Fatalf("server sent %v", msg)
 				}
 				return msg["id"] == float64(2)
 			})

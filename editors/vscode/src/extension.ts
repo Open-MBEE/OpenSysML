@@ -13,7 +13,7 @@ import {
 
 import { DiagramPanels } from "./diagram";
 import { DocumentRendering } from "./document";
-import { CROSS_DOCUMENT_CAPABILITY, STDLIB_SCHEME } from "./protocol";
+import { CROSS_DOCUMENT_CAPABILITY, STDLIB_SCHEME, WATCHES_FILES_CAPABILITY } from "./protocol";
 import { SHOW_REFERENCES_COMMAND, showReferencesArguments } from "./references";
 import { ElementRunner } from "./run";
 import { documentSelector } from "./selector";
@@ -25,10 +25,15 @@ const EXECUTABLE = process.platform === "win32" ? "sysml-lsp.exe" : "sysml-lsp";
 const TOOL = process.platform === "win32" ? "sysml.exe" : "sysml";
 
 // Tells the server the diagram panel pins another document's declarations to
-// the text they were drawn from, so renderings may name them.
-const crossDocumentFeature: StaticFeature = {
+// the text they were drawn from, so renderings may name them, and that the
+// extension's own watcher reports file changes, so the server registers none.
+const experimentalFeature: StaticFeature = {
   fillClientCapabilities(capabilities: ClientCapabilities): void {
-    capabilities.experimental = { ...(capabilities.experimental as object | undefined), [CROSS_DOCUMENT_CAPABILITY]: true };
+    capabilities.experimental = {
+      ...(capabilities.experimental as object | undefined),
+      [CROSS_DOCUMENT_CAPABILITY]: true,
+      [WATCHES_FILES_CAPABILITY]: true,
+    };
   },
   initialize(): void {},
   getState() {
@@ -39,6 +44,7 @@ const crossDocumentFeature: StaticFeature = {
 
 let client: LanguageClient | undefined;
 let output: vscode.OutputChannel;
+let watcher: vscode.FileSystemWatcher;
 let diagrams: DiagramPanels;
 let documents: DocumentRendering;
 let stdlib: StdlibDocuments;
@@ -55,6 +61,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   output = vscode.window.createOutputChannel("SysML v2");
   context.subscriptions.push(output);
   extensionVersion = declaredVersion(context.extension.packageJSON);
+
+  // One watcher for the whole session: a per-start watcher would outlive the
+  // client that used it and pile up over restarts.
+  // The project interchange file and archives are watched too: a usage added
+  // or a project installed changes which installed projects the server indexes.
+  watcher = vscode.workspace.createFileSystemWatcher("**/{*.sysml,*.kerml,*.kpar,.project.json}");
+  context.subscriptions.push(watcher);
 
   // The panel is the client of the server's render methods, and is registered
   // only once a server that serves them has started.
@@ -133,6 +146,7 @@ async function startClient(): Promise<void> {
     documentSelector: documentSelector(STDLIB_SCHEME),
     outputChannel: output,
     initializationOptions: serverSettings(config),
+    synchronize: { fileEvents: watcher },
     middleware: {
       // A reference-count lens resolves to the editor's references peek, whose
       // arguments the server can only state in protocol form.
@@ -151,7 +165,7 @@ async function startClient(): Promise<void> {
   };
 
   client = new LanguageClient("opensysml", "SysML v2 Language Server", serverOptions, clientOptions);
-  client.registerFeature(crossDocumentFeature);
+  client.registerFeature(experimentalFeature);
   try {
     await client.start();
     output.appendLine(serverReport(extensionVersion, client.initializeResult?.serverInfo));

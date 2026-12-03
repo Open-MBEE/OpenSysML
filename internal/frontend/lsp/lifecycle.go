@@ -23,9 +23,10 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 		s.applyHoverSettings(options)
 		s.setHoverMarkdown(clientRendersMarkdownHover(params.Capabilities))
 		s.setCompletionMarkdown(clientRendersMarkdownCompletion(params.Capabilities))
-		s.setCrossDocument(clientAdvertisesCrossDocument(params.Capabilities))
+		s.setCrossDocument(clientAdvertises(params.Capabilities, CrossDocumentCapability))
 		s.mu.Lock()
-		s.watchedFilesRegistration = clientRegistersWatchedFiles(params.Capabilities)
+		s.watchedFilesRegistration = clientRegistersWatchedFiles(params.Capabilities) &&
+			!clientAdvertises(params.Capabilities, WatchesFilesCapability)
 		s.mu.Unlock()
 	}
 	// The custom methods this build serves, which the protocol does not know.
@@ -112,14 +113,14 @@ func clientRendersMarkdownCompletion(caps protocol.ClientCapabilities) bool {
 	return false
 }
 
-// clientAdvertisesCrossDocument reports whether the client listed the
-// cross-document diagram contract among its experimental capabilities.
-func clientAdvertisesCrossDocument(caps protocol.ClientCapabilities) bool {
+// clientAdvertises reports whether the client listed capability among its
+// experimental capabilities.
+func clientAdvertises(caps protocol.ClientCapabilities, capability string) bool {
 	var experimental map[string]any
 	if json.Unmarshal(caps.Experimental, &experimental) != nil {
 		return false
 	}
-	return experimental[CrossDocumentCapability] == true
+	return experimental[capability] == true
 }
 
 // clientRegistersWatchedFiles reports whether the client accepts a dynamic
