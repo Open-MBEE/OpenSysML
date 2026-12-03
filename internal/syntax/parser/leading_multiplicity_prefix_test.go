@@ -2,6 +2,7 @@ package parser
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -216,5 +217,51 @@ func TestUserKeywordBeforeNestedPackageIsKept(t *testing.T) {
 	})
 	if len(kept) != 1 || kept[0] != "R" {
 		t.Errorf("packages keeping their user keyword: %v, want [R]", kept)
+	}
+}
+
+// The user keywords written before an action node annotate that node (SysML.xtext ActionNode:
+// `ActionNodePrefix` begins with `OccurrenceUsagePrefix`, which ends in UsageExtensionKeyword*).
+func TestUserKeywordBeforeActionNodeIsKept(t *testing.T) {
+	for _, member := range []string{
+		"#M send x;", "#M assign v := 1;", "#M terminate;", "#M if true { }",
+		"#M while true { }", "#M for i in (1, 2) { }", "#M loop { }",
+	} {
+		t.Run(member, func(t *testing.T) {
+			text := "metadata def M; part x; action def A { attribute v = 0; " + member + " }"
+			p := New(source.New("user_keyword_action_node.sysml", []byte(text)))
+			root := p.ParseFile()
+			if len(p.Diagnostics) > 0 {
+				t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
+			}
+			var kept int
+			ast.Inspect(root, func(n ast.Node) bool {
+				var prefixes []*ast.PrefixMetadata
+				switch node := n.(type) {
+				case *ast.SendStatement:
+					prefixes = node.Prefixes
+				case *ast.AssignmentActionNode:
+					prefixes = node.Prefixes
+				case *ast.TerminateStatement:
+					prefixes = node.Prefixes
+				case *ast.IfActionNode:
+					prefixes = node.Prefixes
+				case *ast.WhileLoopActionNode:
+					prefixes = node.Prefixes
+				default:
+					return true
+				}
+				if len(prefixes) == 1 && prefixes[0].Span().Offset == n.Span().Offset {
+					kept++
+				}
+				return true
+			})
+			if kept != 1 {
+				t.Errorf("action nodes keeping #M at their start: %d, want 1", kept)
+			}
+			if dump := ast.Dump(root); !strings.Contains(dump, "PrefixMetadata") {
+				t.Errorf("the dump does not show the user keyword:\n%s", dump)
+			}
+		})
 	}
 }

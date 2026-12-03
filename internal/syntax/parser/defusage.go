@@ -3159,7 +3159,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 				en.SetLeadingTrivia(trivia)
 				return en
 			}
-			// `#M send x;`: the action node after the keywords is read next.
+			// The member after the keywords is read next.
 			return nil
 		}
 		// Wrap in membership if not already wrapped

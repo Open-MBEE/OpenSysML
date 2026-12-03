@@ -53,4 +53,17 @@ package ExtendedUsageDeclarations {
         #M [1] : T;
         #M = 1;
     }
+    part def Owner {
+        #M package Nested { }
+    }
+    action def Nodes {
+        attribute v = 0;
+        #M send x;
+        #M assign v := 1;
+        #M terminate;
+        #M if true { }
+        #M while true { }
+        #M for i in (1, 2) { }
+        #M loop { }
+    }
 }

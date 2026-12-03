@@ -935,7 +935,7 @@ func (p *Parser) leadingPrefixIsActionNode() bool {
 		return false
 	}
 	switch t.KeywordID {
-	case "fork", "join", "merge", "decide":
+	case "fork", "join", "merge", "decide", "assign", "while", "loop", "for", "if", "send", "terminate":
 		return true
 	default:
 		return false

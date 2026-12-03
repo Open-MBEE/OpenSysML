@@ -142,4 +142,35 @@
           (Membership visibility="default"
             (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
               (PrefixMetadata type="M")
-              (LiteralInteger value="1"))))))))
+              (LiteralInteger value="1")))))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="Owner"
+          (Membership visibility="default"
+            (Package name="Nested" library=false standard=false
+              (PrefixMetadata type="M")))))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Nodes"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="v" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (LiteralInteger value="0")))
+          (SendStatement via=false
+            (PrefixMetadata type="M")
+            (FeatureReference name="x"))
+          (AssignmentActionNode body=false
+            (PrefixMetadata type="M"))
+          (TerminateStatement
+            (PrefixMetadata type="M"))
+          (IfActionNode
+            (PrefixMetadata type="M")
+            (LiteralBool value=true)
+            (IfBranchNode kind="then"))
+          (WhileLoopActionNode kind="while" variable=""
+            (PrefixMetadata type="M")
+            (LiteralBool value=true))
+          (WhileLoopActionNode kind="for" variable="i"
+            (PrefixMetadata type="M")
+            (SequenceExpr
+              (LiteralInteger value="1")
+              (LiteralInteger value="2")))
+          (WhileLoopActionNode kind="loop" variable=""
+            (PrefixMetadata type="M")))))))

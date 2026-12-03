@@ -614,23 +614,23 @@ func (p *Parser) parseActionMember() ast.Node {
 		case "then":
 			return p.parseSuccessionEdge(tok, true)
 		case "assign":
-			return p.parseAssignmentAction(tok)
+			return p.prefixControlNode(p.parseAssignmentAction(tok), prefixes, start)
 		case "perform":
 			return p.parsePerformAction(tok)
 		case "while":
-			return p.parseWhileLoopAction(tok)
+			return p.prefixControlNode(p.parseWhileLoopAction(tok), prefixes, start)
 		case "loop":
-			return p.parseLoopAction(tok)
+			return p.prefixControlNode(p.parseLoopAction(tok), prefixes, start)
 		case "for":
-			return p.parseForAction(tok)
+			return p.prefixControlNode(p.parseForAction(tok), prefixes, start)
 		case "if":
-			return p.parseIfAction(tok)
+			return p.prefixControlNode(p.parseIfAction(tok), prefixes, start)
 		case "else":
 			return p.parseDefaultTargetSuccession(tok)
 		case "send":
-			return p.parseSendStatement(tok)
+			return p.prefixControlNode(p.parseSendStatement(tok), prefixes, start)
 		case "terminate":
-			return p.parseTerminateStatement(tok)
+			return p.prefixControlNode(p.parseTerminateStatement(tok), prefixes, start)
 		default:
 			// Unknown keyword - try as general body member
 			// Restore checkpoint since we consumed keyword
@@ -1119,6 +1119,21 @@ func (p *Parser) prefixControlNode(node ast.Node, prefixes []*ast.PrefixMetadata
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
 	case *ast.DecisionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.AssignmentActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.WhileLoopActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.IfActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.SendStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.TerminateStatement:
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
 	}
