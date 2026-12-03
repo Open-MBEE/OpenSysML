@@ -1979,7 +1979,7 @@ Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 

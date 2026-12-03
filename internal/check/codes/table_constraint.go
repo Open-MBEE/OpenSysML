@@ -546,7 +546,7 @@ var constraintCodes = []Entry{
 		Summary: "`satisfy` in a view body naming no viewpoint",
 		Meaning: "A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. " +
 			"Name a viewpoint usage.",
-		Spec: "SysML v2 §7.24 (views satisfy viewpoints)",
+		Spec: "SysML v2 §7.26 (views satisfy viewpoints)",
 	},
 	{
 		Code: "only-one-view-rendering", Tier: TierConstraint, Severity: "error",
