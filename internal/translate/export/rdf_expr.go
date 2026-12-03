@@ -853,7 +853,7 @@ func (e *encoder) receiverChainFunction(links []*ast.QualifiedName) *symbols.Sym
 	if !ok || final == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl, kermlSymbol(final)), "Function") {
 		return final
 	}
 	if functions := e.ids.model.FunctionTypes(final); len(functions) == 1 {
@@ -923,7 +923,7 @@ func (e *encoder) typingFunctions(sym *symbols.Symbol, term rdf.Term) []rdf.Term
 	if sym == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl, kermlSymbol(sym)), "Function") {
 		return []rdf.Term{term}
 	}
 	if e.ids.model == nil {
@@ -1257,6 +1257,26 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// statementPart reports whether a node is structure a statement's head writes: a flow's end, a
+// parameter an assignment owns, or a feature nested in either.
+func (d *decoder) statementPart(node rdf.Term) bool {
+	// An assignment's target parameter nests its feature and the feature accessed: three levels at most.
+	for range 3 {
+		if d.metaclass(node) == mFlowEnd {
+			return true
+		}
+		if d.metaclass(node) != mReferenceUsage {
+			return false
+		}
+		_, owner := d.ownership(node)
+		if d.metaclass(owner) == mAssignment {
+			return true
+		}
+		node = owner
+	}
+	return false
+}
+
 // ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
 // connector states as its connectorEnd: a structural edge the head reads, never an expression.
 func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
@@ -1298,6 +1318,11 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		return nil
 	}
 	if !d.isExpressionNode(triple.Object) {
+		return nil
+	}
+	if d.statementPart(triple.Object) {
+		// An assignment's parameter and a flow's end are the statement's structure, which the
+		// lists deriving them restate: no property holding one is an expression to render.
 		return nil
 	}
 	isChain, err := d.chainFeatureTerm(triple.Object)
