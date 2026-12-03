@@ -327,3 +327,52 @@ func TestIndexReaderKeepsWhatNameLookupReadsUntilTheIndexChanges(t *testing.T) {
 		t.Errorf("a read of Rec::Deep after the index changed asks name lookup %d times in all, want twice", asked)
 	}
 }
+
+// A named import is read below a wildcard import by each route that reaches its namespace: an
+// `import all` after a plain import of the same namespace, and a target a filter decides.
+func TestIndexReaderAsksNameLookupForANamedImportByEachRouteThatReachesIt(t *testing.T) {
+	m, root := buildModel(t, `
+		package Meta { metadata def Mark; }
+		package A { part def Plain; part def Other; package In { part def Deep; } }
+		package Hidden { private import A::Plain; }
+		package Rec { private import A::**; }
+		package Both { public import Rec::*; public import all Rec::*; }
+		package Out { public import Hidden::*; }
+		package Twice { public import Out::*; public import all Hidden::*; }
+		package Same { public import Hidden::*; public import all Hidden::*; }
+		package R { #Meta::Mark package X { public import A::Plain; private import A::Other; } }
+		package K { private import R::X; filter @Meta::Mark; package N { public import X::*; } }
+		package Past { public import K::N::*; }
+		package S { }
+	`)
+	idx := m.resolver.Index()
+	idx.ExpandWildcardImports()
+	from := sym(t, root, "S").Scope
+	for fqn, want := range map[string]string{
+		"Out::Plain":   "",
+		"Twice::Plain": "A::Plain",
+		"Same::Plain":  "A::Plain",
+		"K::N::Plain":  "A::Plain",
+		"K::N::Other":  "",
+		"Past::Plain":  "A::Plain",
+		"Past::Other":  "",
+	} {
+		name := &ast.QualifiedName{}
+		for part := range strings.SplitSeq(fqn, "::") {
+			name.Parts = append(name.Parts, ast.NameSegment{Text: part})
+		}
+		if _, ok := m.resolver.ResolveQualified(from, name); ok != (want != "") {
+			t.Errorf("%s resolves = %v, want %v", fqn, ok, want != "")
+		}
+		held := idx.LookupQualified(fqn)
+		if want == "" {
+			if len(held) != 0 {
+				t.Errorf("a reader of the index alone finds %s under %s, want none", idx.GetFQN(held[0]), fqn)
+			}
+			continue
+		}
+		if len(held) != 1 || idx.GetFQN(held[0]) != want {
+			t.Errorf("a reader of the index alone finds %d elements under %s, want %s", len(held), fqn, want)
+		}
+	}
+}

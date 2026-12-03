@@ -87,3 +87,18 @@ func TestCompletionOffersWhatANamedImportBelowAWildcardImportBrings(t *testing.T
 		}
 	}
 }
+
+// A named import is offered below a wildcard import by each route that reaches its namespace: an
+// `import all` after a plain import of the same namespace, and a target a filter decides.
+func TestCompletionOffersANamedImportByEachRouteThatReachesIt(t *testing.T) {
+	src := "package Meta { metadata def Mark; }\npackage A { part def Plain; part def Other; }\npackage Hidden { private import A::Plain; }\npackage Same { public import Hidden::*; public import all Hidden::*; }\npackage R { #Meta::Mark package X { public import A::Plain; private import A::Other; } }\npackage K { private import R::X; filter @Meta::Mark; package N { public import X::*; } }\npackage Past { public import K::N::*; }\npart a : Same::\npart b : Past::\n"
+	for _, at := range []string{"part a : Same::", "part b : Past::"} {
+		items := completionAt(t, src, at)
+		if _, ok := items["Plain"]; !ok {
+			t.Errorf("completion at %q missing Plain; got %v", at, labelsOf(items))
+		}
+		if _, ok := items["Other"]; ok {
+			t.Errorf("completion at %q offers Other, which no import brings there", at)
+		}
+	}
+}
