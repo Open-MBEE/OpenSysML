@@ -110,6 +110,7 @@
             (Relationship kind="typing" target=ScalarValues::Real
               (*ast.QualifiedName))
             (LiteralReal value="10.0")))
+        (Documentation locale="")
         (Membership visibility="default"
           (Usage kind="attribute" name="y" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
             (OperatorExpr operator="+"
