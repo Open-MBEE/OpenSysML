@@ -16,9 +16,8 @@ var extendedUsageOwners = []struct{ name, format string }{
 	{"definition", "metadata def M; part def T; part def D { part x : T; %s }"},
 }
 
-// An ExtendedUsage is `UsageExtensionKeyword+ Usage` (SysML.xtext), and a Usage
-// is `UsageDeclaration? ValuePart? UsageBody`: every part of the declaration is
-// optional, so a short name, a specialization, a value, a body or `;` may follow `#M`.
+// An ExtendedUsage is `UsageExtensionKeyword+ Usage` (SysML.xtext) and every part of a Usage
+// is optional, so a short name, a specialization, a value, a body or `;` may follow `#M`.
 func TestExtendedUsageDeclarationForms(t *testing.T) {
 	tests := []struct {
 		name, member    string
