@@ -3378,6 +3378,8 @@ export type GetInstanceResponse = Message<"sysml.GetInstanceResponse"> & {
   error: string;
 
   /**
+   * The `graph-*` warnings of InstantiateResponse, for this graph.
+   *
    * @generated from field: repeated sysml.Diagnostic diagnostics = 4;
    */
   diagnostics: Diagnostic[];

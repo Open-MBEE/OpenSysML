@@ -47,9 +47,14 @@ func (s *Service) GetInstance(ctx context.Context, req *pb.GetInstanceRequest) (
 			return nil, status
 		}
 	}
+	// A fetched graph cut short says so, as an Instantiate graph does.
+	diagnostics := RunNoteDiagnosticsToProto(held.rt.StartFailureNotes(target), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.GetInstanceResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(held.rt.StartFailureNotes(target), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }

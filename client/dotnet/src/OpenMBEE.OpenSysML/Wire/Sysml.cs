@@ -24965,6 +24965,9 @@ namespace OpenMBEE.OpenSysML.Wire {
     private static readonly pb::FieldCodec<global::OpenMBEE.OpenSysML.Wire.Diagnostic> _repeated_diagnostics_codec
         = pb::FieldCodec.ForMessage(34, global::OpenMBEE.OpenSysML.Wire.Diagnostic.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> diagnostics_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic>();
+    /// <summary>
+    /// The `graph-*` warnings of InstantiateResponse, for this graph.
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> Diagnostics {

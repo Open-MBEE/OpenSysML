@@ -1278,6 +1278,7 @@ message GetInstanceResponse {
   // Every instance reachable from `instance`, including `instance` itself.
   repeated Instance instances = 2;
   string error = 3;
+  // The `graph-*` warnings of InstantiateResponse, for this graph.
   repeated Diagnostic diagnostics = 4;
 }
 

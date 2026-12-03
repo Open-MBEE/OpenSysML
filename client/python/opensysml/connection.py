@@ -2687,7 +2687,11 @@ class Connection:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
 
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the

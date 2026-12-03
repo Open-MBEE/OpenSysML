@@ -1438,7 +1438,8 @@ $ … /GetInstance -d '{"modelHash":"…","object":{"path":"graphRoot.leaves[100
 `instance` included, serialized from that object under the same bounds, so `reachedBy` is
 absent on `instance` and relative to it on the others. Nothing is instantiated: the ids are
 those `Instantiate` answered, and the model's population gains no root. A graph fetched this
-way can be cut in its turn, and is read on the same way. An id or name nothing materialized
+way can be cut in its turn: `diagnostics` then carries the same `graph-*` warnings, naming
+each reference by its path from the fetched object, and it is read on the same way. An id or name nothing materialized
 is `NOT_FOUND`, a request naming no object or a path through no object `INVALID_ARGUMENT`,
 and a service without the capability `UNIMPLEMENTED`.
 

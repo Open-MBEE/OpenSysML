@@ -96,6 +96,10 @@ class TestRuntimeIntegration:
         by_ref = model.get_instance(ref)
         assert by_ref.id == ref.id and by_ref.type_symbol_id == "Leaf"
         assert by_ref.core.mass == 7
+        assert by_ref.complete is True and by_ref.cutoffs == []
+        again = model.get_instance(root)
+        assert again.complete is False and [d.code for d in again.cutoffs] == ["graph-object-bound"]
+        assert again.cutoffs[0].message == root.cutoffs[0].message
         assert model.get_instance(ref.id).core.id == by_ref.core.id
         by_path = model.get_instance(f"graphRoot.leaves[{position}]")
         assert by_path.id == ref.id and by_path.core.id == by_ref.core.id

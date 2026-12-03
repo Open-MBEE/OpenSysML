@@ -1478,6 +1478,7 @@ pub struct GetInstanceResponse {
     pub instances: ::prost::alloc::vec::Vec<Instance>,
     #[prost(string, tag="3")]
     pub error: ::prost::alloc::string::String,
+    /// The `graph-*` warnings of InstantiateResponse, for this graph.
     #[prost(message, repeated, tag="4")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
 }
