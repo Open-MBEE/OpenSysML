@@ -96,6 +96,11 @@ package test {
 		constraint inner : Below;
 		return b : Boolean = inner(50);
 	}
+	calc def HostingOther {
+		in other : Integer;
+		constraint inner : Below;
+		return b : Boolean = inner(50);
+	}
 	calc def HostingArgument {
 		in limit : Integer;
 		constraint inner : Below { in v = limit; }
@@ -213,6 +218,8 @@ package test {
 		attribute ownAttributeBound : Boolean = OwningBound(1);
 		attribute hostedWithin : Boolean = Hosting(10);
 		attribute hostedInCalc : Boolean = HostingCalc(10);
+		attribute hostedOther : Boolean = HostingOther(10);
+		attribute belowDirect : Boolean = Below(50);
 		attribute hostedArgument : Boolean = HostingArgument(10);
 		attribute hostedArgumentOver : Boolean = HostingArgument(200);
 		attribute renamedInput : Integer = Renaming(4);

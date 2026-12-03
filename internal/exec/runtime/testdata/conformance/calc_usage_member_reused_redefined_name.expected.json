@@ -39,6 +39,8 @@
     "ownAttributeBound": {"type": "Boolean", "value": true},
     "hostedWithin": {"type": "Boolean", "value": true},
     "hostedInCalc": {"type": "Boolean", "value": true},
+    "hostedOther": {"type": "Boolean", "value": true},
+    "belowDirect": {"type": "Boolean", "value": true},
     "hostedArgument": {"type": "Boolean", "value": true},
     "hostedArgumentOver": {"type": "Boolean", "value": false},
     "renamedInput": {"type": "Integer", "value": 77},
