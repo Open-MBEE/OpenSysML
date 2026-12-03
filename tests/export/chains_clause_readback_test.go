@@ -289,3 +289,21 @@ func TestChainsClauseIsSpelledFromItsLinksFromInterchange(t *testing.T) {
 		})
 	}
 }
+
+// A later `chains` clause naming no member of the feature before it stays its own clause from
+// -interchange: joined by a dot, its qualified name would bind outward to `P::X::c` (KerML 7.2.5).
+func TestUnresolvedQualifiedChainsClauseStaysItsOwnClauseFromInterchange(t *testing.T) {
+	t.Parallel()
+	const src = "package P {\n    package X { feature c; }\n    classifier A { feature d; }\n    feature a : A;\n    feature f chains a chains X::c;\n}\n"
+	document, err := convert.ConvertWith("c.kerml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("read back: %v", err)
+	}
+	if want := "feature f chains a chains X::c;"; !strings.Contains(string(back), want) {
+		t.Errorf("the notation read back should state %q\n%s", want, back)
+	}
+}

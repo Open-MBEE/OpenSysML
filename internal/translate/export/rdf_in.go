@@ -4597,7 +4597,17 @@ func (d *decoder) chainsNames(el *element) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{strings.Join(parts, ".")}, nil
+	// An unresolved qualified name opens its own clause: as a dotted link it would also be
+	// read outward through the enclosing namespaces (KerML 7.2.5) and could bind there.
+	clauses := []string{parts[0]}
+	for i := 1; i < len(parts); i++ {
+		if segments, _ := source.QualifiedNameSegments(links[i].Value); links[i].IsLiteral() && len(segments) > 1 {
+			clauses = append(clauses, parts[i])
+			continue
+		}
+		clauses[len(clauses)-1] += "." + parts[i]
+	}
+	return clauses, nil
 }
 
 func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.RelationshipKind) ([]string, error) {
