@@ -96,3 +96,80 @@ func TestBodyDeclaredEndsAreConnectorEnds(t *testing.T) {
 		}
 	}
 }
+
+// A succession with an end that does not resolve states no relatedFeature: the list is unanswered,
+// not the one end that did resolve.
+func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
+	const src = `package P {
+	action def A {
+		action b;
+		action c;
+		first missing; then b;
+		first b then c;
+		first c then gone;
+	}
+}
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	var related []int
+	for _, element := range elements {
+		if element["@type"] != "SuccessionAsUsage" {
+			continue
+		}
+		features, stated := element["relatedFeature"].([]any)
+		if !stated {
+			related = append(related, -1)
+			continue
+		}
+		related = append(related, len(features))
+	}
+	// In source order: the unresolved source, both ends resolved, the unresolved target.
+	if want := []int{-1, 2, -1}; !slices.Equal(related, want) {
+		t.Errorf("relatedFeature counts per succession = %v, want %v (-1 is unanswered)", related, want)
+	}
+}
+
+// A connection with an end that does not resolve states none of relatedFeature, sourceFeature and
+// targetFeature, where one with both ends resolved states all three.
+func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
+	const src = `package Q {
+        part def W {
+            part a;
+            part b;
+            connect missing to b;
+            connect a to b;
+        }
+    }
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	var stated [][]bool
+	for _, element := range elements {
+		if element["@type"] != "ConnectionUsage" {
+			continue
+		}
+		var row []bool
+		for _, property := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
+			_, ok := element[property]
+			row = append(row, ok)
+		}
+		stated = append(stated, row)
+	}
+	want := [][]bool{{false, false, false}, {true, true, true}}
+	if len(stated) != len(want) || !slices.Equal(stated[0], want[0]) || !slices.Equal(stated[1], want[1]) {
+		t.Errorf("relatedFeature, sourceFeature, targetFeature stated per connection = %v, want %v", stated, want)
+	}
+}

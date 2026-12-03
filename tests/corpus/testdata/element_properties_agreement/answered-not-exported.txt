@@ -650,8 +650,7 @@ SuccessionAsUsage::ownedMember	4	symbol-58
 SuccessionAsUsage::ownedMembership	4	symbol-58
 SuccessionAsUsage::owningFeatureMembership	1	symbol-45
 SuccessionAsUsage::owningType	1	symbol-45
-SuccessionAsUsage::relatedElement	1	symbol-10
-SuccessionAsUsage::source	10	symbol-11
+SuccessionAsUsage::source	9	symbol-11
 SuccessionAsUsage::target	5	symbol-81
 SuccessionAsUsage::targetFeature	3	symbol-81
 SuccessionAsUsage::type	483	symbol-19

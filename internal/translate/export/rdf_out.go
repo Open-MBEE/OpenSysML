@@ -2666,6 +2666,20 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
+// connectorEndUnresolved reports a connector with an end attached to a name nothing resolves: it derives
+// none of relatedFeature, sourceFeature and targetFeature (KerML 8.3.4.5.3), not the ends that did resolve.
+func (e *encoder) connectorEndUnresolved(connector *symbols.Symbol) bool {
+	if connector == nil {
+		return false
+	}
+	for _, end := range e.ids.model.ConnectorObjectEnds(connector) {
+		if name, ok := end.Attachment.(*ast.QualifiedName); ok && !qualifiedNameHasChain(name) && !e.reference(name).IsIRI() {
+			return true
+		}
+	}
+	return false
+}
+
 // connectorRelatedFeature states Connector::relatedFeature as the feature the end's ReferenceSubsetting references (KerML 8.3.4.5.3;
 // a chain Feature, a flow end's feature before its payload) and, unless a succession states them itself, the relatedElement, source and target.
 func (e *encoder) connectorRelatedFeature(subject, reference rdf.Term, index, ends int, related bool) {
@@ -2822,7 +2836,7 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 		}
 		// Keep the term the end's ReferenceSubsetting reaches, as reflection
 		// derives it; the selector stays on the end the connectorEnd links reach.
-		if !end.noCollapse {
+		if !end.noCollapse && !e.connectorEndUnresolved(end.ownerSym) {
 			related := end.targetTerm.Value == ""
 			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
 		}

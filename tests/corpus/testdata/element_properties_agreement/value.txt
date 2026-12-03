@@ -78,10 +78,6 @@ BindingConnectorAsUsage::inheritedFeature	16	symbol-51
 BindingConnectorAsUsage::inheritedMembership	16	symbol-51
 BindingConnectorAsUsage::member	16	symbol-51
 BindingConnectorAsUsage::membership	16	symbol-51
-BindingConnectorAsUsage::relatedElement	1	export-57
-BindingConnectorAsUsage::relatedFeature	1	symbol-52
-BindingConnectorAsUsage::target	1	export-57
-BindingConnectorAsUsage::targetFeature	1	export-10
 Classifier::feature	2	symbol-51
 Classifier::featureMembership	2	symbol-51
 Classifier::isConjugated	1	export-56

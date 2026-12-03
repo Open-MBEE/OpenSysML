@@ -747,11 +747,17 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 	if !ok {
 		return false
 	}
+	// A connector end the notation names but nothing resolves is stated by that name alone.
+	named := property == "sourceFeature" || property == "targetFeature"
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
-		if object.IsIRI() {
-			if _, ok := s.element(object); !ok {
+		if !object.IsIRI() {
+			if named {
 				return true
 			}
+			continue
+		}
+		if _, ok := s.element(object); !ok {
+			return true
 		}
 	}
 	return false
