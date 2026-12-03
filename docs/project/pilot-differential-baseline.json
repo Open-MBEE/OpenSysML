@@ -206,25 +206,25 @@
           "openSysMLOnly": [
             {
               "line": 51,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 52,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 53,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 55,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -478,19 +478,19 @@
           "openSysMLOnly": [
             {
               "line": 9,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 10,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 11,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -17213,13 +17213,13 @@
           "openSysMLOnly": [
             {
               "line": 2,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 3,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
@@ -18458,13 +18458,13 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 5,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -18478,7 +18478,7 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -18492,19 +18492,19 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 5,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 6,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
