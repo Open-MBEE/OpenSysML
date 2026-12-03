@@ -1,6 +1,26 @@
 // How an opensysml/importDiagram answer is reported: what the import left alone,
 // why it was refused, and what was imported. No VS Code here, so it is unit-tested.
-import type { ImportDiagramResult } from "./protocol";
+import type { ImportDiagramParams, ImportDiagramResult } from "./protocol";
+
+/** The setting that says where an imported draw.io layout is written. */
+export const IMPORT_INTO_SETTING = "opensysml.diagram.importInto";
+
+/** Where an import writes its annotations: in the body of the view the page was exported from, or beside the elements. */
+export const IMPORT_INTOS = ["view", "elements"] as const;
+
+export type ImportInto = (typeof IMPORT_INTOS)[number];
+
+export const DEFAULT_IMPORT_INTO: ImportInto = "view";
+
+/** importIntoOf reads the import setting: the place it names, or the default when it names none. */
+export function importIntoOf(value: unknown): ImportInto {
+  return typeof value === "string" && (IMPORT_INTOS as readonly string[]).includes(value) ? (value as ImportInto) : DEFAULT_IMPORT_INTO;
+}
+
+/** importParams is the request importing the draw.io file at `path` into the document `uri`: `inline` when the annotations go beside the elements. */
+export function importParams(uri: string, path: string, into: ImportInto): ImportDiagramParams {
+  return { textDocument: { uri }, path, ...(into === "elements" ? { inline: true } : {}) };
+}
 
 /** The message an import ends with, the severity it is shown at, and whether the edit is applied before it is shown. */
 export interface ImportReport {
