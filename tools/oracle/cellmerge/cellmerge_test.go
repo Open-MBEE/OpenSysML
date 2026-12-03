@@ -147,3 +147,28 @@ func TestAMergeOfUnmovedVersionsIsTheFile(t *testing.T) {
 		}
 	}
 }
+
+// rows is the shape of an api-json differential fragment: rows whose bracketed tallies are text, not cells.
+const rows = "{\n  \"rows\": {\n    \"Feature.member\": [0,14,3],\n    \"Feature.name\": [9,0,8],\n    \"Feature.nestedMetadata\": [0,0,5],\n    \"Feature.output\": [0,0,8]\n  }\n}\n"
+
+// A row theirs rewrote after a row ours rewrote lands in its place, not after the document's end.
+func TestARowRewrittenAfterARowTheOtherSideRewroteKeepsItsPlace(t *testing.T) {
+	ours := strings.Replace(rows, "\"Feature.name\": [9,0,8]", "\"Feature.name\": [17,0,0]", 1)
+	theirs := strings.Replace(rows, "\"Feature.nestedMetadata\": [0,0,5]", "\"Feature.nestedMetadata\": [0,0,1]", 1)
+	want := strings.Replace(ours, "\"Feature.nestedMetadata\": [0,0,5]", "\"Feature.nestedMetadata\": [0,0,1]", 1)
+	if got := string(merge(t, rows, ours, theirs).Content); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := string(merge(t, rows, theirs, ours).Content); got != want {
+		t.Errorf("sides swapped: got %s, want %s", got, want)
+	}
+}
+
+// Merged lines that are no JSON document, where both sides are one, are a conflict rather than a result.
+func TestAMergeThatBreaksAJSONDocumentConflicts(t *testing.T) {
+	base := "{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3\n}\n"
+	lastRemoved := "{\n  \"a\": 1,\n  \"b\": 2\n}\n"
+	oneInserted := "{\n  \"a\": 1,\n  \"b\": 2,\n  \"bb\": 9,\n  \"c\": 3\n}\n"
+	requireConflict(t, base, lastRemoved, oneInserted, "no JSON document")
+	requireConflict(t, base, oneInserted, lastRemoved, "no JSON document")
+}

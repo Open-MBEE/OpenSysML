@@ -3,6 +3,7 @@
 package cellmerge
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -49,10 +50,13 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		return nil, err
 	}
 	result := &Result{}
-	// Ours gives the order; a line theirs added follows the line it follows in theirs.
-	m := &merging{placed: make(map[string]bool), after: addedAfter(t, inBase, inOurs)}
+	// Ours gives the order; a line theirs added follows the line it follows in theirs, or precedes
+	// the next line of theirs that ours kept where ours dropped the one it follows.
+	after, before := added(t, inBase, inOurs)
+	m := &merging{placed: make(map[string]bool), after: after, before: before}
 	m.follow("")
 	for _, l := range o {
+		m.precede(l.key)
 		theirLine, theirsHas := inTheirs[l.key]
 		baseLine, baseHas := inBase[l.key]
 		switch {
@@ -92,15 +96,20 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		content = strings.TrimSuffix(content, "\n")
 	}
 	result.Content = []byte(content)
+	// Lines are merged without their syntax, so a list may come out with a separator astray.
+	if json.Valid(ours) && json.Valid(theirs) && !json.Valid(result.Content) {
+		return nil, &Conflict{Reason: "the merged lines are no JSON document, as both sides are"}
+	}
 	return result, nil
 }
 
 // merging is the merged file under construction: the lines placed so far and the lines theirs
-// added, by the key of the line each follows.
+// added, by the key of the line each follows or, where ours dropped that line, precedes.
 type merging struct {
 	merged []line
 	placed map[string]bool
 	after  map[string][]line
+	before map[string][]line
 }
 
 func (m *merging) emit(l line) {
@@ -116,20 +125,36 @@ func (m *merging) follow(key string) {
 	}
 }
 
-// addedAfter lists the lines theirs added, by the key of the line each follows in theirs ("" at the top).
-func addedAfter(theirs []line, inBase, inOurs map[string]line) map[string][]line {
-	after := make(map[string][]line)
-	previous := ""
-	for _, l := range theirs {
-		if _, ok := inOurs[l.key]; !ok {
-			if _, ok := inBase[l.key]; !ok {
-				after[previous] = append(after[previous], l)
-				continue
-			}
-		}
-		previous = l.key
+// precede places the lines theirs added before key, where ours dropped the line they follow.
+func (m *merging) precede(key string) {
+	for _, l := range m.before[key] {
+		m.emit(l)
 	}
-	return after
+}
+
+// added lists the lines theirs added: by the key of the line each follows in theirs ("" at the
+// top) or, where ours dropped that line, by the key of the next line of theirs that ours kept, so
+// that they land where ours left the place. Those with neither stay for leftover.
+func added(theirs []line, inBase, inOurs map[string]line) (after, before map[string][]line) {
+	after, before = make(map[string][]line), make(map[string][]line)
+	previous, kept := "", true
+	var displaced []line
+	for _, l := range theirs {
+		_, ours := inOurs[l.key]
+		if _, base := inBase[l.key]; !ours && !base {
+			if kept {
+				after[previous] = append(after[previous], l)
+			} else {
+				displaced = append(displaced, l)
+			}
+			continue
+		}
+		if ours {
+			before[l.key], displaced = displaced, nil
+		}
+		previous, kept = l.key, ours
+	}
+	return after, before
 }
 
 // leftover settles the lines of theirs that ours does not have and nothing placed.
@@ -143,7 +168,7 @@ func (m *merging) leftover(t []line, inBase, inOurs map[string]line) error {
 		}
 		baseLine, ok := inBase[l.key]
 		if !ok {
-			// Added by theirs after a line ours removed: it has no neighbour left to follow.
+			// Added by theirs after the last of its lines that ours kept: it has no neighbour left.
 			m.emit(l)
 			continue
 		}
