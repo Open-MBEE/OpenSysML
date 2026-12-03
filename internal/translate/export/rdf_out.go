@@ -2151,6 +2151,9 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if _, isBranch = node.(*ast.IfActionNode); isBranch {
 			// The `if` after `else` is a parameter like any other (SysML v2 § 8.2.2.17.7 IfNodeParameterMember).
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
+			// Held by reference in an action, it varies in time as a written branch does.
+			varies := e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
+			e.flags(subject, []boolProperty{{"isVariable", varies}, {"mayTimeVary", varies}})
 		}
 	}
 	if isBranch {

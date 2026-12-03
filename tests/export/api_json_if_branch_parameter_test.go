@@ -158,6 +158,11 @@ func TestElseIfIsAnInputParameter(t *testing.T) {
 			if got := string(element["isReference"]); got != "true" {
 				t.Errorf("%s: the `if` after `else` has isReference %s, want true", name, got)
 			}
+			for _, property := range []string{"isVariable", "mayTimeVary"} {
+				if got := string(element[property]); got != "true" {
+					t.Errorf("%s: the `if` after `else` has %s %s, want true", name, property, got)
+				}
+			}
 		}
 		if nested != 1 {
 			t.Errorf("%s: %d `if` actions are owned by another, want 1", name, nested)

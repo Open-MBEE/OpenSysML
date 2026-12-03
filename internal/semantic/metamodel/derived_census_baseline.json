@@ -85,7 +85,7 @@
         "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-12-02"
+    "recorded": "2026-12-03"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -113,8 +113,8 @@
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39567,
-      "implied": 23111,
+      "elements": 39565,
+      "implied": 23110,
       "pilotElements": 40861,
       "pilotImplied": 0,
       "pilotDuplicates": 10940,
@@ -149,8 +149,8 @@
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 38,
-      "elements": 11918,
-      "implied": 6785,
+      "elements": 11912,
+      "implied": 6782,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,
