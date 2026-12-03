@@ -1,7 +1,10 @@
 package cellmerge
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -222,5 +225,251 @@ func TestRowsAddedAfterNeighbouringRowsTheOtherSideRewroteKeepTheirPlaces(t *tes
 	}
 	if got := string(merge(t, rows, theirs, ours).Content); got != want {
 		t.Errorf("sides swapped: got %s, want %s", got, want)
+	}
+}
+
+// shapes spells rows of a name, a text and a count as the baselines do: an api-json fragment, the
+// tallies of which are text, a JSON document of counts, tab-separated records and an indented report.
+var shapes = map[string]func(rows []row) string{
+	"api-json": func(rows []row) string {
+		return "{\n  \"rows\": {\n" + list(rows, "    %q: [%q,%d]", ",") + "  }\n}\n"
+	},
+	"json": func(rows []row) string {
+		return "{\n  \"rows\": {\n" + list(rows, "    %q: {\"root\": %q, \"equal\": %d}", ",") + "  }\n}\n"
+	},
+	"tsv":  func(rows []row) string { return "property\troot\tequal\n" + list(rows, "%s\t%s\t%d", "") },
+	"text": func(rows []row) string { return "Feature:\n" + list(rows, "  %s (%s): equal %d", "") },
+}
+
+type row struct {
+	name, root string
+	equal      int
+}
+
+func list(rows []row, format, separator string) string {
+	var b strings.Builder
+	for i, r := range rows {
+		fmt.Fprintf(&b, format, r.name, r.root, r.equal)
+		if i < len(rows)-1 {
+			b.WriteString(separator)
+		}
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// A row both sides added alike is one row where theirs also removed the row before it, which stays removed.
+func TestARowBothSidesAddedAfterARowOneRemovedIsOneRow(t *testing.T) {
+	a, b, x, c := row{"A", "spec", 1}, row{"B", "spec", 2}, row{"X", "spec", 0}, row{"C", "spec", 3}
+	for name, spell := range shapes {
+		t.Run(name, func(t *testing.T) {
+			base, ours, theirs := spell([]row{a, b, c}), spell([]row{a, b, x, c}), spell([]row{a, x, c})
+			if got := string(merge(t, base, ours, theirs).Content); got != theirs {
+				t.Errorf("got %s, want %s", got, theirs)
+			}
+			if got := string(merge(t, base, theirs, ours).Content); got != theirs {
+				t.Errorf("sides swapped: got %s, want %s", got, theirs)
+			}
+		})
+	}
+}
+
+// A row both sides added alike goes where the side that kept the rows around it has it, the other
+// having removed them.
+func TestARowBothSidesAddedWhereOneRemovedTheRowsAroundItIsPlacedByTheOther(t *testing.T) {
+	b, d, e, x, y, z := row{"B", "spec", 1}, row{"D", "spec", 2}, row{"E", "spec", 3}, row{"X", "spec", 0}, row{"Y", "spec", 0}, row{"Z", "spec", 0}
+	for name, spell := range shapes {
+		t.Run(name, func(t *testing.T) {
+			base, ours, theirs, want := spell([]row{b, d, e}), spell([]row{b, x, d, z, e}), spell([]row{x, y, z, e}), spell([]row{x, y, z, e})
+			if got := string(merge(t, base, ours, theirs).Content); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+			if got := string(merge(t, base, theirs, ours).Content); got != want {
+				t.Errorf("sides swapped: got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// A row theirs added after a row ours rewrote follows what ours wrote, however many rows that is.
+func TestARowAddedAfterRowsTheOtherSideWroteAnewFollowsThem(t *testing.T) {
+	a, b, c, d, x := row{"A", "spec", 1}, row{"B", "spec", 2}, row{"C", "spec", 3}, row{"D", "spec", 4}, row{"X", "spec", 0}
+	for name, spell := range shapes {
+		t.Run(name, func(t *testing.T) {
+			base, theirs := spell([]row{a, b, c, d}), spell([]row{a, b, x, c, d})
+			for ours, want := range map[string]string{
+				spell([]row{a, {"BC", "spec", 5}, d}):                       spell([]row{a, {"BC", "spec", 5}, x, d}),
+				spell([]row{a, {"B1", "spec", 2}, {"B2", "spec", 2}, c, d}): spell([]row{a, {"B1", "spec", 2}, {"B2", "spec", 2}, x, c, d}),
+				spell([]row{{"0", "spec", 0}, a, {"B", "spec-v2", 2}, d}):   spell([]row{{"0", "spec", 0}, a, {"B", "spec-v2", 2}, x, d}),
+			} {
+				if got := string(merge(t, base, ours, theirs).Content); got != want {
+					t.Errorf("got %s, want %s", got, want)
+				}
+				if got := string(merge(t, base, theirs, ours).Content); got != want {
+					t.Errorf("sides swapped: got %s, want %s", got, want)
+				}
+			}
+		})
+	}
+}
+
+// versions lists what a side can make of base: each row kept, removed, given another text or
+// another count, and a row added or not before each row and after the last.
+func versions(base []row, text string, count int) [][]row {
+	var all [][]row
+	edits := 1
+	for range base {
+		edits *= 4
+	}
+	for edit := range edits {
+		for adds := range 1 << (len(base) + 1) {
+			var version []row
+			for i, r := range append(base[:len(base):len(base)], row{name: "Z"}) {
+				if adds&(1<<i) != 0 {
+					version = append(version, row{r.name + "-", text, count})
+				}
+				if i == len(base) {
+					break
+				}
+				switch edit >> (2 * i) & 3 {
+				case 0:
+					version = append(version, r)
+				case 1:
+					version = append(version, row{r.name, text, r.equal})
+				case 2:
+					version = append(version, row{r.name, r.root, r.equal + count})
+				}
+			}
+			all = append(all, version)
+		}
+	}
+	return all
+}
+
+// A side may repeat a row, in every shape, and the merge keeps its repeats; a row the merged lines
+// had oftener than either side would be a conflict.
+func TestARowASideRepeatsMergesAndOneTheMergeRepeatsIsFound(t *testing.T) {
+	named := func(names ...string) []row {
+		var rows []row
+		for _, name := range names {
+			rows = append(rows, row{name, "spec", 1})
+		}
+		return rows
+	}
+	for shape, spell := range shapes {
+		base := spell(named("A", "C"))
+		ours := spell(named("A", "X", "X", "C"))
+		theirs := spell(named("A", "X", "C", "D"))
+		want := spell(named("A", "X", "X", "C", "D"))
+		for _, sides := range [][2]string{{ours, theirs}, {theirs, ours}} {
+			if got := string(merge(t, base, sides[0], sides[1]).Content); got != want {
+				t.Errorf("%s: got %q, want %q", shape, got, want)
+			}
+		}
+		mine, err := parse([]byte(ours))
+		if err != nil {
+			t.Fatal(err)
+		}
+		yours, err := parse([]byte(theirs))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l, found := oftener(mine, mine, yours); found {
+			t.Errorf("%s: %q is found oftener in ours than in ours", shape, l.text())
+		}
+		thrice, err := parse([]byte(spell(named("A", "X", "X", "X", "C"))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, found := oftener(thrice, mine, yours); !found {
+			t.Errorf("%s: a row written three times, which the sides have twice and once, is not found", shape)
+		}
+	}
+}
+
+// Whatever two sides do to a short file, they merge alike whichever is ours, and a merge that is no
+// conflict is a document where the sides are, has every row once, each side's rows in its order
+// and no row a side removed.
+func TestEveryMergeOfAShortFileIsAConflictOrSound(t *testing.T) {
+	base := []row{{"B", "spec", 1}, {"D", "spec", 2}}
+	for shape, spell := range shapes {
+		// A row is a member of its name in JSON, and elsewhere a line of its text whatever its counts.
+		names := func(content string) []string {
+			lines, err := parse([]byte(content))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, l := range lines[1:] {
+				switch {
+				case !strings.Contains(shape, "json"):
+					names = append(names, strings.Join(l.parts, "#"))
+				case strings.HasPrefix(l.text(), `    "`):
+					names = append(names, name(l))
+				}
+			}
+			return names
+		}
+		for _, their := range []struct {
+			text  string
+			count int
+		}{{"ours", 7}, {"theirs", 8}} {
+			for _, mine := range versions(base, "ours", 7) {
+				for _, yours := range versions(base, their.text, their.count) {
+					b, ours, theirs := spell(base), spell(mine), spell(yours)
+					fail := func(format string, args ...any) {
+						t.Helper()
+						t.Fatalf("%s: base %q, ours %q, theirs %q: %s", shape, b, ours, theirs, fmt.Sprintf(format, args...))
+					}
+					merged, err := Merge([]byte(b), []byte(ours), []byte(theirs))
+					swapped, swappedErr := Merge([]byte(b), []byte(theirs), []byte(ours))
+					if (err == nil) != (swappedErr == nil) {
+						fail("%v, sides swapped %v", err, swappedErr)
+					}
+					if err != nil {
+						continue
+					}
+					if !bytes.Equal(merged.Content, swapped.Content) {
+						fail("got %q, sides swapped %q", merged.Content, swapped.Content)
+					}
+					if strings.Contains(shape, "json") && (!json.Valid(merged.Content) || twiceNamed(merged.Content)) {
+						fail("got %q, which is no document of members named once", merged.Content)
+					}
+					got := names(string(merged.Content))
+					at := make(map[string]int)
+					for i, name := range got {
+						if _, twice := at[name]; twice {
+							fail("got %q, which has %s twice", merged.Content, name)
+						}
+						at[name] = i
+					}
+					dropped := make(map[string]bool)
+					for _, side := range []string{ours, theirs} {
+						has := make(map[string]bool)
+						last := -1
+						for _, name := range names(side) {
+							has[name] = true
+							i, kept := at[name]
+							if kept && i < last {
+								fail("got %q, which moves %s", merged.Content, name)
+							}
+							if kept {
+								last = i
+							}
+						}
+						for _, name := range names(b) {
+							dropped[name] = dropped[name] || !has[name]
+						}
+					}
+					for _, side := range []string{ours, theirs} {
+						for _, name := range names(side) {
+							if _, kept := at[name]; kept == dropped[name] {
+								fail("got %q, in which %s is kept: %t", merged.Content, name, kept)
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }

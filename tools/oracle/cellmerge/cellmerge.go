@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -46,60 +48,77 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	inBase, inOurs, inTheirs := index(b), index(o), index(t)
+	inOurs, inTheirs := index(o), index(t)
 	if err := replacedByBoth(b, o, t, inOurs, inTheirs); err != nil {
 		return nil, err
 	}
 	result := &Result{}
-	// Ours gives the order; a line theirs wrote in the stead of one ours kept takes its place, and
-	// any other line theirs added follows the line it follows in theirs. Where ours dropped that
-	// line, it follows the line ours wrote in its stead, or else precedes the next line of theirs
-	// that ours kept.
-	theirStead := rewritten(b, t, inBase, inTheirs)
-	replaces := make(map[string]string)
-	for key, written := range theirStead {
-		if _, ok := inOurs[key]; ok {
-			replaces[written] = key
-		}
+	at := make(map[string]int, len(b))
+	for i, l := range b {
+		at[l.key] = i
 	}
-	after, before := added(t, inBase, inOurs, rewritten(b, o, inBase, inOurs), replaces)
-	m := &merging{placed: make(map[string]bool), after: after, before: before}
-	m.follow("")
-	for _, l := range o {
-		m.precede(l.key)
-		theirLine, theirsHas := inTheirs[l.key]
-		baseLine, baseHas := inBase[l.key]
-		switch {
-		case theirsHas && baseHas:
-			cells, summed := mergeCounts(baseLine.counts, l.counts, theirLine.counts)
-			l.counts = cells
-			if summed {
-				result.Summed = append(result.Summed, l.text())
-			}
-			m.emit(l)
-		case theirsHas:
-			if !equal(l.counts, theirLine.counts) {
-				return nil, &Conflict{Reason: fmt.Sprintf("both sides added %q with different counts", l.text())}
-			}
-			m.emit(l)
-		case baseHas:
-			// Theirs removed the line: the removal stands unless ours moved a count on it.
-			if !equal(l.counts, baseLine.counts) {
-				return nil, &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", baseLine.text())}
-			}
-			written, ok := theirStead[l.key]
-			if !ok {
-				continue
-			}
-			l = inTheirs[written]
-			m.emit(l)
-		default:
-			m.emit(l)
-		}
-		m.follow(l.key)
-	}
-	if err := m.leftover(t, inBase, inOurs); err != nil {
+	ourEdits, err := editsOf(o, b, at)
+	if err != nil {
 		return nil, err
+	}
+	theirEdits, err := editsOf(t, b, at)
+	if err != nil {
+		return nil, err
+	}
+	ourPlaces, theirPlaces := ourEdits.places(), theirEdits.places()
+	ourEdits.follow(theirPlaces)
+	theirEdits.follow(ourPlaces)
+	// Base gives the places, so that the sides merge alike whichever is ours: before each line of
+	// base come the lines either side added there, and a line of base both kept stays, or else
+	// the line a side wrote in its stead or the lines a side wrote where it dropped the lines from there on.
+	m := &merging{placed: make(map[string]line)}
+	for i := 0; i <= len(b); i++ {
+		if err := m.emit(interleave(ourEdits.added[i], theirEdits.added[i])); err != nil {
+			return nil, err
+		}
+		if i == len(b) {
+			break
+		}
+		ourLine, oursHas := inOurs[b[i].key]
+		theirLine, theirsHas := inTheirs[b[i].key]
+		switch {
+		case oursHas && theirsHas:
+			cells, summed := mergeCounts(b[i].counts, ourLine.counts, theirLine.counts)
+			ourLine.counts = cells
+			if summed {
+				result.Summed = append(result.Summed, ourLine.text())
+			}
+			err = m.emit([]line{ourLine})
+		case oursHas && !equal(ourLine.counts, b[i].counts), theirsHas && !equal(theirLine.counts, b[i].counts):
+			// A removal stands unless the other side moved a count on the line.
+			err = &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", b[i].text())}
+		default:
+			ourLine, oursRewrote := ourEdits.rewritten[i]
+			theirLine, theirsRewrote := theirEdits.rewritten[i]
+			switch {
+			case oursRewrote && theirsRewrote:
+				err = m.emit([]line{ourLine, theirLine})
+			case oursRewrote && theirsHas:
+				err = m.emit([]line{ourLine})
+			case theirsRewrote && oursHas:
+				err = m.emit([]line{theirLine})
+			case oursRewrote || theirsRewrote:
+				err = &Conflict{Reason: fmt.Sprintf("one side removed %q and the other rewrote it", b[i].text())}
+			default:
+				err = m.emit(interleave(ourEdits.written[i], theirEdits.written[i]))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, side := range [][]line{o, t} {
+		if !m.ordered(side) {
+			return nil, &Conflict{Reason: "the sides order the lines they both added differently"}
+		}
+	}
+	if l, ok := oftener(m.merged, o, t); ok {
+		return nil, &Conflict{Reason: fmt.Sprintf("the merged lines have %q more often than either side", l.text())}
 	}
 	var out strings.Builder
 	for _, l := range m.merged {
@@ -107,7 +126,7 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		out.WriteByte('\n')
 	}
 	content := out.String()
-	if !strings.HasSuffix(string(ours), "\n") {
+	if !ended(ours, base, theirs) {
 		content = strings.TrimSuffix(content, "\n")
 	}
 	result.Content = []byte(content)
@@ -122,6 +141,38 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		}
 	}
 	return result, nil
+}
+
+// oftener finds a line the merged lines have more often under one parent than either side does,
+// counts aside. A side may repeat a line, as the elements of a list do, and the merge keeps as
+// many as the side that has the most; one more is a line both sides wrote, written twice.
+func oftener(merged, ours, theirs []line) (line, bool) {
+	tally := func(lines []line) map[string]int {
+		times := make(map[string]int, len(lines))
+		for _, l := range lines {
+			times[unnumbered(l.key)]++
+		}
+		return times
+	}
+	mine, yours := tally(ours), tally(theirs)
+	times := make(map[string]int, len(merged))
+	for _, l := range merged {
+		r := unnumbered(l.key)
+		times[r]++
+		if times[r] > max(mine[r], yours[r]) {
+			return l, true
+		}
+	}
+	return line{}, false
+}
+
+// unnumbered is a line's key without the ordinal that tells its repeats under one parent apart.
+func unnumbered(key string) string {
+	own := strings.LastIndex(key, "\x01")
+	if ordinal := strings.LastIndex(key, "\x02"); ordinal > own {
+		return key[:ordinal]
+	}
+	return key
 }
 
 // twiceNamed reports a JSON document an object of which names a member twice, of which a reader
@@ -168,120 +219,256 @@ func twiceNamed(document []byte) bool {
 	}
 }
 
-// merging is the merged file under construction: the lines placed so far and the lines theirs
-// added, by the key of the line each follows or, where ours dropped that line unwritten, precedes.
+// ended reports whether the merged file ends in a newline, which it does as ours does unless
+// only theirs changed that.
+func ended(ours, base, theirs []byte) bool {
+	end := func(content []byte) bool { return bytes.HasSuffix(content, []byte("\n")) }
+	if end(ours) == end(base) {
+		return end(theirs)
+	}
+	return end(ours)
+}
+
+// edits is what a side did to the lines of base it does not have any more, by their index in base.
+type edits struct {
+	// added lists the lines the side added before a line of base, or after the last at len(base).
+	added map[int][]line
+	// rewritten holds the line the side wrote in the stead of a line of base, which is the next
+	// line of that name it wrote where it dropped the line.
+	rewritten map[int]line
+	// written lists the other lines the side wrote where it dropped lines of base from one on.
+	written map[int][]line
+}
+
+// place is where a side wrote a line it added: before a line of base it kept, or where it dropped
+// the lines of base from one on.
+type place struct {
+	at      int
+	dropped bool
+}
+
+// places tells where the side wrote each line it added.
+func (e edits) places() map[string]place {
+	places := make(map[string]place)
+	for i, lines := range e.added {
+		for _, l := range lines {
+			places[l.key] = place{at: i}
+		}
+	}
+	for i, lines := range e.written {
+		for _, l := range lines {
+			places[l.key] = place{at: i, dropped: true}
+		}
+	}
+	return places
+}
+
+// follow moves the lines the side wrote where it dropped lines of base to where the other side
+// wrote them too, if that is further on, with the lines that follow them: the other side kept
+// more of the lines around them, so it tells where they go.
+func (e edits) follow(places map[string]place) {
+	moved := make(map[place][]line)
+	for _, from := range slices.Sorted(maps.Keys(e.written)) {
+		lines := e.written[from]
+		to, moving := place{at: from, dropped: true}, false
+		for i, l := range lines {
+			if other, ok := places[l.key]; ok && (other.at > to.at || other.at == to.at && to.dropped && !other.dropped) {
+				if !moving {
+					moving = true
+					e.written[from] = lines[:i:i]
+				}
+				to = other
+			}
+			if moving {
+				moved[to] = append(moved[to], l)
+			}
+		}
+	}
+	for to, lines := range moved {
+		if to.dropped {
+			e.written[to.at] = append(lines, e.written[to.at]...)
+		} else {
+			e.added[to.at] = append(lines, e.added[to.at]...)
+		}
+	}
+}
+
+// editsOf reads a side's edits off its lines, given base and the index in it of each of its lines.
+func editsOf(side, base []line, at map[string]int) (edits, error) {
+	e := edits{added: make(map[int][]line), rewritten: make(map[int]line), written: make(map[int][]line)}
+	// settle files the lines the side wrote where it dropped the lines of base from one to another.
+	settle := func(from, to int, fresh []line) {
+		switch {
+		case len(fresh) == 0:
+		case from == to:
+			e.added[from] = fresh
+		default:
+			e.written[from] = fresh
+		}
+	}
+	next := 0
+	var fresh []line
+	between := func(to int) {
+		from, unpaired := next, 0
+		for i := next; i < to; i++ {
+			for j := unpaired; j < len(fresh); j++ {
+				if name(fresh[j]) != name(base[i]) {
+					continue
+				}
+				settle(from, i, fresh[unpaired:j])
+				e.rewritten[i] = fresh[j]
+				from, unpaired = i+1, j+1
+				break
+			}
+		}
+		settle(from, to, fresh[unpaired:])
+		fresh = nil
+	}
+	for _, l := range side {
+		i, kept := at[l.key]
+		if !kept {
+			fresh = append(fresh, l)
+			continue
+		}
+		if i < next {
+			return e, &Conflict{Reason: fmt.Sprintf("one side moved %q", l.text())}
+		}
+		between(i)
+		next = i + 1
+	}
+	between(len(base))
+	return e, nil
+}
+
+// name is what a line is called whatever it tells: its first field, or the JSON string it opens with.
+func name(l line) string {
+	text := strings.TrimLeft(l.text(), " \t")
+	if strings.HasPrefix(text, `"`) {
+		if end := strings.Index(text[1:], `"`); end >= 0 {
+			return text[:end+2]
+		}
+	}
+	if end := strings.IndexAny(text, " \t"); end >= 0 {
+		return text[:end]
+	}
+	return text
+}
+
+// interleave merges the lines the two sides wrote in one place: a line both wrote is one line,
+// and between two such lines each side's lines keep their order, the blocks of the two sides in
+// the order of their first lines, so that the result is the same whichever side is ours.
+func interleave(ours, theirs []line) []line {
+	if len(ours) == 0 {
+		return theirs
+	}
+	if len(theirs) == 0 {
+		return ours
+	}
+	inTheirs := index(theirs)
+	inOurs := index(ours)
+	// run cuts the lines of a side before the first that the other side wrote too.
+	run := func(lines []line, other map[string]line) (alone, rest []line) {
+		for i, l := range lines {
+			if _, ok := other[l.key]; ok {
+				return lines[:i], lines[i:]
+			}
+		}
+		return lines, nil
+	}
+	var merged []line
+	for len(ours) > 0 || len(theirs) > 0 {
+		var mine, yours []line
+		mine, ours = run(ours, inTheirs)
+		yours, theirs = run(theirs, inOurs)
+		merged = append(merged, interleaveBlocks(blocks(mine), blocks(yours))...)
+		// The line both wrote, once from each side: emit tells two orders or two tallies apart.
+		if len(ours) > 0 {
+			merged, ours = append(merged, ours[0]), ours[1:]
+		}
+		if len(theirs) > 0 {
+			merged, theirs = append(merged, theirs[0]), theirs[1:]
+		}
+	}
+	return merged
+}
+
+// blocks cuts lines into their least indented lines, each with the lines under it and the line
+// that closes it.
+func blocks(lines []line) [][]line {
+	indent := func(l line) int {
+		text := l.text()
+		if strings.TrimSpace(text) == "" {
+			return len(text) + 1
+		}
+		return len(text) - len(strings.TrimLeft(text, " \t"))
+	}
+	least := -1
+	for _, l := range lines {
+		if n := indent(l); least < 0 || n < least {
+			least = n
+		}
+	}
+	var cut [][]line
+	for _, l := range lines {
+		if len(cut) == 0 || indent(l) == least && !closes(l.text()) {
+			cut = append(cut, nil)
+		}
+		cut[len(cut)-1] = append(cut[len(cut)-1], l)
+	}
+	return cut
+}
+
+func interleaveBlocks(ours, theirs [][]line) []line {
+	var merged []line
+	for len(ours) > 0 && len(theirs) > 0 {
+		if mine, yours := ours[0][0], theirs[0][0]; mine.text() < yours.text() || mine.text() == yours.text() && mine.key < yours.key {
+			merged, ours = append(merged, ours[0]...), ours[1:]
+		} else {
+			merged, theirs = append(merged, theirs[0]...), theirs[1:]
+		}
+	}
+	for _, block := range append(ours, theirs...) {
+		merged = append(merged, block...)
+	}
+	return merged
+}
+
+// merging is the merged file under construction.
 type merging struct {
 	merged []line
-	placed map[string]bool
-	after  map[string][]line
-	before map[string][]line
+	placed map[string]line
 }
 
-func (m *merging) emit(l line) {
-	m.merged = append(m.merged, l)
-	m.placed[l.key] = true
-}
-
-// follow places the lines theirs added after key, each followed by its own.
-func (m *merging) follow(key string) {
-	for _, l := range m.after[key] {
-		m.emit(l)
-		m.follow(l.key)
-	}
-}
-
-// precede places the lines theirs added before key, where ours dropped the line they follow.
-func (m *merging) precede(key string) {
-	for _, l := range m.before[key] {
-		m.emit(l)
-	}
-}
-
-// added lists the lines theirs added, but those that replace a line ours kept and so take its
-// place: by the key of the line each follows in theirs ("" at the top), which is the line ours
-// wrote in its stead where ours rewrote it, or, where ours dropped that line, by the key of the
-// next line of theirs that ours kept or kept the line it replaces of, so that they land where ours
-// left the place. Those with neither stay for leftover.
-func added(theirs []line, inBase, inOurs map[string]line, stead, replaces map[string]string) (after, before map[string][]line) {
-	after, before = make(map[string][]line), make(map[string][]line)
-	previous, kept := "", true
-	var displaced []line
-	for _, l := range theirs {
-		_, ours := inOurs[l.key]
-		_, base := inBase[l.key]
-		replaced, replacing := replaces[l.key]
-		switch {
-		case replacing:
-			before[replaced], displaced = displaced, nil
-			previous, kept = l.key, true
-		case !ours && !base && kept:
-			after[previous] = append(after[previous], l)
-		case !ours && !base:
-			displaced = append(displaced, l)
-		default:
-			if ours {
-				before[l.key], displaced = displaced, nil
+// emit places lines; one placed before is the line both sides added, which stays where it is.
+func (m *merging) emit(lines []line) error {
+	for _, l := range lines {
+		if placed, ok := m.placed[l.key]; ok {
+			if !equal(l.counts, placed.counts) {
+				return &Conflict{Reason: fmt.Sprintf("both sides added %q with different counts", l.text())}
 			}
-			previous, kept = l.key, ours
-			if written, ok := stead[l.key]; ok {
-				previous, kept = written, true
-			}
-		}
-	}
-	return after, before
-}
-
-// rewritten maps each line of base that a side rewrote to the line the side wrote in its stead:
-// between two lines it kept, the side dropped as many lines of base as it wrote, one for one in
-// their order.
-func rewritten(base, side []line, inBase, inSide map[string]line) map[string]string {
-	// between lists a side's lines the other lacks, by the key of the last line before them that both have.
-	between := func(side []line, other map[string]line) map[string][]string {
-		lines := make(map[string][]string)
-		anchor := ""
-		for _, l := range side {
-			if _, ok := other[l.key]; ok {
-				anchor = l.key
-				continue
-			}
-			lines[anchor] = append(lines[anchor], l.key)
-		}
-		return lines
-	}
-	written := between(side, inBase)
-	stead := make(map[string]string)
-	for anchor, dropped := range between(base, inSide) {
-		if len(written[anchor]) != len(dropped) {
 			continue
 		}
-		for i, key := range dropped {
-			stead[key] = written[anchor][i]
-		}
-	}
-	return stead
-}
-
-// leftover settles the lines of theirs that ours does not have and nothing placed.
-func (m *merging) leftover(t []line, inBase, inOurs map[string]line) error {
-	for _, l := range t {
-		if m.placed[l.key] {
-			continue
-		}
-		if _, ok := inOurs[l.key]; ok {
-			continue
-		}
-		baseLine, ok := inBase[l.key]
-		if !ok {
-			// Added by theirs after the last of its lines that ours kept: it has no neighbour left.
-			m.emit(l)
-			continue
-		}
-		// Ours removed a line theirs still has: the removal stands unless theirs moved it.
-		if !equal(l.counts, baseLine.counts) {
-			return &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", baseLine.text())}
-		}
+		m.merged = append(m.merged, l)
+		m.placed[l.key] = l
 	}
 	return nil
+}
+
+// ordered reports whether the merged lines keep the order of those of them a side has.
+func (m *merging) ordered(side []line) bool {
+	next := 0
+	for _, l := range side {
+		if _, ok := m.placed[l.key]; !ok {
+			continue
+		}
+		for next < len(m.merged) && m.merged[next].key != l.key {
+			next++
+		}
+		if next == len(m.merged) {
+			return false
+		}
+	}
+	return true
 }
 
 // replacedByBoth refuses a place where both sides dropped a line of base and each wrote its own
