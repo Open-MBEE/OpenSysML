@@ -127,3 +127,32 @@ func TestWalkBodyFilterAndOpenExpose(t *testing.T) {
 		})
 	}
 }
+
+// A nested definition a refinement draws beside its exposed owner is linked to
+// that owner, as one the view exposes is; so is a nested usage.
+func TestGeneralGraphLinksRelatedNestedMemberToOwner(t *testing.T) {
+	rendering := renderSource(t, "Refined::refined", `package Refined {
+	private import StandardViewDefinitions::*;
+	private import ModelingMetadata::Refinement;
+	requirement def Outer {
+		requirement def Inner;
+		requirement inner;
+	}
+	requirement def Detail;
+	requirement def Other;
+	#refinement dependency Detail to Outer::Inner;
+	#refinement dependency Other to Outer::inner;
+	view refined : GeneralView {
+		expose Refined::*[@SysML::RequirementDefinition];
+	}
+}`)
+	text := textWithQualifiers(t, rendering)
+	for _, want := range []string{
+		"Refined::Outer +-- Refined::Outer::Inner\n",
+		"Refined::Outer *-- Refined::Outer::inner",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("rendering lacks %q:\n%s", want, text)
+		}
+	}
+}

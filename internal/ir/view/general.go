@@ -232,6 +232,10 @@ func (r *Renderer) renderGeneral(view *symbols.Symbol, exposed []*symbols.Symbol
 		}
 		g.structuralEdges(sym)
 	}
+	// An element a relationship drew beside the exposed ones is owned no less.
+	for _, sym := range g.order[len(exposedNodes):] {
+		g.ownerEdge(sym, g.drawn(sym))
+	}
 	for _, edge := range related {
 		g.add(edge)
 	}
@@ -516,7 +520,12 @@ func (g *generalGraph) structuralEdges(sym *symbols.Symbol) {
 	}
 	g.featureEdges(sym, from)
 	g.statedEdges(sym, from)
-	if sym.OwnerScope == nil || !ownedMember(sym) {
+	g.ownerEdge(sym, from)
+}
+
+// ownerEdge draws the membership edge from sym's drawn owner to its node.
+func (g *generalGraph) ownerEdge(sym *symbols.Symbol, from *Node) {
+	if from == nil || sym.OwnerScope == nil || !ownedMember(sym) {
 		return
 	}
 	if owner := g.drawn(sym.OwnerScope.Owner()); owner != nil && owner != from {
