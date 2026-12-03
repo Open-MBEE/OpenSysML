@@ -20,7 +20,9 @@ import (
 
 // syntaxGzipBudget bounds the gzipped js sysml-syntax (-trimpath, stripped), which serves no resolution and no stdlib — linking either
 // adds 250 KB+ or 1.55 MB and trips it: 1,662,502 bytes under go1.27.3 on 2026-11-09 at develop ddc4a547fe, with or without the library snapshot it never embeds.
-const syntaxGzipBudget = 1800000
+// Reset on 2026-12-03 to the size measured at develop 7c56062cab plus 100,000 bytes: 1,671,868 gzipped, so syntaxGzipBudget = 1,771,868; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 100 KB, and re-pinned at each release.
+const syntaxGzipBudget = 1771868
 
 // syntaxCalls are the calls the stdio session and the host surface both make,
 // one of each method over its fixture.
