@@ -3447,8 +3447,9 @@ func (p *Parser) parseBodyMember() ast.Node {
 		// alone; the others need a feature-level modifier, and `end` admits none.
 		nameless := p.at(lexer.LBracket)
 		if p.at(lexer.LBrace) || p.at(lexer.Semicolon) || p.valueOperatorAt(0) {
+			// `private ordered;`: the declaration is its MultiplicityPart alone.
 			nameless = nameless || mods.isReference || mods.isReadonly || mods.isPortion ||
-				(mods.isComposite && !p.at(lexer.LBrace))
+				(mods.isComposite && !p.at(lexer.LBrace)) || mods.isOrdered || mods.isNonunique
 		}
 		hasNamelessDecl := nameless && !mods.isEnd
 

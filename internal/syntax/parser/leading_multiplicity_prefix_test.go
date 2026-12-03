@@ -73,3 +73,25 @@ func TestLeadingMultiplicityPartAfterModifierAndUserKeyword(t *testing.T) {
 func TestNegativeNameAfterModifierUserKeywordMultiplicityPart(t *testing.T) {
 	expectLeadingMultiplicityRefused(t, "abstract #M ordered n;")
 }
+
+// A visibility may precede a declaration that is its MultiplicityPart alone (SysML.xtext
+// MemberPrefix, FeatureSpecializationPart).
+func TestLeadingMultiplicityPartAfterVisibility(t *testing.T) {
+	tests := []leadingMultiplicityCase{
+		{member: "private ordered;", ordered: true},
+		{member: "private nonunique;", nonunique: true},
+		{member: "private ordered nonunique;", ordered: true, nonunique: true},
+		{member: "protected ordered;", ordered: true},
+		{member: "private ordered : T;", ordered: true},
+		{member: "private [2] ordered : T;", ordered: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			parseLeadingMultiplicity(t, tt)
+		})
+	}
+}
+
+func TestNegativeNameAfterVisibilityMultiplicityPart(t *testing.T) {
+	expectLeadingMultiplicityRefused(t, "private ordered n;")
+}
