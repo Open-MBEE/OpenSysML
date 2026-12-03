@@ -157,3 +157,29 @@ func TestUserKeywordBeforeBodyMemberReadNext(t *testing.T) {
 		})
 	}
 }
+
+// `ordered` and `nonunique` are reserved words, so after a kind keyword they are the usage's
+// MultiplicityPart and never its name (SysML.xtext FeatureDeclaration, Name).
+func TestLeadingMultiplicityPartIsNotAName(t *testing.T) {
+	tests := []leadingMultiplicityCase{
+		{member: "attribute ordered : T;", ordered: true},
+		{member: "attribute nonunique : T;", nonunique: true},
+		{member: "constraint ordered { }", ordered: true},
+		{member: "action nonunique { }", nonunique: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			parseLeadingMultiplicity(t, tt)
+		})
+	}
+	// The quoted word is a name.
+	p := New(source.New("quoted.sysml", []byte("attribute def T; attribute 'ordered' : T[*] ordered;")))
+	root := p.ParseFile()
+	if u := lastUsage(root.Members); len(p.Diagnostics) > 0 || u == nil || u.Ident.Name != "ordered" || !u.IsOrdered {
+		t.Errorf("quoted name: usage %+v, diagnostics %v", u, p.Diagnostics)
+	}
+}
+
+func TestNegativeSecondMultiplicityPart(t *testing.T) {
+	expectLeadingMultiplicityRefused(t, "attribute ordered : T[*] ordered;")
+}
