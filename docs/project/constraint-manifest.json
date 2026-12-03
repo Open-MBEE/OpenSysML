@@ -919,7 +919,7 @@
       "checks": "A connector's related features are accessible from its featuring type",
       "implementation": "internal/check/passes/w8d_connector_featuring.go:W8DConnectorFeaturingPass.Run",
       "message": "—",
-      "negativeCase": "`semantic/k27-connector-feature-outside-featuring-type.kerml`, `semantic/s101-allocation-ends-through-definition.sysml`",
+      "negativeCase": "`semantic/k27-connector-feature-outside-featuring-type.kerml`, `semantic/s101-allocation-ends-through-definition.sysml`, `semantic/k83-connector-end-featured-by-standalone-featuring.kerml`, `semantic/k88-connector-end-from-declared-featuring-type-outside-owning-type.kerml`",
       "codes": [
         "connector-type-featuring"
       ],
@@ -3983,7 +3983,7 @@
       "checks": "A subsetted feature is accessible from the subsetting feature's featuring types",
       "implementation": "internal/check/passes/subsetting_featuring.go:checkSubsettingFeaturingTypes, internal/check/passes/constraint.go:checkRedefinition",
       "message": "—",
-      "negativeCase": "`semantic/k13-subsets-inaccessible-feature.kerml`, `semantic/k77-standalone-subsetting-inaccessible-feature.kerml`, `semantic/s105-package-level-redefines-type-feature.sysml`, `semantic/k74-package-level-redefines-featured-feature.kerml`, `semantic/k79-redefines-inherited-feature-from-nested-classifier.kerml`",
+      "negativeCase": "`semantic/k13-subsets-inaccessible-feature.kerml`, `semantic/k77-standalone-subsetting-inaccessible-feature.kerml`, `semantic/s105-package-level-redefines-type-feature.sysml`, `semantic/k74-package-level-redefines-featured-feature.kerml`, `semantic/k79-redefines-inherited-feature-from-nested-classifier.kerml`, `semantic/k80-subsets-feature-featured-by-standalone-featuring.kerml`, `semantic/k81-redefines-feature-featured-by-standalone-featuring.kerml`, `semantic/k82-reference-to-feature-featured-by-standalone-featuring.kerml`, `semantic/k84-reference-to-member-feature-featured-by-standalone-featuring.kerml`, `semantic/k85-reference-from-owning-type-to-feature-featured-by-standalone-featuring.kerml`, `semantic/k86-reference-by-feature-gaining-featuring-type-to-feature-also-featured-by-owner.kerml`, `semantic/k87-reference-from-declared-featuring-type-outside-owning-type.kerml`, `semantic/k89-reference-to-chain-featured-by-standalone-featuring-outside-chained-features-type.kerml`",
       "codes": [
         "subsetting-featuring-types"
       ],

@@ -159,6 +159,12 @@ type AnnotationStructure interface {
 	Annotations(Element) ([]Element, bool)
 }
 
+// TypeFeaturingStructure lists the TypeFeaturing relationships whose featureOfType is the
+// element and that it does not own, each a `featuring f by T;` declaration of its own.
+type TypeFeaturingStructure interface {
+	StandaloneTypeFeaturings(Element) ([]Element, bool)
+}
+
 // ElementIdentityStructure optionally supplies stable API identities for
 // elements whose derived values contain an ID rather than an element handle.
 type ElementIdentityStructure interface {
@@ -253,7 +259,8 @@ func membershipKind(sym *symbols.Symbol) string {
 	}
 	owner := sym.Owner()
 	// A type owns its multiplicity through an OwningMembership (KerML 8.3.3.1.10 Type::multiplicity).
-	if sym.IsFeature() && isType(owner) && !semantics.IsImpliedMultiplicity(sym) {
+	// So does it a feature declared `member` (KerML.xtext TypeFeatureMember).
+	if sym.IsFeature() && isType(owner) && !semantics.IsImpliedMultiplicity(sym) && !semantics.IsDeclaredTypeFeatureMember(sym) {
 		if ownerUsage, ok := owner.Decl.(*ast.Usage); ok && ownerUsage.IsVariant {
 			return "VariantMembership"
 		}
@@ -263,7 +270,8 @@ func membershipKind(sym *symbols.Symbol) string {
 }
 
 func isFeatureMembership(sym, owner *symbols.Symbol) bool {
-	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) {
+	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) ||
+		semantics.IsDeclaredTypeFeatureMember(sym) {
 		return false
 	}
 	// A variant, an enumerated value included, is held by a VariantMembership (SysML 8.3.6.5).

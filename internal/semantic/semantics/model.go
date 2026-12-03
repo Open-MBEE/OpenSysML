@@ -48,14 +48,18 @@ type Model struct {
 	allRedefined  map[*symbols.Symbol][]*symbols.Symbol // memoized redefinition closure
 	// derivedFeaturing memoizes DerivedFeaturingTypes (see featuring.go).
 	derivedFeaturing map[*symbols.Symbol][]FeaturingType
-	primTypes        map[*symbols.Symbol]PrimType
-	scalars          map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
-	params           map[*symbols.Symbol]behaviorParameters
-	computingParams  map[*symbols.Symbol]int // lookup depth of a params entry being computed
-	invocations      map[invocationKey]*InvocationSelection
-	arguments        ArgumentTyper // the checker's argument typing, nil when no checker runs
-	sourceText       source.Lookup // notation of the loaded documents, nil when unavailable
-	sourceFile       source.Locate // the files the documents were read from, nil for source.FileNamed
+	// standaloneFeaturing indexes the standalone `featuring` declarations by the feature each
+	// features, nil until read; featuringBuilding is the resolver depth of the build in progress.
+	standaloneFeaturing *standaloneFeaturing
+	featuringBuilding   int
+	primTypes           map[*symbols.Symbol]PrimType
+	scalars             map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
+	params              map[*symbols.Symbol]behaviorParameters
+	computingParams     map[*symbols.Symbol]int // lookup depth of a params entry being computed
+	invocations         map[invocationKey]*InvocationSelection
+	arguments           ArgumentTyper // the checker's argument typing, nil when no checker runs
+	sourceText          source.Lookup // notation of the loaded documents, nil when unavailable
+	sourceFile          source.Locate // the files the documents were read from, nil for source.FileNamed
 	// typingArgs holds the calls whose arguments are being typed, so an argument
 	// whose type leads back to its own call is not typed again.
 	typingArgs map[*ast.InvocationExpr]bool

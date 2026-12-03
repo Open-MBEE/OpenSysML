@@ -507,7 +507,8 @@ func (e *Evaluator) modelProperty(element Element, class, name string) (Value, b
 				}
 			}
 			owner := sym.Owner()
-			if owner != nil {
+			// A `member` feature has no FeatureMembership for its holder to feature it through.
+			if owner != nil && !semantics.IsDeclaredTypeFeatureMember(sym) {
 				isType, known := e.isMetaclass(ElementOf(owner), "Type")
 				if !known {
 					return unsupported(Reason{

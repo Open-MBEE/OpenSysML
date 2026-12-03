@@ -82,7 +82,7 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 			// A package-level feature has no featuring type, so every connector
 			// reaches it; a variant, an enumeration literal included, is held by a
 			// variant membership and has none either.
-			if len(cc.featuringContexts(target)) == 0 || semantics.IsVariant(target) {
+			if len(cc.featuringRestrictions(target)) == 0 || semantics.IsVariant(target) {
 				continue
 			}
 			if w8dEndAccessible(cc, contexts, target) {
