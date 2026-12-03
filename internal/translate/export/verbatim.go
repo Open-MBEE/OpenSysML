@@ -311,7 +311,7 @@ func (d *decoder) candidateName(roots []*element) (string, bool) {
 // is written in, as languageName records it; "" for a graph that is no library.
 func (d *decoder) libraryLanguage() string {
 	if d.library == "" {
-		return ""
+		return d.unrecordedLanguage
 	}
 	return languageName(source.KindOf(d.library))
 }

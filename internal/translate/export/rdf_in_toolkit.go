@@ -233,6 +233,17 @@ func chainFeatureIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[stri
 	return ok, err
 }
 
+// declaredMember reports whether a type or namespace owns subject as a member it declares,
+// which an unnamed `feature chains a.b;` is and the chain a relationship or expression owns is not.
+func declaredMember(graph *rdf.Graph, meta func(rdf.Term) string, subject rdf.Term) bool {
+	membership := firstIRI(graph, subject, pOwningMembership, pOwningRelationship)
+	if m := meta(membership); m != mOwningMembership && m != mFeatureMembership {
+		return false
+	}
+	owner := meta(firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement, pOwner))
+	return owner != "" && !expressionMetaclasses[owner]
+}
+
 // chainTextIn writes the chain `a.b.c` an unnamed Feature's FeatureChainings
 // spell, as notation: each segment its declared name or, through unresolved,
 // the name the writer could not resolve to an element of the document.
@@ -240,9 +251,14 @@ func chainTextIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[string]
 	if meta(subject) == "" || !ontology.IsAncestorOrSelf(meta(subject), mFeature) {
 		return "", false, nil
 	}
-	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named {
+	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named || declaredMember(graph, meta, subject) {
 		return "", false, nil
 	}
+	return chainLinksText(graph, meta, index, unresolved, subject)
+}
+
+// chainLinksText writes the chain `a.b.c` the FeatureChainings subject owns spell.
+func chainLinksText(graph *rdf.Graph, meta func(rdf.Term) string, index map[string][]rdf.Term, unresolved map[string]string, subject rdf.Term) (string, bool, error) {
 	features, err := chainLinksOf(graph, meta, index, subject)
 	if err != nil {
 		return "", false, err
@@ -277,7 +293,7 @@ func lastSegmentText(qname string) string {
 
 // deriveNormativeGraph normalizes the owned graph in place, removing stated
 // defaults and deriving the collapsed properties this mapping reads.
-func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, error) {
+func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, map[string]bool, error) {
 	meta := func(t rdf.Term) string { return rdf.LocalName(metaclasses[t]) }
 	chainIndex := chainOwnerIndex(graph, meta)
 	// An external writer's element form has its stated defaults dropped and its
@@ -285,10 +301,17 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	elementForm := externalElementForm(graph)
 	graph, err := dropStatedDefaults(graph, meta, elementForm, chainIndex)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	// A name the element form restates for the unnamed is dropped above, so it is not stated.
+	statedNames := map[string]bool{}
+	for _, subject := range graph.Subjects() {
+		if hasAddress(graph, subject) {
+			statedNames[subject.Value] = true
+		}
 	}
 	if !elementForm {
-		return graph, nil
+		return graph, statedNames, nil
 	}
 	portDefinitions := newPortDefinitionIndex(graph, meta, graph.Subjects())
 	n := &normalizer{
@@ -311,10 +334,13 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.collapseRelationships()
 	n.collapseLiteralRelationships()
 	if err := n.deriveChainingFeatures(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := n.deriveReferents(); err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if err := n.deriveChainsClauses(); err != nil {
+		return nil, nil, err
 	}
 	n.deriveMultiplicities()
 	n.deriveSuccessionEnds()
@@ -323,9 +349,11 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.deriveSatisfySubjects()
 	n.deriveQualifiedNames()
 	deriveTransitionHeads(graph, meta)
+	deriveAssignmentOperands(graph, meta)
 	n.derivePerformExpressions()
+	n.deriveTerminateTargets()
 	n.markImplicitKinds()
-	return graph, nil
+	return graph, statedNames, nil
 }
 
 // normalizer carries the element-form graph through the derivation passes
@@ -613,6 +641,32 @@ func (n *normalizer) deriveChainingFeatures() error {
 	return nil
 }
 
+// deriveChainsClauses states the `chains a.b` clause of a declared feature from the
+// FeatureChainings it owns, which are all the element form states the clause by.
+func (n *normalizer) deriveChainsClauses() error {
+	graph := n.graph
+	unresolvedID, _ := unresolvedNames(graph, n.meta)
+	for _, subject := range graph.Subjects() {
+		if n.memberOwner[subject.Value] == (rdf.Term{}) || n.nodeMember[subject.Value] ||
+			graph.HasProperty(subject, rdf.SysML+relationshipProperty[ast.RelChains]) {
+			continue
+		}
+		if isChain, err := n.chainFeature(subject); err != nil {
+			return err
+		} else if isChain {
+			continue
+		}
+		text, ok, err := chainLinksText(graph, n.meta, n.chainIndex, unresolvedID, subject)
+		if err != nil {
+			return err
+		}
+		if ok {
+			graph.Add(subject, rdf.SysMLTerm(relationshipProperty[ast.RelChains]), rdf.TypedLiteral(text, rdf.OpenSysML+dtExpression))
+		}
+	}
+	return nil
+}
+
 // deriveReferents states the collapsed property our decoder reads from the
 // Membership relating an expression to its referent; a chain the expression
 // reaches is a Feature of FeatureChainings, read as the chain's text.
@@ -725,7 +779,8 @@ func (n *normalizer) deriveSuccessionEnds() {
 	graph := n.graph
 	for _, subject := range graph.Subjects() {
 		m := n.meta(subject)
-		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") {
+		// A succession flow's ends are its flow ends, which the flow form writes.
+		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") || flowMetaclasses[m] {
 			continue
 		}
 		owner := n.memberOwner[subject.Value]
@@ -939,6 +994,10 @@ func (n *normalizer) markBodies() {
 		if m == "SatisfyRequirementUsage" {
 			continue
 		}
+		// An assignment's parameters and target are its head's operands, not a body.
+		if m == mAssignment && n.onlyAssignmentOperands(subject) {
+			continue
+		}
 		// A relationship's members that are metadata usages are its `#`
 		// prefixes, not a body, so owning only those braces nothing.
 		if isRelationship(m) && n.onlyMetadataMembers(subject) {
@@ -1123,7 +1182,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		index := 0
 		for i, sibling := range siblings {
 			if sibling == subject {
-				index = i
+				index = n.bodyPosition(siblings, i)
 				break
 			}
 		}
@@ -1140,7 +1199,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		}
 		for _, earlier := range siblings[:i] {
 			if prior := n.nameOf(earlier); prior != "" && prior == q {
-				q = naming.Positional(base, i)
+				q = naming.Positional(base, n.bodyPosition(siblings, i))
 				break
 			}
 		}
@@ -1148,6 +1207,32 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 	}
 	qname[subject.Value] = q
 	return q
+}
+
+// headMember reports a member its owner's head writes, which takes no place among the body members:
+// a connector's unnamed end, and the payload feature of a flow's `of` clause.
+func (n *normalizer) headMember(member rdf.Term) bool {
+	membership := n.meta(n.memberMembership[member.Value])
+	if membership == mEndFeatureMembership {
+		return !n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
+	}
+	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature &&
+		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
+}
+
+// bodyPosition is the place naming.Table gives siblings[i]: a body member's among the body members,
+// a flow's payload after them all, and an unnamed end's the place it is listed at.
+func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
+	if n.headMember(siblings[i]) && n.meta(siblings[i]) != mPayloadFeature {
+		return i
+	}
+	position := 0
+	for j, sibling := range siblings {
+		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+			position++
+		}
+	}
+	return position
 }
 
 // stateQualifiedNames writes nameOf onto every element it names.
@@ -1194,12 +1279,29 @@ func (n *normalizer) derivePerformExpressions() {
 			continue
 		}
 		for _, target := range graph.Objects(subject, rdf.SysML+"type") {
+			// A type the graph holds is spelled from the typing, as the mapping's own graph has it.
 			if !target.IsIRI() {
 				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+			}
+		}
+	}
+}
+
+// deriveTerminateTargets writes the expression a terminate action owns through a plain
+// membership back as the occurrence its `terminate` names.
+func (n *normalizer) deriveTerminateTargets() {
+	graph := n.graph
+	for _, subject := range graph.Subjects() {
+		if n.meta(subject) != mTerminate || graph.HasProperty(subject, rdf.OpenSysML+xExpression) {
+			continue
+		}
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			if n.meta(membership) != mOwningMembership {
 				continue
 			}
-			if name, ok := n.qname[target.Value]; ok && name != "" {
-				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), rdf.String(name))
+			if target := firstIRI(graph, membership, pOwnedMemberElement, pMemberElement); expressionMetaclasses[n.meta(target)] {
+				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+				break
 			}
 		}
 	}
@@ -1234,6 +1336,59 @@ func (n *normalizer) markImplicitKinds() {
 		}
 		if !graph.HasProperty(subject, rdf.OpenSysML+xDeclaredKeyword) {
 			graph.Add(subject, rdf.OpenSysMLTerm(xImplicitKind), rdf.Bool(true))
+		}
+	}
+}
+
+// onlyAssignmentOperands reports whether an assignment owns nothing but the parameters and the
+// target expression its head writes.
+func (n *normalizer) onlyAssignmentOperands(subject rdf.Term) bool {
+	for _, membership := range n.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		member := firstIRI(n.graph, membership, pOwnedRelatedElement, pMemberElement)
+		switch m := n.meta(membership); {
+		case assignmentParameter(mAssignment, m, n.meta(member)):
+		case m == mOwningMembership && ontology.IsAncestorOrSelf(n.meta(member), mExpression):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// deriveAssignmentOperands links an AssignmentActionUsage stating neither operand to the two its
+// members hold: the expression it owns for the target, and the value of its value parameter.
+func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
+	for _, subject := range graph.Subjects() {
+		if meta(subject) != mAssignment || graph.HasProperty(subject, rdf.OpenSysML+xTarget) ||
+			graph.HasProperty(subject, rdf.OpenSysML+xAssignedValue) {
+			continue
+		}
+		var targets, values []rdf.Term
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			member := firstIRI(graph, membership, pOwnedRelatedElement, pMemberElement)
+			switch meta(membership) {
+			case mOwningMembership:
+				if ontology.IsAncestorOrSelf(meta(member), mExpression) {
+					targets = append(targets, member)
+				}
+			case mParameterMembership:
+				// A named parameter is one the body declares, not an operand of the head.
+				if graph.HasProperty(member, rdf.SysML+pDeclaredName) {
+					continue
+				}
+				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
+					if value := firstIRI(graph, owned, pValue, pOwnedRelatedElement); meta(owned) == mFeatureValue && value.Value != "" {
+						values = append(values, value)
+					}
+				}
+			}
+		}
+		// Anything but one of each is no assignment this mapping wrote: the decoder refuses it.
+		if len(targets) == 1 && len(values) == 1 {
+			// The assignment form (SysML.xtext AssignmentNode) spells the keyword.
+			graph.Add(subject, rdf.OpenSysMLTerm(xDeclaredKeyword), rdf.String("assign"))
+			graph.Add(subject, rdf.OpenSysMLTerm(xTarget), targets[0])
+			graph.Add(subject, rdf.OpenSysMLTerm(xAssignedValue), values[0])
 		}
 	}
 }
@@ -1945,7 +2100,7 @@ func unresolvedRefsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		owner := firstIRI(graph, subject, "representedElement", "annotatedElement", pOwner)
@@ -2051,7 +2206,7 @@ func unresolvedNames(graph *rdf.Graph, meta func(rdf.Term) string) (map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		unresolvedID[identity.UnresolvedElementID(body)] = canonicalName(body)
