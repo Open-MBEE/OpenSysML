@@ -26,6 +26,8 @@ func moveCell(t *testing.T, document, id string, x float64) string {
 
 // A moved cell of a case's role imports as the Layout a drag of that node in the panel
 // writes: one naming the role as that case's, which moves it and its specializations' alone.
+// In a view placing nothing the import states where the file left every other node too, so
+// only the role moved leaves its place.
 func TestImportDiagramPlacesACasesRolePerCase(t *testing.T) {
 	tests := []struct {
 		name, role string
@@ -35,8 +37,8 @@ func TestImportDiagramPlacesACasesRolePerCase(t *testing.T) {
 		layoutsNow int
 		moved      []string
 	}{
-		{"the declaring case's", "driver", nil, "Base", "about Trips::Base::driver {", 1, []string{"Base", "Trip", "Commute", "Leaf"}},
-		{"an inheriting case's", "driver", nil, "Trip", "about Trips::Trip::driver {", 1, []string{"Trip", "Leaf"}},
+		{"the declaring case's", "driver", nil, "Base", "about Trips::Base::driver {", 1, []string{"Base"}},
+		{"an inheriting case's", "driver", nil, "Trip", "about Trips::Trip::driver {", 1, []string{"Trip"}},
 		{"an inheriting case's beside the declaring case's Layout", "driver", []string{"Base::driver 1", "Trip::driver 300"}, "Trip",
 			"about Trip::driver {", 2, []string{"Trip", "Leaf"}},
 		{"a leaf's under its general's Layout", "driver", []string{"Base::driver 1", "Trip::driver 300"}, "Leaf",
@@ -74,15 +76,27 @@ func TestImportDiagramPlacesACasesRolePerCase(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out.Edit == nil || out.Refused != nil || len(out.Edits) != 1 {
-				t.Fatalf("result = %+v, want one edit", out)
+			kept := len(out.Edits) - 1
+			if out.Edit == nil || out.Refused != nil || kept < 0 || kept > 0 && tt.layouts != nil {
+				t.Fatalf("result = %+v, want one edit, and in a view placing nothing one of each other node", out)
 			}
 			applied := applyWorkspaceEdit(t, src, out.Edit, docURI)
-			if !strings.Contains(applied, tt.written) || strings.Count(applied, "Layout about") != tt.layoutsNow {
+			if !strings.Contains(applied, tt.written) || strings.Count(applied, "Layout about") != tt.layoutsNow+kept {
 				t.Errorf("want %d Layouts, one %q, in:\n%s", tt.layoutsNow, tt.written, applied)
 			}
 			tellChanged(t, s, docURI, applied, 2)
 			before, after := xs(drawn, tt.role), xs(render(t, s, docURI, drawn.View), tt.role)
+			if tt.layouts == nil {
+				// The view placed nothing before: every case's role is placed now, the others off the moved one's.
+				if len(after) != 4 {
+					t.Fatalf("x of %s per case = %v after the import, want one of each case", tt.role, after)
+				}
+				for owner, x := range after {
+					if owner != tt.move && x != after[tt.move] {
+						before[owner] = x
+					}
+				}
+			}
 			want := maps.Clone(before)
 			for _, owner := range tt.moved {
 				want[owner] = after[tt.move]
@@ -188,7 +202,8 @@ func TestImportDiagramInlineOfACasesInheritedRole(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if out.Edit == nil || out.Refused != nil || len(out.Edits) != 1 {
+				// A moved node of a view placing nothing imports with the place of every other node.
+				if moved := strings.HasPrefix(written, "Layout"); out.Edit == nil || out.Refused != nil || len(out.Edits) == 0 || len(out.Edits) > 1 && !moved {
 					t.Fatalf("result = %+v, want one edit", out)
 				}
 				applied := applyWorkspaceEdit(t, src, out.Edit, docURI)

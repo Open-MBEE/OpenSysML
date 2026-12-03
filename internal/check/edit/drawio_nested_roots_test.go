@@ -6,8 +6,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
-// A node moved in a view nesting another keeps every node the file shows where the file's
-// Layout of it is, stated in a view's body or inline: a nested table's rows refuse no placement, the copy a
+// A node moved in a view nesting another keeps every node the file shows where the file shows
+// it, stated in a view's body or inline: a nested table's rows refuse no placement, the copy a
 // nested view draws of a moved node does not take its place, and a step with no name stays drawn.
 func TestDrawioMovedNodeKeepsTheNodesOfANestedView(t *testing.T) {
 	const parts = "\tpart def Engine { part piston; }\n\tpart def Car { part engine : Engine; part wheel; }\n\tpart def Pump { part rotor; }\n"
@@ -62,8 +62,8 @@ func TestDrawioMovedNodeKeepsTheNodesOfANestedView(t *testing.T) {
 					if !was.Vertex || was.Relative || was.FQN == "" {
 						continue
 					}
-					if again := re.Cell(was.ID); again == nil || again.FQN != was.FQN || !drawioSameBox(drawioLayoutCell(edited, was).Geometry, again.Geometry) {
-						t.Errorf("%s (%s) has its Layout at %+v, re-exported as %+v:\n%s", was.FQN, was.ID, drawioLayoutCell(edited, was).Geometry, again, res.Content)
+					if again := re.Cell(was.ID); again == nil || again.FQN != was.FQN || !drawioSameBox(was.Geometry, again.Geometry) {
+						t.Errorf("%s (%s) was at %+v, re-exported as %+v:\n%s", was.FQN, was.ID, was.Geometry, again, res.Content)
 					}
 				}
 			})

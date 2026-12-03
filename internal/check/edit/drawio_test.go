@@ -167,7 +167,7 @@ func drawioEdge(steered bool) func(f *view.DrawioFile, try func(*view.DrawioCell
 
 // drawioSameCell is the cell of the re-export standing for cell of the edited
 // file, ids being an order renumbered by every change: a vertex of its kind and
-// name under the same parent; an edge of its kind between the same ends or, once
+// name under the same parent, by rank among those; an edge of its kind between the same ends or, once
 // a routed member folds into a row and its edge reaches the member's definition,
 // declared by the same line of source, by rank among those.
 func drawioSameCell(edited *view.DrawioFile, content string, cell *view.DrawioCell, re *view.DrawioFile, recontent string) *view.DrawioCell {
@@ -184,10 +184,26 @@ func drawioSameCell(edited *view.DrawioFile, content string, cell *view.DrawioCe
 	}
 	declared := drawioLinkLine(content, cell.Link)
 	if !cell.Edge {
+		// A node of a loop body has no qualified name: its declaration tells it apart.
+		sameNode := func(f *view.DrawioFile, c *view.DrawioCell, source string) bool {
+			sameDecl := cell.FQN != "" || cell.Link == "" || drawioLinkLine(source, c.Link) == declared
+			return !c.Edge && c.Kind == cell.Kind && c.FQN == cell.FQN && fqnOf(f, c.Parent) == fqnOf(edited, cell.Parent) && sameDecl
+		}
+		// A member drawn under one inherited part in two owners is told apart by rank.
+		rank := 0
+		for i := range edited.Cells {
+			if c := &edited.Cells[i]; c == cell {
+				break
+			} else if sameNode(edited, c, content) {
+				rank++
+			}
+		}
 		return drawioFirst(re, func(c *view.DrawioCell) bool {
-			// A node of a loop body has no qualified name: its declaration tells it apart.
-			sameDecl := cell.FQN != "" || cell.Link == "" || drawioLinkLine(recontent, c.Link) == declared
-			return !c.Edge && c.Kind == cell.Kind && c.FQN == cell.FQN && fqnOf(re, c.Parent) == fqnOf(edited, cell.Parent) && sameDecl
+			if !sameNode(re, c, recontent) {
+				return false
+			}
+			rank--
+			return rank < 0
 		})
 	}
 	same := func(f *view.DrawioFile, c *view.DrawioCell, source string) bool {

@@ -14,9 +14,10 @@ import (
 // An inline edit of what the view's body already states rewrites it there.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
-	// A member drawn twice, by the view and by one nested in it, has one inline Layout: the
-	// first the import states takes it, and the body of the view that drew the other states that one.
-	inlineIn := map[string]string{}
+	// A node drawn twice, by the view and by one nested in it, has one inline Layout, and so has a
+	// member drawn under parts inheriting it: the first the import states takes it, and the body of
+	// the view that drew another states that one, where the import only keeps it in place.
+	inlineIn, inlineOf := map[string]string{}, map[string]string{}
 	for _, e := range imp.Edits {
 		viewName := imp.View
 		if e.View != "" {
@@ -25,11 +26,15 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		}
 		if inline || e.FQN == "" {
 			member := cmp.Or(e.Declared, e.FQN)
-			first, twice := inlineIn[member]
+			first, twice := inlineIn[e.FQN]
+			node, taken := inlineOf[member]
 			if e.Kind == view.DrawioEditLayout && !twice {
-				inlineIn[member] = viewName
+				inlineIn[e.FQN] = viewName
 			}
-			if e.Kind != view.DrawioEditLayout || e.FQN == "" || !twice || first == viewName {
+			if e.Kind == view.DrawioEditLayout && !taken {
+				inlineOf[member] = e.FQN
+			}
+			if e.Kind != view.DrawioEditLayout || e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN) {
 				viewName = ""
 			}
 		}

@@ -771,8 +771,9 @@ func (m Model) checkCopies(ops []Operation) error {
 			})
 			own := written(i, copied)
 			switch follows := m.followsDefinition(i, op, copied, sem); {
-			case follows && at >= 0 && (own.site == nil && own.view == key.view || own.site != nil && own.site == key.site):
-				// A specialization's node follows the statement: another value for it needs a statement of its own.
+			case follows && at >= 0 && (own.site == nil && own.view == key.view && ops[at].Layout == nil || own.site != nil && own.site == key.site):
+				// A specialization's node follows the statement: another value for it needs a statement of its own,
+				// which a Layout the request states for it is.
 				// One another view draws follows no statement of this view.
 				copies[key], unalike[key] = append(copies[key], c.FQN), true
 			case !follows && own == key:
@@ -814,6 +815,13 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
 			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
+	}
+	for i, op := range ops {
+		ops[i].apart = len(op.Copies) > 0 && slices.ContainsFunc(ops, func(other Operation) bool {
+			return other.Annotation == op.Annotation && other.View == op.View && other.ImportedFrom == op.ImportedFrom &&
+				other.Target != op.Target && !sameAnnotationValue(other, op) &&
+				slices.ContainsFunc(op.Copies, func(c view.DrawioCopy) bool { return c.FQN == other.Target })
+		})
 	}
 	return nil
 }
@@ -975,6 +983,9 @@ type layoutTarget struct {
 	// alike marks an operation read from a drawing, which edits every node drawn of the member:
 	// an annotation about every usage's may be the one it rewrites.
 	alike bool
+	// apart marks an operation whose request states the member's nodes apart: an annotation in the
+	// view about the member in a part inheriting it is that part's node's, not the one it writes.
+	apart bool
 	// sole marks the only node drawn of the member, cleared in a drawing: every annotation about it goes.
 	sole  bool
 	about string
@@ -1377,7 +1388,7 @@ func (m Model) declaredAnnotation(i int, op Operation, sem *semantics.Model) (la
 func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutTarget, error) {
 	sym, err := m.element(i, op)
 	if err == nil {
-		return layoutTarget{sym: sym}, nil
+		return layoutTarget{sym: sym, apart: op.apart}, nil
 	}
 	var refusal *Error
 	if !errors.As(err, &refusal) || refusal.Failure != FailureUnknownTarget || op.Target == "" || !memberAnnotation(op.Annotation) {
@@ -1405,7 +1416,7 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 		owners = append(owners, member)
 	}
 	n := len(owners) - 1
-	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: op.ImportedFrom != "" || len(op.Copies) > 0}, nil
+	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: (op.ImportedFrom != "" || len(op.Copies) > 0) && !op.apart}, nil
 }
 
 // memberAnnotation reports whether an annotation of type fqn may be stated about a member
@@ -1710,6 +1721,9 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil &&
 			(via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) || !sem.AboutDeclared(site, sym)) {
 			// One stated about the member through an owner inheriting it places that owner's alone.
+			continue
+		} else if target.apart && site.View != nil && via != nil && via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.HasMember(via, sym) {
+			// So does one a view states through a part inheriting it, beside the member's own in one request.
 			continue
 		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl &&
 			via.Kind.IsDefinition() && sem.Conforms(via, sym.Owner()) && (typeFQN != semantics.RouteFQN || edgePerOwner()) {
