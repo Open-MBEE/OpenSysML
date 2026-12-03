@@ -32,9 +32,11 @@ package EP {
 `
 
 type elementPropertiesReader struct {
-	t    *testing.T
-	srv  *Service
-	hash string
+	// implied has every read include the implied relationships (include_implied).
+	implied bool
+	t       *testing.T
+	srv     *Service
+	hash    string
 }
 
 func parseForElementProperties(t *testing.T, content string) *elementPropertiesReader {
@@ -71,7 +73,7 @@ func parseForElementPropertiesWithErrors(t *testing.T, content string) *elementP
 func (r *elementPropertiesReader) read(element string, properties ...string) *pb.GetElementPropertiesResponse {
 	r.t.Helper()
 	resp, err := r.srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
-		ModelHash: r.hash, ElementId: element, Properties: properties,
+		ModelHash: r.hash, ElementId: element, Properties: properties, IncludeImplied: r.implied,
 	})
 	if err != nil {
 		r.t.Fatalf("GetElementProperties(%s, %v): %v", element, properties, err)
