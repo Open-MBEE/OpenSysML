@@ -174,11 +174,16 @@ pilot_manifest_pinned() {
 
 # pilot_manifest_verify reports why directory $2, a copy of subtree $1, is not the pinned content:
 # its files against the pinned manifest digest, or against its own .pilot-manifest where none is pinned.
+# A copy holding a link or other non-file is refused under either, a freshly fetched one included.
 pilot_manifest_verify() {
-	local source_path="$1" dir="$2" pinned got listing
+	local source_path="$1" dir="$2" pinned got listing entry
 	pinned="$(pilot_manifest_pinned "$source_path")"
 	if ! listing="$(pilot_manifest "$dir")"; then
 		echo "its files could not all be hashed"
+		return 1
+	fi
+	if entry="$(grep -m1 '^not a file  ' <<<"$listing")"; then
+		echo "it holds ${entry#not a file  }, which is not a regular file, and what a link points at is never pinned"
 		return 1
 	fi
 	if [[ -n "$pinned" ]]; then

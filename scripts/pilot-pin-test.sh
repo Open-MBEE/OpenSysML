@@ -306,6 +306,25 @@ else
 	fail "$name"
 fi
 
+name="a release subtree that carries a link is refused and installs nothing"
+linked_release="$work/linked-release"
+git -C "$work" init -q linked-release
+git -C "$linked_release" config user.email ci@example.com
+git -C "$linked_release" config user.name CI
+mkdir "$linked_release/sysml.library.xmi"
+stub_xmi "$linked_release/sysml.library.xmi/Kernel.kermlx"
+ln -s /etc/hostname "$linked_release/sysml.library.xmi/Linked.sysmlx"
+git -C "$linked_release" add .
+git -C "$linked_release" -c commit.gpgsign=false commit -qm release
+git -C "$linked_release" tag test-tag
+linked_commit=$(git -C "$linked_release" rev-parse HEAD)
+release="$linked_release" fetch "$linked_commit" "sysml.library.xmi:$work/dest/linked-release"
+if [[ $status -ne 0 ]] && [[ $output == *"is not a regular file"* ]] && [[ ! -e "$work/dest/linked-release" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
 name="a tag that no longer resolves to the pinned commit is refused"
 fetch "0000000000000000000000000000000000000000" "sysml.library.xmi:$work/dest/moved"
 if [[ $status -ne 0 ]] && [[ $output == *"resolves to $commit"* ]] && [[ ! -e "$work/dest/moved" ]]; then

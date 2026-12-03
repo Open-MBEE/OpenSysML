@@ -39,6 +39,7 @@ left alone, so a gate cannot be run against a stamped, empty directory. Nor agai
 altered one: `scripts/pilot-manifests.sha256` pins, per subtree and commit, the SHA-256 of a manifest
 of every file's digest, a root already at the current pin is checked against it on every run (a
 restored CI cache included) and re-fetched when it differs, and a fresh fetch that differs fails.
+A root holding a link, or a file that cannot be hashed, is refused the same way, since what a link points at is never pinned.
 Re-pin the lines with the commits; a fetch of a subtree with no line prints it. `scripts/pilot-pin-test.sh`
 exercises these paths against a throwaway release repository, without the network, and CI runs
 it before it fetches any corpus. The ratchet's header records the file count of
