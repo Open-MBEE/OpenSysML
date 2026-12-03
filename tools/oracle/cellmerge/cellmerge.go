@@ -51,9 +51,18 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		return nil, err
 	}
 	result := &Result{}
-	// Ours gives the order; a line theirs added follows the line it follows in theirs, or precedes
-	// the next line of theirs that ours kept where ours dropped the one it follows.
-	after, before := added(t, inBase, inOurs)
+	// Ours gives the order; a line theirs wrote in the stead of one ours kept takes its place, and
+	// any other line theirs added follows the line it follows in theirs. Where ours dropped that
+	// line, it follows the line ours wrote in its stead, or else precedes the next line of theirs
+	// that ours kept.
+	theirStead := rewritten(b, t, inBase, inTheirs)
+	replaces := make(map[string]string)
+	for key, written := range theirStead {
+		if _, ok := inOurs[key]; ok {
+			replaces[written] = key
+		}
+	}
+	after, before := added(t, inBase, inOurs, rewritten(b, o, inBase, inOurs), replaces)
 	m := &merging{placed: make(map[string]bool), after: after, before: before}
 	m.follow("")
 	for _, l := range o {
@@ -78,7 +87,12 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 			if !equal(l.counts, baseLine.counts) {
 				return nil, &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", baseLine.text())}
 			}
-			continue
+			written, ok := theirStead[l.key]
+			if !ok {
+				continue
+			}
+			l = inTheirs[written]
+			m.emit(l)
 		default:
 			m.emit(l)
 		}
@@ -155,7 +169,7 @@ func twiceNamed(document []byte) bool {
 }
 
 // merging is the merged file under construction: the lines placed so far and the lines theirs
-// added, by the key of the line each follows or, where ours dropped that line, precedes.
+// added, by the key of the line each follows or, where ours dropped that line unwritten, precedes.
 type merging struct {
 	merged []line
 	placed map[string]bool
@@ -183,29 +197,68 @@ func (m *merging) precede(key string) {
 	}
 }
 
-// added lists the lines theirs added: by the key of the line each follows in theirs ("" at the
-// top) or, where ours dropped that line, by the key of the next line of theirs that ours kept, so
-// that they land where ours left the place. Those with neither stay for leftover.
-func added(theirs []line, inBase, inOurs map[string]line) (after, before map[string][]line) {
+// added lists the lines theirs added, but those that replace a line ours kept and so take its
+// place: by the key of the line each follows in theirs ("" at the top), which is the line ours
+// wrote in its stead where ours rewrote it, or, where ours dropped that line, by the key of the
+// next line of theirs that ours kept or kept the line it replaces of, so that they land where ours
+// left the place. Those with neither stay for leftover.
+func added(theirs []line, inBase, inOurs map[string]line, stead, replaces map[string]string) (after, before map[string][]line) {
 	after, before = make(map[string][]line), make(map[string][]line)
 	previous, kept := "", true
 	var displaced []line
 	for _, l := range theirs {
 		_, ours := inOurs[l.key]
-		if _, base := inBase[l.key]; !ours && !base {
-			if kept {
-				after[previous] = append(after[previous], l)
-			} else {
-				displaced = append(displaced, l)
+		_, base := inBase[l.key]
+		replaced, replacing := replaces[l.key]
+		switch {
+		case replacing:
+			before[replaced], displaced = displaced, nil
+			previous, kept = l.key, true
+		case !ours && !base && kept:
+			after[previous] = append(after[previous], l)
+		case !ours && !base:
+			displaced = append(displaced, l)
+		default:
+			if ours {
+				before[l.key], displaced = displaced, nil
 			}
-			continue
+			previous, kept = l.key, ours
+			if written, ok := stead[l.key]; ok {
+				previous, kept = written, true
+			}
 		}
-		if ours {
-			before[l.key], displaced = displaced, nil
-		}
-		previous, kept = l.key, ours
 	}
 	return after, before
+}
+
+// rewritten maps each line of base that a side rewrote to the line the side wrote in its stead:
+// between two lines it kept, the side dropped as many lines of base as it wrote, one for one in
+// their order.
+func rewritten(base, side []line, inBase, inSide map[string]line) map[string]string {
+	// between lists a side's lines the other lacks, by the key of the last line before them that both have.
+	between := func(side []line, other map[string]line) map[string][]string {
+		lines := make(map[string][]string)
+		anchor := ""
+		for _, l := range side {
+			if _, ok := other[l.key]; ok {
+				anchor = l.key
+				continue
+			}
+			lines[anchor] = append(lines[anchor], l.key)
+		}
+		return lines
+	}
+	written := between(side, inBase)
+	stead := make(map[string]string)
+	for anchor, dropped := range between(base, inSide) {
+		if len(written[anchor]) != len(dropped) {
+			continue
+		}
+		for i, key := range dropped {
+			stead[key] = written[anchor][i]
+		}
+	}
+	return stead
 }
 
 // leftover settles the lines of theirs that ours does not have and nothing placed.

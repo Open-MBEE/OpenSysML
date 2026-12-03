@@ -194,3 +194,33 @@ func TestAMemberASideNamedTwiceMerges(t *testing.T) {
 		t.Errorf("got %s, want %s", got, theirs)
 	}
 }
+
+// A row both sides added with the same tallies is one row, also where ours rewrote the row before it.
+func TestARowBothSidesAddedAlikeIsOneRow(t *testing.T) {
+	const name, added = "\"Feature.name\": [9,0,8],", "\n    \"Feature.named\": [1,0,0],"
+	theirs := strings.Replace(rows, name, name+added, 1)
+	for _, ours := range []string{theirs, strings.Replace(theirs, "[9,0,8]", "[17,0,0]", 1)} {
+		if got := string(merge(t, rows, ours, theirs).Content); got != ours {
+			t.Errorf("got %s, want %s", got, ours)
+		}
+		if got := string(merge(t, rows, theirs, ours).Content); got != ours {
+			t.Errorf("sides swapped: got %s, want %s", got, ours)
+		}
+	}
+}
+
+// Rows theirs added after each of two neighbouring rows ours rewrote follow the rewritten rows, each its own.
+func TestRowsAddedAfterNeighbouringRowsTheOtherSideRewroteKeepTheirPlaces(t *testing.T) {
+	const name, nested = "\"Feature.name\": [9,0,8],", "\"Feature.nestedMetadata\": [0,0,5],"
+	const nameX, nestedX = "\n    \"Feature.nameX\": [1,0,0],", "\n    \"Feature.nestedMetadataX\": [2,0,0],"
+	rewrite := strings.NewReplacer("[9,0,8]", "[17,0,0]", "[0,0,5]", "[0,0,1]")
+	ours := rewrite.Replace(rows)
+	theirs := strings.NewReplacer(name, name+nameX, nested, nested+nestedX).Replace(rows)
+	want := rewrite.Replace(theirs)
+	if got := string(merge(t, rows, ours, theirs).Content); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := string(merge(t, rows, theirs, ours).Content); got != want {
+		t.Errorf("sides swapped: got %s, want %s", got, want)
+	}
+}
