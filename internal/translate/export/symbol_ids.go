@@ -700,12 +700,12 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		if owner.Kind == symbols.SymbolSendActionUsage {
 			// A send's argument parameter is its unnamed member at the argument's position, minted off the
 			// send's qualified name whatever id the send declares (encodeSendArguments).
+			if id, ok := s.ids.OfPositionalMember(doc, owner.Decl, sym.Expr.Index); ok {
+				return id, true
+			}
 			base, ok := s.of(owner)
 			if !ok {
 				return "", false
-			}
-			if address, ok := s.ids.AddressOf(base); ok {
-				return s.ids.OfAddress(doc, naming.Positional(address, sym.Expr.Index))
 			}
 			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
 		}
