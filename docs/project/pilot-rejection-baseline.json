@@ -31,7 +31,7 @@
         "digest": "sha256:4a4a17344756c5384562a1afe2626fd7a331e23a2a188b0d43ca5b6c2ff50b71"
       }
     ],
-    "recorded": "2026-11-20"
+    "recorded": "2026-12-03"
   },
   "totals": {
     "cases": 356,
@@ -271,7 +271,7 @@
       "rule": "DefinitionDeclaration admits no multiplicity; '[..]' belongs to FeatureDeclaration (SysML.xtext DefinitionDeclaration).",
       "mode": "default",
       "bucket": "both-reject",
-      "oursErrors": 2,
+      "oursErrors": 1,
       "pilotErrors": 1
     },
     {
