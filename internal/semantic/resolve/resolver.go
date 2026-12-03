@@ -80,6 +80,9 @@ type elementFilterChecker interface {
 type resolution struct {
 	sym *symbols.Symbol
 	ok  bool
+	// unfiltered marks a main-memo answer read with no filter, which the reference's own
+	// site, reading under its filter, does not take and replaces.
+	unfiltered bool
 }
 
 type featureChainKey struct {
@@ -771,10 +774,10 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		return sym, ok
 	}
 	// A filter that skips the naming target or the borrowed name is the one qn's own
-	// site resolves it under, so its answer is qn's: only those share the main memo.
+	// site resolves it under, so its answer is qn's and replaces an unfiltered one.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
 	if cacheMain {
-		if res, done := r.memo[qn]; done {
+		if res, done := r.memo[qn]; done && (hide == nil || !res.unfiltered) {
 			return r.found(res)
 		}
 	} else if res, done := r.filtered[filteredMemoKey{qn: qn, decl: hide.decl}]; done {
@@ -828,6 +831,7 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 	if (res.ok || r.quiet == 0) && r.allVisible == 0 {
 		if cacheMain {
 			if res.ok || hide == nil {
+				res.unfiltered = hide == nil
 				r.memoize(qn, res)
 			}
 		} else if res.ok || r.quiet == 0 {
@@ -866,7 +870,7 @@ func (r *Resolver) ResolveName(scope *symbols.Scope, name string, at ast.Node) (
 	settled := r.Leave()
 	res.sym = r.AliasedElement(res.sym)
 	if r.AliasNamesNothing(res.sym) {
-		res = resolution{nil, false}
+		res = resolution{}
 	}
 	// A result found with the boundary lifted for an enclosing `import all` is
 	// not what this reference resolves to in general, so it is not memoized.

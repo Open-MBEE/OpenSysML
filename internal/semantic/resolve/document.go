@@ -1145,7 +1145,7 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 	}
 	r.EnterDoc(symbols.DocNameOf(scope))
 	defer r.LeaveDoc()
-	if _, done := r.memo[qn]; done {
+	if res, done := r.memo[qn]; done && !res.unfiltered {
 		return
 	}
 	// The generals of the owner are found by resolving its own redefinition
@@ -1807,7 +1807,7 @@ func (r *Resolver) resolveMemberChain(scope *symbols.Scope, parentSym *symbols.S
 	r.Enter()
 	cur, ok := r.walkMemberChain(scope, parentSym, qn, chain)
 	if r.Leave() && ok {
-		r.memoize(qn, resolution{cur, true})
+		r.memoize(qn, resolution{sym: cur, ok: true})
 	}
 	return cur
 }

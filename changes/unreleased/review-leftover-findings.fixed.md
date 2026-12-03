@@ -5,3 +5,4 @@
 - The `api-json` writer refuses a property of an element with no metaclass when the metaclasses declaring that property disagree on whether it is multi-valued (`type`), where it was written as a scalar.
 - A supertype query cut short by a resolution in progress no longer leaves a partial set of implied supertypes behind for the element.
 - The Node client sends the number `Infinity` as the unbounded value `*`, which needs the `infinity_value` capability, and refuses `NaN`, which is not a Real; both were sent as ordinary `real` values. `-Infinity` is still sent as the double it is, as the service sends it.
+- A redefinition whose target name was first read by a supertype query, before the document was resolved, is resolved against the redefined feature of the owner's general as it is otherwise; the earlier read could leave it reported as an unresolved reference.

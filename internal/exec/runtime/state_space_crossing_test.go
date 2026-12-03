@@ -373,3 +373,25 @@ func TestZeroCrossingOfFedDynamicsIsIndependentOfDeclarationOrder(t *testing.T) 
 		})
 	}
 }
+
+// TestZeroCrossingRaisedOnceAcrossArrivingAtAndLeavingZero has a guard land on zero exactly
+// at a sample and leave it on the far side by the next: one crossing, raised at the arrival.
+func TestZeroCrossingRaisedOnceAcrossArrivingAtAndLeavingZero(t *testing.T) {
+	const fixed = "ContinuousStateSpaceDynamics, FixedStepDynamics"
+	for name, guard := range map[string]string{
+		"through_zero":  "stateSpace.elements#(1) - 1.0",
+		"touching_zero": "(stateSpace.elements#(1) - 1.0) * (stateSpace.elements#(1) - 1.0)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, _ := crossingInstants(t, stateSpaceSource(fixed, `
+				:>> stateSpace = VectorOf((0.0));
+				:>> timeStep = 1 [s];
+				:>> stopTime = 3 [s];
+				event occurrence once : ZeroCrossing {
+					:>> guard = `+guard+`;
+				}
+			`+rampCalcs))
+			expectInstants(t, got, []float64{1}, 1e-12)
+		})
+	}
+}
