@@ -1031,7 +1031,7 @@ internal static class Rendering
                     Text = node.Text,
                     StandIn = node.StandIn,
                     Parent = node.Parent,
-                    Ports = { node.Ports.Select(port => new Wire.RenderPort { Id = port.Id, Name = port.Name, Type = port.Type, Direction = port.Direction, Inherited = port.Inherited }) },
+                    Ports = { node.Ports.Select(port => new Wire.RenderPort { Id = port.Id, Name = port.Name, Type = port.Type, Direction = port.Direction, Inherited = port.Inherited, ElementId = port.ElementId }) },
                     Origin = Span(node.Origin),
                     Geometry = node.Geometry is { } geometry
                         ? new Wire.RenderGeometry
@@ -1050,6 +1050,8 @@ internal static class Rendering
                     Inherited = node.Inherited,
                     Arrow = node.Arrow,
                     Parallel = node.Parallel,
+                    ElementId = node.ElementId,
+                    Shape = node.Shape,
                 }),
             },
             Edges =
@@ -1066,6 +1068,7 @@ internal static class Rendering
                     Origin = Span(edge.Origin),
                     Route = { edge.Route.Select(point => new Wire.RenderPoint { X = point.X, Y = point.Y }) },
                     Style = Style(edge.Style),
+                    ElementId = edge.ElementId,
                 }),
             },
             Columns = { view.Columns },

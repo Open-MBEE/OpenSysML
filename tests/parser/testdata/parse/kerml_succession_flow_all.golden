@@ -1,0 +1,39 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="SufficientFlows" library=false standard=false
+      (Membership visibility="default"
+        (Usage kind="class" name="C" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="feature"))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="y" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="feature"))))
+      (Membership visibility="default"
+        (Usage kind="behavior" name="B" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Membership visibility="default"
+            (Usage kind="attribute" name="fa" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="feature"
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="fb" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="feature"
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="g" ref=false direction="none" composite=false derived=false ordered=false nonunique=false all=true
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false all=true
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="f" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="succession" all=true
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="succession" all=true
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="succession" all=true
+              (Relationship kind="typing" target=C
+                (*ast.QualifiedName))
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false)))
+          (Membership visibility="default"
+            (Usage kind="flow" name="f2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="succession"
+              (FlowEnds from="fa.x" to="fb.y" payload="nil" declared=false))))))))

@@ -1469,7 +1469,7 @@ func TestRefusedClassificationUndoesTheVariantsItSelected(t *testing.T) {
 		t.Fatalf("own.power: %v", err)
 	}
 	before := maps.Clone(ctx.selectedVariants)
-	if got := before[variantSelection{owner: own.ID, variation: "power"}]; got != "weak" {
+	if got := before[variantSelection{owner: own.ID, variation: oneSymbol(t, idx, "test::Car::power")}]; got != "weak" {
 		t.Fatalf("own selected %q before classifying, want weak", got)
 	}
 

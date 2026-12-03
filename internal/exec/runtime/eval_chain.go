@@ -504,10 +504,24 @@ func (ec *EvalContext) chainOwnFeature(value Value, parts []ast.NameSegment) (Va
 // multi-valued member, concatenating the values each contributes.
 func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, from string) (Value, error) {
 	var collected, reads []Value
-	for _, elem := range elementsOf(value) {
+	elements := elementsOf(value)
+	for _, elem := range elements {
 		val, err := ec.chainMemberValue(elem, parts, from)
 		if err != nil {
 			return Value{}, err
+		}
+		// Required members not yet made stay unlisted: one element's are handed on as they are held,
+		// and several elements' are charged before they are listed.
+		if tail := requiredTail(val); tail != nil {
+			if len(elements) == 1 {
+				return val, nil
+			}
+			if err := ec.ctx.chargeElements(int64(tail.Size())); err != nil {
+				return Value{}, err
+			}
+			collected = append(collected, tail.Elements()...)
+			reads = append(reads, val)
+			continue
 		}
 		contributed := elementsOf(val)
 		if err := ec.ctx.chargeElements(int64(len(contributed))); err != nil {

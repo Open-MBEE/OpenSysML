@@ -209,7 +209,7 @@ class Model:
     def convert(self, to_format, tolerate_syntax_errors=False, id_form='',
                 include_library_stubs=False, compact=False, omit_derived=False,
                 keep_derived=(), include_check_diagnostics=False,
-                inherited_members=False):
+                inherited_members=False, projection=None):
         """Write this model out in one of the formats OpenSysML writes.
 
         Converts the source this model was parsed from, not the file as it
@@ -247,6 +247,9 @@ class Model:
                 diagnostics in the result's ``diagnostics`` alongside the
                 output, each with its own severity. Needs the
                 ``convert_check_diagnostics`` capability.
+            projection (Projection, optional): For api-json, write only the
+                elements named by qualified name, metaclass or annotation
+                type; needs the ``convert_projection`` capability.
 
         Returns:
             Conversion: The converted model; ``str()`` of it is the text
@@ -280,6 +283,7 @@ class Model:
             omit_derived=omit_derived,
             keep_derived=keep_derived,
             include_check_diagnostics=include_check_diagnostics,
+            projection=projection,
         )
 
     def to_sysml(self, tolerate_syntax_errors=False):
@@ -404,7 +408,7 @@ class Model:
         """
         return Editor(self._hash, self.connection)
 
-    def element_properties(self, element=None, *properties, name=None, id=None):
+    def element_properties(self, element=None, *properties, name=None, id=None, include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         The KerML 1.1 / SysML 2.1 abstract syntax of the element —
@@ -423,13 +427,20 @@ class Model:
             id (str, optional): An element form id or a symbol's id, never read as a name
             *properties (str): Specification names to read; none reads every
                 property the element form carries for the element
+            include_implied (bool): Read the model with its implied relationships
+                included (KerML 8.3.2.1), as ``convert(include_implied=True)`` writes
+                it: every element states ``isImpliedIncluded`` and owns the
+                relationships the semantic constraints imply, so the unwritten
+                source end of a ``then`` succession or a transition has its
+                ``ownedReferenceSubsetting``. Left False, no element owns one.
 
         Returns:
             ElementProperties: The element and one entry per property, each with
             its values or why it has none
 
         Raises:
-            MissingCapabilityError: If the service lacks ``element_properties``
+            MissingCapabilityError: If the service lacks ``element_properties``, or
+                ``element_properties_implied`` when ``include_implied`` is asked
             SymbolNotFoundError: If the model has no such element
             ConversionError: If a document of the model could not be read whole
             ModelNotFoundError: If the service no longer holds this model
@@ -440,7 +451,8 @@ class Model:
             >>> str(inherited[0])
             'Demo::Unit::p'
         """
-        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id)
+        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id,
+                                                   include_implied=include_implied)
 
     def query(self, payload=None, scope=None, select=None, where=None, order_by=None,
               oslc=None, as_view=False):

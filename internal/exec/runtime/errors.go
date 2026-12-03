@@ -51,6 +51,9 @@ var (
 
 	// ErrTypeMismatch is returned when an operation receives a value of unexpected type.
 	ErrTypeMismatch = errors.New("type mismatch")
+	// errOneValueNotBuilt is returned when features sharing one value hold objects already made apart, as by
+	// a write: nothing in the model keeps them from being one, and the runtime merges no two objects.
+	errOneValueNotBuilt = errors.New("not supported")
 
 	// ErrDivisionByZero is returned when a division or remainder has a zero
 	// divisor. It is the answer to the expression, not a missing declaration.
@@ -58,6 +61,10 @@ var (
 
 	// ErrMultiplicityViolation is returned when a feature value access/assignment violates multiplicity bounds.
 	ErrMultiplicityViolation = errors.New("multiplicity violation")
+
+	// ErrSubsettingViolation is returned when a feature states a value that the feature it subsets, stating
+	// another, does not hold: its values are values of that feature (KerML 1.1 §7.3.4.4).
+	ErrSubsettingViolation = errors.New("subsetting violation")
 
 	// errInfiniteLowerBound is returned when a collection is filled to a lower bound of *,
 	// which requires no finite number of values; it is a multiplicity violation.
@@ -603,6 +610,22 @@ func (e *cyclicBindingError) Error() string {
 }
 
 func (e *cyclicBindingError) Unwrap() error { return ErrCyclicFeatureValue }
+
+// subsetterFirstError is the cycle of a value's derivation reading a subsetter that draws from that
+// value: the derivation gives way to a read of the subsetter (see materializeDerived).
+type subsetterFirstError struct {
+	subsetted     *FeatureValue
+	subsettedIn   *Instance
+	subsettedName string
+	holder        *Instance // of the subsetter
+	subsetter     string
+}
+
+func (e *subsetterFirstError) Error() string {
+	return fmt.Sprintf("subsetted feature %s of %s: %v: %s.%s", e.subsettedName, e.subsetter, ErrCyclicFeatureValue, e.subsettedIn.Type.Name, e.subsettedName)
+}
+
+func (e *subsetterFirstError) Unwrap() error { return ErrCyclicFeatureValue }
 
 // subjectUnboundError reports a check whose subject nothing supplied, naming
 // the subject and how a caller supplies one.
