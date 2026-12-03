@@ -1,1 +1,0 @@
-- The WebAssembly gate's gzipped size budget for `sysml-lsp` moves from 8,000,000 to 8,025,000 bytes. `develop` measures 7,978,714 under go1.27.4, and the flow payload declaration forms with their validation and completion bring the build to 8,019,934, over the old budget; the raw LSP budget and the core, engine, syntax, combined and browser REPL budgets do not change.
