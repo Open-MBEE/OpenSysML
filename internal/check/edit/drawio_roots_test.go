@@ -147,6 +147,24 @@ func TestDrawioInlineImportPlacesAMemberPerInheritingPart(t *testing.T) {
 	}
 }
 
+// An inline import of a member dragged under a part inheriting it is refused whole, as in a view
+// placing some: no declaration holds a Layout of that part's node alone, and the refusal names the
+// nodes and says to state them in a view's body, where the same file imports with every place kept.
+func TestDrawioInlineImportOfAMemberDraggedUnderAnInheritingPartIsRefused(t *testing.T) {
+	m, rendering, options := drawioModel(t, twoTreesModel, "T::parts")
+	document, exported := drawioExport(t, rendering, options)
+	cell := memberUnder("T::Tank::level", "T::Plant::tank")(exported)
+	if cell == nil {
+		t.Fatal("the export draws no level under Plant::tank")
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, shifted(t, 40, 30)(document, cell.ID))
+	res, err := ImportDrawio(imp, true, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	const want = "T::Plant::spare::level and T::Plant::tank::level and T::Tank::level are a member their owners inherit, declared elsewhere; state a Layout about each in the body of a view"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("inline import: %v, result %v, want a refusal saying %q", err, res, want)
+	}
+}
+
 const reexportedMemberModel = `package Q { part def A { part x; } }
 package P {
 	public import Q::A::x;
