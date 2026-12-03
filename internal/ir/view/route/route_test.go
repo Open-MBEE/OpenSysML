@@ -80,7 +80,17 @@ func TestRoutesAreDeterministicAndSkipUnknownEnds(t *testing.T) {
 	}
 	edges := []Edge{{From: "a", To: "b"}, {From: "b", To: "c"}, {From: "c", To: "a"}, {From: "a", To: "ghost"}}
 	first := routeOrFail(t, shapes, edges, nil)
-	second := routeOrFail(t, shapes, edges, nil)
+	for i := range edges {
+		edges[i].Index = i
+	}
+	again, err := routeAll(shapes, edges, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := make(map[int][]Point, len(again))
+	for _, r := range again {
+		second[r.Index] = r.Points
+	}
 	if !reflect.DeepEqual(first, second) {
 		t.Errorf("routes differ between runs:\n%v\n%v", first, second)
 	}
@@ -154,5 +164,58 @@ func TestRoutesAFlushPinUnderAGenericOne(t *testing.T) {
 	}
 	if first := routes[0].Points[0]; first != (Point{X: 100, Y: 40}) {
 		t.Errorf("route starts at %v, want the pin at (100, 40)", first)
+	}
+}
+
+// A drawing routed before gets the routes the router gave it, in a copy of its
+// own, and a drawing differing anywhere Routes reads is routed for itself.
+func TestRoutesOfADrawingRoutedBeforeAreItsOwn(t *testing.T) {
+	shapes := []Shape{
+		{ID: "a", Box: Box{X: 0, Y: 0, Width: 80, Height: 40}, Ports: []Port{{ID: "p", Side: East, Offset: 0.5}}},
+		{ID: "b", Box: Box{X: 300, Y: 200, Width: 80, Height: 40}},
+	}
+	edges := []Edge{{Index: 0, From: "a", FromPort: "p", To: "b"}}
+	bounds := &Box{X: -100, Y: -100, Width: 600, Height: 500}
+	want, err := routeAll(shapes, edges, bounds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		got, err := Routes(shapes, edges, bounds)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("routes %v, want the router's %v", got, want)
+		}
+		got[0].Points[0].X += 1000
+	}
+
+	key := routeKey(shapes, edges, bounds)
+	vary := map[string]func(s []Shape, e []Edge, b **Box){
+		"shape id":     func(s []Shape, _ []Edge, _ **Box) { s[1].ID = "c" },
+		"shape box":    func(s []Shape, _ []Edge, _ **Box) { s[1].Box.Height++ },
+		"port id":      func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].ID = "q" },
+		"port side":    func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Side = South },
+		"port offset":  func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Offset = 0.25 },
+		"port flush":   func(s []Shape, _ []Edge, _ **Box) { s[0].Ports[0].Flush = true },
+		"port owner":   func(s []Shape, _ []Edge, _ **Box) { s[1].Ports, s[0].Ports = s[0].Ports, nil },
+		"edge index":   func(_ []Shape, e []Edge, _ **Box) { e[0].Index = 1 },
+		"edge ends":    func(_ []Shape, e []Edge, _ **Box) { e[0].From, e[0].To = "b", "a" },
+		"edge port":    func(_ []Shape, e []Edge, _ **Box) { e[0].FromPort, e[0].ToPort = "", "p" },
+		"bounds":       func(_ []Shape, _ []Edge, b **Box) { *b = &Box{X: -100, Y: -100, Width: 600, Height: 501} },
+		"no bounds":    func(_ []Shape, _ []Edge, b **Box) { *b = nil },
+		"no edge":      func(_ []Shape, e []Edge, _ **Box) { e[0] = Edge{} },
+		"split string": func(s []Shape, _ []Edge, _ **Box) { s[0].ID, s[0].Ports[0].ID = "ap", "" },
+	}
+	for name, change := range vary {
+		s := []Shape{shapes[0], shapes[1]}
+		s[0].Ports = []Port{shapes[0].Ports[0]}
+		e := []Edge{edges[0]}
+		b := bounds
+		change(s, e, &b)
+		if routeKey(s, e, b) == key {
+			t.Errorf("a drawing differing in its %s shares the key", name)
+		}
 	}
 }
