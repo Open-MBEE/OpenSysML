@@ -583,9 +583,9 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 	declared, _ := cc.featuringOwners(sym)
 	if !cc.model.IsTypeFeatureMember(sym) {
 		if owner := owningType(sym); owner != nil {
-			// The owning type of a feature that is not variable stays a featuring type beside the
-			// declared ones (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing, isFeaturingType).
-			if len(declared) == 0 || (!slices.Contains(declared, owner) && !cc.model.FeatureIsVariable(sym)) {
+			// The owning type stays a featuring type beside the declared ones, for a variable feature as the
+			// type its snapshots feature is of (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing).
+			if !slices.Contains(declared, owner) {
 				declared = append(declared, owner)
 			}
 			return declared

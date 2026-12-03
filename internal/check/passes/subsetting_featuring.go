@@ -67,7 +67,7 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 		return
 	}
 	// A package-level feature is featured by Anything, so Feature::canAccess holds for it everywhere.
-	if cc.model.CanAccess(sym, subsetted) {
+	if cc.model.CanAccess(sym, subsetted) && cc.canAccessChainedFrom(sym, subsetted) {
 		return
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{
@@ -77,4 +77,17 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 		Code:     "subsetting-featuring-types",
 		Source:   "constraint",
 	})
+}
+
+// canAccessChainedFrom reports whether sym can access each first feature a declared chain leads
+// through: the chain has that feature's featuring types too (KerML deriveFeatureFeaturingType).
+func (cc *constraintChecker) canAccessChainedFrom(sym, chain *symbols.Symbol) bool {
+	seen := map[*symbols.Symbol]bool{chain: true}
+	for first := cc.firstChainingFeature(chain); first != nil && !seen[first]; first = cc.firstChainingFeature(first) {
+		seen[first] = true
+		if !cc.model.CanAccess(sym, first) {
+			return false
+		}
+	}
+	return true
 }

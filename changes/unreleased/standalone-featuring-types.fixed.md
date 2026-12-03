@@ -19,6 +19,12 @@
   reports it. `Base::Anything` named as a featuring type no longer makes a feature
   inaccessible from a package-level reference; a connector featured by it and by its owning
   type still reaches none of that type's features.
+  A feature that subsets such a chain from outside `A` is reported too, as
+  `subsetting-featuring-types`. A variable feature keeps its owning type's restriction beside
+  the featuring types it declares, `Base::Anything` included: a reference to it or a connector
+  end naming it from a type that does not conform to the owning type is now reported, as the
+  pilot implementation reports it. A multiplicity featured by a classifier its feature lacks is
+  now reported as `multiplicity-featuring-type` when the feature names `Base::Anything`.
   The reflective reads agree: `GetElementProperties` and the api-json element form answer
   `featuringType` with the declared type too, which the pilot's export leaves out.
   When only some documents are written, a `featuring` declaration naming a feature or a
