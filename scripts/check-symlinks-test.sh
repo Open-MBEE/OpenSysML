@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Exercises scripts/check-symlinks.sh against throwaway repositories: a link
 # to a tracked file or directory passes; a dangling, an absolute, an escaping or an
-# untracked-target one fails and is named.
+# untracked-target one fails and is named, whatever its name and wherever in a chain
+# of links the fault lies.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-symlinks.sh"
@@ -28,16 +29,21 @@ make_repo() {
 	echo built >"$dir/untracked"
 }
 
-# expect <name> <target> <exit code> <text the output must hold>
-expect() {
-	local name=$1 target=$2 want=$3 text=$4 out code=0
-	make_repo "$work/$name" "$target"
-	out=$("$script" "$work/$name" 2>&1) || code=$?
+# check <name> <directory> <exit code> <text the output must hold>
+check() {
+	local name=$1 dir=$2 want=$3 text=$4 out code=0
+	out=$("$script" "$dir" 2>&1) || code=$?
 	if [[ "$code" -eq "$want" && "$out" == *"$text"* ]]; then
 		ok "$name"
 	else
 		fail "$name: exit $code, want $want with '$text'; got: $out"
 	fi
+}
+
+# expect <name> <target> <exit code> <text the output must hold>
+expect() {
+	make_repo "$work/$1" "$2"
+	check "$1" "$work/$1" "$3" "$4"
 }
 
 echo outside >"$work/outside"
@@ -48,5 +54,31 @@ expect absolute /etc/hostname 1 "absolute symlink: sub/LICENSE -> /etc/hostname"
 expect escaping ../../outside 1 "symlink leaves the tree: sub/LICENSE -> ../../outside"
 expect untracked ../untracked 1 "symlink to an untracked path: sub/LICENSE -> ../untracked"
 expect gitdir ../.git/HEAD 1 "symlink to an untracked path: sub/LICENSE -> ../.git/HEAD"
+
+# A chain of links resolves only when every link in it is tracked: an untracked one
+# is absent from an archive, where the tracked link then dangles.
+make_repo "$work/chain" L2
+ln -s ../LICENSE "$work/chain/sub/L2"
+check untracked-chain "$work/chain" 1 "symlink to an untracked path: sub/LICENSE -> L2"
+git -C "$work/chain" add -A
+check tracked-chain "$work/chain" 0 "2 tracked symlinks resolve"
+
+make_repo "$work/loop" L2
+ln -s LICENSE "$work/loop/sub/L2"
+git -C "$work/loop" add -A
+check loop "$work/loop" 1 "dangling symlink: sub/LICENSE -> L2"
+
+mkdir -p "$work/plain/sub"
+ln -s ../nowhere "$work/plain/sub/LICENSE"
+check not-a-repository "$work/plain" 2 "not a git repository"
+
+make_repo "$work/newline" ../LICENSE
+ln -s nowhere "$work/newline/sub/x"$'\n'"y"
+git -C "$work/newline" add -A
+check newline-name "$work/newline" 1 "dangling symlink: \$'sub/x\\ny' -> nowhere"
+
+# Given a subdirectory, the links under it still resolve against the whole repository.
+make_repo "$work/subdir" ../LICENSE
+check subdirectory "$work/subdir/sub" 0 "1 tracked symlinks resolve"
 
 exit "$failed"

@@ -1,15 +1,117 @@
 #!/usr/bin/env bash
 # Fails when a tracked symbolic link does not resolve to a tracked path inside the
-# tree: one that dangles, has an absolute target, or names an untracked path such as
-# .git. GitHub cannot unpack the repository as an action
-# (`uses: Open-MBEE/OpenSysML@<ref>`) over a link that dangles in its archive.
+# tree: one that dangles, has an absolute target, or reaches an untracked path such as
+# .git, directly or through another link. GitHub cannot unpack the repository as an
+# action (`uses: Open-MBEE/OpenSysML@<ref>`) over a link that dangles in its archive,
+# so each link is resolved against the index, which is what an archive holds, rather
+# than against the files of this checkout.
 #
 # Usage: scripts/check-symlinks.sh [directory]   (default: this repository)
+# Checks the tracked links under the directory against the repository that holds it.
 set -euo pipefail
 
-root=${1:-"$(dirname "${BASH_SOURCE[0]}")/.."}
-cd "$root"
-root=$(pwd -P)
+dir=${1:-"$(dirname "${BASH_SOURCE[0]}")/.."}
+cd "$dir"
+if ! top=$(git rev-parse --show-toplevel 2>/dev/null); then
+	echo "not a git repository: $(pwd -P)" >&2
+	exit 2
+fi
+
+# A path as one line of a message: quoted when it holds a control character.
+show() {
+	if [[ "$1" == *[[:cntrl:]]* ]]; then
+		printf '%q' "$1"
+	else
+		printf '%s' "$1"
+	fi
+}
+
+# Sets kind to what the index holds at the repository path $1 (none, file, dir or
+# link) and object to its object name.
+lookup() {
+	local entry='' meta mode
+	IFS= read -r -d '' entry < <(git -C "$top" ls-files -s -z -- ":(literal)$1") || true
+	kind=none
+	object=
+	[[ -n "$entry" ]] || return 0
+	meta=${entry%%$'\t'*}
+	mode=${meta%% *}
+	if [[ "${entry#*$'\t'}" != "$1" || "$mode" == 160000 ]]; then
+		kind=dir
+	elif [[ "$mode" == 120000 ]]; then
+		kind="link"
+	else
+		kind="file"
+	fi
+	object=${meta#* }
+	object=${object%% *}
+}
+
+# Sets problem to why the tracked link $1 with target $2 does not resolve to a tracked
+# path, or to nothing when it does. Follows the target one component at a time through
+# the index, so a link in the middle of the chain must be tracked as well.
+resolve() {
+	local link=$1 target=$2 hops=0 component candidate
+	local -a at=() pending=() parts=()
+	problem=
+	if [[ "$link" == */* ]]; then
+		IFS=/ read -r -d '' -a at < <(printf '%s\0' "${link%/*}") || true
+	fi
+	IFS=/ read -r -d '' -a pending < <(printf '%s\0' "$target") || true
+	while [[ ${#pending[@]} -gt 0 ]]; do
+		component=${pending[0]}
+		pending=("${pending[@]:1}")
+		case "$component" in
+		'' | .) continue ;;
+		..)
+			if [[ ${#at[@]} -eq 0 ]]; then
+				if [[ -e "$top/$link" ]]; then
+					problem="symlink leaves the tree"
+				else
+					problem="dangling symlink"
+				fi
+				return 0
+			fi
+			unset 'at[-1]'
+			continue
+			;;
+		esac
+		candidate=$(
+			IFS=/
+			echo "${at[*]:+${at[*]}/}$component"
+		)
+		lookup "$candidate"
+		case "$kind" in
+		none)
+			if [[ -e "$top/$candidate" || -L "$top/$candidate" ]]; then
+				# Present in this checkout but in no archive of the tree: .git, a
+				# build output, an untracked link.
+				problem="symlink to an untracked path"
+			else
+				problem="dangling symlink"
+			fi
+			return 0
+			;;
+		link)
+			hops=$((hops + 1))
+			target=$(git -C "$top" cat-file blob "$object")
+			if [[ "$hops" -gt 40 || "$target" == /* ]]; then
+				problem="dangling symlink"
+				return 0
+			fi
+			IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$target") || true
+			pending=("${parts[@]}" "${pending[@]}")
+			;;
+		file)
+			if [[ ${#pending[@]} -gt 0 ]]; then
+				problem="dangling symlink"
+				return 0
+			fi
+			;;
+		dir) at+=("$component") ;;
+		esac
+	done
+}
 
 fail=0
 count=0
@@ -17,26 +119,21 @@ while IFS= read -r -d '' entry; do
 	# `<mode> <object> <stage>\t<path>`; 120000 is a symbolic link.
 	[[ "$entry" == 120000\ * ]] || continue
 	path=${entry#*$'\t'}
+	object=${entry#* }
+	object=${object%% *}
 	count=$((count + 1))
-	target=$(git cat-file blob "$(cut -d' ' -f2 <<<"$entry")")
+	target=$(git -C "$top" cat-file blob "$object")
 	if [[ "$target" == /* ]]; then
-		echo "absolute symlink: $path -> $target" >&2
-		fail=1
-	elif [[ ! -e "$path" ]]; then
-		echo "dangling symlink: $path -> $target" >&2
-		fail=1
+		problem="absolute symlink"
 	else
-		resolved=$(realpath -- "$path")
-		if [[ "$resolved" != "$root" && "$resolved" != "$root"/* ]]; then
-			echo "symlink leaves the tree: $path -> $target" >&2
-			fail=1
-		elif [[ "$resolved" != "$root" && -z "$(git ls-files -- ":(literal)${resolved#"$root"/}" | head -n 1)" ]]; then
-			# Present in this checkout but in no archive of the tree: .git, a build output.
-			echo "symlink to an untracked path: $path -> $target" >&2
-			fail=1
-		fi
+		resolve "$path" "$target"
 	fi
-done < <(git ls-files -s -z)
+	if [[ -n "$problem" ]]; then
+		echo "$problem: $(show "$path") -> $(show "$target")" >&2
+		fail=1
+	fi
+done < <(git ls-files -s -z --full-name)
+wait $!
 
 if [[ "$fail" -ne 0 ]]; then
 	echo "every tracked symlink must resolve to a tracked path inside the repository" >&2
