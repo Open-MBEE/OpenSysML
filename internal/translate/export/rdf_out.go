@@ -2849,10 +2849,12 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 		}
 		// Keep the term the end's ReferenceSubsetting reaches, as reflection
 		// derives it; the selector stays on the end the connectorEnd links reach.
-		if related := end.targetTerm.Value == ""; end.noCollapse {
-		} else if !e.connectorEndUnresolved(end.ownerSym) {
+		related := end.targetTerm.Value == ""
+		switch {
+		case end.noCollapse:
+		case !e.connectorEndUnresolved(end.ownerSym):
 			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
-		} else if related && end.ends == 2 && end.index == 0 && reference.IsIRI() {
+		case related && end.ends == 2 && end.index == 0 && reference.IsIRI():
 			// The resolved first end stays the Relationship::source.
 			e.graph.Add(subject, e.sysml(pSource), reference)
 		}
