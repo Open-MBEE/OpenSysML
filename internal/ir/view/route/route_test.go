@@ -4,6 +4,8 @@ package route
 
 import (
 	"reflect"
+	"slices"
+	"strconv"
 	"testing"
 )
 
@@ -216,6 +218,29 @@ func TestRoutesOfADrawingRoutedBeforeAreItsOwn(t *testing.T) {
 		change(s, e, &b)
 		if routeKey(s, e, b) == key {
 			t.Errorf("a drawing differing in its %s shares the key", name)
+		}
+	}
+}
+
+// The memo holds no more drawings than its limit, and drops the oldest first.
+func TestRouteMemoDropsTheOldestDrawingPastItsLimit(t *testing.T) {
+	var memo routeMemo
+	key := func(i int) string { return strconv.Itoa(i) }
+	for i := range routeMemoLimit + 2 {
+		memo.put(key(i), []Route{{Index: i}})
+	}
+	if len(memo.routes) != routeMemoLimit {
+		t.Fatalf("memo holds %d drawings, want %d", len(memo.routes), routeMemoLimit)
+	}
+	if slices.Contains(memo.order[:], key(0)) || slices.Contains(memo.order[:], key(1)) {
+		t.Error("the memo still refers to the key of a drawing it dropped")
+	}
+	for i := range routeMemoLimit + 2 {
+		got, ok := memo.get(key(i))
+		if want := i >= 2; ok != want {
+			t.Errorf("drawing %d kept = %v, want %v", i, ok, want)
+		} else if ok && got[0].Index != i {
+			t.Errorf("drawing %d has the routes of drawing %d", i, got[0].Index)
 		}
 	}
 }

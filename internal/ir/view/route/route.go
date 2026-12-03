@@ -41,7 +41,8 @@ var routed routeMemo
 type routeMemo struct {
 	mu     sync.Mutex
 	routes map[string][]Route
-	order  []string
+	order  [routeMemoLimit]string
+	next   int
 }
 
 func (m *routeMemo) get(key string) ([]Route, bool) {
@@ -61,12 +62,12 @@ func (m *routeMemo) put(key string, routes []Route) {
 	if m.routes == nil {
 		m.routes = make(map[string][]Route)
 	}
-	if len(m.order) == routeMemoLimit {
-		delete(m.routes, m.order[0])
-		m.order = m.order[1:]
+	if len(m.routes) == routeMemoLimit {
+		delete(m.routes, m.order[m.next])
 	}
 	m.routes[key] = cloneRoutes(routes)
-	m.order = append(m.order, key)
+	m.order[m.next] = key
+	m.next = (m.next + 1) % routeMemoLimit
 }
 
 func cloneRoutes(routes []Route) []Route {
