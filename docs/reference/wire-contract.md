@@ -1401,6 +1401,30 @@ eight steps ended at an object from which the target is reachable, the response 
 path; an id or name nothing materialized is `NOT_FOUND`, a path through no object
 `INVALID_ARGUMENT`, and a service without the capability `UNIMPLEMENTED`.
 
+### `GetInstance`: one held object, by id or by path
+
+`instances` holds at most 1000 objects, eight levels deep, so a feature value of a larger
+graph can name an `instanceId` that `instances` does not hold. The object is still held by
+the service, and `GetInstance` (capability `instance_fetch`) answers it:
+
+```console
+$ … /GetInstance -d '{"modelHash":"…","object":{"instanceId":"1001"}}'
+$ … /GetInstance -d '{"modelHash":"…","object":{"path":"graphRoot.leaves[1000]"}}'
+```
+
+```json
+{"instance": {"id": "1001", "typeSymbolId": "Leaf", "featureValues": { … }}, "instances": [ … ]}
+```
+
+`object` names the object as `InstancePaths` takes it. The response has the shape of
+`Instantiate`'s: `instance` is the object and `instances` everything reachable from it,
+`instance` included, serialized from that object under the same bounds, so `reachedBy` is
+absent on `instance` and relative to it on the others. Nothing is instantiated: the ids are
+those `Instantiate` answered, and the model's population gains no root. A graph fetched this
+way can be cut in its turn, and is read on the same way. An id or name nothing materialized
+is `NOT_FOUND`, a request naming no object or a path through no object `INVALID_ARGUMENT`,
+and a service without the capability `UNIMPLEMENTED`.
+
 An error on one feature does not fail the call. `conformance/fixtures/cyclic.sysml` defines
 `a = b + 1.0` and `b = a + 1.0`:
 

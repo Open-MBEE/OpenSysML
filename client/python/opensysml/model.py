@@ -976,15 +976,43 @@ class Model:
         """
         return self._client.instantiate(symbol_id, self._hash)
 
+    def get_instance(self, instance):
+        """Fetch one object this model's population already holds, with the
+        graph below it. It is how to read on from an ``InstanceRef``, which an
+        instantiated graph leaves where the service's bound cut it; nothing is
+        instantiated.
+
+        Args:
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as, its id (``#2``), or a path through feature values from
+                either (``Garage::car.wheels[2]``)
+
+        Returns:
+            Instance: the object, with its feature values and nested objects
+
+        Raises:
+            SymbolNotFoundError: no object has the id or the name
+            ModelNotFoundError: If the service no longer holds this model
+            MissingCapabilityError: If the service predates ``instance_fetch``
+
+        Example:
+            >>> leaf = root["leaves"][-1]     # an InstanceRef past the bound
+            >>> model.get_instance(leaf).mass
+            7
+        """
+        return self._client.get_instance(instance, self._hash)
+
     def instance_paths(self, instance):
         """List every root-relative usage path that reaches one object this
         model's population holds, aliases through connector ends and reference
         usages included; what ``Instance.paths()`` asks for.
 
         Args:
-            instance (int | str): the object by id, or by path: the qualified
-                name it was instantiated as, its id (``#2``), or a path through
-                feature values from either (``Garage::car.wheels[2]``)
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as, its id (``#2``), or a path through feature values from
+                either (``Garage::car.wheels[2]``)
 
         Returns:
             InstancePaths: the paths in traversal order, a list of InstancePath

@@ -5,7 +5,7 @@ $OPENSYSML_REQUIRE_SERVICE set, as CI sets it, an absent service fails instead.
 """
 import pytest
 from opensysml import Connection
-from opensysml.errors import ExecutionError
+from opensysml.errors import ExecutionError, SymbolNotFoundError
 from tests.service_gate import skip_or_fail_without_service
 
 @pytest.mark.integration
@@ -76,6 +76,33 @@ class TestRuntimeIntegration:
         assert instance.type_symbol_id == "Test::SimplePart"
         assert instance.id > 0
     
+    def test_get_instance_fetches_what_a_cut_graph_omits(self):
+        """An object the Instantiate graph names but does not hold is fetched
+        by reference, id or path, with the graph below it."""
+        from opensysml.values import InstanceRef
+
+        src = """
+        part def Core { attribute mass : ScalarValues::Integer = 7; }
+        part def Leaf { part core : Core; }
+        part graphRoot { part leaves : Leaf [600]; }
+        """
+        model = self.conn.load_from_content(src)
+        root = model.instantiate("graphRoot")
+        leaves = root["leaves"]
+        omitted = [(i + 1, leaf) for i, leaf in enumerate(leaves) if isinstance(leaf, InstanceRef)]
+        assert omitted, "the graph omits no leaf"
+        position, ref = omitted[-1]
+
+        by_ref = model.get_instance(ref)
+        assert by_ref.id == ref.id and by_ref.type_symbol_id == "Leaf"
+        assert by_ref.core.mass == 7
+        assert model.get_instance(ref.id).core.id == by_ref.core.id
+        by_path = model.get_instance(f"graphRoot.leaves[{position}]")
+        assert by_path.id == ref.id and by_path.core.id == by_ref.core.id
+        assert [str(path) for path in model.instance_paths(ref)] == [f"graphRoot.leaves[{position}]"]
+        with pytest.raises(SymbolNotFoundError):
+            model.get_instance(10 ** 9)
+
     def test_instantiate_returns_pythonic_values(self):
         """Slot values arrive as Python scalars, not protobuf messages."""
         src = '''

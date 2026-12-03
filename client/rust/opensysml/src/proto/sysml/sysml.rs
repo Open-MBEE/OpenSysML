@@ -1455,6 +1455,32 @@ pub struct InstantiateResponse {
     #[prost(message, repeated, tag="4")]
     pub instances: ::prost::alloc::vec::Vec<Instance>,
 }
+/// GetInstanceRequest names one object of the model's population.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The object, by id or by path. Fails with NOT_FOUND when no object of the
+    /// model's population has the id or the name, INVALID_ARGUMENT when neither
+    /// is given or the path reaches no object.
+    #[prost(message, optional, tag="2")]
+    pub object: ::core::option::Option<DocumentObject>,
+}
+/// GetInstanceResponse is the object's graph in the shape Instantiate answers,
+/// serialized from the object under the same bounds: `reached_by` is unset for
+/// `instance` and relative to it for the others.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceResponse {
+    #[prost(message, optional, tag="1")]
+    pub instance: ::core::option::Option<Instance>,
+    /// Every instance reachable from `instance`, including `instance` itself.
+    #[prost(message, repeated, tag="2")]
+    pub instances: ::prost::alloc::vec::Vec<Instance>,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+    #[prost(message, repeated, tag="4")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+}
 /// InstancePathsRequest asks for every root-relative usage path that reaches
 /// one object: the paths by which a client can address it, and so the parts
 /// that share it. A port and the connector end referencing it, or an object and

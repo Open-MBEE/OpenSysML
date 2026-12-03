@@ -58,6 +58,7 @@ from opensysml.capabilities import (
     CAPABILITY_ENGINES,
     CAPABILITY_EVALUATE_SUBJECT,
     CAPABILITY_FEATURE_VALUES,
+    CAPABILITY_INSTANCE_FETCH,
     CAPABILITY_INSTANCE_PATHS,
     CAPABILITY_FUNCTION_VALUES,
     CAPABILITY_IMPLICIT_PARAMETERS,
@@ -2642,6 +2643,45 @@ class Connection:
         graph = {inst.id: inst for inst in response.instances}
         return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
 
+    def get_instance(self, instance, model_hash):
+        """Fetch one object the service already holds for the model, with the
+        graph below it (the GetInstance RPC). It is how to read on from an
+        ``InstanceRef``: an object an instantiated graph names but, cut at the
+        service's bound, does not hold. Nothing is instantiated.
+
+        Args:
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as (``Garage::car``), its id (``#2``), or a path through
+                feature values from either (``Garage::car.wheels[2]``; indexes
+                count from 1)
+            model_hash (str): Hash from ParseFile response
+
+        Returns:
+            Instance: the object, resolving what is reachable from it within
+            the bound of one graph
+
+        Raises:
+            SymbolNotFoundError: no object has the id or the name
+            ValueError: the path reaches no object
+            TypeError: ``instance`` is no id, reference or path
+            ModelNotFoundError: If the service no longer holds the model
+            MissingCapabilityError: If the service predates ``instance_fetch``
+        """
+        from opensysml.instance import Instance
+
+        obj = _document_object(instance)
+        self._require_instance_fetch()
+        self._require_feature_values()
+        req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
+        with translate_rpc_errors(not_found=SymbolNotFoundError):
+            response = self._stub.GetInstance(req)
+        if response.error:
+            wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
+            raise ExecutionError(response.error, diagnostics=wrapped_diags)
+        graph = {inst.id: inst for inst in response.instances}
+        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the
         service holds for the model (the InstancePaths RPC): from each object
@@ -2649,10 +2689,11 @@ class Connection:
         through connector ends and reference usages included.
 
         Args:
-            instance (int | str): the object by id, or by path: the qualified
-                name it was instantiated as (``Garage::car``), its id (``#2``),
-                or a path through feature values from either
-                (``Garage::car.wheels[2]``; indexes count from 1)
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as (``Garage::car``), its id (``#2``), or a path through
+                feature values from either (``Garage::car.wheels[2]``; indexes
+                count from 1)
             model_hash (str): Hash from ParseFile response
 
         Returns:
@@ -2670,11 +2711,7 @@ class Connection:
         from opensysml.instance import InstancePath, InstancePaths
 
         self._require_instance_paths()
-        if isinstance(instance, str):
-            obj = sysml_pb2.DocumentObject(path=instance)
-        else:
-            obj = sysml_pb2.DocumentObject(instance_id=int(instance))
-        req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=obj)
+        req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=_document_object(instance))
         with translate_rpc_errors():
             response = self._stub.InstancePaths(req)
         if response.error:
@@ -4059,6 +4096,14 @@ class Connection:
             upgrade_remedy(CAPABILITY_FEATURE_VALUES),
         )
 
+    def _require_instance_fetch(self):
+        """Refuse to fetch an object from a service without the GetInstance RPC."""
+        require(
+            self.server_info(),
+            CAPABILITY_INSTANCE_FETCH,
+            upgrade_remedy(CAPABILITY_INSTANCE_FETCH),
+        )
+
     def _require_instance_paths(self):
         """Refuse to list paths from a service without the InstancePaths RPC."""
         require(
@@ -4257,6 +4302,22 @@ class Connection:
             if _private_services.get(service.key) is service:
                 del _private_services[service.key]
         service.stop()
+
+
+def _document_object(instance):
+    """The DocumentObject naming an object by path (a str) or by id (an int,
+    an InstanceRef or an Instance)."""
+    if isinstance(instance, str):
+        return sysml_pb2.DocumentObject(path=instance)
+    if not isinstance(instance, (int, InstanceRef)):
+        instance = getattr(instance, "id", instance)
+    if isinstance(instance, InstanceRef):
+        instance = instance.id
+    if isinstance(instance, bool) or not isinstance(instance, int):
+        raise TypeError(
+            f"an object is named by id, InstanceRef, Instance or path, not {type(instance).__name__}"
+        )
+    return sysml_pb2.DocumentObject(instance_id=instance)
 
 
 def _lookup_kind(name):

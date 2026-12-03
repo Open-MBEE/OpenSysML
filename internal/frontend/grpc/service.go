@@ -131,6 +131,10 @@ const CapabilityImportData = "import_data"
 // in an instantiated graph, which says how the traversal reached it.
 const CapabilityInstancePaths = "instance_paths"
 
+// CapabilityInstanceFetch names the GetInstance RPC, which answers the graph
+// of an object the service already holds, by id or by path.
+const CapabilityInstanceFetch = "instance_fetch"
+
 // CapabilityCompareResults names the CompareResults RPC, which runs the
 // configurations a tool's results sidecar indexes and tables the tool's
 // distributions of their observables beside the runs'.
@@ -470,6 +474,7 @@ var capabilities = []string{
 	CapabilityImportData,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
+	CapabilityInstanceFetch,
 	CapabilityCheck,
 	CapabilityConvertDocuments,
 	CapabilityConvertCompact,

@@ -613,6 +613,45 @@ def test_channel_options_bound_no_message_size():
     assert options['grpc.max_send_message_length'] == -1
 
 
+def test_get_instance_names_the_object_by_id_reference_or_path():
+    from opensysml.values import InstanceRef
+
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        leaf = sysml_pb2.Instance(id=7, type_symbol_id="Leaf")
+        leaf.feature_values["core"].value.instance_id = 8
+        mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(
+            instance=leaf, instances=[leaf, sysml_pb2.Instance(id=8, type_symbol_id="Core")],
+        )
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'):
+                by_id = conn.get_instance(7, "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance(InstanceRef(7), "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance(by_id, "abc")
+                assert mock_stub.GetInstance.call_args[0][0].object.instance_id == 7
+                conn.get_instance("graphRoot.leaves[7]", "abc")
+                request = mock_stub.GetInstance.call_args[0][0]
+            assert request.model_hash == "abc"
+            assert request.object.path == "graphRoot.leaves[7]" and request.object.instance_id == 0
+            assert by_id.id == 7 and by_id["core"].id == 8 and by_id["core"].type_symbol_id == "Core"
+            with patch.object(conn, '_require_instance_fetch'), pytest.raises(TypeError):
+                conn.get_instance(True, "abc")
+
+
+def test_get_instance_is_refused_without_the_capability():
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.13.0", capabilities=["feature_values"])
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with pytest.raises(MissingCapabilityError):
+                conn.get_instance(7, "abc")
+            mock_stub.GetInstance.assert_not_called()
+
+
 def test_instance_paths_keep_the_truncation_flag():
     with patch('grpc.insecure_channel'):
         mock_stub = Mock()

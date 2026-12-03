@@ -27,6 +27,7 @@ const (
 	SysMLService_Evaluate_FullMethodName             = "/sysml.SysMLService/Evaluate"
 	SysMLService_Instantiate_FullMethodName          = "/sysml.SysMLService/Instantiate"
 	SysMLService_InstancePaths_FullMethodName        = "/sysml.SysMLService/InstancePaths"
+	SysMLService_GetInstance_FullMethodName          = "/sysml.SysMLService/GetInstance"
 	SysMLService_ExecuteAction_FullMethodName        = "/sysml.SysMLService/ExecuteAction"
 	SysMLService_ExecuteState_FullMethodName         = "/sysml.SysMLService/ExecuteState"
 	SysMLService_Convert_FullMethodName              = "/sysml.SysMLService/Convert"
@@ -79,6 +80,10 @@ type SysMLServiceClient interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(ctx context.Context, in *InstancePathsRequest, opts ...grpc.CallOption) (*InstancePathsResponse, error)
+	// The graph of an object the service already holds, named by id or by path:
+	// how a client reads on from an `instance_id` an Instantiate graph does not
+	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(ctx context.Context, in *GetInstanceRequest, opts ...grpc.CallOption) (*GetInstanceResponse, error)
 	ExecuteAction(ctx context.Context, in *ExecuteActionRequest, opts ...grpc.CallOption) (*ExecuteActionResponse, error)
 	ExecuteState(ctx context.Context, in *ExecuteStateRequest, opts ...grpc.CallOption) (*ExecuteStateResponse, error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -257,6 +262,15 @@ func (c *sysMLServiceClient) Instantiate(ctx context.Context, in *InstantiateReq
 func (c *sysMLServiceClient) InstancePaths(ctx context.Context, in *InstancePathsRequest, opts ...grpc.CallOption) (*InstancePathsResponse, error) {
 	out := new(InstancePathsResponse)
 	err := c.cc.Invoke(ctx, SysMLService_InstancePaths_FullMethodName, in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sysMLServiceClient) GetInstance(ctx context.Context, in *GetInstanceRequest, opts ...grpc.CallOption) (*GetInstanceResponse, error) {
+	out := new(GetInstanceResponse)
+	err := c.cc.Invoke(ctx, SysMLService_GetInstance_FullMethodName, in, out, opts...)
 	if err != nil {
 		return nil, err
 	}
@@ -513,6 +527,10 @@ type SysMLServiceServer interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *InstancePathsRequest) (*InstancePathsResponse, error)
+	// The graph of an object the service already holds, named by id or by path:
+	// how a client reads on from an `instance_id` an Instantiate graph does not
+	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(context.Context, *GetInstanceRequest) (*GetInstanceResponse, error)
 	ExecuteAction(context.Context, *ExecuteActionRequest) (*ExecuteActionResponse, error)
 	ExecuteState(context.Context, *ExecuteStateRequest) (*ExecuteStateResponse, error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -645,6 +663,9 @@ func (UnimplementedSysMLServiceServer) Instantiate(context.Context, *Instantiate
 }
 func (UnimplementedSysMLServiceServer) InstancePaths(context.Context, *InstancePathsRequest) (*InstancePathsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method InstancePaths not implemented")
+}
+func (UnimplementedSysMLServiceServer) GetInstance(context.Context, *GetInstanceRequest) (*GetInstanceResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetInstance not implemented")
 }
 func (UnimplementedSysMLServiceServer) ExecuteAction(context.Context, *ExecuteActionRequest) (*ExecuteActionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ExecuteAction not implemented")
@@ -874,6 +895,24 @@ func _SysMLService_InstancePaths_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SysMLServiceServer).InstancePaths(ctx, req.(*InstancePathsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SysMLService_GetInstance_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetInstanceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SysMLServiceServer).GetInstance(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SysMLService_GetInstance_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SysMLServiceServer).GetInstance(ctx, req.(*GetInstanceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1366,6 +1405,10 @@ var SysMLService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "InstancePaths",
 			Handler:    _SysMLService_InstancePaths_Handler,
+		},
+		{
+			MethodName: "GetInstance",
+			Handler:    _SysMLService_GetInstance_Handler,
 		},
 		{
 			MethodName: "ExecuteAction",
