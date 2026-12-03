@@ -153,6 +153,10 @@ CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
 #: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
 CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
 
+#: An instance graph cut short reported as ``graph-*`` warnings. Without it a
+#: service says nothing of a cut, so ``Instance.complete`` is ``None``.
+CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
+
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
 #: crosses as an instance id, which is indistinguishable from an object of a

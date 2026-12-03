@@ -1255,6 +1255,8 @@ message InstantiateRequest {
 message InstantiateResponse {
   Instance instance = 1;
   string error = 2;
+  // A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+  // here names the references `instances` leaves out; without one it is whole.
   repeated Diagnostic diagnostics = 3;
   // Every instance reachable from `instance`, including `instance` itself, so a
   // client can resolve an `instance_id` feature value without a follow-up RPC.

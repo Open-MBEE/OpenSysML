@@ -30,6 +30,7 @@ from opensysml.capabilities import (
     CAPABILITY_AUTHORING,
     CAPABILITY_CONNECTION_AUTHORING,
     CAPABILITY_MEMBER_MODIFIERS,
+    CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
@@ -2618,7 +2619,9 @@ class Connection:
             model_hash (str): Hash from ParseFile response
             
         Returns:
-            Instance object
+            Instance object. Its ``diagnostics`` are the warnings the service
+            answered with, and ``complete`` is False when the graph was cut
+            short and a feature value names an object the graph does not hold.
             
         Raises:
             ExecutionError: If instantiation fails
@@ -2641,7 +2644,11 @@ class Connection:
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
 
     def get_instance(self, instance, model_hash):
         """Fetch one object the service already holds for the model, with the
