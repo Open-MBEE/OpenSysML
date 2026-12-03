@@ -649,16 +649,15 @@ def test_get_instance_keeps_the_cutoff_warnings_of_its_graph():
         leaf.feature_values["core"].value.instance_id = 8
         warning = sysml_pb2.Diagnostic(severity="warning", code="graph-depth-bound", message="graph cut at depth 8")
         mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=leaf, instances=[leaf], diagnostics=[warning])
-        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(
-            version="0.14.0", capabilities=["feature_values", "instance_fetch", "graph_cutoff_warnings"])
+        capabilities = ["feature_values", "instance_fetch", "graph_cutoff_warnings"]
+        mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.14.0", capabilities=capabilities)
         with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
             conn = Connection(port=50051, auto_start=False)
             cut = conn.get_instance(7, "abc")
             assert cut.complete is False and [d.code for d in cut.cutoffs] == ["graph-depth-bound"]
             mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=leaf, instances=[leaf])
             assert conn.get_instance(7, "abc").complete is True
-            mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(
-                version="0.13.0", capabilities=["feature_values", "instance_fetch"])
+            mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.13.0", capabilities=capabilities[:2])
             conn = Connection(port=50051, auto_start=False)
             assert conn.get_instance(7, "abc").complete is None
 
