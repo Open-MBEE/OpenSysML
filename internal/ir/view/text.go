@@ -312,6 +312,9 @@ func nodeHeadLine(node *Node, name string, shown Shown) string {
 	if collapsed(node) {
 		line += " collapsed"
 	}
+	if keywordHidden(node) {
+		line += " keyword hidden"
+	}
 	return line
 }
 

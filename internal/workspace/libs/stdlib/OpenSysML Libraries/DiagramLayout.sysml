@@ -14,12 +14,14 @@ library package DiagramLayout {
              * (item and flow features) and actions. Unset means drawn;
              * false means the modeler suppressed that compartment on this
              * symbol, so a renderer omits it rather than clipping it.
+             * showKeyword names the keyword line heading the box, the kind
+             * in guillemets («part def»): false leaves the name to head it.
              * A Layout that binds only collapsed or show… switches is legal
              * and places nothing: it folds the element, or hides its
-             * compartments, where the view lays it out itself. x and y are
-             * needed only to place the element and are bound together:
-             * binding one without the other is an error, and a size without
-             * a place is refused. */
+             * compartments or keyword, where the view lays it out itself.
+             * x and y are needed only to place the element and are bound
+             * together: binding one without the other is an error, and a
+             * size without a place is refused. */
         attribute x : ScalarValues::Real;
         attribute y : ScalarValues::Real;
         attribute width : ScalarValues::Real[0..1];
@@ -32,6 +34,7 @@ library package DiagramLayout {
         attribute showConstraints : ScalarValues::Boolean[0..1];
         attribute showItems : ScalarValues::Boolean[0..1];
         attribute showActions : ScalarValues::Boolean[0..1];
+        attribute showKeyword : ScalarValues::Boolean[0..1];
     }
 
     metadata def Route {
@@ -54,11 +57,13 @@ library package DiagramLayout {
 
     metadata def Style {
         doc /* How the annotated element is drawn: the colours of its fill,
-             * outline and text as "#RRGGBB", and the face, size in points and
-             * weight of its text. Each is optional; the drawing style supplies
-             * what is left unstated. */
+             * outline and text as "#RRGGBB", the thickness of its outline,
+             * or of the line of an edge, in points and greater than zero,
+             * and the face, size in points and weight of its text. Each is
+             * optional; the drawing style supplies what is left unstated. */
         attribute fill : ScalarValues::String[0..1];
         attribute line : ScalarValues::String[0..1];
+        attribute lineWidth : ScalarValues::Real[0..1];
         attribute text : ScalarValues::String[0..1];
         attribute font : ScalarValues::String[0..1];
         attribute fontSize : ScalarValues::Real[0..1];

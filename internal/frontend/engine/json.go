@@ -459,6 +459,8 @@ type JRenderGeometry struct {
 	Collapsed bool    `json:"collapsed,omitempty"`
 	// Unplaced marks a layout that only folds or hides: x and y carry no position.
 	Unplaced bool `json:"unplaced,omitempty"`
+	// KeywordHidden marks a node whose Layout hides its keyword line.
+	KeywordHidden bool `json:"keywordHidden,omitempty"`
 }
 
 type JRenderStyle struct {
@@ -469,6 +471,8 @@ type JRenderStyle struct {
 	FontSize float64 `json:"fontSize,omitempty"`
 	Bold     bool    `json:"bold,omitempty"`
 	Italic   bool    `json:"italic,omitempty"`
+	// LineWidth is the outline's or line's thickness in points.
+	LineWidth float64 `json:"lineWidth,omitempty"`
 }
 
 type JRenderEdge struct {

@@ -54,7 +54,8 @@ class RenderedViewTest {
                             .setHeight(4)
                             .setHasSize(true)
                             .setCollapsed(true)
-                            .setUnplaced(true))
+                            .setUnplaced(true)
+                            .setKeywordHidden(true))
                     .setStyle(
                         RenderStyle.newBuilder()
                             .setFill("#fff")
@@ -63,7 +64,8 @@ class RenderedViewTest {
                             .setFont("sans")
                             .setFontSize(12)
                             .setBold(true)
-                            .setItalic(true)))
+                            .setItalic(true)
+                            .setLineWidth(2.5)))
             .addEdges(
                 RenderEdge.newBuilder()
                     .setElementId("Demo__link")
@@ -106,6 +108,8 @@ class RenderedViewTest {
     assertTrue(rendered.nodes().get(0).geometry().orElseThrow().collapsed());
     assertTrue(rendered.nodes().get(0).geometry().orElseThrow().unplaced());
     assertEquals(12, rendered.nodes().get(0).style().orElseThrow().fontSize());
+    assertTrue(rendered.nodes().get(0).geometry().orElseThrow().keywordHidden());
+    assertEquals(2.5, rendered.nodes().get(0).style().orElseThrow().lineWidth());
     assertEquals("n0.0", rendered.edges().get(0).fromPort());
     assertEquals(2, rendered.edges().get(0).route().get(0).x());
     assertEquals("x", rendered.rows().get(0).cells().get(0));

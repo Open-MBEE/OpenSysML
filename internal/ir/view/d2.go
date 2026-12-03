@@ -483,8 +483,8 @@ func (w *d2Writer) nodeStyle(node *Node, proxy bool) string {
 	return strings.Join(attrs, "; ")
 }
 
-// d2Colors are a Style's colours as D2 style attributes; a node takes its
-// fill, an edge has none.
+// d2Colors are a Style's colours and line width as D2 style attributes; a node
+// takes its fill, an edge has none.
 func d2Colors(style *Style, fill bool) []string {
 	var attrs []string
 	if fill && style.Fill != "" {
@@ -493,10 +493,25 @@ func d2Colors(style *Style, fill bool) []string {
 	if style.Line != "" {
 		attrs = append(attrs, "stroke: "+d2Color(style.Line))
 	}
+	if width := d2StrokeWidth(style); width != "" {
+		attrs = append(attrs, width)
+	}
 	if style.Text != "" {
 		attrs = append(attrs, "font-color: "+d2Color(style.Text))
 	}
 	return attrs
+}
+
+// The widest stroke D2 accepts; its widths are whole numbers.
+const d2MaxStrokeWidth = 15
+
+// d2StrokeWidth is a Style's line width as D2's stroke-width, rounded and held
+// within what D2 accepts, a stated width never rounding away; "" for none.
+func d2StrokeWidth(style *Style) string {
+	if style.LineWidth <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("stroke-width: %d", min(max(int(math.Round(style.LineWidth)), 1), d2MaxStrokeWidth))
 }
 
 // The font sizes D2 accepts.

@@ -1043,6 +1043,7 @@ internal static class Rendering
                             HasSize = geometry.HasSize,
                             Collapsed = geometry.Collapsed,
                             Unplaced = geometry.Unplaced,
+                            KeywordHidden = geometry.KeywordHidden,
                         }
                         : null,
                     Style = Style(node.Style),
@@ -1377,7 +1378,7 @@ internal static class Rendering
 
     private static Wire.RenderStyle? Style(ViewStyle? style) => style is null
         ? null
-        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic };
+        : new Wire.RenderStyle { Fill = style.Fill, Line = style.Line, Text = style.Text, Font = style.Font, FontSize = style.FontSize, Bold = style.Bold, Italic = style.Italic, LineWidth = style.LineWidth };
 
     private static Wire.DocumentValue? OptionalElement(DocumentValue.ElementValue? element) => element is null ? null : Element(element);
 

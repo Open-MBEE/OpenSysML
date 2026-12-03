@@ -146,8 +146,8 @@ func pictureNotice(pictures []Picture, why string) string {
 
 // What each form leaves out of a Style, for visualNotices.
 const (
-	noFontOrEdgeStyle = "a node's font and an edge's Style are not drawn"
-	noStyleInText     = "colours and fonts are not written"
+	noFontOrEdgeStyle = "a node's font and line width and an edge's Style are not drawn"
+	noStyleInText     = "colours, line widths and fonts are not written"
 )
 
 // The Cameo look, measured from pages of a Cameo-published document; the table

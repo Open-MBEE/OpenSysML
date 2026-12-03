@@ -535,7 +535,7 @@ func (s *RenderStyle) style() *semantics.Style {
 	if s == nil {
 		return nil
 	}
-	return &semantics.Style{Fill: s.Fill, Line: s.Line, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
+	return &semantics.Style{Fill: s.Fill, Line: s.Line, LineWidth: s.LineWidth, Text: s.Text, Font: s.Font, FontSize: s.FontSize, Bold: s.Bold, Italic: s.Italic}
 }
 
 // layout reads the wire geometry as the edit layer writes it; nil clears.

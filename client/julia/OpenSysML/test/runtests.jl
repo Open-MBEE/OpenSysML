@@ -17,8 +17,8 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
             "type" => "Demo::Part", "detail" => "detail", "text" => "text", "standIn" => true,
             "ports" => [Dict("id" => "n0.0", "elementId" => "Demo__API__api", "name" => "api", "type" => "Demo::API", "direction" => "inout")],
             "origin" => Dict("file" => "views.sysml", "startLine" => 4),
-            "geometry" => Dict("x" => 1, "y" => 2, "width" => 3, "height" => 4, "hasSize" => true, "collapsed" => true, "unplaced" => true),
-            "style" => Dict("fill" => "#fff", "fontSize" => 12, "bold" => true, "italic" => true),
+            "geometry" => Dict("x" => 1, "y" => 2, "width" => 3, "height" => 4, "hasSize" => true, "collapsed" => true, "unplaced" => true, "keywordHidden" => true),
+            "style" => Dict("fill" => "#fff", "fontSize" => 12, "bold" => true, "italic" => true, "lineWidth" => 2.5),
         )],
         "edges" => [Dict("elementId" => "Demo__link", "from" => "n0", "to" => "n1", "fromPort" => "n0.0",
             "toPort" => "n1.0", "label" => "wire", "name" => "wire", "kind" => "connection",
@@ -41,6 +41,8 @@ const FIXTURES = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "conformanc
     @test rendered.nodes[1].geometry.collapsed
     @test rendered.nodes[1].geometry.unplaced
     @test rendered.nodes[1].style.font_size == 12
+    @test rendered.nodes[1].geometry.keyword_hidden
+    @test rendered.nodes[1].style.line_width == 2.5
     @test rendered.edges[1].from_port == "n0.0"
     @test rendered.edges[1].route[1].x == 2
     @test rendered.rows[1].cells == ["x"]

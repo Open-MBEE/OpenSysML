@@ -79,7 +79,8 @@
         "showPorts",
         "showConstraints",
         "showItems",
-        "showActions"
+        "showActions",
+        "showKeyword"
       ],
       "migratorEmitted": true,
       "consumers": [
@@ -174,6 +175,7 @@
       "attributes": [
         "fill",
         "line",
+        "lineWidth",
         "text",
         "font",
         "fontSize",

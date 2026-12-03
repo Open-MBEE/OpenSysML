@@ -76,6 +76,7 @@ struct RenderGeometry
     has_size::Bool
     collapsed::Bool
     unplaced::Bool
+    keyword_hidden::Bool
 end
 
 struct RenderStyle
@@ -86,6 +87,7 @@ struct RenderStyle
     font_size::Float64
     bold::Bool
     italic::Bool
+    line_width::Float64
 end
 
 struct RenderPoint
@@ -375,14 +377,15 @@ function _render_geometry(raw)
     RenderGeometry(_render_float(raw, "x"), _render_float(raw, "y"),
         _render_float(raw, "width"), _render_float(raw, "height"),
         _render_bool(raw, "hasSize"), _render_bool(raw, "collapsed"),
-        _render_bool(raw, "unplaced"))
+        _render_bool(raw, "unplaced"), _render_bool(raw, "keywordHidden"))
 end
 
 function _render_style(raw)
     raw isa AbstractDict || return nothing
     RenderStyle(_render_string(raw, "fill"), _render_string(raw, "line"),
         _render_string(raw, "text"), _render_string(raw, "font"),
-        _render_float(raw, "fontSize"), _render_bool(raw, "bold"), _render_bool(raw, "italic"))
+        _render_float(raw, "fontSize"), _render_bool(raw, "bold"), _render_bool(raw, "italic"),
+        _render_float(raw, "lineWidth"))
 end
 
 function rendered_view_result(raw)

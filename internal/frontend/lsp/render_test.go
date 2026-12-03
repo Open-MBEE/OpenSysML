@@ -1553,7 +1553,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 			Shape: node.Shape,
 		}
 		if node.X != nil && node.Y != nil {
-			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed}
+			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed, KeywordHidden: node.KeywordHidden}
 			if node.Width != nil && node.Height != nil {
 				converted.Geometry.Width, converted.Geometry.Height, converted.Geometry.HasSize = *node.Width, *node.Height, true
 			}
@@ -1562,6 +1562,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 			converted.Style = &engine.JRenderStyle{
 				Fill: node.Style.Fill, Line: node.Style.Line, Text: node.Style.Text, Font: node.Style.Font,
 				FontSize: node.Style.FontSize, Bold: node.Style.Bold, Italic: node.Style.Italic,
+				LineWidth: node.Style.LineWidth,
 			}
 		}
 		for _, port := range node.Ports {
@@ -1587,6 +1588,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 			converted.Style = &engine.JRenderStyle{
 				Fill: edge.Style.Fill, Line: edge.Style.Line, Text: edge.Style.Text, Font: edge.Style.Font,
 				FontSize: edge.Style.FontSize, Bold: edge.Style.Bold, Italic: edge.Style.Italic,
+				LineWidth: edge.Style.LineWidth,
 			}
 		}
 		for _, point := range edge.Route {

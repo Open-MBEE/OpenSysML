@@ -3112,7 +3112,7 @@ class RenderEdge(_message.Message):
     def __init__(self, to: _Optional[str] = ..., from_port: _Optional[str] = ..., to_port: _Optional[str] = ..., label: _Optional[str] = ..., name: _Optional[str] = ..., kind: _Optional[str] = ..., origin: _Optional[_Union[Span, _Mapping]] = ..., route: _Optional[_Iterable[_Union[RenderPoint, _Mapping]]] = ..., style: _Optional[_Union[RenderStyle, _Mapping]] = ..., element_id: _Optional[str] = ..., **kwargs) -> None: ...
 
 class RenderGeometry(_message.Message):
-    __slots__ = ("x", "y", "width", "height", "has_size", "collapsed", "unplaced")
+    __slots__ = ("x", "y", "width", "height", "has_size", "collapsed", "unplaced", "keyword_hidden")
     X_FIELD_NUMBER: _ClassVar[int]
     Y_FIELD_NUMBER: _ClassVar[int]
     WIDTH_FIELD_NUMBER: _ClassVar[int]
@@ -3120,6 +3120,7 @@ class RenderGeometry(_message.Message):
     HAS_SIZE_FIELD_NUMBER: _ClassVar[int]
     COLLAPSED_FIELD_NUMBER: _ClassVar[int]
     UNPLACED_FIELD_NUMBER: _ClassVar[int]
+    KEYWORD_HIDDEN_FIELD_NUMBER: _ClassVar[int]
     x: float
     y: float
     width: float
@@ -3127,7 +3128,8 @@ class RenderGeometry(_message.Message):
     has_size: bool
     collapsed: bool
     unplaced: bool
-    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ..., collapsed: _Optional[bool] = ..., unplaced: _Optional[bool] = ...) -> None: ...
+    keyword_hidden: bool
+    def __init__(self, x: _Optional[float] = ..., y: _Optional[float] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ..., collapsed: _Optional[bool] = ..., unplaced: _Optional[bool] = ..., keyword_hidden: _Optional[bool] = ...) -> None: ...
 
 class RenderCanvas(_message.Message):
     __slots__ = ("unit", "width", "height", "has_size")
@@ -3142,7 +3144,7 @@ class RenderCanvas(_message.Message):
     def __init__(self, unit: _Optional[str] = ..., width: _Optional[float] = ..., height: _Optional[float] = ..., has_size: _Optional[bool] = ...) -> None: ...
 
 class RenderStyle(_message.Message):
-    __slots__ = ("fill", "line", "text", "font", "font_size", "bold", "italic")
+    __slots__ = ("fill", "line", "text", "font", "font_size", "bold", "italic", "line_width")
     FILL_FIELD_NUMBER: _ClassVar[int]
     LINE_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -3150,6 +3152,7 @@ class RenderStyle(_message.Message):
     FONT_SIZE_FIELD_NUMBER: _ClassVar[int]
     BOLD_FIELD_NUMBER: _ClassVar[int]
     ITALIC_FIELD_NUMBER: _ClassVar[int]
+    LINE_WIDTH_FIELD_NUMBER: _ClassVar[int]
     fill: str
     line: str
     text: str
@@ -3157,7 +3160,8 @@ class RenderStyle(_message.Message):
     font_size: float
     bold: bool
     italic: bool
-    def __init__(self, fill: _Optional[str] = ..., line: _Optional[str] = ..., text: _Optional[str] = ..., font: _Optional[str] = ..., font_size: _Optional[float] = ..., bold: _Optional[bool] = ..., italic: _Optional[bool] = ...) -> None: ...
+    line_width: float
+    def __init__(self, fill: _Optional[str] = ..., line: _Optional[str] = ..., text: _Optional[str] = ..., font: _Optional[str] = ..., font_size: _Optional[float] = ..., bold: _Optional[bool] = ..., italic: _Optional[bool] = ..., line_width: _Optional[float] = ...) -> None: ...
 
 class RenderPoint(_message.Message):
     __slots__ = ("x", "y")

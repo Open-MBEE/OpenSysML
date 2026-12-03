@@ -43,6 +43,8 @@ export interface RenderGeometry {
   collapsed: boolean;
   /** The layout only folds or hides the node: x and y carry no position. */
   unplaced: boolean;
+  /** The node's Layout hides its keyword line: its name heads its box. */
+  keywordHidden: boolean;
 }
 
 export interface RenderStyle {
@@ -53,6 +55,8 @@ export interface RenderStyle {
   fontSize: number;
   bold: boolean;
   italic: boolean;
+  /** The thickness of the outline, or of an edge's line, in points; 0 when unstated. */
+  lineWidth: number;
 }
 
 export interface RenderPoint {
@@ -177,6 +181,7 @@ function geometryOf(geometry: PbRenderGeometry | undefined): RenderGeometry | un
         hasSize: geometry.hasSize,
         collapsed: geometry.collapsed,
         unplaced: geometry.unplaced,
+        keywordHidden: geometry.keywordHidden,
       };
 }
 
@@ -191,6 +196,7 @@ function styleOf(style: PbRenderStyle | undefined): RenderStyle | undefined {
         fontSize: style.fontSize,
         bold: style.bold,
         italic: style.italic,
+        lineWidth: style.lineWidth,
       };
 }
 

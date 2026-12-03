@@ -385,7 +385,8 @@ function markGraphic(box: PlacedNode["box"], mark: "send" | "accept"): SVGElemen
 
 // shape is the outline a node is drawn with: a box for an element, square-cornered
 // for a definition; a symbol for a control node. Each colour a palette gave the node
-// rides along as a custom property, for the looks that draw them.
+// rides along as a custom property, for the looks that draw them; a Style's line
+// width is the outline's own, over every look's.
 function shape(entry: PlacedNode): SVGElement {
   const outline = outlineOf(entry);
   const { fill, border } = entry.node;
@@ -394,6 +395,10 @@ function shape(entry: PlacedNode): SVGElement {
   }
   if (border !== undefined) {
     outline.style.setProperty("--node-border", border);
+  }
+  const lineWidth = entry.node.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    outline.style.setProperty("stroke-width", `${lineWidth}px`);
   }
   return outline;
 }
@@ -509,7 +514,8 @@ function itemArrow(entry: PlacedNode): SVGElement {
 // at the midpoint. A specialization or typing points its hollow triangle at the
 // general end; a composition or reference wears its diamond at the owner end,
 // where the edge starts, and no arrowhead at the part it leads to. A kind of
-// more than one word is classed with hyphens (`succession-flow`).
+// more than one word is classed with hyphens (`succession-flow`). A Style's line
+// width is the line's own.
 function drawEdge(edge: PlacedEdge): SVGGElement {
   const group = element("g", { class: `opensysml-edge ${edge.edge.kind.replaceAll(" ", "-")}`, "data-edge": String(edge.index) });
   const attrs: Record<string, string> = { points: polyline(edge.points), class: "line" };
@@ -564,7 +570,12 @@ function drawEdge(edge: PlacedEdge): SVGGElement {
     default:
       attrs["marker-end"] = "url(#arrow-open)";
   }
-  group.append(element("polyline", attrs));
+  const line = element("polyline", attrs);
+  const lineWidth = edge.edge.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    line.style.setProperty("stroke-width", `${lineWidth}px`);
+  }
+  group.append(line);
   if (edge.edge.label !== "") {
     const text = element("text", {
       x: String(edge.label.x), y: String(edge.label.y - EDGE_LABEL_RISE), "text-anchor": "middle", class: "edge-label",

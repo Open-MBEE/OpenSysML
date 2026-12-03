@@ -337,7 +337,7 @@ var operationFieldDescriptions = map[string]string{
 	"layout":         "setLayout: {x, y, width?, height?, collapsed?} in diagram coordinates",
 	"route":          "setRoute: the waypoints [{x, y}, ...]",
 	"canvas":         "setCanvas: {unit?, width?, height?}",
-	"style":          "setStyle: {fill?, line?, text?, font?, fontSize?, bold?, italic?}, colors as #RRGGBB",
+	"style":          "setStyle: {fill?, line?, text?, lineWidth?, font?, fontSize?, bold?, italic?}, colors as #RRGGBB",
 	"note":           "setNote: {text, x, y, width?, height?} in diagram coordinates; omitted, the Note is removed",
 	"picture":        "setPicture: {location, x, y, width, height, alt?, above?}, the file relative to the view's document; omitted, the Picture is removed",
 }
