@@ -40,29 +40,31 @@ func TestExtendedUsageDeclarationForms(t *testing.T) {
 		{"initial_value_only", "#M := 1;", "", "", func(u *ast.Usage) bool { return u.Value != nil }},
 		{"default_value_only", "#M default 1;", "", "", func(u *ast.Usage) bool { return u.Value != nil }},
 	}
-	for _, owner := range extendedUsageOwners {
-		for _, tt := range tests {
-			t.Run(owner.name+"/"+tt.name, func(t *testing.T) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, owner := range extendedUsageOwners {
 				p := New(source.New("extended.sysml", []byte(fmt.Sprintf(owner.format, tt.member))))
 				root := p.ParseFile()
 				if len(p.Diagnostics) > 0 {
-					t.Fatalf("unexpected diagnostics for %q: %v", tt.member, p.Diagnostics)
+					t.Errorf("%s: unexpected diagnostics for %q: %v", owner.name, tt.member, p.Diagnostics)
+					continue
 				}
 				u := findExtendedUsage(root.Members)
 				if u == nil {
-					t.Fatalf("no prefixed usage read from %q", tt.member)
+					t.Errorf("%s: no prefixed usage read from %q", owner.name, tt.member)
+					continue
 				}
 				if ast.SimpleName(u.Prefixes[0].Type) != "M" {
-					t.Errorf("prefixes = %v, want #M first", u.Prefixes)
+					t.Errorf("%s: prefixes = %v, want #M first", owner.name, u.Prefixes)
 				}
 				if u.Ident.ShortName != tt.short || u.Ident.Name != tt.declared {
-					t.Errorf("identification = <%s> %s, want <%s> %s", u.Ident.ShortName, u.Ident.Name, tt.short, tt.declared)
+					t.Errorf("%s: identification = <%s> %s, want <%s> %s", owner.name, u.Ident.ShortName, u.Ident.Name, tt.short, tt.declared)
 				}
 				if tt.check != nil && !tt.check(u) {
-					t.Errorf("%q was not read as written: %+v", tt.member, u)
+					t.Errorf("%s: %q was not read as written: %+v", owner.name, tt.member, u)
 				}
-			})
-		}
+			}
+		})
 	}
 }
 
@@ -82,15 +84,15 @@ func findExtendedUsage(members []ast.Node) *ast.Usage {
 // extension keyword with nothing after it declares nothing.
 func TestNegativeExtendedUsageDeclaration(t *testing.T) {
 	members := []string{"#M [2] n;", "#M <s> [2] n;", "#M <s", "#M <> n;", "#M", "#M import x;"}
-	for _, owner := range extendedUsageOwners {
-		for _, member := range members {
-			t.Run(owner.name+"/"+member, func(t *testing.T) {
+	for _, member := range members {
+		t.Run(member, func(t *testing.T) {
+			for _, owner := range extendedUsageOwners {
 				p := New(source.New("extended_neg.sysml", []byte(fmt.Sprintf(owner.format, member))))
 				p.ParseFile()
 				if len(p.Diagnostics) == 0 {
-					t.Errorf("expected diagnostics for %q, got none", member)
+					t.Errorf("%s: expected diagnostics for %q, got none", owner.name, member)
 				}
-			})
-		}
+			}
+		})
 	}
 }

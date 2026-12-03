@@ -3099,6 +3099,10 @@ func (p *Parser) parseBodyMember() ast.Node {
 			inner = p.parseDefUsage(start)
 		}
 		if inner == nil {
+			if p.at(lexer.At) {
+				// `#A @C;`: the metadata usage is read as the next member.
+				return nil
+			}
 			// The user keywords were read and nothing they could extend follows.
 			en := p.errorNodeSkip(start, msgExpectedBodyMember)
 			en.SetLeadingTrivia(trivia)
