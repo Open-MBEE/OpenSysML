@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Exercises scripts/check-symlinks.sh against throwaway repositories: a link
-# that resolves passes; a dangling, an absolute or an escaping one fails and is named.
+# to a tracked file or directory passes; a dangling, an absolute, an escaping or an
+# untracked-target one fails and is named.
 set -euo pipefail
 
 script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/check-symlinks.sh"
@@ -20,8 +21,11 @@ make_repo() {
 	git init -q -b main "$dir"
 	mkdir "$dir/sub"
 	echo license >"$dir/LICENSE"
+	mkdir "$dir/docs"
+	echo guide >"$dir/docs/guide.md"
 	ln -s "$target" "$dir/sub/LICENSE"
 	git -C "$dir" add -A
+	echo built >"$dir/untracked"
 }
 
 # expect <name> <target> <exit code> <text the output must hold>
@@ -38,8 +42,11 @@ expect() {
 
 echo outside >"$work/outside"
 expect resolves ../LICENSE 0 "1 tracked symlinks resolve"
+expect directory ../docs 0 "1 tracked symlinks resolve"
 expect dangling ../../LICENSE 1 "dangling symlink: sub/LICENSE -> ../../LICENSE"
 expect absolute /etc/hostname 1 "absolute symlink: sub/LICENSE -> /etc/hostname"
 expect escaping ../../outside 1 "symlink leaves the tree: sub/LICENSE -> ../../outside"
+expect untracked ../untracked 1 "symlink to an untracked path: sub/LICENSE -> ../untracked"
+expect gitdir ../.git/HEAD 1 "symlink to an untracked path: sub/LICENSE -> ../.git/HEAD"
 
 exit "$failed"

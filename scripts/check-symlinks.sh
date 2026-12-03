@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Fails when a tracked symbolic link does not resolve inside the tree: one that
-# dangles, or one with an absolute target. GitHub cannot unpack the repository
-# as an action (`uses: Open-MBEE/OpenSysML@<ref>`) over a dangling link.
+# Fails when a tracked symbolic link does not resolve to a tracked path inside the
+# tree: one that dangles, has an absolute target, or names an untracked path such as
+# .git. GitHub cannot unpack the repository as an action
+# (`uses: Open-MBEE/OpenSysML@<ref>`) over a link that dangles in its archive.
 #
 # Usage: scripts/check-symlinks.sh [directory]   (default: this repository)
 set -euo pipefail
@@ -29,12 +30,16 @@ while IFS= read -r -d '' entry; do
 		if [[ "$resolved" != "$root" && "$resolved" != "$root"/* ]]; then
 			echo "symlink leaves the tree: $path -> $target" >&2
 			fail=1
+		elif [[ "$resolved" != "$root" && -z "$(git ls-files -- ":(literal)${resolved#"$root"/}" | head -n 1)" ]]; then
+			# Present in this checkout but in no archive of the tree: .git, a build output.
+			echo "symlink to an untracked path: $path -> $target" >&2
+			fail=1
 		fi
 	fi
 done < <(git ls-files -s -z)
 
 if [[ "$fail" -ne 0 ]]; then
-	echo "every tracked symlink must resolve to a path inside the repository" >&2
+	echo "every tracked symlink must resolve to a tracked path inside the repository" >&2
 	exit 1
 fi
-echo "$count tracked symlinks resolve inside the tree"
+echo "$count tracked symlinks resolve to tracked paths"
