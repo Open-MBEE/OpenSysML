@@ -1013,6 +1013,7 @@ jobs:
         run: |
           mkdir -p bin/wasm
           GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" \
+            -gcflags='github.com/Open-MBEE/OpenSysML/...=-l' \
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
