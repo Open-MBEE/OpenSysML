@@ -49,8 +49,11 @@ expect() {
 echo outside >"$work/outside"
 expect resolves ../LICENSE 0 "1 tracked symlinks resolve"
 expect directory ../docs 0 "1 tracked symlinks resolve"
+expect directory-slash ../docs/ 0 "1 tracked symlinks resolve"
 expect dangling ../../LICENSE 1 "dangling symlink: sub/LICENSE -> ../../LICENSE"
 expect absolute /etc/hostname 1 "absolute symlink: sub/LICENSE -> /etc/hostname"
+# A trailing slash requires a directory, so the link does not resolve to the file.
+expect file-slash ../LICENSE/ 1 "dangling symlink: sub/LICENSE -> ../LICENSE/"
 expect escaping ../../outside 1 "symlink leaves the tree: sub/LICENSE -> ../../outside"
 expect untracked ../untracked 1 "symlink to an untracked path: sub/LICENSE -> ../untracked"
 expect gitdir ../.git/HEAD 1 "symlink to an untracked path: sub/LICENSE -> ../.git/HEAD"
@@ -66,7 +69,25 @@ check tracked-chain "$work/chain" 0 "2 tracked symlinks resolve"
 make_repo "$work/loop" L2
 ln -s LICENSE "$work/loop/sub/L2"
 git -C "$work/loop" add -A
-check loop "$work/loop" 1 "dangling symlink: sub/LICENSE -> L2"
+check loop "$work/loop" 1 "symlink loops or chains more than 40 links: sub/LICENSE -> L2"
+
+make_repo "$work/indirect" L2
+ln -s /etc/hostname "$work/indirect/sub/L2"
+git -C "$work/indirect" add -A
+check absolute-chain "$work/indirect" 1 "symlink to an absolute symlink: sub/LICENSE -> L2"
+
+# A path lookup follows at most 40 links: sub/LICENSE is the 40th above the file
+# and resolves, sub/over is the 41st and does not.
+make_repo "$work/deep" c38
+ln -s ../LICENSE "$work/deep/sub/c0"
+for i in $(seq 1 38); do
+	ln -s "c$((i - 1))" "$work/deep/sub/c$i"
+done
+git -C "$work/deep" add -A
+check chain-of-40 "$work/deep" 0 "40 tracked symlinks resolve"
+ln -s LICENSE "$work/deep/sub/over"
+git -C "$work/deep" add -A
+check chain-of-41 "$work/deep" 1 "symlink loops or chains more than 40 links: sub/over -> LICENSE"
 
 mkdir -p "$work/plain/sub"
 ln -s ../nowhere "$work/plain/sub/LICENSE"

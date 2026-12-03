@@ -47,17 +47,29 @@ lookup() {
 	object=${object%% *}
 }
 
+# Sets parts to the components of the link target $1. A trailing slash becomes a
+# final `.`, since it too requires what precedes it to be a directory.
+split() {
+	parts=()
+	IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$1") || true
+	if [[ "$1" == */ ]]; then
+		parts+=(.)
+	fi
+}
+
 # Sets problem to why the tracked link $1 with target $2 does not resolve to a tracked
 # path, or to nothing when it does. Follows the target one component at a time through
 # the index, so a link in the middle of the chain must be tracked as well.
 resolve() {
-	local link=$1 target=$2 hops=0 component candidate
-	local -a at=() pending=() parts=()
+	# The link itself is the first of the 40 a path lookup follows on Linux.
+	local link=$1 target=$2 hops=1 component candidate
+	local -a at=() pending=()
 	problem=
 	if [[ "$link" == */* ]]; then
 		IFS=/ read -r -d '' -a at < <(printf '%s\0' "${link%/*}") || true
 	fi
-	IFS=/ read -r -d '' -a pending < <(printf '%s\0' "$target") || true
+	split "$target"
+	pending=("${parts[@]}")
 	while [[ ${#pending[@]} -gt 0 ]]; do
 		component=${pending[0]}
 		pending=("${pending[@]:1}")
@@ -95,11 +107,14 @@ resolve() {
 		link)
 			hops=$((hops + 1))
 			target=$(git -C "$top" cat-file blob "$object")
-			if [[ "$hops" -gt 40 || "$target" == /* ]]; then
-				problem="dangling symlink"
+			if [[ "$hops" -gt 40 ]]; then
+				problem="symlink loops or chains more than 40 links"
+				return 0
+			elif [[ "$target" == /* ]]; then
+				problem="symlink to an absolute symlink"
 				return 0
 			fi
-			IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$target") || true
+			split "$target"
 			pending=("${parts[@]}" "${pending[@]}")
 			;;
 		file)
