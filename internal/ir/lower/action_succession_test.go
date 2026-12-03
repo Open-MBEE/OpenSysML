@@ -212,15 +212,17 @@ func TestToActionGraphKeepsLegacySingleStepSuccessionEndError(t *testing.T) {
 }
 
 // A succession body holding only annotations declares nothing the flow depends
-// on, so it lowers; one declaring a feature does not.
+// on, so it lowers where a resolver tells them from a Probability; one declaring
+// a feature does not.
 func TestToActionGraph_ExplicitSuccessionBody(t *testing.T) {
-	graph := actionGraphFor(t, `
-		action seq {
-			action alpha;
-			action beta;
-			succession first alpha then beta { @Layout { x = 1; } doc /* routed */ }
-		}
+	graph, err := weightedActionGraph(t, `
+		action alpha;
+		action beta;
+		succession first alpha then beta { @Layout { x = 1; } doc /* routed */ }
 	`)
+	if err != nil {
+		t.Fatalf("ToActionGraphWith: %v", err)
+	}
 	alpha := nodeNamed(t, graph, "alpha")
 	if edges := graph.Edges[alpha]; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "beta") {
 		t.Fatalf("alpha edges = %v, want [beta]", edges)
@@ -238,7 +240,7 @@ func TestToActionGraph_ExplicitSuccessionBody(t *testing.T) {
 		t.Fatalf("parse errors: %v", p.Diagnostics)
 	}
 	action := root.Members[0].(*ast.Membership).Member.(*ast.Usage)
-	_, err := ToActionGraph(action, nil)
+	_, err = ToActionGraph(action, nil)
 	if err == nil || !strings.Contains(err.Error(), "action succession has unsupported body") {
 		t.Fatalf("error = %v, want an explicit succession body diagnostic", err)
 	}

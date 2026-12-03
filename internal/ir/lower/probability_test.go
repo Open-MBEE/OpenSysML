@@ -103,19 +103,20 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	}
 }
 
-func TestProbability_WithoutResolverReadsNone(t *testing.T) {
-	graph := actionGraphFor(t, `
+// A lowering with no resolver cannot tell a Probability from other metadata, so it
+// refuses an annotated succession rather than lower it without its weight.
+func TestProbability_WithoutResolverRefusesAnAnnotatedSuccession(t *testing.T) {
+	_, err := ToActionGraph(actionUsageOf(t, `
 		action a {
 			decide d;
 			first d then fast { @Probability { p = 0.7; } }
 			first d then slow { @Probability { p = 0.3; } }
 			action fast; action slow;
 		}
-	`)
-	for _, edge := range graph.Edges[namedActionNode(t, graph, "d")] {
-		if edge.Probability != nil {
-			t.Fatal("a lowering with no resolver read a Probability annotation")
-		}
+	`), nil)
+	var refusal *ProbabilityError
+	if !errors.Is(err, ErrProbability) || !errors.As(err, &refusal) || refusal.Node == nil {
+		t.Fatalf("ToActionGraph = %v, want a ProbabilityError at the annotation", err)
 	}
 }
 

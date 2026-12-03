@@ -107,11 +107,11 @@ type importVisit struct {
 	all          bool
 }
 
+// filteredMemoKey keys an answer read under a filter that is not qn's own site's:
+// it holds for the declaration hidden, and never enters the main memo.
 type filteredMemoKey struct {
-	qn               *ast.QualifiedName
-	decl             ast.Node
-	prefix           bool
-	skipBorrowedName bool
+	qn   *ast.QualifiedName
+	decl ast.Node
 }
 
 // Resolver performs lazy name resolution over a symbol index, memoizing results
@@ -770,15 +770,14 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 		r.aside(func() { sym, ok = r.resolveQualified(scope, qn, hide) })
 		return sym, ok
 	}
+	// A filter that skips the naming target or the borrowed name is the one qn's own
+	// site resolves it under, so its answer is qn's: only those share the main memo.
 	cacheMain := hide == nil || hide.skipNamingTarget || hide.skipBorrowedName
 	if cacheMain {
 		if res, done := r.memo[qn]; done {
 			return r.found(res)
 		}
-	} else if res, done := r.filtered[filteredMemoKey{
-		qn: qn, decl: hide.decl, prefix: hide.skipNamingTarget,
-		skipBorrowedName: hide.skipBorrowedName,
-	}]; done {
+	} else if res, done := r.filtered[filteredMemoKey{qn: qn, decl: hide.decl}]; done {
 		return r.found(res)
 	}
 	mode, keyed := r.modeKey(qn, hide)
@@ -832,10 +831,7 @@ func (r *Resolver) resolveQualified(scope *symbols.Scope, qn *ast.QualifiedName,
 				r.memoize(qn, res)
 			}
 		} else if res.ok || r.quiet == 0 {
-			key := filteredMemoKey{
-				qn: qn, decl: hide.decl, prefix: hide.skipNamingTarget,
-				skipBorrowedName: hide.skipBorrowedName,
-			}
+			key := filteredMemoKey{qn: qn, decl: hide.decl}
 			journalNew(r, r.filtered, key, qn)
 			r.filtered[key] = res
 		}

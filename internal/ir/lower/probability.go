@@ -91,7 +91,7 @@ func (e *ProbabilityError) Span() source.Span {
 }
 
 // probabilityReader reads Probability annotations by resolving the type each
-// annotation names; nil reads none, as a lowering with no resolver must.
+// annotation names; with no resolver it refuses an annotated succession instead.
 type probabilityReader struct {
 	resolver *resolve.Resolver
 	scope    *symbols.Scope
@@ -101,7 +101,7 @@ type probabilityReader struct {
 // none, and refuses a body that states it twice or binds anything but p.
 func (r *probabilityReader) read(members []ast.Node) (*Probability, error) {
 	if r == nil || r.resolver == nil {
-		return nil, nil
+		return nil, refuseUnreadable(members)
 	}
 	var found *Probability
 	for _, member := range members {
@@ -120,6 +120,18 @@ func (r *probabilityReader) read(members []ast.Node) (*Probability, error) {
 		found = p
 	}
 	return found, nil
+}
+
+// refuseUnreadable refuses a succession body that annotates the succession when no
+// resolver can say whether the annotation's type is Probability, so no weight is dropped.
+func refuseUnreadable(members []ast.Node) error {
+	for _, member := range members {
+		if _, _, ok := annotationOf(unwrapMembership(member)); ok {
+			return &ProbabilityError{Node: unwrapMembership(member), Reason: "the succession is annotated, and without a resolver " +
+				"the annotation cannot be told from a Probability; lower the action with a resolver"}
+		}
+	}
+	return nil
 }
 
 // refuseStray refuses a Probability written as a member of the action body itself,

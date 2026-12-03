@@ -377,6 +377,9 @@ sysml> %check P::C
 The solver is found in this order: `OPENSYSML_SMT` first (an executable name or a path; if it
 names something that does not exist, that is an error, not a silent fallback), then `z3` on
 `PATH`, then `cvc5`. When both are installed, z3 wins regardless of where they sit in `PATH`.
+An executable whose name contains `z3` or `cvc5` is started with that solver's arguments and any
+other with none; `OPENSYSML_SMT_DIALECT` (`z3`, `cvc5` or `stdin`) states it for a wrapper or a
+renamed binary whose name does not.
 `OPENSYSML_SMT_TIMEOUT` (default `10s`) limits a single query; when it expires the verdict is
 `unknown` rather than an error. See [reference/environment.md](../reference/environment.md).
 

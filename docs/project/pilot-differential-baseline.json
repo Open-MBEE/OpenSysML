@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "digest": "sha256:912ba6d8c58598093b3fa5978b7c699a0d2fe93947a697176320de98547ccd09"
       },
       {
         "name": "probes",
@@ -86,16 +86,16 @@
         "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-12-02"
+    "recorded": "2026-12-03"
   },
   "totals": {
     "files": 945,
     "filesFullyAgreeing": 545,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 147,
+    "openSysMLOnly": 149,
     "pilotOnly": 2469,
-    "openSysMLDiagnostics": 1274,
+    "openSysMLDiagnostics": 1276,
     "pilotDiagnostics": 3596
   },
   "roots": [
@@ -577,9 +577,9 @@
         "filesFullyAgreeing": 151,
         "agreement": 1042,
         "severityMismatch": 4,
-        "openSysMLOnly": 46,
+        "openSysMLOnly": 48,
         "pilotOnly": 2345,
-        "openSysMLDiagnostics": 1092,
+        "openSysMLDiagnostics": 1094,
         "pilotDiagnostics": 3391
       },
       "files": [
@@ -7019,7 +7019,20 @@
             }
           ],
           "severityMismatch": [],
-          "openSysMLOnly": [],
+          "openSysMLOnly": [
+            {
+              "line": 8,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 13,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            }
+          ],
           "pilotOnly": [
             {
               "line": 5,
@@ -18576,6 +18589,11 @@
       "count": 2
     },
     {
+      "side": "opensysml",
+      "message": "the succession does not establish an order between every performance",
+      "count": 2
+    },
+    {
       "side": "pilot",
       "message": "Duplicate of inherited member name 'X' from B",
       "count": 2
@@ -25517,9 +25535,9 @@
       "filesFullyAgreeing": 546,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 146,
+      "openSysMLOnly": 148,
       "pilotOnly": 2469,
-      "openSysMLDiagnostics": 1273,
+      "openSysMLDiagnostics": 1275,
       "pilotDiagnostics": 3596
     },
     "findings": [

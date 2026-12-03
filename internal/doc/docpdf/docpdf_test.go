@@ -680,7 +680,7 @@ func TestRenderDiagramFormKeepsSourceForOtherForms(t *testing.T) {
 	}
 }
 
-func TestRenderRejectsCaseAndMixedD2BeforeConverterAvailability(t *testing.T) {
+func TestRenderRejectsCaseAndMixedD2AndReportsMissingConverter(t *testing.T) {
 	for _, test := range []struct {
 		kind   view.Kind
 		render string
@@ -711,6 +711,10 @@ func TestRenderRejectsCaseAndMixedD2BeforeConverterAvailability(t *testing.T) {
 			if !errors.As(err, &renderErr) || renderErr.Kind != docrender.ErrorUnrenderableForm ||
 				renderErr.Actual != string(test.kind) || renderErr.DiagramForm != view.FormD2 {
 				t.Fatalf("Render: got %v, want typed refusal for %s as d2", err, test.kind)
+			}
+			var docErr *Error
+			if !errors.As(err, &docErr) || docErr.Kind != ErrorToolMissing {
+				t.Fatalf("Render: got %v, want the missing converter reported beside the refusal", err)
 			}
 		})
 	}
