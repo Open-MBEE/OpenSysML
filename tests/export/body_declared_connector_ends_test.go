@@ -97,9 +97,9 @@ func TestBodyDeclaredEndsAreConnectorEnds(t *testing.T) {
 	}
 }
 
-// A succession with an end that does not resolve states no relatedFeature: the list is unanswered,
-// not the one end that did resolve.
-func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
+// A succession with an end that does not resolve states none of relatedFeature, sourceFeature and
+// targetFeature, nor the source and target they redefine, in every form a succession is written in.
+func TestUnresolvedSuccessionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 	const src = `package P {
 	action def A {
 		action b;
@@ -108,6 +108,16 @@ func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
 		first b then c;
 		first c then gone;
 		succession s first absent then c;
+		if true then gone2;
+	}
+	state def S {
+		state s1;
+		state s2;
+		transition first s1 then s2;
+		transition first s1 then nope;
+		transition first nope then s2;
+		state s3;
+		then nope2;
 	}
 }
 `
@@ -119,21 +129,34 @@ func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
 	if err := json.Unmarshal(out, &elements); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	var related []int
+	properties := []string{"relatedFeature", "sourceFeature", "targetFeature", "source", "target"}
+	var answered []bool
 	for _, element := range elements {
 		if element["@type"] != "SuccessionAsUsage" {
 			continue
 		}
-		features, stated := element["relatedFeature"].([]any)
-		if !stated {
-			related = append(related, -1)
-			continue
+		stated := 0
+		for _, property := range properties {
+			if element[property] != nil {
+				stated++
+			}
 		}
-		related = append(related, len(features))
+		if stated != 0 && stated != len(properties) {
+			t.Errorf("succession %v states %d of %v, want all or none", element["@id"], stated, properties)
+		}
+		answered = append(answered, stated > 0)
 	}
-	// In source order: the unresolved source, both ends resolved, the unresolved target.
-	if want := []int{-1, 2, -1, -1}; !slices.Equal(related, want) {
-		t.Errorf("relatedFeature counts per succession = %v, want %v (-1 is unanswered)", related, want)
+	// In source order: only the two successions with both ends resolved answer.
+	want := []bool{false, true, false, false, false, true, false, false, false}
+	if !slices.Equal(answered, want) {
+		t.Errorf("successions answering their end features = %v, want %v", answered, want)
+	}
+	back, err := convert.Convert("m.json", out, convert.FormatAPIJSON, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("from api-json: %v", err)
+	}
+	if string(back) != src {
+		t.Errorf("round trip =\n%s\nwant\n%s", back, src)
 	}
 }
 

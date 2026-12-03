@@ -902,7 +902,12 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 		term             rdf.Term
 		feature, related string
 	}{{source, pSourceFeature, pSource}, {targetReference, pTargetFeature, pTarget}} {
-		if end.term.Value == "" || !end.term.IsIRI() {
+		// An end that names nothing resolved leaves the succession relating neither (KerML 8.3.4.5.3):
+		// it states that name alone, as a `first a then b;` does.
+		if !source.IsIRI() || !targetReference.IsIRI() {
+			if end.term.IsLiteral() {
+				e.graph.Add(succession, e.sysml(end.feature), end.term)
+			}
 			continue
 		}
 		e.graph.Add(succession, e.sysml(pRelatedFeature), end.term)

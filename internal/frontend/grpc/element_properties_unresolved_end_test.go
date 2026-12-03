@@ -8,6 +8,7 @@ func TestElementPropertiesUnresolvedConnectorEndIsUnanswered(t *testing.T) {
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action def A { action b; action c; first missing; then b; first b then c; first c then gone; succession s first absent then c; }
 	part def W { part a; part b; connect missing to b; connect a to b; }
+	state def S { state s1; state s2; transition t1 first s1 then s2; transition t2 first s1 then nope; transition t3 first nope then s2; }
 }`)
 	for _, tc := range []struct {
 		owner    string
@@ -15,6 +16,9 @@ func TestElementPropertiesUnresolvedConnectorEndIsUnanswered(t *testing.T) {
 	}{
 		{"P::A", []bool{false, true, false, false}},
 		{"P::W", []bool{false, true}},
+		{"P::S::t1", []bool{true}},
+		{"P::S::t2", []bool{false}},
+		{"P::S::t3", []bool{false}},
 	} {
 		var connectors []string
 		for _, member := range r.property(tc.owner, "ownedMember").Values {
