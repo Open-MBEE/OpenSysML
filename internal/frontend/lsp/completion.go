@@ -1027,8 +1027,8 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 }
 
 // payloadClauses holds the keywords a flow's payload may open with where it declares no name, the
-// value's last: `of redefines q`, `of default 1`.
-var payloadClauses = []string{"crosses", "redefines", "references", "subsets", "default"}
+// value's last: `of redefines q`, `of default 1`. `crosses` is none: a payload is no end feature.
+var payloadClauses = []string{"redefines", "references", "subsets", "default"}
 
 // declaresType holds the keywords of a declaration that specializes types rather than features.
 var declaresType = map[string]bool{
