@@ -252,3 +252,14 @@ func TestDrawioInlineImportOfInheritedMembersStaysRefused(t *testing.T) {
 		})
 	}
 }
+
+// A fold the view states about one inheriting part's node of a member is that node's alone: the
+// member's other nodes keep the places the file shows and the fold stays.
+func TestDrawioMoveKeepsEveryPlaceBesideAFoldOfAnInheritedMember(t *testing.T) {
+	for _, about := range []string{"Plant::tank::level", "Plant::spare::level", "Tank::level", "Plant::tank"} {
+		t.Run(about, func(t *testing.T) {
+			model := strings.Replace(twoTreesModel, "expose Pump;", "expose Pump; metadata DiagramLayout::Layout about "+about+" { collapsed = true; }", 1)
+			everyMoveKeepsEveryPlace(t, model, "T::parts", false)
+		})
+	}
+}

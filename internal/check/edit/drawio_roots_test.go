@@ -252,13 +252,16 @@ func TestDrawioMovedNodeKeepsTheUnnamedStepOfAnUntouchedFlowDrawn(t *testing.T) 
 // or under its siblings, over no other step and inside the frame of its flow.
 func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 	for name, body := range map[string]string{
-		"between": "action load; then action; then action weld;",
-		"chain":   "action load; then action; then action; then action weld;",
-		"first":   "first start; then action; then action load; then action weld;",
-		"last":    "action load; then action weld; then action;",
-		"alone":   "action load; then action weld; action;",
-		"pair":    "action load; then action weld; action; then action;",
-		"nested":  "action load; action group { first load; then action; }",
+		"between":          "action load; then action; then action weld;",
+		"chain":            "action load; then action; then action; then action weld;",
+		"first":            "first start; then action; then action load; then action weld;",
+		"last":             "action load; then action weld; then action;",
+		"alone":            "action load; then action weld; action;",
+		"pair":             "action load; then action weld; action; then action;",
+		"nested":           "action load; action group { first load; then action; }",
+		"linked and alone": "action load; then action; action;",
+		"alone and linked": "action; action load; then action weld; then action;",
+		"two and a chain":  "action; action; action load; then action weld; then action; then action;",
 	} {
 		t.Run(name, func(t *testing.T) {
 			model := "package W {\n\taction runA { " + body + " }\n\taction runB { action pack; then action ship; }\n" +

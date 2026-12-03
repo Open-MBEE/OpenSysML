@@ -739,6 +739,8 @@ func (m Model) checkCopies(ops []Operation) error {
 		}
 		op = m.inStatingView(i, op, sem)
 		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
+			// A Layout a part inheriting the member states is not the member's own, stated beside it.
+			target.apart = target.apart || target.owner == nil && op.Annotation == semantics.LayoutFQN && statedApart(ops, op)
 			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
 				if site := in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target)); site != nil {
 					if target.owner != nil {
@@ -821,13 +823,18 @@ func (m Model) checkCopies(ops []Operation) error {
 			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
 	}
 	for i, op := range ops {
-		ops[i].apart = len(op.Copies) > 0 && slices.ContainsFunc(ops, func(other Operation) bool {
-			return other.Annotation == op.Annotation && other.View == op.View && other.ImportedFrom == op.ImportedFrom &&
-				other.Target != op.Target && !sameAnnotationValue(other, op) &&
-				slices.ContainsFunc(op.Copies, func(c view.DrawioCopy) bool { return c.FQN == other.Target })
-		})
+		ops[i].apart = statedApart(ops, op)
 	}
 	return nil
+}
+
+// statedApart reports whether ops state for another node drawn of op's element what differs from op's.
+func statedApart(ops []Operation, op Operation) bool {
+	return len(op.Copies) > 0 && slices.ContainsFunc(ops, func(other Operation) bool {
+		return other.Annotation == op.Annotation && other.View == op.View && other.ImportedFrom == op.ImportedFrom &&
+			other.Target != op.Target && !sameAnnotationValue(other, op) &&
+			slices.ContainsFunc(op.Copies, func(c view.DrawioCopy) bool { return c.FQN == other.Target })
+	})
 }
 
 // followsDefinition reports whether copied is op's member drawn for a specialization of the

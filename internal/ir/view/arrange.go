@@ -200,14 +200,14 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	}
 	origin := drawioBox{X: box.X + drawioNestedPad, Y: box.Y + a.headroom(node) + gap}
 	for _, child := range node.Children {
-		if child.Geometry.placed() || holdsPlaced(child) {
+		if a.settledFirst(child) {
 			origin.Y = math.Max(origin.Y, a.boxes[child.ID].bottom()+gap)
 		}
 	}
 	if a.beside[node.ID] {
 		origin = drawioBox{X: box.X + drawioNestedPad, Y: box.Y + a.headroom(node) + gap}
 		for _, child := range node.Children {
-			if child.Geometry.placed() || holdsPlaced(child) {
+			if a.settledFirst(child) {
 				origin.X = math.Max(origin.X, a.boxes[child.ID].right()+gap)
 			}
 		}
@@ -216,6 +216,13 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	for i, child := range drawioGrid(sizes, origin, gap) {
 		a.settle(unplaced[i], child)
 	}
+}
+
+// settledFirst reports whether child is settled before the grid, which starts clear of it: one
+// placed or holding placed nodes, or a step with no name settled by the nodes its edges reach.
+func (a *arranger) settledFirst(child *Node) bool {
+	_, settled := a.boxes[child.ID]
+	return child.Geometry.placed() || holdsPlaced(child) || a.between[child.ID] && settled
 }
 
 // settleBetween settles the unnamed steps under parent by the settled nodes their edges reach,
