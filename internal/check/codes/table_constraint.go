@@ -206,11 +206,11 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 §8.3.3.3.6 Redefinition",
 	},
 	{
-		Code: "specialization-cycle", Tier: TierConstraint, Severity: "error",
+		Code: "specialization-cycle", Tier: TierConstraint, Severity: "warning",
 		Summary: "a type that specializes itself, directly or through others",
-		Meaning: "Specialization is acyclic: following `:>` from this type leads back to it. " +
-			"Break the cycle by dropping one specialization.",
-		Spec: "KerML 1.0 §8.3.3.1 (specialization is a partial order)",
+		Meaning: "Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. " +
+			"Drop one specialization unless the types are meant to have the same extent.",
+		Spec: "KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)",
 	},
 	{
 		Code: "multiplicity-range", Tier: TierConstraint, Severity: "error",

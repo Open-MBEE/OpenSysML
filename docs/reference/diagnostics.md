@@ -1041,7 +1041,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`send-receiver-not-occurrence`](#send-receiver-not-occurrence) | warning | a send whose receiver is no occurrence |
 | [`send-sender-not-occurrence`](#send-sender-not-occurrence) | warning | a send whose sender is no occurrence |
 | [`send-to-port`](#send-to-port) | warning | `send ... to <port>`, where `via` is meant |
-| [`specialization-cycle`](#specialization-cycle) | error | a type that specializes itself, directly or through others |
+| [`specialization-cycle`](#specialization-cycle) | warning | a type that specializes itself, directly or through others |
 | [`subject-parameter-position`](#subject-parameter-position) | error | a subject that is not the first parameter |
 | [`subsetting-constancy-conformance`](#subsetting-constancy-conformance) | error | a variable feature subsetting or redefining a constant one |
 | [`subsetting-featuring-types`](#subsetting-featuring-types) | error | a subsetted feature that is not accessible from the subsetting one |
@@ -1799,11 +1799,11 @@ Specification: SysML v2 validateSendActionUsageReceiver
 
 #### `specialization-cycle`
 
-**error** · Constraints · a type that specializes itself, directly or through others
+**warning** · Constraints · a type that specializes itself, directly or through others
 
-Specialization is acyclic: following `:>` from this type leads back to it. Break the cycle by dropping one specialization.
+Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. Drop one specialization unless the types are meant to have the same extent.
 
-Specification: KerML 1.0 §8.3.3.1 (specialization is a partial order)
+Specification: KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)
 
 #### `subject-parameter-position`
 
