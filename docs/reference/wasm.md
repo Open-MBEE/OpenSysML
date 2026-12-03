@@ -149,8 +149,10 @@ It also serves `RenderView`, returning drawing data for a declared view or a tar
 pseudo-view, as the protojson of the `RenderViewResponse`
 [`sysml-grpc` answers the RPC with](wire-contract.md#renderview): the same `nodes`, `edges`,
 `rows`, `notes`, `canvas`, `notices` and `shown`, each node's placement under `geometry` and
-its colours under `style`, and each node, edge and row's declaration under `origin`. A typed
-client decodes either transport's answer alike. A request names the cached model and a
+its colours under `style`, and each node, edge and row's declaration under `origin`. The one
+field the engine leaves out is `elementId` on a node, port or edge: the service reads it from
+the converter's element ids, and neither `sysml-engine` nor `sysml-wasm` links the converter.
+A typed client decodes either transport's answer alike. A request names the cached model and a
 declared view's qualified name or the target of a pseudo-view:
 
 ```json
@@ -342,7 +344,7 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `undetermined_value`, `performer`, `big_int_values`, `render_view`, `state_trace`,
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
-`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`.
+`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.

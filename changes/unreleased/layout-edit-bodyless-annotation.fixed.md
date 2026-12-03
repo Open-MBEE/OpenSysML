@@ -1,0 +1,1 @@
+- **Placing an element whose annotation has no body no longer corrupts the file.** A `Layout`, `Route` or `Style` written without a body (`metadata Layout about Plant::pump;`) and then given a value, by `setLayout`, `setRoute`, `setStyle` or a draw.io import, had the new bindings written at the very start of the document. The annotation now gets a body in place of its `;`.

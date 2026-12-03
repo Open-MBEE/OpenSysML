@@ -1039,6 +1039,12 @@ jobs:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
 
+      # The index of the library's element ids is committed: a change to the library
+      # files or to how the conversion mints ids without regenerating it fails here.
+      - run:
+          name: Check the library element id index is current
+          command: make stdlib-element-ids-check
+
       - run:
           name: Check generated Python metaclasses are current
           command: make python-metamodel-check
@@ -1775,6 +1781,7 @@ jobs:
           command: make build-grpc
 
       # A test that needs the service, a solver or Python fails rather than skips without it.
+      # Root gives up its override of file permissions, which the tests of what they refuse need.
       - run:
           name: Run .NET client tests
           command: |
@@ -1782,7 +1789,7 @@ jobs:
             OPENSYSML_REQUIRE_SERVICE=1 \
             OPENSYSML_REQUIRE_INTEROP=1 \
             OPENSYSML_REQUIRE_SMT=1 \
-              make dotnet-test
+              setpriv --bounding-set -dac_override,-dac_read_search make dotnet-test
 
       - run:
           name: Compare the .NET conformance run with the reference runner

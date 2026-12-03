@@ -11,11 +11,11 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 7904,
-      "presentDifferent": 711,
+      "presentEqual": 7903,
+      "presentDifferent": 712,
       "oursMissing": 639,
-      "pilotMissing": 243,
-      "absentBoth": 8768,
+      "pilotMissing": 244,
+      "absentBoth": 8767,
       "indeterminate": 219,
       "pilotNondeterministic": 0
     },
@@ -105,7 +105,7 @@
     "AcceptActionUsage.nestedView": [0,0,0,0,1,0,0],
     "AcceptActionUsage.nestedViewpoint": [0,0,0,0,1,0,0],
     "AcceptActionUsage.occurrenceDefinition": [0,0,1,0,0,0,0],
-    "AcceptActionUsage.output": [0,0,0,0,1,0,0],
+    "AcceptActionUsage.output": [0,0,0,1,0,0,0],
     "AcceptActionUsage.ownedAnnotation": [0,0,0,0,1,0,0],
     "AcceptActionUsage.ownedDifferencing": [0,0,0,0,1,0,0],
     "AcceptActionUsage.ownedDisjoining": [0,0,0,0,1,0,0],
@@ -1793,7 +1793,7 @@
     "ReferenceUsage.differencingType": [0,0,0,0,33,0,0],
     "ReferenceUsage.directedFeature": [0,0,0,0,33,0,0],
     "ReferenceUsage.directedUsage": [0,0,0,0,33,0,0],
-    "ReferenceUsage.direction": [19,0,0,0,14,0,0],
+    "ReferenceUsage.direction": [18,1,0,0,14,0,0],
     "ReferenceUsage.documentation": [0,0,0,0,33,0,0],
     "ReferenceUsage.endFeature": [0,0,0,0,33,0,0],
     "ReferenceUsage.feature": [2,30,0,0,0,1,0],

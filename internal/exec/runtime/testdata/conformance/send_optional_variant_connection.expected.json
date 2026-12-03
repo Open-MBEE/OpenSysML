@@ -1,0 +1,16 @@
+{
+  "type": "state",
+  "evaluate": "OptionalVariantRouting::Router::Route",
+  "performers": [
+    {
+      "object": "OptionalVariantRouting::alpha",
+      "finalState": "arrived",
+      "stateVisits": ["start", "sending", "arrived"]
+    },
+    {
+      "object": "OptionalVariantRouting::beta",
+      "finalState": "diverted",
+      "stateVisits": ["start", "sending", "diverted"]
+    }
+  ]
+}

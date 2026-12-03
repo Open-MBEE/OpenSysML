@@ -482,8 +482,10 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 	shared := &modelEncoders{declaring: map[ast.Node]*encoder{}}
 	encoders := make([]*encoder, len(documents))
 	scopes := map[string]bool{}
+	// One library catalog for the model: each document's identity reads the same index.
+	catalog := identity.SharedLibraryCatalog(res.Index())
 	for i, doc := range documents {
-		e, err := newEncoderOver(doc.File, doc.Root, form, res, model)
+		e, err := newEncoderOver(doc.File, doc.Root, form, res, model, catalog)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", doc.File.Name(), err)
 		}
@@ -695,14 +697,14 @@ func (e *encoder) sourceText() {
 // records each member's qualified name, so references can be told from names.
 func newEncoder(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
 	res, model := analyzeDocument(file, root, library)
-	return newEncoderOver(file, root, form, res, model)
+	return newEncoderOver(file, root, form, res, model, identity.SharedLibraryCatalog(res.Index()))
 }
 
 // newEncoderOver is newEncoder over an analysis already made: one document's,
 // or a whole model's (analyzeModel).
-func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model) (*encoder, error) {
-	table := identity.Build(model, res, res.Index().DocumentRoot(file.Name()))
-	ids, err := documentIdentity(table, model, res, form)
+func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model, catalog func() *identity.Catalog) (*encoder, error) {
+	table := identity.BuildOver(catalog, model, res, res.Index().DocumentRoot(file.Name()))
+	ids, err := documentIdentity(table, catalog, model, res, form)
 	if err != nil {
 		return nil, err
 	}
@@ -1182,6 +1184,12 @@ func (e *encoder) provenance(subject rdf.Term, node ast.Node) {
 
 // encode walks the members of one namespace, emitting the triples for each.
 func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) error {
+	return e.encodeAt(members, 0, owner, ownerTerm)
+}
+
+// encodeAt is encode with the member indexes continuing an earlier member
+// group's: a send's body members index after its argument parameters.
+func (e *encoder) encodeAt(members []ast.Node, indexOffset int, owner string, ownerTerm rdf.Term) error {
 	kept := e.names.Kept(members)
 	spans := make([]source.Span, len(kept))
 	for i, member := range kept {
@@ -1213,7 +1221,7 @@ func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) e
 		}
 		e.noteBodies[ownerTerm] = body
 	}
-	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, 0)
+	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, indexOffset)
 }
 
 // encodeInline walks members whose lines interleave with their owner's own
@@ -1779,8 +1787,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if err := e.prefixes(subject, fqn, n.Prefixes, e.names.PrefixIndex(n)); err != nil {
 			return err
 		}
-		if trigger || n.IsAccept {
-			// An accept's parameters are its inputs (SysML.xtext PayloadParameterMember, NodeParameterMember).
+		if n.IsAccept || e.triggerParams[n] == pPayloadParameter {
+			// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+			e.graph.Add(subject, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirInOut)))
+		} else if trigger {
+			// An accept's receiver is an input (SysML.xtext NodeParameterMember).
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
 		} else if keyword := directionKeyword(n.Direction); keyword != "" {
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String(keyword))
@@ -2560,7 +2571,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		if end == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		name := ""
 		keyword := ""
 		declared, named := end.DeclaredName()
@@ -2592,7 +2603,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		}
 		feature, element := ast.EndSelection(target)
 		memberName, memberNamed := e.endMemberName(e.ids.declSym[n], i)
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: fmt.Sprintf("end%d", i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
+		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: rdf.ConnectorEndPosition(i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
 			return err
 		}
 	}
@@ -2602,7 +2613,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 // messageEnd emits one end of a `message` (SysML.xtext MessageEventMember) and states a
 // plain-named end as the message's related feature; a chain is not, as no end owns it.
 func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error {
-	slot := fmt.Sprintf("end%d", index)
+	slot := rdf.ConnectorEndPosition(index)
 	feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression

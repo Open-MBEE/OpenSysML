@@ -143,7 +143,16 @@ id, under `LOOKUP_KIND_ELEMENT_ID` it is the form's own `@id` or an id `GetSymbo
 a name; the `symbol_lookup_kind` capability advertises the field. With no `lookup`, the legacy
 form, `elementId` is one string for either: the form's own `@id` first,
 then a qualified name, then the positional id of an unnamed member (`Owner::@2`), so here an id
-shadows the declaration spelled like it. `properties` names what to read, and empty reads every property the form carries
+shadows the declaration spelled like it. `includeImplied` reads the model with its implied
+relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every
+element of the model's own documents then states `isImpliedIncluded` true and owns the relationships the semantic constraints
+imply — the `ownedReferenceSubsetting` of the unwritten source end of a `then` succession or of a
+transition's succession among them (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`).
+Unset, no element owns an implied relationship and each states `isImpliedIncluded` false: an element
+holds all of them or none, so the two answers are not mixed. A standard-library element is read from
+its own library document's form in either mode, which holds no implied relationship, and states
+`isImpliedIncluded` false. The `element_properties_implied`
+capability advertises the field; a service without it ignores it. `properties` names what to read, and empty reads every property the form carries
 for the element. Each `ElementProperty` carries its `definingClass`, `many` and `derived` from the
 metamodel, its `values` — an `element` (`id`, `qualifiedName`, `metaclass`; the id is accepted back as
 `elementId`, so a client walks the graph), a `stringValue` (an enumeration literal included), a
@@ -273,6 +282,7 @@ declaration kinds are not merged.
 | `abstract` | `true` | an `abstract` definition or usage, and every variation (a variation is always abstract, SysML v2.1 §7.6.7) |
 | `variation` | `true` | a `variation` definition or usage, and every enumeration definition (SysML v2.1 §8.3: an enumeration is a variation of its values) |
 | `variant` | `true` | a `variant` usage, and every enumerated value of an enumeration definition |
+| `end` | `true` | an end feature (KerML `Feature::isEnd`): an end of a `connect` clause, a body feature declared `end`, an end a succession or a flow owns |
 
 ```console
 $ … /GetSymbol -d '{"modelHash":"…","symbolId":"PLE::EngineChoices"}'
@@ -2410,6 +2420,40 @@ object in place of the element array; `omit_derived` and `keep_derived` leave ou
 derived properties. Expanded, it is the element array. The format is defined in
 [Compact API JSON](api-json-compact.md).
 
+`projection`, under the `convert_projection` capability, writes only the API JSON elements a
+caller reads. It is a `ConvertProjection` object with up to three `repeated string` selectors:
+`qualifiedNames` (elements whose written `qualifiedName` is named, such as `Structure::boiler`),
+`metaclasses` (elements whose written `@type` is named, such as `PartUsage`), and
+`annotationTypes` (annotations whose annotating element's metaclass or metadata-definition name is
+named, with the annotation element, its annotating element and the declaration it annotates). The
+selectors are unioned; an empty one contributes nothing, and all three empty write the whole
+model as if no projection were sent. A metadata usage typed by `@Facet` can be named `Facet` or by
+its qualified name, and a `Comment`, `Documentation` or `TextualRepresentation` by its metaclass.
+
+Everything the projection writes is **byte-identical to the same element in a whole-corpus
+conversion**, including its `@id` and every reference: the writer's indexes and the element shape
+are built from the whole model and only the set of written subjects is narrowed. Elements left out
+become bare `@id` references from the ones still written, just as library elements are. The
+standard element array is written one element at a time, so a projection returns a smaller reply
+without the client ever materializing the full array. Projection composes with `documents`,
+`idForm`, `compact`, `includeLibraryStubs` and `inheritedMembers`: the documents and the elements
+both narrow the answer, and the compact document's id table keeps the same shape. It is
+`invalid_argument` for any target other than `api-json`, and a selector naming no element the model
+carries is `invalid_argument` with the selector and the name, so a misspelled name never quietly
+answers an empty array. A metaclass the metamodel declares is known even when this model holds no
+element of it; that projection is simply empty.
+
+```console
+$ … /Convert -d '{"content":"package P { part def Plain; part def Faceted; metadata def Facet; metadata f : Facet about Faceted; }","fromFormat":"sysml","toFormat":"api-json","projection":{"qualifiedNames":["P::Faceted"]}}'
+# content holds only the P::Faceted element object, byte-for-byte as the whole-corpus reply writes it
+```
+
+The Go client offers `WithProjection(Projection{...})`, Python `projection=Projection(...)`, Node
+`projection: {qualifiedNames, metaclasses, annotationTypes}`, Java `withProjection(Projection)`,
+Rust `ConvertOptions.projection`, Julia `projection=Projection(...)`, MATLAB the `projection`
+name-value option, and the MCP `convert` tool the `projection` object. Only clients whose service
+advertises `convert_projection` send it.
+
 `libraryReferences` on a successful API JSON response, including a compact conversion,
 names every standard-library element the output references: each entry has `id` (the
 literal normative ID), `qualifiedName` and `type` (the API JSON metaclass). Entries are
@@ -2579,6 +2623,26 @@ with `file not found:`.
 `RenderView` returns the machine-readable fields of a named view or targeted pseudo-view. The
 response preserves node and edge order, parent links, ports, source spans, table and matrix rows, notes and
 notices; optional canvas, geometry and style messages are absent when the model states none.
+Each node, port and edge also carries `elementId`: the `@id` the API element form writes for the
+element it stands for, so [`GetElementProperties`](#getelementproperties) reads every one back
+under `LOOKUP_KIND_ELEMENT_ID`, and the same value a written form's `{id}` link anchor uses. A
+relationship edge (a typing, specialization, subsetting, reference subsetting, redefinition,
+import or expose) carries the id of its relationship element, a standard-library element's
+included. `elementId` is separate from `id`, which is the node or port's identity within this
+rendering only and is reused by the next one. It is absent only where the element form holds no
+element: a model the conversion refuses, or a document it leaves out. The WebAssembly engine
+answers `RenderView` with no `elementId` at all: it links no converter, so it has no table to
+read ids from and no `GetElementProperties` to read one back, and it never reports an id of its
+own making instead.
+
+The ids of standard-library elements that only a library document's own form writes (its
+relationships, implied features, memberships, literals and multiplicities) are resolved through
+an index generated from the bundled library and built into the service. A service built over a
+library other than the one the index was generated from reads no such id from it: the lookup
+answers `element not found` for them and a library relationship edge carries no `elementId`,
+never an id of another library's element. A WebAssembly build of a command that links the
+converter (the browser REPL) carries no index, to stay inside the size its page downloads, and
+answers the same way.
 Pictures are not included; a refused picture contributes its reason to `notices`. An omitted or
 `minimal` `ports` value includes only ports used by rendered connections; `full` includes every
 declared port. The service advertises this method as
@@ -2602,6 +2666,7 @@ with protobuf JSON:
   "nodes": [
     {
       "id": "n0",
+      "elementId": "RenderViewDemo__Assembly",
       "kind": "part def",
       "name": "RenderViewDemo::Assembly",
       "origin": {
@@ -2614,12 +2679,13 @@ with protobuf JSON:
     },
     {
       "id": "n1",
+      "elementId": "RenderViewDemo__Assembly__sender",
       "kind": "part",
       "name": "sender",
       "type": "Sender",
       "parent": "n0",
       "ports": [
-        {"id": "n1.0", "name": "api", "type": "API"}
+        {"id": "n1.0", "elementId": "RenderViewDemo__Sender__api", "name": "api", "type": "API"}
       ],
       "origin": {
         "file": "<content>",
@@ -2631,12 +2697,13 @@ with protobuf JSON:
     },
     {
       "id": "n2",
+      "elementId": "RenderViewDemo__Assembly__receiver",
       "kind": "part",
       "name": "receiver",
       "type": "Receiver",
       "parent": "n0",
       "ports": [
-        {"id": "n2.0", "name": "api", "type": "API"}
+        {"id": "n2.0", "elementId": "RenderViewDemo__Receiver__api", "name": "api", "type": "API"}
       ],
       "origin": {
         "file": "<content>",
@@ -2651,6 +2718,7 @@ with protobuf JSON:
     {
       "from": "n1",
       "to": "n2",
+      "elementId": "RenderViewDemo__Assembly__link",
       "fromPort": "n1.0",
       "toPort": "n2.0",
       "label": "link",
