@@ -1549,6 +1549,12 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	// metadata may follow the modifiers: `abstract #Classified z;`.
 	prefixes = append(prefixes, p.parsePrefixMetadata()...)
 
+	// `abstract #M ordered;`: the declaration after the keywords is its MultiplicityPart alone.
+	if isPostModifierKeyword(p.peek()) {
+		p.parseMoreFeatureModifiers(&mods)
+		p.checkNameAfterMultiplicityPart()
+	}
+
 	if u := p.parsePortionPrefix(start, &mods, &prefixes); u != nil {
 		return applyPrefixes(u)
 	}

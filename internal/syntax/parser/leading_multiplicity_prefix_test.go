@@ -1,0 +1,75 @@
+package parser
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+)
+
+// leadingMultiplicityCase is a nameless declaration that is its MultiplicityPart alone.
+type leadingMultiplicityCase struct {
+	member             string
+	ordered, nonunique bool
+}
+
+// parseLeadingMultiplicity parses member under each owner and returns the nameless usages read.
+func parseLeadingMultiplicity(t *testing.T, tt leadingMultiplicityCase) []*ast.Usage {
+	t.Helper()
+	var usages []*ast.Usage
+	for _, owner := range extendedUsageOwners {
+		p := New(source.New("leading_multiplicity.sysml", []byte(fmt.Sprintf(owner.format, tt.member))))
+		root := p.ParseFile()
+		if len(p.Diagnostics) > 0 {
+			t.Errorf("%s: unexpected diagnostics for %q: %v", owner.name, tt.member, p.Diagnostics)
+			continue
+		}
+		u := lastUsage(root.Members)
+		if u == nil || u.Ident.Name != "" {
+			t.Errorf("%s: %q was not read as a nameless usage: %+v", owner.name, tt.member, u)
+			continue
+		}
+		if u.IsOrdered != tt.ordered || u.IsNonunique != tt.nonunique {
+			t.Errorf("%s: %q ordered=%v nonunique=%v", owner.name, tt.member, u.IsOrdered, u.IsNonunique)
+		}
+		usages = append(usages, u)
+	}
+	return usages
+}
+
+// expectLeadingMultiplicityRefused parses member under each owner and expects a diagnostic.
+func expectLeadingMultiplicityRefused(t *testing.T, member string) {
+	t.Helper()
+	for _, owner := range extendedUsageOwners {
+		p := New(source.New("leading_multiplicity.sysml", []byte(fmt.Sprintf(owner.format, member))))
+		p.ParseFile()
+		if len(p.Diagnostics) == 0 {
+			t.Errorf("%s: expected diagnostics for %q, got none", owner.name, member)
+		}
+	}
+}
+
+// UsagePrefix ends in UsageExtensionKeyword* (SysML.xtext), so the MultiplicityPart that
+// is the whole declaration may follow user keywords written after a modifier.
+func TestLeadingMultiplicityPartAfterModifierAndUserKeyword(t *testing.T) {
+	tests := []leadingMultiplicityCase{
+		{member: "abstract #M ordered;", ordered: true},
+		{member: "abstract #M nonunique;", nonunique: true},
+		{member: "abstract #M ordered nonunique;", ordered: true, nonunique: true},
+		{member: "private abstract #M ordered;", ordered: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			for _, u := range parseLeadingMultiplicity(t, tt) {
+				if !u.IsAbstract || len(u.Prefixes) != 1 {
+					t.Errorf("%q abstract=%v prefixes=%d", tt.member, u.IsAbstract, len(u.Prefixes))
+				}
+			}
+		})
+	}
+}
+
+func TestNegativeNameAfterModifierUserKeywordMultiplicityPart(t *testing.T) {
+	expectLeadingMultiplicityRefused(t, "abstract #M ordered n;")
+}
