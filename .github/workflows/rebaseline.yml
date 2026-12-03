@@ -134,10 +134,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      # No cache, as for Go: setup-node saves one once a root package.json names npm.
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+          package-manager-cache: false
 
       # Pinned by digest, so a substituted asset is not run.
       - name: Install buf

@@ -380,8 +380,8 @@ func TestRebaselineRunsDevelopsScriptsAndActionsOnly(t *testing.T) {
 	}
 }
 
-// loadActionSteps is the steps of a local composite action.
-func loadActionSteps(t *testing.T, action string) []actionsStep {
+// loadActionSteps is the steps of a local composite action and the default of its save input.
+func loadActionSteps(t *testing.T, action string) ([]actionsStep, string) {
 	t.Helper()
 	path := filepath.Join("../..", action, "action.yml")
 	raw, err := os.ReadFile(path)
@@ -389,6 +389,9 @@ func loadActionSteps(t *testing.T, action string) []actionsStep {
 		t.Fatalf("read %s: %v", path, err)
 	}
 	var parsed struct {
+		Inputs map[string]struct {
+			Default string `yaml:"default"`
+		} `yaml:"inputs"`
 		Runs struct {
 			Steps []actionsStep `yaml:"steps"`
 		} `yaml:"runs"`
@@ -396,7 +399,7 @@ func loadActionSteps(t *testing.T, action string) []actionsStep {
 	if err := yaml.Unmarshal(raw, &parsed); err != nil {
 		t.Fatalf("parse %s: %v", path, err)
 	}
-	return parsed.Runs.Steps
+	return parsed.Runs.Steps, parsed.Inputs["save"].Default
 }
 
 // A pull_request_target job runs a pull request's code in develop's cache scope, so no step of one can
@@ -410,75 +413,85 @@ func TestRebaselineSavesNoCache(t *testing.T) {
 	if _, target := triggers["pull_request_target"]; !target {
 		t.Fatal("rebaseline.yml no longer runs on pull_request_target; this test holds its jobs to that trigger's cache scope")
 	}
-	provisions := false
+	walk := cacheSaveWalk{t: t, seen: map[string]bool{}}
 	for name, job := range workflow.Jobs {
-		for _, step := range job.Steps {
-			action, _, _ := strings.Cut(step.Uses, "@")
-			switch {
-			case action == "actions/cache" || action == "actions/cache/save":
-				t.Errorf("job %s step %q saves a cache", name, step.Name)
-			case action == "actions/setup-go" && step.With["cache"] != "false":
-				// setup-go caches unless told not to.
-				t.Errorf("job %s step %q sets up Go with cache %q, want false", name, step.Name, step.With["cache"])
-			case strings.HasPrefix(action, "actions/setup-") && action != "actions/setup-go" && step.With["cache"] != "":
-				t.Errorf("job %s step %q caches %q", name, step.Name, step.With["cache"])
-			case step.Uses == corporaAction || step.Uses == fumlSuiteAction || step.Uses == aptInstallAction:
-				provisions = provisions || step.Uses == corporaAction
-				if step.With["save"] != "false" {
-					t.Errorf("job %s step %q uses %s with save %q, want false", name, step.Name, step.Uses, step.With["save"])
-				}
-			case step.Uses == pilotValidatorAction || step.Uses == pipInstallAction:
-				if step.With["save"] == "true" {
-					t.Errorf("job %s step %q uses %s with save true", name, step.Name, step.Uses)
-				}
-			case strings.HasPrefix(step.Uses, "./"):
-				// Any other local action is read whole: none of its steps may save.
-				for _, inner := range loadActionSteps(t, step.Uses) {
-					if use, _, _ := strings.Cut(inner.Uses, "@"); use == "actions/cache" || use == "actions/cache/save" || strings.HasPrefix(use, "./") {
-						t.Errorf("job %s step %q uses %s, whose step %q can save a cache", name, step.Name, step.Uses, inner.Name)
-					}
-				}
-			}
+		walk.steps("job "+name, job.Steps, "", false)
+	}
+	// The walk is over something: the actions that cache are reached, and their saves are the skipped ones.
+	for _, action := range []string{corporaAction, fumlSuiteAction, aptInstallAction, pipInstallAction, pilotValidatorAction} {
+		if !walk.seen[action+" save false"] {
+			t.Errorf("the walk did not reach %s with save false", action)
 		}
 	}
-	if !provisions {
-		t.Fatalf("no step uses %s", corporaAction)
+	if walk.skipped < 5 {
+		t.Errorf("the walk found %d save steps skipped for save false, want one in each of five actions at least", walk.skipped)
 	}
-	for _, action := range []string{corporaAction, fumlSuiteAction, aptInstallAction} {
-		steps := loadActionSteps(t, action)
-		for _, step := range steps {
-			switch {
-			case step.Uses == fumlSuiteAction || step.Uses == aptInstallAction:
-				if step.With["save"] != "${{ inputs.save }}" {
-					t.Errorf("%s step %q does not pass save on to %s", action, step.Name, step.Uses)
-				}
-			case step.Uses == pipInstallAction:
-				if step.With["save"] != "" {
-					t.Errorf("%s step %q uses %s with save %q", action, step.Name, step.Uses, step.With["save"])
-				}
-			case strings.HasPrefix(step.Uses, "./"):
-				t.Errorf("%s step %q uses %s, which this test does not read for cache saves", action, step.Name, step.Uses)
-			case strings.HasPrefix(step.Uses, "actions/cache/save@"):
-				// An explicit save has no twin to fall back to: it is skipped.
-				if !strings.HasPrefix(step.If, "inputs.save == 'true' && ") {
-					t.Errorf("%s step %q saves whatever save is: if: %q", action, step.Name, step.If)
-				}
-			}
-			if !strings.HasPrefix(step.Uses, "actions/cache@") {
+}
+
+// cacheSaveWalk reads every step a job reaches, through each local action it uses and those they use.
+type cacheSaveWalk struct {
+	t       *testing.T
+	seen    map[string]bool
+	skipped int
+}
+
+// steps reports each step that can save a cache; save is what the action holding them was given, "" in a job.
+func (w *cacheSaveWalk) steps(where string, steps []actionsStep, save string, inAction bool) {
+	for _, step := range steps {
+		use, _, _ := strings.Cut(step.Uses, "@")
+		switch {
+		case use == "":
+		case use == "actions/checkout" || use == "actions/cache/restore":
+		case use == "actions/cache" || use == "actions/cache/save":
+			gated := strings.HasSuffix(step.If, "inputs.save == 'true'") || strings.HasPrefix(step.If, "inputs.save == 'true' && ")
+			if !inAction || !gated || save != "false" {
+				w.t.Errorf("%s step %q saves a cache: save is %q, if: %q", where, step.Name, save, step.If)
 				continue
 			}
-			if !strings.HasSuffix(step.If, "inputs.save == 'true'") {
-				t.Errorf("%s step %q saves whatever save is: if: %q", action, step.Name, step.If)
+			w.skipped++
+			if use == "actions/cache" && !restoreOnlyTwin(steps, step) {
+				w.t.Errorf("%s step %q has no restore-only twin of its path and key for save false", where, step.Name)
 			}
-			restores := false
-			for _, other := range steps {
-				restores = restores || strings.HasPrefix(other.Uses, "actions/cache/restore@") &&
-					other.With["path"] == step.With["path"] && other.With["key"] == step.With["key"] &&
-					other.If == strings.Replace(step.If, "inputs.save == 'true'", "inputs.save != 'true'", 1)
+		case use == "actions/setup-go":
+			// setup-go caches unless told not to.
+			if step.With["cache"] != "false" {
+				w.t.Errorf("%s step %q sets up Go with cache %q, want false", where, step.Name, step.With["cache"])
 			}
-			if !restores {
-				t.Errorf("%s step %q has no restore-only twin of its path and key for save false", action, step.Name)
+		case use == "actions/setup-node":
+			// setup-node caches for a package manager package.json names unless told not to.
+			if step.With["cache"] != "" || step.With["package-manager-cache"] != "false" {
+				w.t.Errorf("%s step %q sets up Node with cache %q and package-manager-cache %q, want none and false", where, step.Name, step.With["cache"], step.With["package-manager-cache"])
 			}
+		case strings.HasPrefix(use, "actions/setup-"):
+			if step.With["cache"] != "" {
+				w.t.Errorf("%s step %q caches %q", where, step.Name, step.With["cache"])
+			}
+		case strings.HasPrefix(use, "./"):
+			inner, passed := loadActionSteps(w.t, use)
+			if given, ok := step.With["save"]; ok {
+				passed = given
+			}
+			if passed == "${{ inputs.save }}" && inAction {
+				passed = save
+			}
+			if key := use + " save " + passed; !w.seen[key] {
+				w.seen[key] = true
+				w.steps(where+" > "+use, inner, passed, true)
+			}
+		default:
+			w.t.Errorf("%s step %q uses %s, which this test does not know to save no cache", where, step.Name, use)
 		}
 	}
+}
+
+// restoreOnlyTwin reports whether a caching step has a restore of its path and key for when save is not true.
+func restoreOnlyTwin(steps []actionsStep, step actionsStep) bool {
+	for _, other := range steps {
+		if strings.HasPrefix(other.Uses, "actions/cache/restore@") &&
+			other.With["path"] == step.With["path"] && other.With["key"] == step.With["key"] &&
+			other.If == strings.Replace(step.If, "inputs.save == 'true'", "inputs.save != 'true'", 1) {
+			return true
+		}
+	}
+	return false
 }
