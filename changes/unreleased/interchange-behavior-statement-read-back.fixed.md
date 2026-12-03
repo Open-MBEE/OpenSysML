@@ -8,3 +8,8 @@
   conditional's own parameter, as the pilot implementation exports it, not as a wrapper action
   owning the one written. With `-interchange` an unnamed `action { … }` branch reads back as
   `{ … }`.
+- An unnamed branch or loop body that states a type, a subsetting or a short name
+  (`if c action : A { … }`, `for i in s action <b> { … }`) keeps that declaration when read back
+  from `-interchange`, and `else { if c { … } }` stays a block instead of becoming `else if`.
+- An element form whose memberships make an element one of its own owners is refused, naming
+  the cycle, where reading it back beside a named `if`, `while` or `for` did not end.
