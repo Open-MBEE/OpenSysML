@@ -585,15 +585,17 @@ func replacedByBoth(base, ours, theirs []line, inOurs, inTheirs map[string]line)
 }
 
 // placedObjects is the objects of one list that only their place tells apart, those without a
-// name or of one name, as a side has them: their keys, and their lines as written.
+// name or of one name, or those a number names, as a side has them: their keys, and their lines
+// as written, of the numbered ones by object.
 type placedObjects struct {
 	keys  map[string]bool
 	lines []string
+	of    map[string][]string
 }
 
 // changedAmongPlacedObjects refuses a change one side made within objects of a list that only
-// their place tells apart, where the other side has more, fewer or other such objects there: the
-// change would be written into whichever object then has that place.
+// their place or a number tells apart, where the other side has more, fewer or other such objects
+// there: the change would be written into whichever object then has that place or number.
 func changedAmongPlacedObjects(base, ours, theirs []line) error {
 	parent := func(key string) string { return key[:max(strings.LastIndex(key, "\x01"), 0)] }
 	groups := func(side []line) (map[string]*placedObjects, map[string]bool) {
@@ -613,6 +615,14 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 				if object != group || !strings.Contains(group[len(parent(group)):], "\x03") {
 					placed[group] = true
 				}
+				if numbered(object) {
+					list := parent(object) + "\x01\x03"
+					if found[list] == nil {
+						found[list] = &placedObjects{keys: make(map[string]bool), of: make(map[string][]string)}
+					}
+					found[list].keys[object] = true
+					found[list].of[object] = append(found[list].of[object], l.key+"\x00"+l.text())
+				}
 			}
 		}
 		return found, placed
@@ -620,6 +630,26 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 	inBase, placedInBase := groups(base)
 	inOurs, placedInOurs := groups(ours)
 	inTheirs, placedInTheirs := groups(theirs)
+	for _, list := range slices.Sorted(maps.Keys(inBase)) {
+		was, mine, yours := inBase[list], inOurs[list], inTheirs[list]
+		if was.of == nil || mine == nil || yours == nil {
+			continue
+		}
+		changed := func(side *placedObjects) bool {
+			for object, lines := range was.of {
+				if side.keys[object] && !slices.Equal(side.of[object], lines) {
+					return true
+				}
+			}
+			return false
+		}
+		if changed(mine) && !maps.Equal(yours.keys, was.keys) || changed(yours) && !maps.Equal(mine.keys, was.keys) {
+			return &Conflict{Reason: fmt.Sprintf(
+				"one side changed an object of a list under %q that a number tells from the others, and the other side has other objects there",
+				strings.TrimSpace(index(base)[parent(list)].text()),
+			)}
+		}
+	}
 	for _, placed := range []map[string]bool{placedInBase, placedInOurs, placedInTheirs} {
 		for group := range placed {
 			was, mine, yours := inBase[group], inOurs[group], inTheirs[group]
@@ -752,6 +782,19 @@ func named(opener string, rest []string) string {
 		}
 	}
 	return name
+}
+
+// numbered reports an object of a list whose first member is a number, as a diagnostic's line is:
+// a place in what was measured, which another measurement gives to another object.
+func numbered(key string) bool {
+	_, name, ok := strings.Cut(key[max(strings.LastIndex(key, "\x01"), 0):], "\x03")
+	if !ok {
+		return false
+	}
+	first, _, _ := strings.Cut(name, "\x03")
+	first, _, _ = strings.Cut(first, "\x02")
+	_, err := strconv.Atoi(first[strings.LastIndex(first, " ")+1:])
+	return err == nil
 }
 
 // closes reports a line that only closes a JSON object or list, which heads nothing.

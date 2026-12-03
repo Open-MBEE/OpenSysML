@@ -567,18 +567,31 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 		row := func(line, count int) string {
 			return fmt.Sprintf("      \"line\": %d,\n      \"count\": %d\n", line, count)
 		}
-		base := doc(row(10, 1), row(30, 1), row(40, 1))
-		added := doc(row(10, 1), row(20, 1), row(30, 1), row(40, 1))
-		moved := doc(row(10, 1), row(30, 5), row(40, 1))
-		want := doc(row(10, 1), row(20, 1), row(30, 5), row(40, 1))
-		both(t, base, added, moved, func(t *testing.T, result *Result, err error) {
-			if err != nil {
-				t.Fatal(err)
+		conflicts := func(t *testing.T, _ *Result, err error) {
+			var conflict *Conflict
+			if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, "a number tells from the others") {
+				t.Errorf("want a conflict naming the list, got %v", err)
 			}
-			if got := string(result.Content); got != want {
-				t.Errorf("got %s, want %s", got, want)
-			}
-		})
+		}
+		// A number is a place in what was measured: a side that shifts it leaves the other's
+		// count under the number of another element.
+		base := doc(row(25, 1), row(30, 1))
+		moved := doc(row(25, 1), row(30, 8))
+		for _, changed := range []string{
+			doc(row(30, 1), row(35, 1)),
+			doc(row(20, 1), row(25, 1), row(30, 1)),
+			doc(row(30, 1)),
+		} {
+			both(t, base, changed, moved, conflicts)
+		}
+		// Elements both sides add at one place have no order the merge can tell.
+		base = doc(row(10, 1), row(200, 1))
+		both(t, base, doc(row(10, 1), row(100, 1), row(200, 1)), doc(row(10, 1), row(20, 1), row(200, 1)),
+			func(t *testing.T, _ *Result, err error) {
+				if !errors.As(err, new(*Conflict)) {
+					t.Errorf("want a conflict, got %v", err)
+				}
+			})
 	})
 	t.Run("an element told by its place alone", func(t *testing.T) {
 		row := func(only string, count int) string {
@@ -603,14 +616,14 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 	})
 	t.Run("elements of one first member", func(t *testing.T) {
 		type diagnostic struct {
-			line     int
+			path     string
 			category string
 			count    int
 		}
 		list := func(diagnostics ...diagnostic) string {
 			rows := make([]string, len(diagnostics))
 			for i, d := range diagnostics {
-				rows[i] = fmt.Sprintf("      \"line\": %d,\n      \"category\": %q,\n      \"count\": %d\n", d.line, d.category, d.count)
+				rows[i] = fmt.Sprintf("      \"path\": %q,\n      \"category\": %q,\n      \"count\": %d\n", d.path, d.category, d.count)
 			}
 			return doc(rows...)
 		}
@@ -624,17 +637,17 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 				}
 			}
 		}
-		units, typing, other := diagnostic{25, "units", 1}, diagnostic{25, "typing", 1}, diagnostic{30, "units", 1}
-		syntax, moved := diagnostic{25, "syntax", 1}, diagnostic{25, "typing", 8}
-		// Two of one line differ in their category, so each is told by its own.
+		units, typing, other := diagnostic{"a", "units", 1}, diagnostic{"a", "typing", 1}, diagnostic{"b", "units", 1}
+		syntax, moved := diagnostic{"a", "syntax", 1}, diagnostic{"a", "typing", 8}
+		// Two of one path differ in their category, so each is told by its own.
 		base := list(units, typing, other)
 		both(t, base, list(syntax, units, typing, other), list(units, moved, other), gives(list(syntax, units, moved, other)))
 		both(t, base, list(typing, other), list(units, moved, other), gives(list(moved, other)))
 		// Two alike are told by their place, which stands while neither side has more or fewer of them.
 		alike := list(units, units, other)
-		movedSecond, movedFirst := list(units, diagnostic{25, "units", 8}, other), list(diagnostic{25, "units", 8}, units, other)
+		movedSecond, movedFirst := list(units, diagnostic{"a", "units", 8}, other), list(diagnostic{"a", "units", 8}, units, other)
 		both(t, alike, list(syntax, units, units, other), movedSecond,
-			gives(list(syntax, units, diagnostic{25, "units", 8}, other)))
+			gives(list(syntax, units, diagnostic{"a", "units", 8}, other)))
 		conflicts := func(t *testing.T, _ *Result, err error) {
 			var conflict *Conflict
 			if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, "only its place tells from the others") {
