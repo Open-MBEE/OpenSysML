@@ -20,12 +20,9 @@ type stmtEnv struct {
 	// enclosing are the frames the behavior's data shadows but its statements
 	// still reach, outermost first: the performances around an action node.
 	enclosing []frame
-	// restating are the frames around the calc a body is inherited by, which the
-	// values that calc restates read and the inherited body does not.
-	restating []frame
-	// restatingFeatures are the features of the constraint that calc is nested in,
-	// which hold its inputs where no frame does.
-	restatingFeatures map[string]scopedExpr
+	// restating is where the calc a body is inherited by is read or invoked, whose
+	// values the declarations that calc restates read and the inherited body does not.
+	restating statingSite
 	// outer are value maps the body reads but does not declare into, innermost
 	// last: the attributes the states enclosing the behavior own.
 	outer []frame
@@ -1806,28 +1803,76 @@ func (e *stmtEngine) checkDeclared(s lower.Declare, value *Value) error {
 	return e.ctx.checkRestatedDeclaration(s, e.host.describe, value)
 }
 
-// declaredIn is the context a declaration's value is evaluated in: evalIn its scope,
-// reaching for a restated one the frames around the calc that states it.
+// declaredIn is the context a declaration's value is evaluated in: evalIn its scope. A
+// restated one also reads, of the values held where the calc runs, those its expression
+// names where it is written: the features of the behaviors the calc stating it is nested in.
 func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
 	ec := e.evalIn(s.Scope)
-	if !s.Restated || len(e.env.enclosing) > 0 || !e.statedAround(s) {
+	site := e.env.restating
+	if !s.Restated || len(e.env.enclosing) > 0 || site.empty() {
 		return ec
 	}
-	if len(e.env.restating) > 0 {
-		ec.frames = append(append([]frame(nil), e.env.restating...), ec.frames...)
+	stating := enclosingBehavior(s.Symbol)
+	if len(site.frames) > 0 {
+		frames := make([]frame, 0, len(site.frames)+len(ec.frames))
+		for _, f := range site.frames {
+			visible := f.visibleNames()
+			for name := range visible {
+				if !e.ctx.statedAround(s.Scope, name, stating) {
+					delete(visible, name)
+				}
+			}
+			f.visible = visible
+			frames = append(frames, f)
+		}
+		ec.frames = append(frames, ec.frames...)
 	}
 	if ec.features == nil {
-		ec.features = e.env.restatingFeatures
+		for name, feature := range site.features {
+			if e.ctx.statedAround(s.Scope, name, stating) {
+				if ec.features == nil {
+					ec.features = make(map[string]scopedExpr)
+				}
+				ec.features[name] = feature
+			}
+		}
 	}
 	return ec
 }
 
-// statedAround reports a restated declaration stated by a calc declared in the behavior
-// the running calc is nested in, whose run the restating frames hold: not one stated
-// by a calc declared elsewhere, which reads none of that run's bindings.
-func (e *stmtEngine) statedAround(s lower.Declare) bool {
-	host, ok := e.host.(*calcStmtHost)
-	return ok && declaredWithin(enclosingBehavior(s.Symbol), enclosingBehavior(host.shape.Sym))
+// statingSite is the values held where a calc is read or invoked: the frames of the
+// evaluation reading it and the features of the element that evaluation is of.
+type statingSite struct {
+	frames   []frame
+	features map[string]scopedExpr
+}
+
+func (site statingSite) empty() bool { return len(site.frames) == 0 && len(site.features) == 0 }
+
+// statingSite is the site of a calc read or invoked here, the frames copied since
+// the evaluation reuses their storage.
+func (ec *EvalContext) statingSite() statingSite {
+	return statingSite{frames: slices.Clone(ec.frames), features: ec.features}
+}
+
+// statedAround reports whether name, written in scope, denotes a feature of a behavior
+// the calc stating is nested in: one its expressions read from that behavior's run.
+func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	sym, ok := ctx.model.resolvedName(scope, name, nil)
+	if !ok || sym == nil {
+		return false
+	}
+	owner := enclosingBehavior(sym)
+	if owner == nil {
+		return false
+	}
+	// A part or a package around the calc is no run: its features are read as declared.
+	for around := enclosingBehavior(stating); holdsRunningValues(around) || isConstraintSymbol(around); around = enclosingBehavior(around) {
+		if ctx.isOrSpecializes(around, owner) {
+			return true
+		}
+	}
+	return false
 }
 
 // assign runs an assignment statement and returns the value it wrote.

@@ -605,15 +605,13 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	start.host = &calcStmtHost{ctx: ctx, shape: shape, self: reader.self, occ: start.occurrence}
 	// A usage nested in a behavior body computes over that body's bindings, as
 	// an invocation of it does.
-	var enclosing, restating []frame
+	var enclosing []frame
 	if start.nested != nil {
-		restating = start.nested.enclosingRun(shape)
-		enclosing = shape.bodyEnclosing(restating)
+		enclosing = shape.bodyEnclosing(start.nested.enclosingRun(shape))
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
-	start.engine.env.restating = restating
-	if start.nested != nil {
-		start.engine.env.restatingFeatures = start.nested.features
+	if shape.restated {
+		start.engine.env.restating = reader.statingSite()
 	}
 	start.engine.exprs = &shape.Exprs
 	start.host.attachPerformances(start.engine)
@@ -758,17 +756,17 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 }
 
 // enclosedByBehaviorBody reports whether sym is declared in the body of a behavior
-// that holds running values — a calc, an action, a state machine or a constraint,
-// among its members or in a body-local block of it, which declares no owner of its
-// own — rather than in a part or a package, whose members hold no running values.
+// that holds running values — a calc, an action or a state machine, among its
+// members or in a body-local block of it, which declares no owner of its own —
+// rather than in a part or a package, whose members hold no running values.
 func enclosedByBehaviorBody(sym *symbols.Symbol) bool {
 	return holdsRunningValues(enclosingBehavior(sym))
 }
 
-// holdsRunningValues reports a behavior whose runs bind values: a calc, an action,
-// a state machine or a constraint, whose check binds its inputs.
+// holdsRunningValues reports a behavior whose runs bind values: a calc, an action
+// or a state machine.
 func holdsRunningValues(sym *symbols.Symbol) bool {
-	return isCalcSymbol(sym) || isActionSymbol(sym) || isStateSymbol(sym) || isConstraintSymbol(sym)
+	return isCalcSymbol(sym) || isActionSymbol(sym) || isStateSymbol(sym)
 }
 
 // bodyEnclosing is the part of enclosing, the bindings of the behavior body the

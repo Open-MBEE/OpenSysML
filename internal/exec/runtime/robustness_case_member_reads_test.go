@@ -250,6 +250,15 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
 			}
 		}
+		// The definition checked with an argument binds the input as a checked usage does.
+		bounding := lookupOne(t, idx, "test::Bounding")
+		for arg, want := range map[int64]bool{2: false, 3: true} {
+			result, err := ctx.CheckConstraintWith(bounding, bounding.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if result.Holds != want || (err != nil && !violated) {
+				t.Errorf("test::Bounding(%d) checked: holds = %v, %v; want %v", arg, result.Holds, err, want)
+			}
+		}
 		for expr, want := range map[string]string{"test::Bounding(2)": "false", "test::Bounding(3)": "true"} {
 			if got := FormatValue(mustEvalIn(t, ctx, idx.DocumentRoot("<test>"), expr)); got != want {
 				t.Errorf("%s = %s, want %s", expr, got, want)

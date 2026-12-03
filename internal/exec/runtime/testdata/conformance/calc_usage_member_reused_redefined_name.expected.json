@@ -33,6 +33,10 @@
     "nestedInvoked": {"type": "Integer", "value": 40},
     "nestedOutside": {"type": "Integer", "value": 40},
     "boundLow": {"type": "Boolean", "value": false},
-    "boundHigh": {"type": "Boolean", "value": true}
+    "boundHigh": {"type": "Boolean", "value": true},
+    "nestedSibling": {"type": "Integer", "value": 30},
+    "ownAttribute": {"type": "Integer", "value": 50},
+    "ownAttributeBound": {"type": "Boolean", "value": true},
+    "hostedWithin": {"type": "Boolean", "value": true}
   }
 }

@@ -172,6 +172,8 @@ type loadedCalc struct {
 	ineligibleWhy string
 	// members indexes the chain's named members by binding name, built on first use.
 	members map[*symbols.Symbol]string
+	// restated reports a body holding a declaration a more specific calc restates.
+	restated bool
 }
 
 // resultExpr is the expression a binding connector binds to `result`, nil for none.
@@ -283,6 +285,11 @@ func (ctx *Context) loadCalc(calc *program.Calc, trees *lower.CalcTrees) *loaded
 		shape.statementOrders.Store(&shape.Steps[0], trees.BodyOrder)
 	}
 	indexCalcStatementOrders(&shape.statementOrders, shape.Steps)
+	for _, stmt := range shape.Body {
+		if declared, ok := stmt.(lower.Declare); ok && declared.Restated {
+			shape.restated = true
+		}
+	}
 	return shape
 }
 
@@ -350,6 +357,9 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 type calcArgs struct {
 	positional []Value
 	named      map[string]Value
+	// site is where the invocation is evaluated, kept for a calc whose body holds a
+	// restated declaration; empty otherwise.
+	site statingSite
 }
 
 // InvokeCalc invokes a calculation with the given positional arguments and
@@ -616,7 +626,12 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 	if shape.Tool != nil {
 		result, err = ctx.computeCalcResultByTool(shape, ec.scope, locals.lookup)
 	} else {
-		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, occurrence)
+		site := args.site
+		if shape.restated && site.empty() {
+			// A function value closes over its enclosing run alone.
+			site = statingSite{frames: enclosing}
+		}
+		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, site, occurrence)
 	}
 	if ec.trace != nil {
 		if err != nil {
@@ -791,10 +806,10 @@ func (ctx *Context) bindCalcParameters(
 // the invocation yields: what the body returned, or, for a body that returns
 // nothing, the calc's designated output feature, evaluated in the invocation's
 // activation, which the caller ends after it.
-func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, occurrence *calcOccurrence) (Value, error) {
+func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, site statingSite, occurrence *calcOccurrence) (Value, error) {
 	frame.host = calcStmtHost{ctx: ctx, shape: shape, self: self, occ: occurrence}
 	frame.env = stmtEnv{
-		data: frame.locals(), enclosing: shape.bodyEnclosing(enclosing), restating: enclosing,
+		data: frame.locals(), enclosing: shape.bodyEnclosing(enclosing), restating: site,
 		locals: make(map[string]Value),
 	}
 	thisOccurrence := frame.engine.thisOccurrence

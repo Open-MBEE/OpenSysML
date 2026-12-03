@@ -2534,7 +2534,16 @@ func (ec *EvalContext) applyInvocation(target *invocationTarget, callArgs calcAr
 	if target.shape == nil {
 		return ec.ctx.invokeCalcWithSelf(target.calc, callArgs, ec.scope, ec.self)
 	}
-	return ec.ctx.invokeCalcShapeIn(target.shape, callArgs, ec.scope, ec.self, ec.enclosingRun(target.shape))
+	return ec.ctx.invokeCalcShapeIn(target.shape, ec.atSite(target.shape, callArgs), ec.scope, ec.self, ec.enclosingRun(target.shape))
+}
+
+// atSite is args with the site of the invocation, for a calc whose body holds a
+// restated declaration: its value reads what is held where the calc is invoked.
+func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
+	if shape.restated {
+		args.site = ec.statingSite()
+	}
+	return args
 }
 
 // enclosingRun is the environment a nested calc closes over here: the frames through
@@ -2911,7 +2920,7 @@ func (ec *EvalContext) invokeCalcShapeStacked(shape *loadedCalc, exprs operands,
 	}
 	top := len(ctx.argStack)
 	args := ctx.argStack[base:top:top]
-	result, err := ctx.invokeCalcShapeIn(shape, calcArgs{positional: args}, ec.scope, ec.self, enclosing)
+	result, err := ctx.invokeCalcShapeIn(shape, ec.atSite(shape, calcArgs{positional: args}), ec.scope, ec.self, enclosing)
 	ctx.popArgs(base)
 	return result, err
 }

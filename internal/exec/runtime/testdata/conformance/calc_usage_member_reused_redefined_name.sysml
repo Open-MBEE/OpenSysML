@@ -7,8 +7,10 @@
 // a usage or a specializing definition redefines the attribute, under either name.
 // The redefining value is held to its own feature, whatever the freed name now declares,
 // and reads what the calc stating it reads: the inputs of the calc a usage is nested in,
-// or of the constraint it is nested in, never those of a calc a definition declared
-// elsewhere is only used in.
+// or of the constraint it is nested in, and only the names that denote those inputs
+// where the redefinition is written: never those of a calc a definition declared
+// elsewhere is only used in, nor one the stating usage declares an attribute under.
+// A constraint nested in a constraint keeps reading its own definition's scope.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -62,6 +64,32 @@ package test {
 		in x : Integer;
 		calc inner : Scaled { attribute :>> tol = x; }
 		inner.r > 25
+	}
+	calc def Sibling {
+		in x : Integer;
+		calc sib : Scaled { attribute :>> tol = x; }
+		calc mid {
+			calc inner :> sib;
+			return m : Integer = inner.r;
+		}
+		return o : Integer = mid.m;
+	}
+	calc def Owning {
+		in k : Integer;
+		calc inner : Scaled { attribute k : Integer = 5; attribute :>> tol = k; }
+		return o : Integer = inner.r;
+	}
+	constraint def OwningBound {
+		in k : Integer;
+		calc inner : Scaled { attribute k : Integer = 5; attribute :>> tol = k; }
+		inner.r > 25
+	}
+	attribute limit : Integer = 100;
+	constraint def Below { in v : Integer; v < limit }
+	constraint def Hosting {
+		in limit : Integer;
+		constraint inner : Below { in v = 50; }
+		inner()
 	}
 	attribute k : Integer = 2;
 	calc def Outside :> Scaled { attribute :>> tol = k; }
@@ -138,6 +166,10 @@ package test {
 		attribute nestedOutside : Integer = Shadowing(7);
 		attribute boundLow : Boolean = Bounding(2);
 		attribute boundHigh : Boolean = Bounding(3);
+		attribute nestedSibling : Integer = Sibling(3);
+		attribute ownAttribute : Integer = Owning(1);
+		attribute ownAttributeBound : Boolean = OwningBound(1);
+		attribute hostedWithin : Boolean = Hosting(10);
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;
