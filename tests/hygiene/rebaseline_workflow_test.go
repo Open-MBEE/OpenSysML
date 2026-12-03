@@ -300,3 +300,82 @@ func TestRebaselineNamesEveryExportRecorder(t *testing.T) {
 		t.Errorf("rebaseline re-records tests/export through %v, but the tests that record are %v", got, want)
 	}
 }
+
+// treeScript matches a step running a script or a make target of the working tree, not develop's copy outside it.
+var treeScript = regexp.MustCompile(`(^|[\s(|;&])(\./)?scripts/|(^|[\s(|;&])make\s`)
+
+const (
+	rebaselineScriptsScript = "rebaseline-scripts.sh"
+	// rebaselineDevelopsScripts and rebaselineBranchsScripts are how a step makes the tree's scripts and
+	// actions develop's, and the branch's again.
+	rebaselineDevelopsScripts = `"$RUNNER_TEMP/` + rebaselineScriptsScript + `" develop "$`
+	rebaselineBranchsScripts  = `"$RUNNER_TEMP/` + rebaselineScriptsScript + `" branch "${{ inputs.theirs }}"`
+)
+
+// The job holds a write token, so no script or local action it runs is the labelled branch's: each
+// runs between the step that makes them develop's and the one that puts the branch's back.
+func TestRebaselineRunsDevelopsScriptsAndActionsOnly(t *testing.T) {
+	_, job := loadRebaselineWorkflow(t)
+	develops, installed := false, false
+	for _, step := range job.Steps {
+		if strings.Contains(step.Run, `cp "$RUNNER_TEMP/develop/scripts/`) && strings.Contains(step.Run, `/scripts/`+rebaselineScriptsScript+`" "$RUNNER_TEMP/"`) {
+			installed = true
+		}
+		merge := strings.Index(step.Run, rebaselineMergeRun)
+		swap := strings.Index(step.Run, rebaselineDevelopsScripts)
+		switch {
+		case swap >= 0 && swap > merge:
+			if !installed {
+				t.Errorf("step %q runs %s before it is copied from develop", step.Name, rebaselineScriptsScript)
+			}
+			develops = true
+			continue
+		case merge >= 0 || strings.Contains(step.Run, "git reset") || strings.HasPrefix(step.Uses, "actions/checkout@"):
+			// The tree is the branch's again; a record step has put the branch's back itself.
+			develops = false
+			continue
+		}
+		local := strings.HasPrefix(step.Uses, "./")
+		if (local || treeScript.MatchString(step.Run)) && !develops {
+			t.Errorf("step %q runs a script or action of the tree while it is the branch's", step.Name)
+		}
+		if step.Uses == rebaselineRecordAction {
+			develops = false
+		}
+	}
+	if !installed {
+		t.Errorf("no step copies develop's %s out of the tree", rebaselineScriptsScript)
+	}
+
+	record := loadRebaselineRecord(t)
+	back := -1
+	for i, step := range record {
+		if strings.Contains(step.Run, rebaselineBranchsScripts) {
+			back = i
+		}
+	}
+	if back < 0 {
+		t.Fatalf("the record action never puts the branch's scripts back: no step runs %s", rebaselineBranchsScripts)
+	}
+	for _, later := range record[back+1:] {
+		if later.Uses != "" || treeScript.MatchString(later.Run) {
+			t.Errorf("record step %q runs a script or action of the tree once it is the branch's again", later.Name)
+		}
+	}
+	committed := false
+	for _, earlier := range record[:back] {
+		committed = committed || strings.Contains(earlier.Run, "git add") || strings.Contains(earlier.Run, "git commit")
+	}
+	if committed {
+		t.Error("the record action stages or commits while the tree holds develop's scripts")
+	}
+	for _, want := range []string{"git add -N .", "git commit"} {
+		found := false
+		for _, later := range record[back+1:] {
+			found = found || strings.Contains(later.Run, want)
+		}
+		if !found {
+			t.Errorf("no record step runs %q over the branch's own scripts", want)
+		}
+	}
+}
