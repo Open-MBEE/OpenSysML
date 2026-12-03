@@ -361,6 +361,14 @@ It restores the ownerless library stubs written before 0.11.0, with `@id`, `@typ
 `declaredName`, `elementId`, `isLibraryElement: true` and `qualifiedName`.
 An OMG API reader treats these as roots, so prefer the separate table for new clients.
 
+A library element whose id the bundled standard library does not have — the stub an older
+element-form document names it by — keeps its stub without the option, in the default form and
+with `-interchange` alike, unless the document's names go to a library-reference table
+(`-library-references`, or the compact form's own): the stated `qualifiedName` is all a reader
+can resolve it by, or refuse it for.
+A stub stated with several `rdf:type`s is written with the most specific of them, as the notation
+reader takes it, and refused where none specializes all the others.
+
 An element of the array carries its owned structure. The seven derived lists that repeat a
 Namespace's or Type's inherited and imported members — `membership`, `member`,
 `inheritedMembership`, `importedMembership`, `featureMembership`, `feature` and
@@ -956,7 +964,9 @@ grammar the roots record as `sysx:sourceLanguage`, since KerML text can read
 clean as SysML and mean something else (`binding [1] a = b` names the binding
 `a` there); a root recording no language was read as a buffer with no
 extension, and its text is read as one again, `all` as a prefix rather than a
-name. Roots recording different languages are not read at all, and the graph
+name. A graph whose roots record neither a language nor text (the `-interchange`
+element form) is written as SysML and, where that notation does not parse, as
+KerML: a nameless `feature chains a.b;` reads back as written. Roots recording different languages are not read at all, and the graph
 is written canonically. `sysx:memberIndex` is set aside too:
 the notation lists members in index order whatever the numbers, so a member
 removed from the middle of a body leaves those after it standing as written,
@@ -2014,7 +2024,11 @@ and both together — where the ordered links disagree, the graph is refused
 rather than read one way. A graph holds each triple once, so a repeated link
 (`n.next.next`) appears once in the derived `sysml:chainingFeature` list, in
 first-occurrence order; the ordered `FeatureChaining` elements carry the full
-chain and are the list the reader takes. A chain reached in an expression
+chain and are the list the reader takes. A declared feature's own `chains a.b`
+clause makes that feature the chain: beside its `sysml:chains` it owns one
+`FeatureChaining` element per link (`<feature>_pfc0`, …), and where the element
+form states the clause by those alone (`-interchange`) the clause is read from
+them. A chain reached in an expression
 (`attribute x = a.b.c;`) is the nested `sysml:FeatureChainExpression` tree, and
 the chain a `a.b()` invocation reaches is a chain feature an `sysml:OwningMembership`
 owns (KerML `OwnedFeatureChainMember`), the same element an end's carries.
