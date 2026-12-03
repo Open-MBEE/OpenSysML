@@ -346,6 +346,68 @@ func versions(base []row, text string, count int) [][]row {
 	return all
 }
 
+// A row both sides added before a row one of them removed stays behind the rows that side added before it.
+func TestARowBothSidesAddedBeforeARowOneRemovedKeepsTheRowsBeforeIt(t *testing.T) {
+	a, b, c, p, x := row{"A", "spec", 1}, row{"B", "spec", 2}, row{"C", "spec", 3}, row{"P", "spec", 0}, row{"X", "spec", 0}
+	for name, spell := range shapes {
+		t.Run(name, func(t *testing.T) {
+			base, ours, theirs := spell([]row{a, b, c}), spell([]row{a, p, x, c}), spell([]row{a, x, b, c})
+			if got := string(merge(t, base, ours, theirs).Content); got != ours {
+				t.Errorf("got %s, want %s", got, ours)
+			}
+			if got := string(merge(t, base, theirs, ours).Content); got != ours {
+				t.Errorf("sides swapped: got %s, want %s", got, ours)
+			}
+		})
+	}
+}
+
+// A row one side added before a row the other replaced with another is in one place with that
+// other, so the two come in the order of their text, as the recorders sort their rows.
+func TestARowAddedBeforeARowTheOtherSideReplacedSortsWithItsReplacement(t *testing.T) {
+	a, d, m, p, z := row{"A", "spec", 1}, row{"D", "spec", 0}, row{"M", "spec", 0}, row{"P", "spec", 2}, row{"Z", "spec", 3}
+	for name, spell := range shapes {
+		t.Run(name, func(t *testing.T) {
+			base, ours, theirs, want := spell([]row{a, p, z}), spell([]row{a, m, p, z}), spell([]row{a, d, z}), spell([]row{a, d, m, z})
+			if got := string(merge(t, base, ours, theirs).Content); got != want {
+				t.Errorf("got %s, want %s", got, want)
+			}
+			if got := string(merge(t, base, theirs, ours).Content); got != want {
+				t.Errorf("sides swapped: got %s, want %s", got, want)
+			}
+		})
+	}
+}
+
+// The elements of a list are told apart by their place, so one a side adds before others shifts
+// them all, and the lines that close their lists with them. That is no conflict: the list is that
+// side's, with the count the other side moved elsewhere. Reduced from the merges of the pilot
+// differential baseline.
+func TestAListElementAddedBeforeOthersMerges(t *testing.T) {
+	file := func(path string, only, both []string) string {
+		members := func(name string, values []string, last bool) string {
+			end := map[bool]string{false: ",", true: ""}[last]
+			if len(values) == 0 {
+				return fmt.Sprintf("      %q: []%s\n", name, end)
+			}
+			return fmt.Sprintf("      %q: [\n        %q\n      ]%s\n", name, strings.Join(values, "\",\n        \""), end)
+		}
+		return fmt.Sprintf("      \"path\": %q,\n", path) + members("only", only, false) + members("agreement", nil, false) + members("both", both, false) + "      \"count\": 1\n"
+	}
+	doc := func(total int, files ...string) string {
+		return fmt.Sprintf("{\n  \"total\": %d,\n  \"files\": [\n    {\n", total) + strings.Join(files, "    },\n    {\n") + "    }\n  ]\n}\n"
+	}
+	a, c, d := file("a", nil, nil), file("c", nil, []string{"y"}), file("d", []string{"z"}, nil)
+	added := file("b", []string{"q"}, nil)
+	base, ours, theirs, want := doc(3, a, c, d), doc(3, a, added, c, d), doc(4, a, c, d), doc(4, a, added, c, d)
+	if got := string(merge(t, base, ours, theirs).Content); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := string(merge(t, base, theirs, ours).Content); got != want {
+		t.Errorf("sides swapped: got %s, want %s", got, want)
+	}
+}
+
 // A side may repeat a row, in every shape, and the merge keeps its repeats; a row the merged lines
 // had oftener than either side would be a conflict.
 func TestARowASideRepeatsMergesAndOneTheMergeRepeatsIsFound(t *testing.T) {
