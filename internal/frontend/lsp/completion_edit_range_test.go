@@ -49,6 +49,8 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 		{"qualifier before a flow's from", "flow f of x :>> ", "from a.o to b.i;", "X", "", "X::"},
 		{"name before a space and a flow's from", "flow f of ", " from a.o to b.i;", "pa", "", "pa"},
 		{"clause keyword before a space and a flow's from", "flow f of ", " from a.o to b.i;", "default", "", "default"},
+		{"chain member before a flow's to", "flow f from a.", "to b.i;", "o", "", "o "},
+		{"chain member before a space and a flow's to", "flow f from a.", " to b.i;", "o", "", "o"},
 		{"name before a semicolon", "part c : ", ";", "User", "", "User"},
 		{"name before a body", "part c : ", "{ }", "User", "", "User"},
 		{"member spelled as a keyword", "flow f of x :>> X::", "default from a.o to b.i;", "spare", "default", "spare"},
