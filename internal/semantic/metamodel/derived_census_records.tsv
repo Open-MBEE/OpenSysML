@@ -1297,7 +1297,7 @@ Namespace::member	training	4713	4112	598	3	5053	5053	0	0	0
 Namespace::member	pilot-examples	16263	13876	2354	33	17008	16969	39	0	0
 Namespace::member	pilot-validation	5598	4852	744	2	5832	5829	3	0	0
 Namespace::member	kerml-examples	3172	2755	414	3	3357	3352	5	0	0
-Namespace::member	spec-examples	5069	3700	582	786	7500	6425	1075	0	0
+Namespace::member	spec-examples	5069	3700	582	787	7500	6425	1075	0	0
 Namespace::member	testdata	1162	1031	118	13	1310	1281	29	0	0
 Namespace::member	examples	25371	22253	3115	3	26719	26672	47	0	0
 Namespace::member	probes	19	17	2	0	23	23	0	0	0
@@ -1306,7 +1306,7 @@ Namespace::membership	training	4713	4112	598	3	5053	5053	0	0	0
 Namespace::membership	pilot-examples	16263	13876	2354	33	17008	16969	39	0	0
 Namespace::membership	pilot-validation	5598	4852	744	2	5832	5829	3	0	0
 Namespace::membership	kerml-examples	3172	2755	414	3	3357	3352	5	0	0
-Namespace::membership	spec-examples	5069	3700	582	786	7500	6426	1074	0	0
+Namespace::membership	spec-examples	5069	3700	582	787	7500	6426	1074	0	0
 Namespace::membership	testdata	1162	1032	117	13	1310	1281	29	0	0
 Namespace::membership	examples	25371	22253	3115	3	26719	26672	47	0	0
 Namespace::membership	probes	19	17	2	0	23	23	0	0	0
@@ -1493,7 +1493,7 @@ Relationship::ownedRelatedElement	training	6726	4643	2083	0	6990	4990	2000	0	0
 Relationship::ownedRelatedElement	pilot-examples	23615	16345	7270	0	24172	17076	7096	0	0
 Relationship::ownedRelatedElement	pilot-validation	8222	5719	2503	0	8355	5964	2391	0	0
 Relationship::ownedRelatedElement	kerml-examples	5256	3207	2049	0	5465	3401	2064	0	0
-Relationship::ownedRelatedElement	spec-examples	7051	4672	2373	0	8570	6024	2546	0	0
+Relationship::ownedRelatedElement	spec-examples	7051	4672	2379	0	8570	6024	2546	0	0
 Relationship::ownedRelatedElement	testdata	1528	1092	436	0	1684	1252	432	0	0
 Relationship::ownedRelatedElement	examples	36599	25509	11090	0	37882	26867	11015	0	0
 Relationship::ownedRelatedElement	probes	26	15	11	0	30	19	11	0	0
@@ -1878,7 +1878,7 @@ Type::directedFeature	training	4600	1260	3337	3	4842	1354	3488	0	0
 Type::directedFeature	pilot-examples	15994	4849	11112	33	16640	4991	11649	0	0
 Type::directedFeature	pilot-validation	5439	1452	3987	0	5619	1523	4096	0	0
 Type::directedFeature	kerml-examples	3076	872	2201	3	3204	959	2245	0	0
-Type::directedFeature	spec-examples	4569	1146	2656	766	6446	1441	5005	0	0
+Type::directedFeature	spec-examples	4569	1146	2656	767	6446	1441	5005	0	0
 Type::directedFeature	testdata	1059	298	751	10	1163	319	844	0	0
 Type::directedFeature	examples	25217	7847	17367	3	26492	8397	18095	0	0
 Type::directedFeature	probes	15	3	12	0	15	3	12	0	0
@@ -1887,7 +1887,7 @@ Type::endFeature	training	4600	178	4419	3	4842	229	4613	0	0
 Type::endFeature	pilot-examples	15994	577	15384	33	16640	655	15985	0	0
 Type::endFeature	pilot-validation	5439	159	5280	0	5619	192	5427	0	0
 Type::endFeature	kerml-examples	3076	150	2923	3	3204	158	3046	0	0
-Type::endFeature	spec-examples	4569	180	3622	766	6446	265	6181	0	0
+Type::endFeature	spec-examples	4569	180	3622	767	6446	265	6181	0	0
 Type::endFeature	testdata	1059	23	1026	10	1163	26	1137	0	0
 Type::endFeature	examples	25217	819	24395	3	26492	1045	25447	0	0
 Type::endFeature	probes	15	0	15	0	15	0	15	0	0
@@ -1896,7 +1896,7 @@ Type::feature	training	4600	3570	1027	3	4842	4834	8	0	0
 Type::feature	pilot-examples	15994	11662	4299	33	16640	16566	74	0	0
 Type::feature	pilot-validation	5439	4159	1280	0	5619	5593	26	0	0
 Type::feature	kerml-examples	3076	2237	836	3	3204	3197	7	0	0
-Type::feature	spec-examples	4569	2883	919	766	6446	5384	1062	0	0
+Type::feature	spec-examples	4569	2883	919	767	6446	5384	1062	0	0
 Type::feature	testdata	1059	823	226	10	1163	1129	34	0	0
 Type::feature	examples	25217	19959	5255	3	26492	26425	67	0	0
 Type::feature	probes	15	11	4	0	15	15	0	0	0
@@ -1905,7 +1905,7 @@ Type::featureMembership	training	4600	3570	1027	3	4842	4834	8	0	0
 Type::featureMembership	pilot-examples	15994	11662	4299	33	16640	16566	74	0	0
 Type::featureMembership	pilot-validation	5439	4159	1280	0	5619	5593	26	0	0
 Type::featureMembership	kerml-examples	3076	2237	836	3	3204	3197	7	0	0
-Type::featureMembership	spec-examples	4569	2883	919	766	6446	5384	1062	0	0
+Type::featureMembership	spec-examples	4569	2883	919	767	6446	5384	1062	0	0
 Type::featureMembership	testdata	1059	823	226	10	1163	1129	34	0	0
 Type::featureMembership	examples	25217	19959	5255	3	26492	26425	67	0	0
 Type::featureMembership	probes	15	11	4	0	15	15	0	0	0
@@ -1914,7 +1914,7 @@ Type::inheritedFeature	training	4600	3567	1030	3	4842	4842	0	0	0
 Type::inheritedFeature	pilot-examples	15994	11591	4370	33	16640	16630	10	0	0
 Type::inheritedFeature	pilot-validation	5439	4153	1286	0	5619	5618	1	0	0
 Type::inheritedFeature	kerml-examples	3076	1984	1089	3	3204	3203	1	0	0
-Type::inheritedFeature	spec-examples	4569	2762	1040	766	6446	5390	1056	0	0
+Type::inheritedFeature	spec-examples	4569	2762	1040	767	6446	5390	1056	0	0
 Type::inheritedFeature	testdata	1059	812	237	10	1163	1138	25	0	0
 Type::inheritedFeature	examples	25217	19871	5343	3	26492	26446	46	0	0
 Type::inheritedFeature	probes	15	11	4	0	15	15	0	0	0
@@ -1923,7 +1923,7 @@ Type::inheritedMembership	training	4600	3567	1030	3	4842	4842	0	0	0
 Type::inheritedMembership	pilot-examples	15994	11591	4370	33	16640	16630	10	0	0
 Type::inheritedMembership	pilot-validation	5439	4154	1285	0	5619	5619	0	0	0
 Type::inheritedMembership	kerml-examples	3076	2073	1000	3	3204	3203	1	0	0
-Type::inheritedMembership	spec-examples	4569	2768	1034	766	6446	5390	1056	0	0
+Type::inheritedMembership	spec-examples	4569	2768	1034	767	6446	5390	1056	0	0
 Type::inheritedMembership	testdata	1059	815	234	10	1163	1138	25	0	0
 Type::inheritedMembership	examples	25217	19908	5306	3	26492	26447	45	0	0
 Type::inheritedMembership	probes	15	11	4	0	15	15	0	0	0
@@ -1932,7 +1932,7 @@ Type::input	training	4600	701	3896	3	4842	759	4083	0	0
 Type::input	pilot-examples	15994	2384	13577	33	16640	2501	14139	0	0
 Type::input	pilot-validation	5439	706	4733	0	5619	738	4881	0	0
 Type::input	kerml-examples	3076	189	2884	3	3204	224	2980	0	0
-Type::input	spec-examples	4569	467	3335	766	6446	571	5875	0	0
+Type::input	spec-examples	4569	467	3335	767	6446	571	5875	0	0
 Type::input	testdata	1059	148	901	10	1163	150	1013	0	0
 Type::input	examples	25217	3077	22137	3	26492	3333	23159	0	0
 Type::input	probes	15	1	14	0	15	1	14	0	0
@@ -1968,7 +1968,7 @@ Type::output	training	4600	1130	3467	3	4842	1123	3719	0	0
 Type::output	pilot-examples	15994	4339	11622	33	16640	4334	12306	0	0
 Type::output	pilot-validation	5439	1390	4049	0	5619	1367	4252	0	0
 Type::output	kerml-examples	3076	814	2259	3	3204	905	2299	0	0
-Type::output	spec-examples	4569	1023	2779	766	6446	1258	5188	0	0
+Type::output	spec-examples	4569	1023	2779	767	6446	1258	5188	0	0
 Type::output	testdata	1059	281	768	10	1163	287	876	0	0
 Type::output	examples	25217	7395	17819	3	26492	7765	18727	0	0
 Type::output	probes	15	3	12	0	15	3	12	0	0
