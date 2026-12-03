@@ -611,7 +611,7 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
 	if shape.hosted && start.nested != nil {
-		start.engine.features = start.nested.hostFeatures(enclosingBehavior(shape.Sym))
+		start.engine.features = shape.bodyHosting(start.nested.hostFeatures(enclosingBehavior(shape.Sym)))
 	}
 	if shape.restated {
 		start.engine.env.restating = reader.statingSite()
@@ -782,10 +782,41 @@ func holdsRunningValues(sym *symbols.Symbol) bool {
 // calc is declared in, its body reads: all of it for a body written inside that
 // behavior, none for a body inherited from a calc declared elsewhere.
 func (shape *loadedCalc) bodyEnclosing(enclosing []frame) []frame {
-	if len(enclosing) == 0 || !declaredWithin(shape.BodyOwner, enclosingBehavior(shape.Sym)) {
+	if len(enclosing) == 0 || !shape.writtenAround(shape.BodyOwner) {
 		return nil
 	}
 	return enclosing
+}
+
+// bodyHosting is the part of hosting, the features of the constraint the calc is
+// declared in, its body reads: as bodyEnclosing, all for a body written there, else none.
+func (shape *loadedCalc) bodyHosting(hosting map[string]scopedExpr) map[string]scopedExpr {
+	if !shape.writtenAround(shape.BodyOwner) {
+		return nil
+	}
+	return hosting
+}
+
+// writtenAround reports whether owner, the calc a body is written in, is the usage
+// or declared in the behavior the usage is declared in, whose values it then reads.
+func (shape *loadedCalc) writtenAround(owner *symbols.Symbol) bool {
+	return declaredWithin(owner, enclosingBehavior(shape.Sym))
+}
+
+// defaultWrittenAround reports whether owner, the calc a parameter default of shape is
+// written in, is declared in a behavior shape is declared in or in one that behavior
+// specializes, whose values the default then reads.
+func (ctx *Context) defaultWrittenAround(shape *loadedCalc, owner *symbols.Symbol) bool {
+	// A part or a package around a calc is no run: its features are read as declared.
+	bindsValues := func(sym *symbols.Symbol) bool { return holdsRunningValues(sym) || isConstraintSymbol(sym) }
+	for written := enclosingBehavior(owner); bindsValues(written); written = enclosingBehavior(written) {
+		for around := enclosingBehavior(shape.Sym); bindsValues(around); around = enclosingBehavior(around) {
+			if ctx.isOrSpecializes(around, written) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // runOf is the environment of the innermost run of behavior among frames: the

@@ -78,17 +78,17 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	activation := ctx.newActivation()
 	defer ctx.endActivation(activation)
 
-	// The conditions are evaluated over one frame, so the enclosing run's bindings
-	// and the parameters share it, an inner binding shadowing an outer one.
+	// The parameters are bound in a frame of their own, over the enclosing run's bindings: a
+	// default inherited from a constraint declared elsewhere reads the parameters alone.
 	enclosing := ec.enclosingRun(shape)
 	env := flattenFrames(enclosing)
-	env.aliases = mergeAliases(env.aliases, shape.Aliases)
-	env.owner, env.run = shape, ctx.newRun()
+	own := ownedFrame(shape, make(map[string]Value, len(shape.Params)))
+	own.aliases, own.run = shape.Aliases, ctx.newRun()
 	binder := &EvalContext{
 		ctx:        ctx,
 		scope:      ec.scope,
 		self:       ec.self,
-		frames:     []frame{env},
+		frames:     []frame{env, own},
 		trace:      ctx.trace,
 		activation: activation,
 	}
@@ -96,19 +96,29 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		binder.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
 	var site calcBindingSite
+	if len(enclosing) > 0 {
+		alone := *binder
+		alone.frames = binder.frames[1:]
+		site.inherited = &alone
+	}
 	if shape.hosted {
 		// No run of the constraint the usage is declared in encloses it: its own bindings read the
 		// evaluation invoking it and the inputs bound so far, within the invocation's own activation.
 		site.nested = ec.nestedEnv(ctx.calcScope(sym, sym, ec.scope))
 		site.nested.activation = activation
-		site.nested.pushFrame(env)
+		site.nested.pushFrame(own)
 	}
-	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, site); err != nil {
+	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, own, site); err != nil {
 		if binder.trace != nil {
 			binder.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
 		return Value{}, err
 	}
+	// The conditions are evaluated over one frame, so the enclosing run's bindings
+	// and the parameters share it, an inner binding shadowing an outer one.
+	own.each(func(name string, value Value) { env.vars[name] = value })
+	env.aliases = mergeAliases(env.aliases, shape.Aliases)
+	env.owner, env.run = shape, own.run
 
 	check := conditionCheck{
 		sym:      sym,

@@ -633,6 +633,11 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		site.nested.activation = activation
 		site.nested.pushFrame(locals)
 	}
+	if len(enclosing) > 0 {
+		alone := *ec
+		alone.frames = ec.frames[len(ec.frames)-1:]
+		site.inherited = &alone
+	}
 	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, site); err != nil {
 		if ec.trace != nil {
 			ec.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
@@ -732,6 +737,9 @@ type calcBindingSite struct {
 	nested     *EvalContext
 	occurrence *calcOccurrence
 	open       map[string]bool
+	// inherited is what a default inherited from a calc declared outside the behavior the
+	// usage is declared in reads: the parameters alone; nil where ec holds nothing else.
+	inherited *EvalContext
 }
 
 // bindCalcParameters binds the calc's input parameters into bindings: each
@@ -767,6 +775,8 @@ func (ctx *Context) bindCalcParameters(
 		binder := ec
 		if nested != nil && param.Owner == shape.Sym {
 			binder = nested
+		} else if site.inherited != nil && !ctx.defaultWrittenAround(shape, param.Owner) {
+			binder = site.inherited
 		}
 		var value Value
 		var source string
@@ -835,7 +845,7 @@ func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, calle
 	if thisOccurrence == nil {
 		thisOccurrence = frame.host.materializeOccurrence
 	}
-	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: hosting, exprs: &shape.Exprs}
+	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: shape.bodyHosting(hosting), exprs: &shape.Exprs}
 	frame.host.attachPerformances(&frame.engine)
 	result, returned, err := runCalcSteps(&frame.engine, &frame.host, shape.Steps)
 	if err != nil {

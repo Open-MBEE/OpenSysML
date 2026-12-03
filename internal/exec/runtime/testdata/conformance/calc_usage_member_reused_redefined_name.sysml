@@ -230,6 +230,35 @@ package test {
 		s() > 0
 	}
 	constraint def NestedCalcStricter :> NestedCalcAttr { attribute :>> lim = 10; }
+	attribute outerScale : Integer = 2;
+	calc def ScaledOutside { return r : Integer = outerScale * 10; }
+	calc def DefaultedOutside { in n : Integer = outerScale + 1; return r : Integer = n; }
+	constraint def BelowOutside { in n : Integer = outerScale + 1; n == 3 }
+	constraint def InheritedBody {
+		attribute outerScale : Integer = 7;
+		calc inner : ScaledOutside;
+		inner() == 20
+	}
+	constraint def InheritedDefault {
+		in outerScale : Integer;
+		calc inner : DefaultedOutside;
+		inner() == 3
+	}
+	calc def InheritedDefaultInCalc {
+		in outerScale : Integer;
+		calc inner : DefaultedOutside;
+		return r : Integer = inner();
+	}
+	constraint def InheritedConstraintDefault {
+		in outerScale : Integer;
+		constraint inner : BelowOutside;
+		inner()
+	}
+	calc def InheritedConstraintDefaultInCalc {
+		in outerScale : Integer;
+		constraint inner : BelowOutside;
+		return ok : Boolean = inner();
+	}
 	calc def NestedCalcDeep {
 		in cap : Integer;
 		constraint inner {
@@ -361,6 +390,11 @@ package test {
 		attribute nestedCalcAttr : Boolean = NestedCalcAttr(50);
 		attribute nestedCalcStricterLow : Boolean = NestedCalcStricter(5);
 		attribute nestedCalcStricterHigh : Boolean = NestedCalcStricter(50);
+		attribute inheritedBody : Boolean = InheritedBody();
+		attribute inheritedDefault : Boolean = InheritedDefault(50);
+		attribute inheritedDefaultInCalc : Integer = InheritedDefaultInCalc(50);
+		attribute inheritedConstraintDefault : Boolean = InheritedConstraintDefault(50);
+		attribute inheritedConstraintDefaultInCalc : Boolean = InheritedConstraintDefaultInCalc(50);
 		attribute nestedCalcDeepLow : Boolean = NestedCalcDeep(10);
 		attribute nestedCalcDeepHigh : Boolean = NestedCalcDeep(60);
 		attribute sameNameHigh : Boolean = SameName(5);
