@@ -7,6 +7,12 @@
   `feature-reference-featuring-types` and `connector-type-featuring`: a connector end is a
   ReferenceSubsetting and a reference's result subsets its referent, so KerML 8.3.3.3.10
   covers both. The pilot implementation accepts all four where the declaration is its own.
+  The owning type of a feature stays one of its featuring types beside the declared ones, for
+  the clause and the declaration alike, and a feature is accessible only from a type that
+  conforms to all of them: a reference or connector end in a type that conforms to the
+  declared type but not to the owning type is now reported, as the pilot implementation
+  reports it for the clause. A feature that itself gains `T` by a `featuring` declaration
+  can now reference a feature that `T` alone features.
   The reflective reads agree: `GetElementProperties` and the api-json element form answer
   `featuringType` with the declared type too, which the pilot's export leaves out.
   When only some documents are written, a `featuring` declaration naming a feature or a

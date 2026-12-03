@@ -170,7 +170,7 @@ measured at their own round and are not the current baseline.
 Under the default `-conformance auto`:
 
 ```
-361 case(s): 346 both reject, 0 only the pilot rejects, 15 only we reject, 0 both accept
+365 case(s): 349 both reject, 0 only the pilot rejects, 16 only we reject, 0 both accept
   of which 2 agree only because we were asked strictly (the default mode accepts them, by design)
 ```
 
@@ -178,10 +178,10 @@ Under the default `-conformance auto`:
 | --- | --- | --- | --- | --- | --- |
 | extensions | 13 | 13 | 0 | 0 | 0 |
 | grammar | 114 | 114 | 0 | 0 | 0 |
-| semantic | 199 | 184 | 0 | 15 | 0 |
+| semantic | 203 | 187 | 0 | 16 | 0 |
 | xpect | 35 | 35 | 0 | 0 | 0 |
 
-Eight of the fifteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
+Eight of the sixteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
 the pinned pilot does not implement; `s81` is a non-Boolean guard on an action body's
 guarded succession, which the pinned pilot's `validateTransitionFeatureMembershipGuardExpression`
 leaves silent once the standard library types the guard (see the gap table below); and
@@ -197,11 +197,12 @@ whose featuring type a `featuring g by T;` declaration of its own states: KerML 
 `deriveFeatureFeaturingType` derives `featuringType` from every TypeFeaturing of the feature, so §8.3.3.3.10
 `validateSubsettingFeaturingTypes` rejects both, while the pinned pilot rejects only the `featured by` clause
 written on the feature. `k82` and `k83` are a reference to such a feature and a connector end naming one, and `k84` a reference to one
-a type holds as a `member`, which the declaration alone features; all three are rejected
+a type holds as a `member`, which the declaration alone features, and `k85` a reference from the feature's own owning
+type, which does not conform to the declared one (§8.3.3.3.4 `isFeaturedWithin` asks for all the featuring types); all four are rejected
 by the same constraint: a connector end names its related feature through a ReferenceSubsetting, a kind of
 Subsetting (§8.3.3.3.9), and the result of a FeatureReferenceExpression subsets its referent
 (§8.3.4.8.5 `checkFeatureReferenceExpressionResultSpecialization`, §8.4.4.9.3), which the validation constraints
-presume satisfied (§8.3.1). The pilot accepts both; rejecting them is the maintainer's decision of 2026-12-02, and
+presume satisfied (§8.3.1). The pilot accepts all four; rejecting them is the maintainer's decision of 2026-12-02, and
 accepting them again needs a new one. None is a
 permissiveness gap on our side; each is adjudicated as a pilot gap in the differential. The corpus grew from 79 cases to 119, to
 120 with `g60` (an `alias` named by a keyword), to 225 with the `semantic/` source (97 cases)

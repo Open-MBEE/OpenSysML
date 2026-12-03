@@ -556,8 +556,8 @@ func (cc *constraintChecker) redefinedAccessible(sym, redefined *symbols.Symbol,
 	return false
 }
 
-// featuringContexts returns a feature's explicit featured-by targets, or its owning type when
-// it declares none. A definition has no featuring types: nested in a type, it is owned, not featured.
+// featuringContexts returns a feature's declared featuring types and its owning type.
+// A definition has no featuring types: nested in a type, it is owned, not featured.
 func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.Symbol {
 	return cc.featuringContextsVia(sym, nil)
 }
@@ -569,6 +569,12 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 		return nil
 	}
 	if owners, ok := cc.featuringOwners(sym); ok {
+		// The owning type of a feature that is not variable stays a featuring type beside the
+		// declared ones (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing, isFeaturingType).
+		if owner := owningType(sym); owner != nil && !slices.Contains(owners, owner) &&
+			!cc.model.IsTypeFeatureMember(sym) && !cc.model.FeatureIsVariable(sym) {
+			owners = append(owners, owner)
+		}
 		return owners
 	}
 	if !cc.model.IsTypeFeatureMember(sym) {
