@@ -134,6 +134,16 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			want:  "} else {",
 		},
 		{
+			name:  "succession from start after two members",
+			model: "package P {\n    action def D { action a; action c; first start; then action b; }\n}\n",
+			want:  "then action b;",
+		},
+		{
+			name:  "succession from start between members",
+			model: "package P {\n    action def D { attribute x = 1; action a; first start; then a; then c; action c; }\n}\n",
+			want:  "then c;",
+		},
+		{
 			name:  "while loop with a typed unnamed body",
 			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
 			want:  "while x > 1 action : A {",

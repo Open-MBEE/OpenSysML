@@ -926,8 +926,13 @@ func (n *normalizer) stateMemberIndices() {
 			continue
 		}
 		for i, m := range merged {
-			if !children[m.Value] || n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership ||
-				n.transitionLink(m) {
+			if !children[m.Value] {
+				// A member owned elsewhere (`first start;` names the library's) is here as the plain
+				// Membership naming it, which takes the place.
+				n.indexNamingMemberships(owner, m, i)
+				continue
+			}
+			if n.meta(n.memberMembership[m.Value]) == mResultExpressionMembership || n.transitionLink(m) {
 				continue
 			}
 			n.indexMember(owner, m, i)
@@ -970,6 +975,12 @@ func (n *normalizer) indexMember(owner string, m rdf.Term, i int) {
 	if ms, ok := n.memberMembership[m.Value]; ok {
 		graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
 	}
+	n.indexNamingMemberships(owner, m, i)
+}
+
+// indexNamingMemberships states the place of every plain Membership of the owner naming m.
+func (n *normalizer) indexNamingMemberships(owner string, m rdf.Term, i int) {
+	graph := n.graph
 	for _, ms := range graph.Objects(rdf.IRI(owner), rdf.SysML+pOwnedRelationship) {
 		if n.meta(ms) == mMembership && firstIRI(graph, ms, pMemberElement) == m {
 			graph.Add(ms, rdf.OpenSysMLTerm(xMemberIndex), rdf.Int(i))
