@@ -4253,6 +4253,24 @@ func (p *Parser) parseSpecializationsAfterMultiplicity(u *ast.Usage, seen *relCl
 			u.Terminates = closing.terminated
 		}
 	}
+	p.checkRepeatedMultiplicityPart(u)
+}
+
+// checkRepeatedMultiplicityPart reports a multiplicity part written after the specializations
+// that follow u's own: FeatureSpecializationPart holds one MultiplicityPart (SysML.xtext).
+func (p *Parser) checkRepeatedMultiplicityPart(u *ast.Usage) {
+	if p.src.Kind() == source.KindKerML || p.usageDeclShape(u.Keyword) != declFeature {
+		return
+	}
+	if u.Multiplicity == nil && !u.IsOrdered && !u.IsNonunique {
+		return
+	}
+	if p.at(lexer.LBracket) || isPostModifierKeyword(p.peek()) {
+		p.error(p.peek().Span, "a declaration has one multiplicity part, and it is already written")
+		// Read past the repeated part so the one report stands alone.
+		p.parseMultiplicity()
+		p.parsePostModifiers(u.Kind)
+	}
 }
 
 // declShape distinguishes the two declaration shapes a relationship clause may

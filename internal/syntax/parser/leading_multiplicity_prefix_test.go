@@ -266,23 +266,27 @@ func TestUserKeywordBeforeActionNodeIsKept(t *testing.T) {
 	}
 }
 
-// In KerML `assign` is a name, so `#M assign : T;` is a feature that keeps its user keyword.
+// KerML reads the SysML action-node keywords as it did before them: `#M if : T;` in a class
+// stays with the feature parser, which keeps the user keyword.
 func TestUserKeywordBeforeKerMLFeatureNamedAsActionKeywordIsKept(t *testing.T) {
-	p := New(source.New("kerml_feature.kerml",
-		[]byte("metadata M; classifier T; class C { #M assign : T; }")))
-	root := p.ParseFile()
-	if len(p.Diagnostics) > 0 {
-		t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
-	}
-	var kept int
-	ast.Inspect(root, func(n ast.Node) bool {
-		if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "assign" && len(u.Prefixes) == 1 {
-			kept++
-		}
-		return true
-	})
-	if kept != 1 {
-		t.Errorf("features named assign keeping #M: %d, want 1", kept)
+	for _, name := range []string{
+		"fork", "join", "merge", "decide", "assign", "while", "loop", "for", "if", "send", "terminate",
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := New(source.New("kerml_feature.kerml",
+				[]byte("metaclass M; classifier T; class C { #M "+name+" : T; }")))
+			root := p.ParseFile()
+			var kept int
+			ast.Inspect(root, func(n ast.Node) bool {
+				if u, ok := n.(*ast.Usage); ok && len(u.Prefixes) == 1 {
+					kept++
+				}
+				return true
+			})
+			if kept != 1 {
+				t.Errorf("features keeping #M: %d, want 1", kept)
+			}
+		})
 	}
 }
 
@@ -326,5 +330,25 @@ func TestUserKeywordNestedPackageMembershipHasItsSpan(t *testing.T) {
 	})
 	if !found {
 		t.Error("no membership owning the nested package")
+	}
+}
+
+// Every second multiplicity part is refused with the one report, whatever wrote the first:
+// `attribute nonunique : A[*];`, `[2] ordered : A[*];` (the pilot refuses each at the `[`).
+func TestRepeatedMultiplicityPartHasOneReport(t *testing.T) {
+	for _, member := range []string{
+		"attribute nonunique : A[*];", "attribute ordered : A[*];", "[2] ordered : A[*];",
+		"[2] nonunique : A[*];", "attribute [2] ordered : A[*];", "part x[1] : A[2];",
+		"ordered : A[*];", "#M ordered : A[*] ordered;",
+	} {
+		t.Run(member, func(t *testing.T) {
+			p := New(source.New("repeated.sysml",
+				[]byte("package P { metadata def M; part def A; part def D { "+member+" } }")))
+			p.ParseFile()
+			diags := p.Diagnostics
+			if len(diags) != 1 || !strings.HasPrefix(diags[0].Message, "a declaration has one multiplicity part") {
+				t.Errorf("diagnostics: %v, want the one multiplicity-part report", diags)
+			}
+		})
 	}
 }
