@@ -94,7 +94,10 @@ const (
 // to it the traversal passed: Reach is how it would have been reached.
 type Cutoff struct {
 	Reason CutoffReason
-	Reach  Reach
+	// ID is the object's identity. Reach.Object is nil for one not made yet:
+	// reporting a member a large collection holds lazily does not make it.
+	ID    int64
+	Reach Reach
 }
 
 // Reached is what Traverse reached.
@@ -143,7 +146,7 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		if !bounds.within(reach.Depth(), len(t.Reaches)) {
 			if bounds.Objects > 0 && len(t.Reaches) >= bounds.Objects {
 				t.Truncated = true
-				passed = append(passed, Cutoff{Reason: CutObjects, Reach: reach})
+				passed = append(passed, Cutoff{Reason: CutObjects, ID: cur.ID, Reach: reach})
 			}
 			return
 		}
@@ -161,7 +164,7 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		}()
 		for _, step := range ctx.heldSteps(cur) {
 			if typesOnPath[step.Object.Type] {
-				passed = append(passed, Cutoff{Reason: CutRecursiveType, Reach: held(reach, step)})
+				passed = append(passed, Cutoff{Reason: CutRecursiveType, ID: step.Object.ID, Reach: held(reach, step)})
 				continue
 			}
 			walk(held(reach, step))
@@ -169,18 +172,22 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 	}
 	walk(Reach{Object: root})
 
-	// Read after the walk, in the order a serializer reads Reaches, so the
-	// objects this reading materializes keep the ids they had before.
+	// Read after the walk, in the order a serializer reads Reaches, and by
+	// identity alone: what the bound left out is named, not made.
 	for _, reach := range atDepth {
-		for _, step := range ctx.heldSteps(reach.Object) {
-			passed = append(passed, Cutoff{Reason: CutDepth, Reach: held(reach, step)})
+		for _, hv := range ctx.heldValues(reach.Object) {
+			for _, id := range ctx.heldIDs(hv.value) {
+				step := hv.step
+				step.Object = ctx.instances[id]
+				passed = append(passed, Cutoff{Reason: CutDepth, ID: id, Reach: held(reach, step)})
+			}
 		}
 	}
 	for _, cut := range passed {
-		if seen[cut.Reach.Object.ID] {
+		if seen[cut.ID] {
 			continue // reached by another path, or already reported
 		}
-		seen[cut.Reach.Object.ID] = true
+		seen[cut.ID] = true
 		t.Cutoffs = append(t.Cutoffs, cut)
 	}
 	return t
@@ -485,7 +492,27 @@ func (r *reachability) unexploredBelow(cur *Instance) []*Instance {
 // own name only, not the name of a feature it redefines, which keys the same
 // value.
 func (ctx *Context) heldSteps(inst *Instance) []PathStep {
-	var declared, library []PathStep
+	var steps []PathStep
+	for _, hv := range ctx.heldValues(inst) {
+		for _, obj := range ctx.heldObjects(hv.value) {
+			step := hv.step
+			step.Object = obj
+			steps = append(steps, step)
+		}
+	}
+	return steps
+}
+
+// heldValue is one value a feature of an object holds, with the step that
+// reads it less the object it reaches.
+type heldValue struct {
+	step  PathStep
+	value Value
+}
+
+// heldValues are the values inst's features hold, in heldSteps' order.
+func (ctx *Context) heldValues(inst *Instance) []heldValue {
+	var declared, library []heldValue
 	idx := ctx.model.resolver.Index()
 	for _, name := range slices.Sorted(maps.Keys(inst.FeatureValues)) {
 		fv, err := inst.GetFeatureValue(ctx, name)
@@ -496,34 +523,55 @@ func (ctx *Context) heldSteps(inst *Instance) []PathStep {
 		if fv.Feature.Symbol != nil && idx.IsLibraryDocument(fv.Feature.Symbol.DocName) {
 			step.Library = true
 		}
-		var steps []PathStep
+		var values []heldValue
 		if fv.Feature.Scalar() {
 			if !fv.Materialized {
 				continue
 			}
-			for _, obj := range ctx.heldObjects(fv.Value) {
-				step.Object = obj
-				steps = append(steps, step)
-			}
+			values = append(values, heldValue{step: step, value: fv.Value})
 		} else {
 			elements, err := ctx.valueElements(fv.Values)
 			if err != nil {
 				continue
 			}
 			for i, elem := range elements {
-				for _, obj := range ctx.heldObjects(elem) {
-					step.Index, step.Object = i+1, obj
-					steps = append(steps, step)
-				}
+				step.Index = i + 1
+				values = append(values, heldValue{step: step, value: elem})
 			}
 		}
 		if step.Library {
-			library = append(library, steps...)
+			library = append(library, values...)
 		} else {
-			declared = append(declared, steps...)
+			declared = append(declared, values...)
 		}
 	}
 	return append(declared, library...)
+}
+
+// heldIDs are the identities of the objects heldObjects would give for val,
+// read without making a required member that is not made yet.
+func (ctx *Context) heldIDs(val Value) []int64 {
+	if ctx.HoldsNoValue(val) {
+		return nil
+	}
+	if id, ok := val.Object(); ok {
+		if _, made := ctx.instances[id]; made {
+			return []int64{id}
+		}
+		if _, reserved := ctx.requiredOf(id); reserved {
+			return []int64{id}
+		}
+		return nil
+	}
+	elements, err := ctx.valueElements(val)
+	if err != nil {
+		return nil
+	}
+	var ids []int64
+	for _, elem := range elements {
+		ids = append(ids, ctx.heldIDs(elem)...)
+	}
+	return ids
 }
 
 // valueElements are the elements of a collection value, a sequence's as held.

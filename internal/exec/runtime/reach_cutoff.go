@@ -38,8 +38,8 @@ func (r Reached) CutoffNotes(bounds TraversalBounds, hint func(CutoffReason) str
 			if count > maxCutoffReferences {
 				continue
 			}
-			ref := fmt.Sprintf("%s -> #%d", cut.Reach.Path(), cut.Reach.Object.ID)
-			if reason == CutRecursiveType && cut.Reach.Object.Type != nil {
+			ref := fmt.Sprintf("%s -> #%d", cut.Reach.Path(), cut.ID)
+			if reason == CutRecursiveType && cut.Reach.Object != nil && cut.Reach.Object.Type != nil {
 				ref += fmt.Sprintf(" (a %s within a %s)", cut.Reach.Object.Type.Name, cut.Reach.Object.Type.Name)
 			}
 			refs = append(refs, ref)

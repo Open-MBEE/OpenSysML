@@ -358,6 +358,32 @@ func TestTraverseReportsWhatItLeftOut(t *testing.T) {
 			t.Errorf("cutoff reach = %+v, want the Node the root holds", held)
 		}
 	})
+	// Naming what the depth bound left out must not make it: a large
+	// collection holds its members lazily, and the bound is what keeps them so.
+	t.Run("depth bound makes no object", func(t *testing.T) {
+		ctx, idx := contextForSource(t, `package Big {
+	part def Leaf { attribute v = 1; }
+	part def Bag { part xs : Leaf[5000]; }
+	part def Top { part bag : Bag; }
+}`)
+		root := instantiateSymbol(t, ctx, idx, "Big::Top")
+		got := ctx.Traverse(root, TraversalBounds{Depth: 1})
+		if len(got.Reaches) != 2 || len(got.Cutoffs) != 5000 {
+			t.Fatalf("reached %d objects with %d cutoffs, want 2 and 5000", len(got.Reaches), len(got.Cutoffs))
+		}
+		if made := len(ctx.InstanceIDs()); made > 10 {
+			t.Errorf("the traversal left %d objects made, want only those it reached", made)
+		}
+		last := got.Cutoffs[len(got.Cutoffs)-1]
+		if last.Reason != CutDepth || last.Reach.Path() != "bag.xs[5000]" || last.ID == 0 || last.Reach.Object != nil {
+			t.Errorf("last cutoff = %d %s #%d (object %v), want the unmade bag.xs[5000]", last.Reason, last.Reach.Path(), last.ID, last.Reach.Object)
+		}
+		notes := got.CutoffNotes(TraversalBounds{Depth: 1}, nil)
+		if len(notes) != 1 || !strings.Contains(notes[0].Message, "5000 objects not expanded: bag.xs[1] -> #") ||
+			!strings.HasSuffix(notes[0].Message, ", and 4992 more") {
+			t.Errorf("notes = %+v", notes)
+		}
+	})
 	t.Run("depth and object bounds", func(t *testing.T) {
 		ctx, idx := contextForSource(t, `package Tree {
 	part def Leaf { attribute v = 1; }
