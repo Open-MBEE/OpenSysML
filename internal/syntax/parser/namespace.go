@@ -68,7 +68,7 @@ func (p *Parser) nameSegment(tok lexer.Token) ast.NameSegment {
 // parseNameSegmentRelaxed consumes a name token (including keywords) and returns its segment.
 // Used in contexts where keywords can serve as identifiers (e.g., declaration names).
 func (p *Parser) parseNameSegmentRelaxed() (ast.NameSegment, bool) {
-	if !p.atNameOrKeyword() {
+	if !p.atNameOrKeyword() || p.acceptEndsDecl && p.atKeyword("accept") {
 		return ast.NameSegment{}, false
 	}
 	return p.nameSegment(p.advance()), true

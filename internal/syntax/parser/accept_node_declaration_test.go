@@ -1,7 +1,6 @@
 package parser
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -157,27 +156,65 @@ func TestKerMLFeatureNamedActionTypedByAccept(t *testing.T) {
 	}
 }
 
-// TestUnfinishedActionAboveAcceptKeepsBoth pins recovery: an unfinished clause
-// that takes `accept` for its target keeps the action and the member below it.
-func TestUnfinishedActionAboveAcceptKeepsBoth(t *testing.T) {
-	for _, head := range []string{"action x :", "action x :>", "action x : T :>"} {
-		p := New(source.New("test", []byte("package P { action def A {\n"+head+"\naccept sig : Sig;\naction last; } }")))
-		file := p.ParseFile()
-		if len(p.Diagnostics) != 1 {
-			t.Errorf("%s: expected one diagnostic, got %v", head, p.Diagnostics)
-		}
-		def := file.Members[0].(*ast.Membership).Member.(*ast.Package).Members[0].(*ast.Membership).Member.(*ast.Definition)
-		var names []string
-		for _, m := range def.Members {
-			if pm, ok := m.(*ast.Membership); ok {
-				m = pm.Member
+// TestUnfinishedDeclarationAboveAcceptKeepsTheNode: a clause left without its
+// target above `accept` is reported once and the accept node keeps its payload.
+func TestUnfinishedDeclarationAboveAcceptKeepsTheNode(t *testing.T) {
+	heads := []struct {
+		head     string
+		wantRels int
+	}{
+		{"action x :", 1}, {"action x :>", 1}, {"action x : T :>", 2}, {"action x : T,", 2},
+		{"action x : T.", 1}, {"action x : T::", 1}, {"action x defined by", 1}, {"action x stray", 0},
+	}
+	payloads := []struct {
+		text, wantName string
+	}{
+		{"accept Sig;", ""}, {"accept sig : Sig;", "sig"}, {"accept after 1[SI::s];", ""},
+		{"accept Sig via pt;", ""}, {"accept sig : Sig { action inner; }", "sig"},
+	}
+	for _, h := range heads {
+		for _, pl := range payloads {
+			name := h.head + " / " + pl.text
+			p := New(source.New("test", []byte("package P { action def A {\n"+h.head+"\n"+pl.text+"\naction last; } }")))
+			file := p.ParseFile()
+			if len(p.Diagnostics) != 1 {
+				t.Errorf("%s: expected one diagnostic, got %v", name, p.Diagnostics)
 			}
-			if u, ok := m.(*ast.Usage); ok {
-				names = append(names, u.Ident.Name)
+			def := file.Members[0].(*ast.Membership).Member.(*ast.Package).Members[0].(*ast.Membership).Member.(*ast.Definition)
+			if len(def.Members) != 2 {
+				t.Errorf("%s: %d members, want the accept node and `last`", name, len(def.Members))
+				continue
 			}
-		}
-		if got := strings.Join(names, ","); got != "x,sig,last" {
-			t.Errorf("%s: members %q, want x,sig,last", head, got)
+			usage := func(n ast.Node) (*ast.Usage, bool) {
+				if m, isMember := n.(*ast.Membership); isMember {
+					n = m.Member
+				}
+				u, isUsage := n.(*ast.Usage)
+				return u, isUsage
+			}
+			node, ok := usage(def.Members[0])
+			last, okLast := usage(def.Members[1])
+			if !ok || !okLast || node.Ident.Name != "x" || last.Ident.Name != "last" {
+				t.Errorf("%s: members are %T and %T, want action x and action last", name, def.Members[0], def.Members[1])
+				continue
+			}
+			rels := 0
+			for _, r := range node.Relationships {
+				if r.Kind != ast.RelVia {
+					rels++
+				}
+			}
+			if rels != h.wantRels {
+				t.Errorf("%s: x has %d declaration relationships, want %d", name, rels, h.wantRels)
+			}
+			if len(node.Members) == 0 {
+				t.Errorf("%s: the accept node lost its payload", name)
+				continue
+			}
+			payload, ok := usage(node.Members[0])
+			if !ok || payload.Ident.Name != pl.wantName {
+				t.Errorf("%s: payload is %T, want a parameter named %q", name, node.Members[0], pl.wantName)
+			}
 		}
 	}
 }
