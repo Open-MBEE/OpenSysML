@@ -155,8 +155,11 @@ jobs:
       - name: Download the pinned pilot JSON exporter
         run: ./scripts/download-pilot-json-exporter.sh
 
+      # Restored only, as the validator is: an entry saved when the job ends would hold what the recorders left.
       - name: Provision the pinned corpora
         uses: ./.github/actions/corpora
+        with:
+          save: 'false'
 
       - name: Download the OMG PSSM test suite
         run: ./scripts/download-pssm-suite.sh

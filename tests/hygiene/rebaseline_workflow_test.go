@@ -379,3 +379,66 @@ func TestRebaselineRunsDevelopsScriptsAndActionsOnly(t *testing.T) {
 		}
 	}
 }
+
+// loadActionSteps is the steps of a local composite action.
+func loadActionSteps(t *testing.T, action string) []actionsStep {
+	t.Helper()
+	path := filepath.Join("../..", action, "action.yml")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read %s: %v", path, err)
+	}
+	var parsed struct {
+		Runs struct {
+			Steps []actionsStep `yaml:"steps"`
+		} `yaml:"runs"`
+	}
+	if err := yaml.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("parse %s: %v", path, err)
+	}
+	return parsed.Runs.Steps
+}
+
+// The job runs a pull request's recorders in develop's cache scope, so it saves no corpus cache: an
+// entry saved when the job ends would hold whatever the recorders left in the files.
+func TestRebaselineSavesNoCorpusCache(t *testing.T) {
+	_, job := loadRebaselineWorkflow(t)
+	provisions := false
+	for _, step := range job.Steps {
+		if strings.HasPrefix(step.Uses, "actions/cache@") {
+			t.Errorf("step %q saves a cache when the job ends", step.Name)
+		}
+		if step.Uses == corporaAction {
+			provisions = true
+			if step.With["save"] != "false" {
+				t.Errorf("step %q provisions the corpora with save %q, want false", step.Name, step.With["save"])
+			}
+		}
+	}
+	if !provisions {
+		t.Fatalf("no step uses %s", corporaAction)
+	}
+	for _, action := range []string{corporaAction, fumlSuiteAction} {
+		steps := loadActionSteps(t, action)
+		for _, step := range steps {
+			if step.Uses == fumlSuiteAction && step.With["save"] != "${{ inputs.save }}" {
+				t.Errorf("%s does not pass save on to %s", action, fumlSuiteAction)
+			}
+			if !strings.HasPrefix(step.Uses, "actions/cache@") {
+				continue
+			}
+			if !strings.HasSuffix(step.If, "inputs.save == 'true'") {
+				t.Errorf("%s step %q saves whatever save is: if: %q", action, step.Name, step.If)
+			}
+			restores := false
+			for _, other := range steps {
+				restores = restores || strings.HasPrefix(other.Uses, "actions/cache/restore@") &&
+					other.With["path"] == step.With["path"] && other.With["key"] == step.With["key"] &&
+					other.If == strings.Replace(step.If, "inputs.save == 'true'", "inputs.save != 'true'", 1)
+			}
+			if !restores {
+				t.Errorf("%s step %q has no restore-only twin of its path and key for save false", action, step.Name)
+			}
+		}
+	}
+}
