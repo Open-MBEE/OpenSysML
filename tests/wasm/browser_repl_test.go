@@ -12,7 +12,7 @@ import (
 
 // replGzipBudget bounds the gzipped browser REPL build the CLI page downloads, as linkBrowserREPL links and `make build-release-wasm`
 // ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,703,772 bytes under go1.27.4 on 2026-12-02 at develop e504913d2e,
-// 14,917,161 with the NASASTD7009 library.
+// 14,917,161 with the NASASTD7009 library, 14,951,475 with package-declared connection routing, 14,992,174 with the run-state property checks.
 const replGzipBudget = 15050000
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
