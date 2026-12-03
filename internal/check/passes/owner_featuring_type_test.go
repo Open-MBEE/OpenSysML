@@ -116,3 +116,29 @@ func TestAnythingAsADeclaredFeaturingTypeRestrictsNothing(t *testing.T) {
 		t.Errorf("reported %v, want [A::g]", got)
 	}
 }
+
+// A `featuring` declaration neither drops the featuring types a `member` chain takes from the first
+// feature it chains nor makes a package-level feature inaccessible by naming Base::Anything.
+func TestStandaloneFeaturingOnAChainAndByAnything(t *testing.T) {
+	const reference, connector = "feature-reference-featuring-types", "connector-type-featuring"
+	chain := "class A { feature f { feature g; } member feature h chains f.g; }\n\tfeaturing A::h by T;\n\t"
+	for _, tc := range []struct {
+		name, body, code string
+		want             []string
+	}{
+		{"reference to a member chain from a T that is not an A", chain + "class B specializes T { feature v = A::h; }", reference, []string{"A::h"}},
+		{"connector end at a member chain from a T that is not an A", chain + "class B specializes T { feature y; connector from y to A::h; }", connector, []string{"A::h"}},
+		{"package-level reference to a feature featured by Anything", "feature g; featuring g by Base::Anything; feature v = g;", reference, nil},
+		{"package-level connector to a feature featured by Anything", "feature g; feature h; featuring g by Base::Anything; connector c from g to h;", connector, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package P {\n\tclassifier T;\n\t" + tc.body + "\n}"
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(tc.want) == 0 && len(errs) != 0 {
+				t.Fatalf("want no errors, got %v", errs)
+			}
+			if got := memberDiagnostics(t, "<t>.kerml", src, tc.code); !slices.Equal(got, tc.want) {
+				t.Errorf("%s: reported %v, want %v", tc.code, got, tc.want)
+			}
+		})
+	}
+}

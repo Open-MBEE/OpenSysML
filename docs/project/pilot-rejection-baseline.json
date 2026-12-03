@@ -28,7 +28,7 @@
         "dir": "tools/referee/reject/testdata/negative",
         "origin": "ours",
         "files": 366,
-        "digest": "sha256:75c83d075f989de908905d97f773956f9ff8afec0791a9532e54feea2d4734d0"
+        "digest": "sha256:12e582ef29879434b3fbe32fa706dc42290c921841a49847dde58222a58e4cea"
       }
     ],
     "recorded": "2026-12-03"
@@ -2237,7 +2237,7 @@
     {
       "path": "semantic/k89-reference-to-chain-featured-by-standalone-featuring-outside-chained-features-type.kerml",
       "source": "semantic",
-      "rule": "a feature no type owns keeps the featuring types of the first feature it chains beside the one a `featuring` declaration of its own names, and Feature::isFeaturedWithin asks for all of them, so a reference from a type that conforms to the declared type but not to the chained feature's owner is not accessible (KerML 8.3.3.3.4 deriveFeatureFeaturingType and isFeaturedWithin, 8.3.3.3.10 validateSubsettingFeaturingTypes over the result of 8.3.4.8.5; pilot validateFeatureReferenceExpressionReferentIsFeature).",
+      "rule": "a feature no type owns keeps the featuring types of the first feature it chains beside the one a `featuring` declaration of its own names, and Feature::isFeaturedWithin asks for all of them, so a reference from a type that conforms to the declared type but not to the chained feature's owner is not accessible (KerML 8.3.3.3.4 deriveFeatureFeaturingType and isFeaturedWithin, 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization; pilot validateSubsettingFeaturingTypes).",
       "mode": "default",
       "bucket": "both-reject",
       "oursErrors": 1,
