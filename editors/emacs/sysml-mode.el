@@ -310,12 +310,9 @@ Mirrors `annotationKeywords' in the formatter.")
 (defconst sysml--statement-end '(";" "{" "}")
   "Tokens after which the next one starts a statement.")
 
-(defun sysml--punctuation-at (pos)
-  "Return the punctuation token starting at POS, or nil if none does."
-  (seq-find (lambda (tok)
-              (string= tok (buffer-substring-no-properties
-                            pos (min (point-max) (+ pos (length tok))))))
-            sysml--punctuation))
+(defconst sysml--punctuation-regexp
+  (mapconcat #'regexp-quote sysml--punctuation "\\|")
+  "Regexp matching the longest punctuation token at point.")
 
 (defun sysml--read-token ()
   "Move over the token at point and return it as (KIND . TEXT).
@@ -339,9 +336,9 @@ quoted name and a number are `other', so their text is never read as code."
      ((memq (char-syntax (char-after)) '(?w ?_))
       (setq kind 'word)
       (skip-syntax-forward "w_"))
-     ((sysml--punctuation-at start)
+     ((looking-at sysml--punctuation-regexp)
       (setq kind 'punctuation)
-      (forward-char (length (sysml--punctuation-at start))))
+      (goto-char (match-end 0)))
      (t (forward-char)))
     (cons kind (buffer-substring-no-properties start (point)))))
 
@@ -354,6 +351,18 @@ Return that token, or nil at the beginning of the buffer when there is none."
     (goto-char (match-end 0))
     (match-string-no-properties 0)))
 
+(defvar-local sysml--scan-cache nil
+  "The scan state at the line indented last, as (MARKER START . STATE).
+STATE is the list `sysml--continuation-level' keeps while reading the statement
+beginning at START, as it stood before the first token of the line at MARKER,
+so that indenting the lines of one statement in turn reads each token once.")
+
+(defun sysml--invalidate-scan-cache (beg _end)
+  "Forget the cached scan state on an edit at BEG, when that is before it."
+  (when (and sysml--scan-cache (< beg (car sysml--scan-cache)))
+    (set-marker (car sysml--scan-cache) nil)
+    (setq sysml--scan-cache nil)))
+
 (defun sysml--continuation-level ()
   "Return how many levels deeper than its statement to indent the line at point.
 Point is at the line's first non-blank character, or at the end of a blank
@@ -362,14 +371,27 @@ line, which is indented as the text about to be typed there.  Mirrors
 level for a line carrying on the statement above it, two for one inside a
 clause whose keyword began a line above."
   (let ((target (point))
+        (line (line-beginning-position))
         ;; The last code token: punctuation as its text, anything else as t.
-        level level-known last-code clause annotating body-ended in-clause-line)
+        level level-known start
+        last-code clause annotating body-ended in-clause-line)
     (save-excursion
       (syntax-propertize (line-end-position))
-      (setq last-code (sysml--statement-start))
+      (setq last-code (sysml--statement-start)
+            start (point))
+      ;; A cached line of this statement stands in for the tokens before it.
+      (pcase sysml--scan-cache
+        ((and `(,marker ,cached-start . ,state)
+              (guard (and (= cached-start start) (<= marker line))))
+         (goto-char marker)
+         (pcase-setq `(,last-code ,clause ,annotating ,body-ended ,in-clause-line)
+                     state)))
       (while (progn (skip-chars-forward " \t\n\r\f" target)
                     (not level-known))
-        (setq level-known (>= (point) target))
+        (when (setq level-known (>= (point) target))
+          (setq sysml--scan-cache
+                (list (set-marker (or (car sysml--scan-cache) (make-marker)) line)
+                      start last-code clause annotating body-ended in-clause-line)))
         (let* ((line-start (save-excursion (skip-chars-backward " \t") (bolp)))
                (ended (or body-ended (member last-code sysml--statement-end)))
                (token (unless (eolp) (sysml--read-token)))
@@ -455,6 +477,7 @@ clause whose keyword began a line above."
   (setq-local comment-end-skip "[ \t]*\\*+/")
   (setq-local comment-multi-line t)
   (setq-local indent-line-function #'sysml-indent-line)
+  (add-hook 'before-change-functions #'sysml--invalidate-scan-cache nil t)
   (setq-local indent-tabs-mode nil)
   (setq-local electric-indent-chars (append '(?{ ?} ?\;) electric-indent-chars))
   (setq-local imenu-generic-expression sysml--imenu-generic-expression)
