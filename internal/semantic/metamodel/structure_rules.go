@@ -7869,9 +7869,8 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 	return sequence(features...), true, true
 }
 
-// structureImpliedEndReference is the feature a succession's minted end references without owning the
-// subsetting: the occurrence before a `then x;` or a transition's source (EndReferencedFeature), as written.
-// unresolved reports an end written to reference a name that resolves to nothing.
+// structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
+// (EndReferencedFeature); unresolved reports an end written to reference a name that resolves to nothing.
 func (e *Evaluator) structureImpliedEndReference(end Element) (value Value, unresolved, found bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
