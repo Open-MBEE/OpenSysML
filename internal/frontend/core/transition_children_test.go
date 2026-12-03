@@ -42,3 +42,47 @@ func TestGetSymbolTransitionListsItsOwnedMembers(t *testing.T) {
 		t.Errorf("children of P::M::t = %v, want %v", response.Symbol.ChildIds, want)
 	}
 }
+
+// A model one document of which has a syntax error converts to no element form, so a connector of
+// a clean document keeps its unnamed ends under the composed ids, and each id finds its end.
+func TestGetSymbolConnectorEndsOfAModelWithASyntaxError(t *testing.T) {
+	c, err := New()
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	ctx := context.Background()
+	clean := `package P { part a; part b; connection c connect a to b; }`
+	broken := `package Q { part def {{{`
+	params, _ := json.Marshal(&JParseSourcesRequest{Documents: []*JSourceDocument{
+		{Name: "clean.sysml", Content: &clean}, {Name: "broken.sysml", Content: &broken},
+	}})
+	body, err := c.Call(ctx, "ParseSources", params)
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	var parsed JParseSourcesResponse
+	if err := json.Unmarshal(body, &parsed); err != nil || parsed.ModelHash == "" {
+		t.Fatalf("ParseSources answered %s (%v)", body, err)
+	}
+	symbol := func(id string) *JSymbolInfo {
+		t.Helper()
+		body, err := c.Call(ctx, "GetSymbol", []byte(fmt.Sprintf(`{"modelHash":%q,"symbolId":%q}`, parsed.ModelHash, id)))
+		if err != nil {
+			t.Fatalf("GetSymbol %s: %v", id, err)
+		}
+		var response JSymbolResponse
+		if err := json.Unmarshal(body, &response); err != nil || response.Symbol == nil {
+			t.Fatalf("GetSymbol %s answered %s (%v)", id, body, err)
+		}
+		return response.Symbol
+	}
+	want := []string{"P__c_pend0", "P__c_pend1"}
+	if got := symbol("P::c").ChildIds; !slices.Equal(got, want) {
+		t.Fatalf("children of P::c = %v, want %v", got, want)
+	}
+	for _, id := range want {
+		if kind := symbol(id).Kind; kind != "connectorEnd" {
+			t.Errorf("%s is a %v, want a connectorEnd", id, kind)
+		}
+	}
+}

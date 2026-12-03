@@ -29,11 +29,12 @@ const transitionMembersModel = `package P {
     }
 }`
 
-// A transition lists the members it owns, and its succession the two ends, in the WebAssembly
-// services as in the gRPC service.
-func TestTransitionMembersWireParity(t *testing.T) {
+// symbolWireParity loads documents into sysml-core and sysml-wasm and into the gRPC service, and runs
+// check per WebAssembly service with a symbol reader that fails on any answer differing from gRPC's.
+func symbolWireParity(t *testing.T, documents []map[string]string, check func(t *testing.T, symbol func(id, lookup string) []string)) {
+	t.Helper()
 	ctx := context.Background()
-	svc, err := sysmlgrpc.NewService(16, "transition-members-test")
+	svc, err := sysmlgrpc.NewService(16, "symbol-wire-parity-test")
 	if err != nil {
 		t.Fatalf("grpc.NewService: %v", err)
 	}
@@ -41,16 +42,15 @@ func TestTransitionMembersWireParity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("core.New: %v", err)
 	}
-	combinedServer, err := combined.New("transition-members-test")
+	combinedServer, err := combined.New("symbol-wire-parity-test")
 	if err != nil {
 		t.Fatalf("combined.New: %v", err)
 	}
-	wantChildren := map[string][]string{
-		"P::Guarded::g": {"P__Guarded__g_linkparam", "P__Guarded__g_pguard", "P__Guarded__g_succession", "P__Guarded__g_transitionlink"},
-		"P::Machine::t": {"P__Machine__t_linkparam", "P__Machine__t_triggerparam", "P__Machine__t___40trigger", "P__Machine__t_succession", "P__Machine__t_transitionlink"},
-		"P::Machine::n": {"P__Machine__n_linkparam", "P__Machine__n_triggerparam", "P__Machine__n___40trigger", "P__Machine__n_succession", "P__Machine__n_transitionlink"},
+	encoded, err := json.Marshal(map[string]any{"documents": documents})
+	if err != nil {
+		t.Fatalf("encoding ParseSources params: %v", err)
 	}
-	parseParams := parseSourcesParams(t, "transitions.sysml", transitionMembersModel)
+	parseParams := string(encoded)
 
 	for _, backend := range []struct {
 		name string
@@ -101,18 +101,78 @@ func TestTransitionMembersWireParity(t *testing.T) {
 				}
 				return response.GetSymbol().GetChildIds()
 			}
-			for id, want := range wantChildren {
-				children := symbol(id, "LOOKUP_KIND_QUALIFIED_NAME")
-				if !slices.Equal(children, want) {
-					t.Errorf("grpc children of %s = %v, want %v", id, children, want)
-				}
-				for _, child := range children {
-					symbol(child, "LOOKUP_KIND_ELEMENT_ID")
-				}
-				if ends := symbol(want[len(want)-2], "LOOKUP_KIND_ELEMENT_ID"); len(ends) != 2 {
-					t.Errorf("succession of %s lists %v, want its two ends", id, ends)
-				}
+			check(t, symbol)
+		})
+	}
+}
+
+// A transition lists the members it owns, and its succession the two ends, in the WebAssembly
+// services as in the gRPC service.
+func TestTransitionMembersWireParity(t *testing.T) {
+	wantChildren := map[string][]string{
+		"P::Guarded::g": {"P__Guarded__g_linkparam", "P__Guarded__g_pguard", "P__Guarded__g_succession", "P__Guarded__g_transitionlink"},
+		"P::Machine::t": {"P__Machine__t_linkparam", "P__Machine__t_triggerparam", "P__Machine__t___40trigger", "P__Machine__t_succession", "P__Machine__t_transitionlink"},
+		"P::Machine::n": {"P__Machine__n_linkparam", "P__Machine__n_triggerparam", "P__Machine__n___40trigger", "P__Machine__n_succession", "P__Machine__n_transitionlink"},
+	}
+	documents := []map[string]string{{"name": "transitions.sysml", "content": transitionMembersModel}}
+	symbolWireParity(t, documents, func(t *testing.T, symbol func(id, lookup string) []string) {
+		for id, want := range wantChildren {
+			children := symbol(id, "LOOKUP_KIND_QUALIFIED_NAME")
+			if !slices.Equal(children, want) {
+				t.Errorf("grpc children of %s = %v, want %v", id, children, want)
 			}
+			for _, child := range children {
+				symbol(child, "LOOKUP_KIND_ELEMENT_ID")
+			}
+			if ends := symbol(want[len(want)-2], "LOOKUP_KIND_ELEMENT_ID"); len(ends) != 2 {
+				t.Errorf("succession of %s lists %v, want its two ends", id, ends)
+			}
+		}
+	})
+}
+
+// A connector lists its two unnamed ends, and each listed id finds its end, in the WebAssembly
+// services as in the gRPC service: whether its short name differs from its name, and in a model
+// another document of which has a syntax error.
+func TestConnectorEndsWireParity(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		documents  []map[string]string
+		connectors []string
+	}{
+		{
+			name: "short name differing from the name",
+			documents: []map[string]string{{"name": "identified.sysml", "content": `package P {
+    part a;
+    part b;
+    connection <cid> c connect a to b;
+    connection <only> connect a to b;
+    part def D { part x; part y; connection <did> d connect x to y; }
+}`}},
+			connectors: []string{"P::c", "P::cid", "P::only", "P::D::d", "P::D::did"},
+		},
+		{
+			name: "another document with a syntax error",
+			documents: []map[string]string{
+				{"name": "clean.sysml", "content": `package P { part a; part b; connection c connect a to b; }`},
+				{"name": "broken.sysml", "content": `package Q { part def {{{`},
+			},
+			connectors: []string{"P::c"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			symbolWireParity(t, tc.documents, func(t *testing.T, symbol func(id, lookup string) []string) {
+				for _, id := range tc.connectors {
+					ends := symbol(id, "LOOKUP_KIND_QUALIFIED_NAME")
+					if len(ends) != 2 {
+						t.Errorf("%s lists %v, want its two ends", id, ends)
+					}
+					for _, end := range ends {
+						symbol(end, "LOOKUP_KIND_ELEMENT_ID")
+						symbol(end, "LOOKUP_KIND_UNSPECIFIED")
+					}
+				}
+			})
 		})
 	}
 }

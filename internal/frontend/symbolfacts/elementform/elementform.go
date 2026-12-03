@@ -14,9 +14,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// New is the exporter's element form read from reader, for a symbol context of
-// a frontend that links the exporter.
+// New is the exporter's element form read from reader; nil for a model the exporter refuses
+// over a syntax error, which keeps the ids the symbol facts compose without a form.
 func New(reader *export.ElementIDReader) symbolfacts.ElementForm {
+	if reader.Refused() {
+		return nil
+	}
 	return elementForm{reader}
 }
 
