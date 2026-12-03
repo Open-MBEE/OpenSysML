@@ -3133,6 +3133,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 		}
 		if p.leadingPrefixIsPackage() {
 			m := &ast.Membership{Visibility: vis, Member: p.parsePackage(start)}
+			m.NodeSpan = p.spanFrom(start)
 			m.SetLeadingTrivia(trivia)
 			return m
 		}

@@ -935,8 +935,11 @@ func (p *Parser) leadingPrefixIsActionNode() bool {
 		return false
 	}
 	switch t.KeywordID {
-	case "fork", "join", "merge", "decide", "assign", "while", "loop", "for", "if", "send", "terminate":
+	case "fork", "join", "merge", "decide":
 		return true
+	case "assign", "while", "loop", "for", "if", "send", "terminate":
+		// SysML ActionNode keywords, admitted where ActionBodyItem is; in KerML they are names.
+		return p.src.Kind() != source.KindKerML && p.bodyContext().carriesActions()
 	default:
 		return false
 	}

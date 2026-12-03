@@ -265,3 +265,66 @@ func TestUserKeywordBeforeActionNodeIsKept(t *testing.T) {
 		})
 	}
 }
+
+// In KerML `assign` is a name, so `#M assign : T;` is a feature that keeps its user keyword.
+func TestUserKeywordBeforeKerMLFeatureNamedAsActionKeywordIsKept(t *testing.T) {
+	p := New(source.New("kerml_feature.kerml",
+		[]byte("metadata M; classifier T; class C { #M assign : T; }")))
+	root := p.ParseFile()
+	if len(p.Diagnostics) > 0 {
+		t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
+	}
+	var kept int
+	ast.Inspect(root, func(n ast.Node) bool {
+		if u, ok := n.(*ast.Usage); ok && u.Ident.Name == "assign" && len(u.Prefixes) == 1 {
+			kept++
+		}
+		return true
+	})
+	if kept != 1 {
+		t.Errorf("features named assign keeping #M: %d, want 1", kept)
+	}
+}
+
+// An action node stands where ActionBodyItem does: `#M send x;` in a part definition is refused
+// as `send x;` is.
+func TestUserKeywordBeforeActionNodeOutsideActionBodyIsRefused(t *testing.T) {
+	for _, member := range []string{
+		"#M send x;", "#M assign v := 1;", "#M if true { }", "#M while true { }", "#M for i in (1, 2) { }",
+	} {
+		t.Run(member, func(t *testing.T) {
+			text := "metadata def M; part x; part def D { attribute v = 0; " + member + " }"
+			p := New(source.New("user_keyword_action_node_part.sysml", []byte(text)))
+			p.ParseFile()
+			if len(p.Diagnostics) == 0 {
+				t.Errorf("%s in a part definition was accepted", member)
+			}
+		})
+	}
+}
+
+func TestUserKeywordNestedPackageMembershipHasItsSpan(t *testing.T) {
+	text := "metadata def M; part def D { #M package R { } }"
+	p := New(source.New("nested_package_span.sysml", []byte(text)))
+	root := p.ParseFile()
+	if len(p.Diagnostics) > 0 {
+		t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
+	}
+	var found bool
+	ast.Inspect(root, func(n ast.Node) bool {
+		m, ok := n.(*ast.Membership)
+		if !ok {
+			return true
+		}
+		if _, isPkg := m.Member.(*ast.Package); isPkg {
+			found = true
+			if got := text[m.Span().Offset:m.Span().End()]; got != "#M package R { }" {
+				t.Errorf("membership text %q, want the whole member", got)
+			}
+		}
+		return true
+	})
+	if !found {
+		t.Error("no membership owning the nested package")
+	}
+}
