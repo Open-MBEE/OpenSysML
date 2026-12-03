@@ -4,7 +4,10 @@
 // evaluated by internal/doc/queryexec over these readers.
 package query
 
-import "sort"
+import (
+	"sort"
+	"strings"
+)
 
 const (
 	// PropertyID is the element identity property.
@@ -120,6 +123,20 @@ func BuiltinProperty(property string) (canonical string, ok bool) {
 	default:
 		return "", false
 	}
+}
+
+// SplitBuiltinAlias splits a path ending in an unquoted "@" spelling of an evaluator
+// property into the path before it, empty for the spelling alone, and that spelling.
+func SplitBuiltinAlias(path string) (prefix, alias string, ok bool) {
+	for _, alias := range []string{PropertyIsActiveBuiltin, PropertyAnnotationsBuiltin} {
+		if path == alias {
+			return "", alias, true
+		}
+		if before, found := strings.CutSuffix(path, "."+alias); found && before != "" {
+			return before, alias, true
+		}
+	}
+	return "", "", false
 }
 
 // IsBuiltinAlias reports whether property is an unambiguous spelling of an

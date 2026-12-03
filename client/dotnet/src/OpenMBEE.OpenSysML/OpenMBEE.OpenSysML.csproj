@@ -5,7 +5,12 @@
     <Description>C# client for the OpenSysML sysml-grpc service.</Description>
     <!-- LibraryImport: the shared cache's lock and links call libc and kernel32 (Internal/Provisioning/CacheNative.cs). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../packaging/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Google.Protobuf" />

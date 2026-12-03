@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -54,6 +55,49 @@ internal static class ReleasePlatform
         }
 
         return goos == "windows" ? $"sysml-grpc-{pair}.exe" : $"sysml-grpc-{pair}";
+    }
+
+    /// <summary>
+    /// The .NET runtime identifier the <c>OpenMBEE.OpenSysML.Service</c> package of this machine's binary is
+    /// named for, <c>linux-x64</c> for <c>linux-amd64</c>; null when no release is built for this machine.
+    /// </summary>
+    internal static string? HostRid => Rid(HostGoos, HostGoarch);
+
+    /// <summary>
+    /// The platforms whose published binary this process can start, the machine's own first: an x64 process
+    /// under emulation on an arm64 machine is published with the x64 binary beside it, and the machine runs both.
+    /// </summary>
+    /// <param name="goos">Go's name for the operating system.</param>
+    /// <param name="machine">The machine's architecture.</param>
+    /// <param name="process">The architecture this process runs as.</param>
+    /// <returns>Each platform's runtime identifier and release asset; empty when no release is built for either.</returns>
+    internal static IReadOnlyList<(string Rid, string Asset)> Runnable(string goos, Architecture machine, Architecture process)
+    {
+        var platforms = new List<(string Rid, string Asset)>();
+        foreach (var goarch in machine == process ? (string[])[Goarch(machine)] : [Goarch(machine), Goarch(process)])
+        {
+            if (Rid(goos, goarch) is { } rid)
+            {
+                platforms.Add((rid, Asset(goos, goarch)));
+            }
+        }
+
+        return platforms;
+    }
+
+    /// <summary>The .NET runtime identifier of a platform a release publishes a binary for.</summary>
+    /// <param name="goos">Go's name for the operating system.</param>
+    /// <param name="goarch">Go's name for the architecture.</param>
+    /// <returns>The identifier, or null when no release is built for that pair.</returns>
+    internal static string? Rid(string goos, string goarch)
+    {
+        if (!Published.Contains($"{goos}-{goarch}"))
+        {
+            return null;
+        }
+
+        var os = goos switch { "darwin" => "osx", "windows" => "win", _ => goos };
+        return $"{os}-{(goarch == "amd64" ? "x64" : goarch)}";
     }
 
     /// <summary>Go's name for an architecture.</summary>

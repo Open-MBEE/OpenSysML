@@ -14,6 +14,7 @@ import {
   CONTAINER_PAD,
   GAP,
   glyphSize,
+  featureMemberships,
   headerSize,
   labelLines,
   MARGIN,
@@ -150,9 +151,10 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
   // stacks them in one column, and cannot size such a container while its ports have no side.
   const packed = new Map<string, ElkNode>();
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
   const elkNode = (node: RenderNode, packing = false): ElkNode => {
     const label =
-      headerSize(shapeOfNode(node), labelLines(node, result.shown, names));
+      headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
     // A stated size is the box ELK lays the node's siblings out around; its label is the padding above its children.
     const size =
       !free && node.width !== undefined && node.height !== undefined
@@ -364,6 +366,7 @@ function reconcile(
     shiftRoutes(routes, result.edges!, inside, dx, dy);
   }
   const names = simpleNames(result.nodes ?? []);
+  const memberships = featureMemberships(result);
   for (const node of nodes
     .filter(
       (n) =>
@@ -379,7 +382,7 @@ function reconcile(
     }
     const geometry = placed.get(node.id)!;
     const header =
-      headerSize(shapeOfNode(node), labelLines(node, result.shown, names));
+      headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
     let left = geometry.x;
     let top = geometry.y;
     let right = geometry.x + (geometry.width ?? 0);
