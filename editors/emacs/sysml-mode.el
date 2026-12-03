@@ -275,10 +275,8 @@ called with the match data set, rejects."
 
 ;;;; Indentation
 
-;; The rule is the formatter's (internal/core/format/format.go): a line is
-;; indented one level per brace open before it, and one level more when it
-;; continues the statement above -- when the line break falls after a token
-;; that cannot end a phrase, or before an infix token.
+;; The rule is the formatter's (internal/syntax/format/format.go), read off the
+;; tokens of the statement a line is in rather than the lines above it.
 
 (defconst sysml--punctuation
   (sort (list "===" "!==" "::>" ":>>" "??" "==" "!=" "@@" "<=" ">=" ".." "**" "->"
@@ -298,6 +296,20 @@ A line break on either side of one falls inside a phrase.  Mirrors
   (append sysml--infix '("(" "[" "?" "??" "~" "@" "@@" "#" "$"))
   "Tokens that cannot end a phrase.  Mirrors `incompleteBefore' in the formatter.")
 
+(defconst sysml--clause-keywords
+  '("from" "to" "of" "via" "about" "typed" "defined" "by" "subsets" "redefines"
+    "references" "crosses" "specializes" "conjugates" "chains" "and" "or" "xor"
+    "implies" "istype" "hastype" "as" "meta")
+  "Keywords joining two clauses or operands, as an infix token does.
+Mirrors `clauseKeywords' in the formatter.")
+
+(defconst sysml--annotation-keywords '("doc" "comment" "rep" "language")
+  "Keywords opening an element that its `/* */' body ends.
+Mirrors `annotationKeywords' in the formatter.")
+
+(defconst sysml--statement-end '(";" "{" "}")
+  "Tokens after which the next one starts a statement.")
+
 (defun sysml--punctuation-at (pos)
   "Return the punctuation token starting at POS, or nil if none does."
   (seq-find (lambda (tok)
@@ -305,34 +317,90 @@ A line break on either side of one falls inside a phrase.  Mirrors
                             pos (min (point-max) (+ pos (length tok))))))
             sysml--punctuation))
 
-(defun sysml--last-code-token ()
-  "Return the last code token before point when it is punctuation, else nil.
-Comments are skipped: a trailing comment interrupts nothing."
-  (save-excursion
-    (forward-comment (- (buffer-size)))
-    (let ((end (point)))
-      (skip-syntax-backward ".()")
-      ;; A run of punctuation always starts at a token boundary, so lexing it
-      ;; left to right, longest match first, finds its last token.
-      (let (tok)
-        (while (< (point) end)
-          (setq tok (sysml--punctuation-at (point)))
-          (forward-char (if tok (length tok) 1)))
-        tok))))
+(defun sysml--read-token ()
+  "Move over the token at point and return it as (KIND . TEXT).
+KIND is `note', `comment', `punctuation', `word' or `other'; a string, a
+quoted name and a number are `other', so their text is never read as code."
+  (let ((start (point))
+        (kind 'other))
+    (cond
+     ((looking-at-p "//\\|/\\*")
+      (setq kind (if (looking-at-p "//") 'note 'comment))
+      ;; A comment left open runs to the end of the buffer.
+      (unless (forward-comment 1) (goto-char (point-max))))
+     ((eq (char-syntax (char-after)) ?\")
+      (condition-case nil (forward-sexp) (scan-error (goto-char (point-max)))))
+     ;; `.5' is a number, not `.' followed by one.
+     ((looking-at "[0-9]*\\.[0-9]+\\|[0-9]+")
+      (goto-char (match-end 0))
+      (skip-syntax-forward "w_"))
+     ((memq (char-syntax (char-after)) '(?w ?_))
+      (setq kind 'word)
+      (skip-syntax-forward "w_"))
+     ((sysml--punctuation-at start)
+      (setq kind 'punctuation)
+      (forward-char (length (sysml--punctuation-at start))))
+     (t (forward-char)))
+    (cons kind (buffer-substring-no-properties start (point)))))
 
-(defun sysml--first-token-infix-p ()
-  "Return non-nil when the line at point opens with an infix token."
-  (and (not (looking-at-p "//\\|/\\*"))
-       ;; `.5' is a number, not `.' followed by one.
-       (not (looking-at-p "\\.[0-9]"))
-       (member (sysml--punctuation-at (point)) sysml--infix)))
+(defun sysml--statement-start ()
+  "Move to the end of the token closing the statement before point.
+Return that token, or nil at the beginning of the buffer when there is none."
+  (while (and (re-search-backward "[;{}]" nil 'move)
+              (nth 8 (syntax-ppss))))
+  (when (looking-at "[;{}]")
+    (goto-char (match-end 0))
+    (match-string-no-properties 0)))
 
-(defun sysml--continues-p ()
-  "Return non-nil when the line at point carries on the statement above it.
-Point is at the line's first non-blank character."
-  (and (not (looking-at-p "[{}])]"))
-       (or (sysml--first-token-infix-p)
-           (member (sysml--last-code-token) sysml--incomplete-before))))
+(defun sysml--continuation-level ()
+  "Return how many levels deeper than its statement to indent the line at point.
+Point is at the line's first non-blank character, or at the end of a blank
+line, which is indented as the text about to be typed there.  Mirrors
+`continues', `continuationLevel' and `trackAnnotation' in the formatter: one
+level for a line carrying on the statement above it, two for one inside a
+clause whose keyword began a line above."
+  (let ((target (point))
+        ;; The last code token: punctuation as its text, anything else as t.
+        level level-known last-code clause annotating body-ended in-clause-line)
+    (save-excursion
+      (syntax-propertize (line-end-position))
+      (setq last-code (sysml--statement-start))
+      (while (progn (skip-chars-forward " \t\n\r\f" target)
+                    (not level-known))
+        (setq level-known (= (point) target))
+        (let* ((line-start (save-excursion (skip-chars-backward " \t") (bolp)))
+               (ended (or body-ended (member last-code sysml--statement-end)))
+               (token (unless (eolp) (sysml--read-token)))
+               (kind (car token))
+               (text (cdr token))
+               (punctuation (and (eq kind 'punctuation) text))
+               (clause-keyword (and (eq kind 'word) (member text sysml--clause-keywords))))
+          (when line-start
+            (setq level
+                  (cond
+                   ((or (member punctuation '("{" "}" ")" "]"))
+                        ended
+                        (not (or (member last-code sysml--incomplete-before)
+                                 (member punctuation sysml--infix)
+                                 clause clause-keyword)))
+                    (setq in-clause-line nil)
+                    0)
+                   (clause-keyword (setq in-clause-line t) 1)
+                   (in-clause-line 2)
+                   (t 1))))
+          (pcase kind
+            ('note nil)
+            ('comment (setq body-ended (or annotating ended (not last-code))
+                            annotating nil))
+            (_ (setq last-code (or punctuation t)
+                     clause clause-keyword
+                     body-ended nil)
+               (if (member punctuation sysml--statement-end)
+                   (setq in-clause-line nil annotating nil)
+                 (setq annotating (or annotating
+                                      (and (eq kind 'word)
+                                           (member text sysml--annotation-keywords))))))))))
+    (or level 0)))
 
 (defun sysml--brace-depth (ppss)
   "Return how many of the brackets open in PPSS are braces."
@@ -348,9 +416,7 @@ Point is at the line's first non-blank character."
         (let ((depth (sysml--brace-depth ppss)))
           (when (looking-at-p "}")
             (setq depth (max 0 (1- depth))))
-          (when (sysml--continues-p)
-            (setq depth (1+ depth)))
-          (* depth sysml-indent-offset))))))
+          (* (+ depth (sysml--continuation-level)) sysml-indent-offset))))))
 
 (defun sysml-indent-line ()
   "Indent the current line as the language server's formatter would."

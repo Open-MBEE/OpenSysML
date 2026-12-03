@@ -186,6 +186,41 @@
       (should (equal (buffer-string)
                      (with-temp-buffer (insert-file-contents golden) (buffer-string)))))))
 
+(defun sysml-test--indented (text)
+  "Return TEXT as `sysml-mode' indents it."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (indent-region (point-min) (point-max))
+    (buffer-string)))
+
+(ert-deftest sysml-mode-indents-clause-operands-under-their-keyword ()
+  (should (equal (sysml-test--indented "dependency\nfrom\na,\nb\nto c;\npart p;\n")
+                 "dependency\n    from\n        a,\n        b\n    to c;\npart p;\n"))
+  ;; A clause whose keyword did not begin its line is an ordinary continuation.
+  (should (equal (sysml-test--indented "dependency from\na,\nb to c;\n")
+                 "dependency from\n    a,\n    b to c;\n")))
+
+(ert-deftest sysml-mode-indents-a-statement-after-a-body-at-its-own-level ()
+  (should (equal (sysml-test--indented "part def A {\ndoc /* d */\n:>> m = 1;\n}\n:> B;\n")
+                 "part def A {\n    doc /* d */\n    :>> m = 1;\n}\n:> B;\n")))
+
+(ert-deftest sysml-mode-reads-clause-keywords-only-as-code ()
+  (should (equal (sysml-test--indented "part 'from'\nx; // to\npart y\n\"and\";\n")
+                 "part 'from'\nx; // to\npart y\n\"and\";\n")))
+
+(ert-deftest sysml-mode-indents-a-blank-line-as-the-text-to-come ()
+  (dolist (case '(("attribute t = 1 +\n" . 4)
+                  ("part rim subsets\n" . 4)
+                  ("dependency\n    from\n" . 8)
+                  ("dependency\n    from a;\n" . 0)
+                  ("part def A {\n    doc /* d */\n" . 4)))
+    (with-temp-buffer
+      (insert (car case))
+      (sysml-mode)
+      (indent-according-to-mode)
+      (should (= (current-column) (cdr case))))))
+
 (ert-deftest sysml-mode-indents-nesting-and-closing-braces ()
   (with-temp-buffer
     (insert "package P {\npart def A {\nattribute x;\n}\n}\n")
