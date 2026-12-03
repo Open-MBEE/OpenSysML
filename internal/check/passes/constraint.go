@@ -534,8 +534,6 @@ func (cc *constraintChecker) withStandaloneFeaturing(sym *symbols.Symbol, owners
 			owners = append(owners, typ)
 		}
 	}
-	// Every type is compatible with Base::Anything, so naming it restricts nothing (isFeaturedWithin).
-	owners = slices.DeleteFunc(slices.Clone(owners), semantics.IsAnything)
 	return owners, len(owners) > 0
 }
 
@@ -564,6 +562,18 @@ func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.S
 	return cc.featuringContextsVia(sym, nil)
 }
 
+// featuringRestrictions is featuringContexts without Base::Anything, which every type is compatible
+// with: the featuring types an accessing type has to satisfy (KerML 8.3.3.3.4 isFeaturedWithin).
+func (cc *constraintChecker) featuringRestrictions(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, t := range cc.featuringContexts(sym) {
+		if !semantics.IsAnything(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // featuringContextsVia is featuringContexts for a feature reached as the first link of the chains
 // in via, nil for the feature asked about; a cycle of chains ends on the owner of the link closing it.
 func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*symbols.Symbol]bool) []*symbols.Symbol {
@@ -580,8 +590,8 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 			}
 			return declared
 		}
-		if via == nil && len(declared) == 0 {
-			return nil
+		if via == nil && !slices.ContainsFunc(declared, func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
+			return declared
 		}
 	}
 	// A `member` feature is not featured by its owner (KerML 7.3.2.6); like a link no type owns,
@@ -666,7 +676,7 @@ func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
 		return false
 	}
 	for _, f := range ctxs {
-		if !cc.featuringContextConforms(t, f) {
+		if !semantics.IsAnything(f) && !cc.featuringContextConforms(t, f) {
 			return false
 		}
 	}
