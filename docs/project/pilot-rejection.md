@@ -170,7 +170,7 @@ measured at their own round and are not the current baseline.
 Under the default `-conformance auto`:
 
 ```
-360 case(s): 346 both reject, 0 only the pilot rejects, 14 only we reject, 0 both accept
+361 case(s): 346 both reject, 0 only the pilot rejects, 15 only we reject, 0 both accept
   of which 2 agree only because we were asked strictly (the default mode accepts them, by design)
 ```
 
@@ -178,10 +178,10 @@ Under the default `-conformance auto`:
 | --- | --- | --- | --- | --- | --- |
 | extensions | 13 | 13 | 0 | 0 | 0 |
 | grammar | 114 | 114 | 0 | 0 | 0 |
-| semantic | 198 | 184 | 0 | 14 | 0 |
+| semantic | 199 | 184 | 0 | 15 | 0 |
 | xpect | 35 | 35 | 0 | 0 | 0 |
 
-Eight of the fourteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
+Eight of the fifteen ours-only cases are the control-node succession rules (`cn01`–`cn04`, `cn06`–`cn09`)
 the pinned pilot does not implement; `s81` is a non-Boolean guard on an action body's
 guarded succession, which the pinned pilot's `validateTransitionFeatureMembershipGuardExpression`
 leaves silent once the standard library types the guard (see the gap table below); and
@@ -196,7 +196,8 @@ exempts by its own `TODO` (see [gap register §27](spec-pilot-gap-register.md#27
 whose featuring type a `featuring g by T;` declaration of its own states: KerML §8.3.3.3.4
 `deriveFeatureFeaturingType` derives `featuringType` from every TypeFeaturing of the feature, so §8.3.3.3.10
 `validateSubsettingFeaturingTypes` rejects both, while the pinned pilot rejects only the `featured by` clause
-written on the feature. `k82` and `k83` are a reference to such a feature and a connector end naming one, rejected
+written on the feature. `k82` and `k83` are a reference to such a feature and a connector end naming one, and `k84` a reference to one
+a type holds as a `member`, which the declaration alone features; all three are rejected
 by the same constraint: a connector end names its related feature through a ReferenceSubsetting, a kind of
 Subsetting (§8.3.3.3.9), and the result of a FeatureReferenceExpression subsets its referent
 (§8.3.4.8.5 `checkFeatureReferenceExpressionResultSpecialization`, §8.4.4.9.3), which the validation constraints

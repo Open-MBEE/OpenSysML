@@ -27,17 +27,17 @@
         "name": "negative-corpus",
         "dir": "tools/referee/reject/testdata/negative",
         "origin": "ours",
-        "files": 360,
-        "digest": "sha256:5c6eba72511c7662897f7691b5b9ab65654c71d41b8a3f937dfdfaa005345118"
+        "files": 361,
+        "digest": "sha256:e2e110b1e974b5529ce62852377733e85fd06bf49c1481bcdf6bbdc6e7dfadfa"
       }
     ],
-    "recorded": "2026-12-02"
+    "recorded": "2026-12-03"
   },
   "totals": {
-    "cases": 360,
+    "cases": 361,
     "bothReject": 346,
     "pilotOnlyRejects": 0,
-    "oursOnlyRejects": 14,
+    "oursOnlyRejects": 15,
     "bothAccept": 0
   },
   "strictOnlyAgreements": [
@@ -63,10 +63,10 @@
     },
     {
       "source": "semantic",
-      "cases": 198,
+      "cases": 199,
       "bothReject": 184,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 14,
+      "oursOnlyRejects": 15,
       "bothAccept": 0
     },
     {
@@ -2184,6 +2184,18 @@
       ]
     },
     {
+      "path": "semantic/k84-reference-to-member-feature-featured-by-standalone-featuring.kerml",
+      "source": "semantic",
+      "rule": "a feature a type holds as a `member` is not featured by that type, so a `featuring` declaration of its own states its only featuring type, and a reference from a type that does not conform to it is not accessible (KerML 8.3.3.3.10 validateSubsettingFeaturingTypes over the implied Subsetting of 8.3.4.8.5 checkFeatureReferenceExpressionResultSpecialization and 8.3.3.3.4 deriveFeatureFeaturingType; pilot validateSubsettingFeaturingTypes, which accepts the declaration of its own at the pin, so this case lands in ours-only-rejects).",
+      "mode": "default",
+      "bucket": "ours-only-rejects",
+      "oursErrors": 1,
+      "pilotErrors": 0,
+      "ours": [
+        "line 6: Must be an accessible feature (use dot notation for nesting)"
+      ]
+    },
+    {
       "path": "semantic/s01-action-typed-by-part-def.sysml",
       "source": "semantic",
       "rule": "An action must be typed by action definitions (SysML 7.16 Actions; pilot validateActionUsageType).",
@@ -3499,10 +3511,10 @@
       }
     ],
     "totals": {
-      "cases": 360,
+      "cases": 361,
       "bothReject": 346,
       "pilotOnlyRejects": 0,
-      "oursOnlyRejects": 14,
+      "oursOnlyRejects": 15,
       "bothAccept": 0
     },
     "note": "no declared correction lies under tools/referee/reject/testdata/negative, so the errata-applied corpus is byte-identical to the published one and both figures coincide"
