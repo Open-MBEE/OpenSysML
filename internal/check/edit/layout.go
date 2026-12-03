@@ -575,8 +575,9 @@ func (m Model) inStatingView(i int, op Operation, sem *semantics.Model) Operatio
 		// Cleared in the drawing of one usage, what is stated of the member as declared stays every other usage's.
 		return op
 	}
-	// The member as declared is every usage's: it is written only where an annotation is already about it so.
-	if declared, err := m.layoutElement(i, op.declared(), sem); err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
+	// The member as declared is every usage's: it is written only where an annotation is already about it so,
+	// and no Layout a request states apart from this node's.
+	if declared, err := m.layoutElement(i, op.declared(), sem); op.apart && op.Annotation == semantics.LayoutFQN || err != nil || !placedAsDeclared(sem, declared.sym, op.Annotation) {
 		return op
 	}
 	return op.declared()
@@ -708,6 +709,10 @@ func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutS
 		return target.alike && !via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) && sem.Conforms(target.owner, via)
 	}
 	if !target.alike {
+		// Stated apart, one naming a usage above the target's owners is a deeper usage's.
+		if above := len(site.Through) - len(target.owners) - 1; target.apart && above >= 0 && site.Through[above].IsFeature() {
+			return false
+		}
 		return sem.NamesUsage(site, target.owners)
 	}
 	_, ok := sem.NamedThrough(site, target.owners)
@@ -772,8 +777,7 @@ func (m Model) checkCopies(ops []Operation) error {
 			own := written(i, copied)
 			switch follows := m.followsDefinition(i, op, copied, sem); {
 			case follows && at >= 0 && (own.site == nil && own.view == key.view && ops[at].Layout == nil || own.site != nil && own.site == key.site):
-				// A specialization's node follows the statement: another value for it needs a statement of its own,
-				// which a Layout the request states for it is.
+				// A specialization's node follows the statement unless the request states a Layout of its own.
 				// One another view draws follows no statement of this view.
 				copies[key], unalike[key] = append(copies[key], c.FQN), true
 			case !follows && own == key:
@@ -1416,7 +1420,7 @@ func (m Model) layoutElement(i int, op Operation, sem *semantics.Model) (layoutT
 		owners = append(owners, member)
 	}
 	n := len(owners) - 1
-	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: (op.ImportedFrom != "" || len(op.Copies) > 0) && !op.apart}, nil
+	return layoutTarget{sym: owners[n], owner: owners[n-1], owners: owners[:n], about: op.Target, unknown: err, alike: (op.ImportedFrom != "" || len(op.Copies) > 0) && !op.apart, apart: op.apart}, nil
 }
 
 // memberAnnotation reports whether an annotation of type fqn may be stated about a member

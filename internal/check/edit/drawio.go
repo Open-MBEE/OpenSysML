@@ -14,9 +14,8 @@ import (
 // An inline edit of what the view's body already states rewrites it there.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
-	// A node drawn twice, by the view and by one nested in it, has one inline Layout, and so has a
-	// member drawn under parts inheriting it: the first the import states takes it, and the body of
-	// the view that drew another states that one, where the import only keeps it in place.
+	// A node a nested view draws again, or a member drawn under parts inheriting it, has one inline Layout beside its
+	// declaration's and each specializing definition's: the first stated takes it, the view that drew another states that.
 	inlineIn, inlineOf := map[string]string{}, map[string]string{}
 	for _, e := range imp.Edits {
 		viewName := imp.View
@@ -34,7 +33,7 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 			if e.Kind == view.DrawioEditLayout && !taken {
 				inlineOf[member] = e.FQN
 			}
-			if e.Kind != view.DrawioEditLayout || e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN) {
+			if e.Kind != view.DrawioEditLayout || e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN || e.Declared == "" || e.Specialized) {
 				viewName = ""
 			}
 		}

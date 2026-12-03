@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -140,5 +141,78 @@ func TestDrawioImportOfTwoLayoutsForOneNodeKeepsTheLater(t *testing.T) {
 				t.Errorf("want only the later Layout about %s in:\n%s", fqn, content)
 			}
 		})
+	}
+}
+
+const chainedModel = `package T {
+	part def Tank { attribute level; }
+	part def Plant { part tank : Tank; }
+	part def Site { part plant : Plant; }
+	part site2 : Site;
+	view parts { expose Tank; expose Plant; expose Site; expose site2; }
+}
+`
+
+const specializedFlowsModel = `package F {
+	part def Base { part driver; part seat; }
+	part def Trip :> Base { part redefines driver; }
+	part def Leaf :> Trip;
+	action def Run { action load; then action weld; }
+	action def Fast :> Run;
+	state def M { entry; then off; state off; transition off then on; state on; }
+	state def N :> M;
+	view parts { expose Base; expose Trip; expose Leaf; }
+	view control : StandardViewDefinitions::ActionFlowView { expose Run; expose Fast; }
+	view modes : StandardViewDefinitions::StateTransitionView { expose M; expose N; }
+}
+`
+
+// everyMoveKeepsEveryPlace moves each node of the view in turn, in a view placing nothing, and
+// requires the model the import writes to draw every node where the file shows it.
+func everyMoveKeepsEveryPlace(t *testing.T, model, viewName string, inline bool) {
+	t.Helper()
+	_, rendering, options := drawioModel(t, model, viewName)
+	_, exported := drawioExport(t, rendering, options)
+	for i := range exported.Cells {
+		id := exported.Cells[i].ID
+		if !exported.Cells[i].Vertex || exported.Cells[i].Relative || exported.Cells[i].FQN == "" {
+			continue
+		}
+		t.Run(id+" "+exported.Cells[i].FQN, func(t *testing.T) {
+			m, rendering, options := drawioModel(t, model, viewName)
+			document, _ := drawioExport(t, rendering, options)
+			edited, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, shifted(t, 40, 30)(document, id))
+			res, err := Apply(m, DrawioOperations(imp, inline))
+			if err != nil {
+				t.Fatalf("apply %+v: %v", imp.Edits, err)
+			}
+			_, redrawn, reoptions := drawioModel(t, string(res.Content), viewName)
+			_, re := drawioExport(t, redrawn, reoptions)
+			for i := range edited.Cells {
+				was := &edited.Cells[i]
+				if !was.Vertex || was.Relative || was.FQN == "" {
+					continue
+				}
+				if now := re.Cell(was.ID); now == nil || now.FQN != was.FQN || !drawioSameBox(was.Geometry, now.Geometry) {
+					t.Errorf("%s %s: the file shows it at %+v, re-exported as %+v", was.ID, was.FQN, was.Geometry, now)
+				}
+			}
+		})
+	}
+}
+
+// A part inherited through two owners keeps its member's place apart from the nearer owner's.
+func TestDrawioMoveKeepsAMembersPlaceUnderEachDepthOfInheritingParts(t *testing.T) {
+	everyMoveKeepsEveryPlace(t, chainedModel, "T::parts", false)
+}
+
+// A specializing definition's nodes keep their places beside the general's, inline too.
+func TestDrawioMoveKeepsASpecializingDefinitionsPlaces(t *testing.T) {
+	for _, viewName := range []string{"F::parts", "F::control", "F::modes"} {
+		for _, inline := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/inline=%v", viewName, inline), func(t *testing.T) {
+				everyMoveKeepsEveryPlace(t, specializedFlowsModel, viewName, inline)
+			})
+		}
 	}
 }

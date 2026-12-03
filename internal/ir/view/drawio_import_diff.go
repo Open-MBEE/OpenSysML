@@ -86,6 +86,9 @@ type DrawioEdit struct {
 	// Kept marks a Layout of a node the file left where a view placing nothing drew it, stated
 	// for the view to keep it drawn once the file's change places another.
 	Kept bool
+	// Specialized marks a Layout of a member FQN names through a definition inheriting it, whose
+	// body states a Layout of its own for it.
+	Specialized bool
 	// View is the view nested in the imported one that drew the cell's element, which reads
 	// the annotations of that view's body; "" for an element the imported view drew itself.
 	View string
@@ -937,9 +940,8 @@ func (m *drawioMatcher) placeRoots() {
 	}
 	moved := len(m.out.Edits)
 	m.restPlaced = true
-	// A node drawn twice has one Layout: the one the file's own change states stands, else that
-	// of the node under its declaring owner, else its first. A member has one for each owner
-	// inheriting it that it is drawn for.
+	// A node drawn twice has one Layout, the file's own change first, then its declaring owner's;
+	// a member has one for each owner inheriting it that it is drawn for.
 	defer func() {
 		rest := m.out.Edits[moved:]
 		slices.SortStableFunc(rest, func(a, b DrawioEdit) int { return cmp.Compare(min(len(a.Declared), 1), min(len(b.Declared), 1)) })
@@ -971,8 +973,8 @@ func (m *drawioMatcher) placeRoots() {
 	}
 }
 
-// layoutTarget is what a Layout edit is about: the member declared, the owner inheriting it that
-// it is drawn for, the view nested that draws it and, for a swimlane, the nodes it is drawn in.
+// layoutTarget is what a Layout edit is about: the node as its owner names it, its declaration,
+// the view nested that draws it and, for a swimlane, the nodes it is drawn in.
 type layoutTarget struct {
 	under, within, in string
 	origin            Origin
@@ -980,11 +982,7 @@ type layoutTarget struct {
 
 // layoutTargetOf is the target of the Layout edit e.
 func layoutTargetOf(e DrawioEdit) layoutTarget {
-	target := layoutTarget{within: strings.Join(e.Within, "\x00"), in: e.View, origin: e.Origin}
-	if e.Declared != "" {
-		target.under = e.FQN
-	}
-	return target
+	return layoutTarget{under: e.FQN, within: strings.Join(e.Within, "\x00"), in: e.View, origin: e.Origin}
 }
 
 // lanePlaced reports whether a Layout places a swimlane of the rendering.
@@ -1061,6 +1059,9 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 		layout.Hidden = node.Geometry.Hidden
 	}
 	edit := DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout, Moved: !m.leftAlone(cell, base)}
+	if owner := m.nodes[m.frameOf(base)]; declared != "" && owner != nil && isDefinitionKind(owner.Kind) {
+		edit.Specialized = true
+	}
 	if within == nil {
 		edit.Copies = m.copies(base)
 	}

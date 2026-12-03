@@ -66,9 +66,8 @@ func memberUnder(fqn, owner string) func(*view.DrawioFile) *view.DrawioCell {
 	}
 }
 
-// A node moved in a view placing nothing keeps every root the file shows drawn where the file
-// shows it, a member drawn under its declaring owner and for each owner inheriting it included,
-// whichever of those nodes the file moved.
+// A node moved in a view placing nothing keeps every root drawn where the file shows it, each
+// node of a member under its declaring owner and its inheritors included, whichever one moved.
 func TestDrawioMovedNodeKeepsTheOtherRootsOfAViewPlacingNothing(t *testing.T) {
 	for name, c := range map[string]struct {
 		model, view string
@@ -147,9 +146,8 @@ func TestDrawioInlineImportPlacesAMemberPerInheritingPart(t *testing.T) {
 	}
 }
 
-// An inline import of a member dragged under a part inheriting it is refused whole, as in a view
-// placing some: no declaration holds a Layout of that part's node alone, and the refusal names the
-// nodes and says to state them in a view's body, where the same file imports with every place kept.
+// An inline import of a member dragged under a part inheriting it is refused whole, naming the
+// nodes to state in a view's body, where the same file imports with every place kept.
 func TestDrawioInlineImportOfAMemberDraggedUnderAnInheritingPartIsRefused(t *testing.T) {
 	m, rendering, options := drawioModel(t, twoTreesModel, "T::parts")
 	document, exported := drawioExport(t, rendering, options)
@@ -250,9 +248,8 @@ func TestDrawioMovedNodeKeepsTheUnnamedStepOfAnUntouchedFlowDrawn(t *testing.T) 
 	}
 }
 
-// A node with no name nothing positions is drawn by the placed nodes round it in a view placing
-// others: between the steps before and after it, by the one side it has, or under its siblings,
-// over no other step and inside the frame of its flow.
+// An unnamed node of a view placing others is drawn between the steps round it, by its one side
+// or under its siblings, over no other step and inside the frame of its flow.
 func TestDrawioUnnamedNodesOfAPlacedViewAreDrawn(t *testing.T) {
 	for name, body := range map[string]string{
 		"between": "action load; then action; then action weld;",

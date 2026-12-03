@@ -26,8 +26,6 @@ func moveCell(t *testing.T, document, id string, x float64) string {
 
 // A moved cell of a case's role imports as the Layout a drag of that node in the panel
 // writes: one naming the role as that case's, which moves it and its specializations' alone.
-// In a view placing nothing the import states where the file left every other node too, so
-// only the role moved leaves its place.
 func TestImportDiagramPlacesACasesRolePerCase(t *testing.T) {
 	tests := []struct {
 		name, role string

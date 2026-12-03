@@ -6,9 +6,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 )
 
-// A node moved in a view nesting another keeps every node the file shows where the file shows
-// it, stated in a view's body or inline: a nested table's rows refuse no placement, the copy a
-// nested view draws of a moved node does not take its place, and a step with no name stays drawn.
+// A node moved in a view nesting another keeps every node where the file shows it, in a view's
+// body or inline: a nested table's rows, a nested view's copy of the moved node, an unnamed step.
 func TestDrawioMovedNodeKeepsTheNodesOfANestedView(t *testing.T) {
 	const parts = "\tpart def Engine { part piston; }\n\tpart def Car { part engine : Engine; part wheel; }\n\tpart def Pump { part rotor; }\n"
 	const flows = "\taction runA { action load; then action; then action weld; }\n\taction runB { action pack; then action ship; }\n"

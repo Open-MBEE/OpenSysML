@@ -167,7 +167,7 @@ func drawioEdge(steered bool) func(f *view.DrawioFile, try func(*view.DrawioCell
 
 // drawioSameCell is the cell of the re-export standing for cell of the edited
 // file, ids being an order renumbered by every change: a vertex of its kind and
-// name under the same parent, by rank among those; an edge of its kind between the same ends or, once
+// name under the same parent; an edge of its kind between the same ends or, once
 // a routed member folds into a row and its edge reaches the member's definition,
 // declared by the same line of source, by rank among those.
 func drawioSameCell(edited *view.DrawioFile, content string, cell *view.DrawioCell, re *view.DrawioFile, recontent string) *view.DrawioCell {

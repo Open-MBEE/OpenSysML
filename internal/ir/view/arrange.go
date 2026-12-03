@@ -218,9 +218,8 @@ func (a *arranger) settleChildren(node *Node, box drawioBox) {
 	}
 }
 
-// settleBetween settles the steps with no name under parent where the settled nodes their edges
-// reach put them, each waiting for a neighbour to be settled and moved down clear of the nodes
-// settled beside it, and returns the rest, for the grid.
+// settleBetween settles the unnamed steps under parent by the settled nodes their edges reach,
+// each clear of the nodes settled beside it, and returns the rest, for the grid.
 func (a *arranger) settleBetween(parent *Node, nodes []*Node) []*Node {
 	var waiting, left []*Node
 	for _, node := range nodes {
@@ -265,9 +264,8 @@ func (a *arranger) clearOf(parent, node *Node, at drawioBox) drawioBox {
 	return at
 }
 
-// betweenBox is where a step with no name is drawn: centred midway between the settled nodes
-// its edges come from and those they go to, or with both unset and one side settled, a gap
-// under the lowest node before it or over the topmost after it.
+// betweenBox is where an unnamed step is drawn: midway between the settled nodes before and after
+// it or, with both unset and one side settled, a gap under the lowest before or over the topmost after.
 func (a *arranger) betweenBox(node *Node, both bool) (drawioBox, bool) {
 	size := a.fitted(node)
 	var from, to Point
