@@ -590,7 +590,8 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 			}
 			return declared
 		}
-		if via == nil && !slices.ContainsFunc(declared, func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
+		if via == nil && cc.firstChainingFeature(sym) == nil &&
+			!slices.ContainsFunc(declared, func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
 			return declared
 		}
 	}

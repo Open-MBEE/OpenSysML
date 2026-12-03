@@ -41,3 +41,18 @@ func TestAnythingStaysAFeaturingContextOfTheFeatureNamingIt(t *testing.T) {
 		{"multiplicity featured by Anything of a feature featured by T", "feature g featured by T { multiplicity m [1]; }\n\tfeaturing g::m by Base::Anything;", multiplicity, 1},
 	})
 }
+
+// A chain no type owns is featured by the featuring types of the first feature it chains, whether
+// or not it also names Base::Anything (KerML 8.3.3.3.4 deriveFeatureFeaturingType).
+func TestPackageLevelChainKeepsItsFirstLinksFeaturingTypes(t *testing.T) {
+	const reference, connector = "feature-reference-featuring-types", "connector-type-featuring"
+	a := "class A { feature a { feature b; } }\n\t"
+	runFeaturingRows(t, []featuringRow{
+		{"reference/standalone Anything", a + "feature c chains A::a.b;\n\tfeaturing c by Base::Anything;\n\tfeature v = c;", reference, 1},
+		{"reference/inline Anything", a + "feature c chains A::a.b featured by Base::Anything;\n\tfeature v = c;", reference, 1},
+		{"reference/no featuring", a + "feature c chains A::a.b;\n\tfeature v = c;", reference, 1},
+		{"connector end/standalone Anything", a + "feature c chains A::a.b; feature h;\n\tfeaturing c by Base::Anything;\n\tconnector k from h to c;", connector, 1},
+		{"reference from the first link's owner", "class A { feature a { feature b; } feature v = c; }\n\tfeature c chains A::a.b;\n\tfeaturing c by Base::Anything;", reference, 0},
+		{"reference from a specialization of the first link's owner", a + "feature c chains A::a.b;\n\tclassifier C specializes A { feature w = c; }", reference, 0},
+	})
+}

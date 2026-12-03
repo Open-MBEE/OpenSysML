@@ -13,9 +13,12 @@
   declared type but not to the owning type is now reported, as the pilot implementation
   reports it for the clause. A feature that itself gains `T` by a `featuring` declaration
   can now reference a feature that `T` alone features.
-  A feature no type owns that chains another keeps that feature's featuring types beside the
-  ones it declares, and `Base::Anything` named as a featuring type no longer makes a feature
-  inaccessible from a package-level reference.
+  A feature no type owns that chains another keeps that feature's featuring types, with or
+  without featuring types of its own: a reference or connector end naming a package-level
+  `feature c chains A::a.b;` from outside `A` is now reported, as the pilot implementation
+  reports it. `Base::Anything` named as a featuring type no longer makes a feature
+  inaccessible from a package-level reference; a connector featured by it and by its owning
+  type still reaches none of that type's features.
   The reflective reads agree: `GetElementProperties` and the api-json element form answer
   `featuringType` with the declared type too, which the pilot's export leaves out.
   When only some documents are written, a `featuring` declaration naming a feature or a
