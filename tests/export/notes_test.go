@@ -228,7 +228,7 @@ func TestNoteInsideAnExpressionIsWrittenOnce(t *testing.T) {
 			t.Errorf("the rebuilt declaration writes %s %d time(s):\n%s", note, n, back)
 		}
 	}
-	if !strings.Contains(back, "attribute y = 1 /* one */ + 2 {") {
+	if !strings.Contains(back, "attribute y = 1 /* one */ + 2;") {
 		t.Errorf("the rebuilt declaration lost its expression's note:\n%s", back)
 	}
 }

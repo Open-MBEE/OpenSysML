@@ -2163,13 +2163,14 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 // bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
-// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named assignment or
-// send, `about` it, for the head of the body the members are in: between two members it would end their `then` chain.
+// memberNodeAnnotations writes the identity of each member node taking no body of its own, of a named assignment or send
+// and of a named member declared without a body, `about` it, for the head of the body the members are in: between two
+// members it would end their `then` chain.
 func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !d.declaredWithoutBody(member) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2185,6 +2186,17 @@ func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// declaredWithoutBody reports whether the graph states that a member was declared with no body and gives
+// it nothing to write in one, so an inline identity annotation would be the only reason it had a body.
+func (d *decoder) declaredWithoutBody(member *element) bool {
+	stated, ok := d.graph.Lexical(rdf.IRI(member.iri), rdf.OpenSysML+xHasBody)
+	if !ok || stated == "true" || stated == "1" {
+		return false
+	}
+	children, err := d.bodyMembers(member)
+	return err == nil && len(children) == 0 && d.ownedCrossFeature(member) == nil && d.flowPayload(member) == nil
 }
 
 // identityStatedByOwner refuses a node taking no body of its own whose identity no enclosing body states.

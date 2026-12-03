@@ -35,6 +35,16 @@ func (d *decoder) render(roots []*element) (string, error) {
 		}
 		var b strings.Builder
 		for _, root := range roots {
+			// A root declared without a body has no body to state its identity in, and no owner's body either.
+			if _, ok := d.verbatim(root); !ok && d.declaredWithoutBody(root) {
+				about, err := d.memberNodeAnnotations([]*element{root})
+				if err != nil {
+					return "", err
+				}
+				for _, line := range about {
+					b.WriteString(line + d.nl)
+				}
+			}
 			if err := d.print(&b, root, 0); err != nil {
 				return "", err
 			}
