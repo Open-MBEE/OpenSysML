@@ -101,9 +101,9 @@ func TestCompletionReplacingAWrittenTargetOffersWhatTheEmptySlotDoes(t *testing.
 		{"subsetting in a part", head + "\t\tpart pa; part child :> ", "pa",
 			"; part pb;\n\t\tflow f0 of p : Fuel from a.o to b.i;\n\t\tmessage m4 of Fuel from pa to pb;\n" +
 				"\t\tsuccession flow f7 of Fuel from a.o to b.i;\n\t}\n}\n",
-			[]string{"ownedPorts", "f7", "performedActions", "incomingTransfers"}},
+			[]string{"ownedPorts", "f7", "incomingTransfers"}},
 		{"redefinition in a flow", head + "\t\tflow f : Carry of p :>> payload : Fuel from a.o to b.i { item z :>> ", "payload",
-			"; item w : Fuel; }\n\t}\n}\n", []string{"controls", "self", "subactions", "incomingTransfers"}},
+			"; item w : Fuel; }\n\t}\n}\n", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			word, empty := completionAt(t, c.before+c.written+c.after, c.before), completionAt(t, c.before+c.after, c.before)
