@@ -14,8 +14,9 @@ import (
 // inlining, the snapshot embedded), so a larger embedded artifact cannot hide behind the gzip ratio.
 const lspRawBudget = 38000000
 
-// lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
-const lspGzipBudget = 8000000
+// lspGzipBudget bounds the gzipped js sysml-lsp under the same build: 8,018,239 bytes under go1.27.4 on
+// 2026-12-03 with the flow payload forms, up from 7,978,714 at develop 533687675d.
+const lspGzipBudget = 8025000
 
 // TestLSPDependencies keeps the language server off the backends a WebAssembly build cannot use and
 // the sync machinery a language server never runs, so a new import cannot silently grow the module.
