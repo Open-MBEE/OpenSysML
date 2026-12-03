@@ -670,8 +670,8 @@ func writtenName(content []byte, i int) source.Span {
 }
 
 // writtenQualifier returns the span a qualifier takes the place of at i: the first segment of the name
-// there with the `::` after it (`X::` of `|X::ext`), else what is typed of a name up to i, so a member
-// written after the cursor is kept.
+// there with the `::` after it (`X::` of `|X::ext`), else the quoted name i is in, else what is typed of a name
+// up to i, so a member written after the cursor is kept.
 func writtenQualifier(content []byte, i int) source.Span {
 	if i > len(content) {
 		i = len(content)
@@ -680,6 +680,10 @@ func writtenQualifier(content []byte, i int) source.Span {
 	end := nameEnd(content, start)
 	if end >= i && end > start && end+2 <= len(content) && content[end] == ':' && content[end+1] == ':' && nameEnd(content, end+2) > end+2 {
 		return source.Span{Offset: start, Len: end + 2 - start}
+	}
+	if start < i && end >= i && content[start] == '\'' {
+		// A quoted name is one segment, whatever it holds: the cursor in it is in all of it.
+		return source.Span{Offset: start, Len: end - start}
 	}
 	return source.Span{Offset: start, Len: i - start}
 }
@@ -932,7 +936,7 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 // specializes, whether by a redefinition, whether it names that, or its type, for a flow's payload,
 // and whether the declaration is a usage rather than a definition or a KerML type.
 func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage bool) {
-	offset = identStart(content, min(offset, len(content)))
+	offset = typedNameStart(content, min(offset, len(content)))
 	afterOf, inList, target, bounds, usage := false, false, false, false, true
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
 	qualified := false

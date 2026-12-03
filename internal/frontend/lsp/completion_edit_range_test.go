@@ -33,6 +33,8 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 		{"type after a qualifier", "item m : X::Fu", ";", "Fuel", "Fu", "Fuel"},
 		{"package within a three-part type", "item m : X::I", "n::Deep;", "Out", "In", "Out"},
 		{"package before the middle of a three-part type", "item m : X::", "In::Deep;", "Out", "In", "Out"},
+		{"qualifier inside a quoted name", "flow f of x :>> 'cargo", "::main' from a.o to b.i;", "X", "'cargo::main'", "X::"},
+		{"package inside a quoted type", "item m : 'cargo", "::main';", "X", "'cargo::main'", "X"},
 		{"qualifier within a basic name", "part c :> p", "a;", "X", "p", "X::"},
 		{"name within a basic name", "part c :> p", "a;", "pa", "pa", "pa"},
 		{"name in an empty slot", "part c :> ", " ;", "pa", "", "pa"},
