@@ -107,6 +107,7 @@ func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
 		first missing; then b;
 		first b then c;
 		first c then gone;
+		succession s first absent then c;
 	}
 }
 `
@@ -131,7 +132,7 @@ func TestUnresolvedSuccessionEndLeavesRelatedFeatureUnanswered(t *testing.T) {
 		related = append(related, len(features))
 	}
 	// In source order: the unresolved source, both ends resolved, the unresolved target.
-	if want := []int{-1, 2, -1}; !slices.Equal(related, want) {
+	if want := []int{-1, 2, -1, -1}; !slices.Equal(related, want) {
 		t.Errorf("relatedFeature counts per succession = %v, want %v (-1 is unanswered)", related, want)
 	}
 }

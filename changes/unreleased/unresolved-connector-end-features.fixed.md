@@ -1,0 +1,1 @@
+- A succession or connection with an end written as a name that resolves to nothing (`first missing; then b;`, `succession s first missing then c;`, `connect missing to b;`) leaves `relatedFeature`, `sourceFeature` and `targetFeature` unanswered, in `-convert api-json` and in `GetElementProperties`; before, they listed only the end that did resolve.

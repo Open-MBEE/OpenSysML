@@ -2673,11 +2673,24 @@ func (e *encoder) connectorEndUnresolved(connector *symbols.Symbol) bool {
 		return false
 	}
 	for _, end := range e.ids.model.ConnectorObjectEnds(connector) {
-		if name, ok := end.Attachment.(*ast.QualifiedName); ok && !qualifiedNameHasChain(name) && !e.reference(name).IsIRI() {
+		if e.endNameUnresolved(end.Attachment) {
 			return true
 		}
 	}
+	// A succession usage states its ends in its head alone.
+	if usage, ok := connector.Decl.(*ast.Usage); ok {
+		for _, end := range usage.ConnectorEnds {
+			if end != nil && e.endNameUnresolved(end.AttachedTarget()) {
+				return true
+			}
+		}
+	}
 	return false
+}
+
+func (e *encoder) endNameUnresolved(attachment ast.Node) bool {
+	name, ok := attachment.(*ast.QualifiedName)
+	return ok && name != nil && !qualifiedNameHasChain(name) && !e.reference(name).IsIRI()
 }
 
 // connectorRelatedFeature states Connector::relatedFeature as the feature the end's ReferenceSubsetting references (KerML 8.3.4.5.3;

@@ -6,14 +6,14 @@ import "testing"
 // sourceFeature and targetFeature, rather than the ends that did resolve.
 func TestElementPropertiesUnresolvedConnectorEndIsUnanswered(t *testing.T) {
 	r := parseForElementPropertiesWithErrors(t, `package P {
-	action def A { action b; action c; first missing; then b; first b then c; first c then gone; }
+	action def A { action b; action c; first missing; then b; first b then c; first c then gone; succession s first absent then c; }
 	part def W { part a; part b; connect missing to b; connect a to b; }
 }`)
 	for _, tc := range []struct {
 		owner    string
 		answered []bool
 	}{
-		{"P::A", []bool{false, true, false}},
+		{"P::A", []bool{false, true, false, false}},
 		{"P::W", []bool{false, true}},
 	} {
 		var connectors []string
