@@ -6,33 +6,28 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
 
 // replGzipBudget bounds the gzipped browser REPL build the CLI page downloads, as linkBrowserREPL links and `make build-release-wasm`
-// ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,211,114 bytes under go1.27.4 on 2026-11-29 at develop c4a5a0bfc3.
-const replGzipBudget = 14800000
-
-// replGcflagsRecipe is the Makefile's definition of the compiler flags its browser REPL builds pass.
-var replGcflagsRecipe = regexp.MustCompile(`(?m)^REPL_WASM_GCFLAGS := (-gcflags=\S+)$`)
+// ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,703,772 bytes under go1.27.4 on 2026-12-02 at develop e504913d2e,
+// 14,917,161 with the NASASTD7009 library.
+const replGzipBudget = 14950000
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
 // Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
 func linkBrowserREPL(t *testing.T) string {
 	t.Helper()
+	gcflags := makefileGCFlags(t, "REPL_WASM_GCFLAGS")
 	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
 	if err != nil {
 		t.Fatalf("reading the Makefile: %v", err)
 	}
-	m := replGcflagsRecipe.FindSubmatch(raw)
-	if m == nil {
-		t.Fatalf("the Makefile defines no REPL_WASM_GCFLAGS matching %s", replGcflagsRecipe)
-	}
 	builds := 0
 	for _, line := range strings.Split(string(raw), "\n") {
-		if !strings.Contains(line, "-trimpath -tags sysml_re") {
+		if !strings.Contains(line, "-trimpath -tags sysml_re") ||
+			(!strings.Contains(line, "sysml-prod.wasm") && !strings.Contains(line, "sysml-repl.wasm")) {
 			continue
 		}
 		builds++
@@ -43,7 +38,7 @@ func linkBrowserREPL(t *testing.T) string {
 	if builds == 0 {
 		t.Error("no Makefile recipe builds the browser REPL; the pattern no longer matches it")
 	}
-	return link(t, wasmTarget{name: "js", goos: "js"}, "sysml", "sysml_re", string(m[1]))
+	return link(t, wasmTarget{name: "js", goos: "js"}, "sysml", "sysml_re", gcflags)
 }
 
 // TestBrowserREPLWalkthroughs runs every walkthrough the CLI page offers

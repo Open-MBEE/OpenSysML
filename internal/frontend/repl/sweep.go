@@ -532,8 +532,8 @@ func (s *Session) sweptOwner(ctx *runtime.Context, fqn string) (freshRef, error)
 	if held == nil {
 		return freshRef{}, nil
 	}
-	segments := strings.Split(fqn, "::")
-	root, rootFQN, names := s.heldRoot(strings.Join(segments[:len(segments)-1], "::"))
+	owner, _ := heldOwner(fqn)
+	root, rootFQN, names := s.heldRoot(owner)
 	return s.sweptRef(ctx, root, held, label, rootFQN, pathSegments(names))
 }
 

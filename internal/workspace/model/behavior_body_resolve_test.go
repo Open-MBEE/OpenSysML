@@ -262,9 +262,9 @@ func TestTriggerParametersDoNotEscapeTheirTransition(t *testing.T) {
 	}
 	package Q {
 		private import P::S::**;
-		attribute payload = w;
-		attribute speed = value;
-		attribute viaTransition = P::S::alert::w;
+		ref payload = w;
+		ref speed = value;
+		ref viaTransition = P::S::alert::w;
 	}`
 	ws := NewWorkspace()
 	uri := "file:///trigparams.sysml"

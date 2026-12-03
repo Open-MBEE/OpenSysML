@@ -76,6 +76,9 @@ type element struct {
 	// against the collapsed property it restates, but never written, since the
 	// notation states the collapsed form.
 	implied bool
+	// inExpression marks a member an expression body declares: the expression
+	// writes it, so it is no member of the declaration holding the expression.
+	inExpression bool
 	// expressions holds the notation of each expression-valued property, keyed
 	// by predicate, resolved from the expression graph the property points at.
 	expressions map[string]string
@@ -126,6 +129,21 @@ func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
 	metaclasses, err := checkTypes(graph)
 	if err != nil {
 		return nil, err
+	}
+	if err := checkImpliedIncluded(graph); err != nil {
+		return nil, err
+	}
+	if includesImplied(graph) {
+		// The notation has no form for an implied relationship: the model is read as written without them.
+		if err := dropIncludedImplied(graph); err != nil {
+			return nil, err
+		}
+		if warn != nil {
+			warn(ImpliedOmittedNotice)
+		}
+		if metaclasses, err = checkTypes(graph); err != nil {
+			return nil, err
+		}
 	}
 	statedNames := map[string]bool{}
 	for _, subject := range graph.Subjects() {
@@ -959,6 +977,14 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 			return nil, err
 		}
 		el.implied = implied
+		el.inExpression = mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
+		if !el.implied && !el.inExpression && mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(parent.iri)) {
+			// The expression writes its member's head and body members only.
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("the element <%s>", el.iri),
+				Note: "a member of an expression's body owns it, and it restates nothing that member's notation writes, so it would be dropped; " + rdfLimitationsNote,
+			}
+		}
 	}
 	return roots, nil
 }
@@ -4303,7 +4329,7 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	var out []*element
 	for _, child := range el.children {
 		headEnd := child.metaclass == mFlowEnd && d.headEnd(child, el)
-		if child != cross && child != payload && !headEnd && !child.implied && d.metadataSigil(child) != "#" {
+		if child != cross && child != payload && !headEnd && !child.implied && !child.inExpression && d.metadataSigil(child) != "#" {
 			out = append(out, child)
 		}
 	}
@@ -4999,7 +5025,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.
-	if !el.implied {
+	if !el.implied && !el.inExpression {
 		d.wanted.references[key] = wantedReference{
 			qualified: spelled,
 			written:   written,

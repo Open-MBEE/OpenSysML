@@ -2,9 +2,11 @@
 
 package markup
 
+import "context"
+
 // runAsciiDoc reports the converter missing: no WebAssembly host starts a
 // process, and leaving os/exec out keeps the core build within its size budget.
-func runAsciiDoc(string) ([]byte, error) {
+func runAsciiDoc(context.Context, string) ([]byte, error) {
 	name, named := asciiDocName()
 	detail := "this host starts no process, so PATH was not searched"
 	if named {

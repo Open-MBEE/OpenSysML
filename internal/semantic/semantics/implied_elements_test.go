@@ -94,8 +94,7 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 	for name, kind := range impliedElementFixtures {
 		plain, plainRoot := impliedFixtureModel(t, name, kind)
 		written := map[symbols.ElementKey][]symbols.ElementKey{}
-		// Two written elements share a key where one stands for the other (a branch action, a flow
-		// end's multiplicity); their relationships are told apart by owner, not by key.
+		// No two elements share a key: a branch action and its wrapper, and the multiplicities of a flow's ends, have their own.
 		elements := map[symbols.ElementKey]int{}
 		walkWithHeld(plain, plainRoot, func(sym *symbols.Symbol) {
 			elements[symbols.KeyOf(sym)]++
@@ -113,7 +112,8 @@ func TestIncludedImpliedRelationshipsAreOwnedInOrder(t *testing.T) {
 				t.Errorf("%s: %v does not state isImpliedIncluded", name, key)
 			}
 			if elements[key] > 1 {
-				return
+				t.Errorf("%s: %d elements share the identity %v", name, elements[key], key)
+				elements[key] = 1
 			}
 			var stated []symbols.ElementKey
 			var relationships, memberships []*symbols.Symbol

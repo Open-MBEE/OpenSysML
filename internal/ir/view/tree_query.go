@@ -1,11 +1,14 @@
 package view
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // treeQuery shares equivalent occurrence subtrees for a drawn-set query, never for emitted output.
@@ -20,6 +23,53 @@ type treeQuery struct {
 	// ancestors excludes the type tokens used only as recursion barriers.
 	ancestors expansion
 	rewritten map[*symbols.Symbol]bool
+	// steps are the namespaces a Layout of the view names an element through, above the one it is
+	// drawn in; stepsOf is, for a node, which of them it is or is typed by.
+	steps   []*symbols.Symbol
+	stepsOf map[*symbols.Symbol]string
+}
+
+// chain names, for the nodes out is drawing in, the namespaces a Layout of the view names an
+// element through that each is or is typed by: under others, the element is not laid out the same.
+func (q *treeQuery) chain(out *Rendering) string {
+	if q.stepsOf == nil {
+		q.stepsOf = map[*symbols.Symbol]string{}
+		seen := map[ast.Node]bool{}
+		for sym := range q.component {
+			for _, site := range q.r.model.LayoutSitesOf(sym) {
+				if site.TypeFQN != semantics.LayoutFQN || !site.InView(q.view) || len(site.Through) < 2 {
+					continue
+				}
+				for _, step := range site.Through[:len(site.Through)-1] {
+					if step.Decl != nil && !seen[step.Decl] {
+						seen[step.Decl] = true
+						q.steps = append(q.steps, step)
+					}
+				}
+			}
+		}
+	}
+	if len(q.steps) == 0 {
+		return ""
+	}
+	var chain strings.Builder
+	for _, owner := range out.owners {
+		named, ok := q.stepsOf[owner]
+		if !ok {
+			var b strings.Builder
+			for i, step := range q.steps {
+				if step.Decl == owner.Decl || !step.IsFeature() && q.r.model.Conforms(owner, step) {
+					fmt.Fprintf(&b, "%d,", i)
+				}
+			}
+			named = b.String()
+			q.stepsOf[owner] = named
+		}
+		if named != "" {
+			chain.WriteString(named + "/")
+		}
+	}
+	return chain.String()
 }
 
 type treeQueryGraph struct {
@@ -78,6 +128,8 @@ type treeQueryKey struct {
 	qualified  bool
 	path       string
 	rewrites   string
+	// chain tells apart walks of sym under different usages a Layout names an element through.
+	chain string
 }
 
 type treeQueryNode struct {
@@ -85,10 +137,13 @@ type treeQueryNode struct {
 	depth int
 }
 
-type treeGeometryKey struct{ sym, owner *symbols.Symbol }
+type treeGeometryKey struct {
+	sym, owner *symbols.Symbol
+	chain      string
+}
 
 func (q *treeQuery) geometryOf(sym, owner *symbols.Symbol, out *Rendering) *Geometry {
-	key := treeGeometryKey{sym, owner}
+	key := treeGeometryKey{sym, owner, q.chain(out)}
 	if geometry, ok := q.geometry[key]; ok {
 		return geometry
 	}

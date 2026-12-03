@@ -12,6 +12,7 @@
 stable	action-executor-demo.sysml
 stable	analysis-demo/lander.sysml
 stable	analysis-results-demo/lander-results.sysml
+stable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
 stable	data-import-demo/rover.sysml
 stable	disposal-robot-demo/robot.sysml
@@ -23,6 +24,7 @@ stable	general-views-demo/vehicle.sysml
 stable	gridview-relationship-matrix.sysml
 stable	hdbk1009-demo/hdbk1009-demo.sysml
 stable	mosa-demo/mosa-demo.sysml
+stable	nasa-std-7009-demo/nasa-std-7009-demo.sysml
 stable	npr7123-demo/npr7123-demo.sysml
 stable	npr7150-demo/npr7150-demo.sysml
 stable	oosem-demo/oosem-demo.sysml

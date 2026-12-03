@@ -153,6 +153,46 @@ through `ISQ::*` and invisible through `ISQ::**`; both go through the same re-ex
 (`appendSubtree`), keeping the cycle guard, `importAdmits`, filters, visibility and the body-local
 exclusion. Covered by `tests/resolve/f67_import_reexport_test.go` and `filter_test.go`.
 
+### Two imported members of one name hide each other only when their metaclasses conform
+
+```sysml
+package N4 { attribute def C; package Inner { part def C; } }
+package N3 { public import N4::**; }
+package P { attribute a : N3::C; }      // N4::C
+```
+
+KerML states which imported memberships a namespace keeps three ways, and they disagree on this
+model:
+
+- The prose of 7.2.5.4 hides by name alone: "If the member name or member short name of any
+  imported membership conflicts with the name of any owned member, or with the name of any visible
+  membership from any other imported namespace, then the conflicting membership is hidden". By
+  that, `N4::C` and `N4::Inner::C` hide each other whatever they are, and `N3::C` is unresolved.
+- The description of `Namespace::importedMemberships` (8.3.2.4.5) excludes "Memberships that have
+  distinguisibility collisions with each other or with any ownedMembership", and
+  `Membership::isDistinguishableFrom` (8.3.2.4.3) makes two memberships distinguishable when
+  neither member element's metaclass conforms to the other's. An `AttributeDefinition` and a
+  `PartDefinition` do not collide, so `N3` keeps both.
+- The bodies exclude nothing: `importedMemberships` is
+  `ownedImport.importedMemberships(excluded->including(self))`, and `resolveVisible` selects the
+  memberships of the name and takes `->first()`.
+
+**Adjudicated divergence, kept.** We read "conflicts" in 7.2.5.4 as the distinguishability
+collision the operation's description names: two imported memberships of one name or short name
+hide each other when either metaclass conforms to the other (`part def C` beside `part def C` or
+`item def C`), and both stay when neither does, the name then reading the first in import order,
+as `resolveVisible` takes it. The same holds for two imports (`import A::*; import B::*;`) and for
+one recursive import, and it is the rule the owned and inherited names of a namespace already
+follow, so one definition of a collision serves all three. Hiding by name alone would leave a
+namespace without a name that `validateNamespaceDistinguishibility` accepts in it. The pilot hides
+no imported membership and binds the first
+([gap register](spec-pilot-gap-register.md#13-indistinguishable-memberships-severity-and-anonymous-performed-actions)).
+The disagreement between the three texts is drafted for the OMG in
+[omg-issues.md](omg-issues.md#proposed-specification-issue-which-imported-memberships-of-one-name-are-hidden).
+The rule is `Resolver.DistinguishableByMetaclass`
+(`internal/semantic/resolve/distinguishability.go`), locked by
+`TestRecursiveImportOfANameAboveItselfHidesItByMetaclass` in `tests/model`.
+
 ### Open — a reference's position is resolved without regard to the metaclass it admits
 
 ```kerml

@@ -123,20 +123,25 @@ func (v PropertyValue) Text() string {
 }
 
 func (c *client) ElementProperties(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error) {
-	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, element, properties)
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, element, properties, false)
 }
 
 func (c *client) ElementPropertiesByName(ctx context.Context, model *Model, name string, properties ...string) (*ElementProperties, error) {
-	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, name, properties)
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, name, properties, false)
 }
 
 func (c *client) ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error) {
-	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, id, properties)
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, id, properties, false)
+}
+
+func (c *client) ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error) {
+	return c.elementProperties(ctx, model, pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, element, properties, true)
 }
 
 // elementProperties reads element as the kind lookup states, which a service without the
-// capability is not sent: it reads the string as either kind.
-func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.LookupKind, element string, properties []string) (*ElementProperties, error) {
+// capability is not sent: it reads the string as either kind. includeImplied reads the model with its
+// implied relationships included, which a service without that capability refuses rather than answers without them.
+func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.LookupKind, element string, properties []string, includeImplied bool) (*ElementProperties, error) {
 	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
@@ -151,11 +156,16 @@ func (c *client) elementProperties(ctx context.Context, model *Model, lookup pb.
 			lookup = pb.LookupKind_LOOKUP_KIND_UNSPECIFIED
 		}
 	}
-	if err := c.requireCapabilities(ctx, CapabilityElementProperties); err != nil {
+	required := []string{CapabilityElementProperties}
+	if includeImplied {
+		required = append(required, CapabilityElementPropertiesImplied)
+	}
+	if err := c.requireCapabilities(ctx, required...); err != nil {
 		return nil, err
 	}
 	resp, err := c.caller.getElementProperties(ctx, &pb.GetElementPropertiesRequest{
 		ModelHash: hash, ElementId: element, Lookup: lookup, Properties: append([]string(nil), properties...),
+		IncludeImplied: includeImplied,
 	})
 	if err != nil {
 		return nil, err

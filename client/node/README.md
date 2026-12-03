@@ -310,7 +310,9 @@ https://cdn.jsdelivr.net/npm/@openmbee/opensysml-wasm@<version>/wasm_exec.js
 ```
 
 The same package carries `sysml-prod.wasm.gz`, the gzip-compressed browser build of the
-`sysml` REPL for pages that run the REPL itself; `connectWasm()` does not use it.
+`sysml` REPL for pages that run the REPL itself; `connectWasm()` does not use it. The
+package also carries `sysml-wasm.wasm.br` and `sysml-prod.wasm.br`, the Brotli forms of
+the two modules, for a server that serves `Content-Encoding: br`.
 
 Browser callers pass those URLs as `wasm` and `wasmExec`; browser package
 resolution is not automatic. The combined module measures about 8.7 MB gzipped

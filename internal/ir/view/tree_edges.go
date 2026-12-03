@@ -153,6 +153,27 @@ func nestedMembership(edge Edge, tree nodeTree) bool {
 	return !edge.Origin.Located() || (edge.Origin.Doc == child.Origin.Doc && edge.Origin.Span == child.Origin.Span)
 }
 
+// featureMembership is what the diamond of a nested usage's membership edge says of the usage.
+type featureMembership struct {
+	reference    bool   // the model's own usage is referential: the diamond is hollow
+	multiplicity string // the usage's multiplicity as written, `[4]`; "" for none, or none shown
+}
+
+// nestedFeatures is, for each usage a nesting form draws inside its owner with no membership
+// edge, what the edge said of it: the usage's label carries that instead. A tree nests nothing.
+func (r *Rendering) nestedFeatures() map[string]featureMembership {
+	if r.Kind == KindTree {
+		return nil
+	}
+	tree, nested := r.nodeTree(), map[string]featureMembership{}
+	for _, edge := range r.Edges {
+		if (edge.Kind == EdgeComposition || edge.Kind == EdgeReference) && nestedMembership(edge, tree) {
+			nested[edge.To] = featureMembership{reference: edge.Kind == EdgeReference && !edge.libraryMember, multiplicity: edge.ToLabel}
+		}
+	}
+	return nested
+}
+
 // declaredUnder reports whether a node drawn in the node of parent draws sym
 // as a declaration: parent is sym's owner, or a view exposing it.
 func declaredUnder(parent, sym *symbols.Symbol) bool {
@@ -218,6 +239,7 @@ func (g *treeGraph) drawAssociation(node *Node, site treeSite, line association)
 		edge.FromLabel, edge.ToLabel = labels[1], labels[0]
 	}
 	g.add(edge, def)
+	g.out.drawn.noteEdgeView(def, g.out.drawn.NestedView(node.ID))
 	for i := range g.out.Notes {
 		if n := &g.out.Notes[i]; n.Anchor == node.ID {
 			n.Anchor, n.EdgeFrom, n.EdgeTo = "", edge.From, edge.To
@@ -277,7 +299,7 @@ type association struct {
 func (g *treeGraph) drawAssociationDot(node *Node, site treeSite, line association) {
 	def := site.sym
 	node.Kind, node.Compartments, node.Children, node.Type, node.Typings = connectionDefDotKind, nil, nil, "", nil
-	if route := g.r.unsteeredRoute(site.view, def, g.out); len(route) > 0 {
+	if route := g.r.dotRoute(site.view, def, g.out); len(route) > 0 {
 		g.out.Notices = append(g.out.Notices, fmt.Sprintf("connection def %s states a route; its %d ends are drawn as a dot and segments, which the route does not steer",
 			localName(def), len(line.ends)))
 	}
@@ -384,7 +406,8 @@ func (g *treeGraph) edgesOf(node *Node, site treeSite) {
 		}
 		if to := g.node(target); to != nil && to != node && !g.nested(node, to) {
 			g.add(Edge{From: node.ID, To: to.ID, Kind: kind, Label: label, Origin: nodeOrigin(sym.DocName, rel),
-				Route: g.r.specializationRouteOf(site.view, sym, target, g.out)}, nil)
+				ElementID: g.r.structuralID(sym, rel, kind, target),
+				Route:     g.r.specializationRouteOf(site.view, sym, target, g.out)}, nil)
 		}
 	}
 	if semantics.IsView(sym) {
@@ -445,7 +468,8 @@ func (g *treeGraph) exposeEdges(node *Node, view *symbols.Symbol) {
 		if to == nil || to == node || g.nested(node, to) {
 			continue
 		}
-		g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeExpose, Label: exposeLabel(imp), Origin: nodeOrigin(view.DocName, imp)}, nil)
+		g.add(Edge{From: node.ID, To: to.ID, Kind: EdgeExpose, Label: exposeLabel(imp), Origin: nodeOrigin(view.DocName, imp),
+			ElementID: g.r.importID(view, imp)}, nil)
 	}
 }
 
@@ -470,6 +494,7 @@ func (r *Renderer) memberEdge(member *symbols.Symbol, edge *Edge) {
 		return
 	}
 	edge.Kind, edge.ToLabel = r.membershipKind(member), r.usageMultiplicity(member)
+	edge.libraryMember = r.resolver != nil && r.resolver.Index().IsLibraryDocument(member.DocName)
 }
 
 // membershipKind is the edge a usage's feature membership is drawn as: a

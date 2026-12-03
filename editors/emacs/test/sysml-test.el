@@ -50,6 +50,50 @@ Each test gets its own directory, so its own workspace."
     (write-region text nil file)
     file))
 
+;;;; Another host
+
+(defvar tramp-methods)
+(defvar tramp-default-host-alist)
+(defvar tramp-remote-path)
+(declare-function tramp-cleanup-all-connections "tramp-cmds")
+
+(defmacro sysml-test--with-remote-host (root path &rest body)
+  "Run BODY with ROOT bound to a fresh directory on a host reached over TRAMP.
+The host is this machine through a local shell, so its files can be
+written under their local names.  PATH is bound to the local name of a
+fresh directory on that host's `exec-path', which this Emacs's own
+`exec-path' does not hold."
+  (declare (indent 2))
+  `(progn
+     (skip-unless (not (eq system-type 'windows-nt)))
+     (require 'tramp)
+     (add-to-list 'tramp-methods
+                  '("sysmlmock"
+                    (tramp-login-program "sh")
+                    (tramp-login-args (("-i")))
+                    (tramp-remote-shell "/bin/sh")
+                    (tramp-remote-shell-args ("-c"))
+                    (tramp-connection-timeout 10)))
+     ;; A connection an earlier test left would keep its own `exec-path'.
+     (tramp-cleanup-all-connections)
+     (let* ((,path (file-name-as-directory (make-temp-file "path" t)))
+            (tramp-default-host-alist `(("\\`sysmlmock\\'" nil ,(system-name))))
+            (tramp-remote-path (list ,path 'tramp-default-remote-path))
+            (,root (file-name-as-directory
+                    (make-temp-file (concat "/sysmlmock::" temporary-file-directory "proj")
+                                    t))))
+       (unwind-protect
+           (progn ,@body)
+         (delete-directory ,root t)
+         (delete-directory ,path t)
+         (tramp-cleanup-all-connections)))))
+
+(defun sysml-test--executable (file &optional script)
+  "Write FILE as an executable holding the shell SCRIPT, or nothing."
+  (make-directory (file-name-directory file) t)
+  (write-region (or script "") nil file)
+  (set-file-modes file #o755))
+
 (defmacro sysml-test--with-session (file &rest body)
   "Visit FILE under a live `sysml-lsp' session and run BODY in its buffer.
 The session is the client's the suites run under, `sysml-test-client'."

@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -11,7 +13,6 @@ import (
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
-	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -30,11 +31,6 @@ const (
 	// date. It carries no artifact: the client pulls a fresh one.
 	MethodRenderChanged = "opensysml/renderChanged"
 )
-
-// CrossDocumentCapability is the experimental capability a client and the server
-// each advertise when they speak the cross-document diagram contract: renderings
-// naming other documents' declarations and layouts pinned with declaredIn.
-const CrossDocumentCapability = "openSysmlCrossDocumentLayout"
 
 // RenderPaletteCapability is the experimental capability the server advertises
 // when a render request's palette colours the result's nodes with fill and border.
@@ -79,6 +75,10 @@ const RenderDepthCapability = "openSysmlRenderDepth"
 // request's `include` draws elements besides the view's own content, marking
 // each node drawn that way `included`.
 const RenderIncludeCapability = "openSysmlRenderInclude"
+
+// RenderNodeShapeCapability is advertised when the render result carries each
+// node's notation shape, so a canvas needs no written form to draw its glyph.
+const RenderNodeShapeCapability = "openSysmlRenderNodeShape"
 
 // renderElementNames lists the optional notation elements, then "all".
 func renderElementNames() []string {
@@ -180,13 +180,15 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string        `json:"view"`
-	Kind     string        `json:"kind"`
-	Style    string        `json:"style"`
-	Stated   string        `json:"stated"`
-	Shown    []string      `json:"shown"`
-	Form     string        `json:"form"`
-	Artifact string        `json:"artifact"`
+	View     string   `json:"view"`
+	Kind     string   `json:"kind"`
+	Style    string   `json:"style"`
+	Stated   string   `json:"stated"`
+	Shown    []string `json:"shown"`
+	Form     string   `json:"form"`
+	Artifact string   `json:"artifact"`
+	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
+	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
 	Edges    []RenderEdge  `json:"edges"`
 	Rows     []RenderRow   `json:"rows,omitempty"`
@@ -211,7 +213,10 @@ type RenderResult struct {
 // for a node left black and white, and for every node when no palette is asked for.
 // Style is the node's own Style annotation, which wins over the palette and the drawing style.
 type RenderNode struct {
-	ID              string          `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared element's EffectiveID, the same id a written
+	// form's {id} link anchor carries; empty for one drawn from no element.
+	ElementID       string          `json:"elementId,omitempty"`
 	Kind            string          `json:"kind"`
 	Name            string          `json:"name"`
 	NameSynthesized bool            `json:"nameSynthesized,omitzero"`
@@ -223,6 +228,7 @@ type RenderNode struct {
 	Arrow           string          `json:"arrow,omitempty"`
 	Parent          string          `json:"parent,omitempty"`
 	Compartment     string          `json:"compartment,omitempty"`
+	Shape           string          `json:"shape,omitempty"`
 	Fill            string          `json:"fill,omitempty"`
 	Border          string          `json:"border,omitempty"`
 	Style           *RenderStyle    `json:"style,omitzero"`
@@ -247,13 +253,11 @@ type RenderNode struct {
 
 // RenderOwner is a namespace declaring a node: its qualified name, and whether
 // it is a feature, which an end path chains through with `.` rather than `::`.
-type RenderOwner struct {
-	FQN     string `json:"fqn"`
-	Feature bool   `json:"feature"`
-}
 
 type RenderPort struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared feature's EffectiveID; empty when none declares it.
+	ElementID string `json:"elementId,omitempty"`
 	Name      string `json:"name"`
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
@@ -265,6 +269,8 @@ type RenderPort struct {
 // FQN and Declaration identify that declaration to a setRoute as a node's do.
 // Style is the edge's own Style annotation.
 type RenderEdge struct {
+	// ElementID is the connection's EffectiveID; empty when none declares it.
+	ElementID   string          `json:"elementId,omitempty"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	Label       string          `json:"label"`
@@ -276,6 +282,12 @@ type RenderEdge struct {
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
+}
+
+// RenderLines is a range of an artifact's lines, counted from zero, End excluded.
+type RenderLines struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 // RenderPoint is one waypoint of an edge, in the canvas's pixels, y down.
@@ -318,18 +330,6 @@ type RenderStyle struct {
 type RenderRow struct {
 	Cells  []string      `json:"cells"`
 	Origin *RenderOrigin `json:"origin,omitzero"`
-}
-
-// RenderOrigin is where an element was declared: Range is the whole declaration,
-// SelectionRange the declared identifier alone, which is where a client goes.
-// Digest fingerprints the text the ranges are of; an operation naming a range
-// of another document hands it back, so a range of text since changed is
-// refused rather than misread.
-type RenderOrigin struct {
-	URI            uri.URI         `json:"uri"`
-	Range          protocol.Range  `json:"range"`
-	SelectionRange *protocol.Range `json:"selectionRange,omitempty"`
-	Digest         string          `json:"digest"`
 }
 
 // ViewsParams asks for the views a document declares.
@@ -379,12 +379,6 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 				return nil, err
 			}
 			return s.Views(params), nil
-		case MethodRelatedElements:
-			params, err := decodeParams[RelatedElementsParams](req)
-			if err != nil {
-				return nil, err
-			}
-			return s.RelatedElements(params)
 		case MethodDocuments:
 			return s.Documents(), nil
 		case MethodRenderDocument:
@@ -488,10 +482,17 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if params.Depth < 0 {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
-	artifact, err := rendering.WriteWith(form, view.Options{
+	written := view.Options{
 		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
-	})
+	}
+	var artifact string
+	var tree view.TextLines
+	if form == view.FormText {
+		artifact, tree, err = rendering.TextTree(written)
+	} else {
+		artifact, err = rendering.WriteWith(form, written)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -518,6 +519,9 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
+	}
+	if tree.End > tree.Start {
+		out.TextTree = &RenderLines{Start: tree.Start, End: tree.End}
 	}
 	if c := data.Canvas; c != nil {
 		out.Canvas = &RenderCanvas{Unit: c.Unit}
@@ -569,6 +573,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 	for _, node := range nodes {
 		n := RenderNode{
 			ID:              node.ID,
+			ElementID:       node.ElementID,
 			Kind:            node.Kind,
 			Name:            node.Name,
 			NameSynthesized: node.NameSynthesized,
@@ -580,6 +585,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Arrow:           node.Arrow,
 			Parent:          node.Parent,
 			Compartment:     node.Compartment,
+			Shape:           string(node.Shape),
 			Fill:            fills[node.ID].Fill,
 			Border:          fills[node.ID].Border,
 			Style:           wireStyle(node.Style),
@@ -589,7 +595,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 		}
 		for _, port := range node.Ports {
 			n.Ports = append(n.Ports, RenderPort{
-				ID: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+				ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
 			})
 		}
 		if node.Style != nil {
@@ -640,7 +646,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges []view.EdgeData) {
 	for _, edge := range edges {
 		e := RenderEdge{
-			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
+			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, ElementID: edge.ElementID,
 			Label: edge.Text(), Kind: edge.Kind.String(), Style: wireStyle(edge.Style),
 		}
 		declaring := s.declaring(snapshot, edge.Origin)
@@ -749,16 +755,6 @@ func wireStyle(style *view.Style) *RenderStyle {
 // the snapshot's document of that name, else the bundled library file of that
 // name, which is never rewritten; nil for an origin with no locatable
 // declaration or in a document the session does not hold.
-func (s *Server) declaring(snapshot *model.Snapshot, o view.Origin) *model.Document {
-	if !o.Located() {
-		return nil
-	}
-	if doc := snapshot.Document(o.Doc); doc != nil {
-		return doc
-	}
-	return s.ws.LibraryDocument(o.Doc)
-}
-
 // targetable is declaring when the client may target its declarations: not a
 // bundled library file, and not another document than the rendered one for a
 // client that would place its declarations by name alone, unpinned.
@@ -770,27 +766,6 @@ func (s *Server) targetable(snapshot *model.Snapshot, declaring *model.Document)
 		return nil
 	}
 	return declaring
-}
-
-// originIn is a core origin as a client navigates to it, placed in the text of
-// the document declaring it as the rendering read it.
-func (s *Server) originIn(snapshot *model.Snapshot, o view.Origin) *RenderOrigin {
-	return s.originOf(s.declaring(snapshot, o), o)
-}
-
-// originOf places o in doc, the document declaring it; a standard library
-// declaration is located in its sysml-stdlib document. Nil for no document.
-func (s *Server) originOf(doc *model.Document, o view.Origin) *RenderOrigin {
-	if doc == nil {
-		return nil
-	}
-	pos := positionsOf(doc)
-	out := &RenderOrigin{URI: s.documentURI(o.Doc), Range: pos.rangeOf(o.Span), Digest: doc.Digest()}
-	if o.Name.Len > 0 {
-		name := pos.rangeOf(o.Name)
-		out.SelectionRange = &name
-	}
-	return out
 }
 
 // queueRenderChanged tells the client the renderings of a document are stale,

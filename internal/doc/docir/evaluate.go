@@ -893,6 +893,9 @@ func (e *evaluator) evaluateDiagram(node docplan.Content) (Content, error) {
 		}
 	}
 	renderer := view.NewRenderer(e.context.Model, e.context.Resolver, e.text)
+	if e.context.Rendered != nil {
+		renderer.SetElementIDs(e.context.Rendered())
+	}
 	if reference.Overlay() == view.OverlayVerdicts {
 		renderer.SetVerdicts(runtime.RequirementVerdicts(e.context.Verifier(), e.workspaceScopes()))
 	}

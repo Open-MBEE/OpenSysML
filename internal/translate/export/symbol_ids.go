@@ -26,6 +26,10 @@ type SymbolIDs struct {
 	symbols  map[string]*symbols.Symbol
 	order    []*symbols.Symbol
 	walked   bool
+	// declared, bodies and expressions index the reachable symbols by declaration, built on first use.
+	declared    map[ast.Node]*symbols.Symbol
+	bodies      map[ast.Node]*symbols.Symbol
+	expressions map[ast.Node]*symbols.Symbol
 }
 
 // NewSymbolIDs spells the symbols of model, analyzed over res, by the ids ids
@@ -61,6 +65,118 @@ func (s *SymbolIDs) Of(sym *symbols.Symbol) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.of(sym)
+}
+
+// ClauseOf is the relationship owner's declaration states as clause, among those owner owns; nil when it owns none such.
+func (s *SymbolIDs) ClauseOf(owner *symbols.Symbol, clause *ast.Relationship) *symbols.Symbol {
+	if s == nil || owner == nil || clause == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel != nil && rel.Implicit != nil && rel.Implicit.Form == symbols.ImplicitWritten && rel.Implicit.Node == clause {
+			return rel
+		}
+	}
+	return nil
+}
+
+// Declared is the element decl declares in its own right, neither a relationship nor a part another element's
+// expression implies, among the reachable ones; nil when the conversion writes none. A usage written as its
+// statement (`action a assign x := 1;`) is the element of that statement.
+func (s *SymbolIDs) Declared(decl ast.Node) *symbols.Symbol {
+	return s.declaredAs(decl, declaredElement)
+}
+
+// Expression is the element the conversion writes for the expression expr as its owner states it,
+// nil when it writes none.
+func (s *SymbolIDs) Expression(expr ast.Node) *symbols.Symbol {
+	return s.declaredAs(expr, declaredExpression)
+}
+
+// LoopBody is the action the body of the loop decl writes is, nil when the conversion writes none.
+func (s *SymbolIDs) LoopBody(loop ast.Node) *symbols.Symbol {
+	return s.declaredAs(loop, declaredLoopBody)
+}
+
+// declaredPart is which of the elements written for one declaration is asked for.
+type declaredPart int
+
+const (
+	declaredElement declaredPart = iota
+	declaredLoopBody
+	declaredExpression
+)
+
+func (s *SymbolIDs) declaredAs(decl ast.Node, part declaredPart) *symbols.Symbol {
+	if s == nil || decl == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.declared == nil {
+		s.declared, s.bodies, s.expressions = map[ast.Node]*symbols.Symbol{}, map[ast.Node]*symbols.Symbol{}, map[ast.Node]*symbols.Symbol{}
+		for _, sym := range s.walk() {
+			switch {
+			case sym.Decl == nil || sym.Implicit != nil:
+			case sym.Expr == nil:
+				if _, ok := s.declared[sym.Decl]; !ok {
+					s.declared[sym.Decl] = sym
+				}
+				if usage, ok := sym.Decl.(*ast.Usage); ok {
+					if statement := semantics.NodeStatementOf(usage); statement != nil {
+						s.declared[statement] = sym
+					}
+				}
+			case sym.Expr.Role == symbols.ExpressionLoopBody:
+				s.bodies[sym.Decl] = sym
+			default:
+				if _, ok := s.expressions[sym.Decl]; !ok {
+					s.expressions[sym.Decl] = sym
+				}
+			}
+		}
+	}
+	switch part {
+	case declaredLoopBody:
+		return s.bodies[decl]
+	case declaredExpression:
+		return s.expressions[decl]
+	}
+	return s.declared[decl]
+}
+
+// TypingOf is the typing owner's declaration states of the type target, among the relationships owner owns;
+// nil when it states none. A conjugated port type is typed by the definition it conjugates.
+func (s *SymbolIDs) TypingOf(owner, target *symbols.Symbol) *symbols.Symbol {
+	if s == nil || owner == nil || target == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel == nil || rel.Implicit == nil || rel.Implicit.Form != symbols.ImplicitWritten || rel.Implicit.Kind != ast.RelTyping {
+			continue
+		}
+		typ := s.model.RelationshipTarget(owner, rel.Implicit.Node)
+		if original := semantics.OriginalPortDefinitionOf(typ); original != nil {
+			typ = original
+		}
+		if typ == target {
+			return rel
+		}
+	}
+	return nil
+}
+
+// ImportOf is the import or expose decl declares in owner, among the relationships owner owns; nil when it owns none such.
+func (s *SymbolIDs) ImportOf(owner *symbols.Symbol, decl *ast.Import) *symbols.Symbol {
+	if s == nil || owner == nil || decl == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel != nil && rel.Implicit != nil && rel.Implicit.Form == symbols.ImplicitImport && rel.Implicit.Decl == ast.Node(decl) {
+			return rel
+		}
+	}
+	return nil
 }
 
 // Symbol is the symbol whose element the conversion writes under id, among the
@@ -134,6 +250,15 @@ func (s *SymbolIDs) of(sym *symbols.Symbol) (string, bool) {
 	if !ok {
 		id = ""
 	}
+	if s.model.IncludesImpliedRelationships() {
+		// An included element's id extends a written one's, which the uuid form spells as a uuid of its own.
+		for _, e := range s.ids.encoders {
+			if canonical, minted := e.ids.canonicalID(id); minted {
+				id = canonical
+				break
+			}
+		}
+	}
 	s.bySymbol[sym] = id
 	return id, ok
 }
@@ -141,12 +266,20 @@ func (s *SymbolIDs) of(sym *symbols.Symbol) (string, bool) {
 func (s *SymbolIDs) compute(sym *symbols.Symbol) (string, bool) {
 	doc := sym.DocName
 	switch {
+	case sym.Inclusion != nil:
+		return s.heldID(sym)
+	case sym.Implicit != nil && sym.Implicit.Implied:
+		return s.impliedID(sym.Implicit)
 	case sym.Implicit != nil:
 		return s.implicitID(sym.Implicit)
 	case semantics.IsFilterPackage(sym):
 		// The filter package is minted off the import that imports and owns it (filterPackage).
-		base, ok := s.of(s.model.FilterPackageImport(sym))
-		return base + filterPackageSuffix, ok
+		filtered := s.model.FilterPackageImport(sym)
+		base, ok := s.of(filtered)
+		if !ok {
+			return "", false
+		}
+		return base + filterPackageSuffix, true
 	case sym.Expr != nil:
 		return s.expressionID(sym)
 	case s.model.IsRootNamespace(sym):
@@ -230,7 +363,7 @@ func (s *SymbolIDs) impliedPartID(sym *symbols.Symbol) (id string, ok, settled b
 		// A `then` succession's or a flow's end is minted under its edge at end0/end1 (recordSuccessionEnds,
 		// recordFlowEnds); a transition's succession's under the transition at succession.end0/end1.
 		implied, _ := symbols.ImpliedDeclOf(sym)
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		if symbols.ImpliedTransitionSuccessionEnd(sym) {
 			slot = "succession." + slot
 		}
@@ -329,7 +462,10 @@ func (s *SymbolIDs) implicitID(rel *symbols.ImplicitRelationship) (string, bool)
 	case symbols.ImplicitImport:
 		if semantics.IsFilterPackage(rel.Owner) {
 			base, ok := s.of(rel.Owner)
-			return base + filterImportSuffix, ok
+			if !ok {
+				return "", false
+			}
+			return base + filterImportSuffix, true
 		}
 		return s.ids.OfDeclaration(doc, rel.Decl, "")
 	case symbols.ImplicitAnnotatingRelationship:
@@ -368,7 +504,10 @@ func (s *SymbolIDs) implicitMembershipID(rel *symbols.ImplicitRelationship, doc 
 	}
 	if semantics.IsFilterPackage(rel.Owner) {
 		base, ok := s.of(rel.Owner)
-		return base + filterMembershipSuffix, ok
+		if !ok {
+			return "", false
+		}
+		return base + filterMembershipSuffix, true
 	}
 	if node, ok := semantics.SubactionMemberOf(rel.Owner, rel.Member); ok {
 		// An action a subaction performs is owned through the member written as the membership.
@@ -419,7 +558,10 @@ func (s *SymbolIDs) implicitWrittenID(rel *symbols.ImplicitRelationship, doc str
 	if rel.Owner != nil && isConnectorEnd(rel.Owner) && rel.Kind.ReferenceSubsets() {
 		// An end's reference subsetting is minted off the end (connectorEnd).
 		end, ok := s.of(rel.Owner)
-		return rdf.ExpressionNodeID(end, "rs"), ok
+		if !ok {
+			return "", false
+		}
+		return rdf.ExpressionNodeID(end, "rs"), true
 	}
 	if rel.Node.Span().Len == 0 && rel.Node.Target != nil {
 		return s.ids.RelationshipOf(doc, rel.Node.Target)
@@ -443,7 +585,10 @@ func (s *SymbolIDs) implicitReferenceMembershipID(rel *symbols.ImplicitRelations
 	if !ok {
 		// A transition's source Membership is minted off the transition (transitionSourceMember).
 		base, ok := s.of(rel.Owner)
-		return rdf.ExpressionNodeID(base, rel.Slot), ok
+		if !ok {
+			return "", false
+		}
+		return rdf.ExpressionNodeID(base, rel.Slot), true
 	}
 	return membership, ok
 }
@@ -499,8 +644,12 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 	case symbols.ExpressionChainFeature, symbols.ExpressionOperand:
 		if sym.Expr.Slot == "filter" && owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
 			// A filter package's condition is minted off the import written with the filter.
-			base, ok := s.of(s.model.FilterPackageImport(owner.Implicit.Owner))
-			return rdf.ExpressionNodeID(base, "filter"), ok
+			filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
+			base, ok := s.of(filtered)
+			if !ok {
+				return "", false
+			}
+			return rdf.ExpressionNodeID(base, xFilter), true
 		}
 		return s.partID(owner, sym.Expr.Slot)
 	case symbols.ExpressionAccess:
@@ -509,7 +658,10 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 	case symbols.ExpressionLoopBody:
 		// A loop's body is minted off the loop (loopBody).
 		base, ok := s.of(owner)
-		return base + loopBodySuffix, ok
+		if !ok {
+			return "", false
+		}
+		return base + loopBodySuffix, true
 	case symbols.ExpressionTransitionSuccession:
 		// The conversion mints a transition's succession off the transition (recordTransitionSuccession).
 		return s.partID(owner, "succession")
@@ -517,7 +669,7 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's transitionLink is minted off the transition too (transitionLinkMember).
 		return s.partID(owner, "transitionlink")
 	case symbols.ExpressionConnectorEnd:
-		return s.partID(owner, fmt.Sprintf("end%d", sym.Expr.Index))
+		return s.partID(owner, rdf.ConnectorEndPosition(sym.Expr.Index))
 	case symbols.ExpressionBound:
 		// A range's bound is minted off the feature declaring the range, or off a
 		// multiplicity declaration's own id (multiplicityBound).
@@ -544,7 +696,10 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		if owner.Kind == symbols.SymbolSendActionUsage {
 			// A send's argument parameter is its unnamed member at the argument's position (encodeSendArguments).
 			base, ok := s.of(owner)
-			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), ok
+			if !ok {
+				return "", false
+			}
+			return base + encodedSegment(fmt.Sprintf("@%d", sym.Expr.Index)), true
 		}
 		if id, ok := s.ids.OfDeclaration(doc, sym.Decl, ""); ok {
 			return id, true
@@ -564,13 +719,19 @@ func (s *SymbolIDs) declaredExpressionID(sym, owner *symbols.Symbol) (string, bo
 	if _, stated := semantics.NodeParameterSlot(owner); stated && sym.Expr.Role == symbols.ExpressionValue {
 		// The value of an assignment's or loop's parameter is the parameter's `value` part (nodeParameterValue).
 		base, ok := s.of(owner)
-		return rdf.ExpressionNodeID(base, pValue), ok
+		if !ok {
+			return "", false
+		}
+		return rdf.ExpressionNodeID(base, pValue), true
 	}
 	if sym.Expr.Role == symbols.ExpressionValue && owner.Expr != nil && owner.Expr.Role == symbols.ExpressionPayload &&
 		owner.Expr.Owner != nil && owner.Expr.Owner.Kind == symbols.SymbolSendActionUsage {
 		// The value of a send's argument parameter is the parameter's `value` part.
 		base, ok := s.of(owner)
-		return rdf.ExpressionNodeID(base, "value"), ok
+		if !ok {
+			return "", false
+		}
+		return rdf.ExpressionNodeID(base, pValue), true
 	}
 	if sym.Decl != nil && sym.Decl != owner.Decl {
 		if id, ok := s.ids.OfDeclaration(doc, sym.Decl, ""); ok {
@@ -684,4 +845,62 @@ func (s *SymbolIDs) bodyParameterRelationshipID(rel *symbols.ImplicitRelationshi
 		}
 	}
 	return element + relationshipSuffix(rel.Kind, false, len(targets), index), true
+}
+
+// heldSuffixes name an element held for an implied relationship under its owner, by its role there.
+var heldSuffixes = map[symbols.InclusionRole]string{
+	symbols.InclusionBindingConnector: "_heldbinding",
+	symbols.InclusionConnectorEnd:     "_heldend",
+	symbols.InclusionChain:            "_heldchain",
+	symbols.InclusionChainTarget:      "_heldtarget",
+	symbols.InclusionSnapshots:        "_heldsnapshots",
+}
+
+// impliedSuffixes name an implied relationship under its owner, by its family.
+var impliedSuffixes = map[ast.RelationshipKind]string{
+	ast.RelSpecializes: "_impliedspecialization",
+	ast.RelSubsets:     "_impliedsubsetting",
+	ast.RelTyping:      "_impliedtyping",
+	ast.RelReferences:  "_impliedreference",
+	ast.RelCrosses:     "_impliedcrossing",
+	ast.RelRedefines:   "_impliedredefinition",
+	ast.RelFeaturedBy:  "_impliedfeaturing",
+}
+
+// heldID is the id of an element held for an implied relationship: its owner's, with the role and
+// position symbols.KeyOf tells it from its siblings by.
+func (s *SymbolIDs) heldID(sym *symbols.Symbol) (string, bool) {
+	suffix, known := heldSuffixes[sym.Inclusion.Role]
+	owner, ok := s.of(sym.Inclusion.Owner)
+	if !ok || !known {
+		return "", false
+	}
+	return owner + fmt.Sprintf("%s%d", suffix, sym.Inclusion.Index), true
+}
+
+// impliedID is the id of a relationship a semantic constraint implies: its owner's, with the family
+// and ordinal symbols.KeyOf tells it from its siblings by; a membership's follows its member's.
+func (s *SymbolIDs) impliedID(rel *symbols.ImplicitRelationship) (string, bool) {
+	switch rel.Form {
+	case symbols.ImplicitMembership:
+		member, ok := s.of(rel.Member)
+		if !ok {
+			return "", false
+		}
+		return member + rdf.OwningMembershipSuffix, true
+	case symbols.ImplicitFeatureChaining:
+		owner, ok := s.of(rel.Owner)
+		if !ok {
+			return "", false
+		}
+		return owner + fmt.Sprintf("_impliedchaining%d", rel.Ordinal), true
+	case symbols.ImplicitImplied:
+		suffix, known := impliedSuffixes[rel.Kind]
+		owner, ok := s.of(rel.Owner)
+		if !ok || !known {
+			return "", false
+		}
+		return owner + fmt.Sprintf("%s%d", suffix, rel.Ordinal), true
+	}
+	return "", false
 }

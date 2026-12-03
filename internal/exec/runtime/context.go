@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -34,6 +35,8 @@ type Context struct {
 	// interrupt, when set, stops every run at its next step once raised: a
 	// shared flag, so a driver stops runs under way without holding them.
 	interrupt *atomic.Bool
+	// traceStop is scoped to one trace search branch; the driver flag stays independent.
+	traceStop context.Context
 	// flowShares caches, by graph, whether two moves of its flow may touch what another does.
 	flowShares map[*lower.ActionGraph]bool
 	created    []int64
@@ -126,9 +129,8 @@ type Context struct {
 	// selected it, so repeated reads of one selection read the same object.
 	variantObjects map[variantObject]int64
 
-	// selectedVariants records, per owner and variation name, the variant bound
-	// to it in this run. Routing consults it: a connection a `variant interface`
-	// declares joins its ends only where that variant is the one selected.
+	// selectedVariants records, per owner and variation declaration, the variant bound to it
+	// in this run; routing realizes a `variant interface`'s connection only where it is selected.
 	selectedVariants map[variantSelection]string
 
 	// materializingConnectors holds the connectors whose ends are being attached,
@@ -388,12 +390,33 @@ type Context struct {
 	// collectingSubsets holds the feature values whose subsetting features are being read,
 	// so features that subset each other are reported as a cycle.
 	collectingSubsets map[featureValueRef]bool
+	// leadingSubsetters holds the single-valued feature values reading their leading subsetter.
+	leadingSubsetters map[featureValueRef]bool
+	// readingLed holds the feature values reading the single-valued feature whose value they hold.
+	readingLed map[featureValueRef]bool
+	// boundOutside holds, per bound feature value checked, the error of its value lying outside a feature it subsets.
+	boundOutside map[featureValueRef]error
+	// checkingOutside marks the feature values whose boundOutside verdict is being reached.
+	checkingOutside map[featureValueRef]bool
+	// awaitedOutside is the feature values the verdict being reached read while theirs was still being reached.
+	awaitedOutside map[featureValueRef]bool
+	// settled is the objects whose subsetting features were read together (settleSubsetting).
+	settled map[int64]bool
+	// settledRefusals is what those reads reported, by the feature read.
+	settledRefusals map[featureValueRef]error
+	// readingBound is the features whose bound features are being read ahead of them (readBoundData).
+	readingBound map[featureValueRef]bool
+	// materializing counts the reads materializing each feature value.
+	materializing map[featureValueRef]int
 	// readingSubsetted holds the optional features whose subsetted collections are
 	// being read ahead of them, so two subsetting each other do not recurse.
 	readingSubsetted map[featureValueRef]bool
 	// drawingSubsetters holds the features drawing their values from what they subset
 	// (materializeFromSubsetted), so a read of the subsetted feature meanwhile skips them.
 	drawingSubsetters map[featureValueRef]bool
+	// readingHoldersOf holds the features whose holders are being read ahead of them
+	// (materializeHolders), so a holder's derivation does not give way to a read of one again.
+	readingHoldersOf map[featureValueRef]bool
 
 	// resolvingNamespaceClasses holds the namespace binding classes being resolved, so
 	// a member read while one is under way resolves as usual rather than recursing.
@@ -417,11 +440,11 @@ type featureOfType struct {
 	feature, owner *symbols.Symbol
 }
 
-// variantSelection identifies a variation point of one object: two objects of a
-// type each select their own variant of the same variation.
+// variantSelection identifies a variation point of one object, by the declaration
+// owning its variants: same-named variations are distinct, and so are two objects' selections.
 type variantSelection struct {
 	owner     int64
-	variation string
+	variation *symbols.Symbol
 }
 
 // connectorRef identifies one connector being materialized in the context of
@@ -484,8 +507,18 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		resolvingBindings:       make(map[featureValueRef]bool),
 		bindingOwners:           make(map[featureValueRef]program.Origin),
 		collectingSubsets:       make(map[featureValueRef]bool),
+		leadingSubsetters:       make(map[featureValueRef]bool),
+		readingLed:              make(map[featureValueRef]bool),
+		boundOutside:            make(map[featureValueRef]error),
+		checkingOutside:         make(map[featureValueRef]bool),
+		awaitedOutside:          make(map[featureValueRef]bool),
+		settled:                 make(map[int64]bool),
+		settledRefusals:         make(map[featureValueRef]error),
+		readingBound:            make(map[featureValueRef]bool),
+		materializing:           make(map[featureValueRef]int),
 		readingSubsetted:        make(map[featureValueRef]bool),
 		drawingSubsetters:       make(map[featureValueRef]bool),
+		readingHoldersOf:        make(map[featureValueRef]bool),
 		successionOrderNotes:    make(map[successionOrderNoteKey]bool),
 
 		resolvingNamespaceClasses: make(map[*namespaceClass]bool),
@@ -1210,9 +1243,10 @@ func (ctx *Context) incrementStep() error {
 // with ErrInterrupted. The flag is shared, and the driver lowers it again.
 func (ctx *Context) SetInterrupt(flag *atomic.Bool) { ctx.interrupt = flag }
 
-// interrupted reports whether the interrupt flag is raised.
+// interrupted reports whether the driver stopped execution or the trace search ended.
 func (ctx *Context) interrupted() bool {
-	return ctx.interrupt != nil && ctx.interrupt.Load()
+	return (ctx.interrupt != nil && ctx.interrupt.Load()) ||
+		(ctx.traceStop != nil && ctx.traceStop.Err() != nil)
 }
 
 // stepLimitExceeded reports the step budget spent, naming the variable that raises

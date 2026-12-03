@@ -1,0 +1,1 @@
+- `sysml -migrate` writes the connections of a «Refine» with several clients or suppliers: they were left out, though the report counted them, when the package holding its ends was written before the one holding the refinement.
