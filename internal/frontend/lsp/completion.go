@@ -28,6 +28,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		c.replaced = protocol.NewOptional(at.rangeOf(writtenName(doc.Content, offset)))
 		c.qualifier = at.rangeOf(writtenQualifier(doc.Content, offset))
 		c.segment = at.rangeOf(writtenSegment(doc.Content, offset))
+		c.abutting = beforeKeyword(doc.Content, offset)
 		scope := enclosingScope(doc.Scope, offset)
 		if path, ok := memberPathBefore(doc.Content, offset); ok {
 			members := s.ws.MembersOnPath(scope, path, separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
@@ -258,6 +259,18 @@ type completionItems struct {
 	opening []string
 	// segment is the segment of that name at the cursor, which a package or namespace takes the place of.
 	segment protocol.Range
+	// abutting is set where the cursor stands directly before a keyword, which no edit replaces: a name
+	// or keyword inserted there is followed by a space, so `of |from` yields `of Fuel from`.
+	abutting bool
+}
+
+// separated returns text as a whole name or keyword is inserted at the cursor: with a space after it
+// where a keyword follows directly, which it would otherwise run into.
+func (c *completionItems) separated(text string) string {
+	if c.abutting {
+		return text + " "
+	}
+	return text
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -431,7 +444,7 @@ func (c *completionItems) addQualifier(item protocol.CompletionItem, label strin
 // members written after a package or namespace stay: `Mod|::Motor` becomes `Modules::Motor`.
 func (c *completionItems) addSegment(item protocol.CompletionItem, label string) {
 	if !c.replaced.IsZero() {
-		item.TextEdit = &protocol.TextEdit{Range: c.segment, NewText: source.NameText(label)}
+		item.TextEdit = &protocol.TextEdit{Range: c.segment, NewText: c.separated(source.NameText(label))}
 	}
 	c.addNamed(item, label)
 }
@@ -463,7 +476,7 @@ func (c *completionItems) list() *protocol.CompletionList {
 			if inserted, ok := c.items[i].InsertText.Get(); ok {
 				text = inserted
 			}
-			c.items[i].TextEdit = &protocol.TextEdit{Range: written, NewText: text}
+			c.items[i].TextEdit = &protocol.TextEdit{Range: written, NewText: c.separated(text)}
 		}
 	}
 	return &protocol.CompletionList{IsIncomplete: false, Items: c.items}
@@ -727,6 +740,16 @@ func writtenEnd(content []byte, start, i int) int {
 		return end
 	}
 	return start
+}
+
+// beforeKeyword reports whether the cursor at i stands directly before a keyword that is no name to
+// replace: `of |from a`, and not `of de| from a`, `of | from a` or `X::|default`.
+func beforeKeyword(content []byte, i int) bool {
+	if i > len(content) {
+		i = len(content)
+	}
+	start := typedNameStart(content, i)
+	return start == i && nameEnd(content, start) > start && writtenEnd(content, start, i) == start
 }
 
 // nameEnd returns the offset at which the name starting at i ends, a quoted name past its closing
