@@ -422,8 +422,8 @@ func TestRebaselineSavesNoCache(t *testing.T) {
 				t.Errorf("job %s step %q sets up Go with cache %q, want false", name, step.Name, step.With["cache"])
 			case strings.HasPrefix(action, "actions/setup-") && action != "actions/setup-go" && step.With["cache"] != "":
 				t.Errorf("job %s step %q caches %q", name, step.Name, step.With["cache"])
-			case step.Uses == corporaAction || step.Uses == fumlSuiteAction:
-				provisions = true
+			case step.Uses == corporaAction || step.Uses == fumlSuiteAction || step.Uses == aptInstallAction:
+				provisions = provisions || step.Uses == corporaAction
 				if step.With["save"] != "false" {
 					t.Errorf("job %s step %q uses %s with save %q, want false", name, step.Name, step.Uses, step.With["save"])
 				}
@@ -444,11 +444,25 @@ func TestRebaselineSavesNoCache(t *testing.T) {
 	if !provisions {
 		t.Fatalf("no step uses %s", corporaAction)
 	}
-	for _, action := range []string{corporaAction, fumlSuiteAction} {
+	for _, action := range []string{corporaAction, fumlSuiteAction, aptInstallAction} {
 		steps := loadActionSteps(t, action)
 		for _, step := range steps {
-			if step.Uses == fumlSuiteAction && step.With["save"] != "${{ inputs.save }}" {
-				t.Errorf("%s does not pass save on to %s", action, fumlSuiteAction)
+			switch {
+			case step.Uses == fumlSuiteAction || step.Uses == aptInstallAction:
+				if step.With["save"] != "${{ inputs.save }}" {
+					t.Errorf("%s step %q does not pass save on to %s", action, step.Name, step.Uses)
+				}
+			case step.Uses == pipInstallAction:
+				if step.With["save"] != "" {
+					t.Errorf("%s step %q uses %s with save %q", action, step.Name, step.Uses, step.With["save"])
+				}
+			case strings.HasPrefix(step.Uses, "./"):
+				t.Errorf("%s step %q uses %s, which this test does not read for cache saves", action, step.Name, step.Uses)
+			case strings.HasPrefix(step.Uses, "actions/cache/save@"):
+				// An explicit save has no twin to fall back to: it is skipped.
+				if !strings.HasPrefix(step.If, "inputs.save == 'true' && ") {
+					t.Errorf("%s step %q saves whatever save is: if: %q", action, step.Name, step.If)
+				}
 			}
 			if !strings.HasPrefix(step.Uses, "actions/cache@") {
 				continue

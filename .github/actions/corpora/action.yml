@@ -103,6 +103,7 @@ runs:
       uses: ./.github/actions/apt-install
       with:
         packages: --no-install-recommends poppler-utils
+        save: ${{ inputs.save }}
 
     - name: Extract the OMG specification examples
       shell: bash
