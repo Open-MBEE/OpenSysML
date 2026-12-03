@@ -38,7 +38,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			}
 			// The last segment of what a usage subsets or redefines is judged as a bare name there is.
 			if start := memberPathStart(doc.Content, offset); !valuePositionAt(doc.Content, offset) {
-				if specializing, redefining, payload, usage, _ := declarationTargetAt(doc.Content, start); specializing && usage {
+				if specializing, redefining, payload, usage, _, _ := declarationTargetAt(doc.Content, start); specializing && usage {
 					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload,
 						separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
 					c.qualified = true
@@ -93,8 +93,8 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		// A declaration is no candidate for what it itself subsets, redefines or references.
 		flow := flowAt(doc.Content, scope, offset)
-		specializing, redefining, payload, usage, named := declarationTargetAt(doc.Content, offset)
-		c.nameOnly = named
+		specializing, redefining, payload, usage, named, opening := declarationTargetAt(doc.Content, offset)
+		c.nameOnly, c.opening = named, opening
 		// beside holds the features declared next to a redefining usage, which it may not name.
 		var beside *symbols.Scope
 		switch {
@@ -162,7 +162,15 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	}
 	c.addHeld(s)
 	if c.nameOnly {
-		// Where a declaration names its type or what it specializes, no keyword continues it.
+		// Where a declaration names its type or what it specializes, only a clause keyword of an
+		// unnamed flow payload stands in place of the name.
+		for _, kw := range c.opening {
+			c.add(protocol.CompletionItem{
+				Label:  kw,
+				Kind:   protocol.CompletionItemKindKeyword,
+				Detail: protocol.NewOptional("keyword"),
+			})
+		}
 		return c.list(), nil
 	}
 	for _, kw := range source.Keywords() {
@@ -246,6 +254,8 @@ type completionItems struct {
 	qualifier protocol.Range
 	// nameOnly is set where the grammar takes a name and nothing else: a declaration's type or target.
 	nameOnly bool
+	// opening holds the keywords that may stand there instead: the clauses of an unnamed flow payload.
+	opening []string
 	// segment is the segment of that name at the cursor, which a package or namespace takes the place of.
 	segment protocol.Range
 }
@@ -942,10 +952,11 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 // declarationTargetAt reports whether offset sits where the declaration being written names what it
 // specializes, whether by a redefinition, whether it names that, or its type, for a flow's payload,
 // whether the declaration is a usage rather than a definition or a KerML type, and whether offset
-// sits where the declaration names anything at all: its type, or what it specializes.
-func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage, named bool) {
+// sits where the declaration names anything at all: its type, or what it specializes. opening holds
+// the keywords that may stand in place of that name: the clauses an unnamed flow payload opens with.
+func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage, named bool, opening []string) {
 	offset = typedNameStart(content, min(offset, len(content)))
-	afterOf, inList, target, bounds, usage := false, false, false, false, true
+	afterOf, inList, target, bounds, bounded, usage := false, false, false, false, false, true
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
 	qualified := false
 	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
@@ -957,7 +968,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			bounds = t.Kind != lexer.RBracket
 		case afterOf && target && !inList && t.Kind == lexer.LBracket:
 			// `of [1] T`: the multiplicity may precede the payload's type.
-			bounds = true
+			bounds, bounded = true, true
 		case qualified:
 			// A segment of a qualified name is a name, whatever word it is (`Carry::default`).
 			qualified, target = false, false
@@ -965,12 +976,12 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			qualified, target = true, false
 		case t.Kind == lexer.Keyword && t.KeywordID == "of":
 			// The name after `of` is the payload's type until more is written.
-			afterOf, inList, target, specializing, redefining = true, false, true, false, false
+			afterOf, inList, target, bounded, specializing, redefining = true, false, true, false, false, false
 		case afterOf && t.Kind == lexer.Keyword && (t.KeywordID == "from" || t.KeywordID == "to"):
 			afterOf, inList, target = false, false, false
 		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":
 			// A value follows: the names in it are not what the declaration specializes.
-			return false, false, false, usage, false
+			return false, false, false, usage, false, nil
 		case t.Kind == lexer.Colon:
 			inList, target, specializing, redefining = true, true, false, false
 		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
@@ -987,8 +998,20 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 		}
 	}
 	target = target && !bounds
-	return target && specializing, target && redefining, target && afterOf, usage, target
+	switch {
+	case !target || !afterOf || inList:
+	case bounded:
+		// `of [1] default …` is no payload: a value needs a specialization before it there.
+		opening = payloadClauses[:len(payloadClauses)-1]
+	default:
+		opening = payloadClauses
+	}
+	return target && specializing, target && redefining, target && afterOf, usage, target, opening
 }
+
+// payloadClauses holds the keywords a flow's payload may open with where it declares no name, the
+// value's last: `of redefines q`, `of default 1`.
+var payloadClauses = []string{"crosses", "redefines", "references", "subsets", "default"}
 
 // declaresType holds the keywords of a declaration that specializes types rather than features.
 var declaresType = map[string]bool{

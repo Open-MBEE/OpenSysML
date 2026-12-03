@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"go.lsp.dev/protocol"
@@ -62,33 +64,39 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 	}
 }
 
-// Where a declaration names its type or what it specializes, the grammar takes a name and nothing
-// else, so no keyword is offered there; elsewhere the keywords stay.
-func TestCompletionAtADeclarationsTargetOffersNoKeyword(t *testing.T) {
+// Where a declaration names its type or what it specializes, the grammar takes a name, so no keyword
+// is offered there but the clauses an unnamed flow payload may open with; elsewhere the keywords stay.
+func TestCompletionKeywordsAtADeclarationsTarget(t *testing.T) {
 	const head = "package X {\n\titem def Fuel;\n\titem ext : Fuel;\n\tpart pa;\n}\npackage User {\n" +
 		"\tpart def Q { part 'my part'; }\n\tpart def P :> Q {\n\t\tprivate alias 'cargo::main' for X::ext;\n" +
 		"\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
 	const tail = "\n\t}\n}\n"
 	for _, c := range []struct {
 		name, before, after string
-		keywords            bool
+		keywords            string
 	}{
-		{"redefinition in a flow payload", "flow f of x :>> ", "'cargo::main' from a.o to b.i;", false},
-		{"redefinition inside a quoted name", "flow f of x :>> 'cargo", "::main' from a.o to b.i;", false},
-		{"subsetting in a flow payload", "flow f of x :> ", " from a.o to b.i;", false},
-		{"flow payload", "flow f of ", " from a.o to b.i;", false},
-		{"subsetting", "part c :> ", "'my part';", false},
-		{"subsetting inside a quoted name", "part c :> 'my", " part';", false},
-		{"redefinition", "part c :>> ", ";", false},
-		{"second name of a list", "part c :> pa, ", ";", false},
-		{"typing", "item m : ", ";", false},
-		{"typing within a name", "item m : Fu", ";", false},
-		{"definition's supertype", "part def D :> ", ";", false},
-		{"references", "ref part r references ", ";", false},
-		{"start of a declaration", "", "part c;", true},
-		{"after a name", "part c ", ";", true},
-		{"value", "attribute v = ", ";", true},
-		{"body", "part c :> pa { ", " }", true},
+		{"redefinition in a flow payload", "flow f of x :>> ", "'cargo::main' from a.o to b.i;", ""},
+		{"redefinition inside a quoted name", "flow f of x :>> 'cargo", "::main' from a.o to b.i;", ""},
+		{"subsetting in a flow payload", "flow f of x :> ", " from a.o to b.i;", ""},
+		{"flow payload", "flow f of ", " from a.o to b.i;", "crosses default redefines references subsets"},
+		{"flow payload within a word", "flow f of re", " from a.o to b.i;", "crosses default redefines references subsets"},
+		{"flow payload inside a quoted name", "flow f of 'ca", " from a.o to b.i;", "crosses default redefines references subsets"},
+		{"flow payload after its multiplicity", "flow f of [1] ", " from a.o to b.i;", "crosses redefines references subsets"},
+		{"message payload", "message m of ", " from a to b;", "crosses default redefines references subsets"},
+		{"typing of a named flow payload", "flow f of x : ", " from a.o to b.i;", ""},
+		{"target of an unnamed flow payload", "flow f of redefines ", " from a.o to b.i;", ""},
+		{"subsetting", "part c :> ", "'my part';", ""},
+		{"subsetting inside a quoted name", "part c :> 'my", " part';", ""},
+		{"redefinition", "part c :>> ", ";", ""},
+		{"second name of a list", "part c :> pa, ", ";", ""},
+		{"typing", "item m : ", ";", ""},
+		{"typing within a name", "item m : Fu", ";", ""},
+		{"definition's supertype", "part def D :> ", ";", ""},
+		{"references", "ref part r references ", ";", ""},
+		{"start of a declaration", "", "part c;", "all"},
+		{"after a name", "part c ", ";", "all"},
+		{"value", "attribute v = ", ";", "all"},
+		{"body", "part c :> pa { ", " }", "all"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before := head + c.before
@@ -98,8 +106,9 @@ func TestCompletionAtADeclarationsTargetOffersNoKeyword(t *testing.T) {
 					keywords = append(keywords, label)
 				}
 			}
-			if got := len(keywords) > 0; got != c.keywords {
-				t.Errorf("%d keywords are offered (%.5q...), want any: %t", len(keywords), keywords, c.keywords)
+			slices.Sort(keywords)
+			if got := strings.Join(keywords, " "); c.keywords == "all" && len(keywords) < 100 || c.keywords != "all" && got != c.keywords {
+				t.Errorf("%d keywords are offered (%.6q), want %q", len(keywords), keywords, c.keywords)
 			}
 		})
 	}
