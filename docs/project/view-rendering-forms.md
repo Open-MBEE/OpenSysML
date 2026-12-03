@@ -1851,9 +1851,9 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
   alike. A `filter` member holds for every member; the `[…]` clause of an `expose` bounds only
   what that expose brings in, and the view draws the union of its exposes — a view exposing
   `P::**[@SysML::RequirementDefinition]` and `P::**[@SysML::ActorMembership]` draws a nested
-  requirement definition under its owner, though it is no actor membership. A member below one an
-  expose brings in, which the expose itself does not reach (`P::*[…]` is not recursive), is drawn
-  when it passes that expose's clause. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
+  requirement definition under its owner, though it is no actor membership. A member an exposed element
+  contains, which no expose itself reaches (`P::*[…]` is not recursive, and `P::x[…]` names `x`
+  alone), is drawn when it passes the clause of one of the view's exposes, inherited members included. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
   standard metadata marker blacklists single elements:
 
   ```sysml

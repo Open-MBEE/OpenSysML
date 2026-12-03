@@ -103,8 +103,8 @@ func TestWalkBodyFilterAndOpenExpose(t *testing.T) {
 			[]string{"Level1_1", "Level1_2", "Fixture"}, []string{"check"}},
 		{"two clauses under a body filter", "filter @SysML::RequirementDefinition;\n\t\texpose Group::**[@SysML::RequirementDefinition];\n\t\texpose Group::**[@SysML::PartDefinition];",
 			[]string{"Level1_1", "Level1_2"}, []string{"Fixture", "check"}},
-		{"clause of another expose", "expose Group::Level1;\n\t\texpose Group::Level1::Level1_1::**[@SysML::RequirementDefinition];",
-			[]string{"Level1_1", "Level1_1_1"}, []string{"Level1_2", "Fixture", "check"}},
+		{"clause beside an open expose", "expose Group::Level1;\n\t\texpose Group::Level1::Level1_1::**[@SysML::RequirementDefinition];",
+			[]string{"Level1_1", "Level1_2"}, []string{"Fixture", "check"}},
 		{"one clause", "expose Group::**[@SysML::RequirementDefinition];",
 			[]string{"Level1_1", "Level1_2"}, []string{"check", "Fixture"}},
 		{"one clause, not recursive", "expose Group::*[@SysML::RequirementDefinition];",
@@ -154,5 +154,51 @@ func TestGeneralGraphLinksRelatedNestedMemberToOwner(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("rendering lacks %q:\n%s", want, text)
 		}
+	}
+}
+
+// A member an exposed element contains, inherited ones included, is drawn when
+// it passes an expose's clause, though no expose brings it in itself.
+func TestWalkDrawsContentsPassingAnExposeClause(t *testing.T) {
+	const model = `package M {
+	part def Wheel;
+	part def Engine { part piston[4]; }
+	part def Vehicle {
+		part engine : Engine;
+		part wheels : Wheel[4];
+		attribute mass;
+	}
+	part car : Vehicle {
+		part spare : Wheel;
+	}
+}
+package V {
+	private import Views::*;
+	view shown { %s }
+}`
+	cases := []struct {
+		name, members string
+		drawn         []string
+	}{
+		{"element", "expose M::car[@SysML::PartUsage]; render asTreeDiagram;", []string{"spare", "engine", "piston", "wheels"}},
+		{"element, interconnection", "expose M::car[@SysML::PartUsage]; render asInterconnectionDiagram;", []string{"spare", "engine", "piston", "wheels"}},
+		{"members", "expose M::*[@SysML::PartUsage]; render asTreeDiagram;", []string{"spare", "engine", "piston", "wheels"}},
+		{"recursive", "expose M::car::**[@SysML::PartUsage]; render asTreeDiagram;", []string{"spare", "engine", "piston", "wheels"}},
+		{"beside an open expose", "expose M::car; expose M::Vehicle::**[@SysML::PartUsage]; render asTreeDiagram;", []string{"spare", "engine", "piston", "wheels"}},
+		{"clause none passes", "expose M::car; expose M::Wheel[@SysML::PartDefinition]; render asTreeDiagram;", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "V::shown", fmt.Sprintf(model, tc.members))
+			under := nodeNames(findNode(t, rendering.Roots, "M::car").Children)
+			for _, want := range tc.drawn {
+				if !under[want] {
+					t.Errorf("%s is not drawn under car; under it: %v", want, under)
+				}
+			}
+			if len(under) != len(tc.drawn) {
+				t.Errorf("under car: %v, want %v", under, tc.drawn)
+			}
+		})
 	}
 }

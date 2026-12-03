@@ -103,40 +103,6 @@ func (m *Model) ViewExposureFilters(view *symbols.Symbol) (conditions, exposes [
 	return m.resolver.ViewExposureFilters(view)
 }
 
-// ExposeClause is one filtered expose of a view: its filter clause and the
-// members that expose brings in.
-type ExposeClause struct {
-	Filter  symbols.ElementFilter
-	Members []*symbols.Symbol
-}
-
-// FilteredExposes returns each expose of view and its view supertypes that
-// states a filter clause, with the members it brings into view.
-func (m *Model) FilteredExposes(view *symbols.Symbol) []ExposeClause {
-	if view == nil || !IsView(view) || m.resolver == nil {
-		return nil
-	}
-	var out []ExposeClause
-	add := func(of *symbols.Symbol) {
-		for _, imp := range exposesIn(of.Decl) {
-			if imp.FilterExpr == nil {
-				continue
-			}
-			out = append(out, ExposeClause{
-				Filter:  symbols.ElementFilter{Expr: imp.FilterExpr, Scope: of.Scope, Span: imp.FilterExpr.Span()},
-				Members: m.resolver.ImportedMembersInto(view.Scope, of.Scope, imp),
-			})
-		}
-	}
-	add(view)
-	for _, super := range m.AllSupertypes(view) {
-		if IsView(super) {
-			add(super)
-		}
-	}
-	return out
-}
-
 // IsView reports whether sym is a view usage or a view definition. Only the
 // usage owns Expose relationships; the definition states filters its usages inherit.
 func IsView(sym *symbols.Symbol) bool {
