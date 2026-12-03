@@ -2666,26 +2666,24 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
-// connectorEndUnresolved reports a connector with an end attached to a name nothing resolves: it derives
-// none of relatedFeature, sourceFeature and targetFeature (KerML 8.3.4.5.3), not the ends that did resolve.
-func (e *encoder) connectorEndUnresolved(connector *symbols.Symbol) bool {
+// connectorEndsUnresolved reports whether any end of the connector names nothing, and whether its first one does.
+func (e *encoder) connectorEndsUnresolved(connector *symbols.Symbol) (unresolved, first bool) {
 	if connector == nil {
-		return false
+		return false, false
 	}
-	for _, end := range e.ids.model.ConnectorObjectEnds(connector) {
+	for i, end := range e.ids.model.ConnectorObjectEnds(connector) {
 		if e.endNameUnresolved(end.Attachment) {
-			return true
+			unresolved, first = true, first || i == 0
 		}
 	}
-	// A succession usage states its ends in its head alone.
 	if usage, ok := connector.Decl.(*ast.Usage); ok {
-		for _, end := range usage.ConnectorEnds {
+		for i, end := range usage.ConnectorEnds {
 			if end != nil && e.endNameUnresolved(end.AttachedTarget()) {
-				return true
+				unresolved, first = true, first || i == 0
 			}
 		}
 	}
-	return false
+	return unresolved, first
 }
 
 func (e *encoder) endNameUnresolved(attachment ast.Node) bool {
@@ -2850,13 +2848,18 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 		// Keep the term the end's ReferenceSubsetting reaches, as reflection
 		// derives it; the selector stays on the end the connectorEnd links reach.
 		related := end.targetTerm.Value == ""
+		unresolved, first := e.connectorEndsUnresolved(end.ownerSym)
 		switch {
 		case end.noCollapse:
-		case !e.connectorEndUnresolved(end.ownerSym):
+		case !unresolved:
 			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
-		case related && end.ends == 2 && end.index == 0 && reference.IsIRI():
+		case !related || first || !reference.IsIRI():
+		case end.index == 0:
 			// The resolved first end stays the Relationship::source.
 			e.graph.Add(subject, e.sysml(pSource), reference)
+		case end.ends > 2:
+			// An n-ary connector's resolved later ends stay its Relationship::target.
+			e.graph.Add(subject, e.sysml(pTarget), reference)
 		}
 	}
 	if err := e.multiplicity(feature, end.owner, end.mult); err != nil {

@@ -200,6 +200,72 @@ func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 	}
 }
 
+// An n-ary connection with a later end naming nothing keeps its resolved first end as its source and its
+// resolved later ends as its target; one whose first end names nothing states neither.
+func TestUnresolvedNaryConnectionEndKeepsResolvedSourceAndTarget(t *testing.T) {
+	const src = `package Q {
+        part def W {
+            part a;
+            part b;
+            part c;
+            connection n3 connect (a, b, nope);
+            connection n3m connect (a, nope, c);
+            connection n3f connect (nope, b, c);
+        }
+    }
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	names := map[string]string{}
+	for _, element := range elements {
+		id, _ := element["@id"].(string)
+		names[id], _ = element["declaredName"].(string)
+	}
+	got := map[string]string{}
+	for _, element := range elements {
+		if element["@type"] != "ConnectionUsage" {
+			continue
+		}
+		var row []string
+		for _, property := range []string{"source", "target", "relatedFeature", "sourceFeature", "targetFeature"} {
+			values, _ := element[property].([]any)
+			if reference, ok := element[property].(map[string]any); ok {
+				values = []any{reference}
+			}
+			for _, value := range values {
+				id, _ := value.(map[string]any)["@id"].(string)
+				row = append(row, property+"="+names[id])
+			}
+		}
+		got[names[element["@id"].(string)]] = strings.Join(row, " ")
+	}
+	want := map[string]string{"n3": "source=a target=b", "n3m": "source=a target=c", "n3f": ""}
+	for name, stated := range want {
+		if got[name] != stated {
+			t.Errorf("%s states %q, want %q", name, got[name], stated)
+		}
+	}
+	for _, format := range []convert.Format{convert.FormatAPIJSON, convert.FormatTurtle} {
+		graph, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, format)
+		if err != nil {
+			t.Fatalf("to %v: %v", format, err)
+		}
+		back, err := convert.Convert("m", graph, format, convert.FormatSysML)
+		if err != nil {
+			t.Fatalf("from %v: %v", format, err)
+		}
+		if string(back) != src {
+			t.Errorf("round trip through %v = %s, want %s", format, back, src)
+		}
+	}
+}
+
 // A transition or succession whose target is a library member (`then done`) relates both of its ends: the
 // library element is linked, not left out as a name nothing declares would be.
 func TestLibraryTargetIsARelatedFeature(t *testing.T) {
