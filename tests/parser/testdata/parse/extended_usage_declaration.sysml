@@ -17,7 +17,25 @@ package ExtendedUsageDeclarations {
     #M [1] : T;
     #M = 1;
 
+    // A declaration may be its MultiplicityPart alone, with or without a keyword.
+    ordered;
+    nonunique;
+    ordered nonunique;
+    ordered : T;
+    [2] ordered : T;
+    ref ordered;
+    part ordered;
+    #M ordered;
+
     part def D {
+        ordered;
+        nonunique;
+        ordered nonunique;
+        ordered : T;
+        [2] ordered : T;
+        ref ordered;
+        part ordered;
+        #M ordered;
         #M <s> n;
         #M;
         #M { }

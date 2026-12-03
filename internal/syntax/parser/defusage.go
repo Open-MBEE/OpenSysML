@@ -872,6 +872,11 @@ func beginsDeclarationTail(t, t2 lexer.Token) bool {
 // keywordlessFeatureAt reports whether the tokens at offset off declare a feature with
 // no kind keyword: an identification (`<s>`? name?) followed by a declaration tail.
 func (p *Parser) keywordlessFeatureAt(off int) bool {
+	// `[2] ordered : T;`: a declaration may begin with its MultiplicityPart
+	// (SysML.xtext FeatureSpecializationPart).
+	if p.peekN(off).Kind == lexer.LBracket {
+		return true
+	}
 	if p.peekN(off).Kind == lexer.Lt {
 		if !p.atNameAt(off+1) || p.peekN(off+2).Kind != lexer.Gt {
 			return false
@@ -1179,7 +1184,20 @@ func (p *Parser) atChainModifier() bool {
 func (p *Parser) parseFeatureModifiers() featureMods {
 	var m featureMods
 	p.parseMoreFeatureModifiers(&m)
+	p.checkNameAfterMultiplicityPart()
 	return m
+}
+
+// checkNameAfterMultiplicityPart reports a name written after the `ordered` or `nonunique`
+// that opens a declaration: a MultiplicityPart follows the Identification (SysML.xtext FeatureDeclaration).
+func (p *Parser) checkNameAfterMultiplicityPart() {
+	last, ok := p.lastToken()
+	if !ok || !isPostModifierKeyword(last) || p.src.Kind() == source.KindKerML {
+		return
+	}
+	if p.at(lexer.Identifier) || p.at(lexer.UnrestrictedName) || p.at(lexer.Lt) {
+		p.error(p.peek().Span, "a name cannot follow '"+last.KeywordID+"': write the name before '"+last.KeywordID+"'")
+	}
 }
 
 // parseMoreFeatureModifiers adds the modifier keywords at the cursor to m.
@@ -1895,9 +1913,11 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 			return applyPrefixes(p.parseAnonymousEndUsage(start, mods))
 		}
 
+		// `ordered;`, `ordered nonunique : T;`: a declaration may be its MultiplicityPart
+		// alone (SysML.xtext FeatureSpecializationPart).
 		hasModifiers := mods.direction != ast.DirNone || mods.isReference || mods.isEnd ||
 			mods.isComposite || mods.isDerived || mods.isIndividual || mods.isEvent ||
-			mods.portion != ast.PortionNone
+			mods.portion != ast.PortionNone || mods.isOrdered || mods.isNonunique
 		hasNameWithMultOrMods := p.atNameOrKeyword() && (p.peekN(1).Kind == lexer.LBracket || p.peekN(1).Kind == lexer.Colon || isPostModifierKeyword(p.peekN(1)))
 		// A DefaultReferenceUsage needs no keyword at all (SysML.xtext:632):
 		// `T1 = 10.0;`, `distancePerVolume :> scalarQuantities = d / v;`.
@@ -2369,6 +2389,10 @@ func (p *Parser) parseUsageIdentification(kind ast.UsageKind) ast.Identification
 	}
 	if kind == ast.UsageMetadata {
 		return p.parseIdentificationStopping(metadataStopKeyword)
+	}
+	if p.src.Kind() != source.KindKerML {
+		// `part ordered;`: the words are the MultiplicityPart of a nameless declaration.
+		return p.parseIdentificationStopping("ordered", "nonunique")
 	}
 	return p.parseIdentification()
 }
@@ -3559,7 +3583,8 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// kind (`action { … }`, `exit action;`), not a literal named by it: a name
 	// spelling a reserved keyword must be an unrestricted name (KerML §7.2.4).
 	anonKindDecl := (nextKind == lexer.LBrace || nextKind == lexer.Semicolon) && p.isKindKeyword(p.peek())
-	if !isUsageOnlyKwForEnum && !anonKindDecl && !p.atFeatureSpecialization() && p.atNameOrKeyword() && (nextKind == lexer.Eq || nextKind == lexer.Semicolon || nextKind == lexer.LBrace) {
+	// `ordered;` is a declaration that is its MultiplicityPart alone, not a literal named `ordered`.
+	if !isUsageOnlyKwForEnum && !anonKindDecl && !isPostModifierKeyword(p.peek()) && !p.atFeatureSpecialization() && p.atNameOrKeyword() && (nextKind == lexer.Eq || nextKind == lexer.Semicolon || nextKind == lexer.LBrace) {
 		seg, _ := p.parseNameSegmentRelaxed()
 		id := ast.Identification{Name: seg.Text, NameSpan: seg.Span}
 

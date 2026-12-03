@@ -953,6 +953,10 @@ func (p *Parser) leadingPrefixIsDefUsage() bool {
 	if t.Kind != lexer.Keyword {
 		return false
 	}
+	// `#M ordered;`: the usage's declaration is its MultiplicityPart alone.
+	if isPostModifierKeyword(t) {
+		return true
+	}
 	// Check if keyword is def/usage keyword OR 'def' modifier
 	if t.KeywordID == "def" {
 		return true // explicit 'def' after prefixes
