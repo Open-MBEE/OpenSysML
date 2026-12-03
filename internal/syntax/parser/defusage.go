@@ -1192,6 +1192,18 @@ func (p *Parser) parseFeatureModifiers() featureMods {
 	return m
 }
 
+// checkSecondMultiplicityPart reports a multiplicity part written after the specializations of a
+// declaration that opener, an `ordered` or `nonunique`, began: only FeatureSpecialization* follows
+// a leading MultiplicityPart (SysML.xtext FeatureSpecializationPart).
+func (p *Parser) checkSecondMultiplicityPart(opener lexer.Token) {
+	if !isPostModifierKeyword(opener) || p.src.Kind() == source.KindKerML {
+		return
+	}
+	if p.at(lexer.LBracket) || isPostModifierKeyword(p.peek()) {
+		p.error(p.peek().Span, "a declaration has one multiplicity part, and '"+opener.KeywordID+"' opened it")
+	}
+}
+
 // checkNameAfterMultiplicityPart reports a name written after the `ordered` or `nonunique`
 // that opens a declaration: a MultiplicityPart follows the Identification (SysML.xtext FeatureDeclaration).
 func (p *Parser) checkNameAfterMultiplicityPart() {
@@ -2442,6 +2454,8 @@ func (p *Parser) atGuardedSuccession() bool {
 // parseUsage parses a usage. keyword is the kind keyword as consumed from the
 // token stream, kept for the same reason as in parseDefinition.
 func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods featureMods, isAll bool) *ast.Usage {
+	// `ordered : T`: the modifiers closed with the declaration's MultiplicityPart.
+	opener, _ := p.lastToken()
 	p.checkMetadataUsagePrefix(kind, mods)
 	u := &ast.Usage{
 		Kind:              kind,
@@ -2603,6 +2617,7 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 	// A succession stating a specialization instead of a name still has a
 	// declaration of its own, so the multiplicity is the declaration's
 	// (KerML.xtext:891, SuccessionDeclaration's FeatureDeclaration alternative).
+	p.checkSecondMultiplicityPart(opener)
 	declared := u.Ident.Name != "" || u.Ident.ShortName != "" || len(u.Relationships) > 0
 	skipMultiplicity := ((kind == ast.UsageSuccession || kind == ast.UsageFlow) && !declared && earlyMultiplicity == nil) ||
 		((kind == ast.UsageConnection || kind == ast.UsageInterface) && skipIdentification) ||
@@ -3116,6 +3131,11 @@ func (p *Parser) parseBodyMember() ast.Node {
 		if p.leadingPrefixIsActionNode() {
 			return p.parseActionMember()
 		}
+		if p.leadingPrefixIsPackage() {
+			m := &ast.Membership{Visibility: vis, Member: p.parsePackage(start)}
+			m.SetLeadingTrivia(trivia)
+			return m
+		}
 		if p.atAcceptNodeAt(p.prefixLookahead()) {
 			if !p.bodyContext().admitsAcceptNode() {
 				en := p.errorNodeSkip(start, msgExpectedBodyMember)
@@ -3139,7 +3159,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 				en.SetLeadingTrivia(trivia)
 				return en
 			}
-			// `#M send x;`, `#M package Q { }`, `#A @C;`: the member after the keywords is read next.
+			// `#M send x;`: the action node after the keywords is read next.
 			return nil
 		}
 		// Wrap in membership if not already wrapped
@@ -3460,6 +3480,9 @@ func (p *Parser) parseBodyMember() ast.Node {
 		if hasNameAndType || hasTypeOnly || hasRelationship || hasNameAndRelationship || hasNameOnly || hasNameAndBody || hasNameAndMult || hasNamelessDecl {
 			var id ast.Identification
 
+			// `private ordered : T`: the modifiers closed with the declaration's MultiplicityPart.
+			opener, _ := p.lastToken()
+
 			// Parse optional name
 			if hasNameAndType || hasNameAndRelationship || hasNameOnly || hasNameAndBody || hasNameAndMult {
 				if seg, ok := p.parseNameSegmentRelaxed(); ok {
@@ -3513,7 +3536,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 			}
 
 			u.CrossFeature = mods.cross
-			p.parseFeatureSpecializationPart(u)
+			p.parseFeatureSpecializationPartAfter(u, opener)
 
 			// Parse optional value (= expr or default expr)
 			p.parseUsageValue(u)
@@ -4193,8 +4216,15 @@ func (p *Parser) parsePreNameRelationships(shape declShape, seen *relClauseState
 // parseFeatureSpecializationPart parses a usage's
 // `FeatureSpecialization* MultiplicityPart? FeatureSpecialization*` (KerML.xtext:574) onto u.
 func (p *Parser) parseFeatureSpecializationPart(u *ast.Usage) {
+	p.parseFeatureSpecializationPartAfter(u, lexer.Token{})
+}
+
+// parseFeatureSpecializationPartAfter is parseFeatureSpecializationPart for a declaration whose
+// modifiers closed with opener.
+func (p *Parser) parseFeatureSpecializationPartAfter(u *ast.Usage, opener lexer.Token) {
 	var seen relClauseState
 	u.Relationships = append(u.Relationships, p.parseRelationshipsInto(p.usageDeclShape(u.Keyword), &seen)...)
+	p.checkSecondMultiplicityPart(opener)
 	if p.at(lexer.LBracket) {
 		u.Multiplicity = p.parseMultiplicity()
 	}

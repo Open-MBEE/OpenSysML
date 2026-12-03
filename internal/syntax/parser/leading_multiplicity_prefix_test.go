@@ -180,6 +180,41 @@ func TestLeadingMultiplicityPartIsNotAName(t *testing.T) {
 	}
 }
 
+// Only FeatureSpecialization* follows the MultiplicityPart that opens a declaration (SysML.xtext
+// FeatureSpecializationPart), whatever prefixes the usage carries.
 func TestNegativeSecondMultiplicityPart(t *testing.T) {
-	expectLeadingMultiplicityRefused(t, "attribute ordered : T[*] ordered;")
+	for _, member := range []string{
+		"attribute ordered : T[*] ordered;",
+		"ordered : T[*];",
+		"ordered : T nonunique;",
+		"nonunique : T[*] ordered;",
+		"#M ordered : T[*] ordered;",
+		"abstract #M ordered : T[*] ordered;",
+		"abstract #M nonunique : T[2];",
+		"private ordered : T[*] ordered;",
+		"private abstract #M ordered : T[*] ordered;",
+		"ref ordered : T[*];",
+	} {
+		expectLeadingMultiplicityRefused(t, member)
+	}
+}
+
+// The user keywords written before a package in a body annotate that package (SysML.xtext
+// Package: `PrefixMetadataMember* PackageDeclaration`).
+func TestUserKeywordBeforeNestedPackageIsKept(t *testing.T) {
+	p := New(source.New("nested_package.sysml", []byte("metadata def M; part def D { package Q { } #M package R { } }")))
+	root := p.ParseFile()
+	if len(p.Diagnostics) > 0 {
+		t.Fatalf("unexpected diagnostics: %v", p.Diagnostics)
+	}
+	var kept []string
+	ast.Inspect(root, func(n ast.Node) bool {
+		if pkg, ok := n.(*ast.Package); ok && len(pkg.Prefixes) == 1 {
+			kept = append(kept, pkg.Ident.Name)
+		}
+		return true
+	})
+	if len(kept) != 1 || kept[0] != "R" {
+		t.Errorf("packages keeping their user keyword: %v, want [R]", kept)
+	}
 }
