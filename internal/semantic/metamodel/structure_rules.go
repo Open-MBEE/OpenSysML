@@ -5070,7 +5070,11 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	}
 	// A control action subsets the feature of its form in place of Actions::actions (SysML v2
 	// 8.3.17 check*ActionUsageSpecialization): a while without `until` inherits untilTest.
-	if base := semantics.ControlBaseFQN(e.structureControlForm(element)); base != "" {
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return nil, false
+	}
+	if base := semantics.ControlBaseFQN(form); base != "" {
 		impliedBases = []string{base}
 	}
 	nested, ok := e.structureNestedSubsettingFQN(element)
@@ -5081,6 +5085,35 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 		impliedBases = append(impliedBases, nested)
 	}
 	return impliedBases, true
+}
+
+// structureImpliedControlForm is the element's control form, none when a stated general already
+// specializes the form's feature: the specialization is then indirect and nothing is implied.
+func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.ControlForm, bool) {
+	form := e.structureControlForm(element)
+	base := semantics.ControlBaseFQN(form)
+	if base == "" || e.resolver == nil {
+		return form, true
+	}
+	symbols := e.resolver.Index().LookupQualified(base)
+	if len(symbols) == 0 {
+		return form, true
+	}
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return form, false
+	}
+	target := e.structureFeatureKey(ElementOf(symbols[0]))
+	for _, general := range generals {
+		conforms, ok := e.structureConformsTo(general, target, map[ElementKey]bool{element.Key(): true})
+		if !ok {
+			return form, false
+		}
+		if conforms {
+			return semantics.ControlNone, true
+		}
+	}
+	return form, true
 }
 
 // structureControlForm is the control form the element's metaclass states; a conditional has an
@@ -5211,11 +5244,15 @@ func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool)
 			portion = ast.PortionTimeslice
 		}
 	}
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return "", false
+	}
 	nested := semantics.NestedMetaclasses{
 		Metaclass: metaclass, OwnerMetaclass: ownerMetaclass,
 		MembershipMetaclass: membershipMetaclass, MembershipKind: membershipKind,
 		Composite: composite.Boolean, Portion: portion,
-		Control: e.structureControlForm(element),
+		Control: form,
 	}
 	if value, known := e.options.Structure.Attribute(owningType.Element, "isParallel"); known && value.Kind == BooleanValue {
 		nested.OwnerParallel = value.Boolean
@@ -5979,22 +6016,16 @@ func (e *Evaluator) structureOwnedRedefinedFeatureKeys(owner Element, generalEnd
 		if value.Kind != ElementValue {
 			return nil, false
 		}
-		// Redefinition is transitive (KerML 8.3.3.3.8): what a redefined feature redefines or masks goes too.
-		for queue := []Element{value.Element}; len(queue) > 0; queue = queue[1:] {
-			targets, ok := e.structureRedefinitionTargets(queue[0])
-			if !ok {
-				return nil, false
-			}
-			masked, ok := e.structureMaskedParameterRedefinitions(queue[0])
-			if !ok {
-				return nil, false
-			}
-			for _, target := range append(targets, masked...) {
-				if key := e.structureFeatureKey(target); !redefined[key] {
-					redefined[key] = true
-					queue = append(queue, target)
-				}
-			}
+		targets, ok := e.structureRedefinitionTargets(value.Element)
+		if !ok {
+			return nil, false
+		}
+		masked, ok := e.structureMaskedParameterRedefinitions(value.Element)
+		if !ok {
+			return nil, false
+		}
+		for _, target := range append(targets, masked...) {
+			redefined[e.structureFeatureKey(target)] = true
 		}
 	}
 	ownedEnds, handled, ok := e.structureOwnedEndFeatures(owner)

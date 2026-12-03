@@ -78,3 +78,23 @@ func TestElementPropertiesReadRedefinedAssignmentInputsInAnyOrder(t *testing.T) 
 		t.Errorf("output = %v, want none", got)
 	}
 }
+
+// A feature is redefined away only by a direct redefinition of one it redefines (KerML 8.3.3.1.10
+// removeRedefinedFeatures), not by sharing an indirectly redefined feature with an owned one.
+func TestElementPropertiesKeepInheritedFeatureSharingAnIndirectRedefinition(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package R {
+		part def A { attribute a; }
+		part def B :> A { attribute b :>> a; }
+		part s : A { attribute sa :>> a; }
+		part t :> s : B { attribute tb :>> b; }
+	}`)
+	got := propertyElementIDs(r.read("R__t", "inheritedFeature").Properties[0].Values)
+	if !slices.Contains(got, "R__s__sa") {
+		t.Errorf("inheritedFeature = %v, want R__s__sa kept", got)
+	}
+	for _, redefined := range []string{"R__A__a", "R__B__b"} {
+		if slices.Contains(got, redefined) {
+			t.Errorf("inheritedFeature = %v, want %s redefined away", got, redefined)
+		}
+	}
+}
