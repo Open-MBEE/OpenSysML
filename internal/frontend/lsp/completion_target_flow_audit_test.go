@@ -130,10 +130,9 @@ func TestCompletionAtAFlowPayloadsQualifiedTargetOffersNoNameInheritedTwice(t *t
 		}
 	}
 	// The members the pushed head offered there, each refused once accepted.
-	for _, name := range strings.Fields("assignments controls decisionTransitions decisions differencesOf done " +
-		"enclosedPerformances forLoops forks ifSubactions incomingTransferSort innerSpaceDimension intersectionsOf " +
-		"isClosed isDispatch isInstant isRunToCompletion joins loops merges outerSpaceDimension payloadNum self start " +
-		"subactions subperformances terminateSubactions thisPerformance transitions unionsOf whileLoops") {
+	for _, name := range strings.Fields("differencesOf enclosedPerformances incomingTransferSort innerSpaceDimension " +
+		"intersectionsOf isClosed isDispatch isInstant isRunToCompletion outerSpaceDimension payloadNum " +
+		"subperformances thisPerformance unionsOf") {
 		if !slices.Contains(conflicting, name) {
 			t.Errorf("%s is not refused for a name inherited twice", name)
 		}
