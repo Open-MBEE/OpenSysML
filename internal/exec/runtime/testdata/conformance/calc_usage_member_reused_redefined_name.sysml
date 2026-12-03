@@ -5,6 +5,8 @@
 // its own, as on a part. A redefinition that keeps the name answers its own value.
 // The body the usage inherits runs with the redefining feature's value too, whether
 // a usage or a specializing definition redefines the attribute, under either name.
+// The redefining value is held to its own feature, whatever the freed name now declares,
+// and reads what the usage stating it reads: the inputs of the calc it is nested in.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -43,6 +45,17 @@ package test {
 		attribute tol : Integer default = 1;
 		return r : Integer = n * tol;
 	}
+	calc def Nesting {
+		in x : Integer;
+		attribute tol : Integer = 100;
+		calc inner : Scaled { attribute lim :>> tol = x + 3; }
+		return o : Integer = inner.r + inner.lim;
+	}
+	calc def Invoking {
+		in x : Integer;
+		calc inner : Scaled { attribute :>> tol = x; }
+		return o : Integer = inner();
+	}
 
 	part def Base {
 		verification check : Check { subject n = 3; }
@@ -77,6 +90,7 @@ package test {
 		verification within : Within { subject n = 2; attribute :>> tol = 2; }
 		verification inside : Within { subject n = 2; }
 		analysis margin : Margin { subject n = 3; attribute lim :>> tol = 4; }
+		calc retyped : Scaled { attribute tight :>> tol = 2; attribute tol : Boolean = true; }
 
 		attribute checkTol : Integer = check.tol;
 		attribute checkTight : Integer = check.tight;
@@ -102,6 +116,11 @@ package test {
 		attribute withinVerdict = within.verdict;
 		attribute insideVerdict = inside.verdict;
 		attribute marginResult : Integer = margin.r;
+		attribute retypedResult : Integer = retyped.r;
+		attribute retypedTol : Boolean = retyped.tol;
+		attribute retypedTight : Integer = retyped.tight;
+		attribute nestedResult : Integer = Nesting(4);
+		attribute nestedInvoked : Integer = Invoking(4);
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;

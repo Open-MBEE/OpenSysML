@@ -605,11 +605,13 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	start.host = &calcStmtHost{ctx: ctx, shape: shape, self: reader.self, occ: start.occurrence}
 	// A usage nested in a behavior body computes over that body's bindings, as
 	// an invocation of it does.
-	var enclosing []frame
+	var enclosing, restating []frame
 	if start.nested != nil {
-		enclosing = shape.bodyEnclosing(start.nested.enclosingRun(shape))
+		restating = start.nested.enclosingRun(shape)
+		enclosing = shape.bodyEnclosing(restating)
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
+	start.engine.env.restating = restating
 	start.engine.exprs = &shape.Exprs
 	start.host.attachPerformances(start.engine)
 	return start, nil

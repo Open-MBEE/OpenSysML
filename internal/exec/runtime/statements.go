@@ -20,6 +20,9 @@ type stmtEnv struct {
 	// enclosing are the frames the behavior's data shadows but its statements
 	// still reach, outermost first: the performances around an action node.
 	enclosing []frame
+	// restating are the frames around the calc a body is inherited by, which the
+	// values that calc restates read and the inherited body does not.
+	restating []frame
 	// outer are value maps the body reads but does not declare into, innermost
 	// last: the attributes the states enclosing the behavior own.
 	outer []frame
@@ -976,9 +979,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				cells = e.ensureRootCells()
 			}
 			check := func(value *Value) error {
-				return e.checkBodyDeclaration(s.Scope, name, value)
+				return e.checkDeclared(s, value)
 			}
-			bindingContext := e.evalIn(s.Scope)
+			bindingContext := e.declaredIn(s)
 			visible := make([]map[string]bool, len(bindingContext.frames))
 			for i, frame := range bindingContext.frames {
 				visible[i] = frame.visibleNames()
@@ -993,6 +996,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				}
 			}
 			cell = e.ctx.registerBodyBinding(cells, name, s.Value, s.Scope, check, onDerived)
+			if s.Restated {
+				cell.binding.context = func(*symbols.Scope) *EvalContext { return e.declaredIn(s) }
+			}
 			cell.binding.place = bindingPlace(s.Symbol, name)
 			cell.binding.visible = visible
 			cell.binding.limitFrames = true
@@ -1009,11 +1015,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		if s.BodyData {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -1024,11 +1030,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		if e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -1037,11 +1043,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			return flowNext, nil
 		}
 		if s.Value != nil {
-			evaluated, err := e.eval(s.ValueID, s.Scope)
+			evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 			if err != nil {
 				return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 			}
-			if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+			if err := e.checkDeclared(s, &evaluated); err != nil {
 				return flowNext, err
 			}
 			e.env.declare(e.ctx, s.Name, evaluated)
@@ -1786,6 +1792,25 @@ func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what 
 func (e *stmtEngine) checkBodyDeclaration(scope *symbols.Scope, name string, value *Value) error {
 	_, calc := e.host.(*calcStmtHost)
 	return e.ctx.checkBodyDeclarationHeld(scope, e.host.describe, name, value, !calc)
+}
+
+// checkDeclared checks the value a declaration binds against the feature it declares:
+// the one named in its scope, or the redefining feature of a restated declaration.
+func (e *stmtEngine) checkDeclared(s lower.Declare, value *Value) error {
+	if !s.Restated {
+		return e.checkBodyDeclaration(s.Scope, s.Name, value)
+	}
+	return e.ctx.checkRestatedDeclaration(s, e.host.describe, value)
+}
+
+// declaredIn is the context a declaration's value is evaluated in: evalIn its scope,
+// reaching for a restated one the frames around the calc that states it.
+func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
+	ec := e.evalIn(s.Scope)
+	if s.Restated && len(e.env.restating) > 0 && len(e.env.enclosing) == 0 {
+		ec.frames = append(append([]frame(nil), e.env.restating...), ec.frames...)
+	}
+	return ec
 }
 
 // assign runs an assignment statement and returns the value it wrote.

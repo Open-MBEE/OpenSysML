@@ -794,7 +794,8 @@ func (ctx *Context) bindCalcParameters(
 func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, occurrence *calcOccurrence) (Value, error) {
 	frame.host = calcStmtHost{ctx: ctx, shape: shape, self: self, occ: occurrence}
 	frame.env = stmtEnv{
-		data: frame.locals(), enclosing: shape.bodyEnclosing(enclosing), locals: make(map[string]Value),
+		data: frame.locals(), enclosing: shape.bodyEnclosing(enclosing), restating: enclosing,
+		locals: make(map[string]Value),
 	}
 	thisOccurrence := frame.engine.thisOccurrence
 	if thisOccurrence == nil {
