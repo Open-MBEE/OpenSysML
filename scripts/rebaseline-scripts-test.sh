@@ -137,6 +137,17 @@ rm "$work/removed/scripts/pin.sh"
 scripts_of removed branch
 check "a script the recorders removed is refused" refused removed scripts/pin.sh
 
+# A branch that keeps no local action has nothing under .github/actions to put back.
+repository emptied
+git -C "$work/emptied" rm -rq .github/actions
+git -C "$work/emptied" commit -qm "the branch removes every local action"
+scripts_of emptied develop
+scripts_of emptied branch
+nothing_to_put_back() {
+	[[ "$status" = 0 ]] && [[ -z "$(git -C "$work/emptied" status --porcelain)" ]] && [[ ! -e "$work/emptied/.github/actions" ]]
+}
+check "a directory the branch emptied is left absent" nothing_to_put_back
+
 repository unnamed
 status=0
 output=$(cd "$work/unnamed" && "$scripts_script" develop 2>&1) || status=$?

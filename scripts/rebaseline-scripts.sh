@@ -24,7 +24,10 @@ branch)
 		exit 1
 	fi
 	rm -rf -- "${paths[@]}"
-	git restore --worktree -- "${paths[@]}"
+	for path in "${paths[@]}"; do
+		# A directory the branch keeps nothing in is left absent.
+		[[ -z "$(git ls-files -- "$path")" ]] || git restore --worktree -- "$path"
+	done
 	;;
 *)
 	echo "usage: rebaseline-scripts.sh develop|branch <develop-commit>" >&2
