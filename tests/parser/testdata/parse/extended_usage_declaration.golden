@@ -78,7 +78,28 @@
         (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
           (PrefixMetadata type="M")))
       (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="private"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+      (Membership visibility="default"
+        (Definition kind="enum" abstract=false variation=false name="E"
+          (Membership visibility="default"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="private"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+          (Membership visibility="default"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true
+              (PrefixMetadata type="M")))))
+      (Membership visibility="default"
         (Definition kind="part" abstract=false variation=false name="D"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="private"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="private"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true))
           (Membership visibility="default"
             (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
           (Membership visibility="default"

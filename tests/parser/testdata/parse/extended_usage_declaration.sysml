@@ -26,8 +26,19 @@ package ExtendedUsageDeclarations {
     ref ordered;
     part ordered;
     #M ordered;
+    abstract #M ordered;
+    private nonunique;
+
+    enum def E {
+        ordered;
+        private nonunique;
+        #M ordered nonunique;
+    }
 
     part def D {
+        abstract #M ordered;
+        private ordered;
+        private ordered nonunique;
         ordered;
         nonunique;
         ordered nonunique;
