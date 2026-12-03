@@ -3128,7 +3128,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// Check for `#MetadataType` prefix (user-defined keyword)
 	// Parse prefixes and then parse def/usage declaration
 	if p.at(lexer.Hash) {
-		if p.leadingPrefixIsActionNode() {
+		if p.leadingPrefixIsActionNode(false) {
 			return p.parseActionMember()
 		}
 		if p.leadingPrefixIsPackage() {

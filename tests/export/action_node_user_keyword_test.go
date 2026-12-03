@@ -18,6 +18,9 @@ func TestActionNodeUserKeywordIsExported(t *testing.T) {
 		"#M fork f;", "#M join j;", "#M merge m;", "#M decide d;", "#M send x;", "#M assign v := 1;",
 		"#M terminate;", "#M if true {\n        }", "#M while true {\n        }",
 		"#M for i in (1, 2) {\n        }", "#M loop {\n        }",
+		// In the body a succession's target carries, read as the bare node is.
+		"action a;\n        action b;\n        first a then b {\n            #M send x;\n        }",
+		"action a;\n        action b;\n        first a then b {\n            #M if true {\n            }\n        }",
 	} {
 		t.Run(member, func(t *testing.T) {
 			src := strings.Replace(actionNodeKeywordModel, "%s", "        "+member+"\n", 1)

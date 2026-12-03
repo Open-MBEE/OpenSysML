@@ -156,7 +156,7 @@ func (p *Parser) parseMixedBody() []ast.Node {
 			continue
 		}
 
-		if p.isBehavioralKeyword() {
+		if p.isBehavioralKeyword() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 			continue
 		}

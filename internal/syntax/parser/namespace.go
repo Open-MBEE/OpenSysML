@@ -929,7 +929,9 @@ func (p *Parser) leadingPrefixIsDependency() bool {
 	return t.Kind == lexer.Keyword && t.KeywordID == "dependency"
 }
 
-func (p *Parser) leadingPrefixIsActionNode() bool {
+// leadingPrefixIsActionNode reports whether user keywords lead an action node here.
+// statements: the caller is a mixed body, which reads the unprefixed node itself.
+func (p *Parser) leadingPrefixIsActionNode(statements bool) bool {
 	t := p.peekN(p.prefixLookahead())
 	if t.Kind != lexer.Keyword {
 		return false
@@ -939,7 +941,7 @@ func (p *Parser) leadingPrefixIsActionNode() bool {
 		return true
 	case "assign", "while", "loop", "for", "if", "send", "terminate":
 		// SysML ActionNode keywords, admitted where ActionBodyItem is; in KerML they are names.
-		return p.src.Kind() != source.KindKerML && p.bodyContext().carriesActions()
+		return p.src.Kind() != source.KindKerML && (statements || p.bodyContext().carriesActions())
 	default:
 		return false
 	}
