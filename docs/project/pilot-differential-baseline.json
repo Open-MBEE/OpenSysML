@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "digest": "sha256:2969d12f0c8d6ae586356f478ab3256baf8e070c36db0a57cdaf638a7abe5ecb"
       },
       {
         "name": "probes",
@@ -86,7 +86,7 @@
         "digest": "sha256:2c4888c452ea83e63865f3e0148b1b886fa4a13ab273fa957f6cd9e7f6d7e77d"
       }
     ],
-    "recorded": "2026-12-02"
+    "recorded": "2026-12-03"
   },
   "totals": {
     "files": 945,
