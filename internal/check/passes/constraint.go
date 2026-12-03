@@ -534,6 +534,8 @@ func (cc *constraintChecker) withStandaloneFeaturing(sym *symbols.Symbol, owners
 			owners = append(owners, typ)
 		}
 	}
+	// Every type is compatible with Base::Anything, so naming it restricts nothing (isFeaturedWithin).
+	owners = slices.DeleteFunc(slices.Clone(owners), semantics.IsAnything)
 	return owners, len(owners) > 0
 }
 
@@ -568,20 +570,17 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 	if sym == nil || sym.Kind.IsDefinition() {
 		return nil
 	}
-	if owners, ok := cc.featuringOwners(sym); ok {
-		// The owning type of a feature that is not variable stays a featuring type beside the
-		// declared ones (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing, isFeaturingType).
-		if owner := owningType(sym); owner != nil && !slices.Contains(owners, owner) &&
-			!cc.model.IsTypeFeatureMember(sym) && !cc.model.FeatureIsVariable(sym) {
-			owners = append(owners, owner)
-		}
-		return owners
-	}
+	declared, _ := cc.featuringOwners(sym)
 	if !cc.model.IsTypeFeatureMember(sym) {
 		if owner := owningType(sym); owner != nil {
-			return []*symbols.Symbol{owner}
+			// The owning type of a feature that is not variable stays a featuring type beside the
+			// declared ones (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing, isFeaturingType).
+			if len(declared) == 0 || (!slices.Contains(declared, owner) && !cc.model.FeatureIsVariable(sym)) {
+				declared = append(declared, owner)
+			}
+			return declared
 		}
-		if via == nil {
+		if via == nil && len(declared) == 0 {
 			return nil
 		}
 	}
@@ -589,18 +588,18 @@ func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*
 	// it keeps the types it derives and those of the first feature it chains (KerML 8.3.3.3.4).
 	if via[sym] {
 		// No rule gives a chain that starts from itself a featuring type, so it keeps its owner's.
-		if owner := owningType(sym); owner != nil {
+		if owner := owningType(sym); owner != nil && len(declared) == 0 {
 			return []*symbols.Symbol{owner}
 		}
-		return nil
+		return declared
 	}
 	if via == nil {
 		via = map[*symbols.Symbol]bool{}
 	}
 	via[sym] = true
-	var out []*symbols.Symbol
+	out := declared
 	add := func(t *symbols.Symbol) {
-		if t != nil && !slices.Contains(out, t) {
+		if t != nil && !semantics.IsAnything(t) && !slices.Contains(out, t) {
 			out = append(out, t)
 		}
 	}

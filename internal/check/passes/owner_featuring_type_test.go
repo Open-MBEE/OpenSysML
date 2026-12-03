@@ -60,3 +60,59 @@ func TestFeatureGainingAFeaturingTypeCanAccessWhatThatTypeFeatures(t *testing.T)
 		t.Errorf("connector-type-featuring: reported %v, want [g h]", got)
 	}
 }
+
+// A feature no type owns keeps the featuring types of the first feature it chains beside the ones it
+// declares (KerML 8.3.3.3.4 deriveFeatureFeaturingType), for the clause and the declaration alike.
+func TestDeclaredFeaturingTypeKeepsTheChainedFeaturesTypes(t *testing.T) {
+	const reference, connector = "feature-reference-featuring-types", "connector-type-featuring"
+	inline := "class H { member feature c chains A::a.b featured by T; }"
+	standalone := "class H { member feature c chains A::a.b; }\n\tfeaturing H::c by T;"
+	for _, tc := range []struct {
+		name, decl, use, code string
+		want                  []string
+	}{
+		{"reference from a T that is not an A/inline", inline, "classifier B specializes T { feature v = H::c; }", reference, []string{"H::c"}},
+		{"reference from a T that is not an A/standalone", standalone, "classifier B specializes T { feature v = H::c; }", reference, []string{"H::c"}},
+		{"connector end from a T that is not an A/inline", inline, "classifier B specializes T { feature y; connector from y to H::c; }", connector, []string{"H::c"}},
+		{"connector end from a T that is not an A/standalone", standalone, "classifier B specializes T { feature y; connector from y to H::c; }", connector, []string{"H::c"}},
+		{"reference from a T that is an A/inline", inline, "classifier B specializes T, A { feature v = H::c; }", reference, nil},
+		{"reference from a T that is an A/standalone", standalone, "classifier B specializes T, A { feature v = H::c; }", reference, nil},
+		{"connector end from a T that is an A/standalone", standalone, "classifier B specializes T, A { feature y; connector from y to H::c; }", connector, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package P {\n\tclassifier T;\n\tclass A { feature a { feature b; } }\n\t" + tc.decl + "\n\t" + tc.use + "\n}"
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(tc.want) == 0 && len(errs) != 0 {
+				t.Fatalf("want no errors, got %v", errs)
+			}
+			if got := memberDiagnostics(t, "<t>.kerml", src, tc.code); !slices.Equal(got, tc.want) {
+				t.Errorf("%s: reported %v, want %v", tc.code, got, tc.want)
+			}
+		})
+	}
+}
+
+// Base::Anything as a declared featuring type restricts nothing: every type is compatible with it, and
+// a feature no type features is featured within it (KerML 8.3.3.3.4 isFeaturedWithin).
+func TestAnythingAsADeclaredFeaturingTypeRestrictsNothing(t *testing.T) {
+	use := "feature v = g;\n\tfeature w subsets g;\n\tclassifier C { feature x = g; feature y; connector from y to g; }"
+	for _, tc := range []struct{ name, decl string }{
+		{"inline", "feature g featured by Base::Anything;"},
+		{"standalone", "feature g;\n\tfeaturing g by Base::Anything;"},
+		{"owned/standalone", "class A { feature g; feature x = g; }\n\tfeaturing A::g by Base::Anything;"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package P {\n\t" + tc.decl + "\n\t" + use + "\n}"
+			if tc.name == "owned/standalone" {
+				src = "package P {\n\t" + tc.decl + "\n}"
+			}
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) != 0 {
+				t.Errorf("want no errors, got %v", errs)
+			}
+		})
+	}
+	// The owning type still restricts a feature that also declares Anything.
+	src := "package P {\n\tclass A { feature g; }\n\tfeaturing A::g by Base::Anything;\n\tclassifier B { feature v = A::g; }\n}"
+	if got := memberDiagnostics(t, "<t>.kerml", src, "feature-reference-featuring-types"); !slices.Equal(got, []string{"A::g"}) {
+		t.Errorf("reported %v, want [A::g]", got)
+	}
+}
