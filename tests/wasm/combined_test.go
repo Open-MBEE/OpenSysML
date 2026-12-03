@@ -20,8 +20,9 @@ import (
 )
 
 // combinedGzipBudget bounds the gzipped js sysml-wasm the gate links and `make build-release-wasm` ships (-trimpath, stripped,
-// the library snapshot embedded): 12,179,857 bytes under go1.27.4 on 2026-12-02 at develop e504913d2e, 12,400,594 with the NASASTD7009 library.
-const combinedGzipBudget = 12475000
+// the library snapshot embedded): 12,459,233 bytes under go1.27.4 on 2026-12-03 at develop 533687675d, 12,665,012 with the exporter
+// that mints the element ids GetSymbol lists a transition's members by.
+const combinedGzipBudget = 12700000
 
 const combinedModel = `package Demo { part def Item; }`
 

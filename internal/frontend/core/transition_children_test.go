@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// The core gives no element form, so a transition lists the members its scope declares: the payload
-// its trigger names stays reachable from it.
-func TestGetSymbolTransitionListsItsDeclaredPayload(t *testing.T) {
+// A transition lists the members it owns by the ids the element form gives them, as the gRPC
+// service does: the link parameter, the trigger with its payload, the succession and the link.
+func TestGetSymbolTransitionListsItsOwnedMembers(t *testing.T) {
 	c, err := New()
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -37,7 +37,8 @@ func TestGetSymbolTransitionListsItsDeclaredPayload(t *testing.T) {
 	if err := json.Unmarshal(body, &response); err != nil || response.Symbol == nil {
 		t.Fatalf("GetSymbol answered %s (%v)", body, err)
 	}
-	if want := []string{"P::M::t::s"}; !slices.Equal(response.Symbol.ChildIds, want) {
+	want := []string{"P__M__t_linkparam", "P__M__t_triggerparam", "P__M__t___40trigger", "P__M__t_succession", "P__M__t_transitionlink"}
+	if !slices.Equal(response.Symbol.ChildIds, want) {
 		t.Errorf("children of P::M::t = %v, want %v", response.Symbol.ChildIds, want)
 	}
 }

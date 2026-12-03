@@ -1,0 +1,118 @@
+package wasm
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+
+	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/combined"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/core"
+	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
+)
+
+const transitionMembersModel = `package P {
+    action def Guarded {
+        action a1;
+        decide d;
+        succession g first d if true then a1;
+    }
+    attribute def Sig;
+    state def Machine {
+        state s1;
+        state s2;
+        transition t first s1 accept Sig then s2;
+        transition n first s2 accept s : Sig then s1;
+    }
+}`
+
+// A transition lists the members it owns, and its succession the two ends, in the WebAssembly
+// services as in the gRPC service.
+func TestTransitionMembersWireParity(t *testing.T) {
+	ctx := context.Background()
+	svc, err := sysmlgrpc.NewService(16, "transition-members-test")
+	if err != nil {
+		t.Fatalf("grpc.NewService: %v", err)
+	}
+	coreServer, err := core.New()
+	if err != nil {
+		t.Fatalf("core.New: %v", err)
+	}
+	combinedServer, err := combined.New("transition-members-test")
+	if err != nil {
+		t.Fatalf("combined.New: %v", err)
+	}
+	wantChildren := map[string][]string{
+		"P::Guarded::g": {"P__Guarded__g_linkparam", "P__Guarded__g_pguard", "P__Guarded__g_succession", "P__Guarded__g_transitionlink"},
+		"P::Machine::t": {"P__Machine__t_linkparam", "P__Machine__t_triggerparam", "P__Machine__t___40trigger", "P__Machine__t_succession", "P__Machine__t_transitionlink"},
+		"P::Machine::n": {"P__Machine__n_linkparam", "P__Machine__n_triggerparam", "P__Machine__n___40trigger", "P__Machine__n_succession", "P__Machine__n_transitionlink"},
+	}
+	parseParams := parseSourcesParams(t, "transitions.sysml", transitionMembersModel)
+
+	for _, backend := range []struct {
+		name string
+		call func(ctx context.Context, method string, params []byte) ([]byte, error)
+	}{
+		{"sysml-core", coreServer.Call},
+		{"sysml-wasm", combinedServer.Call},
+	} {
+		t.Run(backend.name, func(t *testing.T) {
+			body, err := backend.call(ctx, "ParseSources", []byte(parseParams))
+			if err != nil {
+				t.Fatalf("ParseSources: %v", err)
+			}
+			var parsed struct {
+				ModelHash string `json:"modelHash"`
+			}
+			if err := json.Unmarshal(body, &parsed); err != nil || parsed.ModelHash == "" {
+				t.Fatalf("ParseSources answered %s (%v)", body, err)
+			}
+			if _, err := svc.ParseSources(ctx, mustUnmarshal[pb.ParseSourcesRequest](t, parseParams)); err != nil {
+				t.Fatalf("grpc ParseSources: %v", err)
+			}
+			// symbol answers one id from both sides and returns the service's children.
+			symbol := func(id, lookup string) []string {
+				t.Helper()
+				params := fmt.Sprintf(`{"modelHash":%q,"symbolId":%q,"lookup":%q}`, parsed.ModelHash, id, lookup)
+				got, err := backend.call(ctx, "GetSymbol", []byte(params))
+				if err != nil {
+					t.Fatalf("GetSymbol(%s): %v", id, err)
+				}
+				response, err := svc.GetSymbol(ctx, mustUnmarshal[pb.GetSymbolRequest](t, params))
+				if err != nil {
+					t.Fatalf("grpc GetSymbol(%s): %v", id, err)
+				}
+				want := mustMarshal(t, response)
+				var gotJSON, wantJSON any
+				if err := json.Unmarshal(got, &gotJSON); err != nil {
+					t.Fatalf("decoding GetSymbol(%s): %v\n%s", id, err, got)
+				}
+				if err := json.Unmarshal(want, &wantJSON); err != nil {
+					t.Fatalf("decoding grpc GetSymbol(%s): %v\n%s", id, err, want)
+				}
+				if !reflect.DeepEqual(gotJSON, wantJSON) {
+					t.Errorf("GetSymbol(%s) mismatch:\n%s: %s\ngrpc: %s", id, backend.name, got, want)
+				}
+				if response.GetSymbol() == nil {
+					t.Fatalf("grpc GetSymbol(%s) found no symbol", id)
+				}
+				return response.GetSymbol().GetChildIds()
+			}
+			for id, want := range wantChildren {
+				children := symbol(id, "LOOKUP_KIND_QUALIFIED_NAME")
+				if !slices.Equal(children, want) {
+					t.Errorf("grpc children of %s = %v, want %v", id, children, want)
+				}
+				for _, child := range children {
+					symbol(child, "LOOKUP_KIND_ELEMENT_ID")
+				}
+				if ends := symbol(want[len(want)-2], "LOOKUP_KIND_ELEMENT_ID"); len(ends) != 2 {
+					t.Errorf("succession of %s lists %v, want its two ends", id, ends)
+				}
+			}
+		})
+	}
+}

@@ -287,6 +287,8 @@ diagnostics and shared symbol facts.
 - `GetDiagnostics` returns the parser and validation diagnostics for a cached model.
 - `GetSymbol` returns the symbol's type, multiplicity, specialization and attribute facts, and
   the ids of its children, an unnamed member by its position (`Owner::@N`) as the service names it.
+  A member no scope declares (a transition's link parameter, trigger, guard, succession and
+  `transitionLink`) is listed under the element form's `@id`, which the core links the exporter to mint.
   `lookup` states whether `symbolId` is a qualified name (`LOOKUP_KIND_QUALIFIED_NAME`) or an
   element id (`LOOKUP_KIND_ELEMENT_ID`), each read only as that kind; without it the string is
   read name first, as the service's
