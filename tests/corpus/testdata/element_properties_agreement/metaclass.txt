@@ -5,7 +5,6 @@
 # TestExamplesSweep fails on a row not here, on a count above the one here, on a row
 # here the run no longer produces, and on a ? key; a count that fell is re-recorded
 # with -update-agreement-ratchet.
-AttributeUsage::@type	333	symbol-44
 BindingConnectorAsUsage::@type	16	symbol-44
 BooleanUsage::@type	4	symbol-44
 Class::@type	3	symbol-44
