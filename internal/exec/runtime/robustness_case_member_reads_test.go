@@ -221,6 +221,42 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 	})
 
+	t.Run("a calc nested in a constraint reads the constraint's input through its redefinition", func(t *testing.T) {
+		nested := `package test {
+			private import ScalarValues::*;
+			calc def Scaled {
+				attribute tol : Integer default = 1;
+				return r : Integer = tol * 10;
+			}
+			constraint def Bounding {
+				in x : Integer;
+				calc inner : Scaled { attribute :>> tol = x; }
+				inner.r > 25
+			}
+			part def Holder {
+				attribute k : Integer default = 3;
+				attribute low : Integer default = 2;
+				constraint held : Bounding { in x = k; }
+				constraint broken : Bounding { in x = low; }
+			}
+			part holder : Holder;
+		}`
+		ctx, idx := libraryShapeContext(t, nested)
+		for name, want := range map[string]bool{"test::Holder::held": true, "test::Holder::broken": false} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		for expr, want := range map[string]string{"test::Bounding(2)": "false", "test::Bounding(3)": "true"} {
+			if got := FormatValue(mustEvalIn(t, ctx, idx.DocumentRoot("<test>"), expr)); got != want {
+				t.Errorf("%s = %s, want %s", expr, got, want)
+			}
+		}
+	})
+
 	t.Run("a name the case declares nothing under is an unknown output", func(t *testing.T) {
 		_, err := evalIn(t, ctx, root, "test::checkThree.nope")
 		if !errors.Is(err, errUnknownOutput) || !strings.Contains(err.Error(), "verdict") {

@@ -612,6 +612,9 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
 	start.engine.env.restating = restating
+	if start.nested != nil {
+		start.engine.env.restatingFeatures = start.nested.features
+	}
 	start.engine.exprs = &shape.Exprs
 	start.host.attachPerformances(start.engine)
 	return start, nil
@@ -755,17 +758,17 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 }
 
 // enclosedByBehaviorBody reports whether sym is declared in the body of a behavior
-// that holds running values — a calc, an action or a state machine, among its
-// members or in a body-local block of it, which declares no owner of its own —
-// rather than in a part or a package, whose members hold no running values.
+// that holds running values — a calc, an action, a state machine or a constraint,
+// among its members or in a body-local block of it, which declares no owner of its
+// own — rather than in a part or a package, whose members hold no running values.
 func enclosedByBehaviorBody(sym *symbols.Symbol) bool {
 	return holdsRunningValues(enclosingBehavior(sym))
 }
 
-// holdsRunningValues reports a behavior whose runs bind values: a calc, an action
-// or a state machine.
+// holdsRunningValues reports a behavior whose runs bind values: a calc, an action,
+// a state machine or a constraint, whose check binds its inputs.
 func holdsRunningValues(sym *symbols.Symbol) bool {
-	return isCalcSymbol(sym) || isActionSymbol(sym) || isStateSymbol(sym)
+	return isCalcSymbol(sym) || isActionSymbol(sym) || isStateSymbol(sym) || isConstraintSymbol(sym)
 }
 
 // bodyEnclosing is the part of enclosing, the bindings of the behavior body the

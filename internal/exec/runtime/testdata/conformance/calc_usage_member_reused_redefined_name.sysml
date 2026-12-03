@@ -6,7 +6,9 @@
 // The body the usage inherits runs with the redefining feature's value too, whether
 // a usage or a specializing definition redefines the attribute, under either name.
 // The redefining value is held to its own feature, whatever the freed name now declares,
-// and reads what the usage stating it reads: the inputs of the calc it is nested in.
+// and reads what the calc stating it reads: the inputs of the calc a usage is nested in,
+// or of the constraint it is nested in, never those of a calc a definition declared
+// elsewhere is only used in.
 package test {
 	private import ScalarValues::*;
 	private import VerificationCases::*;
@@ -55,6 +57,18 @@ package test {
 		in x : Integer;
 		calc inner : Scaled { attribute :>> tol = x; }
 		return o : Integer = inner();
+	}
+	constraint def Bounding {
+		in x : Integer;
+		calc inner : Scaled { attribute :>> tol = x; }
+		inner.r > 25
+	}
+	attribute k : Integer = 2;
+	calc def Outside :> Scaled { attribute :>> tol = k; }
+	calc def Shadowing {
+		in k : Integer;
+		calc inner : Outside;
+		return o : Integer = inner.r + inner();
 	}
 
 	part def Base {
@@ -121,6 +135,9 @@ package test {
 		attribute retypedTight : Integer = retyped.tight;
 		attribute nestedResult : Integer = Nesting(4);
 		attribute nestedInvoked : Integer = Invoking(4);
+		attribute nestedOutside : Integer = Shadowing(7);
+		attribute boundLow : Boolean = Bounding(2);
+		attribute boundHigh : Boolean = Bounding(3);
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;

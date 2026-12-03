@@ -23,6 +23,9 @@ type stmtEnv struct {
 	// restating are the frames around the calc a body is inherited by, which the
 	// values that calc restates read and the inherited body does not.
 	restating []frame
+	// restatingFeatures are the features of the constraint that calc is nested in,
+	// which hold its inputs where no frame does.
+	restatingFeatures map[string]scopedExpr
 	// outer are value maps the body reads but does not declare into, innermost
 	// last: the attributes the states enclosing the behavior own.
 	outer []frame
@@ -1807,10 +1810,24 @@ func (e *stmtEngine) checkDeclared(s lower.Declare, value *Value) error {
 // reaching for a restated one the frames around the calc that states it.
 func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
 	ec := e.evalIn(s.Scope)
-	if s.Restated && len(e.env.restating) > 0 && len(e.env.enclosing) == 0 {
+	if !s.Restated || len(e.env.enclosing) > 0 || !e.statedAround(s) {
+		return ec
+	}
+	if len(e.env.restating) > 0 {
 		ec.frames = append(append([]frame(nil), e.env.restating...), ec.frames...)
 	}
+	if ec.features == nil {
+		ec.features = e.env.restatingFeatures
+	}
 	return ec
+}
+
+// statedAround reports a restated declaration stated by a calc declared in the behavior
+// the running calc is nested in, whose run the restating frames hold: not one stated
+// by a calc declared elsewhere, which reads none of that run's bindings.
+func (e *stmtEngine) statedAround(s lower.Declare) bool {
+	host, ok := e.host.(*calcStmtHost)
+	return ok && declaredWithin(enclosingBehavior(s.Symbol), enclosingBehavior(host.shape.Sym))
 }
 
 // assign runs an assignment statement and returns the value it wrote.

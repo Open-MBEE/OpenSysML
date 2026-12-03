@@ -30,6 +30,9 @@
     "retypedTol": {"type": "Boolean", "value": true},
     "retypedTight": {"type": "Integer", "value": 2},
     "nestedResult": {"type": "Integer", "value": 77},
-    "nestedInvoked": {"type": "Integer", "value": 40}
+    "nestedInvoked": {"type": "Integer", "value": 40},
+    "nestedOutside": {"type": "Integer", "value": 40},
+    "boundLow": {"type": "Boolean", "value": false},
+    "boundHigh": {"type": "Boolean", "value": true}
   }
 }
