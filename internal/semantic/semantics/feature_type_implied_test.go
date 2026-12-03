@@ -71,6 +71,8 @@ func TestReflectiveFeatureTypesUnionTheImpliedSubsettingsTypes(t *testing.T) {
 		succession redefines named first a then b;
 	}
 	variation part v : PD { variant r; }
+	metadata def Note { ref cited; }
+	metadata note : Note { cited = r; }
 }`
 	m, root := libraryModelWithDoc(t, "reflective-implied-types.sysml", src)
 	for _, tc := range []struct{ path, want string }{
@@ -81,6 +83,7 @@ func TestReflectiveFeatureTypesUnionTheImpliedSubsettingsTypes(t *testing.T) {
 		{"P::A::named", "P::A Occurrences::HappensBefore"},
 		{"P::B::named", "P::A Occurrences::HappensBefore"},
 		{"P::v::r", "P::PD"},
+		{"P::note::cited", "Base::Anything"},
 	} {
 		types, ok := m.ReflectiveFeatureTypes(nestedSym(t, root, tc.path))
 		if got := fqnsOf(m, types); !ok || got != tc.want {

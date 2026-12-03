@@ -44,8 +44,7 @@ func (m *Model) unionGeneralsTypes(sym *symbols.Symbol, types []*symbols.Symbol,
 	if isVariantReferenceSymbol(sym) {
 		return types
 	}
-	implied := m.ImplicitGenerals(sym)
-	for _, general := range implied {
+	for _, general := range m.ImplicitGenerals(sym) {
 		switch {
 		case general == nil:
 		case general.IsFeature():
@@ -54,8 +53,10 @@ func (m *Model) unionGeneralsTypes(sym *symbols.Symbol, types []*symbols.Symbol,
 			add(general)
 		}
 	}
+	// The feature value's general stays out, as in FeatureTypeSet (KerML 8.4.4.11).
+	outside := m.generalsOutsideTyping(sym)
 	for _, general := range m.DirectSupertypes(sym) {
-		if general.IsFeature() && !containsElement(implied, general) {
+		if general.IsFeature() && !containsElement(outside, general) {
 			types = m.unionGeneralsTypes(general, types, seen)
 		}
 	}
