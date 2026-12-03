@@ -4635,6 +4635,13 @@ func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.Re
 	written := map[headClause]bool{}
 	var words []string
 	clause := func(kind ast.RelationshipKind, names []string) {
+		if kind == ast.RelChains {
+			// `chains` takes one chain, not a list (KerML 8.2.4.3.1 ChainingPart).
+			for _, name := range names {
+				words = append(words, relationshipSyntax[kind], name)
+			}
+			return
+		}
 		text := strings.Join(names, ", ")
 		// A multiplicity no membership places follows the first typing clause.
 		if kind == ast.RelTyping && !placed {

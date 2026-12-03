@@ -307,3 +307,31 @@ func TestUnresolvedQualifiedChainsClauseStaysItsOwnClauseFromInterchange(t *test
 		t.Errorf("the notation read back should state %q\n%s", want, back)
 	}
 }
+
+// Each unresolved qualified `chains` clause reads back from -interchange under its own keyword,
+// never as a comma list, which KerML 8.2.4.3.1 ChainingPart does not parse; the text converts again.
+func TestSeveralUnresolvedChainsClausesReadBackAsClausesFromInterchange(t *testing.T) {
+	t.Parallel()
+	const head = "package P {\n    package X { feature c; }\n    package Y { feature d; }\n    classifier B { feature e; }\n    classifier A { feature b : B; }\n    feature a : A;\n    feature f chains "
+	for _, chains := range []string{"a chains X::c chains Y::d", "a.b chains X::c chains Y::d", "a.b chains X::c"} {
+		options := convert.Options{Interchange: true}
+		document, err := convert.ConvertWith("c.kerml", []byte(head+chains+";\n}\n"), convert.FormatSysML, convert.FormatAPIJSON, options)
+		if err != nil {
+			t.Fatalf("%s: to api-json: %v", chains, err)
+		}
+		back, err := convert.Convert("c.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+		if err != nil {
+			t.Errorf("%s: read back: %v", chains, err)
+			continue
+		}
+		if want := "feature f chains " + chains + ";"; !strings.Contains(string(back), want) {
+			t.Errorf("the notation read back should state %q\n%s", want, back)
+		}
+		again, err := convert.ConvertWith("c.kerml", back, convert.FormatSysML, convert.FormatAPIJSON, options)
+		if err != nil {
+			t.Errorf("%s: the notation read back does not convert again: %v", chains, err)
+		} else if string(again) != string(document) {
+			t.Errorf("%s: the notation read back converts to a different document", chains)
+		}
+	}
+}
