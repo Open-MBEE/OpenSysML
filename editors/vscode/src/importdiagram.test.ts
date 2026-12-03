@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { importReport } from "./importdiagram";
+import { DEFAULT_IMPORT_INTO, IMPORT_INTOS, importIntoOf, importParams, importReport } from "./importdiagram";
 import type { ImportDiagramResult } from "./protocol";
 
 const move = { kind: "move", target: "Vehicle::Car", cell: "c1" };
@@ -66,4 +66,19 @@ test("imported edits that left something alone are a warning listing it", () => 
     message: "2 layout edits imported from car.drawio into Vehicle::Overview; 1 cells name no element",
     applies: true,
   });
+});
+
+test("the import command sends inline when the setting writes beside the elements, and not otherwise", () => {
+  const uri = "file:///models/car.sysml";
+  assert.deepEqual(importParams(uri, "/models/car.drawio", "elements"), { textDocument: { uri }, path: "/models/car.drawio", inline: true });
+  assert.deepEqual(importParams(uri, "/models/car.drawio", "view"), { textDocument: { uri }, path: "/models/car.drawio" });
+});
+
+test("the import setting is the view's body or the elements, and the view's body for anything else", () => {
+  assert.deepEqual([...IMPORT_INTOS], ["view", "elements"]);
+  assert.equal(DEFAULT_IMPORT_INTO, "view");
+  assert.equal(importIntoOf("elements"), "elements");
+  for (const value of [undefined, null, "", "inline", "Elements", true]) {
+    assert.equal(importIntoOf(value), "view");
+  }
 });

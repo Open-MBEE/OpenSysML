@@ -172,6 +172,17 @@ test("autoLayout with free ignores the model's placements and routes an edge the
   assert.ok(free.nodes.get("a")!.y < free.nodes.get("b")!.y && free.nodes.get("b")!.y < free.nodes.get("c")!.y);
 });
 
+test("autoLayout lays a case diagram out, its cases and roles apart", async () => {
+  const drawing = rendering(
+    [node("c", "Charge", { kind: "use case" }), node("d", "driver", { kind: "actor" })],
+    [edge("d", "c", { kind: "association" })],
+    { kind: "case" },
+  );
+  const laid = (await autoLayout(drawing))!;
+  assert.ok(laid, "a case diagram is laid out");
+  assert.ok(disjoint(boxOf(laid, "c"), boxOf(laid, "d")));
+});
+
 test("autoLayout declines a kind with no canvas and a rendering over the limit", async () => {
   assert.equal(await autoLayout(rendering([node("a", "a")], [], { kind: "sequence" })), undefined);
   const many = Array.from({ length: AUTO_LAYOUT_LIMIT + 1 }, (_, i) => node(`n${i}`, `n${i}`));
