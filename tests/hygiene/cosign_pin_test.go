@@ -6,13 +6,14 @@ import (
 	"testing"
 )
 
-// The release, the nightly and the PyPI workflow sign and verify one manifest
+// The release, the nightly and the PyPI and NuGet workflows sign and verify one manifest
 // format, so they pin one cosign: a bump that misses a file fails here.
 func TestCosignIsPinnedAtOneVersionEverywhere(t *testing.T) {
 	pins := map[string]*regexp.Regexp{
-		"../../.circleci/config.yml":               regexp.MustCompile(`github\.com/sigstore/cosign/v\d+/cmd/cosign@(\S+)`),
-		"../../.github/workflows/nightly.yml":      regexp.MustCompile(`cosign-release:\s*(\S+)`),
-		"../../.github/workflows/release-pypi.yml": regexp.MustCompile(`cosign-release:\s*(\S+)`),
+		"../../.circleci/config.yml":                regexp.MustCompile(`github\.com/sigstore/cosign/v\d+/cmd/cosign@(\S+)`),
+		"../../.github/workflows/nightly.yml":       regexp.MustCompile(`cosign-release:\s*(\S+)`),
+		"../../.github/workflows/release-pypi.yml":  regexp.MustCompile(`cosign-release:\s*(\S+)`),
+		"../../.github/workflows/release-nuget.yml": regexp.MustCompile(`cosign-release:\s*(\S+)`),
 	}
 	exact := regexp.MustCompile(`^v\d+\.\d+\.\d+$`)
 	versions := map[string]string{}
