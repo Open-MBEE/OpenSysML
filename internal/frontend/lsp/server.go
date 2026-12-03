@@ -68,6 +68,9 @@ type Server struct {
 	completionMarkdown bool
 	// crossDocument records that the client advertised CrossDocumentCapability.
 	crossDocument bool
+	// watchedFilesRegistration records that the client watches files for the
+	// server once it registers workspace/didChangeWatchedFiles.
+	watchedFilesRegistration bool
 	// keepLineBreaks makes formatting keep the author's line breaks instead of
 	// laying statements out one per line: the keepLineBreaks setting.
 	keepLineBreaks bool

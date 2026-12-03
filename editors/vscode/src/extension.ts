@@ -39,7 +39,6 @@ const crossDocumentFeature: StaticFeature = {
 
 let client: LanguageClient | undefined;
 let output: vscode.OutputChannel;
-let watcher: vscode.FileSystemWatcher;
 let diagrams: DiagramPanels;
 let documents: DocumentRendering;
 let stdlib: StdlibDocuments;
@@ -56,13 +55,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   output = vscode.window.createOutputChannel("SysML v2");
   context.subscriptions.push(output);
   extensionVersion = declaredVersion(context.extension.packageJSON);
-
-  // One watcher for the whole session: a per-start watcher would outlive the
-  // client that used it and pile up over restarts.
-  // The project interchange file and archives are watched too: a usage added
-  // or a project installed changes which installed projects the server indexes.
-  watcher = vscode.workspace.createFileSystemWatcher("**/{*.sysml,*.kerml,*.kpar,.project.json}");
-  context.subscriptions.push(watcher);
 
   // The panel is the client of the server's render methods, and is registered
   // only once a server that serves them has started.
@@ -141,7 +133,6 @@ async function startClient(): Promise<void> {
     documentSelector: documentSelector(STDLIB_SCHEME),
     outputChannel: output,
     initializationOptions: serverSettings(config),
-    synchronize: { fileEvents: watcher },
     middleware: {
       // A reference-count lens resolves to the editor's references peek, whose
       // arguments the server can only state in protocol form.

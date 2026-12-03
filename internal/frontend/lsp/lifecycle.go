@@ -6,6 +6,8 @@ import (
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
 // Initialize advertises the server capabilities this plan implements and records
@@ -22,6 +24,9 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 		s.setHoverMarkdown(clientRendersMarkdownHover(params.Capabilities))
 		s.setCompletionMarkdown(clientRendersMarkdownCompletion(params.Capabilities))
 		s.setCrossDocument(clientAdvertisesCrossDocument(params.Capabilities))
+		s.mu.Lock()
+		s.watchedFilesRegistration = clientRegistersWatchedFiles(params.Capabilities)
+		s.mu.Unlock()
 	}
 	// The custom methods this build serves, which the protocol does not know.
 	experimental, err := lspMarshal(customCapabilities())
@@ -117,11 +122,51 @@ func clientAdvertisesCrossDocument(caps protocol.ClientCapabilities) bool {
 	return experimental[CrossDocumentCapability] == true
 }
 
-// Initialized indexes the session's folders, so cross-file names resolve without
-// the editor having opened every file.
+// clientRegistersWatchedFiles reports whether the client accepts a dynamic
+// registration for workspace/didChangeWatchedFiles.
+func clientRegistersWatchedFiles(caps protocol.ClientCapabilities) bool {
+	if caps.Workspace == nil || caps.Workspace.DidChangeWatchedFiles == nil {
+		return false
+	}
+	dynamic := caps.Workspace.DidChangeWatchedFiles.DynamicRegistration
+	return dynamic != nil && *dynamic
+}
+
+// watchedFileGlobs are the files whose changes on disk DidChangeWatchedFiles
+// reindexes: model sources, project interchange files and archives.
+var watchedFileGlobs = []protocol.Pattern{"**/*.sysml", "**/*.kerml", "**/*.kpar", "**/" + project.ProjectFile}
+
+// Initialized asks a client that can to watch the files DidChangeWatchedFiles
+// serves, then indexes the session's folders so cross-file names resolve.
 func (s *Server) Initialized(ctx context.Context, params *protocol.InitializedParams) error {
+	s.mu.Lock()
+	register := s.watchedFilesRegistration && s.client != nil
+	s.mu.Unlock()
+	if register {
+		if err := s.registerWatchedFiles(ctx); err != nil {
+			_ = s.client.LogMessage(ctx, &protocol.LogMessageParams{Type: protocol.MessageTypeWarning, Message: "file watching unavailable: " + err.Error()})
+		}
+	}
 	s.loadFolders(ctx)
 	return nil
+}
+
+// registerWatchedFiles registers workspace/didChangeWatchedFiles for
+// watchedFileGlobs, so changes made outside the editor reach the server.
+func (s *Server) registerWatchedFiles(ctx context.Context) error {
+	watchers := make([]protocol.FileSystemWatcher, len(watchedFileGlobs))
+	for i, glob := range watchedFileGlobs {
+		watchers[i] = protocol.FileSystemWatcher{GlobPattern: glob}
+	}
+	options, err := lspMarshal(protocol.DidChangeWatchedFilesRegistrationOptions{Watchers: watchers})
+	if err != nil {
+		return err
+	}
+	return s.client.RegisterCapability(ctx, &protocol.RegistrationParams{Registrations: []protocol.Registration{{
+		ID:              protocol.MethodWorkspaceDidChangeWatchedFiles,
+		Method:          protocol.MethodWorkspaceDidChangeWatchedFiles,
+		RegisterOptions: options,
+	}}})
 }
 
 // Shutdown prepares the server for exit: the session stays readable, but only
