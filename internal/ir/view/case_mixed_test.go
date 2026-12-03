@@ -1214,3 +1214,43 @@ func TestEdgeKindNamesEveryKind(t *testing.T) {
 		t.Errorf("EdgeKind(edgeKindCount).String() = %q, want %q", got, "edge")
 	}
 }
+
+// A role two cases have, one declaring and one inheriting it, is drawn once per
+// case, each node placed by the Layout naming the role as that case's.
+func TestCaseInheritedRolesArePositionedPerCase(t *testing.T) {
+	src := `package Trips {
+    private import DiagramLayout::*;
+    private import OpenSysMLRenderings::*;
+    use case def Base {
+        subject s;
+        actor driver;
+        objective { doc /* Arrive safely. */ }
+    }
+    use case def Trip :> Base;
+    view trips : CaseView {
+        expose Base; expose Trip;
+        metadata Layout about Base::driver { x = 1; y = 1; }
+        metadata Layout about Trip::driver { x = 10; y = 10; }
+        metadata Layout about Base::s { x = 2; y = 2; }
+    }
+}
+`
+	rendering, _, _ := renderModel(t, []string{"trips.sysml"}, []string{src}, "Trips::trips", "Trips::Base")
+	if len(rendering.Notices) != 0 {
+		t.Errorf("notices = %v, want none", rendering.Notices)
+	}
+	placed := map[string][]float64{}
+	for _, node := range rendering.Roots {
+		if node.Geometry != nil {
+			placed[node.Name] = append(placed[node.Name], node.Geometry.X)
+		}
+	}
+	// The inheriting case falls back to the declaring case's Layout where none names the role as its own.
+	want := map[string][]float64{"driver": {1, 10}, "s": {2, 2}}
+	if !reflect.DeepEqual(placed, want) {
+		t.Errorf("role placements = %v, want %v", placed, want)
+	}
+}
+
+// A Layout naming an inherited role as the inheriting case's places that case's
+// node only, quoted names included; the declaring case's own role stays unplaced.
