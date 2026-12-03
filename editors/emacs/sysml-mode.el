@@ -326,6 +326,8 @@ quoted name and a number are `other', so their text is never read as code."
     (cond
      ((looking-at-p "//\\|/\\*")
       (setq kind (if (looking-at-p "//") 'note 'comment))
+      ;; The first slash of `//*' is punctuation before a block comment.
+      (when (looking-at-p "//\\*") (forward-char))
       ;; A comment left open runs to the end of the buffer.
       (unless (forward-comment 1) (goto-char (point-max))))
      ((eq (char-syntax (char-after)) ?\")
@@ -367,7 +369,7 @@ clause whose keyword began a line above."
       (setq last-code (sysml--statement-start))
       (while (progn (skip-chars-forward " \t\n\r\f" target)
                     (not level-known))
-        (setq level-known (= (point) target))
+        (setq level-known (>= (point) target))
         (let* ((line-start (save-excursion (skip-chars-backward " \t") (bolp)))
                (ended (or body-ended (member last-code sysml--statement-end)))
                (token (unless (eolp) (sysml--read-token)))

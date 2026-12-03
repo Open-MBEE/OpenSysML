@@ -209,6 +209,10 @@
   (should (equal (sysml-test--indented "part 'from'\nx; // to\npart y\n\"and\";\n")
                  "part 'from'\nx; // to\npart y\n\"and\";\n")))
 
+(ert-deftest sysml-mode-indents-past-a-multi-line-note ()
+  (should (equal (sysml-test--indented "part a //* a\nnote */\nsubsets\nb;\n//* n */\npart c;\n")
+                 "part a //* a\nnote */\n    subsets\n        b;\n//* n */\npart c;\n")))
+
 (ert-deftest sysml-mode-indents-a-blank-line-as-the-text-to-come ()
   (dolist (case '(("attribute t = 1 +\n" . 4)
                   ("part rim subsets\n" . 4)
