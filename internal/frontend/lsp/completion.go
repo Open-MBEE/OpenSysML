@@ -671,7 +671,7 @@ func writtenName(content []byte, i int) source.Span {
 		i = len(content)
 	}
 	start := typedNameStart(content, i)
-	end := nameEnd(content, start)
+	end := writtenEnd(content, start, i)
 	if end < i {
 		// The quoted name before i is closed, or not closed on its line: nothing follows the cursor.
 		return source.Span{Offset: start, Len: i - start}
@@ -694,7 +694,7 @@ func writtenQualifier(content []byte, i int) source.Span {
 		i = len(content)
 	}
 	start := typedNameStart(content, i)
-	end := nameEnd(content, start)
+	end := writtenEnd(content, start, i)
 	if end >= i && end > start && end+2 <= len(content) && content[end] == ':' && content[end+1] == ':' && nameEnd(content, end+2) > end+2 {
 		return source.Span{Offset: start, Len: end + 2 - start}
 	}
@@ -712,7 +712,21 @@ func writtenSegment(content []byte, i int) source.Span {
 		i = len(content)
 	}
 	start := typedNameStart(content, i)
-	return source.Span{Offset: start, Len: max(nameEnd(content, start), i) - start}
+	return source.Span{Offset: start, Len: max(writtenEnd(content, start, i), i) - start}
+}
+
+// writtenEnd returns the end of the name starting at start, as nameEnd, and start where the cursor at
+// i stands before a keyword there: `of |from a` writes no name yet, and `from` is not one to replace.
+func writtenEnd(content []byte, start, i int) int {
+	end := nameEnd(content, start)
+	if i != start || !source.IsKeyword(string(content[start:end])) {
+		return end
+	}
+	if bytes.HasSuffix(content[:start], []byte("::")) || bytes.HasPrefix(content[end:], []byte("::")) {
+		// A segment of a qualified name is a name, whatever word it is.
+		return end
+	}
+	return start
 }
 
 // nameEnd returns the offset at which the name starting at i ends, a quoted name past its closing
@@ -956,7 +970,7 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 // the keywords that may stand in place of that name: the clauses an unnamed flow payload opens with.
 func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage, named bool, opening []string) {
 	offset = typedNameStart(content, min(offset, len(content)))
-	afterOf, inList, target, bounds, bounded, usage := false, false, false, false, false, true
+	afterOf, inList, target, bounds, bounded, flowing, usage := false, false, false, false, false, false, true
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
 	qualified := false
 	for t := lx.Next(); t.Kind != lexer.EOF; t = lx.Next() {
@@ -974,6 +988,9 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			qualified, target = false, false
 		case t.Kind == lexer.ColonColon, t.Kind == lexer.Dot:
 			qualified, target = true, false
+		case t.Kind == lexer.Keyword && (t.KeywordID == "flow" || t.KeywordID == "message"):
+			// Only these declare a payload after `of`; a binding or a featuring names a feature there.
+			flowing, inList, target = true, false, false
 		case t.Kind == lexer.Keyword && t.KeywordID == "of":
 			// The name after `of` is the payload's type until more is written.
 			afterOf, inList, target, bounded, specializing, redefining = true, false, true, false, false, false
@@ -999,7 +1016,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 	}
 	target = target && !bounds
 	switch {
-	case !target || !afterOf || inList:
+	case !target || !afterOf || !flowing || inList:
 	case bounded:
 		// `of [1] default …` is no payload: a value needs a specialization before it there.
 		opening = payloadClauses[:len(payloadClauses)-1]

@@ -103,6 +103,12 @@ func completionAt(t *testing.T, src, marker string) map[string]protocol.Completi
 // Markdown in completion item documentation.
 func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string]protocol.CompletionItem {
 	t.Helper()
+	return completionInFile(t, "/tmp/completion.sysml", src, marker, markdown)
+}
+
+// completionInFile is completionAtFor for a document of the given path, whose extension picks the language.
+func completionInFile(t *testing.T, path, src, marker string, markdown bool) map[string]protocol.CompletionItem {
+	t.Helper()
 	cut := strings.Index(src, marker)
 	if cut < 0 {
 		t.Fatalf("marker %q not found in source", marker)
@@ -112,7 +118,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 	if markdown {
 		initMarkdownCompletion(t, s)
 	}
-	name := uri.File("/tmp/completion.sysml").FsPath()
+	name := uri.File(path).FsPath()
 	ws.Open(name, []byte(src), 1)
 
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{

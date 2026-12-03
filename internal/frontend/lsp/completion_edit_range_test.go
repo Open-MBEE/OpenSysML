@@ -40,7 +40,13 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 		{"qualifier within a basic name", "part c :> p", "a;", "X", "p", "X::"},
 		{"name within a basic name", "part c :> p", "a;", "pa", "pa", "pa"},
 		{"name in an empty slot", "part c :> ", " ;", "pa", "", "pa"},
-		{"keyword before a name", "", "part c;", "private", "part", "private"},
+		{"keyword before a keyword", "", "part c;", "private", "", "private"},
+		{"clause keyword before a flow's from", "flow f of ", "from a.o to b.i;", "default", "", "default"},
+		{"name before a flow's from", "flow f of ", "from a.o to b.i;", "pa", "", "pa"},
+		{"package before a flow's from", "flow f of ", "from a.o to b.i;", "X", "", "X"},
+		{"clause keyword within a word before a flow's from", "flow f of de", " from a.o to b.i;", "default", "de", "default"},
+		{"package before a keyword", "item m : ", "default 1;", "User", "", "User"},
+		{"member spelled as a keyword", "flow f of x :>> X::", "default from a.o to b.i;", "spare", "default", "spare"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before := head + c.before
@@ -85,6 +91,12 @@ func TestCompletionKeywordsAtADeclarationsTarget(t *testing.T) {
 		{"message payload", "message m of ", " from a to b;", "crosses default redefines references subsets"},
 		{"typing of a named flow payload", "flow f of x : ", " from a.o to b.i;", ""},
 		{"target of an unnamed flow payload", "flow f of redefines ", " from a.o to b.i;", ""},
+		{"binding's end", "binding bnd of ", "a = b;", ""},
+		{"binding's end in an empty slot", "binding b of ", " = b.i;", ""},
+		{"succession flow payload", "succession flow sf of ", " from a.o to b.i;", "crosses default redefines references subsets"},
+		{"flow payload before its from", "flow f of ", "from a.o to b.i;", "crosses default redefines references subsets"},
+		{"featuring's feature", "featuring of ", " by P;", ""},
+		{"featuring's feature after its name", "featuring g of ", " by P;", ""},
 		{"subsetting", "part c :> ", "'my part';", ""},
 		{"subsetting inside a quoted name", "part c :> 'my", " part';", ""},
 		{"redefinition", "part c :>> ", ";", ""},
@@ -108,6 +120,37 @@ func TestCompletionKeywordsAtADeclarationsTarget(t *testing.T) {
 			}
 			slices.Sort(keywords)
 			if got := strings.Join(keywords, " "); c.keywords == "all" && len(keywords) < 100 || c.keywords != "all" && got != c.keywords {
+				t.Errorf("%d keywords are offered (%.6q), want %q", len(keywords), keywords, c.keywords)
+			}
+		})
+	}
+}
+
+// A payload is what a flow's `of` opens; a KerML binding's or featuring's `of` names a feature, and no
+// clause keyword stands in place of that name.
+func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
+	const head = "package K {\n\tclass T;\n\tfeature a; feature b; feature f;\n\tstep s { out o; } step r { in i; }\n\t"
+	const tail = "\n}\n"
+	for _, c := range []struct {
+		name, before, after string
+		keywords            string
+	}{
+		{"binding's end", "binding bnd of ", "a = b;", ""},
+		{"featuring's feature", "featuring ft of ", "f by T;", ""},
+		{"featuring's feature with no name", "featuring of ", "f by T;", ""},
+		{"inverting's feature", "inverting iv inverse a of ", "b;", ""},
+		{"flow payload", "flow fl of ", " from s.o to r.i;", "crosses default redefines references subsets"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			before := head + c.before
+			var keywords []string
+			for label, item := range completionInFile(t, "/tmp/completion.kerml", before+c.after+tail, before, false) {
+				if item.Kind == protocol.CompletionItemKindKeyword {
+					keywords = append(keywords, label)
+				}
+			}
+			slices.Sort(keywords)
+			if got := strings.Join(keywords, " "); got != c.keywords {
 				t.Errorf("%d keywords are offered (%.6q), want %q", len(keywords), keywords, c.keywords)
 			}
 		})
