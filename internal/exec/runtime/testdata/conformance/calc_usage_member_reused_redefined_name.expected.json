@@ -65,6 +65,9 @@
     "nestedLocalHigh": {"type": "Boolean", "value": false},
     "nestedDeepHigh": {"type": "Boolean", "value": true},
     "nestedDeepLow": {"type": "Boolean", "value": false},
+    "qualifiedChild": {"type": "Boolean", "value": true},
+    "reassigned": {"type": "Boolean", "value": true},
+    "rebound": {"type": "Boolean", "value": true},
     "sameNameHigh": {"type": "Boolean", "value": true},
     "sameNameLow": {"type": "Boolean", "value": false}
   }

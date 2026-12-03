@@ -125,7 +125,8 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		negated:  NegatedDecl(sym),
 	}
 	var hosting map[string]scopedExpr
-	if shape.hosted {
+	if shape.hosted && len(enclosing) > 0 {
+		// Invoked outside a check of its host, it reads none of the invoker's features.
 		hosting = ec.hostFeatures()
 	}
 	if len(enclosing) > 0 || len(hosting) > 0 {
@@ -249,12 +250,12 @@ func (ec *EvalContext) hostFeatures() map[string]scopedExpr {
 	return out
 }
 
-// checkOf is the frames through the innermost check of constraint in frames, none
-// when no check of it is being evaluated.
+// checkOf is frames when they hold a check of constraint being evaluated, none otherwise:
+// the frames above the check are its body's, holding what its steps assigned so far.
 func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
-	for i := len(frames) - 1; i >= 0; i-- {
-		if frames[i].runs(ctx, constraint) {
-			return frames[:i+1]
+	for _, f := range frames {
+		if f.runs(ctx, constraint) {
+			return frames
 		}
 	}
 	return nil

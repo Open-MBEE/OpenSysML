@@ -190,6 +190,28 @@ package test {
 		}
 		return ok : Boolean = a(50);
 	}
+	constraint def Limited {
+		attribute lim : Integer = 60;
+		constraint child { in v : Integer; v < lim }
+		child(50)
+	}
+	constraint def Borrowing {
+		attribute lim : Integer = 10;
+		Limited::child(50)
+	}
+	constraint def Under60 { in v : Integer; v < 60 }
+	constraint def Reassigned {
+		in v : Integer;
+		constraint s { v < 60 }
+		assign v := 10;
+		s()
+	}
+	constraint def Rebound {
+		in v : Integer;
+		constraint s : Under60 { in v = v; }
+		assign v := 10;
+		s()
+	}
 	calc def Echo { in x : Integer; return r : Integer = x + 1; }
 	constraint def SameName {
 		in x : Integer;
@@ -302,6 +324,9 @@ package test {
 		attribute nestedLocalHigh : Boolean = NestedLocal(70);
 		attribute nestedDeepHigh : Boolean = NestedDeep(60);
 		attribute nestedDeepLow : Boolean = NestedDeep(10);
+		attribute qualifiedChild : Boolean = Borrowing();
+		attribute reassigned : Boolean = Reassigned(100);
+		attribute rebound : Boolean = Rebound(100);
 		attribute sameNameHigh : Boolean = SameName(5);
 		attribute sameNameLow : Boolean = SameName(1);
 	}
