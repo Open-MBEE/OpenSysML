@@ -35,8 +35,18 @@ func TestBareLoopAndConditionalOwnTheirUserKeywords(t *testing.T) {
 			nodes++
 			keywords := 0
 			for _, owned := range model.OwnedMemberships(node) {
-				if member := owned.Implicit.Member; member != nil && member.Kind == symbols.SymbolMetadataUsage {
+				member := owned.Implicit.Member
+				if member == nil {
+					continue
+				}
+				if member.Kind == symbols.SymbolMetadataUsage {
 					keywords++
+				}
+				// The `{ … }` body a loop owns shares the loop's scope and none of its keywords.
+				for _, inner := range model.OwnedMemberships(member) {
+					if m := inner.Implicit.Member; m != nil && m.Kind == symbols.SymbolMetadataUsage && member.Kind != symbols.SymbolMetadataUsage {
+						t.Errorf("the body of %T owns the loop's user keyword", node.Decl)
+					}
 				}
 			}
 			if keywords != 1 {
