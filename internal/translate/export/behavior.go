@@ -898,15 +898,20 @@ func (e *encoder) transitionSuccession(subject rdf.Term, n *ast.TransitionMember
 	if err != nil {
 		return rdf.Term{}, rdf.Term{}, err
 	}
+	sourceUnresolved := unresolvedName(source)
+	targetUnresolved := unresolvedName(targetReference)
 	for _, end := range []struct {
 		term             rdf.Term
 		feature, related string
 	}{{source, pSourceFeature, pSource}, {targetReference, pTargetFeature, pTarget}} {
 		// An end that names nothing resolved leaves the succession relating neither (KerML 8.3.4.5.3):
 		// it states that name alone, as a `first a then b;` does.
-		if unresolvedName(source) || unresolvedName(targetReference) {
+		if sourceUnresolved || targetUnresolved {
 			if unresolvedName(end.term) {
 				e.graph.Add(succession, e.sysml(end.feature), end.term)
+			} else if end.related == pSource && end.term.IsIRI() {
+				// The resolved first end stays the Relationship::source.
+				e.graph.Add(succession, e.sysml(pSource), end.term)
 			}
 			continue
 		}

@@ -3,6 +3,7 @@ package export_test
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
@@ -130,26 +131,25 @@ func TestUnresolvedSuccessionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	properties := []string{"relatedFeature", "sourceFeature", "targetFeature", "source", "target"}
-	var answered []bool
+	var answered []string
 	for _, element := range elements {
 		if element["@type"] != "SuccessionAsUsage" {
 			continue
 		}
-		stated := 0
+		var stated []string
 		for _, property := range properties {
 			if element[property] != nil {
-				stated++
+				stated = append(stated, property)
 			}
 		}
-		if stated != 0 && stated != len(properties) {
-			t.Errorf("succession %v states %d of %v, want all or none", element["@id"], stated, properties)
-		}
-		answered = append(answered, stated > 0)
+		answered = append(answered, strings.Join(stated, " "))
 	}
-	// In source order: only the two successions with both ends resolved answer.
-	want := []bool{false, true, false, false, false, true, false, false, false}
+	// In source order. Only a succession with both ends resolved answers its end features; one whose
+	// second end alone names nothing keeps its resolved first end as its Relationship::source.
+	const all, first, none = "relatedFeature sourceFeature targetFeature source target", "source", ""
+	want := []string{none, all, first, none, first, all, first, none, first}
 	if !slices.Equal(answered, want) {
-		t.Errorf("successions answering their end features = %v, want %v", answered, want)
+		t.Errorf("successions answering their end features = %q, want %q", answered, want)
 	}
 	back, err := convert.Convert("m.json", out, convert.FormatAPIJSON, convert.FormatSysML)
 	if err != nil {
@@ -169,6 +169,7 @@ func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
             part b;
             connect missing to b;
             connect a to b;
+            connect a to missing;
         }
     }
 `
@@ -186,14 +187,67 @@ func TestUnresolvedConnectionEndLeavesEndFeaturesUnanswered(t *testing.T) {
 			continue
 		}
 		var row []bool
-		for _, property := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
+		for _, property := range []string{"relatedFeature", "sourceFeature", "targetFeature", "source"} {
 			_, ok := element[property]
 			row = append(row, ok)
 		}
 		stated = append(stated, row)
 	}
-	want := [][]bool{{false, false, false}, {true, true, true}}
-	if len(stated) != len(want) || !slices.Equal(stated[0], want[0]) || !slices.Equal(stated[1], want[1]) {
-		t.Errorf("relatedFeature, sourceFeature, targetFeature stated per connection = %v, want %v", stated, want)
+	// The last keeps its resolved first end as its Relationship::source.
+	want := [][]bool{{false, false, false, false}, {true, true, true, true}, {false, false, false, true}}
+	if !slices.EqualFunc(stated, want, slices.Equal[[]bool]) {
+		t.Errorf("relatedFeature, sourceFeature, targetFeature, source stated per connection = %v, want %v", stated, want)
+	}
+}
+
+// A transition or succession whose target is a library member (`then done`) relates both of its ends: the
+// library element is linked, not left out as a name nothing declares would be.
+func TestLibraryTargetIsARelatedFeature(t *testing.T) {
+	const src = `package T {
+	state def S {
+		state a;
+		transition t1 first a then done;
+	}
+	action def A {
+		action x;
+		first x then done;
+	}
+}
+`
+	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	var elements []map[string]any
+	if err := json.Unmarshal(out, &elements); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	successions := 0
+	for _, element := range elements {
+		if element["@type"] != "SuccessionAsUsage" {
+			continue
+		}
+		successions++
+		related, _ := element["relatedFeature"].([]any)
+		targets, _ := element["targetFeature"].([]any)
+		if len(related) != 2 || len(targets) != 1 || element["sourceFeature"] == nil {
+			t.Errorf("succession %v: relatedFeature = %v, sourceFeature = %v, targetFeature = %v, want both ends", element["@id"], related, element["sourceFeature"], targets)
+		}
+	}
+	if successions != 2 {
+		t.Fatalf("got %d successions, want 2", successions)
+	}
+	for _, format := range []convert.Format{convert.FormatAPIJSON, convert.FormatTurtle} {
+		graph, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, format)
+		if err != nil {
+			t.Fatalf("to %v: %v", format, err)
+		}
+		back, err := convert.Convert("m", graph, format, convert.FormatSysML)
+		if err != nil {
+			t.Fatalf("from %v: %v", format, err)
+		}
+		if string(back) != src {
+			t.Errorf("%v round trip =\n%s\nwant\n%s", format, back, src)
+		}
 	}
 }

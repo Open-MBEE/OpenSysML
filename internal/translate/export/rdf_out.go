@@ -2849,9 +2849,12 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 		}
 		// Keep the term the end's ReferenceSubsetting reaches, as reflection
 		// derives it; the selector stays on the end the connectorEnd links reach.
-		if !end.noCollapse && !e.connectorEndUnresolved(end.ownerSym) {
-			related := end.targetTerm.Value == ""
+		if related := end.targetTerm.Value == ""; end.noCollapse {
+		} else if !e.connectorEndUnresolved(end.ownerSym) {
 			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
+		} else if related && end.ends == 2 && end.index == 0 && reference.IsIRI() {
+			// The resolved first end stays the Relationship::source.
+			e.graph.Add(subject, e.sysml(pSource), reference)
 		}
 	}
 	if err := e.multiplicity(feature, end.owner, end.mult); err != nil {
@@ -3711,6 +3714,14 @@ func (e *encoder) edgeReference(name *ast.QualifiedName) rdf.Term {
 	sym, ok := e.links[name]
 	if !ok {
 		sym, ok = e.res.EndSymbol(name)
+	}
+	if !ok {
+		// A name the edge judgement leaves alone still names a library member (`then done`).
+		if member, found := e.res.PartSymbol(name, len(name.Parts)-1); found {
+			if _, library := e.ids.libraryElement(member); library {
+				sym, ok = member, true
+			}
+		}
 	}
 	return e.linkOrText(name, sym, ok)
 }
