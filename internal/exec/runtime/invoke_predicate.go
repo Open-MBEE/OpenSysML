@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
-	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -98,9 +97,11 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	}
 	var site calcBindingSite
 	if shape.hosted {
-		// No run of the constraint the usage is declared in encloses it: its own
-		// bindings read the evaluation invoking it.
+		// No run of the constraint the usage is declared in encloses it: its own bindings read the
+		// evaluation invoking it and the inputs bound so far, within the invocation's own activation.
 		site.nested = ec.nestedEnv(ctx.calcScope(sym, sym, ec.scope))
+		site.nested.activation = activation
+		site.nested.pushFrame(env)
 	}
 	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, site); err != nil {
 		if binder.trace != nil {
@@ -119,7 +120,7 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		negated:  NegatedDecl(sym),
 	}
 	if len(enclosing) > 0 {
-		check.host, check.inherited = enclosingBehavior(sym), env.only(shape.ParamNames)
+		check.around = &predicateRun{host: enclosingBehavior(sym), frames: enclosing, shape: shape}
 	}
 	holds, err := ctx.evaluateConditions(check, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
 	if errors.Is(err, ErrViolated) {
@@ -241,17 +242,6 @@ func flattenFrames(frames []frame) frame {
 		out.merged = append(out.merged, f.merged...)
 	}
 	return out
-}
-
-// only is f with the bindings of names alone visible.
-func (f frame) only(names []string) frame {
-	visible := make(map[string]bool, len(names))
-	for _, name := range names {
-		name = program.Canonical(f.aliases, name)
-		visible[name] = f.visible == nil || f.visible[name]
-	}
-	f.visible = visible
-	return f
 }
 
 // mergeAliases is into with each alias of from added, from's winning on a name.

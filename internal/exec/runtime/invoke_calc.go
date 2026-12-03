@@ -624,8 +624,10 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 
 	site := calcBindingSite{occurrence: occurrence}
 	if args.written != nil {
-		// The usage's own bindings read the invoking evaluation and the inputs bound so far.
+		// The usage's own bindings read the invoking evaluation and the inputs bound so
+		// far, within the invocation's own activation.
 		site.nested = args.written
+		site.nested.activation = activation
 		site.nested.pushFrame(locals)
 	}
 	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, site); err != nil {

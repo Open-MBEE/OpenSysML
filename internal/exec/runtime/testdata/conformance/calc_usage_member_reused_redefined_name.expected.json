@@ -52,6 +52,14 @@
     "chainedBelowHigh": {"type": "Boolean", "value": false},
     "passedLow": {"type": "Boolean", "value": false},
     "passedHigh": {"type": "Boolean", "value": true},
-    "clashingInput": {"type": "Integer", "value": 31}
+    "clashingInput": {"type": "Integer", "value": 31},
+    "invokedTwice": {"type": "Boolean", "value": true},
+    "sharedOuterHigh": {"type": "Boolean", "value": true},
+    "sharedOuterLow": {"type": "Boolean", "value": false},
+    "defaultedPair": {"type": "Boolean", "value": true},
+    "steppingHost": {"type": "Boolean", "value": true},
+    "steppingShadow": {"type": "Boolean", "value": true},
+    "sameNameHigh": {"type": "Boolean", "value": true},
+    "sameNameLow": {"type": "Boolean", "value": false}
   }
 }

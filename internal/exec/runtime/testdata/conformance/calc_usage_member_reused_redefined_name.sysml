@@ -138,6 +138,40 @@ package test {
 		calc inner : NextOf { in x = 7; in n = c.r; }
 		return o : Integer = inner();
 	}
+	calc def Carrying { in a : Integer; in n : Integer; return r : Integer = n; }
+	constraint def InvokedTwice {
+		in x : Integer;
+		calc inner : Carrying { in :>> a; in :>> n = twice.r; calc twice : Next { in n = a; } }
+		inner(1) + inner(5) == 8
+	}
+	calc def SharedOuter {
+		in lim : Integer;
+		constraint a { 50 < lim }
+		calc mid { constraint b :> a; return r : Boolean = b(); }
+		return o : Boolean = mid.r;
+	}
+	constraint def Pair { in a : Integer; in b : Integer; a < b }
+	constraint def DefaultedPair {
+		in x : Integer;
+		constraint inner : Pair { in :>> a; in :>> b = a + 1; }
+		inner(x)
+	}
+	calc def SteppingHost {
+		in lim : Integer;
+		constraint inner : Below { attribute y : Integer = 0; assign y := lim; }
+		return b : Boolean = inner(50);
+	}
+	calc def SteppingShadow {
+		in limit : Integer;
+		constraint inner : Below { attribute y : Integer = 0; assign y := limit; }
+		return b : Boolean = inner(50);
+	}
+	calc def Echo { in x : Integer; return r : Integer = x + 1; }
+	constraint def SameName {
+		in x : Integer;
+		calc inner : Echo { in x = x; }
+		inner.r > 3
+	}
 	attribute k : Integer = 2;
 	calc def Outside :> Scaled { attribute :>> tol = k; }
 	calc def Shadowing {
@@ -232,6 +266,14 @@ package test {
 		attribute passedLow : Boolean = Passing(3);
 		attribute passedHigh : Boolean = Passing(30);
 		attribute clashingInput : Integer = Clashing(3);
+		attribute invokedTwice : Boolean = InvokedTwice(0);
+		attribute sharedOuterHigh : Boolean = SharedOuter(60);
+		attribute sharedOuterLow : Boolean = SharedOuter(10);
+		attribute defaultedPair : Boolean = DefaultedPair(3);
+		attribute steppingHost : Boolean = SteppingHost(60);
+		attribute steppingShadow : Boolean = SteppingShadow(10);
+		attribute sameNameHigh : Boolean = SameName(5);
+		attribute sameNameLow : Boolean = SameName(1);
 	}
 	part def Plain :> Base {
 		attribute checkTol : Integer = check.tol;

@@ -674,11 +674,9 @@ type conditionCheck struct {
 	// the performance's own values and those around it. empty outside a run.
 	frames []frame
 
-	// host is the behavior whose run an invoked predicate declared in its body also
-	// reads in bindings, and inherited the bindings without that run: what a condition
-	// written outside host, which the predicate inherits, reads. nil outside a run.
-	host      *symbols.Symbol
-	inherited frame
+	// around is the run an invoked predicate declared in a behavior's body reads in
+	// bindings, of which a condition it inherits reads its own part; nil outside a run.
+	around *predicateRun
 
 	// negated inverts the verdict: the element asserts that its required
 	// conditions do not all hold (`assert not …`, Invariant::isNegated).
@@ -688,16 +686,42 @@ type conditionCheck struct {
 	about *symbols.Symbol
 }
 
-// readBy is the check as cond reads it: without the enclosing run's bindings for a
-// condition written outside the behavior that run is of.
-func (c conditionCheck) readBy(cond Condition) conditionCheck {
-	if c.host == nil {
-		return c
+// predicateRun is the run around an invoked predicate declared in the body of host:
+// the frames of that run, outermost first, and the predicate whose parameters the
+// check's bindings hold over them.
+type predicateRun struct {
+	host   *symbols.Symbol
+	frames []frame
+	shape  *loadedCalc
+}
+
+// bindingsAt is the bindings an expression written in scope reads: the check's for one
+// written in the behavior the predicate is declared in, else the predicate's parameters
+// over the runs of the behaviors scope is written in alone.
+func (c conditionCheck) bindingsAt(ctx *Context, scope *symbols.Scope) frame {
+	around := c.around
+	if around == nil || scope == nil || scopeWithin(scope, around.host) {
+		return c.bindings
 	}
-	if scope := cond.writtenIn(); scope != nil && !scopeWithin(scope, c.host) {
-		c.bindings = c.inherited
+	var read []frame
+	for _, f := range around.frames {
+		for behavior := scopeBehavior(scope); behavior != nil; behavior = enclosingBehavior(behavior) {
+			if f.runs(ctx, behavior) {
+				read = append(read, f)
+				break
+			}
+		}
 	}
-	return c
+	out := flattenFrames(read)
+	out.aliases = mergeAliases(out.aliases, around.shape.Aliases)
+	out.owner, out.run = c.bindings.owner, c.bindings.run
+	for _, name := range around.shape.ParamNames {
+		name = program.Canonical(c.bindings.aliases, name)
+		if value, bound := c.bindings.vars[name]; bound {
+			out.vars[name] = value
+		}
+	}
+	return out
 }
 
 // writtenIn is the scope the condition's expressions are written in; nil for an empty group.
@@ -715,15 +739,22 @@ func (c Condition) writtenIn() *symbols.Scope {
 
 // scopeWithin reports whether scope is the body of behavior or of a declaration in it.
 func scopeWithin(scope *symbols.Scope, behavior *symbols.Symbol) bool {
+	owner := scopeBehavior(scope)
+	return owner != nil && (owner == behavior || declaredWithin(owner, behavior))
+}
+
+// scopeBehavior is the declaration whose body, directly or through body-local blocks,
+// scope is; nil for the scope of a package.
+func scopeBehavior(scope *symbols.Scope) *symbols.Symbol {
 	for ; scope != nil; scope = scope.Parent() {
 		if owner := scope.Owner(); owner != nil {
-			return owner == behavior || declaredWithin(owner, behavior)
+			return owner
 		}
 		if !scope.BodyLocal() {
-			return false
+			return nil
 		}
 	}
-	return false
+	return nil
 }
 
 // name returns how the checked element is named in messages.
@@ -779,11 +810,10 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 		if err := ctx.circularCondition(check, cond); err != nil {
 			return conditionVerdict{}, err
 		}
-		read := check.readBy(cond)
 		if cond.Steps != nil && !cond.Negated {
 			// The body's steps ran once; each condition it left is judged on its
 			// own Required, as the conditions of a body stating no steps are.
-			verdict, done, err := ctx.evaluateStepsConditions(activation, read, cond, features, self)
+			verdict, done, err := ctx.evaluateStepsConditions(activation, check, cond, features, self)
 			if err != nil {
 				return conditionVerdict{}, err
 			}
@@ -792,7 +822,7 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 			}
 			continue
 		}
-		holds, err := ctx.conditionHolds(activation, cond, features, self, check.occurrence, check.frames, read.bindings)
+		holds, err := ctx.conditionHolds(activation, cond, features, self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()))
 		if err != nil {
 			return conditionVerdict{}, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
@@ -960,11 +990,16 @@ func circularReference(conds []Condition) *symbols.Symbol {
 // evaluateStepsConditions is judgeConditions' loop over one body stating steps: the steps run
 // once, then each condition is judged in the frame they left; done reports a verdict settled early.
 func (ctx *Context) evaluateStepsConditions(activation int64, check conditionCheck, cond Condition, features map[string]scopedExpr, self *Instance) (verdict conditionVerdict, done bool, err error) {
-	scoped, bindings := features, check.bindings
-	for _, constraint := range cond.Constraints {
-		scoped, bindings, check.frames = ctx.constraintScope(scoped, bindings, check.frames, constraint)
+	// The steps and each condition read the bindings of where they are written.
+	scopedAt := func(written *symbols.Scope) (map[string]scopedExpr, frame, []frame) {
+		scoped, bindings, frames := features, check.bindingsAt(ctx, written), check.frames
+		for _, constraint := range cond.Constraints {
+			scoped, bindings, frames = ctx.constraintScope(scoped, bindings, frames, constraint)
+		}
+		return scoped, bindings, frames
 	}
-	stepFrame, err := ctx.runConstraintSteps(cond.Steps, scoped, self, check.frames, bindings)
+	scoped, bindings, frames := scopedAt(cond.Steps.Scope)
+	stepFrame, err := ctx.runConstraintSteps(cond.Steps, scoped, self, frames, bindings)
 	if err != nil {
 		return verdict, false, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 	}
@@ -975,7 +1010,8 @@ func (ctx *Context) evaluateStepsConditions(activation int64, check conditionChe
 		if err := ctx.circularCondition(check, sub); err != nil {
 			return verdict, false, err
 		}
-		holds, err := ctx.conditionHoldsAt(sub, conditionReading{activation: activation, features: scoped, self: self, occurrence: check.occurrence, frames: check.frames, bindings: bindings, stepFrame: &stepFrame})
+		scoped, bindings, frames := scopedAt(sub.writtenIn())
+		holds, err := ctx.conditionHoldsAt(sub, conditionReading{activation: activation, features: scoped, self: self, occurrence: check.occurrence, frames: frames, bindings: bindings, stepFrame: &stepFrame})
 		if err != nil {
 			return verdict, false, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
