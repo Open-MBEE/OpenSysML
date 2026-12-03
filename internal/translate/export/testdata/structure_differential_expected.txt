@@ -9,6 +9,7 @@ root examples: models 73, skipped 0, matched 61241, unmatched 30
   AnalysisCaseUsage::analysisCaseDefinition: equal 10, different 1, symbol-missing 0, symbol-extra 0
   AnnotatingElement::annotation: equal 845, different 10, symbol-missing 0, symbol-extra 0
   AnnotatingElement::owningAnnotatingRelationship: equal 845, different 10, symbol-missing 0, symbol-extra 0
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 115
   AttributeUsage::attributeDefinition: equal 1636, different 102, symbol-missing 0, symbol-extra 275
   Behavior::step: equal 226, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 341, different 175, symbol-missing 0, symbol-extra 24
@@ -57,8 +58,8 @@ root examples: models 73, skipped 0, matched 61241, unmatched 30
   Membership::memberName: equal 21470, different 6220, symbol-missing 0, symbol-extra 0
   Membership::memberShortName: equal 27685, different 5, symbol-missing 0, symbol-extra 0
   Namespace::importedMembership: equal 25427, different 10, symbol-missing 0, symbol-extra 0
-  Namespace::member: equal 24713, different 716, symbol-missing 3, symbol-extra 5
-  Namespace::membership: equal 24734, different 695, symbol-missing 3, symbol-extra 5
+  Namespace::member: equal 24714, different 715, symbol-missing 3, symbol-extra 5
+  Namespace::membership: equal 24735, different 694, symbol-missing 3, symbol-extra 5
   Namespace::ownedImport: equal 25436, different 1, symbol-missing 0, symbol-extra 0
   Namespace::ownedMember: equal 25387, different 50, symbol-missing 0, symbol-extra 0
   Namespace::ownedMembership: equal 25381, different 56, symbol-missing 0, symbol-extra 0
@@ -80,20 +81,20 @@ root examples: models 73, skipped 0, matched 61241, unmatched 30
   Step::parameter: equal 7550, different 20, symbol-missing 0, symbol-extra 0
   TransitionUsage::source: equal 6, different 0, symbol-missing 0, symbol-extra 216
   TransitionUsage::target: equal 0, different 0, symbol-missing 0, symbol-extra 222
-  Type::directedFeature: equal 25174, different 28, symbol-missing 3, symbol-extra 5
+  Type::directedFeature: equal 25175, different 27, symbol-missing 3, symbol-extra 5
   Type::endFeature: equal 25202, different 0, symbol-missing 3, symbol-extra 5
-  Type::feature: equal 24512, different 690, symbol-missing 3, symbol-extra 5
-  Type::featureMembership: equal 24537, different 665, symbol-missing 3, symbol-extra 5
-  Type::inheritedFeature: equal 24550, different 652, symbol-missing 3, symbol-extra 5
-  Type::inheritedMembership: equal 24549, different 653, symbol-missing 3, symbol-extra 5
-  Type::input: equal 25174, different 28, symbol-missing 3, symbol-extra 5
+  Type::feature: equal 24513, different 689, symbol-missing 3, symbol-extra 5
+  Type::featureMembership: equal 24538, different 664, symbol-missing 3, symbol-extra 5
+  Type::inheritedFeature: equal 24551, different 651, symbol-missing 3, symbol-extra 5
+  Type::inheritedMembership: equal 24550, different 652, symbol-missing 3, symbol-extra 5
+  Type::input: equal 25175, different 27, symbol-missing 3, symbol-extra 5
   Type::multiplicity: equal 25207, different 3, symbol-missing 0, symbol-extra 0
   Type::output: equal 25201, different 1, symbol-missing 3, symbol-extra 5
   Type::ownedFeature: equal 25164, different 46, symbol-missing 0, symbol-extra 0
   Type::ownedFeatureMembership: equal 25164, different 46, symbol-missing 0, symbol-extra 0
   Type::ownedSpecialization: equal 24858, different 352, symbol-missing 0, symbol-extra 0
   Usage::definition: equal 4523, different 3419, symbol-missing 0, symbol-extra 1916
-  Usage::directedUsage: equal 9843, different 7, symbol-missing 3, symbol-extra 5
+  Usage::directedUsage: equal 9844, different 6, symbol-missing 3, symbol-extra 5
   Usage::isReference: equal 9837, different 21, symbol-missing 0, symbol-extra 0
   Usage::mayTimeVary: equal 1452, different 0, symbol-missing 0, symbol-extra 8406
   Usage::nestedAction: equal 9855, different 3, symbol-missing 0, symbol-extra 0
@@ -103,12 +104,13 @@ root examples: models 73, skipped 0, matched 61241, unmatched 30
   Usage::nestedReference: equal 9846, different 12, symbol-missing 0, symbol-extra 0
   Usage::nestedUsage: equal 9795, different 63, symbol-missing 0, symbol-extra 0
   Usage::owningUsage: equal 9754, different 104, symbol-missing 0, symbol-extra 0
-  Usage::usage: equal 9708, different 142, symbol-missing 3, symbol-extra 5
+  Usage::usage: equal 9709, different 141, symbol-missing 3, symbol-extra 5
   UseCaseUsage::useCaseDefinition: equal 3, different 2, symbol-missing 0, symbol-extra 0
   VerificationCaseUsage::verificationCaseDefinition: equal 20, different 3, symbol-missing 0, symbol-extra 0
   ViewUsage::viewDefinition: equal 57, different 32, symbol-missing 0, symbol-extra 3
 root tests/testdata: models 44, skipped 0, matched 2791, unmatched 0
   ActionUsage::actionDefinition: equal 10, different 39, symbol-missing 0, symbol-extra 2
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 4
   AttributeUsage::attributeDefinition: equal 64, different 5, symbol-missing 0, symbol-extra 4
   BooleanExpression::predicate: equal 2, different 8, symbol-missing 0, symbol-extra 0
   Classifier::ownedSubclassification: equal 145, different 1, symbol-missing 0, symbol-extra 0
@@ -183,6 +185,7 @@ root examples/sysml-v2-training: models 100, skipped 0, matched 11485, unmatched
   ActionDefinition::action: equal 72, different 3, symbol-missing 0, symbol-extra 0
   ActionUsage::actionDefinition: equal 88, different 177, symbol-missing 0, symbol-extra 11
   AllocationUsage::allocationDefinition: equal 1, different 2, symbol-missing 0, symbol-extra 0
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 5
   AttributeUsage::attributeDefinition: equal 87, different 17, symbol-missing 0, symbol-extra 16
   Behavior::step: equal 82, different 3, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 14, different 25, symbol-missing 0, symbol-extra 6
@@ -287,6 +290,7 @@ root examples/pilot-corpora: models 213, skipped 0, matched 62125, unmatched 83
   AnnotatingElement::owningAnnotatingRelationship: equal 671, different 1, symbol-missing 0, symbol-extra 0
   Annotation::annotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
   Annotation::owningAnnotatedElement: equal 15, different 0, symbol-missing 0, symbol-extra 1
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 22
   AttributeUsage::attributeDefinition: equal 824, different 126, symbol-missing 0, symbol-extra 465
   Behavior::step: equal 238, different 2, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 145, different 139, symbol-missing 0, symbol-extra 19
@@ -423,6 +427,7 @@ root examples/spec-examples: models 473, skipped 38, matched 12805, unmatched 27
   AnnotatingElement::owningAnnotatingRelationship: equal 50, different 12, symbol-missing 0, symbol-extra 0
   Annotation::annotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
   Annotation::owningAnnotatedElement: equal 6, different 0, symbol-missing 0, symbol-extra 9
+  AssignmentActionUsage::referent: equal 0, different 0, symbol-missing 0, symbol-extra 16
   AttributeUsage::attributeDefinition: equal 250, different 8, symbol-missing 0, symbol-extra 9
   Behavior::step: equal 136, different 7, symbol-missing 0, symbol-extra 0
   BooleanExpression::predicate: equal 35, different 21, symbol-missing 0, symbol-extra 19

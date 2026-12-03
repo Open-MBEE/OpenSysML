@@ -12,11 +12,11 @@
     },
     "properties": {
       "presentEqual": 87,
-      "presentDifferent": 12,
+      "presentDifferent": 13,
       "oursMissing": 7,
       "pilotMissing": 18,
       "absentBoth": 99,
-      "indeterminate": 1,
+      "indeterminate": 0,
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 5,
@@ -53,7 +53,7 @@
     "ActionUsage.featureTarget": [1,0,0,0,0,0,0],
     "ActionUsage.featuringType": [0,0,0,0,1,0,0],
     "ActionUsage.importedMembership": [0,0,0,0,1,0,0],
-    "ActionUsage.inheritedFeature": [0,0,0,0,0,1,0],
+    "ActionUsage.inheritedFeature": [0,1,0,0,0,0,0],
     "ActionUsage.inheritedMembership": [0,1,0,0,0,0,0],
     "ActionUsage.input": [0,0,0,1,0,0,0],
     "ActionUsage.intersectingType": [0,0,0,0,1,0,0],

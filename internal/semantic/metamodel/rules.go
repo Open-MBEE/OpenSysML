@@ -88,6 +88,7 @@ var servedRules = []Rule{
 	{DefiningClass: "AcceptActionUsage", Property: "payloadArgument", Constraint: "deriveAcceptActionUsagePayloadArgument"},
 	{DefiningClass: "AcceptActionUsage", Property: "payloadParameter", Constraint: "deriveAcceptActionUsagePayloadParameter"},
 	{DefiningClass: "AcceptActionUsage", Property: "receiverArgument", Constraint: "deriveAcceptActionUsageReceiverArgument"},
+	{DefiningClass: "AssignmentActionUsage", Property: "referent", Constraint: "deriveAssignmentActionUsageReferent"},
 	{DefiningClass: "ForLoopActionUsage", Property: "loopVariable", Constraint: "deriveForLoopActionUsageLoopVariable"},
 	{DefiningClass: "SendActionUsage", Property: "payloadArgument", Constraint: "deriveSendActionUsagePayloadArgument"},
 	{DefiningClass: "SendActionUsage", Property: "senderArgument", Constraint: "deriveSendActionUsageSenderArgument"},
@@ -349,7 +350,6 @@ Annotation::ownedAnnotatingElement
 Annotation::owningAnnotatedElement
 Annotation::owningAnnotatingElement
 AssertConstraintUsage::assertedConstraint
-AssignmentActionUsage::referent
 AssignmentActionUsage::targetArgument
 AssignmentActionUsage::valueExpression
 Association::associationEnd

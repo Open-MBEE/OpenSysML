@@ -1098,16 +1098,16 @@
         "typeMismatch": 1317
       },
       "properties": {
-        "presentEqual": 2494605,
-        "presentDifferent": 179480,
+        "presentEqual": 2494597,
+        "presentDifferent": 179516,
         "oursMissing": 199607,
         "pilotMissing": 94372,
         "absentBoth": 2696891,
-        "indeterminate": 80942,
+        "indeterminate": 80914,
         "pilotNondeterministic": 590
       },
       "rows": 11892,
-      "unkeyedReferences": 210956,
+      "unkeyedReferences": 210958,
       "extensionProperties": 316896,
       "duplicateElements": {
         "ours": 613,
@@ -1175,12 +1175,12 @@
           "typeMismatch": 1
         },
         "properties": {
-          "presentEqual": 647506,
-          "presentDifferent": 48015,
+          "presentEqual": 647482,
+          "presentDifferent": 48063,
           "oursMissing": 54542,
           "pilotMissing": 22597,
           "absentBoth": 693709,
-          "indeterminate": 15349,
+          "indeterminate": 15325,
           "pilotNondeterministic": 190
         },
         "duplicateElements": {
@@ -1211,8 +1211,8 @@
           "typeMismatch": 0
         },
         "properties": {
-          "presentEqual": 218663,
-          "presentDifferent": 15563,
+          "presentEqual": 218667,
+          "presentDifferent": 15559,
           "oursMissing": 16380,
           "pilotMissing": 7715,
           "absentBoth": 239286,
@@ -1284,12 +1284,12 @@
           "typeMismatch": 306
         },
         "properties": {
-          "presentEqual": 182135,
+          "presentEqual": 182139,
           "presentDifferent": 10978,
           "oursMissing": 20326,
           "pilotMissing": 8243,
           "absentBoth": 195453,
-          "indeterminate": 4404,
+          "indeterminate": 4400,
           "pilotNondeterministic": 26
         },
         "duplicateElements": {
@@ -1358,8 +1358,8 @@
           "typeMismatch": 171
         },
         "properties": {
-          "presentEqual": 929586,
-          "presentDifferent": 66936,
+          "presentEqual": 929594,
+          "presentDifferent": 66928,
           "oursMissing": 67033,
           "pilotMissing": 33451,
           "absentBoth": 1032317,

@@ -1,0 +1,80 @@
+package grpc
+
+import (
+	"slices"
+	"testing"
+)
+
+// A control action inherits the inputs of the library action its form subsets (SysML v2 8.3.17
+// check*ActionUsageSpecialization): a while without `until` still has WhileLoopAction::untilTest.
+func TestElementPropertiesReadControlActionInputs(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+    private import ScalarValues::*;
+    action def A {
+        attribute count : Integer;
+        action plainWhile while count < 3 { action step; }
+        action untilWhile while count < 3 { action step; } until count > 5;
+        action untilLoop loop { action step; } until count > 5;
+        action forEach for i : Integer in (1, 2, 3) { action each; }
+        action ifThen if count > 0 { action whenPositive; }
+        action ifThenElse if count > 0 { action whenPositive; } else { action otherwise; }
+        action assignment assign count := 1;
+    }
+}`)
+	for _, c := range []struct {
+		action string
+		want   int
+	}{
+		{"P__A__plainWhile", 3},
+		{"P__A__untilWhile", 3},
+		{"P__A__untilLoop", 3},
+		{"P__A__forEach", 2},
+		{"P__A__ifThen", 2},
+		{"P__A__ifThenElse", 3},
+		{"P__A__assignment", 2},
+	} {
+		property := r.property(c.action, "input")
+		if property.Unsupported != "" {
+			t.Errorf("%s: input is unsupported: %s", c.action, property.Unsupported)
+			continue
+		}
+		if got := propertyElementIDs(property.Values); len(got) != c.want {
+			t.Errorf("%s: input = %v, want %d features", c.action, got, c.want)
+		}
+	}
+	inherited := r.property("P__A__plainWhile", "inheritedFeature")
+	var until bool
+	for _, id := range propertyElementIDs(inherited.Values) {
+		for _, name := range r.property(id, "qualifiedName").Values {
+			until = until || name.GetStringValue() == "Actions::WhileLoopAction::untilTest"
+		}
+	}
+	if !until {
+		t.Error("P__A__plainWhile does not inherit Actions::WhileLoopAction::untilTest")
+	}
+}
+
+// A redefining assignment keeps its own two inputs whatever was read before it: reading a sibling
+// that redefines the same assignment without a body first must not change the answer.
+func TestElementPropertiesReadRedefinedAssignmentInputsInAnyOrder(t *testing.T) {
+	r := parseForElementPropertiesWithErrors(t, `package R {
+		private import ScalarValues::*;
+		action def Flow {
+			attribute x : Integer;
+			action named assign x := 2;
+		}
+		action def Spec :> Flow {
+			action redefNamed :>> named assign x := 9;
+			action plainRedef :>> named;
+		}
+	}`)
+	r.read("R__Spec__plainRedef", "input", "output")
+	properties := r.read("R__Spec__redefNamed", "input", "output").Properties
+	wantInputs := []string{"R__Spec__redefNamed_ptargetParameter", "R__Spec__redefNamed_pvalueParameter"}
+	if got := propertyElementIDs(properties[0].Values); !slices.Equal(got, wantInputs) {
+		t.Errorf("input = %v, want %v", got, wantInputs)
+	}
+	if got := propertyElementIDs(properties[1].Values); len(got) != 0 {
+		t.Errorf("output = %v, want none", got)
+	}
+}
