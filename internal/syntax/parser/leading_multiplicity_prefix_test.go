@@ -132,3 +132,28 @@ func TestNegativeNameAfterEnumeratedValueMultiplicityPart(t *testing.T) {
 		t.Error("expected diagnostics for `ordered n;` in an enumeration body, got none")
 	}
 }
+
+// User keywords may precede an action node (SysML.xtext ActionNode, `ActionNodePrefix`) and a
+// package (`Package`: `PrefixMetadataMember* PackageDeclaration`) written in a body.
+func TestUserKeywordBeforeBodyMemberReadNext(t *testing.T) {
+	tests := []struct{ body, member string }{
+		{"action def A { attribute v : T; %s }", "#M send x;"},
+		{"action def A { attribute v : T; %s }", "#M assign v := 1;"},
+		{"action def A { attribute v : T; %s }", "#M terminate;"},
+		{"action def A { attribute v : T; %s }", "#M if true { }"},
+		{"action def A { attribute v : T; %s }", "#M while true { }"},
+		{"action def A { attribute v : T; %s }", "#M for i in (1, 2) { }"},
+		{"action def A { attribute v : T; %s }", "#M loop { }"},
+		{"part def D { %s }", "#M package Q { }"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.member, func(t *testing.T) {
+			text := "metadata def M; attribute def T; part x; " + fmt.Sprintf(tt.body, tt.member)
+			p := New(source.New("user_keyword_member.sysml", []byte(text)))
+			p.ParseFile()
+			if len(p.Diagnostics) > 0 {
+				t.Errorf("unexpected diagnostics for %q: %v", tt.member, p.Diagnostics)
+			}
+		})
+	}
+}

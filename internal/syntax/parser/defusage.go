@@ -3133,14 +3133,14 @@ func (p *Parser) parseBodyMember() ast.Node {
 			inner = p.parseDefUsage(start)
 		}
 		if inner == nil {
-			if p.at(lexer.At) {
-				// `#A @C;`: the metadata usage is read as the next member.
-				return nil
+			if p.at(lexer.RBrace) || p.atEOF() || p.atKeyword("import") {
+				// The user keywords were read and nothing they could extend follows.
+				en := p.errorNodeSkip(start, msgExpectedBodyMember)
+				en.SetLeadingTrivia(trivia)
+				return en
 			}
-			// The user keywords were read and nothing they could extend follows.
-			en := p.errorNodeSkip(start, msgExpectedBodyMember)
-			en.SetLeadingTrivia(trivia)
-			return en
+			// `#M send x;`, `#M package Q { }`, `#A @C;`: the member after the keywords is read next.
+			return nil
 		}
 		// Wrap in membership if not already wrapped
 		if m, ok := inner.(*ast.Membership); ok {
