@@ -13,3 +13,7 @@
   from `-interchange`, and `else { if c { … } }` stays a block instead of becoming `else if`.
 - An element form whose memberships make an element one of its own owners is refused, naming
   the cycle, where reading it back beside a named `if`, `while` or `for` did not end.
+- Read back from `-interchange`, `first start;` written after other members keeps its place, a
+  `loop` whose body is declared (`loop action l { … } until c;`) stays that loop instead of
+  gaining an `in attribute;` member, and a named `if` whose named branch refers to a member
+  outside it (`action t if c action a { perform q; }`) is no longer refused.

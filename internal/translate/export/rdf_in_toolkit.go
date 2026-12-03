@@ -1344,15 +1344,22 @@ func (n *normalizer) placeUnderControlNodes() error {
 		moved := false
 		// Ancestors run innermost first, so each insertion leaves the shorter prefixes in place.
 		walked := map[string]bool{subject.Value: true}
+		member := subject
 		for owner, owned := n.memberOwner[subject.Value]; owned; owner, owned = n.memberOwner[owner.Value] {
 			if walked[owner.Value] {
 				return n.ownershipCycle(owner)
 			}
 			walked[owner.Value] = true
 			if prefix, ok := nodes[owner.Value]; ok && strings.HasPrefix(address, prefix+"::") {
-				address = naming.Positional(prefix, 0) + address[len(prefix):]
+				statement := naming.Positional(prefix, 0)
+				if branch, ok := n.branchIndex(owner, member); ok {
+					// A declared branch of an `if` is the one member of its `then` or `else` place.
+					statement = naming.Positional(statement, branch)
+				}
+				address = statement + address[len(prefix):]
 				moved = true
 			}
+			member = owner
 		}
 		if moved {
 			placed[subject] = address
@@ -1373,6 +1380,20 @@ func (n *normalizer) placeUnderControlNodes() error {
 		return true
 	})
 	return nil
+}
+
+// branchIndex is the place of member among the branches of the `if` owning it: 0 for the one after
+// the condition, 1 for the `else`; a member that is no branch has none.
+func (n *normalizer) branchIndex(conditional, member rdf.Term) (int, bool) {
+	if n.meta(conditional) != mIfAction {
+		return 0, false
+	}
+	parameters := controlParameters(n.graph, n.meta, conditional)
+	if len(parameters) < 2 {
+		return 0, false
+	}
+	i := slices.Index(parameters[1:], member)
+	return i, i >= 0
 }
 
 // ownershipCycle refuses a document whose memberships make an element its own owner, naming the

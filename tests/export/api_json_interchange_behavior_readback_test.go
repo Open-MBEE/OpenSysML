@@ -12,7 +12,11 @@ import (
 // form records no spelling, so each is rebuilt from the elements and links the form states.
 func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 	t.Parallel()
-	for _, row := range []struct{ name, model, want string }{
+	for _, row := range []struct {
+		name, model, want string
+		// laid is what the notation written from the elements alone states, whole lines.
+		laid string
+	}{
 		{
 			name:  "entry action beside a state",
 			model: "package P {\n    state def S { entry action e; state s1; }\n}\n",
@@ -154,6 +158,30 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			want:  "loop action : A {",
 		},
 		{
+			name:  "succession from start after two members into a declared action",
+			model: "package P {\n    action def D { action p; action q; first start; then action a; }\n}\n",
+			want:  "then action a;",
+			laid:  "        action p;\n        action q;\n        first start;\n        then action a;\n",
+		},
+		{
+			name:  "loop whose named body performs an outer member, with an until clause",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; loop action body { perform q; } until x > 5; }\n}\n",
+			want:  "loop action body {",
+			laid:  "        loop action body {\n            perform q;\n        } until x > 5;\n",
+		},
+		{
+			name:  "named if action whose named branch performs an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; action top if x > 3 action a1 { perform q; } }\n}\n",
+			want:  "action top if x > 3 action a1 {",
+			laid:  "        action top if x > 3 action a1 {\n            perform q;\n        }\n",
+		},
+		{
+			name:  "named if action whose named branches and else if perform an outer member",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; action top if x > 3 action a1 { perform q; } else if x > 1 action a2 { perform q; } else action a3 { perform q; } }\n}\n",
+			want:  "else if x > 1 action a2 {",
+			laid:  "        } else if x > 1 action a2 {\n            perform q;\n        } else action a3 {\n            perform q;\n        }\n",
+		},
+		{
 			name:  "while loop with a typed unnamed body",
 			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
 			want:  "while x > 1 action : A {",
@@ -188,6 +216,9 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 				}
 				if !strings.Contains(string(back), row.want) {
 					t.Errorf("%s: the notation read back should state %q\n%s", name, row.want, back)
+				}
+				if options.Interchange && !strings.Contains(string(back), row.laid) {
+					t.Errorf("%s: the notation written from the elements should be %q\n%s", name, row.laid, back)
 				}
 				again, err := convert.ConvertWith("m.sysml", back, convert.FormatSysML, convert.FormatAPIJSON, options)
 				if err != nil {
