@@ -47,6 +47,9 @@ func TestBodilessUsageUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 					t.Errorf("the notation written from the graph does not hold %q:\n%s", want, back)
 				}
 			}
+			if n := strings.Count(string(back), "IdentityMetadata::ElementId"); n != 1 {
+				t.Errorf("the notation written from the graph states the id %d times:\n%s", n, back)
+			}
 			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
