@@ -1632,6 +1632,9 @@ jobs:
       - name: Test the rebaseline merge
         run: scripts/rebaseline-merge-test.sh
 
+      - name: Test that the rebaseline runs develop's scripts
+        run: scripts/rebaseline-scripts-test.sh
+
       # The CI coordination tools (ci/README.md), against a stub gh; nothing reaches GitHub.
       - name: Test the CI throttle tools
         run: python3 ci/tests/test_ci_tools.py
