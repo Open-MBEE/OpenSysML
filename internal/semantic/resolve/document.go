@@ -377,6 +377,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 	case *ast.AssignmentActionNode:
 		r.resolveExpr(scope, d.Target)
 		r.resolveExpr(scope, d.Value)
+		r.walkMembers(r.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.ActionExecutionNode:
 		if d.ActionRef != nil {
@@ -923,7 +924,7 @@ func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featur
 		}
 	} else if sym.Decl == nil && r.idx != nil {
 		// A restored library symbol has no scope; its members are indexed.
-		for _, found := range r.idx.LookupQualified(sym.Name + "::" + name) {
+		for _, found := range spelled(r.idx.LookupQualifiedFrom(sym.Name+"::"+name, ""), name) {
 			resolved, ok := r.ResolveAliasTarget(found)
 			if ok && inheritableMember(resolved) && !walk.hide.hides(resolved) {
 				return resolved, true

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -28,10 +29,19 @@ type expansionFold struct {
 	sizes           map[expansionSizeKey]int
 	representatives map[treeQueryKey]expansionRepresentative
 	protected       []bool
+	placements      []foldPlacement
 	pinned          map[*symbols.Symbol]bool
 	descendants     map[symbols.ElementKey]bool
 	pruned          map[*symbols.Symbol]bool
 	total           int
+}
+
+// foldPlacement is a Layout about target naming it through usages: it fixes in place the nodes
+// drawn under that chain alone, and what reaches the first usage it names leads there.
+type foldPlacement struct {
+	site    *semantics.LayoutSite
+	target  *symbols.Symbol
+	reaches []bool
 }
 
 func (r *Renderer) prepareExpansionFold(view *symbols.Symbol, exposed []*symbols.Symbol, out *Rendering, kind Kind) *expansionFold {
@@ -172,14 +182,14 @@ func (f *expansionFold) size(sym, owner *symbols.Symbol, path expansion, depth i
 	geometry := f.q.geometryOf(sym, owner, &Rendering{})
 	cut := depth >= f.q.bound || geometry != nil && geometry.Collapsed
 	for _, member := range f.q.members(sym) {
-		if recursive != nil && member.Owner() != sym {
+		if recursive != nil && !declares(sym, member) {
 			continue
 		}
 		if !f.drawsMember(sym, member) {
 			continue
 		}
 		if f.kind == KindInterconnection && (r.drawsConnector(member) ||
-			casePin(sym, member) || constraintParameter(sym, member) || member.Kind == symbols.SymbolPortUsage && member.Owner() != sym) {
+			casePin(sym, member) || constraintParameter(sym, member) || member.Kind == symbols.SymbolPortUsage && !declares(sym, member)) {
 			continue
 		}
 		if cut && !pinnedAt(sym, member) {
@@ -236,24 +246,36 @@ func (f *expansionFold) protect() {
 			f.protected[component] = true
 		}
 	}
-	for component, children := range q.children {
+	f.spread(f.protected)
+	for i := range f.placements {
+		p := &f.placements[i]
+		p.reaches = make([]bool, len(q.children))
+		for _, step := range append(slices.Clone(p.site.Through), p.target) {
+			if component, ok := q.component[step]; ok && step.IsFeature() {
+				p.reaches[component] = true
+				break
+			}
+		}
+		f.spread(p.reaches)
+	}
+}
+
+// spread marks every component with a marked component among those it reaches.
+func (f *expansionFold) spread(marked []bool) {
+	for component, children := range f.q.children {
 		for _, child := range children {
-			f.protected[component] = f.protected[component] || f.protected[child]
+			marked[component] = marked[component] || marked[child]
 		}
 	}
 }
 
 // layoutTargets adds to targets what sym's drawing fixes in place: sym and its members where the
-// view lays them out, and in an interconnection the ends of a connector and of a bound value.
+// view lays them out (layoutsAbout), and in an interconnection the ends of a connector and of a bound value.
 func (f *expansionFold) layoutTargets(targets map[*symbols.Symbol]bool, sym *symbols.Symbol) {
 	q, r := f.q, f.q.r
-	if _, ok := r.model.LayoutOf(q.view, sym); ok {
-		targets[sym] = true
-	}
+	f.layoutsAbout(targets, sym)
 	for _, member := range q.members(sym) {
-		if _, ok := r.model.MemberLayoutOf(q.view, sym, localName(member)); ok {
-			targets[member] = true
-		}
+		f.layoutsAbout(targets, member)
 	}
 	if f.kind != KindInterconnection {
 		return
@@ -269,6 +291,20 @@ func (f *expansionFold) layoutTargets(targets map[*symbols.Symbol]bool, sym *sym
 	if value := featureValue(sym); value != nil {
 		if target, ok := r.resolver.ResolveTarget(sym.OwnerScope, value); ok {
 			targets[sym], targets[target] = true, true
+		}
+	}
+}
+
+// layoutsAbout adds sym to targets where a Layout of the view is about it wherever it is drawn,
+// and notes as a placement each that names it through usages.
+func (f *expansionFold) layoutsAbout(targets map[*symbols.Symbol]bool, sym *symbols.Symbol) {
+	for _, site := range f.q.r.model.LayoutSitesOf(sym) {
+		switch {
+		case site.TypeFQN != semantics.LayoutFQN || !site.InView(f.q.view):
+		case len(site.Through) == 0:
+			targets[sym] = true
+		case !slices.ContainsFunc(f.placements, func(p foldPlacement) bool { return p.site == site }):
+			f.placements = append(f.placements, foldPlacement{site: site, target: sym})
 		}
 	}
 }
@@ -308,13 +344,26 @@ func (f *expansionFold) edgeTargets(targets map[*symbols.Symbol]bool) {
 	}
 }
 
-func (f *expansionFold) keeps(member *symbols.Symbol) bool {
+// keeps reports whether member, drawn under owners, is fixed in place or leads to something that is.
+func (f *expansionFold) keeps(owners []*symbols.Symbol, member *symbols.Symbol) bool {
 	component, ok := f.q.component[member]
-	return ok && f.protected[component]
+	if !ok {
+		return false
+	}
+	if f.protected[component] {
+		return true
+	}
+	for _, p := range f.placements {
+		if named, placed := f.q.r.model.PlacesUnder(p.site, p.target, owners, member); placed || !named && p.reaches[component] {
+			return true
+		}
+	}
+	return false
 }
 
-func (f *expansionFold) omits(owner, member *symbols.Symbol) bool {
-	return member.Owner() != owner && len(f.q.r.model.MaskingRedefinedFeatures(member)) == 0 && !f.keeps(member)
+// omits reports whether the fold leaves out member, inherited by the last of owners, the nodes it is drawn in.
+func (f *expansionFold) omits(owners []*symbols.Symbol, member *symbols.Symbol) bool {
+	return !declares(owners[len(owners)-1], member) && len(f.q.r.model.MaskingRedefinedFeatures(member)) == 0 && !f.keeps(owners, member)
 }
 
 func (f *expansionFold) drawsMember(owner, member *symbols.Symbol) bool {
@@ -355,7 +404,7 @@ func (f *expansionFold) note(out *Rendering, sym *symbols.Symbol, node *Node, re
 	if len(definitions) == 0 {
 		seen := map[*symbols.Symbol]bool{}
 		for _, member := range f.q.members(sym) {
-			if owner := member.Owner(); owner != nil && f.drawsMember(sym, member) && f.omits(sym, member) && !seen[owner] {
+			if owner := member.Owner(); owner != nil && f.drawsMember(sym, member) && f.omits(out.ownersTo(sym), member) && !seen[owner] {
 				seen[owner], out.foldedDefinitions[owner] = true, true
 				definitions = append(definitions, f.q.r.notationName(owner))
 			}

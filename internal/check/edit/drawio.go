@@ -1,28 +1,20 @@
 package edit
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
-// DrawioOperations turns the edits an import of a draw.io file found into the
-// operations writing them: each annotation stated in the body of the imported
-// view, or of the view nested in it that drew the element — inline on the element
-// with inline set — and, whatever the scope, inline
-// on an element no qualified name reaches, as a view's body cannot name it. A
-// moved note or picture rewrites the annotation that drew it.
+// DrawioOperations turns a draw.io import's edits into operations: each annotation in the body of the view that drew
+// its element (the imported one or one nested in it), or inline with inline set or where no qualified name reaches.
+// An inline edit of what the view's body already states rewrites it there.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
-	return drawioOperations(imp, inline, nil)
-}
-
-// drawioOperations is DrawioOperations with the edits of inView stated in the view's body
-// though inline is set.
-func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics.Layout]bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
-	// An element drawn twice, by the view and by one nested in it, has one inline Layout: the
+	// A member drawn twice, by the view and by one nested in it, has one inline Layout: the
 	// first the import states takes it, and the body of the view that drew the other states that one.
 	inlineIn := map[string]string{}
 	for _, e := range imp.Edits {
@@ -31,10 +23,11 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 			// A nested view reads the annotations of its own body, so that body is the one written.
 			viewName = e.View
 		}
-		if inline && !inView[e.Layout] || e.FQN == "" {
-			first, twice := inlineIn[e.FQN]
+		if inline || e.FQN == "" {
+			member := cmp.Or(e.Declared, e.FQN)
+			first, twice := inlineIn[member]
 			if e.Kind == view.DrawioEditLayout && !twice {
-				inlineIn[e.FQN] = viewName
+				inlineIn[member] = viewName
 			}
 			if e.Kind != view.DrawioEditLayout || e.FQN == "" || !twice || first == viewName {
 				viewName = ""
@@ -46,21 +39,25 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 				return op
 			}
 			if e.View != "" {
-				return op.ReadFrom(e.View)
+				return op.ReadFrom(e.View).DeclaredAs(e.Declared)
 			}
-			return op.ReadFrom(imp.View)
+			return op.ReadFrom(imp.View).DeclaredAs(e.Declared)
+		}
+		// An inline operation names the view it was read from, whose own statement it rewrites.
+		readIn := func(op Operation) Operation {
+			if viewName == "" {
+				return op.MovedIn(imp.View)
+			}
+			return op
 		}
 		var op Operation
 		switch e.Kind {
 		case view.DrawioEditLayout:
-			op = read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...))
-			if viewName == "" {
-				op = op.MovedIn(imp.View)
-			}
+			op = readIn(read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)))
 		case view.DrawioEditRoute:
-			op = read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route)))
+			op = readIn(read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))))
 		case view.DrawioEditStyle:
-			op = read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style)))
+			op = readIn(read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))))
 		case view.DrawioEditCanvas:
 			op = SetCanvas(imp.View, e.Canvas)
 		case view.DrawioEditNote:
@@ -68,13 +65,27 @@ func drawioOperations(imp *view.DrawioImport, inline bool, inView map[*semantics
 		case view.DrawioEditPicture:
 			op = SetPictureAt(e.Origin.Span, e.Picture).DeclaredIn(e.Origin.Doc)
 		case view.DrawioEditRename:
-			op = Rename(e.FQN, e.NewName).DeclaredIn(e.Origin.Doc)
+			// A rename rewrites the one declaration, whichever usage's node the file renamed.
+			op = Rename(cmp.Or(e.Declared, e.FQN), e.NewName).DeclaredIn(e.Origin.Doc)
 		default:
 			continue
 		}
+		op = op.DrawnWith(drawnIn(e.Copies, imp.View))
+		op.Dragged, op.Drawn = e.Moved, true
 		ops = append(ops, op)
 	}
 	return ops
+}
+
+// drawnIn names the imported view on the copies no view nested in it drew.
+func drawnIn(copies []view.DrawioCopy, imported string) []view.DrawioCopy {
+	out := slices.Clone(copies)
+	for i := range out {
+		if out[i].View == "" {
+			out[i].View = imported
+		}
+	}
+	return out
 }
 
 // drawioTargeted is the operation naming the element when the import knows its
@@ -93,25 +104,17 @@ func drawioTargeted(e view.DrawioEdit, named, declared Operation) Operation {
 // them back; any other refusal is the caller's. The import's edits are left
 // as what was applied.
 func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Operation) (R, error)) (R, error) {
-	inView := map[*semantics.Layout]bool{}
 	for {
 		var none R
 		if len(imp.Edits) == 0 {
 			return none, nil
 		}
-		result, err := apply(drawioOperations(imp, inline, inView))
+		result, err := apply(DrawioOperations(imp, inline))
 		var refusal *Error
 		if !errors.As(err, &refusal) {
 			return result, err
 		}
 		i := refusal.OperationIndex
-		// An inherited member has no declaration to hold an inline Layout: the view's body states it.
-		if i >= 0 && i < len(imp.Edits) && refusal.Failure == FailureReferencedElsewhere {
-			if e := imp.Edits[i]; e.Kind == view.DrawioEditLayout && e.FQN != "" && !inView[e.Layout] {
-				inView[e.Layout] = true
-				continue
-			}
-		}
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {
 			return result, err
 		}

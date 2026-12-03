@@ -507,7 +507,7 @@ func (f *folder) foldMemberships(edges []Edge) (folded []Edge, moved int) {
 				route = nil
 			}
 			folded = append(folded, Edge{From: f.owners[edge.To], To: edges[j].To, row: edge.To, Kind: edge.Kind, ToLabel: usagePrefix(row.Inherited && shown(row) != "") + shown(row) + edge.ToLabel,
-				Origin: edge.Origin, Route: route, Style: edge.Style})
+				Origin: edge.Origin, ElementID: edge.ElementID, Route: route, Style: edge.Style})
 		}
 	}
 	return folded, moved

@@ -340,6 +340,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// </summary>
     public const string RenderViewForm = "render_view_form";
 
+    /// <summary>
+    /// Names RenderNode.shape, the notation outline of a rendered node; a service without it leaves
+    /// <see cref="ViewNode.Shape"/> empty on every node.
+    /// </summary>
+    public const string RenderNodeShape = "render_node_shape";
+
     /// <summary>Names the ApplyEdits add_requirement_constraint operation.</summary>
     public const string RequirementConstraintAuthoring = "requirement_constraint_authoring";
 

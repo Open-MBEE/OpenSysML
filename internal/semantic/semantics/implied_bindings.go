@@ -181,7 +181,7 @@ func (m *Model) triggerReceiverBinding(owner *symbols.Symbol) (receiver, invocat
 		// of the accepter it subsets (checkAcceptActionUsageTriggerActionSpecialization).
 		inheriting := owner
 		if owner.Expr != nil {
-			inheriting = m.libSymbol("Actions::TransitionAction::accepter")
+			inheriting = m.libSymbol(TransitionAccepterFQN)
 		}
 		receiver = m.inheritedReceiver(inheriting)
 	}
@@ -495,18 +495,27 @@ func (m *Model) inclusionSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	return append(m.inclusionGenerals(sym), m.inclusionRedefinitions(sym)...)
 }
 
-// impliedTransitionSourceEnd returns the source of the transition whose succession owns end as its
-// first end, a source the transition names through a Membership (SysML 8.3.18.9); nil otherwise.
-func (m *Model) impliedTransitionSourceEnd(end *symbols.Symbol) *symbols.Symbol {
-	if decl, ok := symbols.ImpliedDeclOf(end); !ok || decl.Form != symbols.ImpliedTransitionSuccessionSourceEnd {
+// impliedSuccessionSourceEnd returns the feature a succession's source end refers to without stating it: the
+// source a transition names through a Membership (SysML 8.3.18.9), or the member before a `then`; nil otherwise.
+func (m *Model) impliedSuccessionSourceEnd(end *symbols.Symbol) *symbols.Symbol {
+	decl, ok := symbols.ImpliedDeclOf(end)
+	if !ok {
 		return nil
 	}
-	succession := m.ownerOf(end)
-	if !transitionSuccessionPart(succession) {
-		return nil
-	}
-	if source, ok := m.transitionSourceMember(succession.Expr.Owner); ok {
-		return source
+	switch decl.Form {
+	case symbols.ImpliedTransitionSuccessionSourceEnd:
+		succession := m.ownerOf(end)
+		if !transitionSuccessionPart(succession) {
+			return nil
+		}
+		if source, ok := m.transitionSourceMember(succession.Expr.Owner); ok {
+			return source
+		}
+	case symbols.ImpliedSuccessionSourceEnd:
+		// checkConnectorEndReferenceSubsetting: the EmptySourceEndMember of a `then` refers to what precedes it.
+		if target, stated := m.successionEndReference(end); !stated {
+			return target
+		}
 	}
 	return nil
 }

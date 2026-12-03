@@ -9,8 +9,8 @@ package test {
 			state s1 { entry assign n := n + 10; }
 		}
 		attribute ran : Integer = n;
-		attribute smStart = sm.start;
-		attribute smDone = sm.done;
+		ref smStart = sm.start;
+		ref smDone = sm.done;
 		attribute smShots : Integer = size(sm.snapshots);
 		attribute smSlices : Integer = size(sm.timeSlices);
 		attribute smTime = Time::TimeOf(sm);

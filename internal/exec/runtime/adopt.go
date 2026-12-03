@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -21,6 +22,7 @@ const (
 // those objects still mean the same thing.
 type Shapes struct {
 	digests map[string]string // type FQN → resolved shape
+	indexed map[string]string // type FQN → the name the index records it under
 	types   []string          // the FQNs above, in the order they were reached
 	unnamed bool              // an object of a type with no qualified name
 }
@@ -44,7 +46,7 @@ func (e *adoptError) Error() string {
 // variants its values selected. A connector no name reaches is materialized
 // again rather than carried, so it is no part of this.
 func (ctx *Context) ShapesOf(obj *Instance) *Shapes {
-	shapes := &Shapes{digests: make(map[string]string)}
+	shapes := &Shapes{digests: make(map[string]string), indexed: make(map[string]string)}
 	ctx.recordShapes(obj, shapes, make(map[int64]bool))
 	return shapes
 }
@@ -53,7 +55,7 @@ func (ctx *Context) ShapesOf(obj *Instance) *Shapes {
 // which is what state held over a declaration rather than an object — a
 // debugging session over an action — is invalidated by a change to.
 func (ctx *Context) ShapesOfType(sym *symbols.Symbol) *Shapes {
-	shapes := &Shapes{digests: make(map[string]string)}
+	shapes := &Shapes{digests: make(map[string]string), indexed: make(map[string]string)}
 	ctx.recordShape(sym, shapes)
 	return shapes
 }
@@ -67,19 +69,19 @@ func (ctx *Context) Changed(shapes *Shapes) (string, bool) {
 		return "", false
 	}
 	for i := len(shapes.types) - 1; i >= 0; i-- {
-		fqn := shapes.types[i]
-		if !ctx.resolvesTo(fqn, shapes.digests[fqn]) {
-			return fqn, true
+		name := shapes.types[i]
+		if !ctx.resolvesTo(name, shapes.indexed[name], shapes.digests[name]) {
+			return shapes.indexed[name], true
 		}
 	}
 	return "", false
 }
 
-// resolvesTo reports whether some declaration of the qualified name still has
-// the recorded shape.
-func (ctx *Context) resolvesTo(fqn, digest string) bool {
-	for _, cand := range ctx.model.resolver.Index().LookupQualified(fqn) {
-		if ctx.shapeDigest(cand) == digest {
+// resolvesTo reports whether some declaration a shape was recorded under the name of
+// still has the recorded shape.
+func (ctx *Context) resolvesTo(name, indexed, digest string) bool {
+	for _, cand := range ctx.model.resolver.Index().LookupQualified(indexed) {
+		if ctx.shapeName(cand) == name && ctx.shapeDigest(cand) == digest {
 			return true
 		}
 	}
@@ -129,15 +131,16 @@ func (ctx *Context) recordShape(sym *symbols.Symbol, shapes *Shapes) {
 // recordReached records sym's shape and the shapes of the types its features
 // hold: a change to any of them is a change to what an object of sym holds.
 func (ctx *Context) recordReached(sym *symbols.Symbol, shapes *Shapes) {
-	fqn := ctx.fqnOf(sym)
-	if fqn == "" {
+	name := ctx.shapeName(sym)
+	if name == "" {
 		return
 	}
-	if _, done := shapes.digests[fqn]; done {
+	if _, done := shapes.digests[name]; done {
 		return
 	}
-	shapes.digests[fqn] = ctx.shapeDigest(sym)
-	shapes.types = append(shapes.types, fqn)
+	shapes.digests[name] = ctx.shapeDigest(sym)
+	shapes.indexed[name] = ctx.fqnOf(sym)
+	shapes.types = append(shapes.types, name)
 	if _, named := ctx.libraryShapeIdentity(sym); named {
 		return
 	}
@@ -432,6 +435,12 @@ func (ctx *Context) fqnOf(sym *symbols.Symbol) string {
 	return idx.GetFQN(sym)
 }
 
+// shapeName is the name a declaration's shape is recorded under: its qualified name as an
+// identity (naming.DeclaredNames), which tells `P::'a::b'` from the path `P::a::b`.
+func (ctx *Context) shapeName(sym *symbols.Symbol) string {
+	return naming.DeclaredNames(ctx.fqnOf(sym), symbols.NameChain(sym))
+}
+
 // Adopt takes obj — and every object it holds — over from prev into this
 // context, keeping the identity and the values they carry across a re-analysis
 // of the document they were materialized from. Each object is rebound to the
@@ -555,7 +564,7 @@ func (a *adoption) rebindShaped(sym *symbols.Symbol, what string) (*symbols.Symb
 		return nil, err
 	}
 	fqn := a.ctx.fqnOf(found)
-	want, recorded := a.shapes.digests[fqn]
+	want, recorded := a.shapes.digests[a.ctx.shapeName(found)]
 	if !recorded {
 		return nil, &adoptError{Type: fqn, Reason: "the shape it was materialized against was not recorded"}
 	}
@@ -862,8 +871,10 @@ func (a *adoption) rebind(sym *symbols.Symbol, what string) (*symbols.Symbol, er
 	}
 	idx := a.ctx.model.resolver.Index()
 	var found *symbols.Symbol
+	names := symbols.NameChain(sym)
 	for _, cand := range idx.LookupQualified(fqn) {
-		if cand.Kind != sym.Kind {
+		// A name holding `::` is registered as the path spelled alike is.
+		if cand.Kind != sym.Kind || !slices.Equal(symbols.NameChain(cand), names) {
 			continue
 		}
 		if found != nil {
@@ -1100,9 +1111,14 @@ func (a *adoption) carryDerived(adopted map[int64]bool) {
 		a.ctx.variantObjects[variantObject{owner: key.owner, variation: variation, variant: variant}] = id
 	}
 	for key, variant := range a.prev.selectedVariants {
-		if adopted[key.owner] {
-			a.ctx.selectedVariants[key] = variant
+		if !adopted[key.owner] {
+			continue
 		}
+		variation, err := a.rebind(key.variation, "a variation of it")
+		if err != nil {
+			continue
+		}
+		a.ctx.selectedVariants[variantSelection{owner: key.owner, variation: variation}] = variant
 	}
 	carried := make(map[*symbols.Symbol]bool)
 	for sym := range a.prev.namespaceBindings {

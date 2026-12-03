@@ -5,6 +5,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"sync"
 )
 
 // LibraryLanguage is the library a bundled tier's ids are fixed under: Kernel
@@ -199,6 +200,12 @@ func LibraryCatalogWithOpenSysML(idx *symbols.Index) *Catalog {
 	return key.Derived(combinedCatalogKey{}, func() any {
 		return mergeCatalogs(LibraryCatalog(key), OpenSysMLLibraryCatalog(key))
 	}).(*Catalog)
+}
+
+// SharedLibraryCatalog is LibraryCatalogWithOpenSysML of idx, derived on first need and once
+// for everything read from one analysis of idx, which leaves the index as it is.
+func SharedLibraryCatalog(idx *symbols.Index) func() *Catalog {
+	return sync.OnceValue(func() *Catalog { return LibraryCatalogWithOpenSysML(idx) })
 }
 
 func libraryCatalogIndex(idx *symbols.Index) *symbols.Index {

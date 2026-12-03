@@ -96,6 +96,11 @@ type Model struct {
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
+	// boundSubjects memoizes the declaration a case's subject binds, so a query
+	// projecting it over many rows resolves each binding once (see bound_subject.go).
+	boundSubjects map[*symbols.Symbol]boundSubjectResult
+	// computingBoundSubjects guards a binding whose resolution reaches its own case.
+	computingBoundSubjects map[*symbols.Symbol]bool
 	// implicitSubsettings memoizes the owner feature each nested usage implicitly
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
@@ -231,7 +236,9 @@ type Model struct {
 	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
 	includesImplied bool
 	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
-	impliedRels       map[*symbols.Symbol][]*symbols.Symbol
+	impliedRels map[*symbols.Symbol][]*symbols.Symbol
+	// successionPaths memoizes qualifiedSuccessionPath.
+	successionPaths   map[successionPathKey][]*symbols.Symbol
 	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
 	// impliedMemberships memoizes ImpliedMemberships.
 	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
@@ -240,6 +247,16 @@ type Model struct {
 	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
 	// rootNamespaces memoizes each document's reflected RootNamespace (see reflective_root.go).
 	rootNamespaces map[string]*symbols.Symbol
+}
+
+// A reader of the index alone asks name lookup for a name the index left to it, with
+// a model to judge the filters that decide it.
+func init() {
+	symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		resolver := resolve.New(idx)
+		NewModel(resolver)
+		return resolver.LeftToLookup
+	})
 }
 
 // NewModel creates a semantic model backed by the given name resolver. The
@@ -289,6 +306,8 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
+		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
+		computingBoundSubjects: make(map[*symbols.Symbol]bool),
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),
@@ -762,10 +781,12 @@ func (m *Model) recordedElement(ref symbols.ElementRef) *symbols.Symbol {
 	return resolved
 }
 
-// SupertypesProvisional reports whether sym's supertypes were last derived while
-// a generalization target or metadata type had not resolved yet, so the answer
-// may still change and must not be recorded as a fact.
+// SupertypesProvisional reports whether sym's supertypes still derive short of a generalization
+// target or metadata type, deriving anew an answer that a lookup since ended had cut short.
 func (m *Model) SupertypesProvisional(sym *symbols.Symbol) bool {
+	if m.provisionalSupers[sym] && m.computingSupers[sym] == 0 {
+		m.DirectSupertypes(sym)
+	}
 	return m.provisionalSupers[sym]
 }
 

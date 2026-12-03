@@ -95,7 +95,8 @@ func (w *sharedWorkspace) invalidate(name string) {
 }
 
 func (w *sharedWorkspace) analyze(name string) []diag.Diagnostic {
-	return AnalyzeShared(name, source.KindSysML, w.docs[name], nil, Options{}, w.shared())
+	diags, _ := AnalyzeShared(name, source.KindSysML, w.docs[name], nil, Options{}, w.shared())
+	return diags
 }
 
 func (w *sharedWorkspace) analyzeAll() {
@@ -288,7 +289,7 @@ func TestGathersServeConcurrentAnalyses(t *testing.T) {
 			sem := semantics.NewModel(resolver)
 			resolver.SetModel(sem)
 			sem.SetArgumentTyper(NewArgumentTyper(resolver, sem))
-			got := AnalyzeShared(name, source.KindSysML, w.docs[name], nil, Options{}, Shared{Resolver: resolver, Model: sem, Gathers: w.gathers})
+			got, _ := AnalyzeShared(name, source.KindSysML, w.docs[name], nil, Options{}, Shared{Resolver: resolver, Model: sem, Gathers: w.gathers})
 			if !reflect.DeepEqual(got, want[name]) {
 				errs <- fmt.Sprintf("%s: concurrent analysis\n%v\nfresh analysis\n%v", name, got, want[name])
 			}

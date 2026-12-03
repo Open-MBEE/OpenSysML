@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 const twoFlowsModel = `package F {
@@ -36,7 +37,7 @@ const nestedViewModel = `package V {
 `
 
 // A node moved in a view placing nothing keeps every root the file shows drawn where the file
-// shows it, a member drawn under its declaring owner and under each inheritor included.
+// shows it; a member drawn under an inheritor too has one Layout, so that drawing follows it.
 func TestDrawioMovedNodeKeepsTheOtherRootsOfAViewPlacingNothing(t *testing.T) {
 	for name, c := range map[string]struct{ model, view, moved string }{
 		"flows":  {twoFlowsModel, "F::control", "F::runA::load"},
@@ -57,35 +58,43 @@ func TestDrawioMovedNodeKeepsTheOtherRootsOfAViewPlacingNothing(t *testing.T) {
 				again := re.Cell(was.ID)
 				if again == nil || again.FQN != was.FQN {
 					t.Errorf("the re-export has no cell %s for %s", was.ID, was.FQN)
-				} else if !drawioSameBox(was.Geometry, again.Geometry) {
-					t.Errorf("%s %s: the file shows it at %+v, re-exported at %+v", was.ID, was.FQN, was.Geometry, again.Geometry)
+				} else if want := drawioLayoutCell(edited, was).Geometry; !drawioSameBox(want, again.Geometry) {
+					t.Errorf("%s %s: the file's Layout of it is at %+v, re-exported at %+v", was.ID, was.FQN, want, again.Geometry)
 				}
 			}
 		})
 	}
 }
 
-// A Layout stated about an element itself is written beside, not over, the one naming it as an
-// inheriting owner's member.
-func TestSetLayoutOfAMemberLeavesItsInheritorsLayout(t *testing.T) {
-	m, _, _ := drawioModel(t, twoTreesModel, "T::parts")
-	res, err := Apply(m, DrawioOperations(&view.DrawioImport{View: "T::parts", Edits: []view.DrawioEdit{
-		{Kind: view.DrawioEditLayout, FQN: "T::Plant::spare::level", Layout: at(10, 20)},
-		{Kind: view.DrawioEditLayout, FQN: "T::Tank::level", Layout: at(30, 40)},
-	}}, false))
-	if err != nil {
-		t.Fatal(err)
+// drawioLayoutCell is the cell of file whose box the one Layout of cell's member in its view
+// states, a view nested drawing its own: the member's node under its declaring owner, else the first under an inheritor.
+func drawioLayoutCell(file *view.DrawioFile, cell *view.DrawioCell) *view.DrawioCell {
+	owner := strings.TrimSuffix(cell.FQN, "::"+symbols.LastSegment(cell.FQN))
+	under := func(c *view.DrawioCell) bool {
+		parent := file.Cell(c.Parent)
+		return parent != nil && parent.FQN == owner
 	}
-	for _, want := range []string{"about T::Plant::spare::level { x = 10; y = 20; }", "about T::Tank::level { x = 30; y = 40; }"} {
-		if !strings.Contains(string(res.Content), want) {
-			t.Errorf("the edited model states no Layout %q:\n%s", want, res.Content)
+	if under(cell) {
+		return cell
+	}
+	drew := func(c *view.DrawioCell) string {
+		for c = file.Cell(c.Parent); c != nil && c.Kind != "view"; c = file.Cell(c.Parent) {
 		}
+		if c == nil {
+			return ""
+		}
+		return c.FQN
 	}
+	same := func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == cell.FQN && drew(c) == drew(cell) }
+	if own := drawioFirst(file, func(c *view.DrawioCell) bool { return same(c) && under(c) }); own != nil {
+		return own
+	}
+	return drawioFirst(file, same)
 }
 
-// An inline import states the Layout of a member its owner inherits, which no declaration of
-// its own holds, in the view's body, and so writes the move the file made beside it.
-func TestDrawioInlineImportStatesAnInheritedMembersLayoutInTheView(t *testing.T) {
+// An inline import states one Layout of a member an owner inherits, in its declaration, and
+// writes the move the file made beside it.
+func TestDrawioInlineImportStatesOneLayoutOfAnInheritedMember(t *testing.T) {
 	m, rendering, options := drawioModel(t, twoTreesModel, "T::parts")
 	document, exported := drawioExport(t, rendering, options)
 	cell := cellNamed("T::Pump::rotor")(exported)
@@ -95,8 +104,9 @@ func TestDrawioInlineImportStatesAnInheritedMembersLayoutInTheView(t *testing.T)
 		t.Fatalf("inline import: %v", err)
 	}
 	content := string(res.Content)
-	if !strings.Contains(content, "about T::Plant::spare::level {") || !strings.Contains(content, "part rotor {\n\t\t@DiagramLayout::Layout { x = 106; y = 475;") {
-		t.Errorf("the edited model states no Layout about the inherited member in the view, or none inline on the moved part:\n%s", content)
+	if strings.Contains(content, " about ") || !strings.Contains(content, "attribute level {\n\t\t@DiagramLayout::Layout { x = 426; y = 142;") ||
+		!strings.Contains(content, "part rotor {\n\t\t@DiagramLayout::Layout { x = 106; y = 475;") {
+		t.Errorf("the edited model states a Layout in the view, or none inline on the member's declaration or on the moved part:\n%s", content)
 	}
 }
 

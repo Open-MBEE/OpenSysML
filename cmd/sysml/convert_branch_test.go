@@ -370,3 +370,19 @@ func TestConvertReadsABranchAsTheInterchangeForm(t *testing.T) {
 		t.Fatalf("-interchange with -convert ttl: exit %d:\n%s", code, out)
 	}
 }
+
+func TestConvertRefusesIncludeImpliedForABranch(t *testing.T) {
+	needs(t, syncFeature)
+	binary := buildCLI(t)
+	stack := newFakeStack(t, liveGraph(t, syncedModel))
+
+	out, code := exitCode(t, branchCommand(stack, binary, "flexo://proj-1/main", "-convert", "ttl", "-include-implied"))
+	if code == 0 || !strings.Contains(out, "-include-implied does not apply to a repository branch") {
+		t.Fatalf("read a branch with -include-implied: exit %d:\n%s", code, out)
+	}
+	model := writeModel(t, t.TempDir(), "model.sysml", renamedModel)
+	out, code = exitCode(t, syncCommand(stack, binary, model, "-convert", "ttl", "-include-implied", "-o", "flexo://proj-1/main"))
+	if code == 0 || !strings.Contains(out, "-include-implied does not apply to a repository branch") {
+		t.Fatalf("push a branch with -include-implied: exit %d:\n%s", code, out)
+	}
+}

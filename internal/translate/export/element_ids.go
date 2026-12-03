@@ -139,6 +139,11 @@ func identityIDsOf(res *resolve.Resolver, encoders []*encoder, referenced []bool
 			return nil, err
 		}
 	}
+	return recordedElementIDs(res, encoders), nil
+}
+
+// recordedElementIDs records each written declaration's id from the encoders' identity tables, making no claim.
+func recordedElementIDs(res *resolve.Resolver, encoders []*encoder) *ElementIDs {
 	ids := newElementIDTables(res, encoders)
 	for _, e := range encoders {
 		parents := e.parentDeclarations()
@@ -146,7 +151,7 @@ func identityIDsOf(res *resolve.Resolver, encoders []*encoder, referenced []bool
 			ids.recordDeclaration(e, node, parents)
 		}
 	}
-	return ids, nil
+	return ids
 }
 
 func newElementIDTables(res *resolve.Resolver, encoders []*encoder) *ElementIDs {
@@ -197,7 +202,7 @@ func (ids *ElementIDs) recordDeclaration(e *encoder, node ast.Node, parents map[
 	ids.registerHeadChains(e, subject, chainTargets(e.writtenHeadClauses(node, parents[node], parents)))
 	for key, id := range e.writtenRelationships(node, parents[node], subject, parents) {
 		ids.relationshipByNode[key] = id
-		ids.relationshipBySpan[spanKey{e.file.Name(), key.Span()}] = id
+		ids.relationshipBySpan[spanKey{e.file.Name(), ClauseSpan(key)}] = id
 	}
 }
 
@@ -242,6 +247,9 @@ func (ids *ElementIDs) recordSendArguments(e *encoder, node ast.Node) {
 func (ids *ElementIDs) recordStatementOperands(e *encoder, node ast.Node, subject rdf.Term) {
 	if usage, ok := node.(*ast.Usage); ok {
 		node = naming.NodeStatement(usage)
+		if usage.Terminates != nil {
+			node = usage.Terminates
+		}
 	}
 	record := func(slot string, expression ast.Node) {
 		if expression != nil {
@@ -316,7 +324,7 @@ func (ids *ElementIDs) recordLoopVariable(e *encoder, loop *ast.WhileLoopActionN
 	e.clauseRelationshipIDs(variable, false, loop.VariableRelationships, head)
 	for key, id := range head {
 		ids.relationshipByNode[key] = id
-		ids.relationshipBySpan[spanKey{e.file.Name(), key.Span()}] = id
+		ids.relationshipBySpan[spanKey{e.file.Name(), ClauseSpan(key)}] = id
 	}
 }
 
@@ -428,7 +436,7 @@ func (ids *ElementIDs) recordConnectorEnds(e *encoder, node ast.Node, subject rd
 		if end == nil {
 			continue
 		}
-		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, fmt.Sprintf("end%d", i)), subject, fmt.Sprintf("end%d", i))
+		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, rdf.ConnectorEndPosition(i)), subject, rdf.ConnectorEndPosition(i))
 		ids.byNode[end] = rdf.LocalName(feature.Value)
 		ids.bySpan[spanKey{e.file.Name(), end.Span()}] = ids.byNode[end]
 		// The end states its implicit [1..1] as a usage does (connectorEnd).
@@ -463,7 +471,7 @@ func (ids *ElementIDs) recordConnectorEnds(e *encoder, node ast.Node, subject rd
 		if end == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 		ids.byNode[end] = rdf.LocalName(feature.Value)
 		ids.bySpan[spanKey{e.file.Name(), end.Span()}] = ids.byNode[end]
@@ -491,7 +499,7 @@ func (ids *ElementIDs) recordFlowEndChains(e *encoder, node ast.Node, subject rd
 		if prefix == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		end := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 		chain := e.ids.mintedNode(rdf.ExpressionIRI(end, "chain"), end, "chain")
 		file := func(slot string, element rdf.Term) {
@@ -587,7 +595,7 @@ func (ids *ElementIDs) recordTransitionSuccession(e *encoder, node ast.Node, sub
 	for i := 0; i < 2; i++ {
 		// The succession's two ends and the target end's ReferenceSubsetting are minted under it (transitionSuccession).
 		slot := fmt.Sprintf("succession.end%d", i)
-		feature := e.ids.mintedNode(rdf.ExpressionIRI(succession, fmt.Sprintf("end%d", i)), succession, fmt.Sprintf("end%d", i))
+		feature := e.ids.mintedNode(rdf.ExpressionIRI(succession, rdf.ConnectorEndPosition(i)), succession, rdf.ConnectorEndPosition(i))
 		endMembership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 		end := partIDs{element: rdf.LocalName(feature.Value), membership: rdf.LocalName(endMembership.Value)}
 		ids.partByNode[partKey{node, slot}] = end
@@ -620,7 +628,7 @@ func (ids *ElementIDs) recordSuccessionEnds(e *encoder, node ast.Node, subject r
 		return
 	}
 	for i := 0; i < 2; i++ {
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 		membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 		recorded := partIDs{element: rdf.LocalName(feature.Value), membership: rdf.LocalName(membership.Value)}
@@ -643,7 +651,7 @@ func (ids *ElementIDs) recordFlowEnds(e *encoder, node ast.Node, subject rdf.Ter
 	}
 	targets := [2]ast.Node{usage.FlowEnds.From, usage.FlowEnds.To}
 	for i, target := range targets {
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 		membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 		ids.recordPart(e, node, slot, partIDs{element: rdf.LocalName(feature.Value), membership: rdf.LocalName(membership.Value)})
@@ -740,7 +748,7 @@ func qualifiedNameChained(target ast.Node) bool {
 func (ids *ElementIDs) recordSatisfySubjects(e *encoder, node ast.Node, subject rdf.Term) {
 	for _, rel := range writtenSatisfySubjects(node) {
 		// The subject parameter a `by` clause declares, and its membership (subjectParameter).
-		usage := e.ids.minted(rdf.RelationshipIRI(subject, "_subject"), subject, "_subject")
+		usage := e.ids.minted(rdf.RelationshipIRI(subject, rdf.SubjectParameterSuffix), subject, rdf.SubjectParameterSuffix)
 		ids.byNode[rel] = rdf.LocalName(usage.Value)
 		ids.bySpan[spanKey{e.file.Name(), rel.Span()}] = ids.byNode[rel]
 		membership := rdf.LocalName(e.ids.minted(rdf.OwningMembershipIRIOf(usage), usage, rdf.OwningMembershipSuffix).Value)
@@ -919,7 +927,7 @@ func (e *encoder) writtenBoundEndReferences(node ast.Node, subject rdf.Term, out
 		if end == nil {
 			continue
 		}
-		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, fmt.Sprintf("end%d", i)), subject, fmt.Sprintf("end%d", i))
+		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, rdf.ConnectorEndPosition(i)), subject, rdf.ConnectorEndPosition(i))
 		out[end] = e.referenceSubsettingID(feature)
 		for _, rel := range end.Relationships {
 			if rel != nil && rel.Kind == ast.RelReferences && rel.Target == end.AttachedTarget() {
@@ -937,7 +945,7 @@ func (e *encoder) writtenBoundEndReferences(node ast.Node, subject rdf.Term, out
 		if end == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 		if usage.Keyword == "message" {
 			out[ast.EndTarget(end)] = e.referenceSubsettingID(feature)
@@ -1212,7 +1220,7 @@ func (ids *ElementIDs) RelationshipOf(doc string, node ast.Node) (string, bool) 
 	if id, ok := ids.relationshipByNode[node]; ok {
 		return id, true
 	}
-	id, ok := ids.relationshipBySpan[spanKey{doc, node.Span()}]
+	id, ok := ids.relationshipBySpan[spanKey{doc, ClauseSpan(node)}]
 	return id, ok
 }
 
@@ -1652,4 +1660,15 @@ func aboutClauses(about []*ast.QualifiedName) []*ast.Relationship {
 		clauses = append(clauses, &ast.Relationship{Kind: ast.RelAnnotates, Target: name})
 	}
 	return clauses
+}
+
+// ClauseSpan is the span a relationship's notation is keyed by: the clause's own, or its
+// target's for a clause a declaration states without one (`subject s : T` writes the typing
+// as the subject's type).
+func ClauseSpan(clause ast.Node) source.Span {
+	span := clause.Span()
+	if rel, ok := clause.(*ast.Relationship); ok && span.Len == 0 && rel.Target != nil {
+		return rel.Target.Span()
+	}
+	return span
 }

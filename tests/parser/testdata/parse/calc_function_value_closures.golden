@@ -45,7 +45,7 @@
               (Relationship kind="typing" target=Boolean
                 (*ast.QualifiedName))))
           (Membership visibility="default"
-            (Usage kind="attribute" name="g" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+            (Usage kind="attribute" name="g" ref=true direction="none" composite=false derived=false ordered=false nonunique=false
               (FeatureReference name="sqU")))
           (IfActionNode
             (FeatureReference name="b")

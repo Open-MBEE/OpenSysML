@@ -1,7 +1,9 @@
 package queryexec
 
 import (
+	"context"
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"math"
 	"slices"
 	"strconv"
@@ -26,6 +28,9 @@ type Context struct {
 	// ElementID reads the elementId a conversion of the model writes for an
 	// element, or why the model has none; without one, elementId is absent.
 	ElementID func(sym *symbols.Symbol) (string, error)
+	// Rendered opens the table a diagram of the model reads its element ids from (view.OpenElementIDs),
+	// asked when a diagram is drawn; without one a diagram carries none.
+	Rendered func() view.ElementIDs
 	// Identity names an element where a frontend reports it under another
 	// identity than its qualified name; nil keeps the qualified name.
 	Identity func(sym *symbols.Symbol) string
@@ -40,6 +45,12 @@ type Context struct {
 	// Related memoizes relationship edge tables across the executions sharing
 	// this context; nil builds them once per execution.
 	Related *RelationshipTables
+	// Features are the properties a translated request named as model features,
+	// rather than the evaluator's own properties of the same name.
+	Features map[string]bool
+	// Builtins are the properties a translated request named as the evaluator's
+	// own, rather than model features of the same name.
+	Builtins map[string]bool
 }
 
 // Root is one object a session holds directly, under its label (`Demo::car`, `#7`).
@@ -64,6 +75,9 @@ func (c Context) HeldRoot(sym *symbols.Symbol) (Value, bool) {
 
 // Options controls bounded query execution.
 type Options struct {
+	// Context stops the execution once it is done: Execute then fails with the
+	// context's own error. Nil never stops it.
+	Context          context.Context
 	VisitBudget      int
 	InvocationDepth  int
 	InvocationBudget int
@@ -83,6 +97,42 @@ type sequence struct {
 	columns []Column
 	cells   [][]Cell
 	depths  []int64
+	// unfiltered and unfilteredCells are the rows and cells before any filter;
+	// term order must not change how a filter classifies its operand.
+	unfiltered      []Value
+	unfilteredCells [][]Cell
+	// starting reads a projected column of pre-filter rows on demand, never
+	// evaluating a row a terminal projection will not return.
+	starting *startingEvidence
+}
+
+// startingEvidence carries the rows before any filter and the projection that
+// can read one column of an excluded row without evaluating its other columns.
+type startingEvidence struct {
+	rows       []Value
+	projection *projection
+	// cells holds the columns already read for rows the projection kept; the
+	// remaining rows are read only when a filter needs their evidence.
+	cells [][]Cell
+}
+
+// startingRows are the rows a sequence descends from before any filter.
+func startingRows(s sequence) []Value {
+	if s.unfiltered != nil {
+		return s.unfiltered
+	}
+	return s.values
+}
+
+// startingCells are the cells of those rows, when they were read eagerly.
+func startingCells(s sequence) [][]Cell {
+	if s.unfilteredCells != nil {
+		return s.unfilteredCells
+	}
+	if s.starting != nil {
+		return nil
+	}
+	return s.cells
 }
 
 // depthAt is the nesting depth of row index; 0 when none was assigned.
@@ -97,6 +147,29 @@ type visitBudget struct {
 	remaining int
 }
 
+// interruptStride is how many operations and rows an execution works through
+// between two looks at its context.
+const interruptStride = 256
+
+// interrupt is the context one execution runs under, looked at once every
+// interruptStride steps, the first included.
+type interrupt struct {
+	ctx   context.Context
+	steps int
+}
+
+// step counts one operation or row, and reports the context's error once it is done.
+func (i *interrupt) step() error {
+	if i.ctx == nil {
+		return nil
+	}
+	i.steps++
+	if i.steps%interruptStride != 1 {
+		return nil
+	}
+	return i.ctx.Err()
+}
+
 type executor struct {
 	definition queryplan.Definition
 	context    Context
@@ -105,6 +178,7 @@ type executor struct {
 	program    map[string]queryplan.Definition
 	budget     *visitBudget
 	calls      *visitBudget
+	interrupt  *interrupt
 	related    *RelationshipTables
 	derived    *derivedValues
 	// metadataTypes memoizes the metadata def each property-string spelling
@@ -113,6 +187,9 @@ type executor struct {
 	// reflection memoizes what the metamodel declares, shared by every
 	// executor of one execution.
 	reflection *reflectionMemo
+	// stateActivity indexes the activity of every state usage from one walk of
+	// the session, shared by every executor of one execution.
+	stateActivity *stateActivityIndex
 	// elementIDErr is why the model has no elementIds, once a read asked for
 	// one: the conversion that writes them refused the model.
 	elementIDErr error
@@ -167,10 +244,12 @@ func Execute(program *queryplan.Program, context Context, bindings Bindings, opt
 		program:       compiled,
 		budget:        &visitBudget{remaining: budget},
 		calls:         &visitBudget{remaining: calls},
+		interrupt:     &interrupt{ctx: options.Context},
 		related:       related,
 		derived:       &derivedValues{},
 		metadataTypes: make(map[string]*symbols.Symbol),
 		reflection:    &reflectionMemo{},
+		stateActivity: &stateActivityIndex{},
 		depthLeft:     depth,
 		stack:         []string{definition.Name()},
 	}
@@ -190,6 +269,9 @@ func Execute(program *queryplan.Program, context Context, bindings Bindings, opt
 	}
 	rows := make([]Row, len(result.values))
 	for i, value := range result.values {
+		if err := execution.interrupt.step(); err != nil {
+			return nil, err
+		}
 		var cells []Cell
 		if i < len(result.cells) {
 			cells = cloneCells(result.cells[i])
@@ -409,6 +491,9 @@ func scalarValueType(value Value) (semantics.PrimType, bool) {
 }
 
 func (e *executor) evaluate(expression queryplan.Expression) (sequence, error) {
+	if err := e.interrupt.step(); err != nil {
+		return sequence{}, err
+	}
 	switch expression.Operation() {
 	case queryplan.OperationParameter:
 		value, ok := e.bindings[expression.Target()]
@@ -539,10 +624,12 @@ func (e *executor) evaluateInvoke(expression queryplan.Expression) (sequence, er
 		program:       e.program,
 		budget:        e.budget,
 		calls:         e.calls,
+		interrupt:     e.interrupt,
 		related:       e.related,
 		derived:       e.derived,
 		metadataTypes: e.metadataTypes,
 		reflection:    e.reflection,
+		stateActivity: e.stateActivity,
 		depthLeft:     e.depthLeft - 1,
 		stack:         append(append([]string(nil), e.stack...), target),
 	}
@@ -810,10 +897,13 @@ func (e *executor) errorAt(kind ErrorKind, expression queryplan.Expression) erro
 
 func cloneSequence(input sequence) sequence {
 	result := sequence{
-		values:  append([]Value(nil), input.values...),
-		columns: append([]Column(nil), input.columns...),
-		cells:   make([][]Cell, len(input.cells)),
-		depths:  append([]int64(nil), input.depths...),
+		values:          append([]Value(nil), input.values...),
+		columns:         append([]Column(nil), input.columns...),
+		cells:           make([][]Cell, len(input.cells)),
+		depths:          append([]int64(nil), input.depths...),
+		unfiltered:      append([]Value(nil), input.unfiltered...),
+		unfilteredCells: input.unfilteredCells,
+		starting:        input.starting,
 	}
 	for i := range input.cells {
 		result.cells[i] = cloneCells(input.cells[i])
@@ -824,7 +914,21 @@ func cloneSequence(input sequence) sequence {
 func cloneCells(input []Cell) []Cell {
 	result := make([]Cell, len(input))
 	for i, cell := range input {
-		result[i] = Cell{values: cell.Values(), origin: cell.origin}
+		result[i] = Cell{
+			values:  cell.Values(),
+			sources: append([]valueSource(nil), cell.sources...),
+			origin:  cell.origin,
+		}
+	}
+	return result
+}
+
+// cloneCellRows gives a row set its own evidence cells, independent of the
+// cells a later filter will clone and return.
+func cloneCellRows(input [][]Cell) [][]Cell {
+	result := make([][]Cell, len(input))
+	for i, cells := range input {
+		result[i] = cloneCells(cells)
 	}
 	return result
 }

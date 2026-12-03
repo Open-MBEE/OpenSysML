@@ -105,7 +105,7 @@ func (r *Resolver) globalCandidates(scope *symbols.Scope, name string) []*symbol
 	}
 	doc := r.documentOf(scope)
 	cands := r.withoutHiddenImports(rootOf(scope), name,
-		r.admittedUnder(doc, r.ReferringNamespaceFQN(scope), name, r.idx.LookupQualified(name)))
+		r.admittedUnder(doc, r.ReferringNamespaceFQN(scope), name, spelled(r.idx.LookupQualifiedFrom(name, ""), name)))
 	if r.idx.IsLibraryDocument(doc) {
 		return cands
 	}
@@ -197,24 +197,7 @@ func (r *Resolver) unqualifiedCandidates(scope *symbols.Scope, name string) []*s
 		if out, ok := r.visibleMemberCandidates(r.scopeOwner(s), name); ok {
 			return out
 		}
-		if out := r.namingSomething(r.inheritedImportCandidates(s, name)); len(out) > 0 {
-			return out
-		}
-		// A loop body's or if branch's imported members come before the enclosing scopes, as in walkUnqualifiedHiding.
-		if importingBody(s) {
-			if out := r.importMatches(s, name); len(out) > 0 {
-				return out
-			}
-		}
-		for enclosing := s.Parent(); enclosing != nil; enclosing = enclosing.Parent() {
-			if out, ok := r.localBindingCandidates(enclosing, name); ok {
-				return out
-			}
-			if out, ok := one(r.acceptPayload(enclosing, name)); ok {
-				return out
-			}
-		}
-		if out := r.importMatches(s, name); len(out) > 0 {
+		if out := r.importedCandidates(s, name); len(out) > 0 {
 			return out
 		}
 	}
@@ -227,6 +210,14 @@ func (r *Resolver) unqualifiedCandidates(scope *symbols.Scope, name string) []*s
 		return out
 	}
 	return r.namingSomething(r.globalCandidates(scope, name))
+}
+
+// importedCandidates is importedName over every match the imports of scope yield.
+func (r *Resolver) importedCandidates(scope *symbols.Scope, name string) []*symbols.Symbol {
+	if out := r.namingSomething(r.inheritedImportCandidates(scope, name)); len(out) > 0 {
+		return out
+	}
+	return r.importMatches(scope, name)
 }
 
 // localBindingCandidates is localBinding over every owned member of scope binding name
@@ -251,8 +242,16 @@ func (r *Resolver) localBindingCandidates(scope *symbols.Scope, name string) ([]
 // visibleMemberCandidates is visibleMember with every import of sym's scope
 // contributing, and reports whether that step binds name at all.
 func (r *Resolver) visibleMemberCandidates(sym *symbols.Symbol, name string) ([]*symbols.Symbol, bool) {
-	if r.model == nil || sym == nil {
+	if sym == nil {
 		return nil, false
+	}
+	if r.model == nil {
+		// Without a semantic model the walk reads one member, found through the declared generals.
+		found, ok := r.visibleMember(sym, name, nil)
+		if !ok || r.AliasNamesNothing(found) {
+			return nil, ok
+		}
+		return []*symbols.Symbol{found}, true
 	}
 	admits := func(found *symbols.Symbol) (*symbols.Symbol, bool) {
 		if !visibleAsInheritedMember(sym, found) {

@@ -26,6 +26,17 @@ action, case and mixed kinds are produced from the model — the behavior kinds 
 `StateGraph` and `ActionGraph` the runtime executes — and nothing in the rendering is text of any
 diagram language.
 
+Each node, port and edge also carries the `ElementID` of the element it stands
+for: the id the API element form writes for it, which the renderer reads from a
+table its frontend supplies (`view.ElementIDs`) rather than minting one, so a
+rendered id is always one `GetElementProperties` reads back. A relationship edge
+carries its relationship element's id. It is separate from the node's own `id`,
+which only names it within one rendering, and is empty where no table is
+supplied, as in the WebAssembly engine, which links no converter. The structured
+transports expose it as `elementId`, so a canvas can address an element without
+resolving its identity again, and a written form's `{id}` link anchor fills with
+the same id; a form written without `{id}` is unchanged.
+
 What a kind walks into nodes is model content. A view's own bookkeeping is left out of every
 kind, by the one member walk the kinds share (`contentKind` in `tree.go`): a
 [DiagramLayout](diagram-layout-annotations.md) annotation — a `Canvas`, `Layout` or `Route`,
@@ -451,7 +462,18 @@ The edges come in the nodes' order, an owner's before its members' own. Each is 
 draws from the container's border; DOT and Mermaid write nothing for it, since Graphviz cannot clip
 an edge at a cluster holding its other end and a flowchart has no edge from a subgraph's border,
 both running it from an invisible anchor inside the container instead — the nesting is the drawing
-of the membership there, as it was. Only the member's own membership is left out (`nestedMembership`:
+of the membership there, as it was. The VS Code diagram panel draws the rendering's nodes and edges
+itself and follows DOT and Mermaid: it draws no edge for the own membership of a member drawn inside
+its owner's box, or pinned on its border, and its Relations list does not count one; a member the
+model places outside its owner's box keeps the edge. What the undrawn edge of a nested usage said, the
+usage's label says in all three (`Rendering.nestedFeatures`, `featureMemberships` in the panel): a
+referential usage of a kind that could be composite (a part, an item, an occurrence, an action and
+the like) is `ref` before its kind keyword and after its modifiers, `«ref part»`,
+`«abstract ref part»`; a kind that settles it alone takes none (an attribute, a port, an end, a
+subject, a `perform`, an `exhibit`, a succession), nor does a feature the standard library declares,
+and the multiplicity follows the name, `wheels[4] : Wheel`, when
+multiplicities are shown. The forms that draw the edge keep its diamond and end label and the plain
+node label. Only the member's own membership is left out (`nestedMembership`:
 declared where the member's node was); a relationship stated about a nested member, such as
 `require inner;` beside `constraint inner`, keeps its edge in every form. A member a view exposes
 apart from its owner is a separate node in every form, and the edge is drawn to it. A `Route` about a nested usage steers its membership
@@ -509,7 +531,7 @@ table records what each rendering feature writes:
 | Ports | Any node with a used port is a subgraph containing connected ports in declaration order, before its children; edge endpoints route through those port nodes. |
 | Pictures | Flowcharts write `img` shapes and geometry comments. Document backends inline safe local images as data URLs; a data URL's declared media type must match its recognized image bytes case-insensitively, and nested `data:image/svg+xml` hrefs are checked through four nested SVG levels. Active-content SVGs, malformed or over-deep nested SVGs and locations with non-`data:` URL schemes are omitted with reasoned notices, as are unreadable, unsupported and over-limit images. State and sequence diagrams do not draw pictures; refused pictures name their reason, while drawable ones receive the generic no-picture notice. |
 
-The expanded shapes `fr-circ`, `f-circ`, `fork`, `notch-rect` and `img` require Mermaid 11.3 or later; classic shapes are used where available. Mermaid cannot draw fork/join names, Cameo gradients as anything but flat fills, or the Cameo diagram frame and header tab. Sequence diagrams cannot fill individual participants; state diagrams cannot place free or edge-anchored notes; Mermaid's picture layout comments preserve geometry but do not control placement or z-order.
+The expanded shapes `fr-circ`, `f-circ`, `fork`, `notch-rect` and `img` require Mermaid 11.3 or later; classic shapes are used where available. Mermaid cannot draw fork/join names, Cameo gradients as anything but flat fills, or the Cameo diagram frame and header tab. Sequence diagrams cannot fill individual participants; state diagrams cannot place free or edge-anchored notes; Mermaid's picture layout comments preserve geometry but do not control placement or z-order. With SVG text labels (`htmlLabels: false`, as the PDF form draws), Mermaid writes an entity code such as `#96;` or `#quot;` as it stands (mermaid-js/mermaid#7015) and drops a span between backticks from a state diagram's labels (mermaid-js/mermaid#7013).
 
 ## Why DOT next to Mermaid
 

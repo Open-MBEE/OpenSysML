@@ -575,15 +575,12 @@ func (a *arranger) coversOtherLanes(root *Node, at drawioBox, roots []*Node) flo
 	return area
 }
 
-// childShift is what a container's placed children move by: nothing when the
-// container is placed too, else the offset putting their bounds under its header.
+// childShift is what a container's placed children move by: as far as a placed
+// container was moved from its stated place, else the offset putting their bounds under its header.
 func (a *arranger) childShift(node *Node, box drawioBox) drawioBox {
-	if node.Geometry.placed() && node.Kind == swimlaneKind {
-		// A lane frames nothing: its nodes are placed in the flow's frame, so they move as the lane did.
-		return drawioBox{X: box.X - node.Geometry.X, Y: box.Y - node.Geometry.Y}
-	}
 	if node.Geometry.placed() {
-		return drawioBox{}
+		// What is placed in it is placed on the page as it is: an unplaced container moving it moves them alike.
+		return drawioBox{X: box.X - node.Geometry.X, Y: box.Y - node.Geometry.Y}
 	}
 	if bodySectionKind(node.Kind) {
 		// A body section is no element and never placed: its nodes are placed

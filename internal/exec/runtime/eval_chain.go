@@ -54,7 +54,12 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	if sym, ok, err := ec.calcUsageOperand(base); err != nil {
 		return Value{}, err
 	} else if ok {
-		return ec.evalCalcUsageMembers(sym, parts)
+		// An inherited expression names the usage as the type it is evaluated for redefines it.
+		if len(parts) == 0 {
+			return Value{}, fmt.Errorf("empty member chain")
+		}
+		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Text)
+		return ec.evalCalcUsageMembersAs(sym, first, parts)
 	}
 
 	// A constraint usage of the object being evaluated is the predicate it enacts,
@@ -499,10 +504,24 @@ func (ec *EvalContext) chainOwnFeature(value Value, parts []ast.NameSegment) (Va
 // multi-valued member, concatenating the values each contributes.
 func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, from string) (Value, error) {
 	var collected, reads []Value
-	for _, elem := range elementsOf(value) {
+	elements := elementsOf(value)
+	for _, elem := range elements {
 		val, err := ec.chainMemberValue(elem, parts, from)
 		if err != nil {
 			return Value{}, err
+		}
+		// Required members not yet made stay unlisted: one element's are handed on as they are held,
+		// and several elements' are charged before they are listed.
+		if tail := requiredTail(val); tail != nil {
+			if len(elements) == 1 {
+				return val, nil
+			}
+			if err := ec.ctx.chargeElements(int64(tail.Size())); err != nil {
+				return Value{}, err
+			}
+			collected = append(collected, tail.Elements()...)
+			reads = append(reads, val)
+			continue
 		}
 		contributed := elementsOf(val)
 		if err := ec.ctx.chargeElements(int64(len(contributed))); err != nil {

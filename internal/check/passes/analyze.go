@@ -35,6 +35,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(RedefinitionDirectionPass{})
 	reg.Register(ElementFilterPass{})
 	reg.Register(ConstraintPass{})
+	reg.Register(StrictRedefinitionPass{})
 	reg.Register(VariantOwnerPass{})
 	reg.Register(VariantKindPass{})
 	reg.Register(document.QueryPass{})
@@ -83,6 +84,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(OOSEMMethodPass{})
 	reg.Register(MOSAPass{})
 	reg.Register(NPR7123Pass{})
+	reg.Register(NASASTD7009Pass{})
 	reg.Register(HDBK1009Pass{})
 	reg.Register(NPR7150Pass{})
 	reg.Register(NestedRedefinitionPass{})
@@ -133,6 +135,15 @@ func AnalyzeWithOptions(name string, kind source.Kind, root *ast.RootNamespace,
 	return analyze(NewContextWithOptions(name, kind, idx, parseDiags, opts), root)
 }
 
+// AnalyzeWithSource is AnalyzeWithOptions reading the documents' notation through
+// text, which a document's prose body and a fix reconstructing text are read from.
+func AnalyzeWithSource(name string, kind source.Kind, root *ast.RootNamespace,
+	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, text source.Lookup) []diag.Diagnostic {
+	ctx := NewContextWithOptions(name, kind, idx, parseDiags, opts)
+	ctx.Source = text
+	return analyze(ctx, root)
+}
+
 // PrepareBatch links what resolving every workspace document would write into
 // its scope tree, so AnalyzeInBatch contexts only read the index. Call it alone,
 // first. Every document, not only the batch's: the workspace-wide gathers read
@@ -160,11 +171,12 @@ func PrepareBatch(idx *symbols.Index, batch *Batch) {
 // document carries, so a workspace can tell when the record no longer follows
 // from the documents around it. Otherwise the reads are nil.
 func AnalyzeInBatch(name string, kind source.Kind, root *ast.RootNamespace,
-	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, batch *Batch) ([]diag.Diagnostic, *resolve.Reads) {
+	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, batch *Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	if !batch.Record {
 		ctx := NewContextWithOptions(name, kind, idx, parseDiags, opts)
 		ctx.InBatch(batch)
-		return analyze(ctx, root), nil
+		diags = analyze(ctx, root)
+		return diags, nil, ctx.TreesRequired()
 	}
 	resolver := resolve.NewRecording(idx)
 	model := NewTypedModel(resolver)
@@ -173,22 +185,20 @@ func AnalyzeInBatch(name string, kind source.Kind, root *ast.RootNamespace,
 	ctx := NewContextWithOptions(name, kind, resolver.Index(), parseDiags, opts)
 	Shared{Resolver: resolver, Model: model, Gathers: batch.Gathers}.Share(ctx)
 	ctx.InBatch(batch)
-	var diags []diag.Diagnostic
 	resolver.InDocument(name, func() { diags = analyze(ctx, root) })
-	reads, _ := resolver.ReadsOf(name)
-	return diags, &reads
+	read, _ := resolver.ReadsOf(name)
+	return diags, &read, ctx.TreesRequired()
 }
 
 // AnalyzeShared validates a document over a resolver and model kept across
 // analyses: what the run memoizes is owned by the document (see
 // Resolver.InDocument), to be dropped when it or what it read changes.
 func AnalyzeShared(name string, kind source.Kind, root *ast.RootNamespace,
-	parseDiags []diag.Diagnostic, opts Options, shared Shared) []diag.Diagnostic {
+	parseDiags []diag.Diagnostic, opts Options, shared Shared) (diags []diag.Diagnostic, trees bool) {
 	ctx := NewContextWithOptions(name, kind, shared.Resolver.Index(), parseDiags, opts)
 	shared.Share(ctx)
-	var diags []diag.Diagnostic
 	shared.Resolver.InDocument(name, func() { diags = analyze(ctx, root) })
-	return diags
+	return diags, ctx.TreesRequired()
 }
 
 func analyze(ctx *Context, root *ast.RootNamespace) []diag.Diagnostic {

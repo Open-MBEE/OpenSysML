@@ -10,11 +10,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // rowKey identifies a row for traversal: an element by identity, an object by
@@ -30,6 +32,29 @@ func keyOfRow(row Value) rowKey {
 	}
 	sym, _ := row.Element()
 	return rowKey{element: symbols.KeyOf(sym)}
+}
+
+// valueSource names the layer that supplied a compared value. Declared values stay
+// strict; built-ins, shadows and computed cells may defer when their read allows it.
+type valueSource uint8
+
+const (
+	sourceModel valueSource = iota
+	sourceBuiltin
+	sourceColumn
+	sourceProjectedModel
+	sourceProjectedBuiltin
+	sourceShadow
+	sourceProjectedShadow
+)
+
+// sourcesOf repeats one source for every value of a read.
+func sourcesOf(count int, source valueSource) []valueSource {
+	out := make([]valueSource, count)
+	for i := range out {
+		out[i] = source
+	}
+	return out
 }
 
 // ownedRows returns the rows a row owns: the members of an element's scope, or
@@ -102,6 +127,9 @@ func (e *executor) evaluateOwned(expression queryplan.Expression) (sequence, err
 	var result sequence
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		owned, err := e.ownedRows(expression, value)
 		if err != nil {
 			return sequence{}, err
@@ -111,8 +139,8 @@ func (e *executor) evaluateOwned(expression queryplan.Expression) (sequence, err
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return sequence{}, e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return sequence{}, err
 			}
 			seen[key] = struct{}{}
 			result.values = append(result.values, member)
@@ -179,6 +207,9 @@ func (e *executor) evaluateDescendants(expression queryplan.Expression) (sequenc
 	queue := make([]pending, 0, len(source.values))
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seen[keyOfRow(value)] = struct{}{}
 		queue = append(queue, pending{row: value})
 	}
@@ -198,8 +229,8 @@ func (e *executor) evaluateDescendants(expression queryplan.Expression) (sequenc
 			if _, duplicate := seen[key]; duplicate {
 				continue
 			}
-			if !e.consumeVisit() {
-				return sequence{}, e.budgetError(expression)
+			if err := e.spend(expression); err != nil {
+				return sequence{}, err
 			}
 			seen[key] = struct{}{}
 			result.values = append(result.values, member)
@@ -225,6 +256,9 @@ func (e *executor) evaluateAncestors(expression queryplan.Expression) (sequence,
 	queue := make([]pending, 0, len(source.values))
 	seen := make(map[rowKey]struct{})
 	for _, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		seen[keyOfRow(value)] = struct{}{}
 		queue = append(queue, pending{row: value})
 	}
@@ -243,8 +277,8 @@ func (e *executor) evaluateAncestors(expression queryplan.Expression) (sequence,
 		if _, duplicate := seen[key]; duplicate {
 			continue
 		}
-		if !e.consumeVisit() {
-			return sequence{}, e.budgetError(expression)
+		if err := e.spend(expression); err != nil {
+			return sequence{}, err
 		}
 		seen[key] = struct{}{}
 		result.values = append(result.values, owner)
@@ -288,6 +322,9 @@ func (e *executor) evaluateWhereType(expression queryplan.Expression) (sequence,
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		for j, test := range tests {
 			if (exact && e.valueIsExactly(value, test)) || (!exact && e.valueIsA(value, test)) {
 				matched[j] = true
@@ -391,6 +428,9 @@ func (e *executor) evaluateWhereMetadata(expression queryplan.Expression) (seque
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		sym := value.Declaration()
 		for _, annotation := range e.context.Model.AnnotationFactsOf(sym) {
 			types := e.context.Index.LookupQualified(annotation.TypeFQN)
@@ -433,6 +473,9 @@ func (e *executor) evaluateWhereName(expression queryplan.Expression) (sequence,
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		names, _, nameErr := e.propertyValues(value, query.PropertyName)
 		if nameErr != nil {
 			return sequence{}, nameErr
@@ -488,15 +531,26 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 	var missing []*Error
 	seen := newCandidates()
 	columnIndex := projectedColumn(source, property)
+	// Operand evidence comes from the query's starting rows, so conjunction
+	// term order cannot change an operand's verdict.
+	evidence := e.builtinShadowEvidence(source, property, comparison, columnIndex)
+	if evidence.interrupted != nil {
+		return sequence{}, evidence.interrupted
+	}
+	var columnErr error
+	columnComparable := false
 	for i := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		e.note(seen, source.values[i])
-		values, reach, valueErr := e.featureValues(expression, source, i, property, columnIndex)
+		values, reach, origins, valueErr := e.featureValues(expression, source, i, property, columnIndex)
 		if valueErr != nil {
 			if !tolerate || !unserved(valueErr) {
 				return sequence{}, valueErr
 			}
 			// A property the evaluator does not derive is absent, as tolerated.
-			values, reach = nil, pathAbsent
+			values, reach, origins = nil, pathAbsent, nil
 		}
 		if reach == pathAbsent && !tolerate {
 			if m := e.missingFeature(expression, property, source.values[i]); m != nil {
@@ -504,19 +558,54 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 			}
 		}
 		known.note(reach)
-		for _, actual := range values {
+		for j, actual := range values {
+			origin := sourceModel
+			if j < len(origins) {
+				origin = origins[j]
+			}
 			match, compareErr := e.compareValue(actual, comparison)
 			if compareErr != nil {
+				switch {
+				case origin == sourceColumn:
+					// A computed column is heterogeneous: an incompatible cell
+					// does not hide a comparable one, whether it matches or not.
+					if columnErr == nil {
+						columnErr = compareErr
+					}
+					continue
+				case (origin == sourceBuiltin || origin == sourceProjectedBuiltin) && evidence.shadowed && evidence.comparable:
+					// A built-in defers only to a shadow that can take the
+					// operand; a filtered-out, incompatible shadow cannot.
+					continue
+				case (origin == sourceShadow || origin == sourceProjectedShadow) && evidence.comparable:
+					// A value read from a feature shadowing a built-in name
+					// follows the shadow's operand, whatever the term order.
+					continue
+				}
+				if compareErr == errComparison && evidenceCanExcuse(origin) && evidence.unavailable != nil {
+					// Evidence could not finish reading, so the operand's
+					// verdict is not the reason a deferring value failed.
+					return sequence{}, evidence.unavailable
+				}
 				if compareErr != errComparison {
 					return sequence{}, e.invalidArgument(expression, "value", expected)
 				}
 				return sequence{}, e.operatorError(expression, operator)
 			}
+			// Any successful comparison in the selected column shows its
+			// operand is valid, whatever layer supplied the value.
+			columnComparable = true
 			if match {
 				appendSelected(&result, source, i)
 				break
 			}
 		}
+	}
+	if columnErr != nil && !columnComparable {
+		if columnErr != errComparison {
+			return sequence{}, e.invalidArgument(expression, "value", expected)
+		}
+		return sequence{}, e.operatorError(expression, operator)
 	}
 	if known.unknown() {
 		if err := e.unknownUnlessDeclared(expression, property, seen); err != nil {
@@ -527,6 +616,167 @@ func (e *executor) evaluateWhereFeature(expression queryplan.Expression) (sequen
 		return sequence{}, err
 	}
 	return result, nil
+}
+
+// terminalProperty is the name a dotted read finally resolves: the property
+// whose evaluator kind a comparison may defer to the row.
+func terminalProperty(property string) string {
+	// A quoted last name is the name it delimits.
+	if segments, ok := parsePathSegments(property); ok && len(segments) > 0 {
+		return segments[len(segments)-1].Name
+	}
+	if i := strings.LastIndexByte(property, '.'); i >= 0 {
+		return property[i+1:]
+	}
+	return property
+}
+
+// builtinShadowEvidence reports whether a shadowing feature was read and can take
+// the operand, from the values the filter reads, not an unused model path.
+type builtinShadowEvidence struct {
+	shadowed   bool
+	comparable bool
+	// unavailable is why a preview could not finish reading evidence.
+	unavailable error
+	// interrupted is a cancellation, which ends the query wherever it surfaced.
+	interrupted error
+}
+
+// evidenceUnavailable is the typed failure that kept a preview from finishing;
+// other read failures leave the operand's own verdict to the filter.
+func evidenceUnavailable(err error) error {
+	if err != nil && (errors.Is(err, runtime.ErrStepLimitExceeded) ||
+		errors.Is(err, runtime.ErrElementLimitExceeded)) {
+		return err
+	}
+	return nil
+}
+
+// evidenceCanExcuse reports whether a value's layer may defer to a shadow, so
+// an unfinished preview could decide its operand; a literal model feature may not.
+func evidenceCanExcuse(origin valueSource) bool {
+	switch origin {
+	case sourceBuiltin, sourceProjectedBuiltin, sourceShadow, sourceProjectedShadow:
+		return true
+	default:
+		return false
+	}
+}
+
+func (e *executor) builtinShadowEvidence(source sequence, property string, comparison comparison, columnIndex int) builtinShadowEvidence {
+	if _, ok := e.deferredBuiltin(terminalProperty(property)); !ok {
+		return builtinShadowEvidence{}
+	}
+	var evidence builtinShadowEvidence
+	noteFailure := func(err error) {
+		if errors.Is(err, runtime.ErrInterrupted) {
+			if evidence.interrupted == nil {
+				evidence.interrupted = err
+			}
+			return
+		}
+		if evidence.unavailable == nil {
+			evidence.unavailable = evidenceUnavailable(err)
+		}
+	}
+	note := func(values []Value, origins []valueSource) bool {
+		for i, value := range values {
+			origin := sourceModel
+			if i < len(origins) {
+				origin = origins[i]
+			}
+			if origin != sourceShadow && origin != sourceProjectedShadow {
+				continue
+			}
+			evidence.shadowed = true
+			if _, err := e.compareValue(value, comparison); err == nil {
+				evidence.comparable = true
+			}
+		}
+		return evidence.comparable
+	}
+	if columnIndex >= 0 {
+		// A projected column supplies its own cells, including those of the
+		// starting rows: a feature hidden beneath a computed cell is not read.
+		for _, cell := range e.startingColumnCells(source, columnIndex, noteFailure) {
+			if note(cell.Values(), cell.sources) {
+				return evidence
+			}
+		}
+		return evidence
+	}
+	// Direct reads take evidence from the starting rows, so term order cannot
+	// change the verdict; a built-in's own scan is not evidence for itself.
+	for _, row := range startingRows(source) {
+		values, _, origins, err := e.shadowEvidenceReach(row, property)
+		noteFailure(err)
+		if err == nil && note(values, origins) {
+			return evidence
+		}
+	}
+	return evidence
+}
+
+// startingColumnCells supplies one column of a sequence's starting rows,
+// leaving an excluded row's other projected properties unread.
+func (e *executor) startingColumnCells(source sequence, columnIndex int, noteFailure func(error)) []Cell {
+	if source.starting != nil {
+		return source.starting.cellsForColumn(e, columnIndex, noteFailure)
+	}
+	var out []Cell
+	for _, cells := range startingCells(source) {
+		if columnIndex < len(cells) {
+			out = append(out, cells[columnIndex])
+		}
+	}
+	return out
+}
+
+// cellsForColumn reuses read cells and asks for missing rows one column at a
+// time, so a failing sibling cannot erase this column's evidence.
+func (s *startingEvidence) cellsForColumn(e *executor, columnIndex int, noteFailure func(error)) []Cell {
+	out := make([]Cell, 0, len(s.rows))
+	if s.projection == nil || columnIndex < 0 || columnIndex >= len(s.projection.properties) {
+		return out
+	}
+	q := s.projection
+	for i, row := range s.rows {
+		if i < len(s.cells) && columnIndex < len(s.cells[i]) {
+			out = append(out, s.cells[i][columnIndex])
+			continue
+		}
+		cell, err := q.startingCell(row, columnIndex)
+		noteFailure(err)
+		if err == nil && cell != nil {
+			out = append(out, *cell)
+		}
+	}
+	return out
+}
+
+// shadowFeatureSource labels a feature read of a shadowable built-in name; a
+// literal dotted or explicitly selected feature stays strict.
+func (e *executor) shadowFeatureSource(sym *symbols.Symbol, property string) valueSource {
+	if e.context.Features[property] {
+		return sourceModel
+	}
+	if _, ok := e.deferredBuiltin(property); !ok {
+		return sourceModel
+	}
+	if _, present, err := e.shadowingFeatureValues(sym, property); err == nil && present {
+		return sourceShadow
+	}
+	return sourceModel
+}
+
+// deferredBuiltin names the evaluator property a terminal spelling leaves to
+// the row: only an unqualified name the request did not select as a built-in.
+func (e *executor) deferredBuiltin(segment string) (string, bool) {
+	canonical, ok := query.BuiltinProperty(segment)
+	if !ok || query.IsBuiltinAlias(segment) || e.context.Builtins[segment] || e.context.Builtins[canonical] {
+		return "", false
+	}
+	return canonical, true
 }
 
 func (e *executor) evaluateOrderBy(expression queryplan.Expression) (sequence, error) {
@@ -575,8 +825,11 @@ func (e *executor) evaluateOrderBy(expression queryplan.Expression) (sequence, e
 	seen := newCandidates()
 	var firstKey Value
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		e.note(seen, value)
-		values, reach, valueErr := e.featureValues(expression, source, i, property, columnIndex)
+		values, reach, _, valueErr := e.featureValues(expression, source, i, property, columnIndex)
 		if valueErr != nil {
 			if missing == "error" || !unserved(valueErr) {
 				return sequence{}, valueErr
@@ -649,7 +902,12 @@ func (e *executor) evaluateOrderBy(expression queryplan.Expression) (sequence, e
 	if sortErr != nil {
 		return sequence{}, e.invalidOrder(expression, property, sortKeys[0], sortKeys[1])
 	}
-	result := sequence{columns: append([]Column(nil), source.columns...)}
+	result := sequence{
+		columns:         append([]Column(nil), source.columns...),
+		unfiltered:      source.unfiltered,
+		unfilteredCells: source.unfilteredCells,
+		starting:        source.starting,
+	}
 	if len(source.depths) > 0 {
 		result.depths = make([]int64, 0, len(items))
 	}
@@ -675,24 +933,30 @@ func projectedColumn(source sequence, property string) int {
 	return -1
 }
 
-// featureValues reads one row's feature: its projected cell when columnIndex
-// names one, otherwise the property of the row itself.
+// featureValues reads a projected cell when columnIndex names one, else the
+// row's property, and reports which layer supplied each value.
 func (e *executor) featureValues(
 	expression queryplan.Expression,
 	source sequence,
 	row int,
 	property string,
 	columnIndex int,
-) ([]Value, pathReach, error) {
+) ([]Value, pathReach, []valueSource, error) {
 	if columnIndex >= 0 && row < len(source.cells) {
-		return source.cells[row][columnIndex].Values(), pathPresent, nil
+		cell := source.cells[row][columnIndex]
+		values := cell.Values()
+		sources := cell.sources
+		if len(sources) != len(values) {
+			sources = sourcesOf(len(values), sourceProjectedModel)
+		}
+		return values, pathPresent, sources, nil
 	}
 	value := source.values[row]
-	values, reach, err := e.propertyReach(value, property)
+	values, reach, origins, err := e.propertyReachWithSource(value, property)
 	if err != nil {
-		return nil, pathAbsent, e.unevaluable(expression, property, value, err)
+		return nil, pathAbsent, nil, e.unevaluable(expression, property, value, err)
 	}
-	return values, reach, nil
+	return values, reach, origins, nil
 }
 
 // WildcardProperty among a Project's properties stands for every property the
@@ -716,10 +980,11 @@ func (e *executor) evaluateProject(expression queryplan.Expression) (sequence, e
 	}
 	total := len(p.properties) + len(p.computed)
 	result := sequence{
-		values:  append([]Value(nil), source.values...),
-		columns: make([]Column, total),
-		cells:   make([][]Cell, len(source.values)),
-		depths:  append([]int64(nil), source.depths...),
+		values:     append([]Value(nil), source.values...),
+		columns:    make([]Column, total),
+		cells:      make([][]Cell, len(source.values)),
+		depths:     append([]int64(nil), source.depths...),
+		unfiltered: source.unfiltered,
 	}
 	for i, property := range p.properties {
 		result.columns[i] = Column{name: property, origin: expression.Origin()}
@@ -728,6 +993,9 @@ func (e *executor) evaluateProject(expression queryplan.Expression) (sequence, e
 		result.columns[len(p.properties)+i] = Column{name: column.name, origin: column.origin.Origin()}
 	}
 	for row, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		if result.cells[row], err = p.cells(value); err != nil {
 			return sequence{}, err
 		}
@@ -738,7 +1006,41 @@ func (e *executor) evaluateProject(expression queryplan.Expression) (sequence, e
 			return sequence{}, err
 		}
 	}
+	// Keep the pre-filter rows for evidence, but do not read a dropped row's
+	// features until a later filter asks for the column it compares.
+	rows := source.unfiltered
+	if rows == nil {
+		rows = source.values
+	}
+	if len(rows) > 0 && len(p.properties) > 0 {
+		result.starting = p.startingEvidence(rows, source, result)
+	}
 	return result, nil
+}
+
+// startingEvidence records the columns already read for kept rows; the other
+// pre-filter rows are read on demand with fresh bookkeeping.
+func (p *projection) startingEvidence(rows []Value, source, result sequence) *startingEvidence {
+	q := *p
+	q.known = make([]pathEvidence, len(p.properties))
+	q.missing = make([][]*Error, len(p.properties))
+	q.seen = newCandidates()
+	evidence := &startingEvidence{
+		rows:       append([]Value(nil), rows...),
+		projection: &q,
+		cells:      make([][]Cell, len(rows)),
+	}
+	kept := 0
+	for i, row := range rows {
+		if kept >= len(source.values) || row != source.values[kept] {
+			continue
+		}
+		if kept < len(result.cells) && len(result.cells[kept]) >= len(p.properties) {
+			evidence.cells[i] = append([]Cell(nil), result.cells[kept][:len(p.properties)]...)
+		}
+		kept++
+	}
+	return evidence
 }
 
 // wildcardPrefix is the path a wildcard property reads through, "" for the
@@ -922,17 +1224,62 @@ func (e *executor) newProjection(expression queryplan.Expression) (*projection, 
 
 // cells reads one row's columns, noting the properties it carries and lacks.
 func (p *projection) cells(value Value) ([]Cell, error) {
+	cells, err := p.propertyCells(value)
+	if err != nil {
+		return nil, err
+	}
+	for _, column := range p.computed {
+		values, err := p.e.evaluateColumnCell(column, value, p.tracker)
+		if err != nil {
+			return nil, err
+		}
+		cells = append(cells, Cell{values: values, sources: sourcesOf(len(values), sourceColumn), origin: value.Origin()})
+	}
+	return cells, nil
+}
+
+// startingCell reads one direct property of a pre-filter row through a probe,
+// so a failure leaves only this column absent without erasing its siblings.
+func (p *projection) startingCell(value Value, column int) (*Cell, error) {
+	if p == nil || column < 0 || column >= len(p.properties) {
+		return nil, nil
+	}
+	property := p.properties[column]
+	values, _, readSources, err := p.e.shadowEvidenceReach(value, property)
+	if err != nil || len(values) == 0 {
+		return nil, err
+	}
+	sources := make([]valueSource, len(values))
+	for i, source := range readSources {
+		switch source {
+		case sourceBuiltin:
+			sources[i] = sourceProjectedBuiltin
+		case sourceShadow:
+			sources[i] = sourceProjectedShadow
+		default:
+			sources[i] = sourceProjectedModel
+		}
+	}
+	if len(readSources) != len(values) {
+		sources = sourcesOf(len(values), sourceProjectedModel)
+	}
+	return &Cell{values: values, sources: sources, origin: value.Origin()}, nil
+}
+
+// propertyCells reads a row's direct property columns with their filter sources;
+// it does not evaluate computed columns, whose hidden features supply no evidence.
+func (p *projection) propertyCells(value Value) ([]Cell, error) {
 	p.e.note(p.seen, value)
-	cells := make([]Cell, len(p.properties)+len(p.computed))
+	cells := make([]Cell, len(p.properties))
 	for column, property := range p.properties {
-		values, reach, err := p.e.propertyReach(value, property)
+		values, reach, readSources, err := p.e.propertyReachWithSource(value, property)
 		if err != nil {
 			if (p.tolerate || (p.wildcard != nil && p.wildcard[column])) && unserved(err) {
 				// A wildcard projects what the evaluator serves; tolerated, an
 				// unserved property is an empty cell.
-				values, reach, err = nil, pathAbsent, nil
+				values, reach, readSources, err = nil, pathAbsent, nil, nil
 			} else if p.tolerateUnevaluable[property] && unevaluableFeature(err) {
-				values, reach, err = nil, pathAbsent, nil
+				values, reach, readSources, err = nil, pathAbsent, nil, nil
 			} else {
 				return nil, p.e.unevaluable(p.expression, property, value, err)
 			}
@@ -943,14 +1290,21 @@ func (p *projection) cells(value Value) ([]Cell, error) {
 			}
 		}
 		p.known[column].note(reach)
-		cells[column] = Cell{values: values, origin: value.Origin()}
-	}
-	for i, column := range p.computed {
-		values, err := p.e.evaluateColumnCell(column, value, p.tracker)
-		if err != nil {
-			return nil, err
+		sources := make([]valueSource, len(values))
+		for i, source := range readSources {
+			switch source {
+			case sourceBuiltin:
+				sources[i] = sourceProjectedBuiltin
+			case sourceShadow:
+				sources[i] = sourceProjectedShadow
+			default:
+				sources[i] = sourceProjectedModel
+			}
 		}
-		cells[len(p.properties)+i] = Cell{values: values, origin: value.Origin()}
+		if len(readSources) != len(values) {
+			sources = sourcesOf(len(values), sourceProjectedModel)
+		}
+		cells[column] = Cell{values: values, sources: sources, origin: value.Origin()}
 	}
 	return cells, nil
 }
@@ -1004,67 +1358,113 @@ func (e *executor) propertyValues(row Value, property string) ([]Value, bool, er
 // propertyReach is propertyValues telling a path the row lacks from one an empty step of it cut short,
 // which reads as an empty cell where no property path reaches further.
 func (e *executor) propertyReach(row Value, property string) ([]Value, pathReach, error) {
-	values, present, err := e.propertyValuesBeforeMemberPath(row, property)
+	values, reach, _, err := e.propertyReachWithSource(row, property)
+	return values, reach, err
+}
+
+// propertyReachWithSource also reports which layer supplied each value, in the
+// order the values were read, so a filter can tell a built-in from a feature.
+func (e *executor) propertyReachWithSource(row Value, property string) ([]Value, pathReach, []valueSource, error) {
+	return e.propertyReachWithSourceMode(row, property, false)
+}
+
+// shadowEvidenceReach reports a real read's shadow sources for operand evidence
+// without evaluating a built-in; one probe covers every dotted segment it reads.
+func (e *executor) shadowEvidenceReach(row Value, property string) (values []Value, reach pathReach, sources []valueSource, err error) {
+	read := func() error {
+		values, reach, sources, err = e.propertyReachWithSourceMode(row, property, true)
+		return err
+	}
+	if e.context.Runtime == nil {
+		err = read()
+		return values, reach, sources, err
+	}
+	err = e.context.Runtime.ProbeEvidence(read)
+	return values, reach, sources, err
+}
+
+func (e *executor) propertyReachWithSourceMode(row Value, property string, evidence bool) ([]Value, pathReach, []valueSource, error) {
+	// A quoted name the evaluator answers itself reads the declared feature first.
+	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 && segments[0].Quoted && shadowsEvaluatorProperty(segments[0].Name) {
+		values, present, origins, err := e.quotedSegmentValues(row, segments[0].Name, evidence)
+		return values, reachOf(present), origins, err
+	}
+	values, present, origins, err := e.propertyValuesBeforeMemberPathWithSourceMode(row, property, evidence)
 	if present || err != nil {
-		return values, reachOf(present), err
+		return values, reachOf(present), origins, err
 	}
 	sym, isElement := row.Element()
 	if !isElement {
 		if _, _, isObject := row.Object(); isObject {
 			// An object's member path reads the objects its features hold.
-			values, present, err = e.propertyPathValues(row, property)
-			return values, reachOf(present), err
+			values, present, origins, err = e.propertyPathValuesWithSourceMode(row, property, evidence)
+			return values, reachOf(present), origins, err
 		}
-		return nil, pathAbsent, nil
+		return nil, pathAbsent, nil, nil
 	}
 	reach := pathAbsent
 	segments, ok := parseMemberPath(property)
 	if ok && len(segments) > 1 {
 		var overflow *memberOverflow
-		values, reach, overflow, err = e.memberPathValues(sym, segments)
+		var settled bool
+		values, reach, origins, overflow, settled, err = e.memberPathValuesWithSource(sym, segments, evidence)
 		if err == nil && overflow != nil {
 			err = fmt.Errorf("%s holds %d values, more than its multiplicity admits", property, overflow.count)
 		}
-		if reach == pathPresent || err != nil {
-			return values, reach, err
+		if reach == pathPresent || settled || err != nil {
+			return values, reach, origins, err
 		}
 	}
-	values, present, err = e.propertyPathValues(row, property)
+	values, present, origins, err = e.propertyPathValuesWithSourceMode(row, property, evidence)
 	if present || err != nil {
-		return values, reachOf(present), err
+		return values, reachOf(present), origins, err
 	}
-	return nil, reach, nil
+	return nil, reach, nil, nil
 }
 
-// propertyPathValues reads a dotted path of properties from an element row:
-// each segment but the last is read as a property holding elements, whose own
-// property the next segment names. A segment absent on every element it is
-// read of makes the path absent on this row.
-func (e *executor) propertyPathValues(row Value, property string) ([]Value, bool, error) {
-	segments := strings.Split(property, ".")
+// propertyPathSegments reads a dotted path's segments; a path that is no member path splits at every dot.
+func propertyPathSegments(property string) []source.PathName {
+	if segments, ok := parsePathSegments(property); ok {
+		return segments
+	}
+	var segments []source.PathName
+	for _, name := range strings.Split(property, ".") {
+		segments = append(segments, source.PathName{Name: name})
+	}
+	return segments
+}
+
+// propertyPathValuesWithSourceMode reads a dotted path of properties from an
+// element row: each segment but the last is read as a property holding
+// elements, whose own property the next segment names. A segment absent on
+// every element it is read of makes the path absent on this row.
+func (e *executor) propertyPathValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
+	segments := propertyPathSegments(property)
 	if len(segments) < 2 {
-		return nil, false, nil
+		return nil, false, nil, nil
 	}
 	for _, segment := range segments {
-		if segment == "" {
-			return nil, false, nil
+		if segment.Name == "" && !segment.Quoted {
+			return nil, false, nil, nil
 		}
 	}
-	current, reached, err := e.relatedElements(row, segments[:len(segments)-1])
+	current, reached, err := e.relatedSegmentElements(row, segments[:len(segments)-1], evidence)
 	if !reached || err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	var out []Value
+	var origins []valueSource
 	present := false
 	for _, value := range current {
-		values, found, err := e.propertyValuesBeforeMemberPath(value, segments[len(segments)-1])
+		values, found, sources, err := e.segmentValues(value, segments[len(segments)-1], evidence)
 		if err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 		present = present || found
 		out = append(out, values...)
+		origins = append(origins, sources...)
 	}
-	return out, present, nil
+	return out, present, origins, nil
 }
 
 // relatedElements follows the property path's segments from the row to the
@@ -1072,12 +1472,25 @@ func (e *executor) propertyPathValues(row Value, property string) ([]Value, bool
 // qualified name included; present is false when a segment is a property of
 // none of the way.
 func (e *executor) relatedElements(row Value, segments []string) ([]Value, bool, error) {
+	return e.relatedElementsMode(row, segments, false)
+}
+
+func (e *executor) relatedElementsMode(row Value, names []string, evidence bool) ([]Value, bool, error) {
+	segments := make([]source.PathName, len(names))
+	for i, name := range names {
+		segments[i] = source.PathName{Name: name}
+	}
+	return e.relatedSegmentElements(row, segments, evidence)
+}
+
+// relatedSegmentElements follows the segments as relatedElements does, a quoted one read as quotedSegmentValues reads it.
+func (e *executor) relatedSegmentElements(row Value, segments []source.PathName, evidence bool) ([]Value, bool, error) {
 	current := []Value{row}
 	for _, segment := range segments {
 		var next []Value
 		present := false
 		for _, value := range current {
-			values, found, err := e.propertyValuesBeforeMemberPath(value, segment)
+			values, found, _, err := e.segmentValues(value, segment, evidence)
 			if err != nil {
 				return nil, false, err
 			}
@@ -1122,55 +1535,84 @@ func (e *executor) reflectiveQueryableValues(sym *symbols.Symbol, property strin
 	return values, err
 }
 
-func (e *executor) propertyValuesBeforeMemberPath(row Value, property string) ([]Value, bool, error) {
+func (e *executor) propertyValuesBeforeMemberPathWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
+	builtin, isBuiltin := query.BuiltinProperty(property)
+	// An explicit model feature or built-in decides the read. The bare name
+	// gives a declared feature precedence, as body, locale and language do.
+	explicitBuiltin := isBuiltin && (query.IsBuiltinAlias(property) || e.context.Builtins[property])
+	explicitFeature := isBuiltin && e.context.Features[property]
 	if _, _, isObject := row.Object(); isObject {
-		values, present, err := e.objectPropertyValues(row, property)
+		values, present, source, err := e.objectPropertyValuesMode(row, property, evidence)
 		if !present && err == nil && property == PropertyValuation {
 			// An object is no feature: its valuation is absent unless it
 			// holds a member so named.
-			return nil, true, nil
+			return nil, true, nil, nil
 		}
-		return values, present, err
+		return values, present, sourcesOf(len(values), source), err
 	}
 	if _, isVerdict := row.Verdict(); isVerdict {
-		return e.verdictPropertyValues(row, property)
+		values, present, sources, err := e.verdictPropertyValuesWithSourceMode(row, property, evidence)
+		return values, present, sources, err
 	}
 	if _, isState := row.State(); isState {
-		return e.statePropertyValues(row, property)
+		values, present, sources, err := e.statePropertyValuesWithSourceMode(row, property, evidence)
+		return values, present, sources, err
 	}
 	if _, isEvent := row.Event(); isEvent {
-		return e.eventPropertyValues(row, property)
+		values, present, sources, err := e.eventPropertyValuesWithSourceMode(row, property, evidence)
+		return values, present, sources, err
 	}
 	sym, _ := row.Element()
+	if isBuiltin && query.IsBuiltinAlias(property) && explicitFeature {
+		values, present, err := e.shadowingFeatureValues(sym, builtin)
+		return values, present, sourcesOf(len(values), sourceModel), err
+	}
+	if isBuiltin && !explicitBuiltin && !explicitFeature {
+		if values, present, err := e.shadowingFeatureValues(sym, builtin); present || err != nil {
+			return values, present, sourcesOf(len(values), e.shadowFeatureSource(sym, builtin)), err
+		}
+	}
+	if isBuiltin && !explicitFeature && !evidence {
+		var values []Value
+		var present bool
+		var err error
+		if builtin == query.PropertyIsActive {
+			values, present, err = e.stateActivityValues(sym)
+		} else {
+			values, present, err = e.annotationValues(sym)
+		}
+		return values, present, sourcesOf(len(values), sourceBuiltin), err
+	}
 	if isQueryableProperty(property) && readsAnnotationProperty(sym, property) {
 		values, present := e.reader.Values(sym, property)
 		if property == query.PropertyElementID && e.elementIDErr != nil {
-			return nil, true, e.unevaluable(queryplan.Expression{}, property, row, e.elementIDErr)
+			return nil, true, nil, e.unevaluable(queryplan.Expression{}, property, row, e.elementIDErr)
 		}
 		if !present {
 			values, err := e.reflectiveQueryableValues(sym, property)
-			return values, true, err
+			return values, true, sourcesOf(len(values), sourceModel), err
 		}
 		result := make([]Value, 0, len(values))
 		for _, value := range values {
 			result = append(result, e.typedPropertyValue(property, value, sym))
 		}
-		return result, true, nil
+		return result, true, sourcesOf(len(result), sourceModel), nil
 	}
 	if property == PropertyValuation {
 		values, err := e.valuationValues(sym)
-		return values, true, err
+		return values, true, sourcesOf(len(values), sourceModel), err
 	}
 	if values, present, err := e.declaredFeatureValues(sym, property); present || err != nil {
-		return values, present, err
+		return values, present, sourcesOf(len(values), sourceModel), err
 	}
 	if values, present, err := e.metadataPathValues(sym, property); present || err != nil {
-		return values, present, err
+		return values, present, sourcesOf(len(values), sourceModel), err
 	}
 	if values, present := e.verifyEndValues(sym, property); present {
-		return values, true, nil
+		return values, true, sourcesOf(len(values), sourceModel), nil
 	}
-	return e.metaclassPropertyValues(sym, property)
+	values, present, err := e.metaclassPropertyValues(sym, property)
+	return values, present, sourcesOf(len(values), sourceModel), err
 }
 
 // verifyEndValues reads verifiedRequirement or verifyingCase of a `verify`, whose own metaclass
@@ -1191,6 +1633,18 @@ func (e *executor) verifyEndValues(sym *symbols.Symbol, property string) ([]Valu
 		return nil, false
 	}
 	return reflectiveElementValues(sym, []*symbols.Symbol{end}), true
+}
+
+// shadowingFeatureValues reads a model feature named like a built-in property.
+// The StateActivity library's isActive is the built-in, not a shadowing feature.
+func (e *executor) shadowingFeatureValues(sym *symbols.Symbol, property string) ([]Value, bool, error) {
+	if sym == nil || e.context.Model == nil {
+		return nil, false, nil
+	}
+	if member, ok := e.context.Model.LookupMember(sym, property); ok && semantics.IsStateActivity(member) {
+		return nil, false, nil
+	}
+	return e.declaredFeatureValues(sym, property)
 }
 
 // declaredFeatureValues reads a declared (non-metadata) feature of a row.
@@ -1281,7 +1735,8 @@ func isQueryableProperty(property string) bool {
 		query.PropertyMultiplicityLower,
 		query.PropertyMultiplicityUpper,
 		query.PropertyElementID,
-		query.PropertySymbolKind:
+		query.PropertySymbolKind, query.PropertyIsActive, query.PropertyAnnotations,
+		query.PropertyBoundSubject, query.PropertyIsActiveBuiltin, query.PropertyAnnotationsBuiltin:
 		return true
 	default:
 		return false
@@ -1291,8 +1746,8 @@ func isQueryableProperty(property string) bool {
 func (e *executor) typedPropertyValue(property, value string, sym *symbols.Symbol) Value {
 	var result Value
 	switch property {
-	case query.PropertyGeneral:
-		// A general is the element itself, so it prints and links by name.
+	case query.PropertyGeneral, query.PropertyBoundSubject:
+		// A link to an element prints and links by that element's name.
 		if targets := e.context.Index.LookupQualified(value); len(targets) == 1 {
 			return valueAt(ElementValue(targets[0]), ElementValue(sym).Origin())
 		}
@@ -1626,7 +2081,12 @@ func (e *executor) resolveClassification(name string) *symbols.Symbol {
 // filtered starts a filter's result, keeping the source's projected columns
 // even when no row is selected.
 func filtered(source sequence) sequence {
-	return sequence{columns: append([]Column(nil), source.columns...)}
+	return sequence{
+		columns:         append([]Column(nil), source.columns...),
+		unfiltered:      startingRows(source),
+		unfilteredCells: source.unfilteredCells,
+		starting:        source.starting,
+	}
 }
 
 // appendSelected appends row index of source to result; once either side
@@ -1660,12 +2120,16 @@ func relevel(depths []int64) {
 	}
 }
 
-func (e *executor) consumeVisit() bool {
+// spend takes one visit from the budget, failing once the context is done or the budget is spent.
+func (e *executor) spend(expression queryplan.Expression) error {
+	if err := e.interrupt.step(); err != nil {
+		return err
+	}
 	if e.budget.remaining <= 0 {
-		return false
+		return e.budgetError(expression)
 	}
 	e.budget.remaining--
-	return true
+	return nil
 }
 
 func (e *executor) budgetError(expression queryplan.Expression) error {
@@ -1700,8 +2164,12 @@ func (e *executor) tolerateArgument(expression queryplan.Expression) (bool, erro
 // the frontier; nil for a non-element row or a metamodel property every element answers.
 func (e *executor) missingFeature(expression queryplan.Expression, property string, row Value) *Error {
 	sym, isElement := row.Element()
+	name := property
+	if segments, ok := parsePathSegments(property); ok && len(segments) == 1 {
+		name = segments[0].Name
+	}
 	if !isElement || sym == nil || strings.Contains(property, "::") ||
-		(isQueryableProperty(property) && readsAnnotationProperty(sym, property)) {
+		(isQueryableProperty(name) && readsAnnotationProperty(sym, name)) {
 		// A metadata path names an annotation the element may simply not carry.
 		return nil
 	}

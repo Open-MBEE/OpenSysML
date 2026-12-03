@@ -702,7 +702,7 @@ fn a_calc_held_as_a_value_arrives_as_the_function_it_names() {
                 calc scale { in x : Real; return : Real[1] = x * k; }
             }
             part holder : Scaler;
-            attribute scaler = holder.scale;
+            ref scaler = holder.scale;
         }",
         &Default::default(),
     ) {

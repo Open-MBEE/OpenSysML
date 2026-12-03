@@ -118,6 +118,7 @@ func (c *assignmentReferentChecker) walkNode(scope *symbols.Scope, node ast.Node
 		c.walk(childScopeOr(scope, n), n.Body)
 	case *ast.AssignmentActionNode:
 		c.check(scope, n)
+		c.walk(childScopeOr(scope, n), n.Members)
 	}
 }
 

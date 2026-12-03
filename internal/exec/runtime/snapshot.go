@@ -33,6 +33,9 @@ type Snapshot struct {
 	run     runCapture
 	executorCaptures
 	released bool
+	// scoped is a snapshot that captures a behavior as the run first reaches it (reach)
+	// in place of every one at the mark, so taking it costs nothing per object held.
+	scoped bool
 }
 
 // executorCaptures is a set of executors captured by value, each once: those
@@ -42,6 +45,20 @@ type executorCaptures struct {
 	states    []stateCapture
 	runStates []runStateCapture
 	behaviors []behaviorCapture
+	// seen is what was captured, so a population is captured in time linear in its size.
+	seen map[any]bool
+}
+
+// first reports whether key (an executor, run state or behavior) is yet to be captured, noting it.
+func (s *executorCaptures) first(key any) bool {
+	if s.seen[key] {
+		return false
+	}
+	if s.seen == nil {
+		s.seen = map[any]bool{}
+	}
+	s.seen[key] = true
+	return true
 }
 
 type behaviorCapture struct {
@@ -173,15 +190,96 @@ func (e *StateExecutor) snapshot() (*Snapshot, error) {
 	return e.ctx.snapshotWith(nil, []*StateExecutor{e})
 }
 
+// snapshotScoped is Snapshot for a change that reaches few of the behaviors held:
+// each is captured as the run first reaches it, before it does anything.
+func (ctx *Context) snapshotScoped() (*Snapshot, error) {
+	if ctx.midStep() {
+		return nil, ErrSnapshotMidRun
+	}
+	s := &Snapshot{ctx: ctx, journal: ctx.markJournal(), run: ctx.captureRun(), scoped: true}
+	s.captureRunState(ctx.run)
+	s.captureRunState(ctx.clockRun.state)
+	ctx.journals++
+	ctx.snapshots = append(ctx.snapshots, s)
+	return s, nil
+}
+
+// reachBehavior tells the scoped snapshots that the run is about to drive, fail or end b.
+func (ctx *Context) reachBehavior(b *ObjectBehavior) {
+	if b == nil {
+		return
+	}
+	for _, s := range ctx.snapshots {
+		if s.scoped {
+			s.reach(b)
+		}
+	}
+}
+
+// reachWaiter is reachBehavior for an executor on the clock, attached to an object or not.
+func (ctx *Context) reachWaiter(w clockWaiter) {
+	if b := ctx.behaviorOf(w); b != nil {
+		ctx.reachBehavior(b)
+		return
+	}
+	for _, s := range ctx.snapshots {
+		if !s.scoped {
+			continue
+		}
+		switch e := w.(type) {
+		case *StateExecutor:
+			if slices.Contains(s.run.stateExecutors, e) {
+				s.captureDriven(nil, e)
+			}
+		case *ActionExecutor:
+			if slices.Contains(s.run.actionExecutors, e) {
+				s.captureDriven(e, nil)
+			}
+		}
+	}
+}
+
+// reach captures a behavior attached before the mark, once; one attached since is abandoned by a restore.
+func (s *Snapshot) reach(b *ObjectBehavior) {
+	if s.seen[b] || b.Object != nil && b.Object.ID >= s.run.nextID {
+		return
+	}
+	held := s.ctx.objectBehaviors
+	if !slices.Contains(held[:min(s.journal.attached, len(held))], b) {
+		return
+	}
+	s.captureBehavior(b)
+	s.captureDriven(b.Action, b.State)
+}
+
+// captureDriven captures an executor with the runs it drives and is driven under.
+func (s *Snapshot) captureDriven(action *ActionExecutor, state *StateExecutor) {
+	switch {
+	case action != nil:
+		s.captureAction(action)
+		s.captureRunState(action.driven.state)
+		s.captureRunState(action.driven.under)
+	case state != nil:
+		s.captureState(state)
+		s.captureRunState(state.driven.state)
+		s.captureRunState(state.driven.under)
+	}
+}
+
+// midStep reports whether a run, body or evaluation is on the stack.
+func (ctx *Context) midStep() bool {
+	return ctx.runDepth > 0 || ctx.actionDepth > 0 || ctx.calcDepth > 0 || ctx.body != nil || ctx.probes > 0
+}
+
 func (ctx *Context) snapshotWith(actions []*ActionExecutor, states []*StateExecutor) (*Snapshot, error) {
-	if ctx.runDepth > 0 || ctx.actionDepth > 0 || ctx.calcDepth > 0 || ctx.body != nil || ctx.probes > 0 {
+	if ctx.midStep() {
 		return nil, ErrSnapshotMidRun
 	}
 	for _, behavior := range ctx.objectBehaviors {
 		switch {
-		case behavior.State != nil && !slices.Contains(states, behavior.State):
+		case behavior.State != nil:
 			states = append(states, behavior.State)
-		case behavior.Action != nil && !slices.Contains(actions, behavior.Action):
+		case behavior.Action != nil:
 			actions = append(actions, behavior.Action)
 		}
 	}
@@ -233,7 +331,7 @@ func (s *Snapshot) Restore() {
 // captureAction captures an action executor once, with the executors the work of
 // its paused bodies performs.
 func (s *executorCaptures) captureAction(e *ActionExecutor) {
-	if slices.ContainsFunc(s.actions, func(c actionCapture) bool { return c.exec == e }) {
+	if !s.first(e) {
 		return
 	}
 	at := len(s.actions)
@@ -247,7 +345,7 @@ func (s *executorCaptures) captureAction(e *ActionExecutor) {
 
 // captureState captures a state executor once, with the do behaviors it has paused.
 func (s *executorCaptures) captureState(e *StateExecutor) {
-	if slices.ContainsFunc(s.states, func(c stateCapture) bool { return c.exec == e }) {
+	if !s.first(e) {
 		return
 	}
 	at := len(s.states)
@@ -260,7 +358,7 @@ func (s *executorCaptures) captureState(e *StateExecutor) {
 }
 
 func (s *executorCaptures) captureBehavior(behavior *ObjectBehavior) {
-	if slices.ContainsFunc(s.behaviors, func(c behaviorCapture) bool { return c.behavior == behavior }) {
+	if !s.first(behavior) {
 		return
 	}
 	s.behaviors = append(s.behaviors, behaviorCapture{
@@ -399,8 +497,14 @@ func (s *Snapshot) Release() {
 	ctx.journals--
 	if ctx.journals == 0 {
 		// Snapshots release in any order; the last one out empties the journal.
-		ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:0], ctx.journalUndos[:0]
+		ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, 0), dropFrom(ctx.journalUndos, 0)
 	}
+}
+
+// dropFrom cuts a journal back to n entries and zeroes the rest, so the array kept holds no object.
+func dropFrom[T any](journal []T, n int) []T {
+	clear(journal[n:])
+	return journal[:n]
 }
 
 // markJournal marks where a change begins in the journal, with what it keeps by value.
@@ -423,11 +527,12 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 	for i := len(ctx.journalWrites) - 1; i >= mark.writes; i-- {
 		*ctx.journalWrites[i].fv = ctx.journalWrites[i].prior
 	}
-	ctx.journalWrites = ctx.journalWrites[:mark.writes]
+	ctx.journalWrites = dropFrom(ctx.journalWrites, mark.writes)
+	ctx.forgetBoundOutside()
 	for i := len(ctx.journalUndos) - 1; i >= mark.undos; i-- {
 		ctx.journalUndos[i]()
 	}
-	ctx.journalUndos = ctx.journalUndos[:mark.undos]
+	ctx.journalUndos = dropFrom(ctx.journalUndos, mark.undos)
 	ctx.messages = slices.Clone(mark.messages)
 	ctx.bus.cuts++
 	ctx.writes++
@@ -487,7 +592,7 @@ func (c runCapture) restore(ctx *Context) {
 
 // captureRunState captures a run's state once, however many executors share it.
 func (s *executorCaptures) captureRunState(state *runState) {
-	if state == nil || slices.ContainsFunc(s.runStates, func(c runStateCapture) bool { return c.state == state }) {
+	if state == nil || !s.first(state) {
 		return
 	}
 	s.runStates = append(s.runStates, runStateCapture{

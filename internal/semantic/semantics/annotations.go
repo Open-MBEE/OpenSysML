@@ -46,6 +46,8 @@ type annotation struct {
 	// via is the namespace an `about` clause named the element through
 	// (`about Acquire::start` names start via Acquire); nil for an unqualified one.
 	via *symbols.Symbol
+	// through is every namespace that name passes, outermost first, via last.
+	through []*symbols.Symbol
 	// recorded marks an annotation read from an interface record: it has no
 	// node, its document being held without its tree.
 	recorded bool
@@ -165,6 +167,75 @@ func (m *Model) AnnotationFactsOf(sym *symbols.Symbol) []symbols.AnnotationFacts
 	return annotationFacts(m, m.annotationsOf(sym))
 }
 
+// AnnotationValueSite is one annotation's direct and nested bindings in the
+// order they were written.
+type AnnotationValueSite struct {
+	TypeFQN string
+	// Doc is the document stating the annotation, which for an `about` site
+	// need not be the annotated element's document.
+	Doc    string
+	Span   source.Span
+	Values []symbols.AnnotationValueFacts
+	Nested []symbols.AnnotationValueFacts
+}
+
+// AnnotationValueSitesOf returns sym's annotations in document and source
+// order, including `about` sites and recorded values without a tree.
+func (m *Model) AnnotationValueSitesOf(sym *symbols.Symbol) []AnnotationValueSite {
+	if m == nil || sym == nil {
+		return nil
+	}
+	var out []AnnotationValueSite
+	for _, a := range m.annotationsOf(sym) {
+		if a.typ == nil {
+			continue
+		}
+		typeFQN := m.fqnOf(a.typ)
+		if typeFQN == "" {
+			continue
+		}
+		site := AnnotationValueSite{TypeFQN: typeFQN, Doc: symbols.DocNameOf(a.scope), Span: a.span}
+		for _, feature := range a.featureNames() {
+			_, bound := a.bound[feature]
+			site.Values = append(site.Values, a.valueFacts(feature, bound))
+		}
+		if a.node != nil {
+			site.Nested = nestedAnnotationValues(m, "", metadataBindings(valueScope(a.scope, a.node), metadataBody(a.node)))
+		}
+		out = append(out, site)
+	}
+	if len(out) < 2 {
+		return out
+	}
+	rank := m.documentRanks()
+	sort.SliceStable(out, func(i, j int) bool {
+		if ri, rj := rank[out[i].Doc], rank[out[j].Doc]; ri != rj {
+			return ri < rj
+		}
+		return out[i].Span.Offset < out[j].Span.Offset
+	})
+	return out
+}
+
+// nestedAnnotationValues states the bindings nested under an annotation body's
+// own bindings, keyed by their path (`inner.label`).
+func nestedAnnotationValues(m *Model, prefix string, bindings []MetadataBinding) []symbols.AnnotationValueFacts {
+	var out []symbols.AnnotationValueFacts
+	for _, binding := range bindings {
+		name := prefix + binding.Feature
+		if prefix != "" && binding.Value != nil {
+			values := m.annotationSequence(binding.Scope, binding.Value)
+			fact := symbols.AnnotationValueFacts{Feature: name, Values: values, Bound: true}
+			if len(values) == 1 {
+				fact.Value = values[0]
+			}
+			out = append(out, fact)
+		}
+		out = append(out, nestedAnnotationValues(m, name+".", binding.Nested)...)
+	}
+	return out
+}
+
 // annotationFacts states annotations as names and constants. Type is the
 // reference that restores the metadata type, zero when none reaches it.
 func annotationFacts(m *Model, annots []annotation) []symbols.AnnotationFacts {
@@ -182,7 +253,8 @@ func annotationFacts(m *Model, annots []annotation) []symbols.AnnotationFacts {
 			facts.Type, _ = m.resolver.Index().RefTo(a.typ)
 		}
 		for _, feature := range a.featureNames() {
-			facts.Values = append(facts.Values, a.valueFacts(feature))
+			_, bound := a.bound[feature]
+			facts.Values = append(facts.Values, a.valueFacts(feature, bound))
 		}
 		out = append(out, facts)
 	}
@@ -222,7 +294,8 @@ func (m *Model) AnnotationSitesOf(sym *symbols.Symbol) []AnnotationSite {
 		}
 		site := AnnotationSite{TypeFQN: typFQN, Node: a.node, Span: a.span, Scope: a.scope, About: a.about}
 		for _, feature := range a.featureNames() {
-			site.Values = append(site.Values, a.valueFacts(feature))
+			_, bound := a.bound[feature]
+			site.Values = append(site.Values, a.valueFacts(feature, bound))
 		}
 		out = append(out, site)
 	}
@@ -367,10 +440,10 @@ func (a annotation) value(feature string) (symbols.FilterValue, bool) {
 
 // valueFacts states what the annotation binds feature to, as one constant and
 // as the sequence.
-func (a annotation) valueFacts(feature string) symbols.AnnotationValueFacts {
+func (a annotation) valueFacts(feature string, bound bool) symbols.AnnotationValueFacts {
 	value, _ := a.value(feature)
 	values, _ := a.values(feature)
-	return symbols.AnnotationValueFacts{Feature: feature, Value: value, Values: append([]symbols.FilterValue(nil), values...)}
+	return symbols.AnnotationValueFacts{Feature: feature, Value: value, Values: append([]symbols.FilterValue(nil), values...), Bound: bound}
 }
 
 // featureNames orders the annotation's valued features by name, so that what
@@ -734,7 +807,7 @@ func (m *Model) indexRecordedAboutUsage(sym *symbols.Symbol) {
 // the target was named by.
 func (m *Model) indexAbout(a annotation, targets []aboutTarget) {
 	for _, target := range targets {
-		a.via = target.via
+		a.via, a.through = target.via, target.through
 		if _, known := m.aboutAnnots[target.sym]; !known {
 			m.aboutOrder = append(m.aboutOrder, target.sym)
 		}
@@ -776,6 +849,8 @@ func (u aboutUsages) of(sym *symbols.Symbol) []*symbols.Symbol {
 // for a recorded clause, whose site reads no layout).
 type aboutTarget struct {
 	sym, via *symbols.Symbol
+	// through is every namespace the qualified name passes, outermost first, via last.
+	through []*symbols.Symbol
 }
 
 // annotatedElements resolves the elements a metadata usage's `about` clause
@@ -788,10 +863,16 @@ func (m *Model) annotatedElements(scope *symbols.Scope, decl ast.Node) []aboutTa
 			continue
 		}
 		var via *symbols.Symbol
+		var through []*symbols.Symbol
 		if n := len(qn.Parts); n > 1 {
 			via, _ = m.resolver.PartSymbol(qn, n-2)
+			for i := 0; i < n-1 && via != nil; i++ {
+				if part, ok := m.resolver.PartSymbol(qn, i); ok && part != nil {
+					through = append(through, part)
+				}
+			}
 		}
-		out = append(out, aboutTarget{sym: target, via: via})
+		out = append(out, aboutTarget{sym: target, via: via, through: through})
 	}
 	return out
 }
@@ -2647,9 +2728,8 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	return target, target == nil
 }
 
-// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
-func successionChainedEnds(decl ast.Node) (chained [2]bool) {
-	var names [2]*ast.QualifiedName
+// successionEndNames are the names the succession decl writes for its source and target, nil for one it leaves out.
+func successionEndNames(decl ast.Node) (names [2]*ast.QualifiedName) {
 	switch d := decl.(type) {
 	case *ast.InitialNode:
 		names = [2]*ast.QualifiedName{d.First, d.Successor}
@@ -2658,7 +2738,12 @@ func successionChainedEnds(decl ast.Node) (chained [2]bool) {
 	case *ast.SuccessionEdge:
 		names[1] = d.Target
 	}
-	for i, name := range names {
+	return names
+}
+
+// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
+func successionChainedEnds(decl ast.Node) (chained [2]bool) {
+	for i, name := range successionEndNames(decl) {
 		chained[i] = name != nil && slices.ContainsFunc(name.Parts, func(part ast.NameSegment) bool { return part.Chained })
 	}
 	return chained
@@ -2790,6 +2875,14 @@ func (m *Model) membersIncludingAnonymous(sym *symbols.Symbol) []*symbols.Symbol
 	return out
 }
 
+// isTriggerAcceptPayload reports the payload parameter synthesized for a transition's trigger accept,
+// the first of the accept's parameters; its receiver is the second.
+func isTriggerAcceptPayload(sym *symbols.Symbol) bool {
+	owner := sym.Expr.Owner
+	return sym.Expr.Role == symbols.ExpressionPayload && sym.Expr.Index == 0 &&
+		owner != nil && owner.Expr != nil && owner.Expr.Role == symbols.ExpressionTriggerAction
+}
+
 // ReflectiveDirection is the direction sym's feature declaration states
 // (Feature::direction); ok is false where sym declares no feature.
 func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
@@ -2801,7 +2894,12 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		case symbols.ExpressionResult:
 			return ast.DirOut, true
-		case symbols.ExpressionPayload, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
+		case symbols.ExpressionPayload:
+			if isTriggerAcceptPayload(sym) {
+				return ast.DirInOut, true
+			}
+			return ast.DirIn, true
+		case symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
 			return ast.DirIn, true
 		}
 		return ast.DirNone, true
@@ -2818,7 +2916,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		}
 		if sym.Facts.Modifiers.Has(symbols.ModAcceptPayload) {
-			return ast.DirIn, true
+			return ast.DirInOut, true
 		}
 		return sym.Facts.Direction, true
 	}
@@ -2829,8 +2927,8 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		return ast.DirIn, true
 	}
 	if usage, isUsage := sym.Decl.(*ast.Usage); isUsage && usage.IsAccept {
-		// An accept's payload is a parameter member, so an input (KerML 8.3.4.6.4 parameterDirection).
-		return ast.DirIn, true
+		// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+		return ast.DirInOut, true
 	}
 	traits, ok := featureTraitsOf(sym)
 	if ok && traits.Direction == ast.DirNone && hasDefaultInputParameterDirection(sym) {

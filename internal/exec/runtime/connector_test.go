@@ -1176,7 +1176,7 @@ func TestVariantSelectionIsPerOwner(t *testing.T) {
 			t.Fatalf("%s.engine: %v", usage, err)
 		}
 		owners[want] = inst
-		if got := ctx.selectedVariants[variantSelection{owner: inst.ID, variation: "engine"}]; got != want {
+		if got := ctx.selectedVariants[variantSelection{owner: inst.ID, variation: oneSymbol(t, idx, "test::family::engine")}]; got != want {
 			t.Errorf("%s selected %q, want %q", usage, got, want)
 		}
 	}

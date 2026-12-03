@@ -61,15 +61,15 @@
         "name": "testdata",
         "dir": "tests/testdata",
         "origin": "ours",
-        "files": 42,
-        "digest": "sha256:65bf445bc3afa269f61316d16e301a7b5d5f8f143628693b6fa4d71190faa724"
+        "files": 44,
+        "digest": "sha256:26bf1fa114f529b2a691fb67cfa56f5dad17db32742421676b461c6f72f2ced4"
       },
       {
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 71,
-        "digest": "sha256:4535da58a1b35a17976ca532854241bf5df34ffd6aa7bbd5f39ee5c7f5a9586e"
+        "files": 73,
+        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
       },
       {
         "name": "probes",
@@ -82,21 +82,21 @@
         "name": "opensysml-libraries",
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
-        "files": 20,
-        "digest": "sha256:3ecb725e4fcab9555085dc93109b992e61291f56614098c1c9670591c9fc4900"
+        "files": 22,
+        "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-11-29"
+    "recorded": "2026-12-02"
   },
   "totals": {
-    "files": 941,
-    "filesFullyAgreeing": 542,
+    "files": 945,
+    "filesFullyAgreeing": 545,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 140,
-    "pilotOnly": 2464,
-    "openSysMLDiagnostics": 1267,
-    "pilotDiagnostics": 3591
+    "openSysMLOnly": 147,
+    "pilotOnly": 2469,
+    "openSysMLDiagnostics": 1274,
+    "pilotDiagnostics": 3596
   },
   "roots": [
     {
@@ -16893,8 +16893,8 @@
       "name": "testdata",
       "dir": "tests/testdata",
       "totals": {
-        "files": 42,
-        "filesFullyAgreeing": 28,
+        "files": 44,
+        "filesFullyAgreeing": 30,
         "agreement": 73,
         "severityMismatch": 4,
         "openSysMLOnly": 11,
@@ -17729,14 +17729,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 71,
-        "filesFullyAgreeing": 61,
+        "files": 73,
+        "filesFullyAgreeing": 62,
         "agreement": 4,
         "severityMismatch": 0,
-        "openSysMLOnly": 27,
-        "pilotOnly": 83,
-        "openSysMLDiagnostics": 31,
-        "pilotDiagnostics": 87
+        "openSysMLOnly": 34,
+        "pilotOnly": 88,
+        "openSysMLDiagnostics": 38,
+        "pilotDiagnostics": 92
       },
       "files": [
         {
@@ -17911,6 +17911,87 @@
             },
             {
               "line": 362,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "path": "nasa-std-7009-demo/nasa-std-7009-demo.sysml",
+          "agreement": [],
+          "severityMismatch": [],
+          "openSysMLOnly": [
+            {
+              "line": 53,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 145,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 235,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 235,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 245,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 267,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 429,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            }
+          ],
+          "pilotOnly": [
+            {
+              "line": 208,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 212,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 228,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 424,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 438,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18651,6 +18732,16 @@
     },
     {
       "side": "opensysml",
+      "message": "This M\u0026S results assessment records no assessed level for 4 of its 6 factors: M\u0026S Uncertainty Characterization, M\u0026S Results Robustness, M\u0026S Use/Analysis Technical Review, M\u0026S Use Process/Product Management. NASA-STD-7009B [M\u0026S 31] has the assessment recorded according to each factor, so nest one `ResultsFactorAssessment` per factor with its `factor` and `level`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This Requirements Identification Matrix has no entry for 1 of the 43 requirements of NASA-STD-7009B: [M\u0026S 51]. Table 1 lists every requirement, so add an `@Applicability` usage of each from `NASASTD7009::MSRequirements`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This Requirements Mapping Matrix has no mapping entry for 1 NPR 7150.2D requirement(s) Table 2 marks for Class C: SWE058. Appendix C has each requirement marked 'X' for the project's software classification addressed in the matrix, so add a `@RequirementMapping` usage of each from `NPR7150::SWERequirements`.",
       "count": 1
     },
@@ -18686,7 +18777,17 @@
     },
     {
       "side": "opensysml",
+      "message": "This criticality assessment rates decision consequence moderate with M\u0026S influence controlling as yellow where Figure 1 of NASA-STD-7009B Appendix D rates it red, and records no method: section 4.1.1.2 has the method used, Appendix D as is or modified or another method, recorded, so correct the `rating` or state the `method`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This element is marked @Proprietary with no rationale: MOSA expects the justification for each proprietary element to be recorded, so give the annotation a `rationale`.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This entry is marked applicable with no record location: NASA-STD-7009B section 4.3.8.8 says the location of applicable/required records is also necessary for compliance, so give the `@Applicability` annotation a `recordLocation`.",
       "count": 1
     },
     {
@@ -18741,6 +18842,11 @@
     },
     {
       "side": "opensysml",
+      "message": "This report of M\u0026S results does not include the processes used to obtain the estimate of uncertainty (`uncertaintyProcess`) [M\u0026S 34]; the qualifications of the developers, users, operators or analysts (`qualifications`) [M\u0026S 37]; the assessment of, and rationale for, acceptance of the risks (`riskAcceptance`) [M\u0026S 39]. NASA-STD-7009B section 4.3.8 has each included when reporting M\u0026S results to decision makers.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
       "message": "This system containing software states no software class: NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, so state it (`:\u003e\u003e softwareClass = SoftwareClass::C;`).",
       "count": 1
     },
@@ -18757,6 +18863,11 @@
     {
       "side": "opensysml",
       "message": "This verification requirement states no verifyMethod: the matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each.",
+      "count": 1
+    },
+    {
+      "side": "opensysml",
+      "message": "This warning states no impact: NASA-STD-7009B [M\u0026S 32] has each warning reported to decision makers accompanied by at least a qualitative estimate of the impact of the occurrence, so give it an `impact`.",
       "count": 1
     },
     {
@@ -25402,14 +25513,14 @@
       }
     ],
     "totals": {
-      "files": 941,
-      "filesFullyAgreeing": 543,
+      "files": 945,
+      "filesFullyAgreeing": 546,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 139,
-      "pilotOnly": 2464,
-      "openSysMLDiagnostics": 1266,
-      "pilotDiagnostics": 3591
+      "openSysMLOnly": 146,
+      "pilotOnly": 2469,
+      "openSysMLDiagnostics": 1273,
+      "pilotDiagnostics": 3596
     },
     "findings": [
       {

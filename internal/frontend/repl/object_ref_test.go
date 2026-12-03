@@ -1333,14 +1333,40 @@ func TestQuotedNamesHoldingSeparatorsStayOneSegment(t *testing.T) {
 		readsBack(t, s, "#"+first+".'in::ner'", fmt.Sprint(inner))
 	})
 
-	// The index registers declarations by their flat name, so two spelled the
-	// same flat are told apart only in the report of their clash.
-	t.Run("clashing flat spellings", func(t *testing.T) {
-		s := submitted(t, "package Demo { part def Wheel; part 'a::b' : Wheel; part a : Wheel { part b : Wheel; } }")
-		for _, ref := range []string{"Demo::'a::b'", "Demo::a::b"} {
-			wants(t, run(t, s, "%instantiate "+ref), "error:", "is ambiguous: Demo::'a::b', Demo::a::b")
-		}
-	})
+	// `'a::b'` is one name and `a::b` a path: each denotes its own declaration, and the
+	// object held under one is not the other's.
+	for _, pkg := range []string{"Demo", "'My Pkg'"} {
+		t.Run("a name beside the path it spells in "+pkg, func(t *testing.T) {
+			s := submitted(t, "package "+pkg+` {
+	part def Wheel { attribute size default = 1; }
+	part def Rim :> Wheel { attribute :>> size = 2; }
+	part 'a::b' : Wheel { part 'c::d' : Rim; }
+	part a : Wheel { part b : Rim; }
+}`)
+			name, path := pkg+"::'a::b'", pkg+"::a::b"
+			whole := objectIDIn(t, run(t, s, "%instantiate "+name))
+			nested := objectIDIn(t, run(t, s, "%instantiate "+path))
+			if whole == nested {
+				t.Fatalf("%s and %s are one object, #%s", name, path, whole)
+			}
+			wants(t, run(t, s, "%instances"), name+" (ID: "+whole, path+" (ID: "+nested)
+			wants(t, run(t, s, "%features "+name), "Instance: "+name+" (ID: "+whole+")", "size = 1")
+			wants(t, run(t, s, "%features "+path), "Instance: "+path+" (ID: "+nested+")", "size = 2")
+			wants(t, run(t, s, "%features "+name+"::'c::d'"), "Instance: "+name+".'c::d' (ID: ", "size = 2")
+			readsBack(t, s, name, whole)
+			readsBack(t, s, path, nested)
+
+			// Creating either again displaces its own object and leaves the other's.
+			again := objectIDIn(t, run(t, s, "%instantiate "+path))
+			wants(t, run(t, s, "%instances"), name+" (ID: "+whole, path+" (ID: "+again, "displaced from "+path)
+			readsBack(t, s, name, whole)
+			if res := s.Submit("package Other { part def Unrelated; }"); len(res.Notices) > 0 {
+				t.Fatalf("unrelated declaration reported %v", res.Notices)
+			}
+			readsBack(t, s, name, whole)
+			readsBack(t, s, path, again)
+		})
+	}
 }
 
 // A verdict about a nested object spells each walked feature as one segment,
