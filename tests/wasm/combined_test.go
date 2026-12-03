@@ -21,7 +21,9 @@ import (
 
 // combinedGzipBudget bounds the gzipped js sysml-wasm the gate links and `make build-release-wasm` ships (-trimpath, stripped, the library
 // snapshot embedded, no inlining in the module's packages): 10,753,735 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, 12,416,862 inlined.
-const combinedGzipBudget = 11100000
+// Reset on 2026-12-03 to the size measured at develop eafd32746d plus 100,000 bytes: 10,793,494 gzipped, so combinedGzipBudget = 10,893,494; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 100 KB, and re-pinned at each release.
+const combinedGzipBudget = 10893494
 
 const combinedModel = `package Demo { part def Item; }`
 
