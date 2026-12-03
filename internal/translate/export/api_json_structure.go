@@ -1,12 +1,14 @@
 package export
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -206,7 +208,7 @@ func apiJSONEvaluationGraph(graph *rdf.Graph) *rdf.Graph {
 		if !ok {
 			continue
 		}
-		metaclass := declaredMetaclass(library.Symbol.Decl)
+		metaclass := declaredMetaclass(library.Symbol.Decl, kermlSymbol(library.Symbol))
 		if metaclass == "" {
 			continue
 		}
@@ -578,6 +580,9 @@ func (s *apiJSONGraphStructure) related(subject rdf.Term, property string) ([]me
 	objects := s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property))
 	values := make([]metamodel.Element, 0, len(objects))
 	for _, object := range objects {
+		if s.namedAlone(subject, object) {
+			continue
+		}
 		element, ok := s.element(object)
 		if !ok {
 			return nil, false
@@ -738,8 +743,10 @@ func (s *apiJSONGraphStructure) HasStatedRelatedElement(element metamodel.Elemen
 		return false
 	}
 	definition, ok := ontology.PropertyOf(class, property)
-	return ok && definition.Kind == ontology.ObjectProperty &&
-		!definition.Derived && len(s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property))) > 0
+	return ok && definition.Kind == ontology.ObjectProperty && !definition.Derived &&
+		slices.ContainsFunc(s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)), func(object rdf.Term) bool {
+			return !s.namedAlone(subject, object)
+		})
 }
 
 func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.Element, property string) bool {
@@ -748,8 +755,24 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 		return false
 	}
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
-		if object.IsIRI() {
+		if object.IsIRI() && !s.namedAlone(subject, object) {
 			if _, ok := s.element(object); !ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// namedAlone reports a reference the interchange form minted for a name subject states alone,
+// which names no element to resolve: the derivations leave it out as they do the name.
+func (s *apiJSONGraphStructure) namedAlone(subject, object rdf.Term) bool {
+	for _, membership := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("ownedRelationship")) {
+		for _, text := range s.graph.ObjectsView(membership, apiJSONSysMLPredicate(pOwnedRelatedElement)) {
+			language, _ := s.graph.Lexical(text, rdf.SysML+"language")
+			body, _ := s.graph.Lexical(text, rdf.SysML+"body")
+			if language == unresolvedReferenceLanguage &&
+				object == rdf.ReferenceIRI(subject, identity.UnresolvedElementID(body)) {
 				return true
 			}
 		}
@@ -770,5 +793,7 @@ func (s *apiJSONGraphStructure) QualifiedName(element metamodel.Element) (string
 	if !ok || !LibraryReference(s.graph, subject) {
 		return "", false
 	}
-	return addressOf(s.graph, subject)
+	address, ok := addressOf(s.graph, subject)
+	// Element::qualifiedName spells each segment as an escapedName (KerML 8.3.2.1.2).
+	return naming.Escaped(address), ok
 }

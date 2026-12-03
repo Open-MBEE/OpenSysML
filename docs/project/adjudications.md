@@ -275,23 +275,26 @@ typed — two of whose effective types are provably disjoint: declared `disjoint
 8.3.3.1.4), inherited along their specializations (7.3.2.4), through a union of types each disjoint
 from the other (7.3.2.3), or established by the kernel library's `Occurrence … disjoint from
 DataValue` (8.4.4.2, 8.4.4.3). Mere unrelatedness is never reported. The two `Import3` `noErrors`
-rows in [pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree) closed when the old report
+rows in [pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree) closed when the old report
 became a warning; `A::a1` and `A` there are unrelated, not disjoint, so we now emit nothing on them,
 as the pilot does. (The old check once caught the non-conforming individual redefinition in
 `Individuals Examples/AnalysisIndividualExample.sysml`, fixed upstream at `2026-07`; that pair was
 unrelated too, and is not reported today.)
 
-### A specialization cycle is reported, and the pilot has no such check
+### A specialization cycle is a warning, and the pilot has no such check
 
 The fixtures that declare silence here declare real cycles: `classifier a specializes b` with
 `classifier b specializes a`; `part p1 :> p2; part p2 :> p3; part p3 :> p1;` and `part p4 :> p4;`;
-`part def A :> C` with `part def C :> A, B`. KerML 7.3.3.2 and 7.3.4.2 make specialization a strict
-partial order, so none of them is satisfiable by any model, and subsetting is a kind of
-specialization (7.3.4.4, 8.3.3.3.10) whose transitive closure is irreflexive. The pilot implements no
-cycle check of any kind, so its silence records an absent check rather than a reading of the
-specification.
+`part def A :> C` with `part def C :> A, B`. KerML 7.3.2.3 says that specialization relationships
+can form cycles, and that all the types in a cycle then have the same instances; 8.2.3.5.1 allows
+circularity for specializations when resolving names. Subsetting is a kind of specialization
+(7.3.4.4), so the same holds for it. An earlier reading here took specialization for a strict partial
+order and rejected these models; the specification states no such constraint, and a cycle is
+satisfiable by types of equal extent. The pilot implements no cycle check of any kind.
 
-**Adjudicated divergence, kept.** Closing these rows means deleting a correct rule.
+**Ours was wrong to reject; the report is a warning now.** A cycle is seldom what was meant, so it is
+still reported, but a model is not rejected for it and the declared-clean rows agree. The traversals
+that end at a cycle are unchanged.
 
 ### Quantity commensurability is analysed, and the pilot does not analyse it
 
