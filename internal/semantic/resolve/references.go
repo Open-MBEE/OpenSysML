@@ -196,6 +196,7 @@ func (c *refCollector) resolveDecl(scope *symbols.Scope, decl ast.Node) {
 	prev := c.member
 	c.member = decl
 	defer func() { c.member = prev }()
+	c.prefixes(scope, decl, ast.ActionNodePrefixes(decl))
 	switch {
 	case c.namespaceDecl(scope, decl):
 	case c.typeDecl(scope, decl):
