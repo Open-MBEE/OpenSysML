@@ -176,3 +176,40 @@ func TestConnectorEndsWireParity(t *testing.T) {
 		})
 	}
 }
+
+// Every id a symbol lists as a child finds a symbol by ELEMENT_ID, in the WebAssembly services as in
+// the gRPC service: also below a package declared twice, which the element form writes by position.
+func TestListedChildIDsResolveByElementID(t *testing.T) {
+	documents := []map[string]string{{"name": "duplicated.sysml", "content": `package Col { part def W { part a; part b; part { part inner; } part '@2' { part named; } } }
+package Col__V__c_pend0 { part marker; }
+package Col { port def P; part def V { port q : P; port r : P; connection c connect q to r; } }
+package Quoted { part '\'q\''; part q; }`}}
+	symbolWireParity(t, documents, func(t *testing.T, symbol func(id, lookup string) []string) {
+		ends := symbol("Col::V::c", "LOOKUP_KIND_QUALIFIED_NAME")
+		if len(ends) != 2 {
+			t.Errorf("Col::V::c lists %v, want its two ends", ends)
+		}
+		for _, end := range ends {
+			if children := symbol(end, "LOOKUP_KIND_ELEMENT_ID"); len(children) != 0 {
+				t.Errorf("%s found a symbol listing %v, want a connector end", end, children)
+			}
+		}
+		seen := map[string]bool{}
+		var walk func(ids []string)
+		walk = func(ids []string) {
+			for _, id := range ids {
+				if seen[id] {
+					continue
+				}
+				seen[id] = true
+				walk(symbol(id, "LOOKUP_KIND_ELEMENT_ID"))
+			}
+		}
+		for _, root := range []string{"Col", "Col__V__c_pend0", "Quoted"} {
+			walk(symbol(root, "LOOKUP_KIND_QUALIFIED_NAME"))
+		}
+		if len(seen) < 12 {
+			t.Errorf("walked %d listed ids, want every declaration of the model", len(seen))
+		}
+	})
+}

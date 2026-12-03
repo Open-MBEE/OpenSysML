@@ -89,7 +89,31 @@ func (sc *Context) ResolveElement(id string, sem *semantics.Model) []*symbols.Sy
 		}
 		owner, depth = owner[:cut], depth+1
 	}
+	for _, root := range sc.formRoots(owner) {
+		found = sc.ownedElementNamed(sem, root, id, depth, seen, found)
+	}
 	return found
+}
+
+// formRoots are the root declarations the form writes under the id of name rather than under their
+// own name: a package declared twice is written by its position (`@2`), which no lookup names.
+func (sc *Context) formRoots(name string) []*symbols.Symbol {
+	if name == "" || sc.Positional == nil || sc.Positional.docs == nil {
+		return nil
+	}
+	id := rdf.EncodeElementID(name)
+	var roots []*symbols.Symbol
+	for _, doc := range sc.Positional.docs() {
+		if doc.Scope == nil {
+			continue
+		}
+		for _, sym := range doc.Scope.Declarations() {
+			if sc.FormID(sym) == id {
+				roots = append(roots, sym)
+			}
+		}
+	}
+	return roots
 }
 
 // ownedElementNamed collects the elements owned at most depth levels below root, root included, whose
@@ -220,7 +244,12 @@ func (sc *Context) formElements(id string) []*symbols.Symbol {
 		}
 		owner, depth = owner[:cut], depth+1
 	}
-	return nil
+	var found []*symbols.Symbol
+	seen := map[*symbols.Symbol]bool{}
+	for _, root := range sc.formRoots(owner) {
+		found = sc.ownedElements(sc.Semantics, root, depth, seen, found, is)
+	}
+	return found
 }
 
 // generatedSpells reports whether an element other than sym has the generated `@id` identity
