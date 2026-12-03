@@ -59,6 +59,12 @@
     "defaultedPair": {"type": "Boolean", "value": true},
     "steppingHost": {"type": "Boolean", "value": true},
     "steppingShadow": {"type": "Boolean", "value": true},
+    "nestedStepHigh": {"type": "Boolean", "value": true},
+    "nestedStepLow": {"type": "Boolean", "value": false},
+    "nestedLocalLow": {"type": "Boolean", "value": true},
+    "nestedLocalHigh": {"type": "Boolean", "value": false},
+    "nestedDeepHigh": {"type": "Boolean", "value": true},
+    "nestedDeepLow": {"type": "Boolean", "value": false},
     "sameNameHigh": {"type": "Boolean", "value": true},
     "sameNameLow": {"type": "Boolean", "value": false}
   }

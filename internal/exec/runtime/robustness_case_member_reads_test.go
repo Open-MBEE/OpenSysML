@@ -329,6 +329,44 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 	})
 
+	t.Run("a constraint nested in a constraint reads its host's inputs when the host is checked", func(t *testing.T) {
+		nested := `package test {
+			private import ScalarValues::*;
+			constraint def Stepped {
+				in v : Integer;
+				constraint s { v < 60 }
+				s()
+			}
+			constraint def Local {
+				in v : Integer;
+				attribute lim : Integer = 60;
+				constraint s { v < lim }
+				s()
+			}
+			constraint low : Stepped { in :>> v = 5; }
+			constraint high : Stepped { in :>> v = 500; }
+		}`
+		ctx, idx := libraryShapeContext(t, nested)
+		for name, want := range map[string]bool{"test::low": true, "test::high": false} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		for _, name := range []string{"test::Stepped", "test::Local"} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range map[int64]bool{50: true, 70: false} {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
+		}
+	})
+
 	t.Run("a name the case declares nothing under is an unknown output", func(t *testing.T) {
 		_, err := evalIn(t, ctx, root, "test::checkThree.nope")
 		if !errors.Is(err, errUnknownOutput) || !strings.Contains(err.Error(), "verdict") {

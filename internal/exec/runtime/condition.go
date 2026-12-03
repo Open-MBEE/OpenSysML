@@ -693,6 +693,29 @@ type predicateRun struct {
 	host   *symbols.Symbol
 	frames []frame
 	shape  *loadedCalc
+
+	// features are the features of a host checked as an element, which a condition
+	// written in the host reads beneath the predicate's own; nil for a host that is run.
+	features map[string]scopedExpr
+}
+
+// featuresAt is the features an expression written in scope reads: own, over the
+// host's for one written in the behavior the predicate is declared in.
+func (c conditionCheck) featuresAt(scope *symbols.Scope, own map[string]scopedExpr) map[string]scopedExpr {
+	around := c.around
+	if around == nil || len(around.features) == 0 || scope == nil || !scopeWithin(scope, around.host) {
+		return own
+	}
+	out := make(map[string]scopedExpr, len(around.features)+len(own))
+	for name, feat := range around.features {
+		if _, bound := c.bindings.vars[name]; !bound {
+			out[name] = feat
+		}
+	}
+	for name, feat := range own {
+		out[name] = feat
+	}
+	return out
 }
 
 // bindingsAt is the bindings an expression written in scope reads: the check's for one
@@ -822,7 +845,7 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 			}
 			continue
 		}
-		holds, err := ctx.conditionHolds(activation, cond, features, self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()))
+		holds, err := ctx.conditionHolds(activation, cond, check.featuresAt(cond.writtenIn(), features), self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()))
 		if err != nil {
 			return conditionVerdict{}, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
@@ -992,7 +1015,7 @@ func circularReference(conds []Condition) *symbols.Symbol {
 func (ctx *Context) evaluateStepsConditions(activation int64, check conditionCheck, cond Condition, features map[string]scopedExpr, self *Instance) (verdict conditionVerdict, done bool, err error) {
 	// The steps and each condition read the bindings of where they are written.
 	scopedAt := func(written *symbols.Scope) (map[string]scopedExpr, frame, []frame) {
-		scoped, bindings, frames := features, check.bindingsAt(ctx, written), check.frames
+		scoped, bindings, frames := check.featuresAt(written, features), check.bindingsAt(ctx, written), check.frames
 		for _, constraint := range cond.Constraints {
 			scoped, bindings, frames = ctx.constraintScope(scoped, bindings, frames, constraint)
 		}

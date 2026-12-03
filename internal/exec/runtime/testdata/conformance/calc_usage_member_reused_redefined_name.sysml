@@ -166,6 +166,30 @@ package test {
 		constraint inner : Below { attribute y : Integer = 0; assign y := limit; }
 		return b : Boolean = inner(50);
 	}
+	calc def NestedStep {
+		in cap : Integer;
+		constraint inner {
+			in v : Integer;
+			constraint s { v < cap }
+			s()
+		}
+		return ok : Boolean = inner(50);
+	}
+	constraint def NestedLocal {
+		in v : Integer;
+		attribute lim : Integer = 60;
+		constraint s { v < lim }
+		s()
+	}
+	calc def NestedDeep {
+		in cap : Integer;
+		constraint a {
+			in v : Integer;
+			constraint b { constraint c { v < cap } c() }
+			b()
+		}
+		return ok : Boolean = a(50);
+	}
 	calc def Echo { in x : Integer; return r : Integer = x + 1; }
 	constraint def SameName {
 		in x : Integer;
@@ -272,6 +296,12 @@ package test {
 		attribute defaultedPair : Boolean = DefaultedPair(3);
 		attribute steppingHost : Boolean = SteppingHost(60);
 		attribute steppingShadow : Boolean = SteppingShadow(10);
+		attribute nestedStepHigh : Boolean = NestedStep(60);
+		attribute nestedStepLow : Boolean = NestedStep(10);
+		attribute nestedLocalLow : Boolean = NestedLocal(50);
+		attribute nestedLocalHigh : Boolean = NestedLocal(70);
+		attribute nestedDeepHigh : Boolean = NestedDeep(60);
+		attribute nestedDeepLow : Boolean = NestedDeep(10);
 		attribute sameNameHigh : Boolean = SameName(5);
 		attribute sameNameLow : Boolean = SameName(1);
 	}

@@ -81,6 +81,11 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	// The conditions are evaluated over one frame, so the enclosing run's bindings
 	// and the parameters share it, an inner binding shadowing an outer one.
 	enclosing := ec.enclosingRun(shape)
+	if shape.hosted {
+		// A constraint's check is no run a body closes over, but a predicate declared in its
+		// body is evaluated within that check, whose bindings a condition written there reads.
+		enclosing = checkOf(ctx, ec.frames, enclosingBehavior(sym))
+	}
 	env := flattenFrames(enclosing)
 	env.aliases = mergeAliases(env.aliases, shape.Aliases)
 	env.owner, env.run = shape, ctx.newRun()
@@ -119,8 +124,12 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		bindings: env,
 		negated:  NegatedDecl(sym),
 	}
-	if len(enclosing) > 0 {
-		check.around = &predicateRun{host: enclosingBehavior(sym), frames: enclosing, shape: shape}
+	var hosting map[string]scopedExpr
+	if shape.hosted {
+		hosting = ec.hostFeatures()
+	}
+	if len(enclosing) > 0 || len(hosting) > 0 {
+		check.around = &predicateRun{host: enclosingBehavior(sym), frames: enclosing, shape: shape, features: hosting}
 	}
 	holds, err := ctx.evaluateConditions(check, ctx.conditionsOf(sym, ctx.chainMembers(sym, sym.OwnerScope)))
 	if errors.Is(err, ErrViolated) {
@@ -218,6 +227,37 @@ func (ctx *Context) objectResult(inst *Instance) (Value, error) {
 		return fv.HeldValue(), nil
 	}
 	return Value{}, fmt.Errorf("%w: %s declares no result", ErrNoSuchFeature, SymbolText(inst.Type))
+}
+
+// hostFeatures is the features of the element being evaluated as a predicate declared
+// in its body reads them: each in the evaluation's own environment.
+func (ec *EvalContext) hostFeatures() map[string]scopedExpr {
+	if len(ec.features) == 0 {
+		return nil
+	}
+	env := &conditionEnv{features: ec.features, enclosing: true}
+	if n := len(ec.frames); n > 0 {
+		env.frames, env.bindings = ec.frames[:n-1], ec.frames[n-1]
+	}
+	out := make(map[string]scopedExpr, len(ec.features))
+	for name, feat := range ec.features {
+		if feat.env == nil {
+			feat.env = env
+		}
+		out[name] = feat
+	}
+	return out
+}
+
+// checkOf is the frames through the innermost check of constraint in frames, none
+// when no check of it is being evaluated.
+func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
+	for i := len(frames) - 1; i >= 0; i-- {
+		if frames[i].runs(ctx, constraint) {
+			return frames[:i+1]
+		}
+	}
+	return nil
 }
 
 // flattenFrames is frames as one frame of its own storage, an inner binding
