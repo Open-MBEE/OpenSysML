@@ -44,6 +44,17 @@
       "consumers": []
     },
     {
+      "name": "DiagramLayout::Arrangement",
+      "kind": "metadata",
+      "attributes": [
+        "direction"
+      ],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Canvas",
       "kind": "metadata",
       "attributes": [
@@ -65,6 +76,14 @@
       ]
     },
     {
+      "name": "DiagramLayout::Direction",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Layout",
       "kind": "metadata",
       "attributes": [
@@ -79,7 +98,8 @@
         "showPorts",
         "showConstraints",
         "showItems",
-        "showActions"
+        "showActions",
+        "showKeyword"
       ],
       "migratorEmitted": true,
       "consumers": [
@@ -143,6 +163,15 @@
       ]
     },
     {
+      "name": "DiagramLayout::Rank",
+      "kind": "metadata",
+      "attributes": [],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Route",
       "kind": "metadata",
       "attributes": [
@@ -174,6 +203,7 @@
       "attributes": [
         "fill",
         "line",
+        "lineWidth",
         "text",
         "font",
         "fontSize",

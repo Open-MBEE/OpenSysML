@@ -30,6 +30,18 @@ var layoutFeatures = map[string][]string{
 	semantics.PictureFQN: {"location", "x", "y", "width", "height", "alt", "above"},
 }
 
+// writtenLayoutFQNs are the DiagramLayout annotations a set-layout operation writes,
+// in library order: an Arrangement or a Rank is written as notation, not by one.
+func writtenLayoutFQNs() []string {
+	var out []string
+	for _, fqn := range semantics.LayoutFQNs {
+		if _, written := layoutFeatures[fqn]; written {
+			out = append(out, fqn)
+		}
+	}
+	return out
+}
+
 // layoutSplices turns a set-layout operation into the bytes it rewrites: the
 // values of an annotation already there, a new annotation where the notation
 // puts one, or the removal of the one being cleared, in the annotation's document.
@@ -38,7 +50,7 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if !known {
 		return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
 			Message: fmt.Sprintf("%q is no DiagramLayout annotation this edit writes; the annotations are %s",
-				op.Annotation, strings.Join(semantics.LayoutFQNs, ", "))}
+				op.Annotation, strings.Join(writtenLayoutFQNs(), ", "))}
 	}
 	bindings, err := m.layoutBindings(i, op)
 	if err != nil {

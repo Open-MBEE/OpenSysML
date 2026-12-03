@@ -1,0 +1,207 @@
+package view
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// wantContains fails for each of wants that got lacks.
+func wantContains(t *testing.T, what, got string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %q:\n%s", what, want, got)
+		}
+	}
+}
+
+// The layered platform of issue 2233: the view's Rank orders the layers by
+// Tier::position, not by declaration, and numbers them from the first.
+func TestRankOrdersSiblingsByTheMetadataAttribute(t *testing.T) {
+	rendering := render(t, "ranked-layers.sysml", "LayeredPlatform::layers")
+	platform := findNode(t, rendering.Roots, "LayeredPlatform::platform")
+	want := []string{"foundation", "domain", "metamodel", "records", "reaction"}
+	if got := childNames(platform); !slices.Equal(got, want) {
+		t.Fatalf("layers = %v, want %v", got, want)
+	}
+	for i, layer := range platform.Children {
+		if layer.Rank != i+1 {
+			t.Errorf("%s has rank %d, want %d", layer.Name, layer.Rank, i+1)
+		}
+	}
+	// The sides of a layer bind no position, so they keep their declaration order.
+	if got := childNames(findNode(t, rendering.Roots, "domain")); !slices.Equal(got, []string{"business", "system"}) {
+		t.Errorf("sides of domain = %v", got)
+	}
+	if len(rendering.Notices) != 0 {
+		t.Errorf("notices = %v", rendering.Notices)
+	}
+}
+
+// The direction the view's Arrangement states is the one every graph form is
+// written in, and a direction asked for takes its place.
+func TestArrangementDirectionReachesEveryGraphForm(t *testing.T) {
+	rendering := render(t, "ranked-layers.sysml", "LayeredPlatform::layers")
+	if rendering.Direction != DirectionTopBottom {
+		t.Fatalf("direction = %q, want TB", rendering.Direction)
+	}
+	asked := Options{Direction: DirectionRightLeft}
+	wantContains(t, "mermaid", rendering.Mermaid(), "flowchart TB\n")
+	wantContains(t, "mermaid asked RL", rendering.MermaidWith(asked), "flowchart RL\n")
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "dot", dot, "rankdir=TB")
+	dot, err = rendering.DOTWith(asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "dot asked RL", dot, "rankdir=RL")
+	d2, err := rendering.D2()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "d2", d2, "direction: down\n")
+	d2, err = rendering.D2With(asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "d2 asked RL", d2, "direction: left\n")
+	plantuml, err := rendering.PlantUML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "plantuml", plantuml, "top to bottom direction\n")
+	plantuml, err = rendering.PlantUMLWith(Options{Direction: DirectionLeftRight})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "plantuml asked LR", plantuml, "left to right direction\n")
+	drawio, err := rendering.Drawio()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "drawio", drawio, "direction TB not applied; draw.io keeps the stated positions and the grid")
+	if data := rendering.Data(); data.Direction != "TB" {
+		t.Errorf("data direction = %q, want TB", data.Direction)
+	}
+}
+
+// Each layered form keeps the ranked layers in order with links it does not
+// draw, from each layer to the next.
+func TestRankedSiblingsAreChainedByUnseenLinks(t *testing.T) {
+	rendering := render(t, "ranked-layers.sysml", "LayeredPlatform::layers")
+	platform := findNode(t, rendering.Roots, "LayeredPlatform::platform")
+	id := func(i int) string { return platform.Children[i].ID }
+	var links []rankLink
+	for i := 0; i+1 < len(platform.Children); i++ {
+		links = append(links, rankLink{From: id(i), To: id(i + 1)})
+	}
+	if got := rendering.rankLinks(); !slices.Equal(got, links) {
+		t.Fatalf("rank links = %v, want %v", got, links)
+	}
+	if len(rendering.Edges) != 0 {
+		t.Errorf("the unseen links are no edges of the rendering: %v", rendering.Edges)
+	}
+	mermaid := rendering.Mermaid()
+	if got := strings.Count(mermaid, " ~~~ "); got != len(links) {
+		t.Errorf("mermaid has %d unseen links, want %d:\n%s", got, len(links), mermaid)
+	}
+	// A layer drawn as a subgraph is linked at its anchor, a leaf at its node.
+	wantContains(t, "mermaid", mermaid, "  "+id(0)+" ~~~ "+id(1)+"_anchor\n", "  "+id(3)+"_anchor ~~~ "+id(4)+"\n")
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantContains(t, "dot", dot,
+		`"`+id(0)+`" -> "`+id(1)+`" [style=invis, lhead="cluster_`+id(1)+`"];`,
+		`"`+id(1)+`" -> "`+id(2)+`" [style=invis, ltail="cluster_`+id(1)+`", lhead="cluster_`+id(2)+`"];`,
+		"compound=true")
+	d2, err := rendering.D2()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plantuml, err := rendering.PlantUML()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range links {
+		wantContains(t, "d2", d2, platform.ID+"."+link.From+" -> "+platform.ID+"."+link.To+": { style.opacity: 0 }\n")
+		wantContains(t, "plantuml", plantuml, link.From+" -[hidden]-> "+link.To+"\n")
+	}
+}
+
+// Ranked siblings come first, ties in declaration order sharing a number; a later
+// Rank orders what an earlier one leaves, and the unranked follow, nested ones too.
+func TestRankedSiblingsPrecedeTheUnrankedInDeclarationOrder(t *testing.T) {
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::ranked")
+	sys := findNode(t, rendering.Roots, "Ranked::sys")
+	if got, want := childNames(sys), []string{"a", "b", "c", "m", "l", "u1", "u2", "t"}; !slices.Equal(got, want) {
+		t.Fatalf("siblings = %v, want %v", got, want)
+	}
+	ranks := make([]int, len(sys.Children))
+	for i, child := range sys.Children {
+		ranks[i] = child.Rank
+	}
+	if want := []int{1, 1, 2, 3, 4, 0, 0, 0}; !slices.Equal(ranks, want) {
+		t.Errorf("ranks = %v, want %v", ranks, want)
+	}
+	c := findNode(t, rendering.Roots, "c")
+	if got, want := childNames(c), []string{"y", "z", "x"}; !slices.Equal(got, want) {
+		t.Errorf("children of c = %v, want %v", got, want)
+	}
+	id := func(name string) string { return findNode(t, rendering.Roots, name).ID }
+	want := []rankLink{
+		{id("a"), id("c")}, {id("b"), id("c")}, {id("c"), id("m")}, {id("m"), id("l")},
+		{id("y"), id("z")},
+	}
+	if got := rendering.rankLinks(); !slices.Equal(got, want) {
+		t.Errorf("rank links = %v, want %v", got, want)
+	}
+	if len(rendering.Edges) != 1 {
+		t.Errorf("edges = %v, want the one connection", rendering.Edges)
+	}
+	notice := "Rank annotation of view Ranked::ranked does not rank part Ranked::sys::t: label is not a constant number"
+	if !slices.Equal(rendering.Notices, []string{notice}) {
+		t.Errorf("notices = %v, want %q", rendering.Notices, notice)
+	}
+	if rendering.Direction != DirectionBottomTop {
+		t.Errorf("direction = %q, want BT", rendering.Direction)
+	}
+}
+
+// A rendering that is not an interconnection orders nothing by a Rank and
+// says so; it is still drawn in the direction the view states.
+func TestRankIsReportedWhereNothingIsRanked(t *testing.T) {
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::tree")
+	notice := "Rank annotation of view Ranked::tree is not applied: a tree rendering ranks no elements"
+	if !slices.Contains(rendering.Notices, notice) {
+		t.Errorf("notices = %v, want %q", rendering.Notices, notice)
+	}
+	if links := rendering.rankLinks(); len(links) != 0 {
+		t.Errorf("rank links = %v", links)
+	}
+	wantContains(t, "mermaid", rendering.Mermaid(), "flowchart RL\n")
+}
+
+// An Arrangement stating no direction leaves the view its default one, and a
+// view with no Rank draws its siblings as declared with no unseen link.
+func TestArrangementWithoutDirectionKeepsTheDefault(t *testing.T) {
+	rendering := render(t, "ranked-siblings.sysml", "Ranked::unarranged")
+	if rendering.Direction != "" {
+		t.Errorf("direction = %q, want none", rendering.Direction)
+	}
+	mermaid := rendering.Mermaid()
+	wantContains(t, "mermaid", mermaid, "flowchart LR\n")
+	if strings.Contains(mermaid, "~~~") {
+		t.Errorf("unranked view has unseen links:\n%s", mermaid)
+	}
+	if got, want := childNames(findNode(t, rendering.Roots, "Ranked::sys")), []string{"u1", "c", "u2", "a", "b", "l", "m", "t"}; !slices.Equal(got, want) {
+		t.Errorf("siblings = %v, want %v", got, want)
+	}
+	if len(rendering.Notices) != 0 {
+		t.Errorf("notices = %v", rendering.Notices)
+	}
+}

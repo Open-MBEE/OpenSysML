@@ -1,6 +1,7 @@
 package diagram_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -700,4 +701,92 @@ func TestDiagramEmptyStyleOfAnInheritedRoleIsPlaced(t *testing.T) {
 	if diags := layoutDiags(t, src); len(diags) != 0 {
 		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
 	}
+}
+
+// rankModel wraps decls after a metadata definition with a numeric attribute
+// and a part, so decls start on line 6.
+func rankModel(decls string) string {
+	return layoutModel("\tmetadata def Tier { attribute position : ScalarValues::Integer; }\n\tpart def Pump { attribute mass : ScalarValues::Real; }\n" + decls)
+}
+
+// An Arrangement in the body of its view and a Rank there about the attribute
+// of a metadata definition are well formed.
+func TestDiagramLayoutArrangementAndRankInAViewPass(t *testing.T) {
+	src := rankModel(`	part pump : Pump { @Tier { position = 1; } }
+	view diagram {
+		expose pump;
+		render asInterconnectionDiagram;
+		@Arrangement { direction = Direction::TB; }
+		@Rank about Tier::position;
+	}
+`)
+	if diags := layoutDiags(t, src); len(diags) != 0 {
+		t.Fatalf("got %d diagnostics, want none: %v", len(diags), diags)
+	}
+}
+
+// An Arrangement arranges the view whose body states it and nothing else.
+func TestDiagramLayoutArrangementOutsideAViewIsAnError(t *testing.T) {
+	src := rankModel(`	part pump : Pump {
+		@Arrangement { direction = Direction::LR; }
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 1 {
+		t.Fatalf("got %d diagnostics, want 1: %v", len(diags), diags)
+	}
+	wantLayoutDiag(t, src, diags[0], diag.SeverityError, "diagram-layout-value", 7,
+		"part P::pump", "Arrangement belongs in the body of the view it arranges")
+}
+
+// A Rank stated outside a view's body, about anything but an attribute of a
+// metadata definition, or about nothing is an error.
+func TestDiagramLayoutRankNamesAMetadataAttributeInAView(t *testing.T) {
+	src := rankModel(`	@Rank about Tier::position;
+	view diagram {
+		@Rank about Pump::mass;
+		@Rank about Tier;
+		@Rank;
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 4 {
+		t.Fatalf("got %d diagnostics, want 4: %v", len(diags), diags)
+	}
+	lines := map[int]string{
+		6:  "Rank belongs in the body of the view whose elements it orders",
+		8:  "Rank names, with `about`, the attribute of a metadata definition to rank by",
+		9:  "Rank names, with `about`, the attribute of a metadata definition to rank by",
+		10: "Rank names, with `about`, the attribute of a metadata definition to rank by",
+	}
+	for _, d := range diags {
+		line := w8dLine(src, d.Span)
+		want, ok := lines[line]
+		if !ok {
+			t.Fatalf("unexpected diagnostic on line %d: %s", line, d.Message)
+		}
+		wantLayoutDiag(t, src, d, diag.SeverityError, "diagram-layout-value", line, want)
+		delete(lines, line)
+	}
+}
+
+// The first Arrangement of a view and the first Rank about one attribute apply;
+// a second of either is a duplicate.
+func TestDiagramLayoutRestatedArrangementAndRankWarn(t *testing.T) {
+	src := rankModel(`	view diagram {
+		@Arrangement { direction = Direction::TB; }
+		@Arrangement { direction = Direction::LR; }
+		@Rank about Tier::position;
+		@Rank about Tier::position;
+	}
+`)
+	diags := layoutDiags(t, src)
+	if len(diags) != 2 {
+		t.Fatalf("got %d diagnostics, want 2: %v", len(diags), diags)
+	}
+	slices.SortFunc(diags, func(a, b diag.Diagnostic) int { return w8dLine(src, a.Span) - w8dLine(src, b.Span) })
+	wantLayoutDiag(t, src, diags[0], diag.SeverityWarning, "diagram-layout-duplicate", 8,
+		"Arrangement of view P::diagram is already stated; the first stated applies")
+	wantLayoutDiag(t, src, diags[1], diag.SeverityWarning, "diagram-layout-duplicate", 10,
+		"Rank about attribute P::Tier::position is already stated in view P::diagram; the first stated applies")
 }

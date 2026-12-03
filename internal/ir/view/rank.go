@@ -1,0 +1,162 @@
+package view
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
+
+// rankKey is what one node is ranked by: the index of the view's Rank
+// annotation whose attribute the element binds, then the value bound.
+type rankKey struct {
+	rank  int
+	value float64
+}
+
+func (k rankKey) compare(other rankKey) int {
+	if k.rank != other.rank {
+		return k.rank - other.rank
+	}
+	switch {
+	case k.value < other.value:
+		return -1
+	case k.value > other.value:
+		return 1
+	}
+	return 0
+}
+
+// directionOf is the direction view states with an Arrangement annotation,
+// empty for a view stating none and for a rendering outside any view.
+func (r *Renderer) directionOf(view *symbols.Symbol, out *Rendering) Direction {
+	site, ok := r.model.ArrangementOf(view)
+	if !ok {
+		return ""
+	}
+	r.noteLayoutProblems(site, view, out)
+	if site.Arrangement == nil || site.Arrangement.Direction == "" {
+		return ""
+	}
+	direction, ok := ParseDirection(site.Arrangement.Direction)
+	if !ok {
+		out.Notices = append(out.Notices, fmt.Sprintf("Arrangement annotation of %s %s is not applied: %s is no direction a view is drawn in",
+			declKind(view), r.notationName(view), site.Arrangement.Direction))
+	}
+	return direction
+}
+
+// ranksOf is the attributes view's Rank annotations rank its elements by, in
+// the order stated; one that does not read is reported and ranks nothing.
+func (r *Renderer) ranksOf(view *symbols.Symbol, out *Rendering) []*semantics.Rank {
+	var ranks []*semantics.Rank
+	for _, site := range r.model.RanksOf(view) {
+		r.noteLayoutProblems(site, view, out)
+		if site.Rank != nil {
+			ranks = append(ranks, site.Rank)
+		}
+	}
+	return ranks
+}
+
+// noteUnrankedKind reports the Rank annotations of a view whose rendering
+// orders no siblings by them: only the interconnection walk does.
+func (r *Renderer) noteUnrankedKind(view *symbols.Symbol, kind Kind, out *Rendering) {
+	if kind == KindInterconnection || kind == KindMixed || len(r.model.RanksOf(view)) == 0 {
+		return
+	}
+	out.Notices = append(out.Notices, fmt.Sprintf("Rank annotation of %s %s is not applied: a %s rendering ranks no elements",
+		declKind(view), r.notationName(view), kind))
+}
+
+// rank records the first of the view's Rank annotations whose attribute sym's
+// annotations bind a number to; a value that is no number is reported and ranks nothing.
+func (w *featureWalk) rank(node *Node, sym *symbols.Symbol) {
+	for i, rank := range w.ranks {
+		value := w.r.model.RankValueOf(sym, rank)
+		if value.Problem != "" {
+			notice := fmt.Sprintf("Rank annotation of %s %s does not rank %s %s: %s",
+				declKind(w.view), w.r.notationName(w.view), declKind(sym), w.r.notationName(sym), value.Problem)
+			if !slices.Contains(w.out.Notices, notice) {
+				w.out.Notices = append(w.out.Notices, notice)
+			}
+			continue
+		}
+		if value.Ranked {
+			w.ranked[node] = rankKey{rank: i, value: value.Value}
+			return
+		}
+	}
+}
+
+// rankSiblings orders siblings by rank, ascending and stably, the unranked last,
+// and numbers the ranked ones: siblings ranked alike share a number.
+func (w *featureWalk) rankSiblings(siblings []*Node) {
+	if len(w.ranked) == 0 {
+		return
+	}
+	slices.SortStableFunc(siblings, func(a, b *Node) int {
+		ka, aRanked := w.ranked[a]
+		kb, bRanked := w.ranked[b]
+		switch {
+		case aRanked && bRanked:
+			return ka.compare(kb)
+		case aRanked:
+			return -1
+		case bRanked:
+			return 1
+		}
+		return 0
+	})
+	number := 0
+	for i, node := range siblings {
+		key, ranked := w.ranked[node]
+		if !ranked {
+			break
+		}
+		if i == 0 || key.compare(w.ranked[siblings[i-1]]) != 0 {
+			number++
+		}
+		node.Rank = number
+	}
+}
+
+// rankLink is one unseen link of a drawing: To is drawn after From in the
+// direction the drawing flows.
+type rankLink struct {
+	From, To string
+}
+
+// rankLinks are the unseen links keeping ranked siblings in order in a layered
+// drawing: one from each node of a rank to each node of the next, in drawing order.
+func (r *Rendering) rankLinks() []rankLink {
+	var links []rankLink
+	var walk func(siblings []*Node)
+	walk = func(siblings []*Node) {
+		for i, from := range siblings {
+			if from.Rank == 0 {
+				continue
+			}
+			for _, to := range siblings[i+1:] {
+				if to.Rank == from.Rank+1 {
+					links = append(links, rankLink{From: from.ID, To: to.ID})
+				}
+			}
+		}
+		for _, node := range siblings {
+			walk(node.Children)
+		}
+	}
+	walk(r.Roots)
+	return links
+}
+
+// flow is the direction the rendering is written in: the one asked for, else
+// the one its view states.
+func (r *Rendering) flow(asked Direction) Direction {
+	if asked != "" {
+		return asked
+	}
+	return r.Direction
+}

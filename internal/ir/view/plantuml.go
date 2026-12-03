@@ -57,6 +57,7 @@ func (r *Rendering) PlantUMLWith(options Options) (string, error) {
 		w.fills.collect(root)
 	}
 	var notices []string
+	options.Direction = r.flow(options.Direction)
 	direction, reversed := plantumlDirection(options.Direction)
 	if options.Direction == "" && r.Kind == KindCase {
 		direction, reversed = plantumlDirection(DirectionLeftRight)
@@ -292,6 +293,7 @@ func (w *plantumlWriter) writeRectangleDiagram(r *Rendering) {
 	for _, edge := range r.Edges {
 		w.writeArrowEdge(edge, portOr(edge.FromPort, edge.From), portOr(edge.ToPort, edge.To), false)
 	}
+	w.writeRankLinks(r)
 }
 
 // portOr is the alias an edge ends at: the port when it names one, else the node.
@@ -341,6 +343,15 @@ func (w *plantumlWriter) writeCaseMixedDiagram(r *Rendering, mixed bool) {
 	}
 	for _, edge := range r.Edges {
 		w.writeEdge(edge)
+	}
+	w.writeRankLinks(r)
+}
+
+// writeRankLinks writes the hidden arrows that keep ranked siblings in rank
+// order: PlantUML lays a hidden arrow out and draws none.
+func (w *plantumlWriter) writeRankLinks(r *Rendering) {
+	for _, link := range r.rankLinks() {
+		fmt.Fprintf(&w.b, "%s -[hidden]-> %s\n", link.From, link.To)
 	}
 }
 

@@ -29,6 +29,8 @@ type Data struct {
 	Lanes []Lane
 	// Canvas is the drawing surface the view states, nil for none.
 	Canvas *Canvas
+	// Direction is the flow direction the view states, "" for none.
+	Direction Direction `json:",omitempty"`
 	// Notes are the note boxes drawn on the canvas, anchored to a node ID or free.
 	Notes []Note
 	// Frame is the view frame drawn round the rendering, nil for none.
@@ -62,6 +64,9 @@ type NodeData struct {
 	// typing, subclassification or subsetting rather than declares; the notation
 	// prefixes its name with `^`. Name stays the bare name.
 	Inherited bool `json:",omitempty"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, 1 for the first; 0 is a node it does not rank.
+	Rank int `json:",omitempty"`
 	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
 	// a state or step of a general's body: a Layout naming it as that owner's places it alone.
 	InheritedBy Origin `json:",omitzero"`
@@ -143,19 +148,20 @@ func (r *Rendering) DataWith(options Options) Data {
 
 func (r *Rendering) data(ports *portView) Data {
 	out := Data{
-		View:     r.View,
-		Kind:     r.Kind,
-		Stated:   r.Stated,
-		Run:      r.Run,
-		RunUntil: r.RunUntil,
-		Columns:  r.Columns,
-		Header:   r.Header,
-		Lanes:    r.Lanes,
-		Canvas:   r.Canvas,
-		Notes:    r.Notes,
-		Frame:    r.Frame,
-		Shown:    r.Shown.Names(),
-		Notices:  r.notices(),
+		View:      r.View,
+		Kind:      r.Kind,
+		Stated:    r.Stated,
+		Run:       r.Run,
+		RunUntil:  r.RunUntil,
+		Columns:   r.Columns,
+		Header:    r.Header,
+		Lanes:     r.Lanes,
+		Canvas:    r.Canvas,
+		Direction: r.Direction,
+		Notes:     r.Notes,
+		Frame:     r.Frame,
+		Shown:     r.Shown.Names(),
+		Notices:   r.notices(),
 	}
 	if refusals := refusedPictureNotices(r.Pictures, r.pictureRefusals()); len(refusals) > 0 {
 		out.Notices = append(append([]string(nil), out.Notices...), refusals...)
@@ -196,7 +202,7 @@ func appendNodeData(out []NodeData, node *Node, parent string, ports *portView) 
 	}
 	out = append(out, NodeData{
 		ID: node.ID, ElementID: node.ElementID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized, Type: node.Type, Detail: node.Detail,
-		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, InheritedBy: node.InheritedBy, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
+		Text: node.Text, StandIn: node.StandIn, Inherited: node.Inherited, Rank: node.Rank, InheritedBy: node.InheritedBy, Parallel: node.Parallel, Ports: nodePorts, Parent: parent, Origin: node.Origin,
 		Geometry: node.Geometry, Style: node.Style, Verdict: node.Verdict, Arrow: node.Arrow, Fitted: node.Fitted,
 	})
 	for _, compartment := range node.Compartments {

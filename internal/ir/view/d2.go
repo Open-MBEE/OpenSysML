@@ -84,8 +84,8 @@ func (r *Rendering) D2With(options Options) (string, error) {
 	for _, notice := range slices.Concat(r.notices(), notices) {
 		fmt.Fprintf(&b, "# not represented: %s\n", notice)
 	}
-	if r.Kind.SupportsDirection() && options.Direction != "" {
-		fmt.Fprintf(&b, "direction: %s\n", d2Direction(options.Direction))
+	if direction := r.flow(options.Direction); r.Kind.SupportsDirection() && direction != "" {
+		fmt.Fprintf(&b, "direction: %s\n", d2Direction(direction))
 	}
 	w.writeClasses(&b)
 	r.writeGeometryComments(&b, "#")
@@ -291,6 +291,10 @@ func (w *d2Writer) writeGraph(r *Rendering) {
 	}
 	for _, edge := range r.Edges {
 		w.writeEdge("", edge)
+	}
+	for _, link := range r.rankLinks() {
+		// D2 has no unseen connection; a transparent one still ranks its ends.
+		fmt.Fprintf(&w.body, "%s -> %s: { style.opacity: 0 }\n", w.end(link.From, ""), w.end(link.To, ""))
 	}
 }
 

@@ -13,12 +13,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// LayoutPass validates the DiagramLayout annotations of a document: a
-// Layout, Route, Style or Note the rendering it applies to cannot draw, a
-// binding that does not read as geometry, a Canvas stated outside the body of
-// the view it annotates, a Picture annotating anything but a view, and two
-// `about` annotations of one kind for one element in one view, of which the
-// first applies; a Note or Picture is never a duplicate, since every one is drawn.
+// LayoutPass validates the DiagramLayout annotations of a document: one that
+// applies to nothing, a binding that does not read, and a restated one.
 type LayoutPass struct{}
 
 // Diagnostic codes of the pass.
@@ -104,8 +100,16 @@ func (c *layoutChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	firstInView := map[viewKey]*semantics.LayoutSite{}
+	arranged := false
 	for _, site := range sites {
 		c.checkDuplicate(firstInView, site, sym)
+		if site.Arrangement != nil {
+			if arranged && c.inDoc(site.Scope) {
+				c.warnf(site.Node.Span(), layoutDuplicateCode,
+					"Arrangement of %s is already stated; the first stated applies", c.describe(sym))
+			}
+			arranged = true
+		}
 		if !c.inDoc(site.Scope) {
 			continue
 		}

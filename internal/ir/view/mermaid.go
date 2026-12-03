@@ -43,7 +43,7 @@ func (r *Rendering) MermaidWith(options Options) string {
 		return r.runTimelineMermaid(options)
 	}
 	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormMermaid)
-	direction := options.Direction
+	direction := r.flow(options.Direction)
 	var b strings.Builder
 	labels := labelsOf(r.Roots, false, nil, r.Shown)
 	labels.pinLines = r.Kind == KindTree
@@ -720,6 +720,10 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 		to = flowchartEndpoint(to, w.clusterAnchors)
 		w.edge(from, mermaidArrow(edge.Kind), mermaidEdgeLabel(r.Kind, edge), to, edge.Style, edge.Kind)
 	}
+	for _, link := range r.rankLinks() {
+		// An unseen link is one of the links `linkStyle` numbers.
+		w.edge(flowchartEndpoint(link.From, w.clusterAnchors), "~~~", "", flowchartEndpoint(link.To, w.clusterAnchors), nil, EdgeTransition)
+	}
 	flowchart.writeFlowchartNoteEdges(w, noteOwners, used)
 	r.writeMermaidStyles(b, fills, options, false)
 	w.writeClasses(flowchart.Notes, options)
@@ -921,6 +925,10 @@ func (r *Rendering) flowchartClusterAnchors(portEnds map[string]string, used map
 		from, to := r.edgeEnds(edge, portEnds)
 		mark(from)
 		mark(to)
+	}
+	for _, link := range r.rankLinks() {
+		mark(link.From)
+		mark(link.To)
 	}
 	for i, note := range r.Notes {
 		anchor := noteAnchor(note)
