@@ -333,7 +333,7 @@ Feature::ownedRedefinition	350	symbol-72
 Feature::ownedSpecialization	350	symbol-72
 Feature::ownedSubsetting	350	symbol-72
 Feature::qualifiedName	14	symbol-86
-Feature::type	6972	symbol-19
+Feature::type	6974	symbol-19
 FeatureChainExpression::instantiatedType	529	symbol-29
 FeatureChainExpression::isModelLevelEvaluable	307	symbol-45
 FeatureChainExpression::operand	529	symbol-30

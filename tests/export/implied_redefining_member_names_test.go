@@ -178,3 +178,37 @@ func TestIdentifiedTransitionTriggerArgumentsStateTheirEffectiveNames(t *testing
 		"expr:T__S__w___40trigger___400_pvalue_pin0": "delay",
 	})
 }
+
+// A change trigger's result is named by TriggerWhen's, and the reference wrapping its condition, which shares the
+// trigger's node, keeps its own result.
+func TestChangeTriggerResultStatesTheTriggerFunctionResultName(t *testing.T) {
+	src := `package W {
+	part def P {
+		attribute c : ScalarValues::Boolean;
+		action a {
+			accept when c;
+		}
+	}
+}
+`
+	turtle := string(roundTripsExactly(t, src))
+	for name, want := range map[string]int{"changeSignal": 2, "condition": 2} {
+		if got := strings.Count(turtle, `ame "`+name+`"`); got != want {
+			t.Errorf("%d name and memberName statements of %q, want %d", got, name, want)
+		}
+	}
+	named := map[string]bool{}
+	for id, element := range apiJSONOf(t, src) {
+		if !strings.HasSuffix(id, "_pout") {
+			continue
+		}
+		name, _ := element["name"].(string)
+		if name == "" {
+			t.Errorf("api-json %s states no name", id)
+		}
+		named[name] = true
+	}
+	if !named["changeSignal"] || !named["result"] {
+		t.Errorf("the results are named %v, want the trigger's changeSignal and the references' result", named)
+	}
+}

@@ -768,7 +768,9 @@ func (s *SymbolIDs) declaredExpressionID(sym, owner *symbols.Symbol) (string, bo
 
 // partID is the id of the part the conversion mints at slot under owner.
 func (s *SymbolIDs) partID(owner *symbols.Symbol, slot string) (string, bool) {
-	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" {
+	// A change wrapper shares its node with the trigger it is the argument of, whose parts that node records.
+	wrapper := owner.Expr != nil && owner.Expr.Role == symbols.ExpressionChangeWrapper
+	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" && !wrapper {
 		return element, true
 	}
 	if owner.Expr != nil && owner.Expr.Role == symbols.ExpressionBody && owner.Expr.Owner != nil {
