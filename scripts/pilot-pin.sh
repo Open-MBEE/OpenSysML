@@ -145,15 +145,17 @@ pilot_count_files() {
 
 # pilot_manifest prints a SHA-256 line per file under $1, in byte order of path; the stamp and the manifest are left out.
 # Anything that is neither a file nor a directory gets a line of its own, so a link cannot ride in unpinned.
+# It fails when a file cannot be hashed, so a manifest never stands for fewer files than the directory holds.
 pilot_manifest() {
 	local dir="$1" tool=(sha256sum)
 	command -v sha256sum >/dev/null 2>&1 || tool=(shasum -a 256)
 	(
+		set -o pipefail
 		cd "$dir" || exit 1
-		find . -type f ! -path ./.pilot-pin ! -path ./.pilot-manifest -print0 | LC_ALL=C sort -z | xargs -0 "${tool[@]}"
+		find . -type f ! -path ./.pilot-pin ! -path ./.pilot-manifest -print0 | LC_ALL=C sort -z | xargs -0 "${tool[@]}" || exit 1
 		find . ! -type f ! -type d -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' entry; do
 			printf 'not a file  %s\n' "$entry"
-		done
+		done || exit 1
 	)
 }
 
@@ -173,10 +175,14 @@ pilot_manifest_pinned() {
 # pilot_manifest_verify reports why directory $2, a copy of subtree $1, is not the pinned content:
 # its files against the pinned manifest digest, or against its own .pilot-manifest where none is pinned.
 pilot_manifest_verify() {
-	local source_path="$1" dir="$2" pinned got
+	local source_path="$1" dir="$2" pinned got listing
 	pinned="$(pilot_manifest_pinned "$source_path")"
+	if ! listing="$(pilot_manifest "$dir")"; then
+		echo "its files could not all be hashed"
+		return 1
+	fi
 	if [[ -n "$pinned" ]]; then
-		got="$(pilot_manifest "$dir" | pilot_sha256)"
+		got="$(printf '%s\n' "$listing" | pilot_sha256)"
 		if [[ "$got" != "$pinned" ]]; then
 			echo "its files have manifest SHA-256 $got, $PILOT_MANIFESTS pins $pinned for $source_path"
 			return 1
@@ -184,7 +190,7 @@ pilot_manifest_verify() {
 	elif [[ ! -f "$dir/.pilot-manifest" ]]; then
 		echo "it has no manifest and none is pinned for $source_path at $PILOT_SOURCE_COMMIT"
 		return 1
-	elif [[ "$(pilot_manifest "$dir")" != "$(cat "$dir/.pilot-manifest")" ]]; then
+	elif [[ "$listing" != "$(cat "$dir/.pilot-manifest")" ]]; then
 		echo "its files are not the ones its manifest recorded at install"
 		return 1
 	fi
@@ -282,7 +288,10 @@ pilot_fetch_subtrees() {
 			echo "error: $source_path at $PILOT_SOURCE_REPO $PILOT_TAG holds no ${PILOT_FETCH_GLOBS[*]} file; ${targets[$index]} is left as it was" >&2
 			return 1
 		fi
-		pilot_manifest "$work/pilot/$source_path" >"$work/pilot/$source_path/.pilot-manifest"
+		if ! pilot_manifest "$work/pilot/$source_path" >"$work/pilot/$source_path/.pilot-manifest"; then
+			echo "error: the fetched $source_path could not be hashed; ${targets[$index]} is left as it was" >&2
+			return 1
+		fi
 		if ! reason="$(pilot_manifest_verify "$source_path" "$work/pilot/$source_path")"; then
 			echo "error: the fetched $source_path is not the pinned content: $reason; ${targets[$index]} is left as it was" >&2
 			return 1

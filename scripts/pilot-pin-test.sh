@@ -215,6 +215,41 @@ else
 fi
 : >"$manifests"
 
+name="a fetch whose file cannot be hashed is refused and installs nothing"
+mkdir "$work/failing-hash"
+for tool in sha256sum shasum; do
+	real=$(command -v "$tool" || true)
+	[[ -n "$real" ]] || continue
+	# The stand-in hashes every file but Kernel.kermlx and fails, as the tool does over an unreadable file.
+	cat >"$work/failing-hash/$tool" <<STUB
+#!/usr/bin/env bash
+status=0
+args=()
+for arg in "\$@"; do
+	if [[ "\$arg" == *Kernel.kermlx ]]; then status=1; else args+=("\$arg"); fi
+done
+"$real" "\${args[@]}" || status=1
+exit \$status
+STUB
+	chmod +x "$work/failing-hash/$tool"
+done
+unhashed="$work/dest/unhashed"
+PATH="$work/failing-hash:$PATH" fetch "$commit" "sysml.library.xmi:$unhashed"
+if [[ $status -ne 0 ]] && [[ $output == *"could not be hashed"* ]] && [[ ! -e "$unhashed" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a destination whose file cannot be hashed is not accepted as present"
+fetch "$commit" "sysml.library.xmi:$unhashed"
+PATH="$work/failing-hash:$PATH" fetch "$commit" "sysml.library.xmi:$unhashed"
+if [[ $output == *"could not all be hashed"* ]] && [[ $output != *"Already present"* ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
 name="a stamped destination that holds no file is re-fetched"
 find "$target" -type f -not -name .pilot-pin -delete
 fetch "$commit" "sysml.library.xmi:$target"
