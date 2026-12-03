@@ -144,12 +144,16 @@ pilot_count_files() {
 }
 
 # pilot_manifest prints a SHA-256 line per file under $1, in byte order of path; the stamp and the manifest are left out.
+# Anything that is neither a file nor a directory gets a line of its own, so a link cannot ride in unpinned.
 pilot_manifest() {
 	local dir="$1" tool=(sha256sum)
 	command -v sha256sum >/dev/null 2>&1 || tool=(shasum -a 256)
 	(
 		cd "$dir" || exit 1
 		find . -type f ! -path ./.pilot-pin ! -path ./.pilot-manifest -print0 | LC_ALL=C sort -z | xargs -0 "${tool[@]}"
+		find . ! -type f ! -type d -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' entry; do
+			printf 'not a file  %s\n' "$entry"
+		done
 	)
 }
 

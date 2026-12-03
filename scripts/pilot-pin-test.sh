@@ -140,6 +140,27 @@ else
 	fail "$name"
 fi
 
+name="a stamped destination with an added link is re-fetched"
+echo "<xmi/>" >"$work/Outside.sysmlx"
+ln -s "$work/Outside.sysmlx" "$target/Linked.sysmlx"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Linked.sysmlx" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
+name="a stamped destination with an added linked directory is re-fetched"
+mkdir "$work/outside-xmi"
+echo "<xmi/>" >"$work/outside-xmi/Outside.sysmlx"
+ln -s "$work/outside-xmi" "$target/linked"
+fetch "$commit" "sysml.library.xmi:$target"
+if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/linked" ]]; then
+	pass "$name"
+else
+	fail "$name"
+fi
+
 name="a stamped destination with no manifest is re-fetched"
 rm "$target/.pilot-manifest"
 fetch "$commit" "sysml.library.xmi:$target"
