@@ -149,6 +149,10 @@ CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.
 CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
 
+#: ``GetElementPropertiesRequest.include_implied`` honoured: the model read with
+#: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
+CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
+
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
 #: crosses as an instance id, which is indistinguishable from an object of a

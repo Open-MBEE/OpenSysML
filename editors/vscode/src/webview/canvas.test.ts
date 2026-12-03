@@ -525,10 +525,11 @@ test("drawCanvas ends every edge kind in the marker the notation table states", 
   });
 });
 
-// Without libavoid the canvas draws an edge straight; a membership edge to a member drawn
+// Without libavoid the canvas draws an edge straight; an edge stated about a member drawn
 // inside its owner still runs from the owner's header line, inside the owner, with its
 // keyword off every header.
-test("layoutCanvas draws a membership edge from the owner's header line inside the owner when no router is loaded", () => {
+test("layoutCanvas draws an edge stated about a member from the owner's header line inside the owner when no router is loaded", () => {
+  const stated = { uri: "file:///m.sysml", range: { start: { line: 9, character: 0 }, end: { line: 9, character: 8 } }, digest: "d0" };
   const owner: RenderResult = {
     ...result,
     kind: "mixed",
@@ -539,8 +540,8 @@ test("layoutCanvas draws a membership edge from the owner's header line inside t
       node("prime", "prime", { kind: "action", parent: "pump" }),
     ],
     edges: [
-      { from: "pump", to: "pressure", label: "require", kind: "require", fqn: "M::pressure" },
-      { from: "pump", to: "prime", label: "", kind: "composition", fqn: "M::prime" },
+      { from: "pump", to: "pressure", label: "require", kind: "require", fqn: "M::pressure", origin: stated },
+      { from: "pump", to: "prime", label: "frame", kind: "frame", fqn: "M::prime", origin: stated },
     ],
   };
   const layout = layoutCanvas(owner);
