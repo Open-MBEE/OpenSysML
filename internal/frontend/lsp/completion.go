@@ -23,7 +23,10 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 	name := uriToName(params.TextDocument.URI)
 	doc := s.ws.Document(name)
 	if doc != nil && doc.Scope != nil {
-		offset := positionsOf(doc).offset(params.Position)
+		at := positionsOf(doc)
+		offset := at.offset(params.Position)
+		c.replaced = protocol.NewOptional(at.rangeOf(writtenName(doc.Content, offset)))
+		c.qualifier = at.rangeOf(writtenQualifier(doc.Content, offset))
 		scope := enclosingScope(doc.Scope, offset)
 		if path, ok := memberPathBefore(doc.Content, offset); ok {
 			members := s.ws.MembersOnPath(scope, path, separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
@@ -231,6 +234,10 @@ type completionItems struct {
 	held     []*symbols.Symbol
 	// hidden are the names of what a usage's target leaves out, which nothing further out is found by.
 	hidden map[string]bool
+	// replaced is the name written at the cursor, which an accepted item takes the place of.
+	replaced protocol.Optional[protocol.Range]
+	// qualifier is the first segment of that name with its `::`, which a qualifier takes the place of.
+	qualifier protocol.Range
 }
 
 func (c *completionItems) add(item protocol.CompletionItem) {
@@ -389,7 +396,11 @@ func (c *completionItems) addHeld(s *Server) {
 // addQualifier offers item under the name label as the first segment of a qualified name: `M::`.
 func (c *completionItems) addQualifier(item protocol.CompletionItem, label string) {
 	item.Label = label
-	item.InsertText.Set(source.NameText(label) + "::")
+	text := source.NameText(label) + "::"
+	item.InsertText.Set(text)
+	if !c.replaced.IsZero() {
+		item.TextEdit = &protocol.TextEdit{Range: c.qualifier, NewText: text}
+	}
 	c.add(item)
 }
 
@@ -409,7 +420,20 @@ func (c *completionItems) addNamedSymbol(s *Server, label string, sym *symbols.S
 	c.addNamed(item, label)
 }
 
+// list returns the items, each replacing the name written at the cursor with its own spelling.
 func (c *completionItems) list() *protocol.CompletionList {
+	if written, ok := c.replaced.Get(); ok {
+		for i := range c.items {
+			if c.items[i].TextEdit != nil {
+				continue
+			}
+			text := c.items[i].Label
+			if inserted, ok := c.items[i].InsertText.Get(); ok {
+				text = inserted
+			}
+			c.items[i].TextEdit = &protocol.TextEdit{Range: written, NewText: text}
+		}
+	}
 	return &protocol.CompletionList{IsIncomplete: false, Items: c.items}
 }
 
@@ -605,6 +629,65 @@ func typedNameStart(content []byte, i int) int {
 		return open
 	}
 	return nameStart(content, i)
+}
+
+// writtenName returns the span of the name the cursor at i is in or before, from the segment being
+// typed to the end of the qualified name it starts: `X::e|xt` yields `ext`, `|X::ext` the whole
+// name and `'a|::b'` the quoted name. It is empty at i where no name is written.
+func writtenName(content []byte, i int) source.Span {
+	if i > len(content) {
+		i = len(content)
+	}
+	start := typedNameStart(content, i)
+	end := nameEnd(content, start)
+	if end < i {
+		// The quoted name before i is closed, or not closed on its line: nothing follows the cursor.
+		return source.Span{Offset: start, Len: i - start}
+	}
+	for end > start && end+2 <= len(content) && content[end] == ':' && content[end+1] == ':' {
+		next := nameEnd(content, end+2)
+		if next == end+2 {
+			break
+		}
+		end = next
+	}
+	return source.Span{Offset: start, Len: end - start}
+}
+
+// writtenQualifier returns the span a qualifier takes the place of at i: the first segment of the name
+// there with the `::` after it (`X::` of `|X::ext`), else what is typed of a name up to i, so a member
+// written after the cursor is kept.
+func writtenQualifier(content []byte, i int) source.Span {
+	if i > len(content) {
+		i = len(content)
+	}
+	start := typedNameStart(content, i)
+	end := nameEnd(content, start)
+	if end >= i && end > start && end+2 <= len(content) && content[end] == ':' && content[end+1] == ':' && nameEnd(content, end+2) > end+2 {
+		return source.Span{Offset: start, Len: end + 2 - start}
+	}
+	return source.Span{Offset: start, Len: i - start}
+}
+
+// nameEnd returns the offset at which the name starting at i ends, a quoted name past its closing
+// quote; i itself when no name starts there or its quote is not closed on the line.
+func nameEnd(content []byte, i int) int {
+	if i >= len(content) || content[i] != '\'' {
+		end := i
+		for end < len(content) && isIdentByte(content[end]) {
+			end++
+		}
+		return end
+	}
+	for at := i + 1; at < len(content) && content[at] != '\n'; at++ {
+		switch content[at] {
+		case '\\':
+			at++
+		case '\'':
+			return at + 1
+		}
+	}
+	return i
 }
 
 // quoteOpenBefore returns the opening quote of the quoted name that ends at i (closed)
