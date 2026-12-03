@@ -49,24 +49,39 @@ func (m *Model) ExposedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) 
 	return out.elems, nil
 }
 
-// ExposeReachedMembers returns every member the view's exposes reach before any
-// filter chooses among them: those ExposedMembers admits and those it rejects.
-func (m *Model) ExposeReachedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) {
+// ExposeReach is what one expose of a view reaches before any filter chooses among it.
+type ExposeReach struct {
+	// Namespace is what a `::*` expose imports the members of, nil for one naming an element.
+	Namespace *symbols.Symbol
+	Recursive bool
+	// Members are the members reached: those ExposedMembers admits and those it rejects.
+	Members []*symbols.Symbol
+	// Clause is the expose's `[…]` filter, zero for an expose stating none.
+	Clause symbols.ElementFilter
+}
+
+// ExposeReaches returns the reach of each expose the view owns or inherits.
+func (m *Model) ExposeReaches(view *symbols.Symbol) ([]ExposeReach, error) {
 	if view == nil || !IsView(view) {
 		return nil, ErrNotAView
 	}
-	out := &exposedSet{seen: map[symbols.ElementKey]bool{}}
+	var out []ExposeReach
 	for _, of := range append([]*symbols.Symbol{view}, m.AllSupertypes(view)...) {
 		if !IsView(of) {
 			continue
 		}
 		for _, imp := range exposesIn(of.Decl) {
-			for _, elem := range m.resolver.ImportedMembersUnfiltered(of.Scope, imp, true) {
-				out.add(elem)
+			reach := ExposeReach{Recursive: imp.IsRecursive, Members: m.resolver.ImportedMembersUnfiltered(of.Scope, imp, true)}
+			if imp.Kind == ast.ImportNamespace {
+				reach.Namespace, _ = m.resolver.ImportTarget(of.Scope, imp)
 			}
+			if imp.FilterExpr != nil {
+				reach.Clause = symbols.ElementFilter{Expr: imp.FilterExpr, Scope: of.Scope, Span: imp.FilterExpr.Span()}
+			}
+			out = append(out, reach)
 		}
 	}
-	return out.elems, nil
+	return out, nil
 }
 
 // NestedViews returns the views declared in view's body, in declaration order,

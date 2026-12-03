@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // nestedDefinitionModel is a requirements group: a requirement definition
@@ -237,6 +239,95 @@ package V {
 			}
 			if len(under) != len(tc.drawn) {
 				t.Errorf("under x: %v, want %v", under, tc.drawn)
+			}
+		})
+	}
+}
+
+// An element the caller includes is drawn where the walk reaches it though the
+// view's filters reject it, so a connection ending at it is drawn, not reported.
+func TestWalkDrawsIncludedEndpointTheFiltersReject(t *testing.T) {
+	const model = `package A {
+	port def P;
+	part x {
+		part p1 { port o : P; }
+		part p2 { port i : P; }
+		part p3 { port unused : P; }
+		connect p1.o to p2.i;
+	}
+}
+package V {
+	private import Views::*;
+	view shown { %s render asInterconnectionDiagram; }
+}`
+	for _, members := range []string{
+		"expose A::x; filter @SysML::PartUsage;",
+		"expose A::x[@SysML::PartUsage];",
+		"expose A::x; expose A::x::**[@SysML::PartUsage];",
+	} {
+		t.Run(members, func(t *testing.T) {
+			r, idx := loadSources(t, []string{"inline.sysml"}, [][]byte{[]byte(fmt.Sprintf(model, members))})
+			r.SetIncluded([]*symbols.Symbol{lookup(t, idx, "A::x::p1::o"), lookup(t, idx, "A::x::p2::i")})
+			rendering, err := r.Render(lookup(t, idx, "V::shown"))
+			if err != nil {
+				t.Fatalf("render: %v", err)
+			}
+			nodes := everyNode(rendering.Roots)
+			ports := map[string]string{}
+			for _, node := range nodes {
+				if node.Kind == "port" {
+					ports[node.Name] = node.ID
+				}
+			}
+			if len(ports) != 2 || ports["o"] == "" || ports["i"] == "" {
+				t.Fatalf("ports drawn: %v, want the included o and i only; nodes %v", ports, nodeNames(nodes))
+			}
+			if len(rendering.Edges) != 1 {
+				t.Fatalf("edges = %+v, want the one connection", rendering.Edges)
+			}
+			if edge := rendering.Edges[0]; edge.From != ports["o"] || edge.To != ports["i"] {
+				t.Errorf("edge joins %s and %s, want o %s and i %s", edge.From, edge.To, ports["o"], ports["i"])
+			}
+			if len(rendering.Notices) != 0 {
+				t.Errorf("notices = %v, want none", rendering.Notices)
+			}
+		})
+	}
+}
+
+// A member an exposed element inherits is reached by the `::*` or `::**` expose
+// of that element and judged by its clause, not by the clause of another expose.
+func TestWalkJudgesInheritedMemberByItsExpose(t *testing.T) {
+	const model = `package A {
+	part y { attribute a2; }
+	part def D { attribute da; part dp { attribute dpa; } }
+	part z : D { attribute za; part zp; }
+}
+package V {
+	private import Views::*;
+	view shown { %s expose A::y::**[@SysML::AttributeUsage]; expose A::z; render %s; }
+}`
+	cases := []struct {
+		name, expose, render string
+		drawn                []string
+	}{
+		{"recursive, tree", "expose A::z::**[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "dp"}},
+		{"recursive, interconnection", "expose A::z::**[@SysML::PartUsage];", "asInterconnectionDiagram", []string{"zp", "dp"}},
+		{"members only", "expose A::z::*[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "dp", "dpa"}},
+		{"no clause", "expose A::z::**;", "asTreeDiagram", []string{"za", "zp", "da", "dp", "dpa"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "V::shown", fmt.Sprintf(model, tc.expose, tc.render))
+			z := findNode(t, rendering.Roots, "A::z")
+			under := nodeNames(everyNode(z.Children))
+			for _, want := range tc.drawn {
+				if !under[want] {
+					t.Errorf("%s is not drawn under z; under it: %v", want, under)
+				}
+			}
+			if len(under) != len(tc.drawn) {
+				t.Errorf("under z: %v, want %v", under, tc.drawn)
 			}
 		})
 	}

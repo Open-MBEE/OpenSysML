@@ -2,8 +2,10 @@ package view
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -92,11 +94,19 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 			filters.exposed[member] = true
 		}
 		filters.rejected = map[*symbols.Symbol]bool{}
-		reached, _ := r.model.ExposeReachedMembers(view)
-		for _, member := range reached {
-			if !filters.exposed[member] {
-				filters.rejected[member] = true
+		reaches, _ := r.model.ExposeReaches(view)
+		for _, reach := range reaches {
+			r.reachInherited(reach, filters)
+		}
+		for _, reach := range reaches {
+			for _, member := range reach.Members {
+				if !filters.exposed[member] {
+					filters.rejected[member] = true
+				}
 			}
+		}
+		for member := range filters.exposed {
+			delete(filters.rejected, member)
 		}
 	}
 	if r.filters == nil {
@@ -106,9 +116,46 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	return filters
 }
 
-// admits reports whether the view's filters admit sym: one the view exposes, or one no
+// reachInherited judges by the clause of a `::*` or `::**` expose the members its reach inherits,
+// which name resolution leaves out: one passing is exposed, one failing rejected.
+func (r *Renderer) reachInherited(reach semantics.ExposeReach, filters walkFilter) {
+	seen := map[*symbols.Symbol]bool{}
+	var judge func(owner *symbols.Symbol, inherited bool)
+	judge = func(owner *symbols.Symbol, inherited bool) {
+		if seen[owner] {
+			return
+		}
+		seen[owner] = true
+		for _, member := range r.effectiveMembers(owner) {
+			if !inherited && member.Owner() == owner {
+				continue
+			}
+			if reach.Clause.IsZero() || r.model.SatisfiesElementFilter(reach.Clause, member) {
+				filters.exposed[member] = true
+			} else {
+				filters.rejected[member] = true
+			}
+			if reach.Recursive {
+				judge(member, true)
+			}
+		}
+	}
+	if reach.Namespace != nil {
+		judge(reach.Namespace, false)
+	}
+	if reach.Recursive {
+		for _, member := range reach.Members {
+			judge(member, false)
+		}
+	}
+}
+
+// admits reports whether the view's filters admit sym: one included or exposed, or one no
 // expose reaches that passes an expose's clause; one an expose reached and rejected stays out.
 func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
+	if slices.Contains(r.included, sym) {
+		return true
+	}
 	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
 			return false

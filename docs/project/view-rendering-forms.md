@@ -1855,7 +1855,9 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
   contains, which no expose itself reaches (`P::*[…]` is not recursive, and `P::x[…]` names `x`
   alone), is drawn when it passes the clause of one of the view's exposes, inherited members
   included; one an expose reaches and its clause rejects is not drawn, whatever the clause of
-  another expose says. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
+  another expose says. A member an exposed element inherits counts as reached by the `::*` or
+  `::**` expose of that element and is judged by that expose's clause. An element the caller includes in a rendering is drawn where the walk
+  reaches it whatever the conditions say, so a connection ending at it is drawn. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
   standard metadata marker blacklists single elements:
 
   ```sysml
