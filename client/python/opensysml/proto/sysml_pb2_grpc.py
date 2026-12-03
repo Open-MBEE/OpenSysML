@@ -273,9 +273,8 @@ class SysMLServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def GetInstance(self, request, context):
-        """The graph of an object the service already holds, named by id or by path:
-        how a client reads on from an `instance_id` an Instantiate graph does not
-        hold. Creates no root. Reported as the "instance_fetch" capability.
+        """The graph of an object the service already holds, by id or by path; it
+        creates no root. Reported as the "instance_fetch" capability.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

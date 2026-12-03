@@ -3335,9 +3335,8 @@ export type GetInstanceRequest = Message<"sysml.GetInstanceRequest"> & {
   modelHash: string;
 
   /**
-   * The object, by id or by path. Fails with NOT_FOUND when no object of the
-   * model's population has the id or the name, INVALID_ARGUMENT when neither
-   * is given or the path reaches no object.
+   * The object, by id or by path: NOT_FOUND when the population has no such
+   * id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
    *
    * @generated from field: sysml.DocumentObject object = 2;
    */
@@ -3352,9 +3351,8 @@ export const GetInstanceRequestSchema: GenMessage<GetInstanceRequest> = /*@__PUR
   messageDesc(file_sysml, 61);
 
 /**
- * GetInstanceResponse is the object's graph in the shape Instantiate answers,
- * serialized from the object under the same bounds: `reached_by` is unset for
- * `instance` and relative to it for the others.
+ * GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+ * it; `reached_by` is unset for `instance` and relative to it for the others.
  *
  * @generated from message sysml.GetInstanceResponse
  */
@@ -12174,9 +12172,8 @@ export const SysMLService: GenService<{
     output: typeof InstancePathsResponseSchema;
   },
   /**
-   * The graph of an object the service already holds, named by id or by path:
-   * how a client reads on from an `instance_id` an Instantiate graph does not
-   * hold. Creates no root. Reported as the "instance_fetch" capability.
+   * The graph of an object the service already holds, by id or by path; it
+   * creates no root. Reported as the "instance_fetch" capability.
    *
    * @generated from rpc sysml.SysMLService.GetInstance
    */

@@ -71,12 +71,8 @@ type Client interface {
 	// instance_paths capability.
 	InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error)
 
-	// GetInstance fetches the object ref names among those the service holds
-	// for the model, with everything reachable from it: how to read on from
-	// an InstanceID an Instantiation names but, cut at the service's bound,
-	// does not hold. Nothing is instantiated. An object no id or path names
-	// is CodeNotFound, a malformed ref CodeInvalidArgument; requires the
-	// instance_fetch capability.
+	// GetInstance fetches a held object by id or path with what it reaches, creating none;
+	// CodeNotFound when nothing has the name. Requires the instance_fetch capability.
 	GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error)
 
 	// ExecuteAction executes the named action with the inputs given, bound by

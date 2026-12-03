@@ -147,9 +147,8 @@ type SysMLServiceClient interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error)
-	// The graph of an object the service already holds, named by id or by path:
-	// how a client reads on from an `instance_id` an Instantiate graph does not
-	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
 	GetInstance(context.Context, *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error)
 	ExecuteAction(context.Context, *connect.Request[proto.ExecuteActionRequest]) (*connect.Response[proto.ExecuteActionResponse], error)
 	ExecuteState(context.Context, *connect.Request[proto.ExecuteStateRequest]) (*connect.Response[proto.ExecuteStateResponse], error)
@@ -704,9 +703,8 @@ type SysMLServiceHandler interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error)
-	// The graph of an object the service already holds, named by id or by path:
-	// how a client reads on from an `instance_id` an Instantiate graph does not
-	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
 	GetInstance(context.Context, *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error)
 	ExecuteAction(context.Context, *connect.Request[proto.ExecuteActionRequest]) (*connect.Response[proto.ExecuteActionResponse], error)
 	ExecuteState(context.Context, *connect.Request[proto.ExecuteStateRequest]) (*connect.Response[proto.ExecuteStateResponse], error)

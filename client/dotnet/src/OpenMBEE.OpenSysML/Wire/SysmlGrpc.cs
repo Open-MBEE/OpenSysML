@@ -871,9 +871,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.AsyncUnaryCall(__Method_InstancePaths, null, options, request);
       }
       /// <summary>
-      /// The graph of an object the service already holds, named by id or by path:
-      /// how a client reads on from an `instance_id` an Instantiate graph does not
-      /// hold. Creates no root. Reported as the "instance_fetch" capability.
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -886,9 +885,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return GetInstance(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// The graph of an object the service already holds, named by id or by path:
-      /// how a client reads on from an `instance_id` an Instantiate graph does not
-      /// hold. Creates no root. Reported as the "instance_fetch" capability.
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>
@@ -899,9 +897,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.BlockingUnaryCall(__Method_GetInstance, null, options, request);
       }
       /// <summary>
-      /// The graph of an object the service already holds, named by id or by path:
-      /// how a client reads on from an `instance_id` an Instantiate graph does not
-      /// hold. Creates no root. Reported as the "instance_fetch" capability.
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -914,9 +911,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return GetInstanceAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// The graph of an object the service already holds, named by id or by path:
-      /// how a client reads on from an `instance_id` an Instantiate graph does not
-      /// hold. Creates no root. Reported as the "instance_fetch" capability.
+      /// The graph of an object the service already holds, by id or by path; it
+      /// creates no root. Reported as the "instance_fetch" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>

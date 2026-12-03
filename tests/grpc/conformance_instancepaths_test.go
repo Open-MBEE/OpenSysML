@@ -18,9 +18,8 @@ type instanceGraph interface {
 	GetInstances() []*pb.Instance
 }
 
-// checkReachPaths checks an instance graph says how each object was reached:
-// the paths in graph order, and each holder the object before the last step
-// of its path, holding it under the feature the path ends with.
+// checkReachPaths checks an instance graph says how each object was reached: the paths
+// in graph order, each holder one step short of its path under the path's last feature.
 func checkReachPaths(t *testing.T, resp instanceGraph, want []string) {
 	t.Helper()
 	root, instances := resp.GetInstance(), resp.GetInstances()
@@ -83,10 +82,8 @@ func checkReachPaths(t *testing.T, resp instanceGraph, want []string) {
 	}
 }
 
-// runGetInstanceCase instantiates the case's roots, then fetches the object
-// object_path names and checks its graph: the paths its objects were reached
-// by from it, in graph order, and that fetching it by the id answered gives
-// the same graph.
+// runGetInstanceCase instantiates the case's roots, fetches the object object_path names
+// and checks its reach paths in graph order and that its id fetches the same graph.
 func runGetInstanceCase(t *testing.T, srv *grpc.Service, ctx context.Context, modelHash string, tc conformanceCase) {
 	t.Helper()
 	instantiateAll(t, srv, ctx, modelHash, tc.Instantiate)

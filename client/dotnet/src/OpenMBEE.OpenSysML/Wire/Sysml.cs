@@ -24680,9 +24680,8 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int ObjectFieldNumber = 2;
     private global::OpenMBEE.OpenSysML.Wire.DocumentObject object_;
     /// <summary>
-    /// The object, by id or by path. Fails with NOT_FOUND when no object of the
-    /// model's population has the id or the name, INVALID_ARGUMENT when neither
-    /// is given or the path reaches no object.
+    /// The object, by id or by path: NOT_FOUND when the population has no such
+    /// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -24868,9 +24867,8 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
-  /// GetInstanceResponse is the object's graph in the shape Instantiate answers,
-  /// serialized from the object under the same bounds: `reached_by` is unset for
-  /// `instance` and relative to it for the others.
+  /// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+  /// it; `reached_by` is unset for `instance` and relative to it for the others.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class GetInstanceResponse : pb::IMessage<GetInstanceResponse>

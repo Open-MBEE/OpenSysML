@@ -1460,15 +1460,13 @@ pub struct InstantiateResponse {
 pub struct GetInstanceRequest {
     #[prost(string, tag="1")]
     pub model_hash: ::prost::alloc::string::String,
-    /// The object, by id or by path. Fails with NOT_FOUND when no object of the
-    /// model's population has the id or the name, INVALID_ARGUMENT when neither
-    /// is given or the path reaches no object.
+    /// The object, by id or by path: NOT_FOUND when the population has no such
+    /// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
     #[prost(message, optional, tag="2")]
     pub object: ::core::option::Option<DocumentObject>,
 }
-/// GetInstanceResponse is the object's graph in the shape Instantiate answers,
-/// serialized from the object under the same bounds: `reached_by` is unset for
-/// `instance` and relative to it for the others.
+/// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+/// it; `reached_by` is unset for `instance` and relative to it for the others.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct GetInstanceResponse {
     #[prost(message, optional, tag="1")]

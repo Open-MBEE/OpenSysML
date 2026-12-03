@@ -5947,9 +5947,8 @@ func (x *InstantiateResponse) GetInstances() []*Instance {
 type GetInstanceRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ModelHash string                 `protobuf:"bytes,1,opt,name=model_hash,json=modelHash,proto3" json:"model_hash,omitempty"`
-	// The object, by id or by path. Fails with NOT_FOUND when no object of the
-	// model's population has the id or the name, INVALID_ARGUMENT when neither
-	// is given or the path reaches no object.
+	// The object, by id or by path: NOT_FOUND when the population has no such
+	// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
 	Object        *DocumentObject `protobuf:"bytes,2,opt,name=object,proto3" json:"object,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -5999,9 +5998,8 @@ func (x *GetInstanceRequest) GetObject() *DocumentObject {
 	return nil
 }
 
-// GetInstanceResponse is the object's graph in the shape Instantiate answers,
-// serialized from the object under the same bounds: `reached_by` is unset for
-// `instance` and relative to it for the others.
+// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+// it; `reached_by` is unset for `instance` and relative to it for the others.
 type GetInstanceResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Instance *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`

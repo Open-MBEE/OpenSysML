@@ -80,9 +80,8 @@ type SysMLServiceClient interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(ctx context.Context, in *InstancePathsRequest, opts ...grpc.CallOption) (*InstancePathsResponse, error)
-	// The graph of an object the service already holds, named by id or by path:
-	// how a client reads on from an `instance_id` an Instantiate graph does not
-	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
 	GetInstance(ctx context.Context, in *GetInstanceRequest, opts ...grpc.CallOption) (*GetInstanceResponse, error)
 	ExecuteAction(ctx context.Context, in *ExecuteActionRequest, opts ...grpc.CallOption) (*ExecuteActionResponse, error)
 	ExecuteState(ctx context.Context, in *ExecuteStateRequest, opts ...grpc.CallOption) (*ExecuteStateResponse, error)
@@ -527,9 +526,8 @@ type SysMLServiceServer interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *InstancePathsRequest) (*InstancePathsResponse, error)
-	// The graph of an object the service already holds, named by id or by path:
-	// how a client reads on from an `instance_id` an Instantiate graph does not
-	// hold. Creates no root. Reported as the "instance_fetch" capability.
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
 	GetInstance(context.Context, *GetInstanceRequest) (*GetInstanceResponse, error)
 	ExecuteAction(context.Context, *ExecuteActionRequest) (*ExecuteActionResponse, error)
 	ExecuteState(context.Context, *ExecuteStateRequest) (*ExecuteStateResponse, error)
