@@ -632,7 +632,7 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 	inTheirs, placedInTheirs := groups(theirs)
 	for _, list := range slices.Sorted(maps.Keys(inBase)) {
 		was, mine, yours := inBase[list], inOurs[list], inTheirs[list]
-		if was.of == nil || mine == nil || yours == nil {
+		if was.of == nil || mine == nil || yours == nil || maps.Equal(mine.keys, yours.keys) {
 			continue
 		}
 		changed := func(side *placedObjects) bool {

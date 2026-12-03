@@ -584,6 +584,17 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 		} {
 			both(t, base, changed, moved, conflicts)
 		}
+		// Sides that have the same elements tell them apart alike, so a count moved in one stays.
+		added, moved := doc(row(20, 1), row(25, 1), row(30, 1)), doc(row(20, 1), row(25, 1), row(30, 8))
+		for _, other := range []string{added, moved} {
+			both(t, base, other, moved, func(t *testing.T, result *Result, err error) {
+				if err != nil {
+					t.Error(err)
+				} else if got := string(result.Content); got != moved {
+					t.Errorf("got %s, want %s", got, moved)
+				}
+			})
+		}
 		// Elements both sides add at one place have no order the merge can tell.
 		base = doc(row(10, 1), row(200, 1))
 		both(t, base, doc(row(10, 1), row(100, 1), row(200, 1)), doc(row(10, 1), row(20, 1), row(200, 1)),
