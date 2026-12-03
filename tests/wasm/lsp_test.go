@@ -14,7 +14,7 @@ import (
 // inlining, the snapshot embedded), so a larger embedded artifact cannot hide behind the gzip ratio.
 const lspRawBudget = 38000000
 
-// lspGzipBudget bounds the gzipped js sysml-lsp under the same build: 8,018,240 bytes under go1.27.4 on
+// lspGzipBudget bounds the gzipped js sysml-lsp under the same build: 8,018,480 bytes under go1.27.4 on
 // 2026-12-03 with the flow payload forms, up from 7,978,714 at develop 533687675d.
 const lspGzipBudget = 8025000
 
