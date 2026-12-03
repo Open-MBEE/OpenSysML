@@ -129,6 +129,11 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			want:  "else action subsets q {",
 		},
 		{
+			name:  "else block holding only an if action",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; if x > 1 { perform q; } else { if x > 0 { perform q; } } }\n}\n",
+			want:  "} else {",
+		},
+		{
 			name:  "while loop with a typed unnamed body",
 			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
 			want:  "while x > 1 action : A {",

@@ -840,6 +840,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 	case *ast.IfBranchNode:
 		e.base(&n.NodeBase)
 		e.w.Int(int64(n.Kind))
+		e.w.Bool(n.IsElseIf)
 		e.nodes(n.Body)
 	case *ast.Import:
 		e.base(&n.NodeBase)
@@ -1359,6 +1360,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 	case *ast.IfBranchNode:
 		d.base(&n.NodeBase)
 		n.Kind = ast.IfBranchKind(d.r.Int())
+		n.IsElseIf = d.r.Bool()
 		n.Body = d.nodes()
 	case *ast.Import:
 		d.base(&n.NodeBase)

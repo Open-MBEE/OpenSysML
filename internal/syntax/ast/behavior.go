@@ -247,6 +247,9 @@ type IfBranchNode struct {
 	NodeBase
 	Kind IfBranchKind
 	Body []Node // statements in the branch body
+	// IsElseIf marks the `else` branch written as the `if` after it (SysML v2 § 8.2.2.17.7
+	// IfNodeParameterMember), which `else { if … }` is not: there the block owns the conditional.
+	IsElseIf bool
 }
 
 // Parameter is the element the branch is written as: the action of `action a { … }` (SysML v2
@@ -265,7 +268,7 @@ func (n *IfBranchNode) Parameter() Node {
 			return written
 		}
 	case *IfActionNode:
-		if n.Kind == IfBranchElse {
+		if n.IsElseIf {
 			return written
 		}
 	}
