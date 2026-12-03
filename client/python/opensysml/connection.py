@@ -17,6 +17,7 @@ from opensysml.action_run import ActionOutputs
 from opensysml.binary import ensure_binary, resolve_latest_version
 from opensysml.capabilities import (
     CAPABILITY_ELEMENT_PROPERTIES,
+    CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
     CAPABILITY_QUERY_RESULT_VIEW,
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
@@ -2055,7 +2056,8 @@ class Connection:
             response = self._stub.Query(request)
         return elements_of(response)
 
-    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None):
+    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None,
+                               include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         See :mod:`opensysml.element_properties`. The answer is what the model's
@@ -2094,8 +2096,15 @@ class Connection:
             CAPABILITY_ELEMENT_PROPERTIES,
             upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES),
         )
+        if include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         request = sysml_pb2.GetElementPropertiesRequest(
-            model_hash=model_hash, element_id=asked, properties=list(properties)
+            model_hash=model_hash, element_id=asked, properties=list(properties),
+            include_implied=bool(include_implied),
         )
         if element is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)

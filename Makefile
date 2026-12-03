@@ -852,6 +852,7 @@ dotnet-test: dotnet-build ## Check formatting, run the .NET client tests under c
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py metamodel-sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates-test.py
+	$(PYTHON) $(DOTNET_DIR)/scripts/pack-nuget-test.py
 	$(PYTHON) scripts/sync-release-digests.py --check
 	@echo "✓ .NET client tests passed"
 
