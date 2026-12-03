@@ -593,6 +593,38 @@ type placedObjects struct {
 	of    map[string][]string
 }
 
+// renumberable reports whether side may hold an object of was under another number: it lost one
+// of was's numbers, or has an object was lacks that reads as one of was's with the digits left out.
+func renumberable(was, side *placedObjects) bool {
+	reads := func(lines []string) string {
+		var text strings.Builder
+		for _, l := range lines {
+			_, content, _ := strings.Cut(l, "\x00")
+			text.WriteString(strings.Map(func(r rune) rune {
+				if r >= '0' && r <= '9' {
+					return -1
+				}
+				return r
+			}, content))
+			text.WriteByte('\n')
+		}
+		return text.String()
+	}
+	known := make(map[string]bool)
+	for object, lines := range was.of {
+		if !side.keys[object] {
+			return true
+		}
+		known[reads(lines)] = true
+	}
+	for object, lines := range side.of {
+		if !was.keys[object] && known[reads(lines)] {
+			return true
+		}
+	}
+	return false
+}
+
 // changedAmongPlacedObjects refuses a change one side made within objects of a list that only
 // their place or a number tells apart, where the other side has more, fewer or other such objects
 // there: the change would be written into whichever object then has that place or number.
@@ -632,7 +664,12 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 	inTheirs, placedInTheirs := groups(theirs)
 	for _, list := range slices.Sorted(maps.Keys(inBase)) {
 		was, mine, yours := inBase[list], inOurs[list], inTheirs[list]
-		if was.of == nil || mine == nil || yours == nil || maps.Equal(mine.keys, yours.keys) {
+		if was.of == nil || mine == nil || yours == nil || maps.EqualFunc(mine.of, yours.of, slices.Equal[[]string]) {
+			continue
+		}
+		// Sides that added the same objects and kept base's tell base's apart as base does, unless
+		// an added one reads as one of base's does and so may be that one under another number.
+		if maps.Equal(mine.keys, yours.keys) && !renumberable(was, mine) && !renumberable(was, yours) {
 			continue
 		}
 		changed := func(side *placedObjects) bool {

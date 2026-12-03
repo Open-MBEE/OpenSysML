@@ -564,45 +564,62 @@ func TestACountMovedInAListElementBehindOneTheOtherSideAddedStaysInItsElement(t 
 		})
 	})
 	t.Run("an element named by a number", func(t *testing.T) {
-		row := func(line, count int) string {
-			return fmt.Sprintf("      \"line\": %d,\n      \"count\": %d\n", line, count)
+		// A number is a place in what was measured, so another recording may put another
+		// element under it. Each case is one row of the outcomes for such a list.
+		row := func(line int, kind string, count int) string {
+			return fmt.Sprintf("      \"line\": %d,\n      \"kind\": %q,\n      \"count\": %d\n", line, kind, count)
 		}
-		conflicts := func(t *testing.T, _ *Result, err error) {
-			var conflict *Conflict
-			if !errors.As(err, &conflict) || !strings.Contains(conflict.Reason, "a number tells from the others") {
-				t.Errorf("want a conflict naming the list, got %v", err)
-			}
-		}
-		// A number is a place in what was measured: a side that shifts it leaves the other's
-		// count under the number of another element.
-		base := doc(row(25, 1), row(30, 1))
-		moved := doc(row(25, 1), row(30, 8))
-		for _, changed := range []string{
-			doc(row(30, 1), row(35, 1)),
-			doc(row(20, 1), row(25, 1), row(30, 1)),
-			doc(row(30, 1)),
+		base := doc(row(25, "a", 1), row(30, "a", 5))
+		for _, c := range []struct {
+			name, ours, theirs string
+			want               string // "" for a conflict
+		}{
+			{"neither side has other elements", base, doc(row(25, "a", 1), row(30, "a", 8)), doc(row(25, "a", 1), row(30, "a", 8))},
+			{"one side has other elements and the other the list as it was",
+				doc(row(30, "a", 1), row(35, "a", 5)), base, doc(row(30, "a", 1), row(35, "a", 5))},
+			{"one side renumbers", doc(row(30, "a", 1), row(35, "a", 5)), doc(row(25, "a", 1), row(30, "a", 8)), ""},
+			{"one side adds an element", doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 5)), doc(row(25, "a", 1), row(30, "a", 8)), ""},
+			{"one side removes an element", doc(row(30, "a", 5)), doc(row(25, "a", 1), row(30, "a", 8)), ""},
+			{"one side renumbers and the other has the same numbers otherwise",
+				doc(row(30, "a", 1), row(35, "a", 5)), doc(row(30, "a", 8), row(35, "a", 5)), ""},
+			{"both sides renumber alike and one moves a count",
+				doc(row(30, "a", 1), row(35, "a", 5)), doc(row(30, "a", 5), row(35, "a", 5)), ""},
+			{"both sides are the same, renumbered",
+				doc(row(30, "a", 8), row(35, "a", 5)), doc(row(30, "a", 8), row(35, "a", 5)), doc(row(30, "a", 8), row(35, "a", 5))},
+			{"both sides are the same, with an element removed", doc(row(30, "a", 8)), doc(row(30, "a", 8)), doc(row(30, "a", 8))},
+			{"both sides are the same, with an element added that reads as another",
+				doc(row(20, "a", 1), row(25, "a", 1), row(30, "a", 8)), doc(row(20, "a", 1), row(25, "a", 1), row(30, "a", 8)),
+				doc(row(20, "a", 1), row(25, "a", 1), row(30, "a", 8))},
+			{"both sides add an element that reads as no other and one moves a count",
+				doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 5)), doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 8)),
+				doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 8))},
+			{"both sides add an element that reads as no other and move counts",
+				doc(row(20, "b", 1), row(25, "a", 3), row(30, "a", 5)), doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 8)),
+				doc(row(20, "b", 1), row(25, "a", 3), row(30, "a", 8))},
+			{"both sides add an element that reads as another and one moves a count",
+				doc(row(20, "a", 1), row(25, "a", 1), row(30, "a", 5)), doc(row(20, "a", 1), row(25, "a", 1), row(30, "a", 8)), ""},
+			{"both sides add an element behind that reads as another and one moves a count",
+				doc(row(25, "a", 1), row(30, "a", 5), row(35, "a", 5)), doc(row(25, "a", 1), row(30, "a", 1), row(35, "a", 5)), ""},
+			{"both sides add an element behind that reads as another and move counts",
+				doc(row(25, "a", 3), row(30, "a", 5), row(35, "a", 5)), doc(row(25, "a", 1), row(30, "a", 1), row(35, "a", 5)), ""},
+			{"both sides add an element under one number with other counts",
+				doc(row(20, "b", 1), row(25, "a", 1), row(30, "a", 5)), doc(row(20, "b", 2), row(25, "a", 1), row(30, "a", 5)), ""},
+			{"the sides add other elements at one place",
+				doc(row(25, "a", 1), row(26, "b", 1), row(30, "a", 5)), doc(row(25, "a", 1), row(28, "c", 1), row(30, "a", 5)), ""},
 		} {
-			both(t, base, changed, moved, conflicts)
-		}
-		// Sides that have the same elements tell them apart alike, so a count moved in one stays.
-		added, moved := doc(row(20, 1), row(25, 1), row(30, 1)), doc(row(20, 1), row(25, 1), row(30, 8))
-		for _, other := range []string{added, moved} {
-			both(t, base, other, moved, func(t *testing.T, result *Result, err error) {
-				if err != nil {
-					t.Error(err)
-				} else if got := string(result.Content); got != moved {
-					t.Errorf("got %s, want %s", got, moved)
-				}
+			t.Run(c.name, func(t *testing.T) {
+				both(t, base, c.ours, c.theirs, func(t *testing.T, result *Result, err error) {
+					switch {
+					case c.want == "" && !errors.As(err, new(*Conflict)):
+						t.Errorf("want a conflict, got %v", err)
+					case c.want != "" && err != nil:
+						t.Error(err)
+					case c.want != "" && string(result.Content) != c.want:
+						t.Errorf("got %s, want %s", result.Content, c.want)
+					}
+				})
 			})
 		}
-		// Elements both sides add at one place have no order the merge can tell.
-		base = doc(row(10, 1), row(200, 1))
-		both(t, base, doc(row(10, 1), row(100, 1), row(200, 1)), doc(row(10, 1), row(20, 1), row(200, 1)),
-			func(t *testing.T, _ *Result, err error) {
-				if !errors.As(err, new(*Conflict)) {
-					t.Errorf("want a conflict, got %v", err)
-				}
-			})
 	})
 	t.Run("an element told by its place alone", func(t *testing.T) {
 		row := func(only string, count int) string {
