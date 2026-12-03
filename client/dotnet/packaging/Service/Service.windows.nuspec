@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>OpenMBEE.OpenSysML.Service.$rid$</id>
+    <version>$version$</version>
+    <authors>OpenMBEE</authors>
+    <description>The OpenSysML sysml-grpc service binary for $rid$, which the OpenMBEE.OpenSysML client starts as its private service.</description>
+    <copyright>Copyright (c) OpenMBEE contributors</copyright>
+    <license type="expression">Apache-2.0</license>
+    <projectUrl>https://runtime.opensysml.org/clients/dotnet/</projectUrl>
+    <repository type="git" url="https://github.com/Open-MBEE/OpenSysML" />
+    <readme>README.md</readme>
+    <tags>sysml sysml-v2 kerml mbse opensysml native</tags>
+  </metadata>
+  <files>
+    <file src="$binary$" target="runtimes/$rid$/native/$name$" />
+    <file src="$license$" target="LICENSE" />
+    <file src="$readme$" target="README.md" />
+  </files>
+</package>
