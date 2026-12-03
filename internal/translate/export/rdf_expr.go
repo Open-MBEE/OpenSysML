@@ -1274,8 +1274,8 @@ func (d *decoder) statementPart(node rdf.Term) bool {
 			return false
 		}
 		_, owner := d.ownership(node)
-		if m := d.metaclass(owner); m == mAssignment || m == mForLoop {
-			// A `for` loop's variable and its collection parameter are its head, as an assignment's are.
+		if m := d.metaclass(owner); m == mAssignment || m == mForLoop || m == mWhileLoop {
+			// A `for` loop's variable and collection parameter and a `loop`'s empty one are its head, as an assignment's are.
 			return true
 		}
 		node = owner

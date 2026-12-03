@@ -144,6 +144,16 @@ func TestBehaviorStatementsReadBackFromInterchange(t *testing.T) {
 			want:  "then c;",
 		},
 		{
+			name:  "loop with a named body and an until clause",
+			model: "package P {\n    action def D { attribute x : ScalarValues::Integer; action q; loop action l { perform q; } until x > 1; }\n}\n",
+			want:  "loop action l {",
+		},
+		{
+			name:  "loop with a typed unnamed body and an until clause",
+			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; loop action : A { perform q; } until x > 1; }\n}\n",
+			want:  "loop action : A {",
+		},
+		{
 			name:  "while loop with a typed unnamed body",
 			model: "package P {\n    action def A;\n    action def D { attribute x : ScalarValues::Integer; action q; while x > 1 action : A { perform q; } }\n}\n",
 			want:  "while x > 1 action : A {",

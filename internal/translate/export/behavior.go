@@ -2343,9 +2343,13 @@ func (d *decoder) loopText(el *element, depth int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if block == el && el.metaclass == mForLoop {
+	if block == el {
 		// A body written as `action a { … }` leaves the loop owning its head's parts beside it.
-		children = slices.DeleteFunc(children, func(child *element) bool { return d.forLoopHeadPart(el, child) })
+		headPart := d.loopHeadPart
+		if el.metaclass == mForLoop {
+			headPart = d.forLoopHeadPart
+		}
+		children = slices.DeleteFunc(children, func(child *element) bool { return headPart(el, child) })
 	}
 	body, err := d.membersText(children, d.boolOf(el, rdf.OpenSysML+xHasBody), depth)
 	if err != nil {
@@ -2365,6 +2369,17 @@ func (d *decoder) loopText(el *element, depth int) (string, error) {
 		return text + ";", nil
 	}
 	return text, nil
+}
+
+// loopHeadPart reports the empty parameter a `loop` owns where a `while` has its condition
+// (SysML v2 § 8.2.2.17.7, EmptyParameterMember), which the keyword alone writes.
+func (d *decoder) loopHeadPart(loop, member *element) bool {
+	if d.graph.HasProperty(rdf.IRI(loop.iri), rdf.OpenSysML+xWhileCondition) || member.metaclass != mReferenceUsage {
+		return false
+	}
+	m, ok := d.owningMembership[member.iri]
+	return ok && d.metaclass(rdf.IRI(m.iri)) == mParameterMembership &&
+		!d.graph.HasProperty(rdf.IRI(member.iri), rdf.SysML+pDeclaredName)
 }
 
 // forLoopHeadPart reports a member the head of a `for` loop writes: the variable it declares, or
