@@ -1,0 +1,1 @@
+- **Completion offers no keyword where a declaration names its type or what it specializes.** After `:`, `:>`, `:>>`, `references`, a comma in such a list or a flow's `of`, the grammar takes a name and nothing else, yet every keyword was offered there, and accepting one left a syntax error. Keywords are still offered everywhere else.

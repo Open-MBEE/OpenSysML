@@ -61,3 +61,46 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 		})
 	}
 }
+
+// Where a declaration names its type or what it specializes, the grammar takes a name and nothing
+// else, so no keyword is offered there; elsewhere the keywords stay.
+func TestCompletionAtADeclarationsTargetOffersNoKeyword(t *testing.T) {
+	const head = "package X {\n\titem def Fuel;\n\titem ext : Fuel;\n\tpart pa;\n}\npackage User {\n" +
+		"\tpart def Q { part 'my part'; }\n\tpart def P :> Q {\n\t\tprivate alias 'cargo::main' for X::ext;\n" +
+		"\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
+	const tail = "\n\t}\n}\n"
+	for _, c := range []struct {
+		name, before, after string
+		keywords            bool
+	}{
+		{"redefinition in a flow payload", "flow f of x :>> ", "'cargo::main' from a.o to b.i;", false},
+		{"redefinition inside a quoted name", "flow f of x :>> 'cargo", "::main' from a.o to b.i;", false},
+		{"subsetting in a flow payload", "flow f of x :> ", " from a.o to b.i;", false},
+		{"flow payload", "flow f of ", " from a.o to b.i;", false},
+		{"subsetting", "part c :> ", "'my part';", false},
+		{"subsetting inside a quoted name", "part c :> 'my", " part';", false},
+		{"redefinition", "part c :>> ", ";", false},
+		{"second name of a list", "part c :> pa, ", ";", false},
+		{"typing", "item m : ", ";", false},
+		{"typing within a name", "item m : Fu", ";", false},
+		{"definition's supertype", "part def D :> ", ";", false},
+		{"references", "ref part r references ", ";", false},
+		{"start of a declaration", "", "part c;", true},
+		{"after a name", "part c ", ";", true},
+		{"value", "attribute v = ", ";", true},
+		{"body", "part c :> pa { ", " }", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			before := head + c.before
+			var keywords []string
+			for label, item := range completionAt(t, before+c.after+tail, before) {
+				if item.Kind == protocol.CompletionItemKindKeyword {
+					keywords = append(keywords, label)
+				}
+			}
+			if got := len(keywords) > 0; got != c.keywords {
+				t.Errorf("%d keywords are offered (%.5q...), want any: %t", len(keywords), keywords, c.keywords)
+			}
+		})
+	}
+}

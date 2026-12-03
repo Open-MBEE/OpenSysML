@@ -38,7 +38,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 			}
 			// The last segment of what a usage subsets or redefines is judged as a bare name there is.
 			if start := memberPathStart(doc.Content, offset); !valuePositionAt(doc.Content, offset) {
-				if specializing, redefining, payload, usage := declarationTargetAt(doc.Content, start); specializing && usage {
+				if specializing, redefining, payload, usage, _ := declarationTargetAt(doc.Content, start); specializing && usage {
 					s.judgeUsageTarget(c, doc.Content, scope, start, redefining, payload,
 						separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
 					c.qualified = true
@@ -93,7 +93,8 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		}
 		// A declaration is no candidate for what it itself subsets, redefines or references.
 		flow := flowAt(doc.Content, scope, offset)
-		specializing, redefining, payload, usage := declarationTargetAt(doc.Content, offset)
+		specializing, redefining, payload, usage, named := declarationTargetAt(doc.Content, offset)
+		c.nameOnly = named
 		// beside holds the features declared next to a redefining usage, which it may not name.
 		var beside *symbols.Scope
 		switch {
@@ -160,6 +161,10 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		c.addSymbol(s, sym)
 	}
 	c.addHeld(s)
+	if c.nameOnly {
+		// Where a declaration names its type or what it specializes, no keyword continues it.
+		return c.list(), nil
+	}
 	for _, kw := range source.Keywords() {
 		c.add(protocol.CompletionItem{
 			Label:  kw,
@@ -239,6 +244,8 @@ type completionItems struct {
 	replaced protocol.Optional[protocol.Range]
 	// qualifier is the first segment of that name with its `::`, which a qualifier takes the place of.
 	qualifier protocol.Range
+	// nameOnly is set where the grammar takes a name and nothing else: a declaration's type or target.
+	nameOnly bool
 	// segment is the segment of that name at the cursor, which a package or namespace takes the place of.
 	segment protocol.Range
 }
@@ -934,8 +941,9 @@ func flowAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scope {
 
 // declarationTargetAt reports whether offset sits where the declaration being written names what it
 // specializes, whether by a redefinition, whether it names that, or its type, for a flow's payload,
-// and whether the declaration is a usage rather than a definition or a KerML type.
-func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage bool) {
+// whether the declaration is a usage rather than a definition or a KerML type, and whether offset
+// sits where the declaration names anything at all: its type, or what it specializes.
+func declarationTargetAt(content []byte, offset int) (specializing, redefining, payload, usage, named bool) {
 	offset = typedNameStart(content, min(offset, len(content)))
 	afterOf, inList, target, bounds, usage := false, false, false, false, true
 	lx := lexer.New(source.New("", content[statementStart(content, offset):offset]))
@@ -962,7 +970,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 			afterOf, inList, target = false, false, false
 		case t.Kind == lexer.Eq, t.Kind == lexer.ColonEq, t.Kind == lexer.Keyword && t.KeywordID == "default":
 			// A value follows: the names in it are not what the declaration specializes.
-			return false, false, false, usage
+			return false, false, false, usage, false
 		case t.Kind == lexer.Colon:
 			inList, target, specializing, redefining = true, true, false, false
 		case t.Kind == lexer.ColonGt, t.Kind == lexer.ColonGtGt, t.Kind == lexer.ColonColonGt, t.Kind == lexer.EqGt,
@@ -979,7 +987,7 @@ func declarationTargetAt(content []byte, offset int) (specializing, redefining, 
 		}
 	}
 	target = target && !bounds
-	return target && specializing, target && redefining, target && afterOf, usage
+	return target && specializing, target && redefining, target && afterOf, usage, target
 }
 
 // declaresType holds the keywords of a declaration that specializes types rather than features.
