@@ -329,6 +329,40 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 	})
 
+	t.Run("a constraint nested in a required constraint reads the usage's redefinition", func(t *testing.T) {
+		required := `package test {
+			private import ScalarValues::*;
+			constraint def Limited {
+				attribute lim : Integer default = 60;
+				constraint child { in v : Integer; v < lim }
+				child(50)
+			}
+			requirement tight { require constraint c : Limited { attribute :>> lim = 10; } }
+			requirement loose { require constraint c : Limited; }
+			constraint def NestedCalc {
+				in v : Integer;
+				calc s { return r : Integer = v + 1; }
+				s() < 100
+			}
+		}`
+		ctx, idx := libraryShapeContext(t, required)
+		for name, want := range map[string]bool{"test::tight": false, "test::loose": true} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil && !violated) {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		def := lookupOne(t, idx, "test::NestedCalc")
+		for arg, want := range map[int64]bool{50: true, 100: false} {
+			result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if result.Holds != want || (err != nil && !violated) {
+				t.Errorf("NestedCalc(%d) checked: holds = %v, %v; want %v", arg, result.Holds, err, want)
+			}
+		}
+	})
 	t.Run("a constraint nested in a constraint reads its host's inputs when the host is checked", func(t *testing.T) {
 		nested := `package test {
 			private import ScalarValues::*;

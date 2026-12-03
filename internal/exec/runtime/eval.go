@@ -2553,6 +2553,11 @@ func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
 // enclosingRun is the environment a nested calc closes over here: the frames through
 // the innermost run of the behavior it is declared in, none when no such run is active.
 func (ec *EvalContext) enclosingRun(shape *loadedCalc) []frame {
+	if shape.hosted {
+		// A constraint's check is no run, but a usage declared in its body is evaluated
+		// within that check, whose bindings an expression written there reads.
+		return checkOf(ec.ctx, ec.frames, enclosingBehavior(shape.Sym))
+	}
 	return runOf(ec.ctx, ec.frames, enclosingBehavior(shape.Sym))
 }
 

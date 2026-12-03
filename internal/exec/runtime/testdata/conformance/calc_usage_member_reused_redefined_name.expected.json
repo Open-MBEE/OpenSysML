@@ -68,6 +68,12 @@
     "qualifiedChild": {"type": "Boolean", "value": true},
     "reassigned": {"type": "Boolean", "value": true},
     "rebound": {"type": "Boolean", "value": true},
+    "siblingReadHigh": {"type": "Boolean", "value": false},
+    "siblingReadLow": {"type": "Boolean", "value": true},
+    "nestedCalcLow": {"type": "Boolean", "value": true},
+    "nestedCalcHigh": {"type": "Boolean", "value": false},
+    "nestedCalcDeepLow": {"type": "Boolean", "value": true},
+    "nestedCalcDeepHigh": {"type": "Boolean", "value": false},
     "sameNameHigh": {"type": "Boolean", "value": true},
     "sameNameLow": {"type": "Boolean", "value": false}
   }

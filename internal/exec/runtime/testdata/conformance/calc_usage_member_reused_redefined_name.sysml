@@ -212,6 +212,26 @@ package test {
 		assign v := 10;
 		s()
 	}
+	constraint def SiblingRead {
+		in v : Integer;
+		constraint sib { v < 60 }
+		constraint caller { in v : Integer; assign v := 10; sib() }
+		caller(5)
+	}
+	constraint def NestedCalc {
+		in v : Integer;
+		calc s { return r : Integer = v + 1; }
+		s() < 100
+	}
+	calc def NestedCalcDeep {
+		in cap : Integer;
+		constraint inner {
+			in v : Integer;
+			calc s { return r : Integer = v + cap; }
+			s() < 100
+		}
+		return ok : Boolean = inner(50);
+	}
 	calc def Echo { in x : Integer; return r : Integer = x + 1; }
 	constraint def SameName {
 		in x : Integer;
@@ -327,6 +347,12 @@ package test {
 		attribute qualifiedChild : Boolean = Borrowing();
 		attribute reassigned : Boolean = Reassigned(100);
 		attribute rebound : Boolean = Rebound(100);
+		attribute siblingReadHigh : Boolean = SiblingRead(100);
+		attribute siblingReadLow : Boolean = SiblingRead(50);
+		attribute nestedCalcLow : Boolean = NestedCalc(50);
+		attribute nestedCalcHigh : Boolean = NestedCalc(100);
+		attribute nestedCalcDeepLow : Boolean = NestedCalcDeep(10);
+		attribute nestedCalcDeepHigh : Boolean = NestedCalcDeep(60);
 		attribute sameNameHigh : Boolean = SameName(5);
 		attribute sameNameLow : Boolean = SameName(1);
 	}

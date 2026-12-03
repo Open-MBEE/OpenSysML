@@ -51,6 +51,9 @@ type frame struct {
 	// merged are the behaviors whose runs' bindings the frame flattened into its
 	// own (flattenFrames), which it still answers for.
 	merged []*symbols.Symbol
+	// flattened are the frames the frame flattened into its own, where a binding
+	// another of the same name shadowed in it is still read.
+	flattened []frame
 	// firing is the state machine firing the frame's values are read within, so
 	// `T.d` answers what the taken transition's trigger bound; nil outside a machine.
 	firing *firing

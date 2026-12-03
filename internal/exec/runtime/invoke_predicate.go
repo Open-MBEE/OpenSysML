@@ -81,11 +81,6 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	// The conditions are evaluated over one frame, so the enclosing run's bindings
 	// and the parameters share it, an inner binding shadowing an outer one.
 	enclosing := ec.enclosingRun(shape)
-	if shape.hosted {
-		// A constraint's check is no run a body closes over, but a predicate declared in its
-		// body is evaluated within that check, whose bindings a condition written there reads.
-		enclosing = checkOf(ctx, ec.frames, enclosingBehavior(sym))
-	}
 	env := flattenFrames(enclosing)
 	env.aliases = mergeAliases(env.aliases, shape.Aliases)
 	env.owner, env.run = shape, ctx.newRun()
@@ -125,9 +120,8 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 		negated:  NegatedDecl(sym),
 	}
 	var hosting map[string]scopedExpr
-	if shape.hosted && len(enclosing) > 0 {
-		// Invoked outside a check of its host, it reads none of the invoker's features.
-		hosting = ec.hostFeatures()
+	if shape.hosted {
+		hosting = ec.hostFeatures(enclosingBehavior(sym))
 	}
 	if len(enclosing) > 0 || len(hosting) > 0 {
 		check.around = &predicateRun{host: enclosingBehavior(sym), frames: enclosing, shape: shape, features: hosting}
@@ -230,32 +224,49 @@ func (ctx *Context) objectResult(inst *Instance) (Value, error) {
 	return Value{}, fmt.Errorf("%w: %s declares no result", ErrNoSuchFeature, SymbolText(inst.Type))
 }
 
-// hostFeatures is the features of the element being evaluated as a predicate declared
-// in its body reads them: each in the evaluation's own environment.
-func (ec *EvalContext) hostFeatures() map[string]scopedExpr {
-	if len(ec.features) == 0 {
-		return nil
-	}
+// hostFeatures is the features of host the element being evaluated holds, as a predicate
+// declared in host's body reads them: each in the evaluation's own environment. Another
+// element's features, read where the predicate is invoked by qualified name, are none of them.
+func (ec *EvalContext) hostFeatures(host *symbols.Symbol) map[string]scopedExpr {
+	var out map[string]scopedExpr
 	env := &conditionEnv{features: ec.features, enclosing: true}
 	if n := len(ec.frames); n > 0 {
 		env.frames, env.bindings = ec.frames[:n-1], ec.frames[n-1]
 	}
-	out := make(map[string]scopedExpr, len(ec.features))
 	for name, feat := range ec.features {
+		if feat.held == nil || !ec.ctx.isOrSpecializes(enclosingBehavior(feat.held), host) {
+			continue
+		}
 		if feat.env == nil {
 			feat.env = env
+		}
+		if out == nil {
+			out = make(map[string]scopedExpr, len(ec.features))
 		}
 		out[name] = feat
 	}
 	return out
 }
 
-// checkOf is frames when they hold a check of constraint being evaluated, none otherwise:
-// the frames above the check are its body's, holding what its steps assigned so far.
+// checkOf is the frames of the innermost check of constraint in frames: its bindings and
+// what its body's steps assigned so far, apart from those of a usage it invoked. None
+// when no check of it is being evaluated.
 func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
-	for _, f := range frames {
-		if f.runs(ctx, constraint) {
-			return frames
+	for i := len(frames) - 1; i >= 0; i-- {
+		f := frames[i]
+		run := f.running()
+		if run == nil {
+			continue
+		}
+		if ctx.isOrSpecializes(run, constraint) {
+			end := i + 1
+			for end < len(frames) && frames[end].running() == nil {
+				end++
+			}
+			return frames[:end]
+		}
+		if check := checkOf(ctx, f.flattened, constraint); check != nil {
+			return check
 		}
 	}
 	return nil
@@ -264,7 +275,7 @@ func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
 // flattenFrames is frames as one frame of its own storage, an inner binding
 // shadowing an outer one of the same name.
 func flattenFrames(frames []frame) frame {
-	out := frame{vars: make(map[string]Value)}
+	out := frame{vars: make(map[string]Value), flattened: frames}
 	for _, f := range frames {
 		f.each(func(name string, value Value) { out.vars[name] = value })
 		out.aliases = mergeAliases(out.aliases, f.aliases)
