@@ -146,14 +146,13 @@ func TestBodilessRootUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 	}
 }
 
-// A named transition, or its named effect, declared without a body and with its id `about` it keeps none:
+// A named transition's named effect declared without a body and with its id `about` it keeps none:
 // the annotation says the effect by the transition's name.
-func TestBodilessTransitionAndEffectUnderAnAboutAnnotationStayBodiless(t *testing.T) {
+func TestBodilessEffectUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 	for _, tc := range []struct{ name, about, transition string }{
 		{"send effect", "t::e", "transition t first a do action e send Alert() to op then b;"},
 		{"assignment effect", "t::e", "transition t first a do action e assign x := 5 then b;"},
 		{"performed effect", "t::e", "transition t first a do action e : Act then b;"},
-		{"transition", "t", "transition t first a then b;"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			about := "metadata : IdentityMetadata::ElementId about " + tc.about + " { id = \"stable-id\"; }"

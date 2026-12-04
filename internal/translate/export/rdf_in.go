@@ -2193,7 +2193,7 @@ func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 		}
 		form, bodiless := bodilessNodes[member.metaclass]
 		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment &&
-			(!d.memberWithoutBody(member) || d.sharesName(member, members)) {
+			(!d.declaredWithoutBody(member) || d.sharesName(member, members)) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2257,15 +2257,6 @@ func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// memberWithoutBody reports whether a member was declared with no body; a transition states one only where it has it.
-func (d *decoder) memberWithoutBody(member *element) bool {
-	if member.metaclass != mTransition {
-		return d.declaredWithoutBody(member)
-	}
-	_, body, _, hasBody, err := d.transitionMembers(member)
-	return err == nil && len(body) == 0 && !hasBody
 }
 
 // effectWithoutBody reports whether an effect was declared with no body; a send or assignment node

@@ -2177,9 +2177,6 @@ func (d *decoder) positionalError(el *element, end, where string) error {
 // succession folded into it.
 func (d *decoder) printBehavior(b *strings.Builder, el *element, indent string, depth int) (bool, error) {
 	annotations := d.identityAnnotations(el)
-	if d.aboutWritten[el] {
-		annotations = nil
-	}
 	switch el.metaclass {
 	case mWhileLoop, mForLoop:
 		if err := d.identityStatedByOwner(el, "loop"); err != nil {
