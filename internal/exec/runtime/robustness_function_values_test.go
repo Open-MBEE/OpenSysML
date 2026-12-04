@@ -256,6 +256,8 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Inherited { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Inheriting::v; } return : Unary = s; }
 		calc def Inheriting :> Inherited;
 		calc def Placed :> Unary { in :>> x; in p; return : Integer = x + SequenceFunctions::size(p.mRef.mRefs) + 2; }
+		calc def Composed { in v : Integer; in u : ISQ::DurationUnit = SI::s; calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [ISQ::universalCartesianSpatial3dCoordinateFrame / u]; } return : Unary = s; }
+		calc def Made { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc maker { return r : ISQ::CartesianSpatial3dCoordinateFrame = cf; } calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [maker::r]; } return : Unary = s; }
 		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
 		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
 	}`
@@ -271,6 +273,8 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
 		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
+		{"Composed", true, 8}, {"Made", true, 8},
+		{"Composed", true, 8}, {"Made", true, 8},
 	} {
 		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
 		if err != nil {
