@@ -1852,7 +1852,7 @@ func (site statingSite) empty() bool { return len(site.frames) == 0 && len(site.
 // statingSite is the site of a calc read or invoked here, the frames copied since
 // the evaluation reuses their storage.
 func (ec *EvalContext) statingSite() statingSite {
-	return statingSite{frames: slices.Clone(ec.frames), features: ec.features}
+	return statingSite{frames: slices.Clone(wholeFrames(ec.frames)), features: ec.features}
 }
 
 // boundAround reports whether f binds, under name, a feature of a behavior around the calc

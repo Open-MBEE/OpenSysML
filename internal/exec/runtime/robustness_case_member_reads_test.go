@@ -401,6 +401,42 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 	})
 
+	t.Run("a body a nested calc inherits reads the specializing constraint's values when it is checked", func(t *testing.T) {
+		inherited := `package test {
+			private import ScalarValues::*;
+			constraint def Base {
+				in v : Integer;
+				attribute lim : Integer default = 60;
+				constraint sib { v < 60 }
+				constraint inner { in ok : Boolean = sib(); ok }
+				calc s { return r : Integer = lim - v; }
+			}
+			constraint def Stricter :> Base {
+				attribute :>> lim = 10;
+				calc t :> s;
+				t() > 0
+			}
+			constraint def Sibling :> Base {
+				constraint inner2 :> inner;
+				inner2()
+			}
+		}`
+		ctx, idx := libraryShapeContext(t, inherited)
+		for name, wants := range map[string]map[int64]bool{
+			"test::Stricter": {5: true, 50: false},
+			"test::Sibling":  {50: true, 100: false},
+		} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range wants {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
+		}
+	})
+
 	t.Run("a name the case declares nothing under is an unknown output", func(t *testing.T) {
 		_, err := evalIn(t, ctx, root, "test::checkThree.nope")
 		if !errors.Is(err, errUnknownOutput) || !strings.Contains(err.Error(), "verdict") {

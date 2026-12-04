@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -78,17 +79,17 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	activation := ctx.newActivation()
 	defer ctx.endActivation(activation)
 
-	// The parameters are bound in a frame of their own, over the enclosing run's bindings: a
-	// default inherited from a constraint declared elsewhere reads the parameters alone.
+	// The conditions are evaluated over one frame, so the enclosing run's bindings
+	// and the parameters share it, an inner binding shadowing an outer one.
 	enclosing := ec.enclosingRun(shape)
 	env := flattenFrames(enclosing)
-	own := ownedFrame(shape, make(map[string]Value, len(shape.Params)))
-	own.aliases, own.run = shape.Aliases, ctx.newRun()
+	env.aliases = mergeAliases(env.aliases, shape.Aliases)
+	env.owner, env.run = shape, ctx.newRun()
 	binder := &EvalContext{
 		ctx:        ctx,
 		scope:      ec.scope,
 		self:       ec.self,
-		frames:     []frame{env, own},
+		frames:     []frame{env},
 		trace:      ctx.trace,
 		activation: activation,
 	}
@@ -97,28 +98,45 @@ func (ec *EvalContext) invokePredicateDirect(sym *symbols.Symbol, args calcArgs)
 	}
 	var site calcBindingSite
 	if len(enclosing) > 0 {
-		alone := *binder
-		alone.frames = binder.frames[1:]
-		site.inherited = &alone
+		// A default reads the parameters bound so far and, unless inherited from a constraint
+		// declared elsewhere, what it names of the enclosing bindings where it is written.
+		site.bound = make(map[string]bool, len(shape.Params))
+		site.reads = func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext {
+			around := ctx.writtenAround(shape, owner)
+			if owner == sym && sym.OwnerScope != nil {
+				// What the usage itself binds names what is around it: `in v = v` the outer v.
+				scope = sym.OwnerScope
+			}
+			if around && (scope == nil || lexicalRuns(binder.frames, scope)) {
+				return binder
+			}
+			visible := maps.Clone(site.bound)
+			if around {
+				visible = ctx.namedWhereWritten(env, scope, sym, site.bound)
+			}
+			own := *binder
+			own.frames = []frame{viewOf(env, visible)}
+			return &own
+		}
 	}
 	if shape.hosted {
 		// No run of the constraint the usage is declared in encloses it: its own bindings read the
 		// evaluation invoking it and the inputs bound so far, within the invocation's own activation.
-		site.nested = ec.nestedEnv(ctx.calcScope(sym, sym, ec.scope))
+		site.nested = ec.writtenEnv(ctx.calcScope(sym, sym, ec.scope), sym)
 		site.nested.activation = activation
-		site.nested.pushFrame(own)
+		bound := env
+		if site.bound != nil {
+			// Of that frame, which holds the enclosing bindings too, the inputs alone.
+			bound = viewOf(env, site.bound)
+		}
+		site.nested.pushFrame(bound)
 	}
-	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, own, site); err != nil {
+	if err := ctx.bindCalcParameters(shape, binder, args, ec.scope, env, site); err != nil {
 		if binder.trace != nil {
 			binder.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
 		}
 		return Value{}, err
 	}
-	// The conditions are evaluated over one frame, so the enclosing run's bindings
-	// and the parameters share it, an inner binding shadowing an outer one.
-	own.each(func(name string, value Value) { env.vars[name] = value })
-	env.aliases = mergeAliases(env.aliases, shape.Aliases)
-	env.owner, env.run = shape, own.run
 
 	check := conditionCheck{
 		sym:      sym,
@@ -264,11 +282,7 @@ func (ec *EvalContext) hostFeatures(host *symbols.Symbol) map[string]scopedExpr 
 func checkOf(ctx *Context, frames []frame, constraint *symbols.Symbol) []frame {
 	for i := len(frames) - 1; i >= 0; i-- {
 		f := frames[i]
-		run := f.running()
-		if run == nil {
-			continue
-		}
-		if ctx.isOrSpecializes(run, constraint) {
+		if run := f.running(); run != nil && ctx.isOrSpecializes(run, constraint) {
 			end := i + 1
 			for end < len(frames) && frames[end].running() == nil {
 				end++

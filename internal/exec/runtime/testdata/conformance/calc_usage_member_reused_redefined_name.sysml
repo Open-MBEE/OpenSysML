@@ -259,6 +259,49 @@ package test {
 		constraint inner : BelowOutside;
 		return ok : Boolean = inner();
 	}
+	constraint def RenamedBase { in x : Integer; }
+	constraint def RenamedHost :> RenamedBase {
+		in y : Integer :>> x;
+		constraint inner { in x : Integer; x < 60 }
+		inner(50)
+	}
+	constraint def RenamedHostOver :> RenamedBase {
+		in y : Integer :>> x;
+		constraint inner { in x : Integer; x < 60 }
+		inner(80)
+	}
+	constraint def SiblingDefaultBase {
+		in v : Integer;
+		constraint sib { v < 60 }
+		constraint inner { in ok : Boolean = sib(); ok }
+	}
+	constraint def SiblingDefault :> SiblingDefaultBase {
+		constraint inner2 :> inner;
+		inner2()
+	}
+	constraint def BodyBase {
+		in v : Integer;
+		attribute lim : Integer default = 60;
+		calc s { return r : Integer = lim - v; }
+	}
+	constraint def BodyStricter :> BodyBase {
+		attribute :>> lim = 10;
+		calc t :> s;
+		t() > 0
+	}
+	constraint def BodyStricterResult :> BodyBase {
+		attribute :>> lim = 10;
+		calc t :> s;
+		t.r > 0
+	}
+	calc def BodyCalcBase { in v : Integer; calc s { return r : Integer = v + 1; } }
+	calc def BodyCalc :> BodyCalcBase { calc t :> s; return res : Integer = t(); }
+	constraint def WrittenBase { in v : Integer; calc s { return r : Integer = v + outerScale; } }
+	constraint def WrittenBody :> WrittenBase { in :>> v; in outerScale : Integer; calc t :> s; t() == 7 }
+	calc def WrittenCalcBase { in v : Integer; calc s { return r : Integer = v + outerScale; } }
+	calc def WrittenCalcBody :> WrittenCalcBase { in :>> v; in outerScale : Integer; calc t :> s; return res : Integer = t(); }
+	constraint def WrittenDefaultBase { in v : Integer; constraint inner { in n : Integer = v + outerScale; n == 7 } }
+	constraint def WrittenDefault :> WrittenDefaultBase { in :>> v; in outerScale : Integer; constraint inner2 :> inner; inner2() }
 	calc def NestedCalcDeep {
 		in cap : Integer;
 		constraint inner {
@@ -395,6 +438,17 @@ package test {
 		attribute inheritedDefaultInCalc : Integer = InheritedDefaultInCalc(50);
 		attribute inheritedConstraintDefault : Boolean = InheritedConstraintDefault(50);
 		attribute inheritedConstraintDefaultInCalc : Boolean = InheritedConstraintDefaultInCalc(50);
+		attribute renamedHostArgument : Boolean = RenamedHost(70);
+		attribute renamedHostArgumentOver : Boolean = RenamedHostOver(10);
+		attribute siblingDefaultLow : Boolean = SiblingDefault(50);
+		attribute siblingDefaultHigh : Boolean = SiblingDefault(100);
+		attribute bodyStricterLow : Boolean = BodyStricter(5);
+		attribute bodyStricterHigh : Boolean = BodyStricter(50);
+		attribute bodyStricterResult : Boolean = BodyStricterResult(5);
+		attribute bodyInCalc : Integer = BodyCalc(5);
+		attribute writtenBody : Boolean = WrittenBody(5, 100);
+		attribute writtenCalcBody : Integer = WrittenCalcBody(5, 100);
+		attribute writtenDefault : Boolean = WrittenDefault(5, 100);
 		attribute nestedCalcDeepLow : Boolean = NestedCalcDeep(10);
 		attribute nestedCalcDeepHigh : Boolean = NestedCalcDeep(60);
 		attribute sameNameHigh : Boolean = SameName(5);

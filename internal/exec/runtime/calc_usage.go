@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -607,11 +608,11 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	// an invocation of it does.
 	var enclosing []frame
 	if start.nested != nil {
-		enclosing = shape.bodyEnclosing(start.nested.enclosingRun(shape))
+		enclosing = ctx.bodyEnclosing(shape, start.nested.enclosingRun(shape))
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
 	if shape.hosted && start.nested != nil {
-		start.engine.features = shape.bodyHosting(start.nested.hostFeatures(enclosingBehavior(shape.Sym)))
+		start.engine.features = ctx.bodyHosting(shape, start.nested.hostFeatures(enclosingBehavior(shape.Sym)))
 	}
 	if shape.restated {
 		start.engine.env.restating = reader.statingSite()
@@ -739,7 +740,7 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 	// environment alike.
 	var nested *EvalContext
 	if writtenInBody(shape.Sym) {
-		nested = reader.nestedEnv(ctx.calcScope(shape.Sym, shape.Sym, reader.scope))
+		nested = reader.writtenEnv(ctx.calcScope(shape.Sym, shape.Sym, reader.scope), shape.Sym)
 	}
 
 	// Read as a feature, a usage passes no arguments: every input binds from the value
@@ -779,34 +780,90 @@ func holdsRunningValues(sym *symbols.Symbol) bool {
 }
 
 // bodyEnclosing is the part of enclosing, the bindings of the behavior body the
-// calc is declared in, its body reads: all of it for a body written inside that
-// behavior, none for a body inherited from a calc declared elsewhere.
-func (shape *loadedCalc) bodyEnclosing(enclosing []frame) []frame {
-	if len(enclosing) == 0 || !shape.writtenAround(shape.BodyOwner) {
+// calc is declared in, shape's body reads.
+func (ctx *Context) bodyEnclosing(shape *loadedCalc, enclosing []frame) []frame {
+	return ctx.writtenFrames(shape, shape.BodyOwner, ctx.calcScope(shape.BodyOwner, shape.Sym, nil), enclosing)
+}
+
+// writtenFrames is what a body or default of shape written in owner, in scope, reads of
+// enclosing: nothing when owner is declared elsewhere, else the names it denotes there.
+func (ctx *Context) writtenFrames(shape *loadedCalc, owner *symbols.Symbol, scope *symbols.Scope, enclosing []frame) []frame {
+	if len(enclosing) == 0 || !ctx.writtenAround(shape, owner) {
 		return nil
 	}
-	return enclosing
+	if owner == shape.Sym && owner.OwnerScope != nil {
+		// What the usage itself binds names what is around it: `in n = n` the outer n.
+		scope = owner.OwnerScope
+	}
+	if scope == nil || lexicalRuns(enclosing, scope) {
+		return enclosing
+	}
+	read := slices.Clone(enclosing)
+	for i := range read {
+		read[i] = viewOf(read[i], ctx.namedWhereWritten(read[i], scope, shape.Sym, nil))
+	}
+	return read
+}
+
+// namedWhereWritten is the names of f an expression written in scope, within stating,
+// reads: keep, and those denoting there a feature of a behavior stating is nested in.
+func (ctx *Context) namedWhereWritten(f frame, scope *symbols.Scope, stating *symbols.Symbol, keep map[string]bool) map[string]bool {
+	visible := f.visibleNames()
+	for name := range visible {
+		if !keep[name] && !ctx.boundAround(f, scope, name, stating) {
+			delete(visible, name)
+		}
+	}
+	return visible
+}
+
+// lexicalRuns reports whether every run frames hold is of a behavior scope is written
+// in, whose features are then the ones the names written in scope denote.
+func lexicalRuns(frames []frame, scope *symbols.Scope) bool {
+	lexical := func(run *symbols.Symbol) bool {
+		for behavior := scopeBehavior(scope); behavior != nil; behavior = enclosingBehavior(behavior) {
+			if behavior == run {
+				return true
+			}
+		}
+		return false
+	}
+	for _, f := range frames {
+		if run := f.running(); run != nil && !lexical(run) {
+			return false
+		}
+		for _, run := range f.merged {
+			if !lexical(run) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // bodyHosting is the part of hosting, the features of the constraint the calc is
-// declared in, its body reads: as bodyEnclosing, all for a body written there, else none.
-func (shape *loadedCalc) bodyHosting(hosting map[string]scopedExpr) map[string]scopedExpr {
-	if !shape.writtenAround(shape.BodyOwner) {
+// declared in, shape's body reads, chosen as bodyEnclosing chooses the bindings.
+func (ctx *Context) bodyHosting(shape *loadedCalc, hosting map[string]scopedExpr) map[string]scopedExpr {
+	if len(hosting) == 0 || !ctx.writtenAround(shape, shape.BodyOwner) {
 		return nil
 	}
-	return hosting
+	scope := ctx.calcScope(shape.BodyOwner, shape.Sym, nil)
+	if scope == nil {
+		return hosting
+	}
+	read := make(map[string]scopedExpr, len(hosting))
+	for name, feature := range hosting {
+		if ctx.statedAround(scope, name, shape.Sym) != nil {
+			read[name] = feature
+		}
+	}
+	return read
 }
 
-// writtenAround reports whether owner, the calc a body is written in, is the usage
-// or declared in the behavior the usage is declared in, whose values it then reads.
-func (shape *loadedCalc) writtenAround(owner *symbols.Symbol) bool {
-	return declaredWithin(owner, enclosingBehavior(shape.Sym))
-}
-
-// defaultWrittenAround reports whether owner, the calc a parameter default of shape is
-// written in, is declared in a behavior shape is declared in or in one that behavior
-// specializes, whose values the default then reads.
-func (ctx *Context) defaultWrittenAround(shape *loadedCalc, owner *symbols.Symbol) bool {
+// writtenAround reports whether owner, the calc a body or a parameter default of shape
+// is written in, is declared in a behavior shape is declared in or in one that behavior
+// specializes, whose values what is written there then reads.
+func (ctx *Context) writtenAround(shape *loadedCalc, owner *symbols.Symbol) bool {
 	// A part or a package around a calc is no run: its features are read as declared.
 	bindsValues := func(sym *symbols.Symbol) bool { return holdsRunningValues(sym) || isConstraintSymbol(sym) }
 	for written := enclosingBehavior(owner); bindsValues(written); written = enclosingBehavior(written) {
