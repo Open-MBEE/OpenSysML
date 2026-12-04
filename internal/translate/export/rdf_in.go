@@ -2179,9 +2179,8 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 // bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
-// memberNodeAnnotations writes the identity of each member node taking no body of its own, of a named assignment or send
-// and of a named member declared without a body, `about` it, for the head of the body the members are in: between two
-// members it would end their `then` chain.
+// memberNodeAnnotations writes `about` it the identity of each member node taking no body of its own, named assignment or
+// send, and named member declared without one, for the head of the members' body: between two it would end a `then` chain.
 func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {

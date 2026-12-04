@@ -552,10 +552,8 @@ func TestAnnotatedUnnamedSuccessionEndRoundTrips(t *testing.T) {
 	}
 }
 
-// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is
-// consumed into identity like an inline one: the target's subject carries the
-// declared id, and the notation built from the graph alone states it `about`
-// the element again, which was declared without a body and keeps none.
+// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is consumed into identity like an inline one, and
+// that the notation built from the graph alone states it `about` the element again, which keeps no body.
 func TestAboutFormElementIDRoundTrips(t *testing.T) {
 	src := `package P {
     @IdentityMetadata::ProjectRef { projectId = "proj-1"; }
