@@ -79,7 +79,7 @@ curl -fsSL https://opensysml.org/install.sh | sh
 # Windows: %LOCALAPPDATA%\Programs\OpenSysML, added to the user PATH
 irm https://opensysml.org/install.ps1 | iex
 ```
-Both scripts take a release (`--version v0.9.1`, `nightly`), a tool list (`--tools sysml`,
+Both scripts take a release (`--version v0.13.0`, `nightly`), a tool list (`--tools sysml`,
 `sysml-lsp`, `sysml-grpc`, `sysml-jupyter-kernel`, `sysml-mcp`, or `all` for every tool the chosen release
 published, read from its `SHA256SUMS.txt`) and a destination (`--prefix`, or `-InstallDir` on
 Windows), and `--dry-run` shows the choice without installing; `sh -s -- --help` lists the rest. The scripts are [`install.sh`](install.sh) and [`install.ps1`](install.ps1) in
