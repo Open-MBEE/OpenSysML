@@ -891,17 +891,17 @@ func runOf(ctx *Context, frames []frame, behavior *symbols.Symbol) []frame {
 }
 
 // closesOverBody reports the calc reading the bindings of the behavior body it is
-// declared in: through a body written there, or a default it declares there.
-func (shape *loadedCalc) closesOverBody() bool {
-	if !enclosedByBehaviorBody(shape.Sym) {
+// declared in: through a body or a default written where that body's values reach
+// (writtenAround).
+func (ctx *Context) closesOverBody(shape *loadedCalc) bool {
+	if !writtenInBody(shape.Sym) {
 		return false
 	}
-	behavior := enclosingBehavior(shape.Sym)
-	if declaredWithin(shape.BodyOwner, behavior) {
+	if ctx.writtenAround(shape, shape.BodyOwner) {
 		return true
 	}
 	for i := range shape.Params {
-		if param := &shape.Params[i]; param.Default != 0 && declaredWithin(param.Owner, behavior) {
+		if param := &shape.Params[i]; param.Default != 0 && ctx.writtenAround(shape, param.Owner) {
 			return true
 		}
 	}

@@ -296,6 +296,12 @@ package test {
 	}
 	calc def BodyCalcBase { in v : Integer; calc s { return r : Integer = v + 1; } }
 	calc def BodyCalc :> BodyCalcBase { calc t :> s; return res : Integer = t(); }
+	// A subsetting calc read as a function closes over the host run its inherited body reads.
+	calc def ApplyTo { in calc f { in x : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
+	calc def PassedBase { in v : Integer; calc s { in x : Integer; return r : Integer = x + v; } }
+	calc def PassedCalc :> PassedBase { calc t :> s; return res : Integer = ApplyTo(t, 2); }
+	constraint def PassedCheckBase { in v : Integer; calc s { in x : Integer; return r : Integer = x + v; } }
+	constraint def PassedCheck :> PassedCheckBase { calc t :> s; ApplyTo(t, 2) == 7 }
 	constraint def WrittenBase { in v : Integer; calc s { return r : Integer = v + outerScale; } }
 	constraint def WrittenBody :> WrittenBase { in :>> v; in outerScale : Integer; calc t :> s; t() == 7 }
 	calc def WrittenCalcBase { in v : Integer; calc s { return r : Integer = v + outerScale; } }
@@ -446,6 +452,9 @@ package test {
 		attribute bodyStricterHigh : Boolean = BodyStricter(50);
 		attribute bodyStricterResult : Boolean = BodyStricterResult(5);
 		attribute bodyInCalc : Integer = BodyCalc(5);
+		attribute bodyPassedInCalc : Integer = PassedCalc(5);
+		attribute bodyPassedInCheck : Boolean = PassedCheck(5);
+		attribute bodyPassedInCheckOver : Boolean = PassedCheck(6);
 		attribute writtenBody : Boolean = WrittenBody(5, 100);
 		attribute writtenCalcBody : Integer = WrittenCalcBody(5, 100);
 		attribute writtenDefault : Boolean = WrittenDefault(5, 100);
