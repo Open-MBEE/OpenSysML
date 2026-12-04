@@ -22,6 +22,7 @@ import (
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	corequery "github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -103,10 +104,38 @@ type cachedModel struct {
 	// identities names a metaobject's element by qualified identity, as the
 	// service does for a named element.
 	identities engineIdentities
+	// positional maps each positional identity (Owner::@N) of the model's own
+	// documents to the unnamed declaration it names, derived when first asked for.
+	positional map[string]*symbols.Symbol
+}
+
+// lookupElement reads a symbol ID as lookupNamed does and, when no name answers
+// to it, as the positional identity of an unnamed declaration of the model's
+// documents, its owners in either spelling ('My Pkg'::@2 or My Pkg::@2).
+func (m *cachedModel) lookupElement(id string) []*symbols.Symbol {
+	if syms := lookupNamed(m.Index, id); len(syms) > 0 || !naming.IsPositionalIdentity(id) {
+		return syms
+	}
+	if m.positional == nil {
+		docs := make([]naming.Document, 0, len(m.Documents))
+		for _, doc := range m.Documents {
+			if scope := m.Index.DocumentRoot(doc.Source.Name()); scope != nil {
+				docs = append(docs, naming.Document{File: doc.Source, Root: doc.Root, Scope: scope})
+			}
+		}
+		_, m.positional = naming.PositionalIdentities(m.Index, docs, func(sym *symbols.Symbol) bool {
+			return m.Index.QualifiedIdentity(sym) != ""
+		})
+	}
+	if sym := m.positional[naming.RecordedPositional(id)]; sym != nil {
+		return []*symbols.Symbol{sym}
+	}
+	return nil
 }
 
 // elementIdentities is the id vocabulary a metaobject's element crosses in: its
-// qualified name; positional and form ids need code the engine's size budget excludes.
+// qualified name; form ids need code the engine's size budget excludes, and a
+// positional id is read only where lookupElement is asked (Evaluate's subject and context).
 func (m *cachedModel) elementIdentities() elementIdentities {
 	m.identities.index = m.Index
 	return &m.identities
@@ -732,7 +761,7 @@ func (e *Engine) evaluate(ctx context.Context, req *JEvaluateRequest) ([]byte, e
 	// prompt evaluates in the context it pinned.
 	var subject *symbols.Symbol
 	if req.SubjectSymbolId != "" {
-		syms := lookupNamed(cached.Index, req.SubjectSymbolId)
+		syms := cached.lookupElement(req.SubjectSymbolId)
 		if len(syms) == 0 {
 			return marshal(&JEvaluateResponse{
 				Error: fmt.Sprintf("subject not found: %s", req.SubjectSymbolId),
@@ -744,7 +773,7 @@ func (e *Engine) evaluate(ctx context.Context, req *JEvaluateRequest) ([]byte, e
 	// Determine scope
 	var scope *symbols.Scope
 	if req.ContextSymbolId != "" {
-		syms := lookupNamed(cached.Index, req.ContextSymbolId)
+		syms := cached.lookupElement(req.ContextSymbolId)
 		if len(syms) > 0 && syms[0].Scope != nil {
 			scope = syms[0].Scope
 		}

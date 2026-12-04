@@ -26,7 +26,9 @@ import (
 // 11,702,089 bytes under go1.27.4 on 2026-12-02 with package-declared connection routing, up from 11,263,643 on 2026-11-29 at develop 04dafbd118.
 // Reset on 2026-12-03 to the size measured at develop 7c56062cab plus 100,000 bytes: 11,734,614 gzipped, so engineGzipBudget = 11,834,614; every WebAssembly
 // gzip budget is pinned this way, measured develop plus 100 KB, and re-pinned at each release.
-const engineGzipBudget = 11834614
+// Raised on 2026-12-04 by the 63,600 bytes Evaluate's positional subject ids add (naming.PositionalIdentities, which the engine
+// did not link before): 11,799,983 gzipped at develop 4fc761ec0f, 11,863,583 with them.
+const engineGzipBudget = 11898214
 
 func TestEngineDependencies(t *testing.T) {
 	const module = "github.com/Open-MBEE/OpenSysML"

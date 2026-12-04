@@ -221,7 +221,8 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. `childIds` are the
+`@id`. The owners of a positional id may be written as the notation quotes them
+(`'HL Requirements'::@2` for `HL Requirements::@2`). `childIds` are the
 members the element itself declares under the same ids, named and unnamed alike (a `bind`, a
 `connect`, a `part : P;`, a `@M { … }` or `#M` annotation), each of which `GetSymbol` resolves;
 a member no id reaches, such as a body-local declaration, is not listed. A connection, interface

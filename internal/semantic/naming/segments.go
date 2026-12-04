@@ -201,3 +201,19 @@ func Recorded(identity string) string {
 	}
 	return strings.Join(segments, "::")
 }
+
+// RecordedPositional is the spelling a positional identity is recorded under, for one whose
+// owners are written as the notation quotes them ('My Pkg'::@2): each quoted segment is read as
+// the name it spells (KerML §8.2.2) and written back as Segment, so a declared '@N' stays quoted.
+func RecordedPositional(id string) string {
+	if !strings.Contains(id, "'") {
+		return id
+	}
+	segments := Segments(id)
+	for i, segment := range segments {
+		if len(segment) >= 2 && segment[0] == '\'' && segment[len(segment)-1] == '\'' {
+			segments[i] = Segment(source.Unescape(segment[1 : len(segment)-1]))
+		}
+	}
+	return strings.Join(segments, "::")
+}

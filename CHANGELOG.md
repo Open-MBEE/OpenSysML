@@ -7,6 +7,10 @@ release is described in [docs/project/releasing.md](docs/project/releasing.md).
 
 ## Unreleased
 
+### Fixed
+
+- A positional id whose owner is written as the notation quotes it (`'HL Requirements'::@2`) names the same unnamed element as the recorded spelling (`HL Requirements::@2`) wherever the service reads an element id: an `Evaluate` subject or context, `GetElementProperties`, `GetSymbol`. Before, only the recorded spelling was found, so an owner whose name needs quoting could not be addressed the way a model author writes it. A member declared `'@2'` stays apart from the unnamed member at position 2. `sysml-engine`'s `Evaluate` reads a positional subject or context id of the model's documents in both spellings too, where it found neither.
+
 ## 0.13.0 — 2026-11-24
 
 ### Added

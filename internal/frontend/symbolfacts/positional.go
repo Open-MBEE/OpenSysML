@@ -128,8 +128,13 @@ func (p *Positional) Symbol(id string) *symbols.Symbol {
 	if sym := p.byName[id]; sym != nil {
 		return sym
 	}
-	if p.read == nil || !naming.IsPositionalIdentity(id) {
+	if !naming.IsPositionalIdentity(id) {
 		return nil
+	}
+	// The identities are recorded under their owners' names unquoted.
+	id = naming.RecordedPositional(id)
+	if sym := p.byName[id]; sym != nil || p.read == nil {
+		return sym
 	}
 	// The named prefix of the id says which library document declares it.
 	segments := naming.Segments(id)
