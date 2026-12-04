@@ -22,7 +22,7 @@ import org.openmbee.opensysml.Symbol;
 /** Renders the documents and result views a subject stands for, as Markdown and HTML files: a document under the name its siblings link, a view by its name. */
 final class DocumentRenderer {
   static final String DOCUMENT = "DocumentQueries::Document";
-  static final String RESULT_VIEW = "QVTS::QueryResult";
+  static final String RESULT_VIEW = "QVTSView::QueryResult";
   private static final List<DocumentForm> FORMS = List.of(DocumentForm.MARKDOWN, DocumentForm.HTML);
 
   private DocumentRenderer() {}

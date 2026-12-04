@@ -603,7 +603,7 @@ type Rendering struct {
 	// recorded them.
 	Lanes []Lane
 	// Header is what a query-result rendering states about its run, in the
-	// order the QVTS library declares the attributes; nil for every other view.
+	// order the QVTSView library declares the attributes; nil for every other view.
 	Header []HeaderField
 	// RowOrigins is where each row's element was declared, one entry per row.
 	RowOrigins []Origin

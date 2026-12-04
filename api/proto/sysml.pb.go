@@ -13404,7 +13404,7 @@ type ServerInfoResponse struct {
 	//                  and the response carries the document in `asciidoc`.
 	//   "render_view" - the RenderView RPC renders a declared view or targeted
 	//                  pseudo-view as machine-readable diagram data.
-	//   "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+	//   "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
 	//                  QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
 	//   "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
 	//                  action or state machine as canonical graphs:1 JSON.
@@ -13499,7 +13499,7 @@ type QueryRequest struct {
 	Query     *Query                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
 	// OSLC Query 3.0 parameter text, mutually exclusive with query.
 	OslcQuery string `protobuf:"bytes,3,opt,name=oslc_query,json=oslcQuery,proto3" json:"oslc_query,omitempty"`
-	// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+	// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
 	// QueryResultView detail. Under the "query_result_view" capability.
 	AsView        bool `protobuf:"varint,4,opt,name=as_view,json=asView,proto3" json:"as_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -15737,7 +15737,7 @@ type RunDocumentQueryRequest struct {
 	// <line>:<column>`); a path or model error carries a QueryOutcome detail as a
 	// named query's does. Reported as the "inline_document_query" capability.
 	InlineQuery string `protobuf:"bytes,4,opt,name=inline_query,json=inlineQuery,proto3" json:"inline_query,omitempty"`
-	// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+	// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
 	// QueryResultView detail. Under the "query_result_view" capability.
 	AsView        bool `protobuf:"varint,5,opt,name=as_view,json=asView,proto3" json:"as_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -16790,7 +16790,7 @@ type RunDocumentQueryResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Columns []*DocumentQueryColumn `protobuf:"bytes,1,rep,name=columns,proto3" json:"columns,omitempty"`
 	Rows    []*DocumentQueryRow    `protobuf:"bytes,2,rep,name=rows,proto3" json:"rows,omitempty"`
-	// The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+	// The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
 	// that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
 	ResultView    string `protobuf:"bytes,3,opt,name=result_view,json=resultView,proto3" json:"result_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -16848,7 +16848,7 @@ func (x *RunDocumentQueryResponse) GetResultView() string {
 	return ""
 }
 
-// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
 // detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 type QueryResultView struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -17507,7 +17507,7 @@ type RenderViewRequest struct {
 	// "ports" (the port usages with the ports nested under them).
 	Compartments string `protobuf:"bytes,6,opt,name=compartments,proto3" json:"compartments,omitempty"`
 	// Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-	// QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+	// QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
 	Form string `protobuf:"bytes,7,opt,name=form,proto3" json:"form,omitempty"`
 	// Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
 	// as -render-palette names them; empty draws in black and white.
@@ -17675,7 +17675,7 @@ type RenderViewResponse struct {
 	// The rendering written in RenderViewRequest.form, byte for byte what the CLI's
 	// -render writes at no particular width; empty when the request names no form.
 	Text string `protobuf:"bytes,13,opt,name=text,proto3" json:"text,omitempty"`
-	// A QVTS::QueryResult view's query, source, outcome and provenance, in that
+	// A QVTSView::QueryResult view's query, source, outcome and provenance, in that
 	// order, above its rows; empty for any other view.
 	Header        []*RenderHeaderField `protobuf:"bytes,14,rep,name=header,proto3" json:"header,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -17810,7 +17810,7 @@ func (x *RenderViewResponse) GetHeader() []*RenderHeaderField {
 	return nil
 }
 
-// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 type RenderHeaderField struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`

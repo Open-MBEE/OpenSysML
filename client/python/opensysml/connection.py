@@ -2006,7 +2006,7 @@ class Connection:
                 place of the standard's Query; not combined with the others.
                 An empty string is no OSLC at all, so the structured query
                 (empty, answering every element) is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a query that ends in a
                 path error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2143,7 +2143,7 @@ class Connection:
                 "PartUsage"), ("name", "mass"))`` — with the
                 ``DocumentQueries`` library in scope and the model's own names
                 reachable; needs the ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a query that ends in a path or model
                 error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability

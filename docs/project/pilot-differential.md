@@ -1261,7 +1261,7 @@ baseline is re-recorded for the `examples` digest alone.
 ### QVTS library and result-view examples round
 
 Vendoring the `QVTS` library (`OpenSysML Libraries` 17 → 18 files) and adding eleven files under
-`examples/qvts` — nine recorded `QVTS::QueryResult` views under `expected/views/` and the QVTS
+`examples/qvts` — nine recorded `QVTSView::QueryResult` views under `expected/views/` and the QVTS
 repository's `observatory.sysml` and `result.sysml` — moves **no existing row**: the `examples` root
 goes from 57 files, 49 fully agreeing to 68 and 60, the totals from 925 and 528 to 936 and 539, and
 every diagnostic count stays as recorded (1107 agreed, 126 only ours, 2451 only the pilot's). The
