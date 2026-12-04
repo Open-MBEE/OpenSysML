@@ -593,11 +593,14 @@ jobs:
               exit 1
             fi
 
+      # no_output_timeout: go vet prints nothing while it passes, and the two runs take 8 to 10 minutes,
+      # which is CircleCI's 10m default.
       - run:
           name: Run Go vet
           command: |
             go vet ./...
             go vet -C tools ./...
+          no_output_timeout: 30m
 
       - run:
           name: Check documentation links
