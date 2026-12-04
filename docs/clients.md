@@ -55,10 +55,10 @@ service serves.
   <a href="https://crates.io/crates/opensysml">crates.io</a></p>
 </div>
 <div class="osml-eco__card">
-  <span class="osml-eco__tag">Checkout · ProjectReference</span>
+  <span class="osml-eco__tag">NuGet · OpenMBEE.OpenSysML</span>
   <h3>.NET</h3>
-  <p>An asynchronous C# client for .NET 10, every RPC typed. Not on NuGet; reference
-  <code>client/dotnet</code> from a checkout.</p>
+  <p>An asynchronous C# client for .NET 10, every RPC typed. Installed from NuGet;
+  <code>OpenMBEE.OpenSysML.Service</code> carries the service binary.</p>
   <p class="osml-eco__links"><a href="dotnet/">.NET client</a> ·
   <a href="../reference/dotnet-api/">.NET API</a></p>
 </div>

@@ -161,7 +161,7 @@ func (r *Renderer) treeQuery(view *symbols.Symbol, out *Rendering, roots []*symb
 		memberCache: map[*symbols.Symbol][]*symbols.Symbol{}, geometry: map[treeGeometryKey]*Geometry{},
 		ancestors: expansion{}, rewritten: map[*symbols.Symbol]bool{},
 	}
-	unfiltered := len(r.walkFilters(view)) == 0
+	unfiltered := r.walkFilters(view).none()
 	if unfiltered && r.queryGraph.covers(roots) {
 		q.treeQueryGraph = r.queryGraph
 		return q
@@ -186,7 +186,7 @@ func (q *treeQuery) members(sym *symbols.Symbol) []*symbols.Symbol {
 		members = q.r.effectiveMembers(sym)
 		q.r.queryMembers[sym] = members
 	}
-	if filters := q.r.walkFilters(q.view); len(filters) > 0 {
+	if filters := q.r.walkFilters(q.view); !filters.none() {
 		var kept []*symbols.Symbol
 		for _, member := range members {
 			if q.r.admits(filters, member) {

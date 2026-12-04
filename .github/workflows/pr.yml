@@ -104,6 +104,13 @@ jobs:
       - name: Test the area filter
         run: scripts/ci-changed-areas-test.sh
 
+      # Checked in this job because it runs for every change: a dangling link anywhere
+      # in the tree stops GitHub unpacking the repository as an action.
+      - name: Check the tracked symlinks resolve
+        run: |
+          scripts/check-symlinks-test.sh
+          scripts/check-symlinks.sh
+
       # Both a pull request and a merge group are diffed from their merge base with the base branch (a group's
       # base_sha is the entry ahead, not the branch); a dispatch has no diff and its input is the tier.
       - name: Decide which areas to run
@@ -278,6 +285,13 @@ jobs:
 
       - name: Download Go modules
         run: go mod download
+
+      # A module cache restored from actions/cache is otherwise trusted as it stands; this rehashes it against go.sum.
+      - name: Verify the Go modules against go.sum
+        run: |
+          go mod verify
+          go mod download -C tools
+          go mod verify -C tools
 
       # The installer's offline path, taken when no Ubuntu mirror answers, runs only here.
       - name: Test the apt installer
@@ -717,7 +731,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pilot-xpect-corpus
-          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh') }}
+          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
       - name: Download the pilot Xpect suites
         run: ./scripts/download-pilot-xpect.sh
@@ -1013,6 +1027,7 @@ jobs:
         run: |
           mkdir -p bin/wasm
           GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" \
+            -gcflags='github.com/Open-MBEE/OpenSysML/...=-l' \
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
@@ -1561,6 +1576,11 @@ jobs:
       - name: Check quoted oracle figures name the round they measured
         run: python3 scripts/check-doc-figures.py
 
+      # README.md and docs/internals/architecture.md carry generated figure blocks but run only this
+      # job, not the Go suite whose test makes the same check, so a stale block there fails here.
+      - name: Check the committed documentation counts are current
+        run: go run -C tools ./cmd/doc-counts -check
+
       # The census figures are derived from the committed baseline, and every
       # table row must be a constraint the baseline records (and vice versa).
       - name: Check the validation-constraint census matches its baseline
@@ -1630,6 +1650,9 @@ jobs:
 
       - name: Test the rebaseline merge
         run: scripts/rebaseline-merge-test.sh
+
+      - name: Test that the rebaseline runs develop's scripts
+        run: scripts/rebaseline-scripts-test.sh
 
       # The CI coordination tools (ci/README.md), against a stub gh; nothing reaches GitHub.
       - name: Test the CI throttle tools

@@ -263,11 +263,11 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/sysml-examples` | 99 | 92 | 34 | 0 | 0 | 0 | 34 | 0 |
 | `examples/pilot-corpora/sysml-validation` | 56 | 55 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
-| `examples/spec-examples` | 511 | 151 | 1092 | 3391 | 1042 | 4 | 46 | 2345 |
+| `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
 | `examples` | 73 | 62 | 38 | 92 | 4 | 0 | 34 | 88 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **945** | **545** | **1274** | **3596** | **1119** | **8** | **147** | **2469** |
+| **Total** | **945** | **546** | **1273** | **3596** | **1119** | **8** | **146** | **2469** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -315,7 +315,7 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
 3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
-`unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 6 `syntax`,
+`unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
 39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
 3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 64 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
@@ -323,6 +323,23 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Accept node usage declaration round
+
+`sysml/8.4.13.6/8.sysml:9` reads `action subsets Actions::Action::acceptSubactions accept after 30 [SI::s];`.
+An accept node states a full usage declaration before `accept` (`AcceptNodeDeclaration`,
+SysML.xtext), and the parser read only a name there, so the subsetting was our one syntax error
+on the file. The declaration now parses, the reference reports nothing on the file, and it becomes
+fully agreeing. No other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| fully agreeing | 545 | **546** |
+| only ours | 147 | **146** |
+| our diagnostics | 1274 | **1273** |
+| `spec-examples`: fully agreeing | 151 | **152** |
+| `spec-examples`: only ours / our diagnostics | 46 / 1092 | **45 / 1091** |
+| `spec-examples` only-ours `syntax` | 6 | **5** |
 
 ### NPR7150 library round
 
@@ -347,6 +364,15 @@ checks, all only-ours: the reference has no such rules. The pilot adds three
 | pilot diagnostics | 3581 | **3584** |
 | `examples`: only ours | 14 | **19** |
 | `examples`: only pilot | 73 | **76** |
+
+### NPR7150 register queries round
+
+The `NPR7150` library's `RequirementMappingEntries` and `SoftwareClassificationRegister` queries now
+keep usages only (a `WhereType` on `RequirementUsage` and on `PartUsage`), so a reusable definition
+is no row of a project's register. This moves **no row**: 945 files, 545 fully agreeing, 1119
+agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read the two nested query
+invocations as they read the ones they replace, so the baseline is re-recorded for the
+`opensysml-libraries` digest alone.
 
 ### HDBK1009 library round
 
@@ -1044,7 +1070,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -1410,7 +1436,7 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **545 / 147 / 1274** |
+| overall: fully agreeing / only ours / our diagnostics | **546 / 146 / 1273** |
 | only pilot | **2469** |
 | pilot diagnostics | **3596** |
 | severity-only | **8** |
@@ -3052,14 +3078,20 @@ harness never got the question asked. Evidence, in the pinned release `2026-05`
 
 | Probe | Pilot `2026-05` | OpenSysML |
 |---|---|---|
-| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 error, `constraint/specialization-cycle` |
-| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 errors |
-| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 errors |
+| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 warning, `constraint/specialization-cycle` |
+| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 warnings |
+| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 warnings |
 
 That the pilot reports *something* in such a file when there is something to report was checked
 the same way: adding `part p : Nowhere;` to the pair probe makes it emit
 `Couldn't resolve reference to Type 'Nowhere'.` and exit 1. Silence on the cycle is therefore a
 result, not an unreached validation stage.
+
+The pilot's silence is also what the specification asks for: KerML 7.3.2.3 says specialization
+relationships can form cycles, whose types then have the same instances. Our report was an error when
+this section was written and is a warning now, so these rows stay only-ours and `unmapped` but no
+longer reject a model; the adjudication is in
+[adjudications.md](adjudications.md#a-specialization-cycle-is-a-warning-and-the-pilot-has-no-such-check).
 
 The probes are part of the `probes` root, so their six only-ours diagnostics are in the results
 table and the refreshed baseline above.

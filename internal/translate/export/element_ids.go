@@ -858,7 +858,7 @@ func (e *encoder) writtenDependencyAnnotation(node, parent ast.Node, subject rdf
 // writtenClauseRelationships records the relationship written for each distinct target of the
 // head's clauses (materializeRelationships), by the clause or by the target of an implicit one.
 func (e *encoder) writtenClauseRelationships(node, parent ast.Node, subject rdf.Term, parents map[ast.Node]ast.Node, out map[ast.Node]string) {
-	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node)), e.writtenHeadClauses(node, parent, parents), out)
+	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node, e.file.Kind() == source.KindKerML)), e.writtenHeadClauses(node, parent, parents), out)
 }
 
 // clauseRelationshipIDs records, into out, the relationship materialized under subject for
@@ -1270,6 +1270,17 @@ type ElementIDReader struct {
 // document without text is not written. Nothing is converted until Read.
 func NewElementIDReader(documents []ElementIDDocument) *ElementIDReader {
 	return &ElementIDReader{documents: documents}
+}
+
+// Refused reports whether a parse the reader was given has a syntax error, which
+// Convert refuses: known without converting, so a host can ask before any read.
+func (r *ElementIDReader) Refused() bool {
+	if r == nil {
+		return false
+	}
+	return slices.ContainsFunc(r.documents, func(doc ElementIDDocument) bool {
+		return doc.File != nil && doc.Root != nil && len(doc.ParseDiags) > 0
+	})
 }
 
 // Read is the elementId written for the element declared at decl in document

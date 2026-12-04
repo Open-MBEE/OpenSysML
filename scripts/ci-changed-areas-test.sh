@@ -221,6 +221,10 @@ case_ unclaimed apijson,docs,dotnet,emacs,go,java,julia,jupyterlab,matlab,mdk,no
 # The quick tier runs the Go suite for a service change but not every client; a
 # client's or the docs' own paths still run it, and an unclaimed path is only Go.
 quick_case_ go-source go,pilotdiff internal/syntax/parser/parser.go
+# The Emacs indentation suite reads the formatter's continuation fixture and its golden.
+quick_case_ emacs-format-fixture emacs,go,pilotdiff internal/syntax/format/testdata/continuation.sysml
+quick_case_ emacs-format-golden emacs,go,pilotdiff internal/syntax/format/testdata/continuation.golden.sysml
+quick_case_ format-other-fixture go,pilotdiff internal/syntax/format/testdata/spacing.golden.sysml
 quick_case_ apijson-writer apijson,go internal/translate/export/api_json_absence.go
 quick_case_ proto go api/proto/sysml.proto
 quick_case_ workflow go .github/workflows/pr.yml

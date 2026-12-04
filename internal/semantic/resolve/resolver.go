@@ -28,6 +28,12 @@ type supertypeProvider interface {
 	DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol
 }
 
+// endRedefinitionProvider is the part of the semantic model that reports whether an end of a
+// type redefines a feature, by clause or by position. *semantics.Model implements it.
+type endRedefinitionProvider interface {
+	RedefinedByAnEnd(typ, feature *symbols.Symbol) bool
+}
+
 // supertypeClosureProvider is a supertypeProvider that also memoizes the
 // transitive closure of those edges, breadth first; *semantics.Model is one.
 type supertypeClosureProvider interface {
@@ -61,6 +67,7 @@ type shortNamer interface {
 type maskChecker interface {
 	InheritanceMasked(sym, candidate *symbols.Symbol) bool
 	InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool
+	OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool
 	NamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol
 	NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.Symbol
 	OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool
@@ -632,20 +639,25 @@ func (r *Resolver) inheritedMember(sym *symbols.Symbol, name string) (*symbols.S
 // reference-subsets, ignoring the members sym declares itself and those hide
 // covers: the first source contributing one the reference may see answers.
 func (r *Resolver) lookupContributedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	if found := r.contributedMembers(sym, name, hide); len(found) > 0 {
+		return found[0], true
+	}
+	return nil, false
+}
+
+// contributedMembers returns, in source order, every member lookupContributedMember may answer with.
+func (r *Resolver) contributedMembers(sym *symbols.Symbol, name string, hide *refFilter) []*symbols.Symbol {
 	if r.model == nil || sym == nil {
-		return nil, false
+		return nil
 	}
 	all, ok := r.model.(contributedMembersLookuper)
 	if hide == nil || !ok {
-		found, ok := r.model.LookupContributedMember(sym, name)
-		return found, ok && !hide.hides(found)
-	}
-	for _, found := range all.LookupContributedMembers(sym, name) {
-		if !hide.hides(found) {
-			return found, true
+		if found, ok := r.model.LookupContributedMember(sym, name); ok && !hide.hides(found) {
+			return []*symbols.Symbol{found}
 		}
+		return nil
 	}
-	return nil, false
+	return hide.without(all.LookupContributedMembers(sym, name))
 }
 
 // SetModel attaches a semantic model for inheritance-aware member resolution.

@@ -321,7 +321,7 @@ func (d *decoder) candidateName(roots []*element) (string, bool) {
 // is written in, as languageName records it; "" for a graph that is no library.
 func (d *decoder) libraryLanguage() string {
 	if d.library == "" {
-		return ""
+		return d.unrecordedLanguage
 	}
 	return languageName(source.KindOf(d.library))
 }
@@ -357,18 +357,29 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 	}
 	out = append(out, disagreeingAddresses(graph, check)...)
 	for _, t := range graph.Triples() {
-		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) {
+		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) && !payloadFlagRedundant(graph, t) {
 			out = append(out, t)
 		}
 	}
 	for _, t := range check.Triples() {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
-			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) {
+			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
+			!payloadFlagOmitted(graph, t) {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// payloadFlagOmitted reports whether t flags a payload declared where the graph read states no
+// such flag for it, as one written before the flag does: its source text still stands.
+func payloadFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+		return false
+	}
+	_, stated := graph.Object(t.Subject, rdf.OpenSysML+xDeclaredPayload)
+	return !stated
 }
 
 // disagreeingAddresses lists, for each subject the two graphs address by
@@ -665,4 +676,15 @@ func (h *holderIndex) pointingAt(g *rdf.Graph, iri string) string {
 		}
 	}
 	return h.first[iri]
+}
+
+// payloadFlagRedundant reports whether t flags as declared a payload the graph also names, which
+// its name already declares: the re-encoding states no flag for it, and its source text still stands.
+func payloadFlagRedundant(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+		return false
+	}
+	_, named := graph.Object(t.Subject, rdf.SysML+pDeclaredName)
+	_, short := graph.Object(t.Subject, rdf.SysML+pDeclaredShortName)
+	return named || short
 }

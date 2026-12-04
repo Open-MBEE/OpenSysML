@@ -103,6 +103,12 @@ func completionAt(t *testing.T, src, marker string) map[string]protocol.Completi
 // Markdown in completion item documentation.
 func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string]protocol.CompletionItem {
 	t.Helper()
+	return completionInFile(t, "/tmp/completion.sysml", src, marker, markdown)
+}
+
+// completionInFile is completionAtFor for a document of the given path, whose extension picks the language.
+func completionInFile(t *testing.T, path, src, marker string, markdown bool) map[string]protocol.CompletionItem {
+	t.Helper()
 	cut := strings.Index(src, marker)
 	if cut < 0 {
 		t.Fatalf("marker %q not found in source", marker)
@@ -112,7 +118,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 	if markdown {
 		initMarkdownCompletion(t, s)
 	}
-	name := uri.File("/tmp/completion.sysml").FsPath()
+	name := uri.File(path).FsPath()
 	ws.Open(name, []byte(src), 1)
 
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
@@ -570,10 +576,10 @@ func TestCompletionDetailWritesTheAbstractKeyword(t *testing.T) {
 	}
 }
 
-// A redefined feature is not inherited under its name (KerML §7.3.4.5), so after
-// `u.` the subject is offered as the role the case declares, not as the library's
-// `subj`.
-func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
+// After `u.` the subject is offered as the role the case declares and as the library's
+// `subj`, which the chain still reads through the library usage `u` subsets; the pilot
+// accepts both `u.s` and `u.subj`.
+func TestCompletionOnDotOffersARoleUnderBothItsNames(t *testing.T) {
 	src := `package P {
 	use case def U {
 		subject s : ScalarValues::Integer;
@@ -588,8 +594,8 @@ func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
 	if _, ok := items["s"]; !ok {
 		t.Errorf("completion after 'u.' missing the declared subject 's'; got %v", labelsOf(items))
 	}
-	if _, ok := items["subj"]; ok {
-		t.Error("completion after 'u.' offered 'subj', which the subject 's' redefines")
+	if _, ok := items["subj"]; !ok {
+		t.Errorf("completion after 'u.' missing 'subj', which the chain u.subj reads; got %v", labelsOf(items))
 	}
 }
 
