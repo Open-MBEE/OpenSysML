@@ -145,3 +145,87 @@ func TestBodilessRootUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 		t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(string(stripped), string(got)))
 	}
 }
+
+// A named transition, or its named effect, declared without a body and with its id `about` it keeps none:
+// the annotation says the effect by the transition's name.
+func TestBodilessTransitionAndEffectUnderAnAboutAnnotationStayBodiless(t *testing.T) {
+	for _, tc := range []struct{ name, about, transition string }{
+		{"send effect", "t::e", "transition t first a do action e send Alert() to op then b;"},
+		{"assignment effect", "t::e", "transition t first a do action e assign x := 5 then b;"},
+		{"performed effect", "t::e", "transition t first a do action e : Act then b;"},
+		{"transition", "t", "transition t first a then b;"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			about := "metadata : IdentityMetadata::ElementId about " + tc.about + " { id = \"stable-id\"; }"
+			src := "package R {\n    item def Alert;\n    part def Op;\n    action def Act;\n    state def M {\n" +
+				"        attribute x : ScalarValues::Integer := 0;\n        ref op : Op;\n        state a;\n        state b;\n        " +
+				about + "\n        " + tc.transition + "\n    }\n}\n"
+			structural := func(turtle []byte) []byte {
+				return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
+			}
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			stripped := structural(turtle)
+			back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			for _, want := range []string{tc.transition + "\n", about + "\n"} {
+				if !strings.Contains(string(back), want) {
+					t.Errorf("the notation written from the graph does not hold %q:\n%s", want, back)
+				}
+			}
+			if n := strings.Count(string(back), "IdentityMetadata::ElementId"); n != 1 {
+				t.Errorf("the notation written from the graph states the id %d times:\n%s", n, back)
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+			}
+			if got := structural(again); string(got) != string(stripped) {
+				t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(string(stripped), string(got)))
+			}
+		})
+	}
+}
+
+// An `about` annotation names the first member of a name alone, so members sharing one each keep
+// their id in a body of their own even where the graph states them without one.
+func TestBodilessMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
+	const src = "package R {\n    part def D {\n        part n {\n            @IdentityMetadata::ElementId { id = \"id-n1\"; }\n        }\n" +
+		"        part n {\n            @IdentityMetadata::ElementId { id = \"id-n2\"; }\n        }\n    }\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	stripped := string(withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail"))
+	blocks := strings.Split(stripped, "\n\n")
+	bodiless := 0
+	for i, block := range blocks {
+		if strings.Contains(block, `sysml:declaredName "n"`) && strings.Contains(block, `sysx:hasBody "true"`) {
+			blocks[i] = strings.Replace(block, `sysx:hasBody "true"`, `sysx:hasBody "false"`, 1)
+			bodiless++
+		}
+	}
+	if bodiless != 2 {
+		t.Fatalf("the graph states %d members named n with a body, want 2:\n%s", bodiless, stripped)
+	}
+	back, err := convert.Convert("m.ttl", []byte(strings.Join(blocks, "\n\n")), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if string(back) != src {
+		t.Errorf("the notation written from the graph is not each member with its own id:\n%s", back)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+	}
+	for _, id := range []string{"id-n1", "id-n2"} {
+		if !strings.Contains(string(again), `sysml:elementId "`+id+`"`) {
+			t.Errorf("the graph of the notation written back has lost the declared id %s", id)
+		}
+	}
+}

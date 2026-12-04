@@ -2184,8 +2184,16 @@ var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop"
 func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
+		if member.metaclass == mTransition {
+			about, err := d.effectAnnotations(member)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, about...)
+		}
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !d.declaredWithoutBody(member) {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment &&
+			(!d.memberWithoutBody(member) || d.sharesName(member, members)) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2214,6 +2222,62 @@ func (d *decoder) declaredWithoutBody(member *element) bool {
 	return err == nil && len(children) == 0 && d.ownedCrossFeature(member) == nil && d.flowPayload(member) == nil
 }
 
+// sharesName reports whether another of members declares the name an `about` annotation would say for
+// member, which names the first of them alone.
+func (d *decoder) sharesName(member *element, members []*element) bool {
+	name, ok := d.aboutName(member)
+	for _, other := range members {
+		if said, named := d.aboutName(other); ok && named && other != member && said == name {
+			return true
+		}
+	}
+	return false
+}
+
+// effectAnnotations writes `about` it the identity of each effect of a named transition declared
+// without a body, by the name the transition gives it: the effect's own body would be a new one.
+func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
+	owner, ok := d.aboutName(transition)
+	if !ok {
+		return nil, nil
+	}
+	effect, _, _, _, err := d.transitionMembers(transition)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, member := range effect {
+		name, named := d.aboutName(member)
+		if !named || !d.effectWithoutBody(member) || d.sharesName(member, effect) {
+			continue
+		}
+		for _, a := range d.identityOf(member) {
+			d.aboutWritten[member] = true
+			out = append(out, a.about(owner+"::"+name))
+		}
+	}
+	return out, nil
+}
+
+// memberWithoutBody reports whether a member was declared with no body; a transition states one only where it has it.
+func (d *decoder) memberWithoutBody(member *element) bool {
+	if member.metaclass != mTransition {
+		return d.declaredWithoutBody(member)
+	}
+	_, body, _, hasBody, err := d.transitionMembers(member)
+	return err == nil && len(body) == 0 && !hasBody
+}
+
+// effectWithoutBody reports whether an effect was declared with no body; a send or assignment node
+// states one only where it has it.
+func (d *decoder) effectWithoutBody(effect *element) bool {
+	if effect.metaclass != mSend && effect.metaclass != mAssignment {
+		return d.declaredWithoutBody(effect)
+	}
+	children, err := d.bodyMembers(effect)
+	return err == nil && len(children) == 0 && !d.boolOf(effect, rdf.OpenSysML+xHasBody)
+}
+
 // identityStatedByOwner refuses a node taking no body of its own whose identity no enclosing body states.
 func (d *decoder) identityStatedByOwner(el *element, form string) error {
 	if len(d.identityOf(el)) > 0 && !d.aboutWritten[el] {
@@ -2229,17 +2293,23 @@ func (d *decoder) aboutAnnotations(el *element) (out []string, named bool) {
 	if len(identity) == 0 {
 		return nil, true
 	}
-	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
-	if !ok {
-		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
-	}
+	name, ok := d.aboutName(el)
 	if !ok {
 		return nil, false
 	}
 	for _, a := range identity {
-		out = append(out, a.about(nameText(name)))
+		out = append(out, a.about(name))
 	}
 	return out, true
+}
+
+// aboutName is the name an `about` annotation says an element by: its name or, failing that, its short name.
+func (d *decoder) aboutName(el *element) (string, bool) {
+	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
+	if !ok {
+		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
+	}
+	return nameText(name), ok
 }
 
 // identityOf is the identity the notation must declare: a ProjectRef on a scope root,
