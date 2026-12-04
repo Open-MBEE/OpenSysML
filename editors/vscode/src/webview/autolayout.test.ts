@@ -365,3 +365,87 @@ test("autoLayout lays an unplaced sibling out clear of a stated box, not of the 
   assert.ok(disjoint(a.box, b.box), `b at ${JSON.stringify(b.box)} overlaps a at ${JSON.stringify(a.box)}`);
   assert.equal(canvas.nodes.get("inner")!.clipped, false);
 });
+
+// A tree whose root owns nested members beside a second root, as a view draws an exposed
+// element with what another expose admits: every box stays out of the boxes it is not nested in.
+{
+  const comment = (id: string, name: string, parent?: string): RenderNode =>
+    node(id, name, { kind: "comment", shape: "note", parent });
+  const cases: Array<{ name: string; nodes: RenderNode[]; edges: RenderEdge[] }> = [
+    {
+      name: "an attribute beside a part nesting parts",
+      nodes: [
+        node("z", "A::z"),
+        node("zp", "zp", { parent: "z" }),
+        node("zpp", "zpp", { parent: "zp" }),
+        node("dp", "dp", { parent: "z", inherited: true }),
+        node("a2", "A::y::a2", { kind: "attribute" }),
+      ],
+      edges: [
+        edge("z", "zp", { kind: "composition" }),
+        edge("z", "dp", { kind: "composition" }),
+        edge("zp", "zpp", { kind: "composition" }),
+      ],
+    },
+    {
+      name: "a comment beside a part nesting annotated parts",
+      nodes: [
+        node("z", "A::z"),
+        node("za", "za", { kind: "attribute", parent: "z" }),
+        comment("cza", "cza", "za"),
+        node("zp", "zp", { parent: "z" }),
+        node("zpp", "zpp", { parent: "zp" }),
+        comment("czpp", "czpp", "zpp"),
+        comment("czp", "czp", "zp"),
+        node("zpdoc", "", { kind: "doc", shape: "note", parent: "zp" }),
+        node("dp", "dp", { parent: "z", inherited: true }),
+        comment("cdp", "cdp", "dp"),
+        comment("cz", "cz", "z"),
+        comment("cy", "A::y::cy"),
+      ],
+      edges: [
+        edge("z", "za", { kind: "reference" }),
+        edge("z", "zp", { kind: "composition" }),
+        edge("z", "dp", { kind: "composition" }),
+        edge("cz", "z", { kind: "anchor" }),
+        edge("cza", "za", { kind: "anchor" }),
+        edge("zp", "zpp", { kind: "composition" }),
+        edge("czp", "zp", { kind: "anchor" }),
+        edge("zpdoc", "zp", { kind: "anchor" }),
+        edge("czpp", "zpp", { kind: "anchor" }),
+        edge("cdp", "dp", { kind: "anchor" }),
+      ],
+    },
+  ];
+  for (const { name, nodes, edges } of cases) {
+    test(`autoLayout keeps a tree's root clear of another root's container and its members: ${name}`, async () => {
+      const result = rendering(nodes, edges);
+      const laid = await autoLayout(result);
+      assert.ok(laid, name);
+      const drawn = layoutCanvas(result, {}, laid).nodes;
+      const ancestors = (id: string): Set<string> => {
+        const up = new Set<string>();
+        for (let at = drawn.get(id)?.parent; at !== undefined; at = at.parent) {
+          up.add(at.node.id);
+        }
+        return up;
+      };
+      for (const a of nodes) {
+        const box = drawn.get(a.id)!.box;
+        for (const b of nodes) {
+          if (a.id === b.id) {
+            continue;
+          }
+          const other = drawn.get(b.id)!.box;
+          if (ancestors(a.id).has(b.id)) {
+            const inside =
+              box.x >= other.x && box.y >= other.y && box.x + box.width <= other.x + other.width && box.y + box.height <= other.y + other.height;
+            assert.ok(inside, `${name}: ${a.name} ${JSON.stringify(box)} lies outside ${b.name} ${JSON.stringify(other)}, which owns it`);
+          } else if (!ancestors(b.id).has(a.id)) {
+            assert.ok(disjoint(box, other), `${name}: ${a.name} ${JSON.stringify(box)} overlaps ${b.name} ${JSON.stringify(other)}`);
+          }
+        }
+      }
+    });
+  }
+}

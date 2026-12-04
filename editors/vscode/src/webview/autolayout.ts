@@ -109,7 +109,12 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     if (node.ports?.some((port) => port.id === portId)) return portId;
     return pinOnBorder(node) ? node.id : undefined;
   };
-  const options = spacingOptions(result.kind);
+  const options = spacingOptions();
+  // A tree or an action flow runs downward. ELK transposes a compound's size under any direction
+  // but RIGHT here, so the layered pass runs rightward over the transposed graph instead.
+  const down = result.kind === "tree" || result.kind === "action";
+  const turned = <T extends { width: number; height: number }>(size: T, turn: boolean): T =>
+    turn ? { ...size, width: size.height, height: size.width } : size;
   const edges: ElkExtendedEdge[] = [];
   const portEndpoints: Array<{ nodeId: string; portId: string }> = [];
   (result.edges ?? []).forEach((edge, index) => {
@@ -163,9 +168,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     const kids = nested(node);
     const alone = packed.get(node.id);
     const order = (children.get(node.parent) ?? []).indexOf(node);
-    const out: ElkNode = alone
-      ? { id: node.id, width: alone.width, height: alone.height }
-      : { id: node.id, width: size.width, height: size.height };
+    // Rectpacking has no direction, so only the layered pass is transposed.
+    const turn = down && !packing;
+    const box = turned(alone ? { width: alone.width ?? 0, height: alone.height ?? 0 } : size, turn);
+    const least = turned(size, turn);
+    const out: ElkNode = { id: node.id, width: box.width, height: box.height };
     // Interactive crossing minimization sorts siblings by the centers of their input
     // positions, so the seeds stand far enough apart that no node's size can reorder them.
     out.x = out.y = order * ORDER_STEP;
@@ -177,7 +184,7 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     );
     if (ports.length > 0) {
       out.ports = ports.map((port) => {
-        const label = glyphSize(port.name);
+        const label = turned(glyphSize(port.name), turn);
         return {
           id: port.id,
           width: PORT_SIZE,
@@ -200,9 +207,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
               "elk.aspectRatio": `${PACK_ASPECT_RATIO}`,
             }
           : {}),
-        "elk.padding": `[top=${label.height},left=${CONTAINER_PAD},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`,
+        "elk.padding": turn
+          ? `[top=${CONTAINER_PAD},left=${label.height},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`
+          : `[top=${label.height},left=${CONTAINER_PAD},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`,
         "elk.nodeSize.constraints": "MINIMUM_SIZE",
-        "elk.nodeSize.minimum": `(${size.width},${size.height})`,
+        "elk.nodeSize.minimum": `(${least.width},${least.height})`,
       };
     }
     if (ports.length > 0) {
@@ -242,8 +251,19 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
   });
   const placed = new Map<string, LayoutGeometry>();
   const ports = new Map<string, { side: Side; offset: number }>();
-  const walk = (node: ElkNode, ox: number, oy: number): void => {
-    for (const child of node.children ?? []) {
+  // walk reads a laid graph back; turn says its coordinates are transposed, as the layered pass's are when down.
+  const walk = (node: ElkNode, ox: number, oy: number, turn: boolean): void => {
+    for (const laidChild of node.children ?? []) {
+      const child = turn
+        ? {
+            ...laidChild,
+            x: laidChild.y,
+            y: laidChild.x,
+            width: laidChild.height,
+            height: laidChild.width,
+            ports: laidChild.ports?.map((port) => ({ ...port, x: port.y, y: port.x, width: port.height, height: port.width })),
+          }
+        : laidChild;
       const x = ox + (child.x ?? 0);
       const y = oy + (child.y ?? 0);
       const geometry: LayoutGeometry = {
@@ -293,10 +313,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
             : 0.5;
         ports.set(port.id, { side: nearest.side, offset });
       }
-      walk(packed.get(child.id) ?? child, x, y);
+      const alone = packed.get(child.id);
+      walk(alone ?? child, x, y, turn && alone === undefined);
     }
   };
-  walk(laid, 0, 0);
+  walk(laid, 0, 0, down);
   const routes = new Map<number, RenderPoint[]>();
   for (const edge of laid.edges ?? []) {
     const index = Number(edge.id.slice(1));
@@ -315,8 +336,8 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
       routes.set(
         index,
         points.map((point) => ({
-          x: snap(point.x + MARGIN),
-          y: snap(point.y + MARGIN),
+          x: snap((down ? point.y : point.x) + MARGIN),
+          y: snap((down ? point.x : point.y) + MARGIN),
         })),
       );
     }
@@ -474,10 +495,10 @@ function shiftRoutes(
 
 // spacingOptions is shared by the root and every compound node so nested
 // layers have the same direction, edge routing, and label-friendly gaps.
-function spacingOptions(kind: string): Record<string, string> {
+function spacingOptions(): Record<string, string> {
   return {
     "elk.edgeRouting": "ORTHOGONAL",
-    "elk.direction": kind === "tree" || kind === "action" ? "DOWN" : "RIGHT",
+    "elk.direction": "RIGHT",
     // Siblings in a layer keep the model's declaration order (seeded through the input positions)
     // rather than whatever crossing minimization settles on, so a diagram reads as the model is written.
     "elk.layered.crossingMinimization.strategy": "INTERACTIVE",
