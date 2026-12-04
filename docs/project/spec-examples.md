@@ -84,15 +84,15 @@ Pilot `2026-09.1` (`0.63.1`), both validators, fresh cache:
 
 | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 511 | 151 | 1092 | 3395 | 1040 | 6 | 46 | 2349 |
+| 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
 
 Of the pilot-only diagnostics, 1359 are the pilot's EMF `unmapped` records ("The feature 'type' of
-... is required"), 586 its `kind-mismatch` typing constraints ("A usage must be typed by
+... is required"), 584 its `kind-mismatch` typing constraints ("A usage must be typed by
 definitions.") and 50 multiplicity constraints: all three follow an unresolved cross-example name on
-the same lines, where we report the unresolved reference once and stop. Those 1995 are the same
+the same lines, where we report the unresolved reference once and stop. Those 1993 are the same
 finding counted differently, not disagreements about the examples. The remaining pilot-only
-categories are 196 syntax, 154 unresolved-reference and 4 units; the 46 ours-only diagnostics are
-38 unresolved-reference, 7 syntax and 1 unmapped. Every file behind those two
+categories are 196 syntax, 152 unresolved-reference and 4 units; the 45 ours-only diagnostics are
+39 unresolved-reference, 5 syntax and 1 unmapped. Every file behind those two
 groups is adjudicated below.
 
 ## Adjudication
