@@ -251,7 +251,10 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Sibling { in v : Integer; calc k { return : Integer = v; } calc s : Unary { in :>> x; return : Integer = x + k(); } return : Unary = s; }
 		calc def Qualified { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Qualified::v; } return : Unary = s; }
 		calc def Sized :> Unary { in :>> x; in q; return : Integer = x + q.num; }
-		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> q = 5 [u]; } return : Unary = s; }
+		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> q = 3 [u]; } return : Unary = s; }
+		calc def Scaled { in v : Integer; attribute u : ISQ::LengthUnit = SI::mm; calc s : Unary { in :>> x; return : Integer = x + (3 [u]).num; } return : Unary = s; }
+		calc def Inherited { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Inheriting::v; } return : Unary = s; }
+		calc def Inheriting :> Inherited;
 		calc def Placed :> Unary { in :>> x; in p; return : Integer = x + SequenceFunctions::size(p.mRef.mRefs) + 2; }
 		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
 		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
@@ -267,7 +270,7 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		{"Pure", false, 6}, {"Held", false, 6}, {"SubPure", false, 6},
 		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
-		{"Qualified", true, 8}, {"Measured", true, 8}, {"Framed", true, 8},
+		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
 	} {
 		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
 		if err != nil {

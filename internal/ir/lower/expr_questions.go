@@ -171,31 +171,39 @@ func (e *ExprEntry) Reads(visit func(segments []string, chain, ok bool) bool) {
 	ast.Inspect(e.Tree, walk)
 }
 
-// Mentions visits each name the expression writes: of a reference, a chain's head, an
-// invoked type and a quantity's unit; it stops where visit answers false.
-func (e *ExprEntry) Mentions(visit func(name *ast.QualifiedName) bool) {
+// Mentions visits each name the expression writes: of a reference, a chain's head, an invoked
+// type and, as unit, what a quantity's bracket names; it stops where visit answers false.
+func (e *ExprEntry) Mentions(visit func(name *ast.QualifiedName, unit bool) bool) {
 	if e == nil || e.Tree == nil {
 		return
 	}
 	going := true
-	var walk func(n ast.Node) bool
-	walk = func(n ast.Node) bool {
-		if !going {
-			return false
-		}
-		switch ref := n.(type) {
-		case *ast.FeatureChainExpr:
-			ast.Inspect(ref.Operand, walk)
-			return false
-		case *ast.QualifiedName:
-			if len(ref.Parts) > 0 {
-				going = visit(ref)
+	var within func(unit bool) func(ast.Node) bool
+	within = func(unit bool) func(ast.Node) bool {
+		return func(n ast.Node) bool {
+			if !going {
+				return false
 			}
-			return false
+			switch ref := n.(type) {
+			case *ast.IndexExpr:
+				if ref.Bracket {
+					ast.Inspect(ref.Operand, within(unit))
+					ast.Inspect(ref.Index, within(true))
+					return false
+				}
+			case *ast.FeatureChainExpr:
+				ast.Inspect(ref.Operand, within(false))
+				return false
+			case *ast.QualifiedName:
+				if len(ref.Parts) > 0 {
+					going = visit(ref, unit)
+				}
+				return false
+			}
+			return going
 		}
-		return going
 	}
-	ast.Inspect(e.Tree, walk)
+	ast.Inspect(e.Tree, within(false))
 }
 
 // writtenSegments are the names the reference or chain n steps through, false for any other syntax.

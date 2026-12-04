@@ -903,6 +903,17 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 	if !writtenInBody(shape.Sym) {
 		return false
 	}
+	// The table also holds a bracket's unit as an expression of its own: told by its node.
+	units := map[*ast.QualifiedName]bool{}
+	shape.Exprs.Each(func(entry *lower.ExprEntry) bool {
+		entry.Mentions(func(name *ast.QualifiedName, unit bool) bool {
+			if unit {
+				units[name] = true
+			}
+			return true
+		})
+		return true
+	})
 	for i := range shape.Params {
 		param := &shape.Params[i]
 		if param.Default == 0 || !ctx.writtenAround(shape, param.Owner) {
@@ -914,7 +925,7 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 			// What the usage itself binds names what is around it: `in n = n` the outer n.
 			scope = param.Owner.OwnerScope
 		}
-		if ctx.namesAround(shape, entry, scope) {
+		if ctx.namesAround(shape, entry, scope, units) {
 			return true
 		}
 	}
@@ -923,7 +934,7 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 	}
 	closes := false
 	shape.Exprs.Each(func(entry *lower.ExprEntry) bool {
-		closes = ctx.namesAround(shape, entry, entry.Scope)
+		closes = ctx.namesAround(shape, entry, entry.Scope, units)
 		return !closes
 	})
 	return closes
@@ -931,9 +942,9 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 
 // namesAround reports entry, read in scope, naming a feature of a behavior shape is
 // nested in, or a behavior declared in shape's own bodies, which may name one in turn.
-func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope) bool {
+func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope, units map[*ast.QualifiedName]bool) bool {
 	found := false
-	entry.Mentions(func(name *ast.QualifiedName) bool {
+	entry.Mentions(func(name *ast.QualifiedName, unit bool) bool {
 		// A qualified name reads what it denotes, reached through what its first name does.
 		syms := make([]*symbols.Symbol, 0, 2)
 		if sym, ok := ctx.model.resolvedName(scope, name.Parts[0].Text, nil); ok {
@@ -947,6 +958,16 @@ func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope
 		for _, sym := range syms {
 			if sym == nil {
 				continue
+			}
+			// A unit is read as declared; a frame in its place is a value (frameIndex).
+			if unit || units[name] {
+				named := sym
+				if alias, ok := ctx.model.resolver.ResolveAliasTarget(sym); ok {
+					named = alias
+				}
+				if !ctx.isFrameType(ctx.extractType(named)) {
+					continue
+				}
 			}
 			if ctx.behaviorAround(sym, shape.Sym) != nil ||
 				(holdsRunningValues(sym) || isConstraintSymbol(sym)) && slices.Contains(shape.Chain, enclosingBehavior(sym)) {
