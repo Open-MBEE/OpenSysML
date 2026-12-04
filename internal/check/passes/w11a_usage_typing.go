@@ -82,7 +82,7 @@ func (c *w11aUsageChecker) check(sym *symbols.Symbol) {
 		return
 	}
 	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
-	for _, typ := range usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(c.model, c.resolver, sym, true, make(map[*symbols.Symbol]bool)) {
 		// A declared typing is reported by the type checker, and an
 		// unclassified type constrains nothing.
 		if typ.declared || typ.sym.Kind == symbols.SymbolUnknown || !isDefKind(typ.sym.Kind) {
@@ -108,7 +108,7 @@ func (c *w11aUsageChecker) checkBoundValueTyping(sym *symbols.Symbol, u *ast.Usa
 	if u.Kind != ast.UsageAttribute || !bindsFeature(u) {
 		return
 	}
-	if len(usageTypesOf(c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
+	if len(usageTypesOf(c.model, c.resolver, sym, true, make(map[*symbols.Symbol]bool))) != 0 {
 		return
 	}
 	decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: sym}
@@ -150,7 +150,7 @@ func (c *w11aUsageChecker) boundValueTypes(sym *symbols.Symbol, u *ast.Usage, se
 	}
 	seen[bound] = true
 	var types []*symbols.Symbol
-	for _, typ := range usageTypesOf(c.resolver, bound, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(c.model, c.resolver, bound, true, make(map[*symbols.Symbol]bool)) {
 		types = append(types, typ.sym)
 	}
 	if len(types) != 0 {
@@ -215,7 +215,7 @@ func (c *w11aUsageChecker) checkReference(sym *symbols.Symbol, u *ast.Usage) {
 }
 
 func (c *w11aUsageChecker) checkIncludedUseCase(usage, target *symbols.Symbol) {
-	for _, typ := range usageTypesOf(c.resolver, target, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(c.model, c.resolver, target, true, make(map[*symbols.Symbol]bool)) {
 		if typ.sym.Kind == symbols.SymbolUnknown ||
 			typ.sym.Kind == symbols.SymbolKerMLType || !isDefKind(typ.sym.Kind) {
 			continue

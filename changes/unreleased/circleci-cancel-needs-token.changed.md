@@ -1,0 +1,1 @@
+- The CircleCI `Cancel superseded pipelines` job fails on `develop` and `main` when the project variable `CIRCLECI_API_TOKEN` is missing or the CircleCI API rejects it, instead of reporting success with nothing cancelled. An API outage is still reported and passed, and branches and tags the job has nothing to cancel on need no token.

@@ -60,7 +60,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:392967421109a85fc6877e969eb7a5c73678f00df74d86421a1a0f3f3a8e1d41"
+        "digest": "sha256:b22a6e94e97b73ed24b670ed8b50aa12e286a4096d198777b0b18cd47353d2e1"
       },
       {
         "name": "probes",
@@ -1108,7 +1108,7 @@
       },
       "rows": 11883,
       "unkeyedReferences": 209228,
-      "extensionProperties": 317211,
+      "extensionProperties": 317210,
       "duplicateElements": {
         "ours": 613,
         "pilot": 108407

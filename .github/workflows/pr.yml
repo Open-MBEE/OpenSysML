@@ -286,6 +286,13 @@ jobs:
       - name: Download Go modules
         run: go mod download
 
+      # A module cache restored from actions/cache is otherwise trusted as it stands; this rehashes it against go.sum.
+      - name: Verify the Go modules against go.sum
+        run: |
+          go mod verify
+          go mod download -C tools
+          go mod verify -C tools
+
       # The installer's offline path, taken when no Ubuntu mirror answers, runs only here.
       - name: Test the apt installer
         run: scripts/ci-apt-install-test.sh
@@ -724,7 +731,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pilot-xpect-corpus
-          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh') }}
+          key: pilot-xpect-corpus-${{ hashFiles('scripts/download-pilot-xpect.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
       - name: Download the pilot Xpect suites
         run: ./scripts/download-pilot-xpect.sh
@@ -1568,6 +1575,11 @@ jobs:
       # reader cannot tell that from a current figure unless the page says so.
       - name: Check quoted oracle figures name the round they measured
         run: python3 scripts/check-doc-figures.py
+
+      # README.md and docs/internals/architecture.md carry generated figure blocks but run only this
+      # job, not the Go suite whose test makes the same check, so a stale block there fails here.
+      - name: Check the committed documentation counts are current
+        run: go run -C tools ./cmd/doc-counts -check
 
       # The census figures are derived from the committed baseline, and every
       # table row must be a constraint the baseline records (and vice versa).

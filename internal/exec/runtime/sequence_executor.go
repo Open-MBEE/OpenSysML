@@ -385,7 +385,7 @@ func (ctx *Context) performInputs(perform *symbols.Symbol, inst *Instance) (map[
 func (ctx *Context) transferMessage(inst *Instance, t *lower.Transfer, to *Instance) (Message, error) {
 	msg := NamedSignalMessage(t.Name, to)
 	msg.EventName = t.Name
-	if t.Payload == nil || t.Payload.Payload == nil {
+	if t.Payload == nil || t.Payload.Payload == nil && t.Payload.PayloadDecl == nil {
 		return msg, nil
 	}
 	scope := t.Message.OwnerScope

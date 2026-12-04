@@ -1,0 +1,121 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="PayloadSpecialization" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="item" abstract=false variation=false name="Fuel"))
+      (Membership visibility="default"
+        (Definition kind="item" abstract=false variation=false name="Cargo"))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="Vehicle"
+          (Membership visibility="default"
+            (Usage kind="action" name="a" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="o" ref=false direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Fuel
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="b" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="i" ref=false direction="in" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Fuel
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="redefined" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="subsetted" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="subsets" target=payload
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="referenced" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="references" target=payload
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="named" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="p" declared=true)
+              (Usage kind="attribute" name="p" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="typedFirst" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="q" declared=true)
+              (Usage kind="attribute" name="q" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName))
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="shortNamed" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="r" declared=true)
+              (Usage kind="attribute" name="<pl> r" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="multiplicityFirst" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (Multiplicity range=false
+                  (LiteralInteger value="1")))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="multiplicityBetween" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName))
+                (Multiplicity range=false
+                  (LiteralInteger value="1")))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="defaulted" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false default=true
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName))
+                (ConstructorExpr type="Fuel"))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="typedTwice" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="s" declared=true)
+              (Usage kind="attribute" name="s" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName))
+                (Relationship kind="typing" target=Cargo
+                  (*ast.QualifiedName))
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="definedBy" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="t" declared=true)
+              (Usage kind="attribute" name="t" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName))
+                (Relationship kind="redefines" target=payload
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="orderedShort" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="nil" declared=true)
+              (Usage kind="attribute" name="<os>" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+                (Relationship kind="typing" target=Fuel
+                  (*ast.QualifiedName)))))
+          (Membership visibility="default"
+            (Usage kind="flow" name="valueOnly" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (FlowEnds from="a.o" to="b.i" payload="u" declared=true)
+              (Usage kind="attribute" name="u" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (ConstructorExpr type="Fuel")))))))))

@@ -206,6 +206,9 @@ type Operation struct {
 	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
 	// clearing what that one cleared is no failure.
 	repeats bool
+	// apart marks an operation whose request states another value for the same member by another
+	// name: each is the statement of the node it names, not one about every usage's.
+	apart bool
 	// clearedBeside marks an operation whose request also edits the annotation that is about its node
 	// beside the one it writes.
 	clearedBeside bool

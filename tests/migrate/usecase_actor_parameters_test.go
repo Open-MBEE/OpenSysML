@@ -202,8 +202,8 @@ func TestActorParameterKeepsTheEndsMultiplicity(t *testing.T) {
 	wantClean(t, "actor-multiplicity.sysml", r)
 }
 
-// A port the use case owns, typed by the actor and the association's end, stays
-// a port; the use case declares an actor parameter for the association besides.
+// A port the use case owns, typed by the actor and the association's end, stays a port,
+// holding the actor; the use case declares an actor parameter for the association besides.
 func TestPortEndIsNotTheActorParameter(t *testing.T) {
 	r := migrateDocument(t, `
     <packagedElement xmi:type="uml:Actor" xmi:id="_actor" name="Operator"/>
@@ -215,13 +215,13 @@ func TestPortEndIsNotTheActorParameter(t *testing.T) {
     </packagedElement>`, "")
 	wantLine(t, r.Notation, "actor operator :> Operator;")
 	wantLine(t, r.Notation, "metadata MigrationMetadata::SynthesizedName about operator;")
-	wantLine(t, r.Notation, "port console")
+	wantLine(t, r.Notation, "port console {\n        ref part console :> Operator;")
 	wantLine(t, r.Notation, "connect Operator to Scan.operator;")
 	if n := strings.Count(string(r.Notation), "actor "); n != 1 {
 		t.Errorf("%d actor parameters, want one:\n%s", n, r.Notation)
 	}
-	if n := strings.Count(string(r.Notation), "console"); n != 1 {
-		t.Errorf("console declared %d times, want the port only:\n%s", n, r.Notation)
+	if n := strings.Count(string(r.Notation), "console"); n != 2 {
+		t.Errorf("console declared %d times, want the port and the part it holds only:\n%s", n, r.Notation)
 	}
 	wantClean(t, "actor-port-end.sysml", r)
 }
