@@ -13,7 +13,13 @@ from opensysml.connection import (
     Connection,
     _private_services,
 )
-from opensysml.errors import ConnectionError, OpenSysMLError, ServiceError, SymbolNotFoundError
+from opensysml.errors import (
+    ConnectionError,
+    ModelNotFoundError,
+    OpenSysMLError,
+    ServiceError,
+    SymbolNotFoundError,
+)
 from opensysml.capabilities import MissingCapabilityError
 from opensysml.proto import sysml_pb2
 
@@ -758,3 +764,40 @@ def test_instance_paths_keep_the_truncation_flag():
             request = mock_stub.InstancePaths.call_args[0][0]
             assert request.model_hash == "abc"
             assert request.object.instance_id == 4
+
+
+@pytest.mark.parametrize("path, details, wanted", [
+    ("ghost.hood", "binding object: symbol not found: ghost", SymbolNotFoundError),
+    ("'no such file'.hood", "binding object: symbol not found: 'no such file'", SymbolNotFoundError),
+    ("'model not found'.hood", "binding object: symbol not found: 'model not found'", SymbolNotFoundError),
+    ("spare.hood", "model not found: abc", ModelNotFoundError),
+])
+def test_an_unknown_path_root_keeps_the_path_and_the_services_words(path, details, wanted):
+    """A path whose root names nothing is the object's error under the path asked
+    for, whatever its names spell; only the model's own NOT_FOUND is the model's."""
+    import grpc
+
+    class _NotFound(grpc.RpcError, grpc.Call):
+        def code(self):
+            return grpc.StatusCode.NOT_FOUND
+
+        def details(self):
+            return details
+
+        def trailing_metadata(self):
+            return ()
+
+    with patch('grpc.insecure_channel'):
+        mock_stub = Mock()
+        mock_stub.GetInstance.side_effect = _NotFound()
+        mock_stub.InstancePaths.side_effect = _NotFound()
+        with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
+            conn = Connection(port=50051, auto_start=False)
+            with patch.object(conn, '_require_instance_fetch'), patch.object(conn, '_require_feature_values'), \
+                    patch.object(conn, '_require_instance_paths'):
+                for call in (conn.get_instance, conn.instance_paths):
+                    with pytest.raises(wanted) as raised:
+                        call(path, "abc")
+                    assert type(raised.value) is wanted and str(raised.value) == details
+                    if wanted is SymbolNotFoundError:
+                        assert raised.value.name == path

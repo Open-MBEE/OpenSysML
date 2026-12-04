@@ -2,6 +2,8 @@
 
 import atexit
 from fractions import Fraction
+from contextlib import contextmanager
+
 import grpc
 import os
 import queue
@@ -2682,7 +2684,7 @@ class Connection:
         self._require_instance_fetch()
         self._require_feature_values()
         req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
-        with translate_rpc_errors(not_found=_object_not_found(obj)):
+        with _object_rpc_errors(obj, model_hash):
             response = self._stub.GetInstance(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2726,7 +2728,7 @@ class Connection:
         obj = _document_object(instance, self, model_hash)
         self._require_instance_paths()
         req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=obj)
-        with translate_rpc_errors(not_found=_object_not_found(obj)):
+        with _object_rpc_errors(obj, model_hash):
             response = self._stub.InstancePaths(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -4342,11 +4344,21 @@ def _document_object(instance, connection, model_hash):
     return sysml_pb2.DocumentObject(instance_id=instance)
 
 
-def _object_not_found(obj):
-    """The NOT_FOUND of a call naming ``obj`` in a model the service holds: a
-    SymbolNotFoundError naming the object, in the service's own words."""
-    name = obj.path if obj.path else f"#{obj.instance_id}"
-    return lambda message, code: SymbolNotFoundError(name, message=message)
+@contextmanager
+def _object_rpc_errors(obj, model_hash):
+    """translate_rpc_errors for a call naming ``obj`` in a model: a NOT_FOUND
+    is the model's when the service says so of this hash, and else a
+    SymbolNotFoundError naming the object as asked for, in the service's words."""
+    try:
+        yield
+    except grpc.RpcError as exc:
+        if isinstance(exc, grpc.Call) and exc.code() == grpc.StatusCode.NOT_FOUND:
+            details = exc.details() or ""
+            # The whole sentence, not a search: a quoted name in a path may spell anything.
+            if details and details != f"model not found: {model_hash}":
+                name = obj.path if obj.path else f"#{obj.instance_id}"
+                raise SymbolNotFoundError(name, message=details) from exc
+        raise from_rpc_error(exc) from exc
 
 
 def _lookup_kind(name):
