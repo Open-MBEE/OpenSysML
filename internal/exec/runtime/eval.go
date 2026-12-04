@@ -1002,6 +1002,10 @@ func (ctx *Context) shapeMember(sym *symbols.Symbol, name string) (feat *symbols
 	if surviving, ok := ctx.model.semantics.LookupMember(sym, name); ok && surviving != nil {
 		return surviving, false
 	}
+	// A chain still reads the name through a general that does not redefine it, as the static read does.
+	if read, ok := ctx.model.resolver.ReadMember(sym, name); ok && read != nil {
+		return read, false
+	}
 	return hidden, true
 }
 

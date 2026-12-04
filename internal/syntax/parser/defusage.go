@@ -5072,22 +5072,159 @@ func (p *Parser) pastBracketed(from int) int {
 	return from
 }
 
-// atPayloadDeclaration reports whether the payload after `of` declares a feature
-// of its own (`of name : T`, `of name[1] : T`) rather than stating only the
-// payload's type (`of T`, `of T[1]`). The declaration form is the Payload
-// alternative carrying a PayloadFeatureSpecializationPart (SysML.xtext:1303),
-// whose multiplicity may precede the typing.
+// atPayloadDeclaration reports whether the payload after `of` declares a feature of its own
+// (`of p : T`, `of :>> payload`) rather than stating only its type (`of T`, `of [1] T`).
 func (p *Parser) atPayloadDeclaration() bool {
-	if !p.atName() {
+	if p.atKeywordLedPayloadType() {
 		return false
 	}
-	// The multiplicity part may close with `ordered` and `nonunique`
-	// (MultiplicityPart) before the typing: `of p[1] ordered : T`.
-	at := p.pastBracketed(1)
-	for tok := p.peekN(at); tok.Kind == lexer.Keyword && (tok.KeywordID == "ordered" || tok.KeywordID == "nonunique"); tok = p.peekN(at) {
+	if p.at(lexer.Lt) || p.atFlowPayloadSpecializationAt(0) {
+		// A short name or a specialization opens only a declared payload (SysML.xtext Payload).
+		return true
+	}
+	at := 0
+	if p.atNameAt(0) && !p.atPayloadFlagAt(0) {
+		at = 1
+	}
+	// The multiplicity part, with its `ordered` and `nonunique`, may come before the specializations.
+	at = p.pastBracketed(at)
+	for p.atPayloadFlagAt(at) {
 		at++
 	}
-	return p.peekN(at).Kind == lexer.Colon
+	return p.peekN(at).Kind == lexer.Colon || p.atFlowPayloadSpecializationAt(at) ||
+		p.atPayloadTypingKeywordAt(at) || p.atPayloadValueAt(at)
+}
+
+// atPayloadFlagAt reports whether the token i ahead is the `ordered` or `nonunique` of a multiplicity part.
+func (p *Parser) atPayloadFlagAt(i int) bool {
+	t := p.peekN(i)
+	return t.Kind == lexer.Keyword && (t.KeywordID == "ordered" || t.KeywordID == "nonunique")
+}
+
+// atPayloadTypingKeywordAt reports whether the token i ahead opens a typing spelled `defined by` or `typed by`.
+func (p *Parser) atPayloadTypingKeywordAt(i int) bool {
+	t, by := p.peekN(i), p.peekN(i+1)
+	return t.Kind == lexer.Keyword && (t.KeywordID == "defined" || t.KeywordID == "typed") &&
+		by.Kind == lexer.Keyword && by.KeywordID == "by"
+}
+
+// atPayloadValueAt reports whether the token i ahead opens a payload's value part: `=`, `:=` or `default`.
+func (p *Parser) atPayloadValueAt(i int) bool {
+	t := p.peekN(i)
+	return t.Kind == lexer.Eq || t.Kind == lexer.ColonEq || t.Kind == lexer.Keyword && t.KeywordID == "default"
+}
+
+// atKeywordLedPayloadType reports whether the payload after `of` states only a type whose first
+// word is a clause keyword (`of subsets::Fuel`, `of [1] default from a to b`): no target or value follows it.
+func (p *Parser) atKeywordLedPayloadType() bool {
+	at := p.pastBracketed(0)
+	if t := p.peekN(at); t.Kind != lexer.Keyword {
+		return false
+	} else if t.KeywordID != "default" && !p.atFlowPayloadSpecializationAt(at) {
+		return false
+	}
+	next := p.peekN(at + 1)
+	switch next.Kind {
+	case lexer.ColonColon, lexer.Dot, lexer.LBracket, lexer.Semicolon:
+		return true
+	case lexer.LBrace:
+		// A flow's body follows the type; a braced value (`of default {true} from a to b`) is followed by the ends.
+		after := p.peekN(p.pastBraced(at + 1))
+		return after.Kind != lexer.Keyword || after.KeywordID != "from" && after.KeywordID != "to"
+	case lexer.Keyword:
+		return (next.KeywordID == "from" || next.KeywordID == "to") && p.peekN(at+2).Kind != lexer.ColonColon
+	}
+	return false
+}
+
+// pastBraced returns the index after the `{ … }` group that opens at from, or from when none closes.
+func (p *Parser) pastBraced(from int) int {
+	depth := 0
+	for i := from; p.peekN(i).Kind != lexer.EOF; i++ {
+		switch p.peekN(i).Kind {
+		case lexer.LBrace:
+			depth++
+		case lexer.RBrace:
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return from
+}
+
+// atFlowPayloadSpecializationAt reports whether the token i ahead opens a subsetting, redefinition,
+// reference subsetting or cross subsetting of a declared payload; its typing opens with `:`.
+func (p *Parser) atFlowPayloadSpecializationAt(i int) bool {
+	t := p.peekN(i)
+	switch t.Kind {
+	case lexer.ColonGt, lexer.ColonGtGt, lexer.ColonColonGt, lexer.EqGt:
+		return true
+	case lexer.Keyword:
+		switch t.KeywordID {
+		case "subsets", "redefines", "references", "crosses":
+			return true
+		}
+	}
+	return false
+}
+
+// atFlowEndKeyword reports whether the cursor is at the `from` or `to` that opens a flow's
+// ends: both are reserved, so neither names a payload or its type unless quoted.
+func (p *Parser) atFlowEndKeyword() bool {
+	return (p.atKeyword("from") || p.atKeyword("to")) && p.peekN(1).Kind != lexer.ColonColon
+}
+
+// parsePayloadType reads the type a payload states alone (`of T`), which the reserved
+// `from` and `to` do not spell: they are reported and left to the ends.
+func (p *Parser) parsePayloadType() ast.Node {
+	if p.atFlowEndKeyword() {
+		p.error(p.peek().Span, fmt.Sprintf("expected the payload's type before `%s`", p.peek().KeywordID))
+		return nil
+	}
+	return p.parseRelationshipTarget() // a feature chain as well as a qualified name
+}
+
+// parsePayloadSpecializations reads the feature specializations of a declared payload at the
+// cursor, and no other clause of a feature (SysML.xtext PayloadFeatureSpecializationPart).
+func (p *Parser) parsePayloadSpecializations(u *ast.Usage) {
+	for p.at(lexer.Colon) || p.atFlowPayloadSpecializationAt(0) || p.atPayloadTypingKeywordAt(0) {
+		clauseTok := p.peek()
+		kind, _ := p.relationshipClauseKind(true)
+		typedBy := p.typedBySpan(clauseTok)
+		for more := true; more; more = p.accept2(lexer.Comma) {
+			if p.atFlowEndKeyword() {
+				// The ends follow where a target is missing: `from` and `to` are left to open them.
+				p.error(p.peek().Span, fmt.Sprintf("expected the target of `%s` before `%s`", relationshipClauseSpelling(kind, false), p.peek().KeywordID))
+				break
+			}
+			p.reportReservedWordInTarget()
+			r := p.parseRelationshipClauseTarget(kind)
+			r.TypedBy, typedBy = typedBy, source.Span{}
+			u.Relationships = append(u.Relationships, r)
+		}
+	}
+}
+
+// reportReservedWordInTarget reports the first unquoted reserved word among the names of the target
+// at the cursor, which names an element only as an unrestricted name (KerML 8.2.2.3); it consumes nothing.
+func (p *Parser) reportReservedWordInTarget() {
+	i := 0
+	if p.at(lexer.Tilde) {
+		i++
+	}
+	for ; ; i += 2 {
+		t := p.peekN(i)
+		if t.Kind == lexer.Keyword && p.reservedWord(t.KeywordID) {
+			p.error(t.Span, fmt.Sprintf("`%s` is a reserved word and names nothing here: write it as an unrestricted name (`'%s'`)", t.KeywordID, t.KeywordID))
+			return
+		}
+		if next := p.peekN(i + 1).Kind; t.Kind != lexer.Identifier && t.Kind != lexer.UnrestrictedName ||
+			next != lexer.ColonColon && next != lexer.Dot {
+			return
+		}
+	}
 }
 
 // parsePayloadFlags reads the `ordered` and `nonunique` of a declared payload's
@@ -5126,36 +5263,30 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			payloadUsage := &ast.Usage{
 				Kind: ast.UsageAttribute, // default to attribute
 			}
-			payloadUsage.Ident = p.parseIdentification()
+			// `ordered` and `nonunique` belong to the multiplicity part, so they do not name the payload.
+			payloadUsage.Ident = p.parseIdentificationStopping("ordered", "nonunique")
 
-			// A PayloadFeatureSpecializationPart takes the multiplicity part on
-			// either side of the typing (SysML-textual-bnf :859-862), and a
-			// multiplicity part is `[m]` with `ordered`/`nonunique` after it
-			// (MultiplicityPart, :496-500).
+			// The multiplicity part comes before the specializations or among them, once, with its
+			// `ordered` and `nonunique` after it (SysML.xtext PayloadFeatureSpecializationPart).
 			if p.at(lexer.LBracket) {
 				payloadUsage.Multiplicity = p.parseMultiplicity()
 			}
 			p.parsePayloadFlags(payloadUsage)
-
-			// Parse typing relationship
-			if p.accept2(lexer.Colon) {
-				typeName := p.parseQualifiedName()
-				if typeName != nil {
-					payloadUsage.Relationships = append(payloadUsage.Relationships, &ast.Relationship{
-						Kind:   ast.RelTyping,
-						Target: typeName,
-					})
-				}
-			}
+			reported := len(p.Diagnostics)
+			p.parsePayloadSpecializations(payloadUsage)
 			if payloadUsage.Multiplicity == nil && p.at(lexer.LBracket) {
 				payloadUsage.Multiplicity = p.parseMultiplicity()
 			}
 			p.parsePayloadFlags(payloadUsage)
-
-			// Parse optional value assignment: = expr
-			if op, ok := p.accept(lexer.Eq); ok {
-				payloadUsage.ValueOperatorSpan = op.Span
-				payloadUsage.Value = p.ParseExpression()
+			p.parsePayloadSpecializations(payloadUsage)
+			p.parseUsageValue(payloadUsage)
+			if len(payloadUsage.Relationships) == 0 && len(p.Diagnostics) == reported {
+				if payloadUsage.Value == nil {
+					p.error(p.peek().Span, "expected what the payload is after its name: a typing (`of p : T`), a subsetting or redefinition (`of p :>> payload`) or a value (SysML.xtext Payload)")
+				} else if payloadUsage.Multiplicity != nil || payloadUsage.IsOrdered || payloadUsage.IsNonunique {
+					// The multiplicity part belongs to the specialization part, which a payload stating only a value has not.
+					p.error(payloadUsage.ValueOperatorSpan, "a payload states a multiplicity, `ordered` or `nonunique` with a specialization: write its typing, subsetting or redefinition (`of p [1] : T = v`) or leave them out (SysML.xtext Payload, PayloadFeatureSpecializationPart)")
+				}
 			}
 
 			// The declaration is a member like any other, so it carries its own
@@ -5166,22 +5297,25 @@ func (p *Parser) parseFlowEnds(u *ast.Usage) {
 			// Store payload usage as member (nested in flow)
 			u.Members = append(u.Members, payloadUsage)
 			fe.PayloadDecl = payloadUsage
-			// Also store reference in FlowEnds for compatibility (create QualifiedName from identifier)
-			qn := &ast.QualifiedName{
-				Parts: []ast.NameSegment{
-					{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
-				},
+			// The flow refers to a declared payload by its name; one declaring none (`of :>> payload`)
+			// is reached through PayloadDecl, the feature it redefines being named once, there.
+			if payloadUsage.Ident.HasName() {
+				qn := &ast.QualifiedName{
+					Parts: []ast.NameSegment{
+						{Text: payloadUsage.Ident.Name, Span: payloadUsage.Ident.NameSpan},
+					},
+				}
+				qn.NodeSpan = payloadUsage.Ident.NameSpan
+				fe.Payload = qn
 			}
-			qn.NodeSpan = payloadUsage.Ident.NameSpan
-			fe.Payload = qn
 		} else if p.at(lexer.LBracket) {
 			// `of [1] Publish` — the multiplicity may precede the typing
 			// (SysML.xtext:1306).
 			fe.PayloadMultiplicity = p.parseMultiplicity()
-			fe.Payload = p.parseRelationshipTarget()
+			fe.Payload = p.parsePayloadType()
 		} else {
 			// Simple reference
-			fe.Payload = p.parseRelationshipTarget() // Allow feature chains, not just qualified names
+			fe.Payload = p.parsePayloadType()
 			// `of Publish[1]` — an OwnedFeatureTyping may be followed by an
 			// OwnedMultiplicity (SysML.xtext:1305).
 			if p.at(lexer.LBracket) {
