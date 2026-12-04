@@ -186,6 +186,85 @@
       (should (equal (buffer-string)
                      (with-temp-buffer (insert-file-contents golden) (buffer-string)))))))
 
+(defun sysml-test--indented (text)
+  "Return TEXT as `sysml-mode' indents it."
+  (with-temp-buffer
+    (insert text)
+    (sysml-mode)
+    (indent-region (point-min) (point-max))
+    (buffer-string)))
+
+(ert-deftest sysml-mode-indents-clause-operands-under-their-keyword ()
+  (should (equal (sysml-test--indented "dependency\nfrom\na,\nb\nto c;\npart p;\n")
+                 "dependency\n    from\n        a,\n        b\n    to c;\npart p;\n"))
+  ;; A clause whose keyword did not begin its line is an ordinary continuation.
+  (should (equal (sysml-test--indented "dependency from\na,\nb to c;\n")
+                 "dependency from\n    a,\n    b to c;\n")))
+
+(ert-deftest sysml-mode-indents-a-statement-after-a-body-at-its-own-level ()
+  (should (equal (sysml-test--indented "part def A {\ndoc /* d */\n:>> m = 1;\n}\n:> B;\n")
+                 "part def A {\n    doc /* d */\n    :>> m = 1;\n}\n:> B;\n")))
+
+(ert-deftest sysml-mode-reads-clause-keywords-only-as-code ()
+  (should (equal (sysml-test--indented "part 'from'\nx; // to\npart y\n\"and\";\n")
+                 "part 'from'\nx; // to\npart y\n\"and\";\n")))
+
+(ert-deftest sysml-mode-indents-past-a-multi-line-note ()
+  (should (equal (sysml-test--indented "part a //* a\nnote */\nsubsets\nb;\n//* n */\npart c;\n")
+                 "part a //* a\nnote */\n    subsets\n        b;\n//* n */\npart c;\n")))
+
+(ert-deftest sysml-mode-reads-a-long-statement-once ()
+  "Indenting the lines of one statement costs in their number, not its square."
+  (let ((lines 1000)
+        (reads 0))
+    (with-temp-buffer
+      (insert "package P { attribute table = (\n")
+      (dotimes (i lines) (insert (format "%d,\n" i)))
+      (insert "0); }\n")
+      (sysml-mode)
+      (let ((count (lambda (&rest _) (setq reads (1+ reads)))))
+        (advice-add 'sysml--read-token :before count)
+        (unwind-protect
+            (indent-region (point-min) (point-max))
+          (advice-remove 'sysml--read-token count)))
+      (goto-char (point-min))
+      (forward-line 1)
+      (should (looking-at-p "        0,$"))
+      (goto-char (point-max))
+      (forward-line -1)
+      (should (looking-at-p "        0); }$")))
+    ;; Each line reads the two tokens of the line above it and its own first.
+    (should (< reads (* 4 lines)))))
+
+(ert-deftest sysml-mode-indents-anew-after-an-edit-above ()
+  (sysml-test--with-buffer #'sysml-mode "part a\nsubsets\nb;\n"
+    (indent-region (point-min) (point-max))
+    (should (equal (buffer-string) "part a\n    subsets\n        b;\n"))
+    ;; Ending the statement on the first line changes what the others are.
+    (end-of-line)
+    (insert ";")
+    (indent-region (point-min) (point-max))
+    (should (equal (buffer-string) "part a;\nsubsets\n    b;\n"))
+    ;; A line indented on its own reads the statement as it now stands.
+    (goto-char (point-min))
+    (end-of-line)
+    (delete-char -1)
+    (forward-line 2)
+    (indent-according-to-mode)
+    (should (equal (buffer-string) "part a\nsubsets\n        b;\n"))))
+
+(ert-deftest sysml-mode-indents-a-blank-line-as-the-text-to-come ()
+  (dolist (case '(("attribute t = 1 +\n" . 4)
+                  ("part rim subsets\n" . 4)
+                  ("dependency\n    from\n" . 8)
+                  ("dependency\n    from a;\n" . 0)
+                  ("part def A {\n    doc /* d */\n" . 4)))
+    (with-temp-buffer
+      (insert (car case))
+      (sysml-mode)
+      (indent-according-to-mode)
+      (should (= (current-column) (cdr case))))))
+
 (ert-deftest sysml-mode-indents-nesting-and-closing-braces ()
   (with-temp-buffer
     (insert "package P {\npart def A {\nattribute x;\n}\n}\n")

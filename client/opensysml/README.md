@@ -599,6 +599,16 @@ compatible:
 
 The `Client` interface is sealed, so adding a method is not a breaking change.
 
+Four option types are functions over the generated request the call sends: `DiagnosticsOption`,
+`SymbolOption`, `EngineOption` and `CompareOption`. The client fills in the request first
+(`ModelHash` from the model; for `LookupSymbol` also `SymbolId` and `ResolveName`; for
+`CompareResults` also `Results`) and then runs the options in the order given. The options this
+package provides leave those fields alone, except `ByReportedID`, which clears `ResolveName`
+(`LookupSymbol` settles `ResolveName` again afterwards from a stated lookup kind and the service's
+capabilities). An option of your own receives the same request, so it can overwrite them and have
+the call answer for another model or symbol. The other option types set fields of a private struct
+and cannot.
+
 One thing is deliberately absent: generated model-ergonomics types (a Go struct
 per SysML definition). Models are read through `Symbol`, `Instance` and
 `Value`, which need no code generation step.

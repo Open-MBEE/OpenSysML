@@ -1406,6 +1406,9 @@ type instanceGraph struct {
 	All  []*JInstance // the root first
 	// Truncated reports that the instance bound cut the graph short.
 	Truncated bool
+	// Cutoffs are the warnings of a graph cut short, one per reason: they name
+	// the objects a feature value in All names by id that All does not hold.
+	Cutoffs []*JDiagnostic
 	// Errors are the typed failures behind every FeatureValue.Error in All.
 	Errors []error
 }
@@ -1424,6 +1427,9 @@ func instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance, idx *symb
 	var g instanceGraph
 	reached := rt.Traverse(inst, runtime.TraversalBounds{Depth: bounds.Depth, Objects: bounds.Instances})
 	g.Truncated = reached.Truncated
+	for _, note := range reached.CutoffNotes(runtime.TraversalBounds{Depth: bounds.Depth, Objects: bounds.Instances}, nil) {
+		g.Cutoffs = append(g.Cutoffs, &JDiagnostic{Severity: "warning", Code: note.Code, Message: note.Message})
+	}
 	for _, reach := range reached.Reaches {
 		pbInst := instanceToProto(rt, reach.Object, idx, ids, func(err error) { g.Errors = append(g.Errors, err) })
 		pbInst.ReachedBy = reachToProto(reach, idx)
