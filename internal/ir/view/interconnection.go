@@ -922,7 +922,7 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
-	return qualifiedText(usage.FlowEnds.Payload)
+	return payloadName(usage.FlowEnds)
 }
 
 // isBindingUsage reports whether a symbol is a binding equating two features,

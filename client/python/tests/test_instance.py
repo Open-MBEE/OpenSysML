@@ -426,3 +426,56 @@ class TestInstanceReach:
         root = InstancePath(sysml_pb2.InstancePath(root=sysml_pb2.InstanceRoot(instance_id=7)))
         assert str(root) == "#7"
         assert root.steps == []
+
+
+def test_instance_reports_a_graph_cut_short():
+    """A cutoff warning makes the graph incomplete on every instance of it,
+    and the unexpanded child stays an InstanceRef."""
+    from opensysml.diagnostic import Diagnostic
+
+    vehicle, graph = vehicle_graph()
+    vehicle.feature_values["spare"].CopyFrom(scalar_feature("spare", instance_id=7))
+    diagnostics = [
+        Diagnostic(sysml_pb2.Diagnostic(severity="warning", code="choice-point", message="took a")),
+        Diagnostic(sysml_pb2.Diagnostic(
+            severity="warning", code="graph-recursive-type",
+            message="graph stops at a recursive type: 1 object not expanded: spare -> #7 (a Vehicle within a Vehicle)",
+        )),
+    ]
+    inst = Instance(vehicle, graph, _diagnostics=diagnostics)
+
+    assert inst.complete is False
+    assert [d.code for d in inst.diagnostics] == ["choice-point", "graph-recursive-type"]
+    assert [d.code for d in inst.cutoffs] == ["graph-recursive-type"]
+    assert "spare -> #7" in inst.cutoffs[0].message
+    assert inst.spare == InstanceRef(7)
+    assert inst.engine.complete is False
+    assert inst.engine.cutoffs[0] is inst.cutoffs[0]
+
+
+def test_instance_without_cutoff_warnings_is_complete():
+    """A graph with no cutoff warning is whole where the service reports cuts,
+    other diagnostics or none."""
+    from opensysml.diagnostic import Diagnostic
+
+    vehicle, graph = vehicle_graph()
+    whole = Instance(vehicle, graph, _cutoffs_reported=True)
+    assert whole.complete is True
+    assert whole.engine.complete is True
+    assert whole.diagnostics == []
+    noted = Instance(vehicle, graph, _cutoffs_reported=True, _diagnostics=[
+        Diagnostic(sysml_pb2.Diagnostic(severity="warning", code="choice-point", message="took a")),
+    ])
+    assert noted.complete is True and len(noted.diagnostics) == 1
+
+
+def test_instance_completeness_is_unknown_where_the_service_does_not_say():
+    """A graph from a response that reports no cuts (a verification's, or an
+    older service's) is not claimed whole: it may name ids it does not hold."""
+    vehicle, graph = vehicle_graph()
+    vehicle.feature_values["spare"].CopyFrom(scalar_feature("spare", instance_id=7))
+    inst = Instance(vehicle, graph)
+    assert inst.spare == InstanceRef(7)
+    assert inst.complete is None
+    assert inst.engine.complete is None
+    assert inst.cutoffs == []

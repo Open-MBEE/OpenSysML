@@ -1,0 +1,1 @@
+- The VS Code diagram panel sizes a view frame to hold its name tab beside its expose list, and keeps both clear of the diagram, so a narrow view no longer has its name, its exposes and its nodes printed over each other. A container also leaves room under a member for the name of a port no connection reaches, which used to cross the container's border.

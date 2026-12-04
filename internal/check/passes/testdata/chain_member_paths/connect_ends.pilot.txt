@@ -1,0 +1,8 @@
+connect_ends.sysml:25:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:28:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:29:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:30:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:31:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:32:16: error: Couldn't resolve reference to Element 'source'.
+connect_ends.sysml:37:16: error: Couldn't resolve reference to Element 'e1'.
+connect_ends.sysml:41:16: error: Couldn't resolve reference to Element 'target'.

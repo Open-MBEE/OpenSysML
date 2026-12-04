@@ -1979,7 +1979,7 @@ Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 
@@ -2376,6 +2376,9 @@ Two documents the workspace loads declare the same `library package`: two copies
 | [`action-step-order-open`](#action-step-order-open) | warning | a succession that does not order a step's repetitions |
 | [`action-step-order-unsatisfiable`](#action-step-order-unsatisfiable) | warning | succession multiplicities that exclude the step's count |
 | [`choice-point`](#choice-point) | warning | a run that chose among several enabled transitions or successions |
+| [`graph-depth-bound`](#graph-depth-bound) | warning | an instance graph cut at its depth bound |
+| [`graph-object-bound`](#graph-object-bound) | warning | an instance graph cut short at its object bound |
+| [`graph-recursive-type`](#graph-recursive-type) | warning | an instance graph stopped where a type contains its own kind |
 | [`guard-unevaluable`](#guard-unevaluable) | warning | a guard the run could not evaluate |
 | [`random-draw`](#random-draw) | warning | a run that drew a random value |
 | [`runtime.materialize`](#runtimematerialize) | error | a feature value the run could not materialize |
@@ -2418,6 +2421,24 @@ The multiplicities written on the successions into and out of a repeated step ad
 **warning** · Runtime · a run that chose among several enabled transitions or successions
 
 Several transitions or successions were enabled at once and the model does not say which to take; the run took the one the message names. Add guards that make the choice, or accept the recorded choice.
+
+#### `graph-depth-bound`
+
+**warning** · Runtime · an instance graph cut at its depth bound
+
+The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.
+
+#### `graph-object-bound`
+
+**warning** · Runtime · an instance graph cut short at its object bound
+
+The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.
+
+#### `graph-recursive-type`
+
+**warning** · Runtime · an instance graph stopped where a type contains its own kind
+
+A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. No bound lifts this stop; read on from the reference (`%features <object>.<path>`).
 
 #### `guard-unevaluable`
 

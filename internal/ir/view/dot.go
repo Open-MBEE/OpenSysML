@@ -943,8 +943,24 @@ func (w *dotWriter) placeNodes(roots []*Node, edges []Edge) {
 	if len(derived) == 0 && len(w.spread) == 0 {
 		return
 	}
-	for _, node := range derived {
-		w.boxes[node.ID] = w.derivedBox(node, edges)
+	// A node placed by its neighbours waits for one of them to have a box; one with none takes
+	// its place under its siblings.
+	for waiting := derived; len(waiting) > 0; {
+		var later []*Node
+		for _, node := range waiting {
+			if box, ok := w.derivedBox(node, edges); ok {
+				w.boxes[node.ID] = box
+			} else {
+				later = append(later, node)
+			}
+		}
+		if len(later) == len(waiting) {
+			for _, node := range later {
+				w.boxes[node.ID] = w.besideSiblings(node)
+			}
+			break
+		}
+		waiting = later
 	}
 	for _, root := range roots {
 		w.reboxClusters(root)
@@ -1047,9 +1063,21 @@ const dotEndGap = 20
 // derivedBox is the box of a start or final node its neighbours place: centred
 // over the nodes its edges go to and dotEndGap above the topmost, or under the
 // nodes its edges come from and dotEndGap below the lowest.
-func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
+func (w *dotWriter) derivedBox(node *Node, edges []Edge) (nodeBox, bool) {
 	width, height := w.labels.dotBox(node)
+	if !endKind(node.Kind) {
+		if box, ok := w.betweenBox(node, edges, width, height); ok {
+			return box, true
+		}
+	}
 	start := node.Kind == startKind || node.Kind == "initial"
+	if !endKind(node.Kind) {
+		// A node with no name only the nodes after it place stands above them.
+		start = !slices.ContainsFunc(edges, func(e Edge) bool {
+			_, boxed := w.boxes[e.From]
+			return e.To == node.ID && boxed
+		})
+	}
 	var sum, n float64
 	edge := math.Inf(1)
 	if !start {
@@ -1072,11 +1100,57 @@ func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
 			edge = math.Max(edge, box.high.Y)
 		}
 	}
+	if n == 0 {
+		return nodeBox{}, false
+	}
 	cx := sum / n
 	if start {
-		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}
+		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}, true
 	}
-	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}
+	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}, true
+}
+
+// besideSiblings is the box of a node with no name and no edge: dotEndGap under the lowest
+// of the boxed nodes drawn beside it, at the left of the leftmost.
+func (w *dotWriter) besideSiblings(node *Node) nodeBox {
+	width, height := w.labels.dotBox(node)
+	left, bottom := math.Inf(1), math.Inf(-1)
+	if parent := w.placement.parents[node.ID]; parent != nil {
+		for _, sibling := range parent.Children {
+			if box, ok := w.boxes[sibling.ID]; ok && sibling != node {
+				left, bottom = math.Min(left, box.low.X), math.Max(bottom, box.high.Y)
+			}
+		}
+	}
+	if math.IsInf(left, 0) {
+		left, bottom = 0, -dotEndGap
+	}
+	return nodeBox{low: Point{X: left, Y: bottom + dotEndGap}, high: Point{X: left + width, Y: bottom + dotEndGap + height}}
+}
+
+// betweenBox is the box of a node with no name its neighbours place: centred midway between
+// the nodes its edges come from and those they go to, when both sides have a box.
+func (w *dotWriter) betweenBox(node *Node, edges []Edge, width, height float64) (nodeBox, bool) {
+	var from, to Point
+	var froms, tos float64
+	for _, e := range edges {
+		other, ok := edgeOtherEnd(e, node.ID)
+		box, boxed := w.boxes[other]
+		if !ok || !boxed || other == node.ID {
+			continue
+		}
+		c := box.centre()
+		if e.To == node.ID {
+			from, froms = Point{X: from.X + c.X, Y: from.Y + c.Y}, froms+1
+		} else {
+			to, tos = Point{X: to.X + c.X, Y: to.Y + c.Y}, tos+1
+		}
+	}
+	if froms == 0 || tos == 0 {
+		return nodeBox{}, false
+	}
+	cx, cy := (from.X/froms+to.X/tos)/2, (from.Y/froms+to.Y/tos)/2
+	return nodeBox{low: Point{X: cx - width/2, Y: cy - height/2}, high: Point{X: cx + width/2, Y: cy + height/2}}, true
 }
 
 // dotReach is the distance from the centre of a node's shape to its border along

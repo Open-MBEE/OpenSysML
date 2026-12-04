@@ -3303,6 +3303,9 @@ export type InstantiateResponse = Message<"sysml.InstantiateResponse"> & {
   error: string;
 
   /**
+   * A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+   * here names the references `instances` leaves out; without one it is whole.
+   *
    * @generated from field: repeated sysml.Diagnostic diagnostics = 3;
    */
   diagnostics: Diagnostic[];
