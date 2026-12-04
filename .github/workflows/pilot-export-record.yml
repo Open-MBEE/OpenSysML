@@ -12,6 +12,13 @@ on:
       - 'tools/referee/diff/testdata/**'
       - 'docs/manual/examples/**'
       - 'tools/oracle/errata/**'
+      - 'internal/workspace/libs/errata/**'
+      # The pinned roots are downloaded, and the specification examples extracted, by these.
+      - scripts/download-training-examples.sh
+      - scripts/download-pilot-corpora.sh
+      - scripts/download-spec-examples.sh
+      - 'tools/cmd/spec-examples/**'
+      - 'tools/oracle/specexamples/**'
       - scripts/pilot-pin.sh
       - 'scripts/pilot-json-exporter/**'
       - scripts/download-pilot-json-exporter.sh

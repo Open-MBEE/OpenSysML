@@ -129,7 +129,8 @@ func TestDevelopPushesRecordThePilotExportTheirInputsMoved(t *testing.T) {
 	for _, input := range []string{
 		"internal/workspace/libs/stdlib/**", "examples/**", "tests/testdata/**", "tools/referee/diff/testdata/**",
 		"docs/manual/examples/**", "tools/oracle/errata/**", "scripts/pilot-pin.sh", "scripts/pilot-json-exporter/**",
-		"scripts/download-pilot-json-exporter.sh",
+		"scripts/download-pilot-json-exporter.sh", "internal/workspace/libs/errata/**", "scripts/download-training-examples.sh",
+		"scripts/download-pilot-corpora.sh", "scripts/download-spec-examples.sh", "tools/cmd/spec-examples/**", "tools/oracle/specexamples/**",
 	} {
 		if !strings.Contains(raw, "      - '"+input+"'\n") && !strings.Contains(raw, "      - "+input+"\n") {
 			t.Errorf("pilot-export-record.yml does not run on a push that changes %s, an input of the record's key", input)
