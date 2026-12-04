@@ -524,6 +524,7 @@ func (ctx *Context) markJournal() journalMark {
 // values written, the other changes noted, the bus, the clock, the objects made,
 // the behaviors attached and the trace recorded. The journal is cut back to the mark.
 func (ctx *Context) rollbackJournal(mark journalMark) {
+	restored := len(ctx.journalWrites) > mark.writes || len(ctx.journalUndos) > mark.undos || len(ctx.created) > mark.created
 	for i := len(ctx.journalWrites) - 1; i >= mark.writes; i-- {
 		*ctx.journalWrites[i].fv = ctx.journalWrites[i].prior
 	}
@@ -535,7 +536,9 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 	ctx.journalUndos = dropFrom(ctx.journalUndos, mark.undos)
 	ctx.messages = slices.Clone(mark.messages)
 	ctx.bus.cuts++
-	ctx.writes++
+	if restored {
+		ctx.writes++
+	}
 	ctx.workChanged()
 	ctx.abandonCreationSince(mark.created, mark.attached)
 	ctx.clock.now, ctx.clock.waiters = mark.clockNow, mark.clockWaiters
