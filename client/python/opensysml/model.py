@@ -999,8 +999,8 @@ class Model:
             MissingCapabilityError: If the service predates ``instance_fetch``
 
         Example:
-            >>> leaf = root["leaves"][-1]     # an InstanceRef past the bound
-            >>> model.get_instance(leaf).mass
+            >>> leaves = root["leaves"]       # ends in InstanceRefs past the bound
+            >>> model.get_instance(leaves[-1]).mass
             7
         """
         return self._client.get_instance(instance, self._hash)
