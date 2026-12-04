@@ -415,14 +415,24 @@ func (ctx *Context) messageReaches(m Message, name, port string, self *Instance)
 	return false, nil
 }
 
-// portInstanceID is the identity of the port object a dotted port path of
-// holder names, materializing it; 0 where the path names no port object.
+// portInstanceID is the identity of the port object a dotted port path of holder names, materializing
+// it; 0 where it names none. A path that named one is not walked again while what it read stands.
 func (ctx *Context) portInstanceID(holder *Instance, port string) (int64, error) {
 	if holder == nil || port == "" {
 		return 0, nil
 	}
+	key := portPath{holder: holder, port: port}
+	if ctx.portIdentities.writes != ctx.writes {
+		ctx.portIdentities = portIdentities{writes: ctx.writes}
+	} else if known, ok := ctx.portIdentities.named[key]; ok && known.stands(ctx) {
+		for _, step := range known.steps {
+			ctx.noteRead(step.object, step.fv)
+		}
+		return known.id, nil
+	}
 	current := holder
 	segments := strings.Split(port, ".")
+	steps := make([]portStep, 0, len(segments))
 	for i, segment := range segments {
 		fv, held := current.FeatureValues[segment]
 		if !held || (i == len(segments)-1 && !isPortFeature(fv.Feature)) {
@@ -435,9 +445,63 @@ func (ctx *Context) portInstanceID(holder *Instance, port string) (int64, error)
 		if !ok {
 			return 0, nil
 		}
+		steps = append(steps, portStep{object: current, feature: segment, fv: fv, holds: next})
 		current = next
 	}
+	// The walk's own first reads are writes: the memo is kept under the mark they leave.
+	if ctx.portIdentities.writes != ctx.writes || ctx.portIdentities.named == nil {
+		ctx.portIdentities = portIdentities{writes: ctx.writes, named: map[portPath]portIdentity{}}
+	}
+	ctx.portIdentities.named[key] = portIdentity{id: current.ID, steps: steps}
 	return current.ID, nil
+}
+
+// portIdentities memoizes the port objects dotted paths named while no feature value is written or
+// restored: a machine scanning the bus asks for the same few ports once per message it examines.
+type portIdentities struct {
+	writes uint64
+	named  map[portPath]portIdentity
+}
+
+// portPath is a dotted port path read from the object holding its first feature.
+type portPath struct {
+	holder *Instance
+	port   string
+}
+
+// portIdentity is the port object a path named and the reads that reached it.
+type portIdentity struct {
+	id    int64
+	steps []portStep
+}
+
+// portStep is one feature of a port path: the object read, the feature value
+// read from it and the object that value held.
+type portStep struct {
+	object  *Instance
+	feature string
+	fv      *FeatureValue
+	holds   *Instance
+}
+
+// stands reports whether walking the path again would read what it read, which the write mark does
+// not settle: an object on it may have been destroyed or dropped since, or a feature of it refused.
+func (p portIdentity) stands(ctx *Context) bool {
+	for _, step := range p.steps {
+		if _, destroyed := ctx.Destroyed(step.object); destroyed {
+			return false
+		}
+		fv := step.fv
+		if step.object.FeatureValues[step.feature] != fv || !fv.Materialized ||
+			fv.Value.Kind != ValInstance || fv.Value.Instance != step.holds.ID ||
+			ctx.instances[step.holds.ID] != step.holds {
+			return false
+		}
+		if ctx.settledRefusals[featureValueRef{instance: step.object.ID, feature: step.feature}] != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // postVia routes a message out of a sending port: every port joined to it that

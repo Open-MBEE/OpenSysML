@@ -351,6 +351,8 @@ type Context struct {
 	// values written or restored. A machine's poll of the bus is memoized on them.
 	bus    busSerials
 	writes uint64
+	// portIdentities is the port objects the paths asked for named since the last write.
+	portIdentities portIdentities
 	// polling, while a machine scans the bus, notes what the scan read beyond it.
 	polling *pendingMemo
 	// mail, while a state's do behavior runs, is where its accepts look in place
