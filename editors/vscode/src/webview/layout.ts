@@ -308,18 +308,21 @@ export function layoutCanvas(
   );
   rerouteAroundBoxes(edges, placed, roots, overrides, auto, routing);
   return coveringHeld(
-    coveringDrawn({
-      roots,
-      nodes: placed,
-      edges,
-      origin: { x: 0, y: 0 },
-      width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
-      height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
-      placeable: PLACEABLE_KINDS.has(result.kind),
-      routing,
-      notices: clippingNotice(placed),
-      frame: result.frame,
-    }),
+    coveringDrawn(
+      {
+        roots,
+        nodes: placed,
+        edges,
+        origin: { x: 0, y: 0 },
+        width: Math.max(2 * MARGIN, result.canvas?.width ?? 0),
+        height: Math.max(2 * MARGIN, result.canvas?.height ?? 0),
+        placeable: PLACEABLE_KINDS.has(result.kind),
+        routing,
+        notices: clippingNotice(placed),
+        frame: result.frame,
+      },
+      overrides.held !== undefined,
+    ),
     overrides.held,
   );
 }
@@ -362,7 +365,8 @@ export function frameBoxes(frame: RenderFrame): FrameBoxes {
 // coveringDrawn is a layout's canvas grown to cover everything drawn, with the margin around it:
 // every node with its ports and labels, every edge with its arrowheads and label, wherever they lie.
 // A view frame's tab and info compartments take a band above and below what is drawn, side by side.
-function coveringDrawn(layout: CanvasLayout): CanvasLayout {
+// A gesture's preview takes no band above: the canvas must not move under the pointer for a drag inside it.
+function coveringDrawn(layout: CanvasLayout, preview = false): CanvasLayout {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -391,7 +395,10 @@ function coveringDrawn(layout: CanvasLayout): CanvasLayout {
     : 0;
   const origin = {
     x: left < layout.origin.x ? left - MARGIN : layout.origin.x,
-    y: top < layout.origin.y || (boxes !== undefined && top - above < layout.origin.y) ? top - above : layout.origin.y,
+    y:
+      top < layout.origin.y || (boxes !== undefined && !preview && top - above < layout.origin.y)
+        ? top - above
+        : layout.origin.y,
   };
   return {
     ...layout,

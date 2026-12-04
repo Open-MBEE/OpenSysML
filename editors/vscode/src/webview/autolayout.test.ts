@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
 import { AUTO_LAYOUT_LIMIT, autoLayout, type AutoLayout } from "./autolayout";
-import { GAP, labelSize, layoutCanvas, nodeExtent, portFace, type Box } from "./layout";
+import { GAP, labelSize, layoutCanvas, movedNode, nodeExtent, overridesOf, portFace, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
 
@@ -488,5 +488,25 @@ test("a member of a box of stated size is drawn where it fits without room for a
   const drawn = layoutCanvas(result, {}, laid).nodes;
   for (const id of ["inner", "leaf"]) {
     assert.equal(drawn.get(id)!.clipped, false, `${id} is drawn`);
+  }
+});
+
+test("a drag's preview keeps a framed view's canvas where it is while the node stays inside it", async () => {
+  const result = rendering([node("a", "a"), node("b", "b")], [], {
+    frame: { name: "V::v", exposes: ["expose A::a", "expose A::b"] },
+  });
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const layout = layoutCanvas(result, {}, laid);
+  const top = layout.nodes.get("a")!.box.y;
+  assert.ok(top > 1, "the dragged node has room above it on the canvas");
+  for (const dy of [-1, 1 - top]) {
+    const moved = overridesOf(movedNode(layout, "a", 0, dy)!);
+    assert.deepEqual(
+      layoutCanvas(result, { ...moved, held: layout }, laid).origin,
+      layout.origin,
+      `a drag of ${dy} moves the canvas under the pointer`,
+    );
+    assert.ok(layoutCanvas(result, moved, laid).origin.y < layout.origin.y, "the dropped node's canvas has the frame's band above it");
   }
 });
