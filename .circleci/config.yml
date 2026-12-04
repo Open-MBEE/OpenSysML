@@ -872,8 +872,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # The race test's shards but the runtime's corpus ones: without -race the runtime runs whole in about 19 minutes.
-    parallelism: 21
+    # The race test's shards but the runtime's corpus ones, and the Makefile's two coverage-only shards.
+    parallelism: 23
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -894,9 +894,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name.
-            # cmd/sysml has its own node: its exploration budgets took 23-30 minutes on the rest node.
-            shards=(runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli)
+            # tests/export, tests/corpus, internal/exec/runtime and cmd/sysml (once part of the rest node) each overran
+            # 30 minutes whole, so make coverage-shard splits them by test name (the Makefile's COVERAGE_SELECT).
+            shards=(runtime runtime-robustness model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli cli-exploration)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1

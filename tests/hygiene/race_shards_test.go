@@ -99,13 +99,22 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	if !slices.Equal(race, slices.Sorted(slices.Values(shards))) {
 		t.Errorf("race job nodes %q and the sweep job run shards %v, scripts/race-shard.sh %v", raceNodes, race, shards)
 	}
-	// The coverage job has no corpus shards of the runtime: without -race the package runs
-	// whole in its runtime shard.
-	wantCoverage := slices.DeleteFunc(slices.Clone(shards), func(s string) bool {
-		return s == "runtime-corpus" || s == "runtime-exploration"
-	})
+	// The coverage job has no corpus shards of the runtime, which are short without -race;
+	// each coverage-only shard follows the race shard it is cut from.
+	var wantCoverage []string
+	for _, s := range shards {
+		if s == "runtime-corpus" || s == "runtime-exploration" {
+			continue
+		}
+		wantCoverage = append(wantCoverage, s)
+		for _, only := range coverageOnlyShards {
+			if only.parent == s {
+				wantCoverage = append(wantCoverage, only.shard)
+			}
+		}
+	}
 	if !slices.Equal(coverage, wantCoverage) {
-		t.Errorf("coverage job shards %v, want the race shards but the runtime's corpus shards %v", coverage, wantCoverage)
+		t.Errorf("coverage job shards %v, want the race shards but the runtime's corpus shards, with the coverage-only ones %v", coverage, wantCoverage)
 	}
 	makeCoverage := strings.Fields(firstSubmatch(t, makefileCoverage, makefile, "Makefile COVERAGE_SHARDS"))
 	if !slices.Equal(coverage, makeCoverage) {
@@ -217,6 +226,54 @@ func TestRuntimeCorpusPatternPartitionsTheRuntimeTests(t *testing.T) {
 	}
 	if !corpus.MatchString(name) {
 		t.Errorf("RACE_RUNTIME_EXPLORATION names %s, which RACE_RUNTIME_CORPUS does not match", name)
+	}
+}
+
+// coverageOnlyShards are the shards make coverage-shard cuts by test name from a race
+// shard's packages: the pattern's Makefile variable and the package whose tests it names.
+var coverageOnlyShards = []struct{ shard, parent, variable, dir string }{
+	{"runtime-robustness", "runtime", "COVERAGE_RUNTIME_ROBUSTNESS", raceRuntimeDir},
+	{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "../../cmd/sysml"},
+}
+
+// TestCoverageOnlyShardsSelectTestsOfTheirPackage: a coverage-only shard runs with -run what its parent
+// skips, so the pattern must match some tests of the package and not all, under a name no race shard has.
+func TestCoverageOnlyShardsSelectTestsOfTheirPackage(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	shards := raceShards(t)
+	for _, only := range coverageOnlyShards {
+		if slices.Contains(shards, only.shard) || !slices.Contains(shards, only.parent) {
+			t.Errorf("%s: want a name scripts/race-shard.sh does not accept, cut from a shard it does (%s)", only.shard, only.parent)
+		}
+		if !strings.Contains(makefile, "\nCOVERAGE_PARENT_"+only.shard+" := "+only.parent+"\n") {
+			t.Errorf("%s: the Makefile has no COVERAGE_PARENT_%s := %s", only.shard, only.shard, only.parent)
+		}
+		for _, line := range []string{
+			"COVERAGE_SELECT_" + only.parent + " = -skip '$(" + only.variable + ")'",
+			"COVERAGE_SELECT_" + only.shard + " = -run '$(" + only.variable + ")'",
+		} {
+			if !strings.Contains(makefile, "\n"+line+"\n") {
+				t.Errorf("%s: the Makefile has no %q", only.shard, line)
+			}
+		}
+		definition := regexp.MustCompile(`(?m)^` + only.variable + ` := (.+)$`)
+		pattern := regexp.MustCompile(strings.ReplaceAll(firstSubmatch(t, definition, makefile, "Makefile "+only.variable), "$$", "$"))
+		tests := topLevelTests(t, only.dir)
+		matched := 0
+		for _, name := range tests {
+			matched += btoi(pattern.MatchString(name))
+		}
+		if matched == 0 || matched == len(tests) {
+			t.Errorf("%s matches %d of the %d tests of %s, want some and not all", only.variable, matched, len(tests), only.dir)
+		}
+		// An alternation names its tests one by one; a renamed test would silently leave the shard.
+		if alternatives := regexp.MustCompile(`^\^Test\((.+)\)\$$`).FindStringSubmatch(pattern.String()); alternatives != nil {
+			for _, name := range strings.Split(alternatives[1], "|") {
+				if !slices.Contains(tests, "Test"+name) {
+					t.Errorf("%s names Test%s, which is not a test of %s", only.variable, name, only.dir)
+				}
+			}
+		}
 	}
 }
 

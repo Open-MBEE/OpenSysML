@@ -121,10 +121,20 @@ COVERAGE_TOOLS ?= ./...
 COVERAGE_PROFILE ?= coverage.txt
 # The coverage-shard being written, which selects COVERAGE_SELECT_<shard>; empty for make coverage.
 COVERAGE_SHARD ?=
-# The coverage job's nodes: the race shards but the runtime's corpus ones, since without -race internal/exec/runtime
-# runs whole in about 19 minutes under -coverpkg; tests/export and tests/corpus whole overran 30 (see .circleci/config.yml).
-COVERAGE_SHARDS := runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli
-# coverage-shard's splits of four packages by test name, test-shard's; empty for every other shard.
+# The coverage job's nodes: the race shards but the runtime's corpus ones, which are short without -race, and two
+# of its own, cut by test name from the packages that passed 30 minutes whole under -coverpkg (see .circleci/config.yml).
+COVERAGE_SHARDS := runtime runtime-robustness model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli cli-exploration
+# The coverage-only shards and the race shard whose packages each is cut from. internal/exec/runtime's robustness
+# suites are 16 of its 28 minutes under -coverpkg; cmd/sysml's two spacecraft-race explorations, 9 of its 30.
+COVERAGE_RUNTIME_ROBUSTNESS := ^TestRuntimeRobustness
+COVERAGE_CLI_EXPLORATION := ^Test(ExploreTablesTheSpacecraftRaceWithinItsBudget|EngineCheckWitnessesTheSpacecraftRaceAndReplaysEach)$$
+COVERAGE_PARENT_runtime-robustness := runtime
+COVERAGE_PARENT_cli-exploration := cli
+# coverage-shard's splits of packages by test name: test-shard's and the two above; empty for every other shard.
+COVERAGE_SELECT_runtime = -skip '$(COVERAGE_RUNTIME_ROBUSTNESS)'
+COVERAGE_SELECT_runtime-robustness = -run '$(COVERAGE_RUNTIME_ROBUSTNESS)'
+COVERAGE_SELECT_cli = -skip '$(COVERAGE_CLI_EXPLORATION)'
+COVERAGE_SELECT_cli-exploration = -run '$(COVERAGE_CLI_EXPLORATION)'
 COVERAGE_SELECT_corpus = -skip '$(RACE_CORPUS_SWEEP)'
 COVERAGE_SELECT_corpus-sweep-committed = -run '$(RACE_CORPUS_SWEEP_COMMITTED)'
 COVERAGE_SELECT_corpus-sweep-corpora = -run '$(RACE_CORPUS_SWEEP_CORPORA)'
@@ -547,8 +557,8 @@ coverage: stdlib-snapshot ## Write the coverage profile the SonarCloud scan read
 	@go tool cover -func=$(COVERAGE_PROFILE) | tail -n 1
 
 coverage-shard: ## Write one CI shard's coverage profile, coverage-$(SHARD).txt (SHARD=one of COVERAGE_SHARDS)
-	@# The race shards' packages; the tools module goes with tools (tests/wasm), as in test-shard.
-	pkgs=$$(scripts/race-shard.sh $(SHARD)) && \
+	@# The race shards' packages, a coverage-only shard taking its parent's; the tools module goes with tools (tests/wasm), as in test-shard.
+	pkgs=$$(scripts/race-shard.sh $(or $(COVERAGE_PARENT_$(SHARD)),$(SHARD))) && \
 	$(MAKE) --no-print-directory coverage COVERAGE_PROFILE=coverage-$(SHARD).txt COVERAGE_SHARD=$(SHARD) \
 		COVERAGE_PACKAGES="$$(echo $$pkgs)" \
 		COVERAGE_TOOLS="$(if $(filter tools,$(SHARD)),./...)"
