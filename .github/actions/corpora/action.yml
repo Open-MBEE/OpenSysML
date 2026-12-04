@@ -35,7 +35,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: examples/sysml-v2-training
-        key: training-corpus-${{ hashFiles('scripts/download-training-examples.sh', 'scripts/pilot-pin.sh') }}
+        key: training-corpus-${{ hashFiles('scripts/download-training-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the OMG training corpus
       shell: bash
@@ -65,7 +65,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: examples/pilot-corpora
-        key: pilot-corpora-${{ hashFiles('scripts/download-pilot-corpora.sh', 'scripts/pilot-pin.sh') }}
+        key: pilot-corpora-${{ hashFiles('scripts/download-pilot-corpora.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the OMG pilot corpora
       shell: bash
@@ -98,7 +98,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/spec-docs/pdf
-        key: spec-docs-${{ hashFiles('scripts/download-spec-examples.sh', 'scripts/pilot-pin.sh') }}
+        key: spec-docs-${{ hashFiles('scripts/download-spec-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Install poppler-utils
       uses: ./.github/actions/apt-install
@@ -183,7 +183,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/pilot-library-xmi
-        key: pilot-library-xmi-${{ hashFiles('scripts/download-pilot-library-xmi.sh', 'scripts/pilot-pin.sh') }}
+        key: pilot-library-xmi-${{ hashFiles('scripts/download-pilot-library-xmi.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the pilot library XMI
       shell: bash
