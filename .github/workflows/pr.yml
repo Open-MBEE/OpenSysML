@@ -104,6 +104,13 @@ jobs:
       - name: Test the area filter
         run: scripts/ci-changed-areas-test.sh
 
+      # Checked in this job because it runs for every change: a dangling link anywhere
+      # in the tree stops GitHub unpacking the repository as an action.
+      - name: Check the tracked symlinks resolve
+        run: |
+          scripts/check-symlinks-test.sh
+          scripts/check-symlinks.sh
+
       # Both a pull request and a merge group are diffed from their merge base with the base branch (a group's
       # base_sha is the entry ahead, not the branch); a dispatch has no diff and its input is the tier.
       - name: Decide which areas to run
