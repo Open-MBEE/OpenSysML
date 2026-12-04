@@ -562,7 +562,7 @@ of freezing the demo.
 ```console
 sysml> %budget
 budgets (each bounds one run, not the session):
-  evaluation steps     10000000   OPENSYSML_MAX_STEPS
+  evaluation steps     650000     OPENSYSML_MAX_STEPS
   action steps         1000000    OPENSYSML_MAX_ACTION_STEPS
   state events         1000000    OPENSYSML_MAX_EVENTS
   do action steps      5000000    OPENSYSML_MAX_DO_STEPS

@@ -140,7 +140,7 @@ func (m *Model) restrictionViolations(sym *symbols.Symbol, traits featureTraits,
 			Kind: ViolationUniqueness, Feature: sym, Target: target, Ref: ref,
 		})
 	}
-	if m.FeatureIsVariable(sym) && !m.FeatureIsConstant(sym) && m.FeatureIsConstant(target) {
+	if !m.KeepsConstancy(sym, target) {
 		out = append(out, ConformanceViolation{
 			Kind: ViolationConstancy, Feature: sym, Target: target, Ref: ref,
 		})
@@ -217,4 +217,19 @@ func featureTraitsOf(sym *symbols.Symbol) (featureTraits, bool) {
 		return featureTraits{Direction: d.Direction, IsNonunique: d.IsNonunique}, true
 	}
 	return featureTraits{}, false
+}
+
+// KeepsConstancy reports whether sym may subset or redefine target by the constancy rule
+// (KerML 8.3.3.3.9): a varying feature that is not constant names no constant one.
+func (m *Model) KeepsConstancy(sym, target *symbols.Symbol) bool {
+	return !m.FeatureIsVariable(sym) || m.FeatureIsConstant(sym) || !m.FeatureIsConstant(target)
+}
+
+// KeepsConstancyNaming is KeepsConstancy for a usage still being written, which names
+// the types in but where target goes.
+func (m *Model) KeepsConstancyNaming(sym, target *symbols.Symbol, but []*symbols.Symbol) bool {
+	if len(but) == 0 {
+		return m.KeepsConstancy(sym, target)
+	}
+	return !m.UsageMayTimeVaryNaming(sym, target, but) || m.FeatureIsConstant(sym) || !m.FeatureIsConstant(target)
 }

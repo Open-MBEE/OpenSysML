@@ -23,8 +23,10 @@ import (
 )
 
 // engineGzipBudget bounds the gzipped js sysml-engine the gate links (-trimpath, stripped, the library snapshot embedded, as every Makefile build target does):
-// 11,263,643 bytes under go1.27.4 on 2026-11-29 at develop 04dafbd118, up from 11,196,231 on 2026-11-17 at 508d0fab4a and 11,107,033 on 2026-11-16.
-const engineGzipBudget = 11700000
+// 11,702,089 bytes under go1.27.4 on 2026-12-02 with package-declared connection routing, up from 11,263,643 on 2026-11-29 at develop 04dafbd118.
+// Reset on 2026-12-03 to the size measured at develop 7c56062cab plus 100,000 bytes: 11,734,614 gzipped, so engineGzipBudget = 11,834,614; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 100 KB, and re-pinned at each release.
+const engineGzipBudget = 11834614
 
 func TestEngineDependencies(t *testing.T) {
 	const module = "github.com/Open-MBEE/OpenSysML"

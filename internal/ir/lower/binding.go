@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -136,6 +137,16 @@ func lowerBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 		}
 	}
 	return Binding{Ends: ends, Scope: scope, Decl: u, Origin: bindingOrigin(u, scope), Multiplicity: u.Multiplicity}, true
+}
+
+// LinksNothing reports a binding with an end or connector multiplicity of [0],
+// which links no value and so constrains neither feature (KerML 1.0 §7.4.9.2).
+func (b Binding) LinksNothing(model *semantics.Model) bool {
+	none := func(mult *ast.Multiplicity) bool {
+		r, ok := model.RangeIn(b.Scope, mult)
+		return ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0
+	}
+	return none(b.Multiplicity) || none(b.Ends[0].Multiplicity) || none(b.Ends[1].Multiplicity)
 }
 
 func bindingOrigin(u *ast.Usage, scope *symbols.Scope) program.Origin {

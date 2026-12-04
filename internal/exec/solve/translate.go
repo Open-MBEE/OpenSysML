@@ -530,6 +530,10 @@ type translator struct {
 	// where a definedness assertion over the whole query would not be equivalent.
 	branched int
 
+	// perExpression marks a translation whose consumer judges definedness itself,
+	// state by state: a guard then holds where the evaluator reaches the read.
+	perExpression bool
+
 	// path is the condition under which the evaluator evaluates the expression
 	// being translated — the operands a connective decided before reaching it,
 	// the branch a conditional selected, the required conditions before this
@@ -1235,13 +1239,22 @@ func (t *translator) divisor(n *lower.ExprEntry, divisor *Term) error {
 		}
 		return nil
 	}
+	nonZero := Binary(OpNe, Bool, divisor, zeroOf(divisor.Sort))
+	if t.perExpression {
+		t.nonlinear = true
+		if t.path != nil {
+			nonZero = Or(Not(t.path), nonZero)
+		}
+		t.guard(nonZero, n)
+		return nil
+	}
 	if !t.hoistable() {
 		return t.refuse(n, msgOperatorPrefix+operatorText(n.Op)+"` by a computed divisor",
 			"asserting the divisor non-zero would deny assignments the evaluator accepts, "+
 				"as this division may go unevaluated")
 	}
 	t.nonlinear = true
-	t.guard(Binary(OpNe, Bool, divisor, zeroOf(divisor.Sort)), n)
+	t.guard(nonZero, n)
 	return nil
 }
 

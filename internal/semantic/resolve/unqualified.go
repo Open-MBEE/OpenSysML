@@ -476,12 +476,13 @@ func (r *Resolver) visibleMemberReading(sym *symbols.Symbol, name string, hide *
 	if hide.contributedOnly() {
 		// The owner's own declarations are the local bindings already filtered
 		// by the caller, so only contributed ones remain.
-		found, ok := r.lookupContributedMember(sym, name, hide)
-		if !ok {
-			return nil, false, false
+		// The first source may hold a feature a later one redefines; that one is the member.
+		for _, found := range r.contributedMembers(sym, name, hide) {
+			if found, ok := admits(found); ok {
+				return found, true, false
+			}
 		}
-		found, ok = admits(found)
-		return found, ok, false
+		return nil, false, false
 	}
 	found, ok, missed := r.memberThrough(sym, name, hide, nil)
 	if !ok {

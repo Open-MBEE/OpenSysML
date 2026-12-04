@@ -246,6 +246,9 @@ REPL_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
 # model-edit and import-diagram methods, compiled without inlining because a page downloads it once.
 LSP_WASM_TAGS := sysml_lsp_core
 LSP_WASM_GCFLAGS := -gcflags=all=-l
+# The combined module compiles the module's own packages without inlining, as the browser REPL does: about
+# 13% of the gzipped size at no measured loss of speed. all=-l ran a parse-and-evaluate workload about 60% slower.
+COMBINED_WASM_GCFLAGS := -gcflags=github.com/Open-MBEE/OpenSysML/...=-l
 # Brotli is about 26% smaller than gzip for these modules; the in-tree tool keeps
 # the version pinned with the tools module.
 BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
@@ -253,7 +256,7 @@ BROTLI ?= go run -C $(TOOLS_DIR) ./cmd/brotli
 build-release-wasm: stdlib-snapshot ## Build release bin/wasm/release/{sysml-wasm.wasm,sysml-prod.wasm.gz,wasm_exec.js}
 	@echo "Building release WebAssembly assets..."
 	@mkdir -p $(WASM_DIR)/release
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-wasm.wasm.br) $(abspath $(WASM_DIR)/release/sysml-wasm.wasm)
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o $(WASM_DIR)/release/sysml-prod.wasm ./cmd/sysml
 	$(BROTLI) -o $(abspath $(WASM_DIR)/release/sysml-prod.wasm.br) $(abspath $(WASM_DIR)/release/sysml-prod.wasm)
@@ -278,6 +281,7 @@ build-wasm-wasip1: stdlib-snapshot ## Build bin/wasm/wasip1/*.wasm, runnable und
 	@mkdir -p $(WASM_DIR)/wasip1
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
+		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
 		GOOS=wasip1 GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/wasip1/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/wasip1/sysml-lsp.wasm))
@@ -288,6 +292,7 @@ build-wasm-js: stdlib-snapshot ## Build bin/wasm/js/*.wasm plus the wasm_exec.js
 	@mkdir -p $(WASM_DIR)/js
 	@for cmd in $(WASM_COMMANDS); do \
 		tags=""; gcflags=""; if [ "$$cmd" = sysml-lsp ]; then gcflags="$(LSP_WASM_GCFLAGS)"; [ -n "$(LSP_WASM_TAGS)" ] && tags="-tags $(LSP_WASM_TAGS)"; fi; \
+		if [ "$$cmd" = sysml-wasm ]; then gcflags="$(COMBINED_WASM_GCFLAGS)"; fi; \
 		GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $$tags $$gcflags -o $(WASM_DIR)/js/$$cmd.wasm ./cmd/$$cmd || exit 1; \
 	done
 	$(if $(filter sysml-lsp,$(WASM_COMMANDS)),$(BROTLI) -o $(abspath $(WASM_DIR)/js/sysml-lsp.wasm.br) $(abspath $(WASM_DIR)/js/sysml-lsp.wasm))
@@ -852,6 +857,7 @@ dotnet-test: dotnet-build ## Check formatting, run the .NET client tests under c
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates.py metamodel-sample --dotnet "$(DOTNET)"
 	$(PYTHON) $(DOTNET_DIR)/scripts/dotnet-gates-test.py
+	$(PYTHON) $(DOTNET_DIR)/scripts/pack-nuget-test.py
 	$(PYTHON) scripts/sync-release-digests.py --check
 	@echo "✓ .NET client tests passed"
 
@@ -983,6 +989,7 @@ docs-check: ## Verify documentation links, internal-label hygiene, quoted oracle
 	$(PYTHON) scripts/mkdocs_spec_compliance-test.py
 	$(PYTHON) scripts/griffe_sphinx_roles-test.py
 	$(PYTHON) scripts/mkdocs_install_scripts-test.py
+	$(PYTHON) scripts/mkdocs_repo_links-test.py
 
 changelog-check: ## Verify every changelog fragment under changes/unreleased/ and the folding script
 	$(PYTHON) scripts/changelog-test.py
@@ -1012,7 +1019,7 @@ docs: ## Build the documentation site, failing on a broken link
 # or neither page can load its module.
 docs-engine-assets: stdlib-snapshot ## Build the in-browser WebAssembly assets into docs/assets
 	@mkdir -p docs/assets
-	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
+	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath $(COMBINED_WASM_GCFLAGS) -o docs/assets/sysml-wasm.wasm ./cmd/sysml-wasm
 	$(BROTLI) -o $(CURDIR)/docs/assets/sysml-wasm.wasm.br $(CURDIR)/docs/assets/sysml-wasm.wasm
 	gzip -9nf docs/assets/sysml-wasm.wasm
 	GOOS=js GOARCH=wasm $(GO_BUILD) -trimpath -tags sysml_re $(REPL_WASM_GCFLAGS) -o docs/assets/sysml-repl.wasm ./cmd/sysml
