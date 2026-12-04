@@ -2147,7 +2147,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 	// A behavioral node — a control node, statement, loop, conditional, state or
 	// transition — is mapped by the behavior half of this encoder.
 	if handled, err := e.encodeBehavior(node, head, subject, fqn, within, index); handled {
-		return err
+		if err != nil {
+			return err
+		}
+		// `#M fork f;`, `#M send x;`: an action node owns its user keywords as any member does.
+		return e.prefixes(subject, fqn, ast.ActionNodePrefixes(node), e.names.PrefixIndex(node))
 	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the %s at %s", nodeDescription(node), e.where(node)),

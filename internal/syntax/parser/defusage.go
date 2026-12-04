@@ -872,6 +872,11 @@ func beginsDeclarationTail(t, t2 lexer.Token) bool {
 // keywordlessFeatureAt reports whether the tokens at offset off declare a feature with
 // no kind keyword: an identification (`<s>`? name?) followed by a declaration tail.
 func (p *Parser) keywordlessFeatureAt(off int) bool {
+	// `[2] ordered : T;`: a declaration may begin with its MultiplicityPart
+	// (SysML.xtext FeatureSpecializationPart).
+	if p.peekN(off).Kind == lexer.LBracket {
+		return true
+	}
 	if p.peekN(off).Kind == lexer.Lt {
 		if !p.atNameAt(off+1) || p.peekN(off+2).Kind != lexer.Gt {
 			return false
@@ -942,6 +947,10 @@ func (p *Parser) atEnumeratedValueDeclaration() bool {
 		}
 		off++
 		return p.peekN(off).Kind == lexer.Eq || p.peekN(off).Kind == lexer.ColonEq
+	}
+	// `ordered;`: an enumerated value that is its MultiplicityPart alone.
+	if isPostModifierKeyword(p.peekN(off)) {
+		return true
 	}
 	switch t := p.peekN(off); t.Kind {
 	case lexer.Eq, lexer.ColonEq, lexer.Lt:
@@ -1030,6 +1039,17 @@ func (p *Parser) atFeatureSpecializationPartAt(off int) bool {
 		}
 	}
 	return false
+}
+
+// extendedUsageDeclarationAt reports whether the token off positions ahead can
+// begin the Usage of an ExtendedUsage, whose declaration, value and body are each optional.
+func (p *Parser) extendedUsageDeclarationAt(off int) bool {
+	switch t := p.peekN(off); t.Kind {
+	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt, lexer.LBracket,
+		lexer.Eq, lexer.ColonEq, lexer.Semicolon, lexer.LBrace:
+		return true
+	}
+	return p.featureSpecializationAt(off)
 }
 
 // atKeywordlessFeature reports whether the cursor is at such a feature, either
@@ -1168,7 +1188,32 @@ func (p *Parser) atChainModifier() bool {
 func (p *Parser) parseFeatureModifiers() featureMods {
 	var m featureMods
 	p.parseMoreFeatureModifiers(&m)
+	p.checkNameAfterMultiplicityPart()
 	return m
+}
+
+// checkSecondMultiplicityPart reports a multiplicity part written after the specializations of a
+// declaration that opener, an `ordered` or `nonunique`, began: only FeatureSpecialization* follows
+// a leading MultiplicityPart (SysML.xtext FeatureSpecializationPart).
+func (p *Parser) checkSecondMultiplicityPart(opener lexer.Token) {
+	if !isPostModifierKeyword(opener) || p.src.Kind() == source.KindKerML {
+		return
+	}
+	if p.at(lexer.LBracket) || isPostModifierKeyword(p.peek()) {
+		p.error(p.peek().Span, "a declaration has one multiplicity part, and '"+opener.KeywordID+"' opened it")
+	}
+}
+
+// checkNameAfterMultiplicityPart reports a name written after the `ordered` or `nonunique`
+// that opens a declaration: a MultiplicityPart follows the Identification (SysML.xtext FeatureDeclaration).
+func (p *Parser) checkNameAfterMultiplicityPart() {
+	last, ok := p.lastToken()
+	if !ok || !isPostModifierKeyword(last) || p.src.Kind() == source.KindKerML {
+		return
+	}
+	if p.at(lexer.Identifier) || p.at(lexer.UnrestrictedName) || p.at(lexer.Lt) {
+		p.error(p.peek().Span, "a name cannot follow '"+last.KeywordID+"': write the name before '"+last.KeywordID+"'")
+	}
 }
 
 // parseMoreFeatureModifiers adds the modifier keywords at the cursor to m.
@@ -1519,6 +1564,12 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 	// UsagePrefix ends in UsageExtensionKeyword* (SysML.xtext:582), so prefix
 	// metadata may follow the modifiers: `abstract #Classified z;`.
 	prefixes = append(prefixes, p.parsePrefixMetadata()...)
+
+	// `abstract #M ordered;`: the declaration after the keywords is its MultiplicityPart alone.
+	if isPostModifierKeyword(p.peek()) {
+		p.parseMoreFeatureModifiers(&mods)
+		p.checkNameAfterMultiplicityPart()
+	}
 
 	if u := p.parsePortionPrefix(start, &mods, &prefixes); u != nil {
 		return applyPrefixes(u)
@@ -1884,9 +1935,11 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 			return applyPrefixes(p.parseAnonymousEndUsage(start, mods))
 		}
 
+		// `ordered;`, `ordered nonunique : T;`: a declaration may be its MultiplicityPart
+		// alone (SysML.xtext FeatureSpecializationPart).
 		hasModifiers := mods.direction != ast.DirNone || mods.isReference || mods.isEnd ||
 			mods.isComposite || mods.isDerived || mods.isIndividual || mods.isEvent ||
-			mods.portion != ast.PortionNone
+			mods.portion != ast.PortionNone || mods.isOrdered || mods.isNonunique
 		hasNameWithMultOrMods := p.atNameOrKeyword() && (p.peekN(1).Kind == lexer.LBracket || p.peekN(1).Kind == lexer.Colon || isPostModifierKeyword(p.peekN(1)))
 		// A DefaultReferenceUsage needs no keyword at all (SysML.xtext:632):
 		// `T1 = 10.0;`, `distancePerVolume :> scalarQuantities = d / v;`.
@@ -1894,8 +1947,7 @@ func (p *Parser) parseDefUsage(start int) ast.Node {
 		// SysML v2 §7.27.4: a user-defined keyword may declare a usage without
 		// any language-defined keyword (`#cause 'battery old' { ... }`). The
 		// kind of such a usage comes from the metadata, not the syntax.
-		keywordOnlyUsage := len(prefixes) > 0 &&
-			(p.at(lexer.Identifier) || p.at(lexer.UnrestrictedName) || p.atFeatureSpecialization())
+		keywordOnlyUsage := len(prefixes) > 0 && p.extendedUsageDeclarationAt(0)
 		if hasModifiers || hasNameWithMultOrMods || keywordOnlyUsage || keywordlessDecl {
 			kind, keyword := modifierImpliedKind(mods)
 			return applyPrefixes(p.parseUsage(start, kind, keyword, mods, false))
@@ -2360,6 +2412,10 @@ func (p *Parser) parseUsageIdentification(kind ast.UsageKind) ast.Identification
 	if kind == ast.UsageMetadata {
 		return p.parseIdentificationStopping(metadataStopKeyword)
 	}
+	if p.src.Kind() != source.KindKerML {
+		// `part ordered;`: the words are the MultiplicityPart of a nameless declaration.
+		return p.parseIdentificationStopping("ordered", "nonunique")
+	}
 	return p.parseIdentification()
 }
 
@@ -2398,6 +2454,8 @@ func (p *Parser) atGuardedSuccession() bool {
 // parseUsage parses a usage. keyword is the kind keyword as consumed from the
 // token stream, kept for the same reason as in parseDefinition.
 func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods featureMods, isAll bool) *ast.Usage {
+	// `ordered : T`: the modifiers closed with the declaration's MultiplicityPart.
+	opener, _ := p.lastToken()
 	p.checkMetadataUsagePrefix(kind, mods)
 	u := &ast.Usage{
 		Kind:              kind,
@@ -2559,6 +2617,7 @@ func (p *Parser) parseUsage(start int, kind ast.UsageKind, keyword string, mods 
 	// A succession stating a specialization instead of a name still has a
 	// declaration of its own, so the multiplicity is the declaration's
 	// (KerML.xtext:891, SuccessionDeclaration's FeatureDeclaration alternative).
+	p.checkSecondMultiplicityPart(opener)
 	declared := u.Ident.Name != "" || u.Ident.ShortName != "" || len(u.Relationships) > 0
 	skipMultiplicity := ((kind == ast.UsageSuccession || kind == ast.UsageFlow) && !declared && earlyMultiplicity == nil) ||
 		((kind == ast.UsageConnection || kind == ast.UsageInterface) && skipIdentification) ||
@@ -3069,8 +3128,22 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// Check for `#MetadataType` prefix (user-defined keyword)
 	// Parse prefixes and then parse def/usage declaration
 	if p.at(lexer.Hash) {
-		if p.leadingPrefixIsActionNode() {
+		if p.leadingPrefixIsActionNode(false) {
 			return p.parseActionMember()
+		}
+		if p.leadingPrefixIsMisplacedActionNode() {
+			p.error(p.peek().Span, msgExpectedBodyMember)
+			p.skipStatement()
+			en := &ast.ErrorNode{Message: msgExpectedBodyMember}
+			en.NodeSpan = p.spanFrom(start)
+			en.SetLeadingTrivia(trivia)
+			return en
+		}
+		if p.leadingPrefixIsPackage() {
+			m := &ast.Membership{Visibility: vis, Member: p.parsePackage(start)}
+			m.NodeSpan = p.spanFrom(start)
+			m.SetLeadingTrivia(trivia)
+			return m
 		}
 		if p.atAcceptNodeAt(p.prefixLookahead()) {
 			if !p.bodyContext().admitsAcceptNode() {
@@ -3089,6 +3162,13 @@ func (p *Parser) parseBodyMember() ast.Node {
 			inner = p.parseDefUsage(start)
 		}
 		if inner == nil {
+			if p.at(lexer.RBrace) || p.atEOF() || p.atKeyword("import") {
+				// The user keywords were read and nothing they could extend follows.
+				en := p.errorNodeSkip(start, msgExpectedBodyMember)
+				en.SetLeadingTrivia(trivia)
+				return en
+			}
+			// The member after the keywords is read next.
 			return nil
 		}
 		// Wrap in membership if not already wrapped
@@ -3400,13 +3480,17 @@ func (p *Parser) parseBodyMember() ast.Node {
 		// alone; the others need a feature-level modifier, and `end` admits none.
 		nameless := p.at(lexer.LBracket)
 		if p.at(lexer.LBrace) || p.at(lexer.Semicolon) || p.valueOperatorAt(0) {
+			// `private ordered;`: the declaration is its MultiplicityPart alone.
 			nameless = nameless || mods.isReference || mods.isReadonly || mods.isPortion ||
-				(mods.isComposite && !p.at(lexer.LBrace))
+				(mods.isComposite && !p.at(lexer.LBrace)) || mods.isOrdered || mods.isNonunique
 		}
 		hasNamelessDecl := nameless && !mods.isEnd
 
 		if hasNameAndType || hasTypeOnly || hasRelationship || hasNameAndRelationship || hasNameOnly || hasNameAndBody || hasNameAndMult || hasNamelessDecl {
 			var id ast.Identification
+
+			// `private ordered : T`: the modifiers closed with the declaration's MultiplicityPart.
+			opener, _ := p.lastToken()
 
 			// Parse optional name
 			if hasNameAndType || hasNameAndRelationship || hasNameOnly || hasNameAndBody || hasNameAndMult {
@@ -3461,7 +3545,7 @@ func (p *Parser) parseBodyMember() ast.Node {
 			}
 
 			u.CrossFeature = mods.cross
-			p.parseFeatureSpecializationPart(u)
+			p.parseFeatureSpecializationPartAfter(u, opener)
 
 			// Parse optional value (= expr or default expr)
 			p.parseUsageValue(u)
@@ -3542,7 +3626,8 @@ func (p *Parser) parseBodyMember() ast.Node {
 	// kind (`action { … }`, `exit action;`), not a literal named by it: a name
 	// spelling a reserved keyword must be an unrestricted name (KerML §7.2.4).
 	anonKindDecl := (nextKind == lexer.LBrace || nextKind == lexer.Semicolon) && p.isKindKeyword(p.peek())
-	if !isUsageOnlyKwForEnum && !anonKindDecl && !p.atFeatureSpecialization() && p.atNameOrKeyword() && (nextKind == lexer.Eq || nextKind == lexer.Semicolon || nextKind == lexer.LBrace) {
+	// `ordered;` is a declaration that is its MultiplicityPart alone, not a literal named `ordered`.
+	if !isUsageOnlyKwForEnum && !anonKindDecl && !isPostModifierKeyword(p.peek()) && !p.atFeatureSpecialization() && p.atNameOrKeyword() && (nextKind == lexer.Eq || nextKind == lexer.Semicolon || nextKind == lexer.LBrace) {
 		seg, _ := p.parseNameSegmentRelaxed()
 		id := ast.Identification{Name: seg.Text, NameSpan: seg.Span}
 
@@ -4140,8 +4225,15 @@ func (p *Parser) parsePreNameRelationships(shape declShape, seen *relClauseState
 // parseFeatureSpecializationPart parses a usage's
 // `FeatureSpecialization* MultiplicityPart? FeatureSpecialization*` (KerML.xtext:574) onto u.
 func (p *Parser) parseFeatureSpecializationPart(u *ast.Usage) {
+	p.parseFeatureSpecializationPartAfter(u, lexer.Token{})
+}
+
+// parseFeatureSpecializationPartAfter is parseFeatureSpecializationPart for a declaration whose
+// modifiers closed with opener.
+func (p *Parser) parseFeatureSpecializationPartAfter(u *ast.Usage, opener lexer.Token) {
 	var seen relClauseState
 	u.Relationships = append(u.Relationships, p.parseRelationshipsInto(p.usageDeclShape(u.Keyword), &seen)...)
+	p.checkSecondMultiplicityPart(opener)
 	if p.at(lexer.LBracket) {
 		u.Multiplicity = p.parseMultiplicity()
 	}
@@ -4168,6 +4260,24 @@ func (p *Parser) parseSpecializationsAfterMultiplicity(u *ast.Usage, seen *relCl
 			u.IsTerminate = true
 			u.Terminates = closing.terminated
 		}
+	}
+	p.checkRepeatedMultiplicityPart(u)
+}
+
+// checkRepeatedMultiplicityPart reports a multiplicity part written after the specializations
+// that follow u's own: FeatureSpecializationPart holds one MultiplicityPart (SysML.xtext).
+func (p *Parser) checkRepeatedMultiplicityPart(u *ast.Usage) {
+	if p.src.Kind() == source.KindKerML || p.usageDeclShape(u.Keyword) != declFeature {
+		return
+	}
+	if u.Multiplicity == nil && !u.IsOrdered && !u.IsNonunique {
+		return
+	}
+	if p.at(lexer.LBracket) || isPostModifierKeyword(p.peek()) {
+		p.error(p.peek().Span, "a declaration has one multiplicity part, and it is already written")
+		// Read past the repeated part so the one report stands alone.
+		p.parseMultiplicity()
+		p.parsePostModifiers(u.Kind)
 	}
 }
 

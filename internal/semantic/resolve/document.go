@@ -53,6 +53,8 @@ func unwrapForResolve(m ast.Node) (ast.Node, ast.Visibility) {
 // resolveDecl resolves references contributed by a single declaration and
 // recurses into declarations that own a child scope.
 func (r *Resolver) resolveDecl(scope *symbols.Scope, decl ast.Node) {
+	// `#M fork f;`, `#M send x;`: an action node's user keywords resolve as any member's do.
+	r.resolvePrefixes(scope, decl, ast.ActionNodePrefixes(decl))
 	switch {
 	case r.resolveNamespaceDecl(scope, decl):
 	case r.resolveTypeDecl(scope, decl):
