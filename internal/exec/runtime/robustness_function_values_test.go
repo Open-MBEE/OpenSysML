@@ -274,7 +274,6 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
 		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
 		{"Composed", true, 8}, {"Made", true, 8},
-		{"Composed", true, 8}, {"Made", true, 8},
 	} {
 		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
 		if err != nil {
