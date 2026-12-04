@@ -253,6 +253,9 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Sized :> Unary { in :>> x; in q; return : Integer = x + q.num; }
 		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> q = 3 [u]; } return : Unary = s; }
 		calc def Scaled { in v : Integer; attribute u : ISQ::LengthUnit = SI::mm; calc s : Unary { in :>> x; return : Integer = x + (3 [u]).num; } return : Unary = s; }
+		calc def Imported { in v : Integer; calc s : Sized { private import SI::*; in :>> q = 3 [mm]; } return : Unary = s; }
+		package Deep { package K { calc def Three { return : Integer = 3; } } }
+		calc def Reached { in v : Integer; calc s : Sized { private import test::Deep::*; in :>> q = K::Three() [SI::mm]; } return : Unary = s; }
 		calc def Inherited { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Inheriting::v; } return : Unary = s; }
 		calc def Inheriting :> Inherited;
 		calc def Placed :> Unary { in :>> x; in p; return : Integer = x + SequenceFunctions::size(p.mRef.mRefs) + 2; }
@@ -273,7 +276,7 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
 		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
-		{"Composed", true, 8}, {"Made", true, 8},
+		{"Composed", true, 8}, {"Made", true, 8}, {"Imported", false, 6}, {"Reached", false, 6},
 	} {
 		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
 		if err != nil {

@@ -940,8 +940,9 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 	return closes
 }
 
-// namesAround reports entry, read in scope, naming a feature of a behavior shape is
-// nested in, or a behavior declared in shape's own bodies, which may name one in turn.
+// namesAround reports entry, whose first names are read in scope, naming a feature of a
+// behavior shape is nested in, or a behavior declared in shape's own bodies, which may name
+// one in turn. A node resolves where it is written: the resolver remembers its answer.
 func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope, brackets map[*ast.QualifiedName]ast.Node) bool {
 	found := false
 	entry.Mentions(func(name *ast.QualifiedName, bracket ast.Node) bool {
@@ -949,7 +950,7 @@ func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope
 		if bracket == nil {
 			bracket = brackets[name]
 		}
-		if bracket != nil && !ctx.writesFrame(scope, bracket, false) {
+		if bracket != nil && !ctx.writesFrame(entry.Scope, bracket, false) {
 			return true
 		}
 		// A qualified name reads what it denotes, reached through what its first name does.
@@ -958,7 +959,7 @@ func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope
 			syms = append(syms, sym)
 		}
 		if len(name.Parts) > 1 || name.Global {
-			if sym, ok := ctx.model.resolver.ResolveQualified(scope, name); ok {
+			if sym, ok := ctx.model.resolver.ResolveQualified(entry.Scope, name); ok {
 				syms = append(syms, sym)
 			}
 		}
