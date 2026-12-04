@@ -107,6 +107,26 @@ class TestRuntimeIntegration:
         with pytest.raises(SymbolNotFoundError):
             model.get_instance(10 ** 9)
 
+    def test_get_instance_refuses_a_verification_instance(self):
+        """A verification numbers its objects from 1 as the held population
+        does, so its Instance is refused, not read as the held object."""
+        src = """
+        part def Probe { attribute v = 1; assert constraint positive { v > 0 } }
+        part def Held { attribute mass = 7; }
+        part held : Held;
+        """
+        model = self.conn.load_from_content(src)
+        held = model.instantiate("held")
+        validated = self.conn.validate_instance("Probe", model.hash).instances[0]
+        # The population holds another object under the verification's id.
+        assert model.get_instance(validated.id).type_symbol_id != validated.type_symbol_id
+
+        with pytest.raises(ValueError, match="not an object this model holds"):
+            model.get_instance(validated)
+        with pytest.raises(ValueError, match="not an object this model holds"):
+            model.instance_paths(validated)
+        assert model.get_instance(held).mass == 7
+
     def test_instantiate_reports_a_graph_cut_short(self):
         """A recursive type stops the graph, and the instance says where."""
         from opensysml.values import InstanceRef

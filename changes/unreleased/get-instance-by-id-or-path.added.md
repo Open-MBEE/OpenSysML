@@ -7,3 +7,5 @@
   `graph-*` warnings as `Instantiate`. It is `Model.get_instance()` in the
   Python client, `Client.GetInstance` in the Go package and the `get_instance` MCP tool;
   `Model.instance_paths()` now takes an `InstanceRef` or an `Instance` as well as an id or a path.
+  Both raise `SymbolNotFoundError` for an id or name no object has (`instance_paths()` raised
+  `ModelNotFoundError`), and refuse an `Instance` the model's population does not hold.

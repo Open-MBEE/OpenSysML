@@ -2670,18 +2670,19 @@ class Connection:
 
         Raises:
             SymbolNotFoundError: no object has the id or the name
-            ValueError: the path reaches no object
+            ValueError: the path reaches no object, or ``instance`` is an
+                Instance the model's population does not hold (a verification's)
             TypeError: ``instance`` is no id, reference or path
             ModelNotFoundError: If the service no longer holds the model
             MissingCapabilityError: If the service predates ``instance_fetch``
         """
         from opensysml.instance import Instance
 
-        obj = _document_object(instance)
+        obj = _document_object(instance, self, model_hash)
         self._require_instance_fetch()
         self._require_feature_values()
         req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
-        with translate_rpc_errors(not_found=SymbolNotFoundError):
+        with translate_rpc_errors(not_found=_object_not_found(obj)):
             response = self._stub.GetInstance(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2715,15 +2716,17 @@ class Connection:
 
         Raises:
             SymbolNotFoundError: no object has the id or the name
-            ValueError: neither id nor path is given, or the path reaches no object
+            ValueError: neither id nor path is given, the path reaches no object,
+                or ``instance`` is an Instance the model's population does not hold
             ModelNotFoundError: If the service no longer holds the model
             MissingCapabilityError: If the service predates ``instance_paths``
         """
         from opensysml.instance import InstancePath, InstancePaths
 
+        obj = _document_object(instance, self, model_hash)
         self._require_instance_paths()
-        req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=_document_object(instance))
-        with translate_rpc_errors():
+        req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=obj)
+        with translate_rpc_errors(not_found=_object_not_found(obj)):
             response = self._stub.InstancePaths(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -4315,13 +4318,21 @@ class Connection:
         service.stop()
 
 
-def _document_object(instance):
-    """The DocumentObject naming an object by path (a str) or by id (an int,
-    an InstanceRef or an Instance)."""
+def _document_object(instance, connection, model_hash):
+    """The DocumentObject naming an object of the model by path (a str) or by
+    id (an int, an InstanceRef, or an Instance that model's population holds)."""
+    from opensysml.instance import Instance
+
     if isinstance(instance, str):
         return sysml_pb2.DocumentObject(path=instance)
-    if not isinstance(instance, (int, InstanceRef)):
-        instance = getattr(instance, "id", instance)
+    if isinstance(instance, Instance):
+        # Other populations number their objects apart, so the id alone would name another object.
+        if instance._connection is not connection or instance._model_hash != model_hash:
+            raise ValueError(
+                f"{instance} is not an object this model holds: it was not instantiated or fetched "
+                "from the model over this connection, and its id may be another object's there"
+            )
+        instance = instance.id
     if isinstance(instance, InstanceRef):
         instance = instance.id
     if isinstance(instance, bool) or not isinstance(instance, int):
@@ -4329,6 +4340,13 @@ def _document_object(instance):
             f"an object is named by id, InstanceRef, Instance or path, not {type(instance).__name__}"
         )
     return sysml_pb2.DocumentObject(instance_id=instance)
+
+
+def _object_not_found(obj):
+    """The NOT_FOUND of a call naming ``obj`` in a model the service holds: a
+    SymbolNotFoundError naming the object, in the service's own words."""
+    name = obj.path if obj.path else f"#{obj.instance_id}"
+    return lambda message, code: SymbolNotFoundError(name, message=message)
 
 
 def _lookup_kind(name):
