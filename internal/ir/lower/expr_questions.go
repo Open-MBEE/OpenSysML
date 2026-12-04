@@ -171,6 +171,39 @@ func (e *ExprEntry) Reads(visit func(segments []string, chain, ok bool) bool) {
 	ast.Inspect(e.Tree, walk)
 }
 
+// Mentions visits the first name of each reference, chain and invoked type the expression
+// writes, a quantity's unit aside: the names its scope resolves for it. It stops where
+// visit answers false.
+func (e *ExprEntry) Mentions(visit func(name string) bool) {
+	if e == nil || e.Tree == nil {
+		return
+	}
+	going := true
+	var walk func(n ast.Node) bool
+	walk = func(n ast.Node) bool {
+		if !going {
+			return false
+		}
+		switch ref := n.(type) {
+		case *ast.IndexExpr:
+			if ref.Bracket {
+				ast.Inspect(ref.Operand, walk)
+				return false
+			}
+		case *ast.FeatureChainExpr:
+			ast.Inspect(ref.Operand, walk)
+			return false
+		case *ast.QualifiedName:
+			if len(ref.Parts) > 0 {
+				going = visit(ref.Parts[0].Text)
+			}
+			return false
+		}
+		return going
+	}
+	ast.Inspect(e.Tree, walk)
+}
+
 // writtenSegments are the names the reference or chain n steps through, false for any other syntax.
 func writtenSegments(n ast.Node) ([]string, bool) {
 	var qn *ast.QualifiedName

@@ -891,21 +891,57 @@ func runOf(ctx *Context, frames []frame, behavior *symbols.Symbol) []frame {
 }
 
 // closesOverBody reports the calc reading the bindings of the behavior body it is
-// declared in: through a body or a default written where that body's values reach
-// (writtenAround).
+// declared in: its body or a default names one of them.
 func (ctx *Context) closesOverBody(shape *loadedCalc) bool {
+	shape.closesOnce.Do(func() { shape.closes = ctx.namesBodyAround(shape) })
+	return shape.closes
+}
+
+// namesBodyAround reports shape's body or a default naming a value of the behavior body
+// shape is declared in, where that body's values reach what names it (writtenAround).
+func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 	if !writtenInBody(shape.Sym) {
 		return false
 	}
-	if ctx.writtenAround(shape, shape.BodyOwner) {
-		return true
-	}
 	for i := range shape.Params {
-		if param := &shape.Params[i]; param.Default != 0 && ctx.writtenAround(shape, param.Owner) {
+		param := &shape.Params[i]
+		if param.Default == 0 || !ctx.writtenAround(shape, param.Owner) {
+			continue
+		}
+		entry := shape.Exprs.Entry(param.Default)
+		scope := entry.Scope
+		if param.Owner == shape.Sym && param.Owner.OwnerScope != nil {
+			// What the usage itself binds names what is around it: `in n = n` the outer n.
+			scope = param.Owner.OwnerScope
+		}
+		if ctx.namesAround(shape, entry, scope) {
 			return true
 		}
 	}
-	return false
+	if !ctx.writtenAround(shape, shape.BodyOwner) {
+		return false
+	}
+	closes := false
+	shape.Exprs.Each(func(entry *lower.ExprEntry) bool {
+		closes = ctx.namesAround(shape, entry, entry.Scope)
+		return !closes
+	})
+	return closes
+}
+
+// namesAround reports entry, read in scope, naming a feature of a behavior shape is
+// nested in, or a behavior declared in shape's own bodies, which may name one in turn.
+func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope) bool {
+	found := false
+	entry.Mentions(func(name string) bool {
+		if ctx.statedAround(scope, name, shape.Sym) != nil {
+			found = true
+		} else if sym, ok := ctx.model.resolvedName(scope, name, nil); ok && sym != nil {
+			found = (holdsRunningValues(sym) || isConstraintSymbol(sym)) && slices.Contains(shape.Chain, enclosingBehavior(sym))
+		}
+		return !found
+	})
+	return found
 }
 
 // declaredWithin reports sym declared in the body of behavior, directly or in a

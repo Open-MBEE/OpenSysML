@@ -178,6 +178,9 @@ type loadedCalc struct {
 	// hosted reports a usage declared in a constraint's body, whose own bindings
 	// read the evaluation invoking it: no run of the constraint encloses it.
 	hosted bool
+	// closes is closesOverBody's answer, settled on first use.
+	closes     bool
+	closesOnce sync.Once
 }
 
 // resultExpr is the expression a binding connector binds to `result`, nil for none.
