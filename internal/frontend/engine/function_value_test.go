@@ -10,9 +10,8 @@ import (
 	"testing"
 )
 
-// TestFunctionClosingOverABodyHasNoJSONForm pins which calcs read as functions cross as the
-// calc they name: one whose body names nothing of the run it is declared in does, written
-// there or inherited; one naming an input of that run is an unsupported null.
+// TestFunctionClosingOverABodyHasNoJSONForm: a calc naming nothing of the run it is declared
+// in crosses as the calc it names; one naming an input of that run is an unsupported null.
 func TestFunctionClosingOverABodyHasNoJSONForm(t *testing.T) {
 	const model = `package F {
   private import ScalarValues::*;

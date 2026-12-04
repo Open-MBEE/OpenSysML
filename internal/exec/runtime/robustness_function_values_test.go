@@ -228,9 +228,8 @@ func testFunctionValueNestedCalcOutsideItsRun(t *testing.T) {
 	}
 }
 
-// testFunctionValueClosesOverWhatItNames: a calc read as a function closes over the body it
-// is declared in only where its body or a default names a value of it, itself or through a
-// calc it declares or calls; applied, each agrees with invoking it there.
+// testFunctionValueClosesOverWhatItNames: a calc read as a function closes over its host
+// only where it names a host value, itself or through a calc it declares or calls.
 func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 	src := `package test {
 		private import ScalarValues::*;

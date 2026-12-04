@@ -172,8 +172,7 @@ func (e *ExprEntry) Reads(visit func(segments []string, chain, ok bool) bool) {
 }
 
 // Mentions visits the first name of each reference, chain and invoked type the expression
-// writes, a quantity's unit aside: the names its scope resolves for it. It stops where
-// visit answers false.
+// writes, a quantity's unit aside; it stops where visit answers false.
 func (e *ExprEntry) Mentions(visit func(name string) bool) {
 	if e == nil || e.Tree == nil {
 		return
