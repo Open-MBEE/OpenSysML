@@ -485,7 +485,7 @@ func (c *completionItems) list() *protocol.CompletionList {
 	}
 	if c.quoted {
 		for i := range c.items {
-			c.items[i].FilterText.Set("'" + c.items[i].Label + "'")
+			c.items[i].FilterText.Set(source.UnrestrictedNameText(c.items[i].Label))
 		}
 	}
 	return &protocol.CompletionList{IsIncomplete: false, Items: c.items}

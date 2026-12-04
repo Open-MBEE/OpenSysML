@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"go.lsp.dev/protocol"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Accepting an offer replaces the whole name the cursor is in or before, quoted or qualified, so no
@@ -168,7 +170,7 @@ func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
 // by matching the text from there to the cursor (`'ca`) against it: each item is filtered as quoted.
 func TestCompletionInAQuotedNameFiltersFromTheQuote(t *testing.T) {
 	const head = "package X {\n\tpackage In { item def Deep; }\n\titem def Fuel;\n\titem ext : Fuel;\n\titem spare : Fuel;\n\tpart pa;\n}\npackage User {\n" +
-		"\tprivate alias e for X::ext;\n\tpart def Q { part 'my part'; item 'cargo x' : X::Fuel; }\n\tpart def P :> Q {\n" +
+		"\tprivate alias e for X::ext;\n\tpart def Q { part 'my part'; part 'it\\'s'; item 'cargo x' : X::Fuel; }\n\tpart def P :> Q {\n" +
 		"\t\tprivate alias 'cargo::main' for X::ext;\n\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
 	const tail = "\n\t}\n}\n"
 	for _, c := range []struct {
@@ -181,6 +183,7 @@ func TestCompletionInAQuotedNameFiltersFromTheQuote(t *testing.T) {
 		{"part subsetting inside a closed quoted name", "part c :> ", "'my", " part';", []string{"my part", "pa", "X"}},
 		{"part redefinition in an open quoted name", "part c :>> ", "'my", ";", []string{"my part", "X"}},
 		{"after a closed quoted name", "part c :> ", "'my part'", ";", []string{"my part", "pa"}},
+		{"after an escaped quote", "part c :> ", `'it\'`, ";", []string{"it's", "my part"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before := head + c.before + c.typed
@@ -198,8 +201,8 @@ func TestCompletionInAQuotedNameFiltersFromTheQuote(t *testing.T) {
 				if from := positionToOffset([]byte(src), edit.Range.Start); from != len(before)-len(c.typed) {
 					t.Errorf("%s is replaced from %d, want the opening quote at %d", label, from, len(before)-len(c.typed))
 				}
-				if filter, _ := item.FilterText.Get(); filter != "'"+label+"'" {
-					t.Errorf("%s is filtered as %q, want %q", label, filter, "'"+label+"'")
+				if filter, _ := item.FilterText.Get(); filter != source.UnrestrictedNameText(label) {
+					t.Errorf("%s is filtered as %q, want %q", label, filter, source.UnrestrictedNameText(label))
 				}
 			}
 			if item := items["cargo::main"]; strings.HasPrefix(c.typed, "'ca") {
