@@ -134,6 +134,6 @@ func constraintResultMember(sym *symbols.Symbol) ast.Node {
 }
 
 // LibraryName is the qualified name of the library element whose normative id is id.
-func (elementForm) LibraryName(id string) (string, bool) {
+func LibraryName(id string) (string, bool) {
 	return export.LibraryElementName(id)
 }

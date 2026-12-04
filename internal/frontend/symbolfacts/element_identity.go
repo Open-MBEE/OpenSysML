@@ -18,9 +18,6 @@ type ElementForm interface {
 	// Owner decodes an `@id` into the qualified name it is written under and how
 	// many elements deep below that the element can lie; false for no `@id`.
 	Owner(id string) (owner string, depth int, ok bool)
-	// LibraryName is the qualified name of the standard-library element the form references
-	// under id, the normative id no name can be decoded from.
-	LibraryName(id string) (name string, ok bool)
 }
 
 // ElementIdentity is the id a client keeps for any element sym, a metaobject's
@@ -210,19 +207,22 @@ func (sc *Context) composedEnds(id string) []*symbols.Symbol {
 // formElements is the elements the element form writes or references under the `@id` id: a
 // library element by name, else found below the nearest owner the id's decoded name states.
 func (sc *Context) formElements(id string) []*symbols.Symbol {
+	// A library id is read whether or not the model has a form: the library's catalog states it.
+	if sc.LibraryName != nil {
+		if name, ok := sc.LibraryName(id); ok {
+			// A model declaration named like the library element is not what its normative id names.
+			var library []*symbols.Symbol
+			for _, sym := range LookupNamed(sc.Index, name) {
+				if sc.Index.Library(sym) {
+					library = append(library, sym)
+				}
+			}
+			return library
+		}
+	}
 	form := sc.elementForm()
 	if form == nil {
 		return nil
-	}
-	if name, ok := form.LibraryName(id); ok {
-		// A model declaration named like the library element is not what its normative id names.
-		var library []*symbols.Symbol
-		for _, sym := range LookupNamed(sc.Index, name) {
-			if sc.Index.Library(sym) {
-				library = append(library, sym)
-			}
-		}
-		return library
 	}
 	owner, depth, ok := form.Owner(id)
 	if !ok {

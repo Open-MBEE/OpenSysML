@@ -133,12 +133,13 @@ func TestTransitionMembersWireParity(t *testing.T) {
 
 // A connector lists its two unnamed ends, and each listed id finds its end, in the WebAssembly
 // services as in the gRPC service: whether its short name differs from its name, and in a model
-// another document of which has a syntax error.
+// another document of which has a syntax error, where a library element's normative id is still read.
 func TestConnectorEndsWireParity(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
 		documents  []map[string]string
 		connectors []string
+		libraryIDs []string
 	}{
 		{
 			name: "short name differing from the name",
@@ -158,6 +159,8 @@ func TestConnectorEndsWireParity(t *testing.T) {
 				{"name": "broken.sysml", "content": `package Q { part def {{{`},
 			},
 			connectors: []string{"P::c"},
+			// ScalarValues::Real, as the standard library's catalog states it.
+			libraryIDs: []string{"14c0aa22-5489-59b5-b438-ded26e83ba31"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -171,6 +174,10 @@ func TestConnectorEndsWireParity(t *testing.T) {
 						symbol(end, "LOOKUP_KIND_ELEMENT_ID")
 						symbol(end, "LOOKUP_KIND_UNSPECIFIED")
 					}
+				}
+				for _, id := range tc.libraryIDs {
+					symbol(id, "LOOKUP_KIND_ELEMENT_ID")
+					symbol(id, "LOOKUP_KIND_UNSPECIFIED")
 				}
 			})
 		})

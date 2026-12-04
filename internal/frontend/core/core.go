@@ -411,6 +411,7 @@ func (m *cachedModel) symbolContext() *symbolfacts.Context {
 		m.symbols.Positional.WithLibrary(m.library.Read)
 	}
 	m.symbols.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+	m.symbols.LibraryName = elementform.LibraryName
 	return m.symbols
 }
 
