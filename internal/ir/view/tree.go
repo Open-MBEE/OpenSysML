@@ -334,7 +334,7 @@ func (r *Renderer) annotationChildren(ids *nodeIDs, view, sym *symbols.Symbol, o
 	var nodes []*Node
 	filters := r.walkFilters(view)
 	for _, member := range r.annotatingMembers(sym) {
-		if len(filters) > 0 && !r.admits(filters, member) {
+		if !r.admits(filters, member) {
 			continue
 		}
 		if node := r.annotationNode(ids, view, member, out); node != nil {
