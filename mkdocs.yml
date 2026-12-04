@@ -73,6 +73,7 @@ plugins:
   - redirects:
       redirect_maps:
         guide/09-python.md: clients/python/index.md
+        documentation.md: README.md
         ecosystem.md: https://opensysml.org/
   - mkdocstrings:
       handlers:
@@ -92,7 +93,6 @@ plugins:
 
 not_in_nav: |
   guide/09-python.md
-  documentation.md
 
 # repo_links: links out of docs/ (examples/, Go sources, CONTRIBUTING.md) are correct
 # on GitHub and 404 here, so they are rewritten to the repository at build time.
@@ -142,6 +142,7 @@ validation:
 # and staged plans stay in the repository and are read on GitHub.
 exclude_docs: |
   API.md
+  documentation.md
   ARCHITECTURE.md
   MACOS_DISTRIBUTION.md
   QUICKSTART.md
