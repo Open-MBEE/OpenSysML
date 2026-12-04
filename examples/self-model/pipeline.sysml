@@ -502,7 +502,7 @@ package OpenSysMLPipeline {
         part evaluationSteps : Budget {
             attribute :>> counts = "expression evaluation steps";
             attribute :>> envVar = "OPENSYSML_MAX_STEPS";
-            attribute :>> defaultBound = 10000000;
+            attribute :>> defaultBound = 650000;
             attribute :>> exhaustion = "evaluation step limit exceeded";
         }
         part actionSteps : Budget {
