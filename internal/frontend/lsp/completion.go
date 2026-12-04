@@ -29,6 +29,7 @@ func (s *Server) Completion(ctx context.Context, params *protocol.CompletionPara
 		c.qualifier = at.rangeOf(writtenQualifier(doc.Content, offset))
 		c.segment = at.rangeOf(writtenSegment(doc.Content, offset))
 		c.abutting = beforeKeyword(doc.Content, offset)
+		c.quoted = insideQuotedName(doc.Content, offset)
 		scope := enclosingScope(doc.Scope, offset)
 		if path, ok := memberPathBefore(doc.Content, offset); ok {
 			members := s.ws.MembersOnPath(scope, path, separatorBefore(doc.Content, typedNameStart(doc.Content, offset)) == 1)
@@ -262,6 +263,9 @@ type completionItems struct {
 	// abutting is set where the cursor stands directly before a keyword, which no edit replaces: a name
 	// or keyword inserted there is followed by a space, so `of |from` yields `of Fuel from`.
 	abutting bool
+	// quoted is set where the cursor stands in or after a quoted name, which every edit replaces from
+	// its opening quote: a client matches that text, `'ca`, against the item, so each is filtered quoted.
+	quoted bool
 }
 
 // separated returns text as a whole name or keyword is inserted at the cursor: with a space after it
@@ -477,6 +481,11 @@ func (c *completionItems) list() *protocol.CompletionList {
 				text = inserted
 			}
 			c.items[i].TextEdit = &protocol.TextEdit{Range: written, NewText: c.separated(text)}
+		}
+	}
+	if c.quoted {
+		for i := range c.items {
+			c.items[i].FilterText.Set("'" + c.items[i].Label + "'")
 		}
 	}
 	return &protocol.CompletionList{IsIncomplete: false, Items: c.items}
@@ -750,6 +759,16 @@ func beforeKeyword(content []byte, i int) bool {
 	}
 	start := typedNameStart(content, i)
 	return start == i && nameEnd(content, start) > start && writtenEnd(content, start, i) == start
+}
+
+// insideQuotedName reports whether the name typed up to the cursor at i opens with a quote: `'ca|`,
+// `'cargo|::main'` and `'my part'|`, and not `|'my part'`.
+func insideQuotedName(content []byte, i int) bool {
+	if i > len(content) {
+		i = len(content)
+	}
+	start := typedNameStart(content, i)
+	return start < i && content[start] == '\''
 }
 
 // nameEnd returns the offset at which the name starting at i ends, a quoted name past its closing

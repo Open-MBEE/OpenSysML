@@ -163,3 +163,55 @@ func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
 		})
 	}
 }
+
+// With the cursor in a quoted name, every edit starts at the opening quote, and a client keeps an offer
+// by matching the text from there to the cursor (`'ca`) against it: each item is filtered as quoted.
+func TestCompletionInAQuotedNameFiltersFromTheQuote(t *testing.T) {
+	const head = "package X {\n\tpackage In { item def Deep; }\n\titem def Fuel;\n\titem ext : Fuel;\n\titem spare : Fuel;\n\tpart pa;\n}\npackage User {\n" +
+		"\tprivate alias e for X::ext;\n\tpart def Q { part 'my part'; item 'cargo x' : X::Fuel; }\n\tpart def P :> Q {\n" +
+		"\t\tprivate alias 'cargo::main' for X::ext;\n\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
+	const tail = "\n\t}\n}\n"
+	for _, c := range []struct {
+		name, before, typed, after string
+		labels                     []string
+	}{
+		{"redefinition inside a closed quoted name", "flow f of x :>> ", "'cargo", "::main' from a.o to b.i;", []string{"cargo::main", "cargo x", "e", "X"}},
+		{"subsetting in an open quoted name", "flow f of x :> ", "'ca", " from a.o to b.i;", []string{"cargo::main", "cargo x", "e", "X"}},
+		{"flow payload in an open quoted name", "flow f of ", "'ca", " from a.o to b.i;", []string{"cargo::main", "cargo x", "default", "X"}},
+		{"part subsetting inside a closed quoted name", "part c :> ", "'my", " part';", []string{"my part", "pa", "X"}},
+		{"part redefinition in an open quoted name", "part c :>> ", "'my", ";", []string{"my part", "X"}},
+		{"after a closed quoted name", "part c :> ", "'my part'", ";", []string{"my part", "pa"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			before := head + c.before + c.typed
+			src := before + c.after + tail
+			items := completionAt(t, src, before)
+			for _, label := range c.labels {
+				item, ok := items[label]
+				if !ok {
+					t.Fatalf("%s is not offered", label)
+				}
+				edit, ok := item.TextEdit.(*protocol.TextEdit)
+				if !ok {
+					t.Fatalf("%s carries the edit %#v, want a text edit", label, item.TextEdit)
+				}
+				if from := positionToOffset([]byte(src), edit.Range.Start); from != len(before)-len(c.typed) {
+					t.Errorf("%s is replaced from %d, want the opening quote at %d", label, from, len(before)-len(c.typed))
+				}
+				if filter, _ := item.FilterText.Get(); filter != "'"+label+"'" {
+					t.Errorf("%s is filtered as %q, want %q", label, filter, "'"+label+"'")
+				}
+			}
+			if item := items["cargo::main"]; strings.HasPrefix(c.typed, "'ca") {
+				if filter, _ := item.FilterText.Get(); !strings.HasPrefix(filter, c.typed) {
+					t.Errorf("cargo::main is filtered as %q, which the typed %q does not match", filter, c.typed)
+				}
+			}
+		})
+	}
+	// Before a quoted name nothing is typed, so no filter text is needed.
+	before := head + "part c :> "
+	if filter, ok := completionAt(t, before+"'my part';"+tail, before)["pa"].FilterText.Get(); ok {
+		t.Errorf("pa is filtered as %q before a quoted name, want its label", filter)
+	}
+}
