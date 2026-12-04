@@ -2,6 +2,9 @@ package grpc_test
 
 import (
 	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -77,5 +80,53 @@ func runImportDiagramCase(t *testing.T, srv *grpc.Service, ctx context.Context, 
 		if err != nil || len(settled.Edits) != 0 {
 			t.Errorf("the imported model's own export imports %v (%v), want nothing", settled.GetEdits(), err)
 		}
+	}
+}
+
+// TestImportDiagramFixtureIsTheExport holds the draw.io file the client suites
+// and the import_diagram scenarios edit to what RenderView writes of the fixture.
+func TestImportDiagramFixtureIsTheExport(t *testing.T) {
+	fixtures := filepath.Join("..", "..", "conformance", "fixtures")
+	source, err := os.ReadFile(filepath.Join(fixtures, "import_diagram.sysml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := os.ReadFile(filepath.Join(fixtures, "import_diagram.drawio"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := grpc.NewService(4, "test")
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	ctx := context.Background()
+	parsed, err := srv.ParseFile(ctx, &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: string(source)}})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	exported, err := srv.RenderView(ctx, &pb.RenderViewRequest{ModelHash: parsed.ModelHash, View: "PlantViews::loopView", Form: "drawio"})
+	if err != nil {
+		t.Fatalf("RenderView: %v", err)
+	}
+	if exported.Text != string(want) {
+		t.Errorf("conformance/fixtures/import_diagram.drawio is not the view's export; the export is:\n%s", exported.Text)
+	}
+	var scenarios struct {
+		Scenarios []struct {
+			ID      string `json:"id"`
+			Request struct {
+				Content string `json:"content"`
+			} `json:"request"`
+		} `json:"scenarios"`
+	}
+	data, err := os.ReadFile(filepath.Join("..", "..", "conformance", "scenarios", "22-import-diagram.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &scenarios); err != nil {
+		t.Fatal(err)
+	}
+	if len(scenarios.Scenarios) == 0 || scenarios.Scenarios[0].Request.Content != string(want) {
+		t.Errorf("the first import_diagram scenario does not import the fixture's export")
 	}
 }

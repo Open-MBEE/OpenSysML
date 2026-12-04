@@ -43,6 +43,8 @@ pub const CAPABILITY_RENDER_NODE_SHAPE: &str = "render_node_shape";
 pub const CAPABILITY_EXPORT_GRAPHS: &str = "export_graphs";
 /// The ImportData RPC, which sets the feature values data files assign.
 pub const CAPABILITY_IMPORT_DATA: &str = "import_data";
+/// The ImportDiagram RPC, which imports an edited draw.io file of a view.
+pub const CAPABILITY_IMPORT_DIAGRAM: &str = "import_diagram";
 /// The CompareResults RPC, which compares a tool's stored results with the runs.
 pub const CAPABILITY_COMPARE_RESULTS: &str = "compare_results";
 /// The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values.

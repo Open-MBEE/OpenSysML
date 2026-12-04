@@ -1006,143 +1006,160 @@ namespace OpenMBEE.OpenSysML.Wire {
             "ZWxlbWVudBgBIAEoCVIHZWxlbWVudBIYCgdmZWF0dXJlGAIgASgJUgdmZWF0",
             "dXJlEhQKBXZhbHVlGAMgASgJUgV2YWx1ZRIcCglyZWRlZmluZXMYBCABKAlS",
             "CXJlZGVmaW5lcxIUCgV3aGVyZRgFIAEoCVIFd2hlcmUSIAoLZGVzY3JpcHRp",
-            "b24YBiABKAlSC2Rlc2NyaXB0aW9uIrICChVDb21wYXJlUmVzdWx0c1JlcXVl",
-            "c3QSHQoKbW9kZWxfaGFzaBgBIAEoCVIJbW9kZWxIYXNoEhgKB3Jlc3VsdHMY",
-            "AiABKAlSB3Jlc3VsdHMSGAoHYWN0aW9ucxgDIAMoCVIHYWN0aW9ucxISCgRy",
-            "dW5zGAQgASgDUgRydW5zEhcKBHNlZWQYBSABKARIAFIEc2VlZIgBARIUCgVk",
-            "cmF3cxgGIAEoCVIFZHJhd3MSIgoKY2xvY2tfc3RlcBgHIAEoAUgBUgljbG9j",
-            "a1N0ZXCIAQESLwoHb2JzZXJ2ZRgIIAMoCzIVLnN5c21sLk9ic2VydmFibGVQ",
-            "YWlyUgdvYnNlcnZlEhYKBmVuZ2luZRgJIAEoCVIGZW5naW5lQgcKBV9zZWVk",
-            "Qg0KC19jbG9ja19zdGVwIkIKDk9ic2VydmFibGVQYWlyEhYKBnN0b3JlZBgB",
-            "IAEoCVIGc3RvcmVkEhgKB2ZlYXR1cmUYAiABKAlSB2ZlYXR1cmUi2gIKFkNv",
-            "bXBhcmVSZXN1bHRzUmVzcG9uc2USRgoOY29uZmlndXJhdGlvbnMYASADKAsy",
-            "Hi5zeXNtbC5Db25maWd1cmF0aW9uQ29tcGFyaXNvblIOY29uZmlndXJhdGlv",
-            "bnMSFgoGc291cmNlGAIgASgJUgZzb3VyY2USFAoFZXJyb3IYAyABKAlSBWVy",
-            "cm9yEjMKC2RpYWdub3N0aWNzGAQgAygLMhEuc3lzbWwuRGlhZ25vc3RpY1IL",
-            "ZGlhZ25vc3RpY3MSOwoOZmFpbHVyZV9yZWFzb24YBSABKA4yFC5zeXNtbC5G",
-            "YWlsdXJlUmVhc29uUg1mYWlsdXJlUmVhc29uEhYKBmVuZ2luZRgGIAEoCVIG",
-            "ZW5naW5lEhoKCHN0cmVuZ3RoGAcgASgJUghzdHJlbmd0aBIkCgZib3VuZHMY",
-            "CCADKAsyDC5zeXNtbC5Cb3VuZFIGYm91bmRzIv4EChdDb25maWd1cmF0aW9u",
-            "Q29tcGFyaXNvbhIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFt",
-            "ZRIaCghiZWhhdmlvchgDIAEoCVIIYmVoYXZpb3ISFgoGdGFyZ2V0GAQgASgJ",
-            "UgZ0YXJnZXQSJwoPcmVzdWx0X2xvY2F0aW9uGAUgASgJUg5yZXN1bHRMb2Nh",
-            "dGlvbhIWCgZzdGF0dXMYBiABKAlSBnN0YXR1cxIeCgp1bnJlc29sdmVkGAcg",
-            "ASgJUgp1bnJlc29sdmVkEh8KC3N0b3JlZF9ydW5zGAggASgDUgpzdG9yZWRS",
-            "dW5zEikKEHN0b3JlZF9zbmFwc2hvdHMYCSABKANSD3N0b3JlZFNuYXBzaG90",
-            "cxISCgRydW5zGAogASgDUgRydW5zEhwKCWNvbXBsZXRlZBgLIAEoA1IJY29t",
-            "cGxldGVkEhQKBWRyYXdzGAwgASgJUgVkcmF3cxIXCgRzZWVkGA0gASgESABS",
-            "BHNlZWSIAQESHQoKY2xvY2tfc3RlcBgOIAEoAVIJY2xvY2tTdGVwEiMKBHJv",
-            "d3MYDyADKAsyDy5zeXNtbC5Td2VlcFJvd1IEcm93cxItCglpbnN0YW5jZXMY",
-            "ECADKAsyDy5zeXNtbC5JbnN0YW5jZVIJaW5zdGFuY2VzEj0KC29ic2VydmFi",
-            "bGVzGBEgAygLMhsuc3lzbWwuT2JzZXJ2YWJsZUNvbXBhcmlzb25SC29ic2Vy",
-            "dmFibGVzEhYKBmVycm9ycxgSIAMoCVIGZXJyb3JzEhQKBW5vdGVzGBMgAygJ",
-            "UgVub3RlcxIUCgVsaW5lcxgUIAMoCVIFbGluZXNCBwoFX3NlZWQirQMKFE9i",
-            "c2VydmFibGVDb21wYXJpc29uEhYKBnN0b3JlZBgBIAEoCVIGc3RvcmVkEhgK",
-            "B2ZlYXR1cmUYAiABKAlSB2ZlYXR1cmUSEgoEdW5pdBgDIAEoCVIEdW5pdBIv",
-            "CgR0b29sGAQgASgLMhsuc3lzbWwuQ29tcGFyZWREaXN0cmlidXRpb25SBHRv",
-            "b2wSFgoGcG9vbGVkGAUgASgIUgZwb29sZWQSGgoIdW5zdG9yZWQYBiABKAhS",
-            "CHVuc3RvcmVkEi0KA3J1bhgHIAEoCzIbLnN5c21sLkNvbXBhcmVkRGlzdHJp",
-            "YnV0aW9uUgNydW4SGgoIcHJvZHVjZWQYCCABKANSCHByb2R1Y2VkEhoKCGNv",
-            "bXBhcmVkGAkgASgIUghjb21wYXJlZBI6CgpkaWZmZXJlbmNlGAogASgLMhou",
-            "c3lzbWwuU3RhdGlzdGljRGlmZmVyZW5jZVIKZGlmZmVyZW5jZRIxCghkZWNs",
-            "YXJlZBgLIAEoCzIVLnN5c21sLkNhc2VTdGF0aXN0aWNzUghkZWNsYXJlZBIU",
-            "CgVub3RlcxgMIAMoCVIFbm90ZXMipgEKFENvbXBhcmVkRGlzdHJpYnV0aW9u",
-            "EhQKBWNvdW50GAEgASgDUgVjb3VudBIQCgNtaW4YAiABKAFSA21pbhISCgRt",
-            "ZWFuGAMgASgBUgRtZWFuEhAKA3A1MBgEIAEoAVIDcDUwEhAKA3A5MBgFIAEo",
-            "AVIDcDkwEhAKA21heBgGIAEoAVIDbWF4EhwKCWRldmlhdGlvbhgHIAEoAVIJ",
-            "ZGV2aWF0aW9uInEKE1N0YXRpc3RpY0RpZmZlcmVuY2USEAoDbWluGAEgASgJ",
-            "UgNtaW4SEgoEbWVhbhgCIAEoCVIEbWVhbhIQCgNwNTAYAyABKAlSA3A1MBIQ",
-            "CgNwOTAYBCABKAlSA3A5MBIQCgNtYXgYBSABKAlSA21heCJsCg5DYXNlU3Rh",
-            "dGlzdGljcxIaCghhbmFseXNpcxgBIAEoCVIIYW5hbHlzaXMSKAoEcm93cxgC",
-            "IAMoCzIULnN5c21sLkNhc2VTdGF0aXN0aWNSBHJvd3MSFAoFbm90ZXMYAyAD",
-            "KAlSBW5vdGVzIoMBCg1DYXNlU3RhdGlzdGljEhwKCXN0YXRpc3RpYxgBIAEo",
-            "CVIJc3RhdGlzdGljEg4KAm9mGAIgASgJUgJvZhISCgR0b29sGAMgASgJUgR0",
-            "b29sEhAKA3J1bhgEIAEoCVIDcnVuEh4KCmRpZmZlcmVuY2UYBSABKAlSCmRp",
-            "ZmZlcmVuY2UqsQEKDUZhaWx1cmVSZWFzb24SHgoaRkFJTFVSRV9SRUFTT05f",
-            "VU5TUEVDSUZJRUQQABIdChlGQUlMVVJFX1JFQVNPTl9FVkFMVUFUSU9OEAES",
-            "HQoZRkFJTFVSRV9SRUFTT05fV1JPTkdfS0lORBACEiQKIEZBSUxVUkVfUkVB",
-            "U09OX0FNQklHVU9VU19TVUJKRUNUEAMSHAoYRkFJTFVSRV9SRUFTT05fVU5E",
-            "RUNJREVEEAQqZQoKTG9va3VwS2luZBIbChdMT09LVVBfS0lORF9VTlNQRUNJ",
-            "RklFRBAAEh4KGkxPT0tVUF9LSU5EX1FVQUxJRklFRF9OQU1FEAESGgoWTE9P",
-            "S1VQX0tJTkRfRUxFTUVOVF9JRBACKowFCgtFZGl0RmFpbHVyZRIcChhFRElU",
-            "X0ZBSUxVUkVfVU5TUEVDSUZJRUQQABIeChpFRElUX0ZBSUxVUkVfTk9fT1BF",
-            "UkFUSU9OUxABEh8KG0VESVRfRkFJTFVSRV9VTktOT1dOX1RBUkdFVBACEiEK",
-            "HUVESVRfRkFJTFVSRV9BTUJJR1VPVVNfVEFSR0VUEAMSGwoXRURJVF9GQUlM",
-            "VVJFX05PVF9WQUxVRUQQBBIeChpFRElUX0ZBSUxVUkVfSU5WQUxJRF9WQUxV",
-            "RRAFEh0KGUVESVRfRkFJTFVSRV9JTlZBTElEX05BTUUQBhIaChZFRElUX0ZB",
-            "SUxVUkVfTk9UX05BTUVEEAcSIgoeRURJVF9GQUlMVVJFX1JFTkFNRV9SRUZF",
-            "UkVOQ0VEEAgSIgoeRURJVF9GQUlMVVJFX09WRVJMQVBQSU5HX0VESVRTEAkS",
-            "HwobRURJVF9GQUlMVVJFX1JFU1VMVF9JTlZBTElEEAoSHgoaRURJVF9GQUlM",
-            "VVJFX09XTkVSX1VOS05PV04QCxIkCiBFRElUX0ZBSUxVUkVfT1dORVJfTk9U",
-            "X05BTUVTUEFDRRAMEh0KGUVESVRfRkFJTFVSRV9JTExFR0FMX0tJTkQQDRIi",
-            "Ch5FRElUX0ZBSUxVUkVfTUVNQkVSX05BTUVfVEFLRU4QDhIiCh5FRElUX0ZB",
-            "SUxVUkVfREVMRVRFX1JFRkVSRU5DRUQQDxIkCiBFRElUX0ZBSUxVUkVfT1dO",
-            "RVJfSU5TSURFX1RBUkdFVBAQEiAKHEVESVRfRkFJTFVSRV9NT1ZFX1JFRkVS",
-            "RU5DRUQQERIlCiFFRElUX0ZBSUxVUkVfUkVGRVJFTkNFRF9FTFNFV0hFUkUQ",
-            "EiqaAgoRUHJpbWl0aXZlT3BlcmF0b3ISIgoeUFJJTUlUSVZFX09QRVJBVE9S",
-            "X1VOU1BFQ0lGSUVEEAASHAoYUFJJTUlUSVZFX09QRVJBVE9SX0VRVUFMEAES",
-            "HgoaUFJJTUlUSVZFX09QRVJBVE9SX0dSRUFURVIQAhIbChdQUklNSVRJVkVf",
-            "T1BFUkFUT1JfTEVTUxADEiEKHVBSSU1JVElWRV9PUEVSQVRPUl9MRVNTX0VR",
-            "VUFMEAQSJAogUFJJTUlUSVZFX09QRVJBVE9SX0dSRUFURVJfRVFVQUwQBRIZ",
-            "ChVQUklNSVRJVkVfT1BFUkFUT1JfSU4QBhIiCh5QUklNSVRJVkVfT1BFUkFU",
-            "T1JfSU5TVEFOQ0VfT0YQBypuChFDb21wb3NpdGVPcGVyYXRvchIiCh5DT01Q",
-            "T1NJVEVfT1BFUkFUT1JfVU5TUEVDSUZJRUQQABIaChZDT01QT1NJVEVfT1BF",
-            "UkFUT1JfQU5EEAESGQoVQ09NUE9TSVRFX09QRVJBVE9SX09SEAIyyhIKDFN5",
-            "c01MU2VydmljZRJECg1HZXRTZXJ2ZXJJbmZvEhguc3lzbWwuU2VydmVySW5m",
-            "b1JlcXVlc3QaGS5zeXNtbC5TZXJ2ZXJJbmZvUmVzcG9uc2USPgoJUGFyc2VG",
-            "aWxlEhcuc3lzbWwuUGFyc2VGaWxlUmVxdWVzdBoYLnN5c21sLlBhcnNlRmls",
-            "ZVJlc3BvbnNlEkcKDFBhcnNlU291cmNlcxIaLnN5c21sLlBhcnNlU291cmNl",
-            "c1JlcXVlc3QaGy5zeXNtbC5QYXJzZVNvdXJjZXNSZXNwb25zZRI7CglHZXRT",
-            "eW1ib2wSFy5zeXNtbC5HZXRTeW1ib2xSZXF1ZXN0GhUuc3lzbWwuU3ltYm9s",
-            "UmVzcG9uc2USRwoOR2V0RGlhZ25vc3RpY3MSGS5zeXNtbC5EaWFnbm9zdGlj",
-            "c1JlcXVlc3QaGi5zeXNtbC5EaWFnbm9zdGljc1Jlc3BvbnNlEjsKCEV2YWx1",
-            "YXRlEhYuc3lzbWwuRXZhbHVhdGVSZXF1ZXN0Ghcuc3lzbWwuRXZhbHVhdGVS",
-            "ZXNwb25zZRJECgtJbnN0YW50aWF0ZRIZLnN5c21sLkluc3RhbnRpYXRlUmVx",
-            "dWVzdBoaLnN5c21sLkluc3RhbnRpYXRlUmVzcG9uc2USSgoNSW5zdGFuY2VQ",
-            "YXRocxIbLnN5c21sLkluc3RhbmNlUGF0aHNSZXF1ZXN0Ghwuc3lzbWwuSW5z",
-            "dGFuY2VQYXRoc1Jlc3BvbnNlEkoKDUV4ZWN1dGVBY3Rpb24SGy5zeXNtbC5F",
-            "eGVjdXRlQWN0aW9uUmVxdWVzdBocLnN5c21sLkV4ZWN1dGVBY3Rpb25SZXNw",
-            "b25zZRJHCgxFeGVjdXRlU3RhdGUSGi5zeXNtbC5FeGVjdXRlU3RhdGVSZXF1",
-            "ZXN0Ghsuc3lzbWwuRXhlY3V0ZVN0YXRlUmVzcG9uc2USOAoHQ29udmVydBIV",
-            "LnN5c21sLkNvbnZlcnRSZXF1ZXN0GhYuc3lzbWwuQ29udmVydFJlc3BvbnNl",
-            "EjgKB01pZ3JhdGUSFS5zeXNtbC5NaWdyYXRlUmVxdWVzdBoWLnN5c21sLk1p",
-            "Z3JhdGVSZXNwb25zZRJBCgpBcHBseUVkaXRzEhguc3lzbWwuQXBwbHlFZGl0",
-            "c1JlcXVlc3QaGS5zeXNtbC5BcHBseUVkaXRzUmVzcG9uc2USUwoQVmVyaWZ5",
-            "Q29uc3RyYWludBIeLnN5c21sLlZlcmlmeUNvbnN0cmFpbnRSZXF1ZXN0Gh8u",
-            "c3lzbWwuVmVyaWZ5Q29uc3RyYWludFJlc3BvbnNlElYKEVZlcmlmeVJlcXVp",
-            "cmVtZW50Eh8uc3lzbWwuVmVyaWZ5UmVxdWlyZW1lbnRSZXF1ZXN0GiAuc3lz",
-            "bWwuVmVyaWZ5UmVxdWlyZW1lbnRSZXNwb25zZRJZChJWZXJpZnlTYXRpc2Zh",
-            "Y3Rpb24SIC5zeXNtbC5WZXJpZnlTYXRpc2ZhY3Rpb25SZXF1ZXN0GiEuc3lz",
-            "bWwuVmVyaWZ5U2F0aXNmYWN0aW9uUmVzcG9uc2USUwoQVmFsaWRhdGVJbnN0",
-            "YW5jZRIeLnN5c21sLlZhbGlkYXRlSW5zdGFuY2VSZXF1ZXN0Gh8uc3lzbWwu",
-            "VmFsaWRhdGVJbnN0YW5jZVJlc3BvbnNlEkcKDEV2YWx1YXRlQ2FsYxIaLnN5",
-            "c21sLkV2YWx1YXRlQ2FsY1JlcXVlc3QaGy5zeXNtbC5FdmFsdWF0ZUNhbGNS",
-            "ZXNwb25zZRJECgtSdW5BbmFseXNpcxIZLnN5c21sLlJ1bkFuYWx5c2lzUmVx",
-            "dWVzdBoaLnN5c21sLlJ1bkFuYWx5c2lzUmVzcG9uc2USSgoNQ2hlY2tCZWhh",
-            "dmlvchIbLnN5c21sLkNoZWNrQmVoYXZpb3JSZXF1ZXN0Ghwuc3lzbWwuQ2hl",
-            "Y2tCZWhhdmlvclJlc3BvbnNlEjsKCFJ1blN3ZWVwEhYuc3lzbWwuUnVuU3dl",
-            "ZXBSZXF1ZXN0Ghcuc3lzbWwuUnVuU3dlZXBSZXNwb25zZRI4CgdSdW5SdW5z",
-            "EhUuc3lzbWwuUnVuUnVuc1JlcXVlc3QaFi5zeXNtbC5SdW5SdW5zUmVzcG9u",
-            "c2USPgoJU2VsZkNoZWNrEhcuc3lzbWwuU2VsZkNoZWNrUmVxdWVzdBoYLnN5",
-            "c21sLlNlbGZDaGVja1Jlc3BvbnNlEj4KCVJlY29yZFJ1bhIXLnN5c21sLlJl",
-            "Y29yZFJ1blJlcXVlc3QaGC5zeXNtbC5SZWNvcmRSdW5SZXNwb25zZRJECgtM",
-            "aXN0RW5naW5lcxIZLnN5c21sLkxpc3RFbmdpbmVzUmVxdWVzdBoaLnN5c21s",
-            "Lkxpc3RFbmdpbmVzUmVzcG9uc2USMgoFUXVlcnkSEy5zeXNtbC5RdWVyeVJl",
-            "cXVlc3QaFC5zeXNtbC5RdWVyeVJlc3BvbnNlEl8KFEdldEVsZW1lbnRQcm9w",
-            "ZXJ0aWVzEiIuc3lzbWwuR2V0RWxlbWVudFByb3BlcnRpZXNSZXF1ZXN0GiMu",
-            "c3lzbWwuR2V0RWxlbWVudFByb3BlcnRpZXNSZXNwb25zZRJTChBSdW5Eb2N1",
-            "bWVudFF1ZXJ5Eh4uc3lzbWwuUnVuRG9jdW1lbnRRdWVyeVJlcXVlc3QaHy5z",
-            "eXNtbC5SdW5Eb2N1bWVudFF1ZXJ5UmVzcG9uc2USTQoOUmVuZGVyRG9jdW1l",
-            "bnQSHC5zeXNtbC5SZW5kZXJEb2N1bWVudFJlcXVlc3QaHS5zeXNtbC5SZW5k",
-            "ZXJEb2N1bWVudFJlc3BvbnNlEkEKClJlbmRlclZpZXcSGC5zeXNtbC5SZW5k",
-            "ZXJWaWV3UmVxdWVzdBoZLnN5c21sLlJlbmRlclZpZXdSZXNwb25zZRJHCgxF",
-            "eHBvcnRHcmFwaHMSGi5zeXNtbC5FeHBvcnRHcmFwaHNSZXF1ZXN0Ghsuc3lz",
-            "bWwuRXhwb3J0R3JhcGhzUmVzcG9uc2USQQoKSW1wb3J0RGF0YRIYLnN5c21s",
-            "LkltcG9ydERhdGFSZXF1ZXN0Ghkuc3lzbWwuSW1wb3J0RGF0YVJlc3BvbnNl",
-            "Ek0KDkNvbXBhcmVSZXN1bHRzEhwuc3lzbWwuQ29tcGFyZVJlc3VsdHNSZXF1",
-            "ZXN0Gh0uc3lzbWwuQ29tcGFyZVJlc3VsdHNSZXNwb25zZUJEWihnaXRodWIu",
-            "Y29tL09wZW4tTUJFRS9PcGVuU3lzTUwvYXBpL3Byb3RvqgIXT3Blbk1CRUUu",
-            "T3BlblN5c01MLldpcmViBnByb3RvMw=="));
+            "b24YBiABKAlSC2Rlc2NyaXB0aW9uIr8BChRJbXBvcnREaWFncmFtUmVxdWVz",
+            "dBIdCgptb2RlbF9oYXNoGAEgASgJUgltb2RlbEhhc2gSGAoHY29udGVudBgC",
+            "IAEoCVIHY29udGVudBISCgR2aWV3GAMgASgJUgR2aWV3EhYKBmlubGluZRgE",
+            "IAEoCFIGaW5saW5lEhcKB2RyeV9ydW4YBSABKAhSBmRyeVJ1bhIpChBhY2Nl",
+            "cHRfZG9jdW1lbnRzGAYgASgIUg9hY2NlcHREb2N1bWVudHMi+gIKFUltcG9y",
+            "dERpYWdyYW1SZXNwb25zZRISCgR2aWV3GAEgASgJUgR2aWV3EigKBWVkaXRz",
+            "GAIgAygLMhIuc3lzbWwuRGlhZ3JhbUVkaXRSBWVkaXRzEhwKCXVubWF0Y2hl",
+            "ZBgDIAMoCVIJdW5tYXRjaGVkEhgKB3Vua25vd24YBCADKAlSB3Vua25vd24S",
+            "GAoHZGVsZXRlZBgFIAMoCVIHZGVsZXRlZBIYCgdub3RpY2VzGAYgAygJUgdu",
+            "b3RpY2VzEjMKCWRvY3VtZW50cxgHIAMoCzIVLnN5c21sLkVkaXRlZERvY3Vt",
+            "ZW50Uglkb2N1bWVudHMSGAoHY29udGVudBgIIAEoCVIHY29udGVudBIdCgpt",
+            "b2RlbF9oYXNoGAkgASgJUgltb2RlbEhhc2gSFAoFZXJyb3IYCiABKAlSBWVy",
+            "cm9yEjMKC2RpYWdub3N0aWNzGAsgAygLMhEuc3lzbWwuRGlhZ25vc3RpY1IL",
+            "ZGlhZ25vc3RpY3MifgoLRGlhZ3JhbUVkaXQSEgoEa2luZBgBIAEoCVIEa2lu",
+            "ZBIWCgZ0YXJnZXQYAiABKAlSBnRhcmdldBIZCghuZXdfbmFtZRgDIAEoCVIH",
+            "bmV3TmFtZRIUCgVsYWJlbBgEIAEoCVIFbGFiZWwSEgoEY2VsbBgFIAEoCVIE",
+            "Y2VsbCKyAgoVQ29tcGFyZVJlc3VsdHNSZXF1ZXN0Eh0KCm1vZGVsX2hhc2gY",
+            "ASABKAlSCW1vZGVsSGFzaBIYCgdyZXN1bHRzGAIgASgJUgdyZXN1bHRzEhgK",
+            "B2FjdGlvbnMYAyADKAlSB2FjdGlvbnMSEgoEcnVucxgEIAEoA1IEcnVucxIX",
+            "CgRzZWVkGAUgASgESABSBHNlZWSIAQESFAoFZHJhd3MYBiABKAlSBWRyYXdz",
+            "EiIKCmNsb2NrX3N0ZXAYByABKAFIAVIJY2xvY2tTdGVwiAEBEi8KB29ic2Vy",
+            "dmUYCCADKAsyFS5zeXNtbC5PYnNlcnZhYmxlUGFpclIHb2JzZXJ2ZRIWCgZl",
+            "bmdpbmUYCSABKAlSBmVuZ2luZUIHCgVfc2VlZEINCgtfY2xvY2tfc3RlcCJC",
+            "Cg5PYnNlcnZhYmxlUGFpchIWCgZzdG9yZWQYASABKAlSBnN0b3JlZBIYCgdm",
+            "ZWF0dXJlGAIgASgJUgdmZWF0dXJlItoCChZDb21wYXJlUmVzdWx0c1Jlc3Bv",
+            "bnNlEkYKDmNvbmZpZ3VyYXRpb25zGAEgAygLMh4uc3lzbWwuQ29uZmlndXJh",
+            "dGlvbkNvbXBhcmlzb25SDmNvbmZpZ3VyYXRpb25zEhYKBnNvdXJjZRgCIAEo",
+            "CVIGc291cmNlEhQKBWVycm9yGAMgASgJUgVlcnJvchIzCgtkaWFnbm9zdGlj",
+            "cxgEIAMoCzIRLnN5c21sLkRpYWdub3N0aWNSC2RpYWdub3N0aWNzEjsKDmZh",
+            "aWx1cmVfcmVhc29uGAUgASgOMhQuc3lzbWwuRmFpbHVyZVJlYXNvblINZmFp",
+            "bHVyZVJlYXNvbhIWCgZlbmdpbmUYBiABKAlSBmVuZ2luZRIaCghzdHJlbmd0",
+            "aBgHIAEoCVIIc3RyZW5ndGgSJAoGYm91bmRzGAggAygLMgwuc3lzbWwuQm91",
+            "bmRSBmJvdW5kcyL+BAoXQ29uZmlndXJhdGlvbkNvbXBhcmlzb24SDgoCaWQY",
+            "ASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSGgoIYmVoYXZpb3IYAyAB",
+            "KAlSCGJlaGF2aW9yEhYKBnRhcmdldBgEIAEoCVIGdGFyZ2V0EicKD3Jlc3Vs",
+            "dF9sb2NhdGlvbhgFIAEoCVIOcmVzdWx0TG9jYXRpb24SFgoGc3RhdHVzGAYg",
+            "ASgJUgZzdGF0dXMSHgoKdW5yZXNvbHZlZBgHIAEoCVIKdW5yZXNvbHZlZBIf",
+            "CgtzdG9yZWRfcnVucxgIIAEoA1IKc3RvcmVkUnVucxIpChBzdG9yZWRfc25h",
+            "cHNob3RzGAkgASgDUg9zdG9yZWRTbmFwc2hvdHMSEgoEcnVucxgKIAEoA1IE",
+            "cnVucxIcCgljb21wbGV0ZWQYCyABKANSCWNvbXBsZXRlZBIUCgVkcmF3cxgM",
+            "IAEoCVIFZHJhd3MSFwoEc2VlZBgNIAEoBEgAUgRzZWVkiAEBEh0KCmNsb2Nr",
+            "X3N0ZXAYDiABKAFSCWNsb2NrU3RlcBIjCgRyb3dzGA8gAygLMg8uc3lzbWwu",
+            "U3dlZXBSb3dSBHJvd3MSLQoJaW5zdGFuY2VzGBAgAygLMg8uc3lzbWwuSW5z",
+            "dGFuY2VSCWluc3RhbmNlcxI9CgtvYnNlcnZhYmxlcxgRIAMoCzIbLnN5c21s",
+            "Lk9ic2VydmFibGVDb21wYXJpc29uUgtvYnNlcnZhYmxlcxIWCgZlcnJvcnMY",
+            "EiADKAlSBmVycm9ycxIUCgVub3RlcxgTIAMoCVIFbm90ZXMSFAoFbGluZXMY",
+            "FCADKAlSBWxpbmVzQgcKBV9zZWVkIq0DChRPYnNlcnZhYmxlQ29tcGFyaXNv",
+            "bhIWCgZzdG9yZWQYASABKAlSBnN0b3JlZBIYCgdmZWF0dXJlGAIgASgJUgdm",
+            "ZWF0dXJlEhIKBHVuaXQYAyABKAlSBHVuaXQSLwoEdG9vbBgEIAEoCzIbLnN5",
+            "c21sLkNvbXBhcmVkRGlzdHJpYnV0aW9uUgR0b29sEhYKBnBvb2xlZBgFIAEo",
+            "CFIGcG9vbGVkEhoKCHVuc3RvcmVkGAYgASgIUgh1bnN0b3JlZBItCgNydW4Y",
+            "ByABKAsyGy5zeXNtbC5Db21wYXJlZERpc3RyaWJ1dGlvblIDcnVuEhoKCHBy",
+            "b2R1Y2VkGAggASgDUghwcm9kdWNlZBIaCghjb21wYXJlZBgJIAEoCFIIY29t",
+            "cGFyZWQSOgoKZGlmZmVyZW5jZRgKIAEoCzIaLnN5c21sLlN0YXRpc3RpY0Rp",
+            "ZmZlcmVuY2VSCmRpZmZlcmVuY2USMQoIZGVjbGFyZWQYCyABKAsyFS5zeXNt",
+            "bC5DYXNlU3RhdGlzdGljc1IIZGVjbGFyZWQSFAoFbm90ZXMYDCADKAlSBW5v",
+            "dGVzIqYBChRDb21wYXJlZERpc3RyaWJ1dGlvbhIUCgVjb3VudBgBIAEoA1IF",
+            "Y291bnQSEAoDbWluGAIgASgBUgNtaW4SEgoEbWVhbhgDIAEoAVIEbWVhbhIQ",
+            "CgNwNTAYBCABKAFSA3A1MBIQCgNwOTAYBSABKAFSA3A5MBIQCgNtYXgYBiAB",
+            "KAFSA21heBIcCglkZXZpYXRpb24YByABKAFSCWRldmlhdGlvbiJxChNTdGF0",
+            "aXN0aWNEaWZmZXJlbmNlEhAKA21pbhgBIAEoCVIDbWluEhIKBG1lYW4YAiAB",
+            "KAlSBG1lYW4SEAoDcDUwGAMgASgJUgNwNTASEAoDcDkwGAQgASgJUgNwOTAS",
+            "EAoDbWF4GAUgASgJUgNtYXgibAoOQ2FzZVN0YXRpc3RpY3MSGgoIYW5hbHlz",
+            "aXMYASABKAlSCGFuYWx5c2lzEigKBHJvd3MYAiADKAsyFC5zeXNtbC5DYXNl",
+            "U3RhdGlzdGljUgRyb3dzEhQKBW5vdGVzGAMgAygJUgVub3RlcyKDAQoNQ2Fz",
+            "ZVN0YXRpc3RpYxIcCglzdGF0aXN0aWMYASABKAlSCXN0YXRpc3RpYxIOCgJv",
+            "ZhgCIAEoCVICb2YSEgoEdG9vbBgDIAEoCVIEdG9vbBIQCgNydW4YBCABKAlS",
+            "A3J1bhIeCgpkaWZmZXJlbmNlGAUgASgJUgpkaWZmZXJlbmNlKrEBCg1GYWls",
+            "dXJlUmVhc29uEh4KGkZBSUxVUkVfUkVBU09OX1VOU1BFQ0lGSUVEEAASHQoZ",
+            "RkFJTFVSRV9SRUFTT05fRVZBTFVBVElPThABEh0KGUZBSUxVUkVfUkVBU09O",
+            "X1dST05HX0tJTkQQAhIkCiBGQUlMVVJFX1JFQVNPTl9BTUJJR1VPVVNfU1VC",
+            "SkVDVBADEhwKGEZBSUxVUkVfUkVBU09OX1VOREVDSURFRBAEKmUKCkxvb2t1",
+            "cEtpbmQSGwoXTE9PS1VQX0tJTkRfVU5TUEVDSUZJRUQQABIeChpMT09LVVBf",
+            "S0lORF9RVUFMSUZJRURfTkFNRRABEhoKFkxPT0tVUF9LSU5EX0VMRU1FTlRf",
+            "SUQQAiqMBQoLRWRpdEZhaWx1cmUSHAoYRURJVF9GQUlMVVJFX1VOU1BFQ0lG",
+            "SUVEEAASHgoaRURJVF9GQUlMVVJFX05PX09QRVJBVElPTlMQARIfChtFRElU",
+            "X0ZBSUxVUkVfVU5LTk9XTl9UQVJHRVQQAhIhCh1FRElUX0ZBSUxVUkVfQU1C",
+            "SUdVT1VTX1RBUkdFVBADEhsKF0VESVRfRkFJTFVSRV9OT1RfVkFMVUVEEAQS",
+            "HgoaRURJVF9GQUlMVVJFX0lOVkFMSURfVkFMVUUQBRIdChlFRElUX0ZBSUxV",
+            "UkVfSU5WQUxJRF9OQU1FEAYSGgoWRURJVF9GQUlMVVJFX05PVF9OQU1FRBAH",
+            "EiIKHkVESVRfRkFJTFVSRV9SRU5BTUVfUkVGRVJFTkNFRBAIEiIKHkVESVRf",
+            "RkFJTFVSRV9PVkVSTEFQUElOR19FRElUUxAJEh8KG0VESVRfRkFJTFVSRV9S",
+            "RVNVTFRfSU5WQUxJRBAKEh4KGkVESVRfRkFJTFVSRV9PV05FUl9VTktOT1dO",
+            "EAsSJAogRURJVF9GQUlMVVJFX09XTkVSX05PVF9OQU1FU1BBQ0UQDBIdChlF",
+            "RElUX0ZBSUxVUkVfSUxMRUdBTF9LSU5EEA0SIgoeRURJVF9GQUlMVVJFX01F",
+            "TUJFUl9OQU1FX1RBS0VOEA4SIgoeRURJVF9GQUlMVVJFX0RFTEVURV9SRUZF",
+            "UkVOQ0VEEA8SJAogRURJVF9GQUlMVVJFX09XTkVSX0lOU0lERV9UQVJHRVQQ",
+            "EBIgChxFRElUX0ZBSUxVUkVfTU9WRV9SRUZFUkVOQ0VEEBESJQohRURJVF9G",
+            "QUlMVVJFX1JFRkVSRU5DRURfRUxTRVdIRVJFEBIqmgIKEVByaW1pdGl2ZU9w",
+            "ZXJhdG9yEiIKHlBSSU1JVElWRV9PUEVSQVRPUl9VTlNQRUNJRklFRBAAEhwK",
+            "GFBSSU1JVElWRV9PUEVSQVRPUl9FUVVBTBABEh4KGlBSSU1JVElWRV9PUEVS",
+            "QVRPUl9HUkVBVEVSEAISGwoXUFJJTUlUSVZFX09QRVJBVE9SX0xFU1MQAxIh",
+            "Ch1QUklNSVRJVkVfT1BFUkFUT1JfTEVTU19FUVVBTBAEEiQKIFBSSU1JVElW",
+            "RV9PUEVSQVRPUl9HUkVBVEVSX0VRVUFMEAUSGQoVUFJJTUlUSVZFX09QRVJB",
+            "VE9SX0lOEAYSIgoeUFJJTUlUSVZFX09QRVJBVE9SX0lOU1RBTkNFX09GEAcq",
+            "bgoRQ29tcG9zaXRlT3BlcmF0b3ISIgoeQ09NUE9TSVRFX09QRVJBVE9SX1VO",
+            "U1BFQ0lGSUVEEAASGgoWQ09NUE9TSVRFX09QRVJBVE9SX0FORBABEhkKFUNP",
+            "TVBPU0lURV9PUEVSQVRPUl9PUhACMpYTCgxTeXNNTFNlcnZpY2USRAoNR2V0",
+            "U2VydmVySW5mbxIYLnN5c21sLlNlcnZlckluZm9SZXF1ZXN0Ghkuc3lzbWwu",
+            "U2VydmVySW5mb1Jlc3BvbnNlEj4KCVBhcnNlRmlsZRIXLnN5c21sLlBhcnNl",
+            "RmlsZVJlcXVlc3QaGC5zeXNtbC5QYXJzZUZpbGVSZXNwb25zZRJHCgxQYXJz",
+            "ZVNvdXJjZXMSGi5zeXNtbC5QYXJzZVNvdXJjZXNSZXF1ZXN0Ghsuc3lzbWwu",
+            "UGFyc2VTb3VyY2VzUmVzcG9uc2USOwoJR2V0U3ltYm9sEhcuc3lzbWwuR2V0",
+            "U3ltYm9sUmVxdWVzdBoVLnN5c21sLlN5bWJvbFJlc3BvbnNlEkcKDkdldERp",
+            "YWdub3N0aWNzEhkuc3lzbWwuRGlhZ25vc3RpY3NSZXF1ZXN0Ghouc3lzbWwu",
+            "RGlhZ25vc3RpY3NSZXNwb25zZRI7CghFdmFsdWF0ZRIWLnN5c21sLkV2YWx1",
+            "YXRlUmVxdWVzdBoXLnN5c21sLkV2YWx1YXRlUmVzcG9uc2USRAoLSW5zdGFu",
+            "dGlhdGUSGS5zeXNtbC5JbnN0YW50aWF0ZVJlcXVlc3QaGi5zeXNtbC5JbnN0",
+            "YW50aWF0ZVJlc3BvbnNlEkoKDUluc3RhbmNlUGF0aHMSGy5zeXNtbC5JbnN0",
+            "YW5jZVBhdGhzUmVxdWVzdBocLnN5c21sLkluc3RhbmNlUGF0aHNSZXNwb25z",
+            "ZRJKCg1FeGVjdXRlQWN0aW9uEhsuc3lzbWwuRXhlY3V0ZUFjdGlvblJlcXVl",
+            "c3QaHC5zeXNtbC5FeGVjdXRlQWN0aW9uUmVzcG9uc2USRwoMRXhlY3V0ZVN0",
+            "YXRlEhouc3lzbWwuRXhlY3V0ZVN0YXRlUmVxdWVzdBobLnN5c21sLkV4ZWN1",
+            "dGVTdGF0ZVJlc3BvbnNlEjgKB0NvbnZlcnQSFS5zeXNtbC5Db252ZXJ0UmVx",
+            "dWVzdBoWLnN5c21sLkNvbnZlcnRSZXNwb25zZRI4CgdNaWdyYXRlEhUuc3lz",
+            "bWwuTWlncmF0ZVJlcXVlc3QaFi5zeXNtbC5NaWdyYXRlUmVzcG9uc2USQQoK",
+            "QXBwbHlFZGl0cxIYLnN5c21sLkFwcGx5RWRpdHNSZXF1ZXN0Ghkuc3lzbWwu",
+            "QXBwbHlFZGl0c1Jlc3BvbnNlElMKEFZlcmlmeUNvbnN0cmFpbnQSHi5zeXNt",
+            "bC5WZXJpZnlDb25zdHJhaW50UmVxdWVzdBofLnN5c21sLlZlcmlmeUNvbnN0",
+            "cmFpbnRSZXNwb25zZRJWChFWZXJpZnlSZXF1aXJlbWVudBIfLnN5c21sLlZl",
+            "cmlmeVJlcXVpcmVtZW50UmVxdWVzdBogLnN5c21sLlZlcmlmeVJlcXVpcmVt",
+            "ZW50UmVzcG9uc2USWQoSVmVyaWZ5U2F0aXNmYWN0aW9uEiAuc3lzbWwuVmVy",
+            "aWZ5U2F0aXNmYWN0aW9uUmVxdWVzdBohLnN5c21sLlZlcmlmeVNhdGlzZmFj",
+            "dGlvblJlc3BvbnNlElMKEFZhbGlkYXRlSW5zdGFuY2USHi5zeXNtbC5WYWxp",
+            "ZGF0ZUluc3RhbmNlUmVxdWVzdBofLnN5c21sLlZhbGlkYXRlSW5zdGFuY2VS",
+            "ZXNwb25zZRJHCgxFdmFsdWF0ZUNhbGMSGi5zeXNtbC5FdmFsdWF0ZUNhbGNS",
+            "ZXF1ZXN0Ghsuc3lzbWwuRXZhbHVhdGVDYWxjUmVzcG9uc2USRAoLUnVuQW5h",
+            "bHlzaXMSGS5zeXNtbC5SdW5BbmFseXNpc1JlcXVlc3QaGi5zeXNtbC5SdW5B",
+            "bmFseXNpc1Jlc3BvbnNlEkoKDUNoZWNrQmVoYXZpb3ISGy5zeXNtbC5DaGVj",
+            "a0JlaGF2aW9yUmVxdWVzdBocLnN5c21sLkNoZWNrQmVoYXZpb3JSZXNwb25z",
+            "ZRI7CghSdW5Td2VlcBIWLnN5c21sLlJ1blN3ZWVwUmVxdWVzdBoXLnN5c21s",
+            "LlJ1blN3ZWVwUmVzcG9uc2USOAoHUnVuUnVucxIVLnN5c21sLlJ1blJ1bnNS",
+            "ZXF1ZXN0GhYuc3lzbWwuUnVuUnVuc1Jlc3BvbnNlEj4KCVNlbGZDaGVjaxIX",
+            "LnN5c21sLlNlbGZDaGVja1JlcXVlc3QaGC5zeXNtbC5TZWxmQ2hlY2tSZXNw",
+            "b25zZRI+CglSZWNvcmRSdW4SFy5zeXNtbC5SZWNvcmRSdW5SZXF1ZXN0Ghgu",
+            "c3lzbWwuUmVjb3JkUnVuUmVzcG9uc2USRAoLTGlzdEVuZ2luZXMSGS5zeXNt",
+            "bC5MaXN0RW5naW5lc1JlcXVlc3QaGi5zeXNtbC5MaXN0RW5naW5lc1Jlc3Bv",
+            "bnNlEjIKBVF1ZXJ5EhMuc3lzbWwuUXVlcnlSZXF1ZXN0GhQuc3lzbWwuUXVl",
+            "cnlSZXNwb25zZRJfChRHZXRFbGVtZW50UHJvcGVydGllcxIiLnN5c21sLkdl",
+            "dEVsZW1lbnRQcm9wZXJ0aWVzUmVxdWVzdBojLnN5c21sLkdldEVsZW1lbnRQ",
+            "cm9wZXJ0aWVzUmVzcG9uc2USUwoQUnVuRG9jdW1lbnRRdWVyeRIeLnN5c21s",
+            "LlJ1bkRvY3VtZW50UXVlcnlSZXF1ZXN0Gh8uc3lzbWwuUnVuRG9jdW1lbnRR",
+            "dWVyeVJlc3BvbnNlEk0KDlJlbmRlckRvY3VtZW50Ehwuc3lzbWwuUmVuZGVy",
+            "RG9jdW1lbnRSZXF1ZXN0Gh0uc3lzbWwuUmVuZGVyRG9jdW1lbnRSZXNwb25z",
+            "ZRJBCgpSZW5kZXJWaWV3Ehguc3lzbWwuUmVuZGVyVmlld1JlcXVlc3QaGS5z",
+            "eXNtbC5SZW5kZXJWaWV3UmVzcG9uc2USRwoMRXhwb3J0R3JhcGhzEhouc3lz",
+            "bWwuRXhwb3J0R3JhcGhzUmVxdWVzdBobLnN5c21sLkV4cG9ydEdyYXBoc1Jl",
+            "c3BvbnNlEkEKCkltcG9ydERhdGESGC5zeXNtbC5JbXBvcnREYXRhUmVxdWVz",
+            "dBoZLnN5c21sLkltcG9ydERhdGFSZXNwb25zZRJKCg1JbXBvcnREaWFncmFt",
+            "Ehsuc3lzbWwuSW1wb3J0RGlhZ3JhbVJlcXVlc3QaHC5zeXNtbC5JbXBvcnRE",
+            "aWFncmFtUmVzcG9uc2USTQoOQ29tcGFyZVJlc3VsdHMSHC5zeXNtbC5Db21w",
+            "YXJlUmVzdWx0c1JlcXVlc3QaHS5zeXNtbC5Db21wYXJlUmVzdWx0c1Jlc3Bv",
+            "bnNlQkRaKGdpdGh1Yi5jb20vT3Blbi1NQkVFL09wZW5TeXNNTC9hcGkvcHJv",
+            "dG+qAhdPcGVuTUJFRS5PcGVuU3lzTUwuV2lyZWIGcHJvdG8z"));
       descriptor = pbr::FileDescriptor.FromGeneratedCode(descriptorData,
           new pbr::FileDescriptor[] { },
           new pbr::GeneratedClrTypeInfo(new[] {typeof(global::OpenMBEE.OpenSysML.Wire.FailureReason), typeof(global::OpenMBEE.OpenSysML.Wire.LookupKind), typeof(global::OpenMBEE.OpenSysML.Wire.EditFailure), typeof(global::OpenMBEE.OpenSysML.Wire.PrimitiveOperator), typeof(global::OpenMBEE.OpenSysML.Wire.CompositeOperator), }, null, new pbr::GeneratedClrTypeInfo[] {
@@ -1350,6 +1367,9 @@ namespace OpenMBEE.OpenSysML.Wire {
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDataResponse), global::OpenMBEE.OpenSysML.Wire.ImportDataResponse.Parser, new[]{ "Files", "Documents", "Content", "ModelHash", "Error", "Diagnostics" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportedFile), global::OpenMBEE.OpenSysML.Wire.ImportedFile.Parser, new[]{ "Name", "Values", "Elements", "Assignments" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportedValue), global::OpenMBEE.OpenSysML.Wire.ImportedValue.Parser, new[]{ "Element", "Feature", "Value", "Redefines", "Where", "Description" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest), global::OpenMBEE.OpenSysML.Wire.ImportDiagramRequest.Parser, new[]{ "ModelHash", "Content", "View", "Inline", "DryRun", "AcceptDocuments" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse), global::OpenMBEE.OpenSysML.Wire.ImportDiagramResponse.Parser, new[]{ "View", "Edits", "Unmatched", "Unknown", "Deleted", "Notices", "Documents", "Content", "ModelHash", "Error", "Diagnostics" }, null, null, null, null),
+            new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.DiagramEdit), global::OpenMBEE.OpenSysML.Wire.DiagramEdit.Parser, new[]{ "Kind", "Target", "NewName", "Label", "Cell" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest), global::OpenMBEE.OpenSysML.Wire.CompareResultsRequest.Parser, new[]{ "ModelHash", "Results", "Actions", "Runs", "Seed", "Draws", "ClockStep", "Observe", "Engine" }, new[]{ "Seed", "ClockStep" }, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.ObservablePair), global::OpenMBEE.OpenSysML.Wire.ObservablePair.Parser, new[]{ "Stored", "Feature" }, null, null, null, null),
             new pbr::GeneratedClrTypeInfo(typeof(global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse), global::OpenMBEE.OpenSysML.Wire.CompareResultsResponse.Parser, new[]{ "Configurations", "Source", "Error", "Diagnostics", "FailureReason", "Engine", "Strength", "Bounds" }, null, null, null, null),
@@ -79750,6 +79770,1307 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
+  /// ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ImportDiagramRequest : pb::IMessage<ImportDiagramRequest>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ImportDiagramRequest> _parser = new pb::MessageParser<ImportDiagramRequest>(() => new ImportDiagramRequest());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ImportDiagramRequest> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[204]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramRequest() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramRequest(ImportDiagramRequest other) : this() {
+      modelHash_ = other.modelHash_;
+      content_ = other.content_;
+      view_ = other.view_;
+      inline_ = other.inline_;
+      dryRun_ = other.dryRun_;
+      acceptDocuments_ = other.acceptDocuments_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramRequest Clone() {
+      return new ImportDiagramRequest(this);
+    }
+
+    /// <summary>Field number for the "model_hash" field.</summary>
+    public const int ModelHashFieldNumber = 1;
+    private string modelHash_ = "";
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ModelHash {
+      get { return modelHash_; }
+      set {
+        modelHash_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "content" field.</summary>
+    public const int ContentFieldNumber = 2;
+    private string content_ = "";
+    /// <summary>
+    /// The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+    /// saved it, compressed or not.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Content {
+      get { return content_; }
+      set {
+        content_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "view" field.</summary>
+    public const int ViewFieldNumber = 3;
+    private string view_ = "";
+    /// <summary>
+    /// The view to import when the file has several pages; empty for the one page's view.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string View {
+      get { return view_; }
+      set {
+        view_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "inline" field.</summary>
+    public const int InlineFieldNumber = 4;
+    private bool inline_;
+    /// <summary>
+    /// Write the annotations beside the elements rather than in the view's body.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Inline {
+      get { return inline_; }
+      set {
+        inline_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "dry_run" field.</summary>
+    public const int DryRunFieldNumber = 5;
+    private bool dryRun_;
+    /// <summary>
+    /// Report the edits the import would make and the notation they amount to,
+    /// changing nothing: no model is parsed or cached, and the model hash is unset.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool DryRun {
+      get { return dryRun_; }
+      set {
+        dryRun_ = value;
+      }
+    }
+
+    /// <summary>Field number for the "accept_documents" field.</summary>
+    public const int AcceptDocumentsFieldNumber = 6;
+    private bool acceptDocuments_;
+    /// <summary>
+    /// Accept every edited document in documents when the model has several;
+    /// without it, a model of several documents is refused as ApplyEdits refuses it.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool AcceptDocuments {
+      get { return acceptDocuments_; }
+      set {
+        acceptDocuments_ = value;
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ImportDiagramRequest);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ImportDiagramRequest other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (ModelHash != other.ModelHash) return false;
+      if (Content != other.Content) return false;
+      if (View != other.View) return false;
+      if (Inline != other.Inline) return false;
+      if (DryRun != other.DryRun) return false;
+      if (AcceptDocuments != other.AcceptDocuments) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (ModelHash.Length != 0) hash ^= ModelHash.GetHashCode();
+      if (Content.Length != 0) hash ^= Content.GetHashCode();
+      if (View.Length != 0) hash ^= View.GetHashCode();
+      if (Inline != false) hash ^= Inline.GetHashCode();
+      if (DryRun != false) hash ^= DryRun.GetHashCode();
+      if (AcceptDocuments != false) hash ^= AcceptDocuments.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (ModelHash.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ModelHash);
+      }
+      if (Content.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(Content);
+      }
+      if (View.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(View);
+      }
+      if (Inline != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(Inline);
+      }
+      if (DryRun != false) {
+        output.WriteRawTag(40);
+        output.WriteBool(DryRun);
+      }
+      if (AcceptDocuments != false) {
+        output.WriteRawTag(48);
+        output.WriteBool(AcceptDocuments);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (ModelHash.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(ModelHash);
+      }
+      if (Content.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(Content);
+      }
+      if (View.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(View);
+      }
+      if (Inline != false) {
+        output.WriteRawTag(32);
+        output.WriteBool(Inline);
+      }
+      if (DryRun != false) {
+        output.WriteRawTag(40);
+        output.WriteBool(DryRun);
+      }
+      if (AcceptDocuments != false) {
+        output.WriteRawTag(48);
+        output.WriteBool(AcceptDocuments);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (ModelHash.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ModelHash);
+      }
+      if (Content.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Content);
+      }
+      if (View.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(View);
+      }
+      if (Inline != false) {
+        size += 1 + 1;
+      }
+      if (DryRun != false) {
+        size += 1 + 1;
+      }
+      if (AcceptDocuments != false) {
+        size += 1 + 1;
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ImportDiagramRequest other) {
+      if (other == null) {
+        return;
+      }
+      if (other.ModelHash.Length != 0) {
+        ModelHash = other.ModelHash;
+      }
+      if (other.Content.Length != 0) {
+        Content = other.Content;
+      }
+      if (other.View.Length != 0) {
+        View = other.View;
+      }
+      if (other.Inline != false) {
+        Inline = other.Inline;
+      }
+      if (other.DryRun != false) {
+        DryRun = other.DryRun;
+      }
+      if (other.AcceptDocuments != false) {
+        AcceptDocuments = other.AcceptDocuments;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            ModelHash = input.ReadString();
+            break;
+          }
+          case 18: {
+            Content = input.ReadString();
+            break;
+          }
+          case 26: {
+            View = input.ReadString();
+            break;
+          }
+          case 32: {
+            Inline = input.ReadBool();
+            break;
+          }
+          case 40: {
+            DryRun = input.ReadBool();
+            break;
+          }
+          case 48: {
+            AcceptDocuments = input.ReadBool();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            ModelHash = input.ReadString();
+            break;
+          }
+          case 18: {
+            Content = input.ReadString();
+            break;
+          }
+          case 26: {
+            View = input.ReadString();
+            break;
+          }
+          case 32: {
+            Inline = input.ReadBool();
+            break;
+          }
+          case 40: {
+            DryRun = input.ReadBool();
+            break;
+          }
+          case 48: {
+            AcceptDocuments = input.ReadBool();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// ImportDiagramResponse is what the import made of the file, what it left
+  /// alone, and the model the edits made.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class ImportDiagramResponse : pb::IMessage<ImportDiagramResponse>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<ImportDiagramResponse> _parser = new pb::MessageParser<ImportDiagramResponse>(() => new ImportDiagramResponse());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<ImportDiagramResponse> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[205]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramResponse() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramResponse(ImportDiagramResponse other) : this() {
+      view_ = other.view_;
+      edits_ = other.edits_.Clone();
+      unmatched_ = other.unmatched_.Clone();
+      unknown_ = other.unknown_.Clone();
+      deleted_ = other.deleted_.Clone();
+      notices_ = other.notices_.Clone();
+      documents_ = other.documents_.Clone();
+      content_ = other.content_;
+      modelHash_ = other.modelHash_;
+      error_ = other.error_;
+      diagnostics_ = other.diagnostics_.Clone();
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public ImportDiagramResponse Clone() {
+      return new ImportDiagramResponse(this);
+    }
+
+    /// <summary>Field number for the "view" field.</summary>
+    public const int ViewFieldNumber = 1;
+    private string view_ = "";
+    /// <summary>
+    /// The view the file draws, by qualified name.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string View {
+      get { return view_; }
+      set {
+        view_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "edits" field.</summary>
+    public const int EditsFieldNumber = 2;
+    private static readonly pb::FieldCodec<global::OpenMBEE.OpenSysML.Wire.DiagramEdit> _repeated_edits_codec
+        = pb::FieldCodec.ForMessage(18, global::OpenMBEE.OpenSysML.Wire.DiagramEdit.Parser);
+    private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.DiagramEdit> edits_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.DiagramEdit>();
+    /// <summary>
+    /// The edits, in file order, one per annotation changed or element renamed;
+    /// those of an import the model refuses too, none of which was made.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.DiagramEdit> Edits {
+      get { return edits_; }
+    }
+
+    /// <summary>Field number for the "unmatched" field.</summary>
+    public const int UnmatchedFieldNumber = 3;
+    private static readonly pb::FieldCodec<string> _repeated_unmatched_codec
+        = pb::FieldCodec.ForString(26);
+    private readonly pbc::RepeatedField<string> unmatched_ = new pbc::RepeatedField<string>();
+    /// <summary>
+    /// Elements the file names that the rendering lacks; their cells are not imported.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> Unmatched {
+      get { return unmatched_; }
+    }
+
+    /// <summary>Field number for the "unknown" field.</summary>
+    public const int UnknownFieldNumber = 4;
+    private static readonly pb::FieldCodec<string> _repeated_unknown_codec
+        = pb::FieldCodec.ForString(34);
+    private readonly pbc::RepeatedField<string> unknown_ = new pbc::RepeatedField<string>();
+    /// <summary>
+    /// Ids of cells naming no element; nothing is created for them.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> Unknown {
+      get { return unknown_; }
+    }
+
+    /// <summary>Field number for the "deleted" field.</summary>
+    public const int DeletedFieldNumber = 5;
+    private static readonly pb::FieldCodec<string> _repeated_deleted_codec
+        = pb::FieldCodec.ForString(42);
+    private readonly pbc::RepeatedField<string> deleted_ = new pbc::RepeatedField<string>();
+    /// <summary>
+    /// Elements whose cells the file lost; nothing is deleted for them.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> Deleted {
+      get { return deleted_; }
+    }
+
+    /// <summary>Field number for the "notices" field.</summary>
+    public const int NoticesFieldNumber = 6;
+    private static readonly pb::FieldCodec<string> _repeated_notices_codec
+        = pb::FieldCodec.ForString(50);
+    private readonly pbc::RepeatedField<string> notices_ = new pbc::RepeatedField<string>();
+    /// <summary>
+    /// Changes the file shows that no edit carries, a refused rename among them.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<string> Notices {
+      get { return notices_; }
+    }
+
+    /// <summary>Field number for the "documents" field.</summary>
+    public const int DocumentsFieldNumber = 7;
+    private static readonly pb::FieldCodec<global::OpenMBEE.OpenSysML.Wire.EditedDocument> _repeated_documents_codec
+        = pb::FieldCodec.ForMessage(58, global::OpenMBEE.OpenSysML.Wire.EditedDocument.Parser);
+    private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.EditedDocument> documents_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.EditedDocument>();
+    /// <summary>
+    /// The edited documents, as ApplyEdits answers them; none when the file
+    /// differs in nothing.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.EditedDocument> Documents {
+      get { return documents_; }
+    }
+
+    /// <summary>Field number for the "content" field.</summary>
+    public const int ContentFieldNumber = 8;
+    private string content_ = "";
+    /// <summary>
+    /// The edited content of a one-document model.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Content {
+      get { return content_; }
+      set {
+        content_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "model_hash" field.</summary>
+    public const int ModelHashFieldNumber = 9;
+    private string modelHash_ = "";
+    /// <summary>
+    /// The hash of the imported model, parsed and cached; the request's when the
+    /// file differs in nothing, unset on a dry run.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string ModelHash {
+      get { return modelHash_; }
+      set {
+        modelHash_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "error" field.</summary>
+    public const int ErrorFieldNumber = 10;
+    private string error_ = "";
+    /// <summary>
+    /// Why the import was refused, "" when it was made; the model is then unchanged.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Error {
+      get { return error_; }
+      set {
+        error_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "diagnostics" field.</summary>
+    public const int DiagnosticsFieldNumber = 11;
+    private static readonly pb::FieldCodec<global::OpenMBEE.OpenSysML.Wire.Diagnostic> _repeated_diagnostics_codec
+        = pb::FieldCodec.ForMessage(90, global::OpenMBEE.OpenSysML.Wire.Diagnostic.Parser);
+    private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> diagnostics_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic>();
+    /// <summary>
+    /// The errors behind a refusal, as ApplyEdits answers them.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> Diagnostics {
+      get { return diagnostics_; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as ImportDiagramResponse);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(ImportDiagramResponse other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (View != other.View) return false;
+      if(!edits_.Equals(other.edits_)) return false;
+      if(!unmatched_.Equals(other.unmatched_)) return false;
+      if(!unknown_.Equals(other.unknown_)) return false;
+      if(!deleted_.Equals(other.deleted_)) return false;
+      if(!notices_.Equals(other.notices_)) return false;
+      if(!documents_.Equals(other.documents_)) return false;
+      if (Content != other.Content) return false;
+      if (ModelHash != other.ModelHash) return false;
+      if (Error != other.Error) return false;
+      if(!diagnostics_.Equals(other.diagnostics_)) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (View.Length != 0) hash ^= View.GetHashCode();
+      hash ^= edits_.GetHashCode();
+      hash ^= unmatched_.GetHashCode();
+      hash ^= unknown_.GetHashCode();
+      hash ^= deleted_.GetHashCode();
+      hash ^= notices_.GetHashCode();
+      hash ^= documents_.GetHashCode();
+      if (Content.Length != 0) hash ^= Content.GetHashCode();
+      if (ModelHash.Length != 0) hash ^= ModelHash.GetHashCode();
+      if (Error.Length != 0) hash ^= Error.GetHashCode();
+      hash ^= diagnostics_.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (View.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(View);
+      }
+      edits_.WriteTo(output, _repeated_edits_codec);
+      unmatched_.WriteTo(output, _repeated_unmatched_codec);
+      unknown_.WriteTo(output, _repeated_unknown_codec);
+      deleted_.WriteTo(output, _repeated_deleted_codec);
+      notices_.WriteTo(output, _repeated_notices_codec);
+      documents_.WriteTo(output, _repeated_documents_codec);
+      if (Content.Length != 0) {
+        output.WriteRawTag(66);
+        output.WriteString(Content);
+      }
+      if (ModelHash.Length != 0) {
+        output.WriteRawTag(74);
+        output.WriteString(ModelHash);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(82);
+        output.WriteString(Error);
+      }
+      diagnostics_.WriteTo(output, _repeated_diagnostics_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (View.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(View);
+      }
+      edits_.WriteTo(ref output, _repeated_edits_codec);
+      unmatched_.WriteTo(ref output, _repeated_unmatched_codec);
+      unknown_.WriteTo(ref output, _repeated_unknown_codec);
+      deleted_.WriteTo(ref output, _repeated_deleted_codec);
+      notices_.WriteTo(ref output, _repeated_notices_codec);
+      documents_.WriteTo(ref output, _repeated_documents_codec);
+      if (Content.Length != 0) {
+        output.WriteRawTag(66);
+        output.WriteString(Content);
+      }
+      if (ModelHash.Length != 0) {
+        output.WriteRawTag(74);
+        output.WriteString(ModelHash);
+      }
+      if (Error.Length != 0) {
+        output.WriteRawTag(82);
+        output.WriteString(Error);
+      }
+      diagnostics_.WriteTo(ref output, _repeated_diagnostics_codec);
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (View.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(View);
+      }
+      size += edits_.CalculateSize(_repeated_edits_codec);
+      size += unmatched_.CalculateSize(_repeated_unmatched_codec);
+      size += unknown_.CalculateSize(_repeated_unknown_codec);
+      size += deleted_.CalculateSize(_repeated_deleted_codec);
+      size += notices_.CalculateSize(_repeated_notices_codec);
+      size += documents_.CalculateSize(_repeated_documents_codec);
+      if (Content.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Content);
+      }
+      if (ModelHash.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(ModelHash);
+      }
+      if (Error.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Error);
+      }
+      size += diagnostics_.CalculateSize(_repeated_diagnostics_codec);
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(ImportDiagramResponse other) {
+      if (other == null) {
+        return;
+      }
+      if (other.View.Length != 0) {
+        View = other.View;
+      }
+      edits_.Add(other.edits_);
+      unmatched_.Add(other.unmatched_);
+      unknown_.Add(other.unknown_);
+      deleted_.Add(other.deleted_);
+      notices_.Add(other.notices_);
+      documents_.Add(other.documents_);
+      if (other.Content.Length != 0) {
+        Content = other.Content;
+      }
+      if (other.ModelHash.Length != 0) {
+        ModelHash = other.ModelHash;
+      }
+      if (other.Error.Length != 0) {
+        Error = other.Error;
+      }
+      diagnostics_.Add(other.diagnostics_);
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            View = input.ReadString();
+            break;
+          }
+          case 18: {
+            edits_.AddEntriesFrom(input, _repeated_edits_codec);
+            break;
+          }
+          case 26: {
+            unmatched_.AddEntriesFrom(input, _repeated_unmatched_codec);
+            break;
+          }
+          case 34: {
+            unknown_.AddEntriesFrom(input, _repeated_unknown_codec);
+            break;
+          }
+          case 42: {
+            deleted_.AddEntriesFrom(input, _repeated_deleted_codec);
+            break;
+          }
+          case 50: {
+            notices_.AddEntriesFrom(input, _repeated_notices_codec);
+            break;
+          }
+          case 58: {
+            documents_.AddEntriesFrom(input, _repeated_documents_codec);
+            break;
+          }
+          case 66: {
+            Content = input.ReadString();
+            break;
+          }
+          case 74: {
+            ModelHash = input.ReadString();
+            break;
+          }
+          case 82: {
+            Error = input.ReadString();
+            break;
+          }
+          case 90: {
+            diagnostics_.AddEntriesFrom(input, _repeated_diagnostics_codec);
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            View = input.ReadString();
+            break;
+          }
+          case 18: {
+            edits_.AddEntriesFrom(ref input, _repeated_edits_codec);
+            break;
+          }
+          case 26: {
+            unmatched_.AddEntriesFrom(ref input, _repeated_unmatched_codec);
+            break;
+          }
+          case 34: {
+            unknown_.AddEntriesFrom(ref input, _repeated_unknown_codec);
+            break;
+          }
+          case 42: {
+            deleted_.AddEntriesFrom(ref input, _repeated_deleted_codec);
+            break;
+          }
+          case 50: {
+            notices_.AddEntriesFrom(ref input, _repeated_notices_codec);
+            break;
+          }
+          case 58: {
+            documents_.AddEntriesFrom(ref input, _repeated_documents_codec);
+            break;
+          }
+          case 66: {
+            Content = input.ReadString();
+            break;
+          }
+          case 74: {
+            ModelHash = input.ReadString();
+            break;
+          }
+          case 82: {
+            Error = input.ReadString();
+            break;
+          }
+          case 90: {
+            diagnostics_.AddEntriesFrom(ref input, _repeated_diagnostics_codec);
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
+  /// DiagramEdit is one edit a diagram import makes, from one cell of the file.
+  /// </summary>
+  [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
+  public sealed partial class DiagramEdit : pb::IMessage<DiagramEdit>
+  #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      , pb::IBufferMessage
+  #endif
+  {
+    private static readonly pb::MessageParser<DiagramEdit> _parser = new pb::MessageParser<DiagramEdit>(() => new DiagramEdit());
+    private pb::UnknownFieldSet _unknownFields;
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pb::MessageParser<DiagramEdit> Parser { get { return _parser; } }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public static pbr::MessageDescriptor Descriptor {
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[206]; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    pbr::MessageDescriptor pb::IMessage.Descriptor {
+      get { return Descriptor; }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public DiagramEdit() {
+      OnConstruction();
+    }
+
+    partial void OnConstruction();
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public DiagramEdit(DiagramEdit other) : this() {
+      kind_ = other.kind_;
+      target_ = other.target_;
+      newName_ = other.newName_;
+      label_ = other.label_;
+      cell_ = other.cell_;
+      _unknownFields = pb::UnknownFieldSet.Clone(other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public DiagramEdit Clone() {
+      return new DiagramEdit(this);
+    }
+
+    /// <summary>Field number for the "kind" field.</summary>
+    public const int KindFieldNumber = 1;
+    private string kind_ = "";
+    /// <summary>
+    /// The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+    /// "Picture"; or "Rename".
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Kind {
+      get { return kind_; }
+      set {
+        kind_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "target" field.</summary>
+    public const int TargetFieldNumber = 2;
+    private string target_ = "";
+    /// <summary>
+    /// What the edit is about: the element's qualified name, an edge's ends, or
+    /// "" for the page.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Target {
+      get { return target_; }
+      set {
+        target_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "new_name" field.</summary>
+    public const int NewNameFieldNumber = 3;
+    private string newName_ = "";
+    /// <summary>
+    /// The name a rename gives the element.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string NewName {
+      get { return newName_; }
+      set {
+        newName_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "label" field.</summary>
+    public const int LabelFieldNumber = 4;
+    private string label_ = "";
+    /// <summary>
+    /// The cell's label, which names an element no qualified name reaches.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Label {
+      get { return label_; }
+      set {
+        label_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    /// <summary>Field number for the "cell" field.</summary>
+    public const int CellFieldNumber = 5;
+    private string cell_ = "";
+    /// <summary>
+    /// The id of the file's cell the edit comes from.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public string Cell {
+      get { return cell_; }
+      set {
+        cell_ = pb::ProtoPreconditions.CheckNotNull(value, "value");
+      }
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override bool Equals(object other) {
+      return Equals(other as DiagramEdit);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public bool Equals(DiagramEdit other) {
+      if (ReferenceEquals(other, null)) {
+        return false;
+      }
+      if (ReferenceEquals(other, this)) {
+        return true;
+      }
+      if (Kind != other.Kind) return false;
+      if (Target != other.Target) return false;
+      if (NewName != other.NewName) return false;
+      if (Label != other.Label) return false;
+      if (Cell != other.Cell) return false;
+      return Equals(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override int GetHashCode() {
+      int hash = 1;
+      if (Kind.Length != 0) hash ^= Kind.GetHashCode();
+      if (Target.Length != 0) hash ^= Target.GetHashCode();
+      if (NewName.Length != 0) hash ^= NewName.GetHashCode();
+      if (Label.Length != 0) hash ^= Label.GetHashCode();
+      if (Cell.Length != 0) hash ^= Cell.GetHashCode();
+      if (_unknownFields != null) {
+        hash ^= _unknownFields.GetHashCode();
+      }
+      return hash;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public override string ToString() {
+      return pb::JsonFormatter.ToDiagnosticString(this);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void WriteTo(pb::CodedOutputStream output) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      output.WriteRawMessage(this);
+    #else
+      if (Kind.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(Kind);
+      }
+      if (Target.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(Target);
+      }
+      if (NewName.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(NewName);
+      }
+      if (Label.Length != 0) {
+        output.WriteRawTag(34);
+        output.WriteString(Label);
+      }
+      if (Cell.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(Cell);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(output);
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalWriteTo(ref pb::WriteContext output) {
+      if (Kind.Length != 0) {
+        output.WriteRawTag(10);
+        output.WriteString(Kind);
+      }
+      if (Target.Length != 0) {
+        output.WriteRawTag(18);
+        output.WriteString(Target);
+      }
+      if (NewName.Length != 0) {
+        output.WriteRawTag(26);
+        output.WriteString(NewName);
+      }
+      if (Label.Length != 0) {
+        output.WriteRawTag(34);
+        output.WriteString(Label);
+      }
+      if (Cell.Length != 0) {
+        output.WriteRawTag(42);
+        output.WriteString(Cell);
+      }
+      if (_unknownFields != null) {
+        _unknownFields.WriteTo(ref output);
+      }
+    }
+    #endif
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public int CalculateSize() {
+      int size = 0;
+      if (Kind.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Kind);
+      }
+      if (Target.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Target);
+      }
+      if (NewName.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(NewName);
+      }
+      if (Label.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Label);
+      }
+      if (Cell.Length != 0) {
+        size += 1 + pb::CodedOutputStream.ComputeStringSize(Cell);
+      }
+      if (_unknownFields != null) {
+        size += _unknownFields.CalculateSize();
+      }
+      return size;
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(DiagramEdit other) {
+      if (other == null) {
+        return;
+      }
+      if (other.Kind.Length != 0) {
+        Kind = other.Kind;
+      }
+      if (other.Target.Length != 0) {
+        Target = other.Target;
+      }
+      if (other.NewName.Length != 0) {
+        NewName = other.NewName;
+      }
+      if (other.Label.Length != 0) {
+        Label = other.Label;
+      }
+      if (other.Cell.Length != 0) {
+        Cell = other.Cell;
+      }
+      _unknownFields = pb::UnknownFieldSet.MergeFrom(_unknownFields, other._unknownFields);
+    }
+
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    public void MergeFrom(pb::CodedInputStream input) {
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+      input.ReadRawMessage(this);
+    #else
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, input);
+            break;
+          case 10: {
+            Kind = input.ReadString();
+            break;
+          }
+          case 18: {
+            Target = input.ReadString();
+            break;
+          }
+          case 26: {
+            NewName = input.ReadString();
+            break;
+          }
+          case 34: {
+            Label = input.ReadString();
+            break;
+          }
+          case 42: {
+            Cell = input.ReadString();
+            break;
+          }
+        }
+      }
+    #endif
+    }
+
+    #if !GOOGLE_PROTOBUF_REFSTRUCT_COMPATIBILITY_MODE
+    [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
+    [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
+    void pb::IBufferMessage.InternalMergeFrom(ref pb::ParseContext input) {
+      uint tag;
+      while ((tag = input.ReadTag()) != 0) {
+      if ((tag & 7) == 4) {
+        // Abort on any end group tag.
+        return;
+      }
+      switch(tag) {
+          default:
+            _unknownFields = pb::UnknownFieldSet.MergeFieldFrom(_unknownFields, ref input);
+            break;
+          case 10: {
+            Kind = input.ReadString();
+            break;
+          }
+          case 18: {
+            Target = input.ReadString();
+            break;
+          }
+          case 26: {
+            NewName = input.ReadString();
+            break;
+          }
+          case 34: {
+            Label = input.ReadString();
+            break;
+          }
+          case 42: {
+            Cell = input.ReadString();
+            break;
+          }
+        }
+      }
+    }
+    #endif
+
+  }
+
+  /// <summary>
   /// CompareResultsRequest runs the configurations a tool's results sidecar indexes
   /// — the JSON `sysml -migration-results` writes — against the migrated model.
   /// </summary>
@@ -79769,7 +81090,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[204]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[207]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -80304,7 +81625,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[205]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[208]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -80543,7 +81864,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[206]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[209]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -80977,7 +82298,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[207]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[210]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -81865,7 +83186,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[208]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[211]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -82523,7 +83844,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[209]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[212]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -82947,7 +84268,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[210]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[213]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -83297,7 +84618,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[211]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[214]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -83551,7 +84872,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public static pbr::MessageDescriptor Descriptor {
-      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[212]; }
+      get { return global::OpenMBEE.OpenSysML.Wire.SysmlReflection.Descriptor.MessageTypes[215]; }
     }
 
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
