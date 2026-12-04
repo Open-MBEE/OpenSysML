@@ -191,7 +191,7 @@ runtime never reaches is a failure naming it. A run that ends in a typed runtime
 exhausts the exploration budget, is a failure whose reason names the error. Each run is bounded
 by the runtime's budgets and their environment overrides (`OPENSYSML_MAX_STEPS` and the others
 the `sysml` command honors), except that the step budget defaults to 100 000 rather than the
-runtime's ten million: a translated test that needs more is looping, and the smaller bound
+runtime's 650 000: a translated test that needs more is looping, and the smaller bound
 reports the runaway in a second rather than minutes, and that the exploration runs 4096
 linearizations rather than the runtime's default 1024 (`tools/referee/pssm/run.go:DefaultBudget`):
 the most a test draws once region entry, exit and firing units are choice points is

@@ -989,6 +989,7 @@ docs-check: ## Verify documentation links, internal-label hygiene, quoted oracle
 	$(PYTHON) scripts/mkdocs_spec_compliance-test.py
 	$(PYTHON) scripts/griffe_sphinx_roles-test.py
 	$(PYTHON) scripts/mkdocs_install_scripts-test.py
+	$(PYTHON) scripts/mkdocs_repo_links-test.py
 
 changelog-check: ## Verify every changelog fragment under changes/unreleased/ and the folding script
 	$(PYTHON) scripts/changelog-test.py
