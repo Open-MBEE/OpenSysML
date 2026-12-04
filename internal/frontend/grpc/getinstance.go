@@ -2,11 +2,14 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 
 	"connectrpc.com/connect"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 )
 
 // GetInstance answers the graph of an object the model's population already
@@ -25,10 +28,6 @@ func (s *Service) GetInstance(ctx context.Context, req *pb.GetInstanceRequest) (
 	}
 	held := s.objects(cached)
 	defer held.lock(ctx)()
-	target, _, err := held.resolve("object", object)
-	if err != nil {
-		return nil, err
-	}
 
 	// Reading the graph makes the objects it holds lazily; a caller that goes away stops that.
 	var gone atomic.Bool
@@ -38,14 +37,32 @@ func (s *Service) GetInstance(ctx context.Context, req *pb.GetInstanceRequest) (
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	graph := s.instanceGraphToProto(held.rt, target, cached)
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	for _, err := range graph.Errors {
-		if status := held.exhausted(err); status != nil {
-			return nil, status
+	var (
+		target *runtime.Instance
+		graph  protoconv.InstanceGraph
+	)
+	// A fetch that fails holds none of the objects it made, so the bound keeps its room.
+	err := held.rt.ReadWhole(func() (err error) {
+		if target, _, err = held.resolve("object", object); err != nil {
+			return err
 		}
+		graph = s.instanceGraphToProto(held.rt, target, cached)
+		for _, err := range graph.Errors {
+			if errors.Is(err, runtime.ErrInstanceLimitExceeded) {
+				return err
+			}
+		}
+		return ctx.Err()
+	})
+	if err != nil {
+		if stopped := ctx.Err(); stopped != nil {
+			return nil, stopped
+		}
+		// Counted again now the objects are released, however the bound was met.
+		if errors.Is(err, runtime.ErrInstanceLimitExceeded) || connect.CodeOf(err) == connect.CodeResourceExhausted {
+			return nil, held.exhausted(runtime.ErrInstanceLimitExceeded)
+		}
+		return nil, err
 	}
 	// A fetched graph cut short says so, as an Instantiate graph does.
 	diagnostics := RunNoteDiagnosticsToProto(held.rt.StartFailureNotes(target), cached)

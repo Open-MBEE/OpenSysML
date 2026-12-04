@@ -1441,7 +1441,10 @@ those `Instantiate` answered, and the model's population gains no root. A graph 
 way can be cut in its turn: `diagnostics` then carries the same `graph-*` warnings, naming
 each reference by its path from the fetched object, and it is read on the same way. An id or name nothing materialized
 is `NOT_FOUND`, a request naming no object or a path through no object `INVALID_ARGUMENT`,
-and a service without the capability `UNIMPLEMENTED`.
+and a service without the capability `UNIMPLEMENTED`. Reading the graph makes the objects it
+reaches that were not yet made; where that would pass the held-objects bound the call is
+`RESOURCE_EXHAUSTED`, an id reserved for an object not yet made included, and none of the
+objects it made stays held.
 
 An error on one feature does not fail the call. `conformance/fixtures/cyclic.sysml` defines
 `a = b + 1.0` and `b = a + 1.0`:
