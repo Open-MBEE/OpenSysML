@@ -440,6 +440,8 @@ type Node struct {
 	Verdict string
 	// verdictStyled marks a Style taken from the Verdict, not from the model.
 	verdictStyled bool
+	// step marks a node of a behavior's flow, which the nodes its edges reach place when it has no name.
+	step bool
 }
 
 // Port is a feature drawn on a node's border: an input or output pin of an
