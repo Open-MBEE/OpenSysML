@@ -226,7 +226,7 @@ package V {
 		{"rejected by its expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1"}},
 		{"rejected, interconnection", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asInterconnectionDiagram;", []string{"p1"}},
 		{"below a filtered members expose", "expose A::x; expose A::x::*[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1"}},
-		{"reached by no expose", "expose A::x; expose A::x::p1[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep", "a1"}},
+		{"below a filtered element expose", "expose A::x; expose A::x::p1[@SysML::PartUsage]; expose A::y::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "a1"}},
 		{"admitted by another expose", "expose A::x; expose A::x::**[@SysML::PartUsage]; expose A::**[@SysML::AttributeUsage]; render asTreeDiagram;", []string{"p1", "deep", "a1"}},
 	}
 	for _, tc := range cases {
@@ -315,6 +315,8 @@ package V {
 		{"recursive, tree", "expose A::z::**[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "zpp", "dp"}},
 		{"recursive, interconnection", "expose A::z::**[@SysML::PartUsage];", "asInterconnectionDiagram", []string{"zp", "zpp", "dp"}},
 		{"members only", "expose A::z::*[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "zpp", "dp"}},
+		{"element", "expose A::z[@SysML::PartUsage];", "asTreeDiagram", []string{"zp", "zpp", "dp"}},
+		{"element, interconnection", "expose A::z[@SysML::PartUsage];", "asInterconnectionDiagram", []string{"zp", "zpp", "dp"}},
 		{"no clause", "expose A::z::**;", "asTreeDiagram", []string{"za", "zp", "zpa", "zpp", "da", "dp", "dpa"}},
 	}
 	for _, tc := range cases {
@@ -329,6 +331,46 @@ package V {
 			}
 			if len(under) != len(tc.drawn) {
 				t.Errorf("under z: %v, want %v", under, tc.drawn)
+			}
+		})
+	}
+}
+
+// TestWalkJudgesAnnotationBelowAReachByItsExpose: a comment in the body of a member below what an
+// expose reaches is judged by that expose's clause, not by the clause of an unrelated expose.
+func TestWalkJudgesAnnotationBelowAReachByItsExpose(t *testing.T) {
+	const model = `package A {
+	part y { comment cy /* y */ }
+	part def D { part dp { comment cdp /* dp */ } }
+	part z : D { part zp { comment czp /* zp */ } }
+}
+package V {
+	private import Views::*;
+	view shown { %s expose A::y::**[@SysML::Comment]; expose A::z; render asTreeDiagram; }
+}`
+	cases := []struct {
+		name, expose string
+		drawn        []string
+	}{
+		{"members only", "expose A::z::*[@SysML::PartUsage];", []string{"zp", "dp"}},
+		{"recursive", "expose A::z::**[@SysML::PartUsage];", []string{"zp", "dp"}},
+		{"no clause", "expose A::z::**;", []string{"zp", "czp", "dp", "cdp"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "V::shown", fmt.Sprintf(model, tc.expose))
+			z := findNode(t, rendering.Roots, "A::z")
+			under := nodeNames(everyNode(z.Children))
+			for _, want := range tc.drawn {
+				if !under[want] {
+					t.Errorf("%s is not drawn under z; under it: %v", want, under)
+				}
+			}
+			if len(under) != len(tc.drawn) {
+				t.Errorf("under z: %v, want %v", under, tc.drawn)
+			}
+			if !nodeNames(rendering.Roots)["A::y::cy"] {
+				t.Errorf("cy, which the Comment expose brings in, is not drawn; nodes: %v", nodeNames(rendering.Roots))
 			}
 		})
 	}

@@ -116,10 +116,10 @@ func (r *Renderer) walkFilters(view *symbols.Symbol) walkFilter {
 	return filters
 }
 
-// reachBelow judges by the clause of a `::*` or `::**` expose what name resolution leaves out of
-// its reach: the members it inherits and, under a filtered `::*`, every member below its reach.
+// reachBelow judges by an expose's clause what name resolution leaves out of its reach: the members a `::*` or `::**`
+// inherits and, under a filtered expose not recursive, every member below its reach, each with its body's annotations.
 func (r *Renderer) reachBelow(reach semantics.ExposeReach, filters walkFilter) {
-	below := reach.Namespace != nil && !reach.Recursive && !reach.Clause.IsZero()
+	below := !reach.Recursive && !reach.Clause.IsZero()
 	seen := map[*symbols.Symbol]bool{}
 	var judge func(owner *symbols.Symbol, owned bool)
 	judge = func(owner *symbols.Symbol, owned bool) {
@@ -127,7 +127,11 @@ func (r *Renderer) reachBelow(reach semantics.ExposeReach, filters walkFilter) {
 			return
 		}
 		seen[owner] = true
-		for _, member := range r.effectiveMembers(owner) {
+		members := r.effectiveMembers(owner)
+		if owned {
+			members = append(members, r.annotatingMembers(owner)...)
+		}
+		for _, member := range members {
 			if !owned && member.Owner() == owner {
 				continue
 			}
@@ -154,9 +158,11 @@ func (r *Renderer) reachBelow(reach semantics.ExposeReach, filters walkFilter) {
 // admits reports whether the view's filters admit sym: one included or exposed, or one no
 // expose reaches that passes an expose's clause; one an expose reached and rejected stays out.
 func (r *Renderer) admits(filters walkFilter, sym *symbols.Symbol) bool {
-	if slices.Contains(r.included, sym) {
-		return true
-	}
+	return slices.Contains(r.included, sym) || r.passes(filters, sym)
+}
+
+// passes is admits for an element the caller did not include.
+func (r *Renderer) passes(filters walkFilter, sym *symbols.Symbol) bool {
 	for _, filter := range filters.every {
 		if !r.model.SatisfiesElementFilter(filter, sym) {
 			return false

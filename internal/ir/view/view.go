@@ -632,6 +632,9 @@ type Rendering struct {
 	// Included is where each element drawn by SetIncluded rather than by the
 	// view was declared, in the order the renderer was given them.
 	Included []Origin
+	// IncludedPastFilters is where each included element the view's filter conditions
+	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
+	IncludedPastFilters []Origin
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -729,6 +732,13 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	}
 	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
+	if filters := r.walkFilters(view); !filters.none() {
+		for _, sym := range r.included {
+			if sym != nil && !r.passes(filters, sym) {
+				out.IncludedPastFilters = append(out.IncludedPastFilters, symbolOrigin(sym))
+			}
+		}
+	}
 	switch kind {
 	case KindTree:
 		r.renderTree(view, exposed, out)

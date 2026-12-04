@@ -1851,13 +1851,14 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
   alike. A `filter` member holds for every member; the `[…]` clause of an `expose` bounds only
   what that expose brings in, and the view draws the union of its exposes — a view exposing
   `P::**[@SysML::RequirementDefinition]` and `P::**[@SysML::ActorMembership]` draws a nested
-  requirement definition under its owner, though it is no actor membership. A member an exposed element
-  contains, which no expose itself reaches (`P::x[…]` names `x`
-  alone), is drawn when it passes the clause of one of the view's exposes, inherited members
-  included; one an expose reaches and its clause rejects is not drawn, whatever the clause of
-  another expose says. A member an exposed element inherits counts as reached by the `::*` or
-  `::**` expose of that element and is judged by that expose's clause, and so is every member
-  below what a `P::*[…]` reaches, though the expose is not recursive. An element the caller includes in a rendering is drawn where the walk
+  requirement definition under its owner, though it is no actor membership. A member an expose reaches and
+  its clause rejects is not drawn, whatever the clause of another expose says. An expose stating a clause
+  also judges what lies beneath its reach: a member an exposed element inherits counts as reached by the
+  `::*` or `::**` expose of that element, and every member below what a `P::x[…]` or `P::*[…]` reaches is
+  judged by that expose's clause though the expose is not recursive, along with the comments, documentation
+  and textual representations in the bodies of those members. A member under no such reach, one an element
+  exposed without a clause contains (`expose P::x;` beside another expose's clause), is drawn when it passes
+  the clause of one of the view's exposes. An element the caller includes in a rendering is drawn where the walk
   reaches it whatever the conditions say, so a connection ending at it is drawn. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
   standard metadata marker blacklists single elements:
 
