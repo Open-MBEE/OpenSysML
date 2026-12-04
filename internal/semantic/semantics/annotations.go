@@ -2904,7 +2904,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		}
 		return ast.DirNone, true
 	}
-	if isWrittenLoopBody(sym) {
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
 		return ast.DirIn, true
 	}

@@ -1447,6 +1447,10 @@ func (d *decoder) checkReferences() error {
 			// artifact the writer spelled, not a name to write back.
 			continue
 		}
+		if ownershipPredicates[triple.Predicate.Value] && d.ownedConnectorEnd(triple) {
+			// A connector owns its ends whatever identifiers the graph mints: the head writes them.
+			continue
+		}
 		// Only a Membership written as a member — an alias, a `first` — names
 		// its member; a materialized one is an ownership edge, checked as such.
 		if triple.Predicate.Value == rdf.SysML+pMemberElement &&
@@ -1474,6 +1478,11 @@ func (d *decoder) checkReferences() error {
 		if d.metaclass(triple.Subject) == mReferenceSubsetting &&
 			(triple.Predicate.Value == rdf.SysML+pSource ||
 				triple.Predicate.Value == rdf.SysML+pTarget) {
+			continue
+		}
+		if d.metaclass(triple.Subject) == mReferenceSubsetting && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+			slices.Contains(d.graph.Objects(triple.Object, rdf.SysML+pOwnedRelationship), triple.Subject) {
+			// An end's ReferenceSubsetting restates the end that owns it, which the connector's head writes.
 			continue
 		}
 		// An import's ends restate its owner and what it imports, which may be a library namespace.
@@ -1572,12 +1581,27 @@ func (d *decoder) referencedElement(iri string) (*element, error) {
 			// A flow's end and an assignment's parameter name nothing: the statement writes them.
 			return target, nil
 		}
+		if d.transitionHeadPart(target) {
+			// What a transition's head implies names nothing: the transition writes it.
+			return target, nil
+		}
 		return nil, &UnsupportedError{
 			What: fmt.Sprintf("the element <%s>", target.iri),
 			Note: "it is referenced but carries no sysml:qualifiedName, which is where a reference's name is read from",
 		}
 	}
 	return target, nil
+}
+
+// transitionHeadPart reports an element a transition's head implies, or one nested in such an
+// element: its link, its succession and that succession's ends.
+func (d *decoder) transitionHeadPart(el *element) bool {
+	for ; el != nil && el.owner != nil; el = el.owner {
+		if el.implied && el.owner.metaclass == mTransition {
+			return true
+		}
+	}
+	return false
 }
 
 // libraryStubs finds references into the bundled library, not declarations.
@@ -2314,8 +2338,19 @@ func (d *decoder) modeDerivedUUID(id, qname, root string) bool {
 // subactionMembershipID reports a StateSubactionMembership whose id derives from the one action it owns —
 // the writer's shape for a bare `entry;` — so its position implies it and no annotation states it.
 func (d *decoder) subactionMembershipID(el *element) bool {
-	return el.metaclass == mSubaction && len(el.children) == 1 &&
-		el.elementID == el.children[0].elementID+rdf.OwningMembershipSuffix
+	if el.metaclass != mSubaction || len(el.children) != 1 {
+		return false
+	}
+	action := el.children[0]
+	if el.elementID == action.elementID+rdf.OwningMembershipSuffix {
+		return true
+	}
+	root := d.rootQNameOf(action)
+	if action.qname == "" || root == "" {
+		return false
+	}
+	pkg := identity.NamespaceOf(rdf.Element + rdf.EncodeElementID(root))
+	return el.elementID == identity.DerivedID(pkg, rdf.EncodeElementID(action.qname)+rdf.OwningMembershipSuffix)
 }
 
 // rootQNameOf is the qualified name of the document root el sits under — the
@@ -4157,6 +4192,12 @@ func (d *decoder) writtenQName(el *element) string {
 	// A send's parameters are its head's arguments, so a name their values spell
 	// is written from the send.
 	if el.owner != nil && el.owner.metaclass == mSend && slices.Contains(d.parameterChildren(el.owner), el) {
+		return d.writtenQName(el.owner)
+	}
+	// A `for` loop's collection parameter is the sequence its head writes after `in`, so a name
+	// its value spells is written from the loop.
+	if el.owner != nil && el.owner.metaclass == mForLoop && el.metaclass == mReferenceUsage &&
+		!slices.Contains(d.graph.Objects(rdf.IRI(el.owner.iri), rdf.SysML+pLoopVariable), rdf.IRI(el.iri)) {
 		return d.writtenQName(el.owner)
 	}
 	if el.owner != nil && el.owner.owner != nil && d.isNodeMembership(rdf.IRI(el.owner.iri)) {

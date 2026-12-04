@@ -719,6 +719,7 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 		triggerParams:      map[ast.Node]string{},
 		acceptPayloads:     map[ast.Node]rdf.Term{},
 		loopBodies:         map[ast.Node]bool{},
+		ifBranches:         map[ast.Node]*ast.IfBranchNode{},
 		triggerMembers:     map[ast.Node]string{},
 		links:              map[*ast.QualifiedName]*symbols.Symbol{},
 		ids:                ids,
@@ -794,7 +795,9 @@ type encoder struct {
 	// to the AcceptActionUsage that owns it as its payloadParameter.
 	acceptPayloads map[ast.Node]rdf.Term
 	// loopBodies holds the action each loop's body is written as (`loop action a { … }`).
-	loopBodies     map[ast.Node]bool
+	loopBodies map[ast.Node]bool
+	// ifBranches holds the element each branch of `if` is written as, by that element.
+	ifBranches     map[ast.Node]*ast.IfBranchNode
 	triggerMembers map[ast.Node]string
 	// links is what each written reference resolves to, read with the rule of
 	// its position (a redefinition among the generals, an edge end as a vertex).
@@ -1656,8 +1659,9 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			// owns (SysML.xtext ReturnParameterMember).
 			parameterClass, parameterEnd = mReturnParameterMembership, pOwnedMemberParameter
 		}
-		if e.loopBodies[n] {
-			// A loop's written body is the parameter the loop owns (SysML.xtext ActionBodyParameterMember).
+		if e.loopBodies[n] || e.ifBranches[n] != nil {
+			// A loop's written body, or a conditional's branch, is the parameter it owns
+			// (SysML.xtext ActionBodyParameterMember).
 			parameterClass, parameterEnd = mParameterMembership, pOwnedMemberParameter
 		}
 		if parameterClass != "" {
@@ -1752,7 +1756,10 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		_, triggerParam := e.triggerParams[n]
 		triggerVaries := triggerParam && e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
 		// So does a loop's written body, a parameter of the loop.
-		bodyVaries := e.loopBodies[n] && e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
+		if branch := e.ifBranches[n]; branch != nil {
+			e.graph.Add(subject, e.sysx(xBranchKind), rdf.String(branch.Kind.String()))
+		}
+		bodyVaries := (e.loopBodies[n] || e.ifBranches[n] != nil) && e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
 		e.flags(subject, []boolProperty{
 			{"isAbstract", n.IsAbstract || n.IsVariation},
 			{"isVariation", n.IsVariation},
@@ -2138,7 +2145,18 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 	}
 	// A branch of `if` is an ActionUsage parameter the conditional owns through a
 	// ParameterMembership (SysML.xtext ActionBodyParameterMember).
-	if _, isBranch := node.(*ast.IfBranchNode); isBranch {
+	_, isBranch := node.(*ast.IfBranchNode)
+	if branch := e.ifBranches[node]; branch != nil {
+		e.graph.Add(subject, e.sysx(xBranchKind), rdf.String(branch.Kind.String()))
+		if _, isBranch = node.(*ast.IfActionNode); isBranch {
+			// The `if` after `else` is a parameter like any other (SysML v2 § 8.2.2.17.7 IfNodeParameterMember).
+			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
+			// Held by reference in an action, it varies in time as a written branch does.
+			varies := e.ids.model.UsageMayTimeVaryUnderKind(ast.UsageAction)
+			e.flags(subject, []boolProperty{{"isVariable", varies}, {"mayTimeVary", varies}})
+		}
+	}
+	if isBranch {
 		h.membershipClass = mParameterMembership
 		h.membershipExtra = func(membership rdf.Term) {
 			e.graph.Add(membership, e.sysml(pOwnedMemberParameter), subject)
