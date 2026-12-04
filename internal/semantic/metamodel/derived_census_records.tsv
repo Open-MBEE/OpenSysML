@@ -979,7 +979,7 @@ FeatureChainExpression::operator	testdata	5	5	0	0	4	4	0	0	0
 FeatureChainExpression::operator	examples	378	378	0	0	282	282	0	0	0
 FeatureChainExpression::operator	manual-examples	43	43	0	0	37	37	0	0	0
 FeatureChainExpression::targetFeature	training	108	108	0	0	94	94	0	0	0
-FeatureChainExpression::targetFeature	pilot-examples	331	317	0	14	269	269	0	0	0
+FeatureChainExpression::targetFeature	pilot-examples	331	320	0	11	269	269	0	0	0
 FeatureChainExpression::targetFeature	pilot-validation	121	121	0	0	97	97	0	0	0
 FeatureChainExpression::targetFeature	kerml-examples	14	13	0	1	14	14	0	0	0
 FeatureChainExpression::targetFeature	spec-examples	43	15	0	28	35	35	0	0	0
@@ -1197,7 +1197,7 @@ ItemUsage::itemDefinition	testdata	97	89	0	8	97	96	1	0	0
 ItemUsage::itemDefinition	examples	1769	1768	1	0	1769	1769	0	0	0
 ItemUsage::itemDefinition	manual-examples	185	185	0	0	185	185	0	0	0
 Membership::memberElement	training	5064	5064	0	0	5387	5387	0	0	0
-Membership::memberElement	pilot-examples	17595	17573	22	0	18213	18213	0	0	0
+Membership::memberElement	pilot-examples	17595	17576	19	0	18213	18213	0	0	0
 Membership::memberElement	pilot-validation	6201	6200	1	0	6394	6394	0	0	0
 Membership::memberElement	kerml-examples	3276	3275	1	0	3463	3462	0	1	0
 Membership::memberElement	spec-examples	4986	4794	192	0	6352	6326	0	26	0
@@ -1206,7 +1206,7 @@ Membership::memberElement	examples	27568	27565	3	0	28747	28747	0	0	0
 Membership::memberElement	probes	16	16	0	0	20	20	0	0	0
 Membership::memberElement	manual-examples	4001	4001	0	0	4155	4155	0	0	0
 Membership::memberElementId	training	5064	1920	0	3144	5387	5387	0	0	0
-Membership::memberElementId	pilot-examples	17595	5985	0	11610	18213	18213	0	0	0
+Membership::memberElementId	pilot-examples	17595	5988	0	11607	18213	18213	0	0	0
 Membership::memberElementId	pilot-validation	6201	2372	0	3829	6394	6394	0	0	0
 Membership::memberElementId	kerml-examples	3276	1342	0	1934	3463	3462	0	1	0
 Membership::memberElementId	spec-examples	4986	1835	0	3151	6352	6326	0	26	0
@@ -1526,7 +1526,7 @@ Relationship::source	examples	36599	36575	2	22	37882	37862	20	0	0
 Relationship::source	probes	26	26	0	0	30	30	0	0	0
 Relationship::source	manual-examples	5378	5378	0	0	5620	5620	0	0	0
 Relationship::target	training	6726	6696	7	23	6990	6974	16	0	0
-Relationship::target	pilot-examples	23615	23530	40	45	24172	24151	21	0	0
+Relationship::target	pilot-examples	23615	23533	37	45	24172	24151	21	0	0
 Relationship::target	pilot-validation	8222	8209	3	10	8355	8349	6	0	0
 Relationship::target	kerml-examples	5256	5246	5	5	5465	5463	2	0	0
 Relationship::target	spec-examples	7051	5988	344	719	8570	8505	65	0	0

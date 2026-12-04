@@ -198,6 +198,23 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 			}
 		}
 	}
+
+	// A member another general still passes on, past a redefinition on one path, is named as a
+	// chain reads it, where no other route names one.
+	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
+		// A parameter an action node's notation states is the member, in place of the one it redefines.
+		if stated, ok := r.model.(interface {
+			NodeParameterNamed(*symbols.Symbol, string) *symbols.Symbol
+		}); ok {
+			if parameter := stated.NodeParameterNamed(cur, name); parameter != nil {
+				return hide.without([]*symbols.Symbol{parameter})
+			}
+		}
+		if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
+			r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
+			all = []*symbols.Symbol{sym}
+		}
+	}
 	return all
 }
 

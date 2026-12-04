@@ -58,6 +58,13 @@ alone, since such a client would place another document's by name, unpinned to
 the text it drew; from a server without it, a client reads every named node as
 the requested document's own, since that is all such a server named.
 
+`openSysmlWatchesFiles` is advertised by the client alone, among its
+`experimental` capabilities, when it watches `**/*.sysml`, `**/*.kerml`,
+`**/*.kpar` and `**/.project.json` itself and sends
+`workspace/didChangeWatchedFiles` for them unasked. The server then registers no
+watcher for those files, which a client accepting dynamic registration is
+otherwise asked for in `initialized`, so each change is reported once.
+
 None of these methods writes to a document. The rendering methods render what a
 document says, with the same renderer [`%render`](repl-commands.md) and `sysml -render`
 use; `opensysml/applyModelEdit` computes the edits that would make a document say

@@ -868,17 +868,18 @@ func payloadText(flow *symbols.Symbol) string {
 	if usage == nil || usage.FlowEnds == nil {
 		return ""
 	}
-	name := qualifiedText(usage.FlowEnds.Payload)
-	if name == "" {
-		return ""
-	}
-	text := notationName(name)
+	name, typ := payloadName(usage.FlowEnds), ""
 	if decl := usage.FlowEnds.PayloadDecl; decl != nil {
-		if typ := typingOf(decl.Relationships); typ != "" {
-			return text + " : " + typ
-		}
+		typ = typingOf(decl.Relationships)
 	}
-	return text
+	switch {
+	case name == "":
+		// A payload with no name of its own or of a redefined feature is known by its type, as `of T` is.
+		return typ
+	case typ == "":
+		return notationName(name)
+	}
+	return notationName(name) + " : " + typ
 }
 
 // declaredBefore orders two declarations the way a reader reads them: by the

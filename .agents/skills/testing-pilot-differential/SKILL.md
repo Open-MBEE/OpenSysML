@@ -685,7 +685,8 @@ totals unchanged, `349 files, 248 where all three agree exactly, 690 syside diag
 - `-syside <path>` overrides the launcher and is **fatal** when missing (a typo must not silently
   degrade to two columns); the default path merely warns
   `comparing against the pilot only; run ./scripts/download-syside.sh for a third column`.
-- Pin checks: `SYSIDE_TAG=0.0.0-nope`, `SYSIDE_SPEC=2026-05` and `SYSIDE_STDLIB_BRANCH=release/nope`
+- Pin checks: `SYSIDE_TAG=0.0.0-nope`, `SYSIDE_SPEC=2026-05`, `SYSIDE_STDLIB_BRANCH=release/nope` and a
+  `SYSIDE_COMMIT` or `SYSIDE_STDLIB_COMMIT` other than the commit the tag or branch resolves to
   each exit 1 with a specific message and leave `build/syside` untouched (everything is staged in
   a `mktemp -d`). Verify "untouched" by `sha256sum` + mtime of `validate-syside`/`syside-pin.txt`,
   not by the directory listing alone.

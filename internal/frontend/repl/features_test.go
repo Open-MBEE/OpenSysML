@@ -2,6 +2,7 @@ package repl
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -119,7 +120,92 @@ func TestFeaturesJSONReportsTruncation(t *testing.T) {
 	}
 	if len(resp.Diagnostics) != 1 || resp.Diagnostics[0].Severity != "warning" ||
 		!strings.Contains(resp.Diagnostics[0].Message, "%features Top all") {
-		t.Errorf("diagnostics = %v, want one warning saying how to see the whole graph", resp.Diagnostics)
+		t.Fatalf("diagnostics = %v, want one warning saying how to see the whole graph", resp.Diagnostics)
+	}
+	if msg := resp.Diagnostics[0].Message; !strings.HasPrefix(msg, "graph truncated at 1000 objects: 41 objects not expanded: mids[25].leaves[15] -> #") ||
+		!strings.Contains(msg, ", and 33 more; ") {
+		t.Errorf("warning = %q, want the bound, the count and the first references left out", msg)
+	}
+
+	// `all` lifts the bound, so the whole graph comes back with no warning.
+	resp.Instances, resp.Diagnostics = nil, nil
+	if err := json.Unmarshal([]byte(run(t, s, "%features Top all json")), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Instances) != 1+40+40*40 || len(resp.Diagnostics) != 0 {
+		t.Errorf("all: %d instances, diagnostics %v, want the whole graph and no warning", len(resp.Instances), resp.Diagnostics)
+	}
+}
+
+// graphWarnings runs a `%features ... json` listing and returns its instance
+// count and its diagnostics as `severity code: message`.
+func graphWarnings(t *testing.T, s *Session, line string) (int, []string) {
+	t.Helper()
+	var resp struct {
+		Instances   []json.RawMessage `json:"instances"`
+		Diagnostics []struct {
+			Severity string `json:"severity"`
+			Code     string `json:"code"`
+			Message  string `json:"message"`
+		} `json:"diagnostics"`
+	}
+	got := run(t, s, line)
+	if err := json.Unmarshal([]byte(got), &resp); err != nil {
+		t.Fatalf("%s does not parse: %v\n%.400s", line, err, got)
+	}
+	var out []string
+	for _, d := range resp.Diagnostics {
+		out = append(out, d.Severity+" "+d.Code+": "+d.Message)
+	}
+	return len(resp.Instances), out
+}
+
+// A JSON graph the depth bound cuts reports the references it left unexpanded,
+// under `depth <n>` and under the default depth alike.
+func TestFeaturesJSONReportsDepthCut(t *testing.T) {
+	s := NewSession()
+	var b strings.Builder
+	b.WriteString("part def L10 { attribute v = 1; }")
+	for i := 9; i >= 0; i-- {
+		fmt.Fprintf(&b, " part def L%d { part down : L%d; }", i, i+1)
+	}
+	s.Submit(b.String())
+	run(t, s, "%instantiate L0")
+
+	n, got := graphWarnings(t, s, "%features L0 depth 1 json")
+	want := "warning graph-depth-bound: graph cut at depth 1: 1 object not expanded: down.down -> #3; " +
+		"%features L0 all shows it whole, %features L0 depth <n> to a depth"
+	if n != 2 || len(got) != 1 || got[0] != want {
+		t.Errorf("depth 1: %d instances, diagnostics %q, want 2 and %q", n, got, want)
+	}
+	n, got = graphWarnings(t, s, "%features L0 json")
+	if n != 9 || len(got) != 1 || !strings.HasPrefix(got[0], "warning graph-depth-bound: graph cut at depth 8: 1 object not expanded: "+
+		strings.TrimSuffix(strings.Repeat("down.", 9), ".")+" -> #10; ") {
+		t.Errorf("default: %d instances, diagnostics %q, want 9 and the reference below depth 8", n, got)
+	}
+	if n, got = graphWarnings(t, s, "%features L0 all json"); n != 11 || len(got) != 0 {
+		t.Errorf("all: %d instances, diagnostics %q, want the whole chain and no warning", n, got)
+	}
+}
+
+// A recursive type stops the JSON graph whatever the bounds: `all` lifts the
+// depth and object bounds but not this stop, and the warning says so.
+func TestFeaturesJSONReportsRecursiveTypeStop(t *testing.T) {
+	s := NewSession()
+	s.Submit("part def Node { attribute v = 1; part next : Node; }")
+	run(t, s, "%instantiate Node")
+
+	want := "warning graph-recursive-type: graph stops at a recursive type: 1 object not expanded: " +
+		"next -> #2 (a Node within a Node); no option expands it, %features Node.<path> reads on from a reference"
+	for _, line := range []string{"%features Node json", "%features Node all json", "%features Node depth 3 json"} {
+		if n, got := graphWarnings(t, s, line); n != 1 || len(got) != 1 || got[0] != want {
+			t.Errorf("%s: %d instances, diagnostics %q, want 1 and %q", line, n, got, want)
+		}
+	}
+	// The reference the warning names reads on from the object it left out.
+	if n, got := graphWarnings(t, s, "%features Node.next json"); n != 1 || len(got) != 1 ||
+		!strings.Contains(got[0], "next -> #3 (a Node within a Node)") {
+		t.Errorf("Node.next: %d instances, diagnostics %q, want the next Node and its own stop", n, got)
 	}
 }
 

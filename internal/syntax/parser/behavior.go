@@ -57,7 +57,7 @@ func (p *Parser) parseCalcBody() []ast.Node {
 		// `return` declares the result parameter (SysML.xtext ReturnParameterMember).
 		if p.isResultKeyword() {
 			body.add(p.parseResultMember())
-		} else if p.atCalcBodyItem() {
+		} else if p.atCalcBodyItem() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 		} else {
 			// An expression start that does not declare a member is the body's
@@ -156,7 +156,7 @@ func (p *Parser) parseMixedBody() []ast.Node {
 			continue
 		}
 
-		if p.isBehavioralKeyword() {
+		if p.isBehavioralKeyword() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 			continue
 		}
@@ -614,23 +614,23 @@ func (p *Parser) parseActionMember() ast.Node {
 		case "then":
 			return p.parseSuccessionEdge(tok, true)
 		case "assign":
-			return p.parseAssignmentAction(tok)
+			return p.prefixControlNode(p.parseAssignmentAction(tok), prefixes, start)
 		case "perform":
 			return p.parsePerformAction(tok)
 		case "while":
-			return p.parseWhileLoopAction(tok)
+			return p.prefixControlNode(p.parseWhileLoopAction(tok), prefixes, start)
 		case "loop":
-			return p.parseLoopAction(tok)
+			return p.prefixControlNode(p.parseLoopAction(tok), prefixes, start)
 		case "for":
-			return p.parseForAction(tok)
+			return p.prefixControlNode(p.parseForAction(tok), prefixes, start)
 		case "if":
-			return p.parseIfAction(tok)
+			return p.prefixControlNode(p.parseIfAction(tok), prefixes, start)
 		case "else":
 			return p.parseDefaultTargetSuccession(tok)
 		case "send":
-			return p.parseSendStatement(tok)
+			return p.prefixControlNode(p.parseSendStatement(tok), prefixes, start)
 		case "terminate":
-			return p.parseTerminateStatement(tok)
+			return p.prefixControlNode(p.parseTerminateStatement(tok), prefixes, start)
 		default:
 			// Unknown keyword - try as general body member
 			// Restore checkpoint since we consumed keyword
@@ -1119,6 +1119,21 @@ func (p *Parser) prefixControlNode(node ast.Node, prefixes []*ast.PrefixMetadata
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
 	case *ast.DecisionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.AssignmentActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.WhileLoopActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.IfActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.SendStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.TerminateStatement:
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
 	}
@@ -1897,6 +1912,8 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 			}
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
+		case p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true):
+			member = p.parseActionMember()
 		case p.atConstraintBodyDeclaration():
 			member = p.parseBodyMember()
 		case p.atCalcBodyItem():
