@@ -190,41 +190,63 @@ func TestBodilessEffectUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 	}
 }
 
-// An `about` annotation names the first member of a name alone, so members sharing one each keep
-// their id in a body of their own even where the graph states them without one.
-func TestBodilessMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
-	const src = "package R {\n    part def D {\n        part n {\n            @IdentityMetadata::ElementId { id = \"id-n1\"; }\n        }\n" +
-		"        part n {\n            @IdentityMetadata::ElementId { id = \"id-n2\"; }\n        }\n    }\n}\n"
+// An `about` annotation names the first member of a name alone, so a later member saying the same name
+// keeps its id in a body of its own, whatever kind of member it is.
+func TestMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
+	const id = "@IdentityMetadata::ElementId { id = \"id-n2\"; }"
+	const about = "metadata : IdentityMetadata::ElementId about n { id = \"id-n1\"; }"
+	for _, tc := range []struct{ name, first, second string }{
+		{"parts", "part n;", "part n {\n            " + id + "\n        }"},
+		{"assignments", "action n assign x := 1;", "action n assign x := 2 {\n            " + id + "\n        }"},
+		{"sends", "action n send Alert() to op;", "action n send Alert() to op {\n            " + id + "\n        }"},
+		{"a send after a part", "part n;", "action n send Alert() to op {\n            " + id + "\n        }"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "package R {\n    item def Alert;\n    part def Op;\n    action def A {\n        " + about + "\n" +
+				"        attribute x : ScalarValues::Integer;\n        ref op : Op;\n        " + tc.first + "\n        " + tc.second + "\n    }\n}\n"
+			structural := func(turtle []byte) []byte {
+				return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
+			}
+			turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			stripped := structural(turtle)
+			back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if string(back) != src {
+				t.Errorf("the notation written from the graph is not the source:\n%s\nwant\n%s", back, src)
+			}
+			again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+			}
+			if got := structural(again); string(got) != string(stripped) {
+				t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(string(stripped), string(got)))
+			}
+		})
+	}
+}
+
+// An if action has no body of its own for an identity annotation, so one whose name an earlier member
+// says, which `about` cannot reach, is refused rather than written under that member's id.
+func TestIfActionSharingANameWithADeclaredIDIsRefused(t *testing.T) {
+	const src = "package R {\n    action def A {\n        action n if true {\n            action k1;\n        }\n" +
+		"        action n if true {\n            action k2;\n        }\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
 	}
-	stripped := string(withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail"))
-	blocks := strings.Split(stripped, "\n\n")
-	bodiless := 0
-	for i, block := range blocks {
-		if strings.Contains(block, `sysml:declaredName "n"`) && strings.Contains(block, `sysx:hasBody "true"`) {
-			blocks[i] = strings.Replace(block, `sysx:hasBody "true"`, `sysx:hasBody "false"`, 1)
-			bodiless++
-		}
+	stripped := string(withoutTriples(t, turtle, "sysx:sourceText"))
+	const second = "elmt:R__A___401\n"
+	if strings.Count(stripped, "\n\n"+second) != 1 {
+		t.Fatalf("the second if action is not where expected:\n%s", stripped)
 	}
-	if bodiless != 2 {
-		t.Fatalf("the graph states %d members named n with a body, want 2:\n%s", bodiless, stripped)
-	}
-	back, err := convert.Convert("m.ttl", []byte(strings.Join(blocks, "\n\n")), convert.FormatTurtle, convert.FormatSysML)
-	if err != nil {
-		t.Fatalf("back to notation: %v", err)
-	}
-	if string(back) != src {
-		t.Errorf("the notation written from the graph is not each member with its own id:\n%s", back)
-	}
-	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
-	if err != nil {
-		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
-	}
-	for _, id := range []string{"id-n1", "id-n2"} {
-		if !strings.Contains(string(again), `sysml:elementId "`+id+`"`) {
-			t.Errorf("the graph of the notation written back has lost the declared id %s", id)
-		}
+	declared := strings.Replace(stripped, "\n\n"+second, "\n\n"+second+"    sysx:declaredId \"true\"^^xsd:boolean ;\n", 1)
+	back, err := convert.Convert("m.ttl", []byte(declared), convert.FormatTurtle, convert.FormatSysML)
+	if err == nil || !strings.Contains(err.Error(), "its notation has no place for an identity annotation") {
+		t.Errorf("the if action was not refused: %v\n%s", err, back)
 	}
 }

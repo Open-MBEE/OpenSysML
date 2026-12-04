@@ -3339,7 +3339,7 @@ func (d *decoder) membersText(members []*element, braced bool, depth int, lead .
 	}
 	var b strings.Builder
 	if braced {
-		about, err := d.memberNodeAnnotations(members)
+		about, err := d.memberNodeAnnotations(members, members)
 		if err != nil {
 			return "", err
 		}

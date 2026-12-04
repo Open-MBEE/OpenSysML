@@ -2010,7 +2010,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 					rebuilt = append(rebuilt, child)
 				}
 			}
-			about, err := d.memberNodeAnnotations(rebuilt)
+			about, err := d.memberNodeAnnotations(rebuilt, children)
 			if err != nil {
 				return err
 			}
@@ -2068,7 +2068,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 		// body would hold the annotation at the position its payload has.
 		annotations = nil
 	}
-	about, err := d.memberNodeAnnotations(children)
+	about, err := d.memberNodeAnnotations(children, children)
 	if err != nil {
 		return err
 	}
@@ -2180,8 +2180,8 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
 // memberNodeAnnotations writes `about` it the identity of each member node taking no body of its own, named assignment or
-// send, and named member declared without one, for the head of the members' body: between two it would end a `then` chain.
-func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
+// send, and named member declared without one, for the head of the body the siblings are the members of.
+func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
 		if member.metaclass == mTransition {
@@ -2192,8 +2192,11 @@ func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 			out = append(out, about...)
 		}
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment &&
-			(!d.declaredWithoutBody(member) || d.sharesName(member, members)) {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !d.declaredWithoutBody(member) {
+			continue
+		}
+		// A name an earlier sibling says is that sibling's: the member states its identity itself, or has no notation.
+		if d.nameSaidEarlier(member, siblings) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2222,13 +2225,21 @@ func (d *decoder) declaredWithoutBody(member *element) bool {
 	return err == nil && len(children) == 0 && d.ownedCrossFeature(member) == nil && d.flowPayload(member) == nil
 }
 
-// sharesName reports whether another of members declares the name an `about` annotation would say for
-// member, which names the first of them alone.
-func (d *decoder) sharesName(member *element, members []*element) bool {
+// nameSaidEarlier reports whether a sibling ahead of member declares the name an `about` annotation
+// would say for it, as its name or short name: the annotation would then be about that sibling.
+func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
 	name, ok := d.aboutName(member)
-	for _, other := range members {
-		if said, named := d.aboutName(other); ok && named && other != member && said == name {
-			return true
+	if !ok {
+		return false
+	}
+	for _, other := range siblings {
+		if other == member {
+			return false
+		}
+		for _, property := range []string{rdf.SysML + pDeclaredName, rdf.SysML + pDeclaredShortName} {
+			if said, named := d.nameOf(other, property); named && nameText(said) == name {
+				return true
+			}
 		}
 	}
 	return false
@@ -2248,7 +2259,7 @@ func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
 	var out []string
 	for _, member := range effect {
 		name, named := d.aboutName(member)
-		if !named || !d.effectWithoutBody(member) || d.sharesName(member, effect) {
+		if !named || !d.effectWithoutBody(member) || d.nameSaidEarlier(member, effect) {
 			continue
 		}
 		for _, a := range d.identityOf(member) {

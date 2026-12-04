@@ -465,8 +465,9 @@ per root carrying provenance. A named member the graph states was declared
 without a body (`sysx:hasBody` false) keeps none: its annotation is written
 beside it, at the head of the body it is a member of (`metadata :
 IdentityMetadata::ElementId about n { id = "…"; }`), not in a body of its own; a named transition's
-effect is said by the transition's name (`about t::e`), and members sharing a
-name each keep a body of their own, since `about` names the first alone. Subjects are classified by their `rdf:type`,
+effect is said by the transition's name (`about t::e`), and of members
+sharing a name only the first is said `about`, which names it alone: a later
+one keeps its id in a body of its own, or is refused where it has none. Subjects are classified by their `rdf:type`,
 never by parsing the id — a declared id may legitimately end in `_om` or embed
 `_p` without being a membership or expression node. A subject stating several
 classes is read as the one that is a subclass of all the others in the SysML
