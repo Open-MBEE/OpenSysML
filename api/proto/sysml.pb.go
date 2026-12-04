@@ -5874,10 +5874,12 @@ func (x *InstantiateRequest) GetSymbolId() string {
 // `DocumentQueries::Objects` enumerates it. Instantiating the same symbol again
 // creates a new object under the name; the earlier one stays reachable by id.
 type InstantiateResponse struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Instance    *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
-	Error       string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	Diagnostics []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Instance *Instance              `protobuf:"bytes,1,opt,name=instance,proto3" json:"instance,omitempty"`
+	Error    string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	// A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+	// here names the references `instances` leaves out; without one it is whole.
+	Diagnostics []*Diagnostic `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
 	// Every instance reachable from `instance`, including `instance` itself, so a
 	// client can resolve an `instance_id` feature value without a follow-up RPC.
 	Instances     []*Instance `protobuf:"bytes,4,rep,name=instances,proto3" json:"instances,omitempty"`

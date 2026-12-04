@@ -653,7 +653,8 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}, nil
 }
 
-// DiagnosticsOption selects the lints Diagnostics reports.
+// DiagnosticsOption selects the lints Diagnostics reports. Options run in order over the request sent, after
+// ModelHash is set, so one written outside this package can overwrite it and ask about another model.
 type DiagnosticsOption func(*pb.DiagnosticsRequest)
 
 // DisableLint leaves the named lint codes out, as sysml -disable-lint does.
@@ -690,7 +691,8 @@ func (c *client) Diagnostics(ctx context.Context, model *Model, opts ...Diagnost
 	return diagnosticsFromProto(resp.Diagnostics), nil
 }
 
-// SymbolOption widens what LookupSymbol asks the service to report.
+// SymbolOption widens what LookupSymbol asks the service to report. Options run in order over the request sent, after
+// ModelHash, SymbolId and ResolveName are set, so one written outside this package can overwrite them (README, Stability).
 type SymbolOption func(*pb.GetSymbolRequest)
 
 // WithLibraryMembers lists the members inherited from standard-library content

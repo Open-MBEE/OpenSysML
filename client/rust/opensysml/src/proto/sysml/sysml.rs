@@ -1448,6 +1448,8 @@ pub struct InstantiateResponse {
     pub instance: ::core::option::Option<Instance>,
     #[prost(string, tag="2")]
     pub error: ::prost::alloc::string::String,
+    /// A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+    /// here names the references `instances` leaves out; without one it is whole.
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
     /// Every instance reachable from `instance`, including `instance` itself, so a
