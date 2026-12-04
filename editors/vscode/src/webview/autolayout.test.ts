@@ -476,3 +476,17 @@ test("autoLayout keeps the name of a member's unconnected port inside the member
     );
   }
 });
+
+test("a member of a box of stated size is drawn where it fits without room for a port's name", async () => {
+  const result = rendering([
+    node("outer", "outer", { x: 40, y: 40, width: 160, height: 178 }),
+    node("inner", "inner", { parent: "outer" }),
+    node("leaf", "leaf", { parent: "inner", ports: [{ id: "p", name: "p" }] }),
+  ]);
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const drawn = layoutCanvas(result, {}, laid).nodes;
+  for (const id of ["inner", "leaf"]) {
+    assert.equal(drawn.get(id)!.clipped, false, `${id} is drawn`);
+  }
+});

@@ -165,14 +165,17 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     [...(node.ports ?? []), ...(children.get(node.id) ?? []).filter(pinOnBorder)].some(
       (port) => !connectedPorts.get(node.id)?.has(port.id),
     );
+  const stated = (node: RenderNode): boolean => !free && node.width !== undefined && node.height !== undefined;
+  // boxed reports a node inside a box of stated size, which clips what does not fit it.
+  const boxed = (node: RenderNode): boolean => {
+    const parent = node.parent === undefined || node.parent === node.id ? undefined : byId.get(node.parent);
+    return parent !== undefined && (stated(parent) || boxed(parent));
+  };
   const elkNode = (node: RenderNode, packing = false): ElkNode => {
     const label =
       headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
     // A stated size is the box ELK lays the node's siblings out around; its label is the padding above its children.
-    const size =
-      !free && node.width !== undefined && node.height !== undefined
-        ? { width: node.width, height: node.height }
-        : label;
+    const size = stated(node) ? { width: node.width!, height: node.height! } : label;
     const kids = nested(node);
     const alone = packed.get(node.id);
     const order = (children.get(node.parent) ?? []).indexOf(node);
@@ -207,8 +210,10 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     if (kids.length > 0 && !alone) {
       out.children = kids.map((kid) => elkNode(kid, packing));
       // A port no edge reaches is drawn on its node's south side with its name below, out of
-      // ELK's sight, so the padding under such a member holds the name clear of the border.
-      const foot = kids.some(unwiredPort) ? UNWIRED_PORT_REACH + CONTAINER_PAD / 2 : CONTAINER_PAD;
+      // ELK's sight, so the padding under such a member holds the name clear of the border. A node
+      // in a box of stated size takes none: grown past that box it would not be drawn at all.
+      const foot =
+        !boxed(node) && kids.some(unwiredPort) ? UNWIRED_PORT_REACH + CONTAINER_PAD / 2 : CONTAINER_PAD;
       // A container's label sits above its children, so the top padding is its height.
       out.layoutOptions = {
         ...options,
