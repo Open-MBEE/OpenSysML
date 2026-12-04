@@ -1881,7 +1881,16 @@ func (ctx *Context) heldAround(f frame, scope *symbols.Scope, name string, stati
 // denotes a feature of: one its expressions read from that behavior's run. nil for none.
 func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) *symbols.Symbol {
 	sym, ok := ctx.model.resolvedName(scope, name, nil)
-	if !ok || sym == nil {
+	if !ok {
+		return nil
+	}
+	return ctx.behaviorAround(sym, stating)
+}
+
+// behaviorAround is the behavior sym is a feature of when stating is nested in it or in one
+// specializing it, nil otherwise.
+func (ctx *Context) behaviorAround(sym, stating *symbols.Symbol) *symbols.Symbol {
+	if sym == nil {
 		return nil
 	}
 	owner := enclosingBehavior(sym)

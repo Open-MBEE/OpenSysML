@@ -249,6 +249,9 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Assigned { in v : Integer; calc s : Unary { in :>> x; attribute a : Integer := 0; if x > 0 { assign a := v; } return : Integer = x + a; } return : Unary = s; }
 		calc def Within { in v : Integer; calc s : Unary { in :>> x; calc held { return : Integer = v; } return : Integer = x + held(); } return : Unary = s; }
 		calc def Sibling { in v : Integer; calc k { return : Integer = v; } calc s : Unary { in :>> x; return : Integer = x + k(); } return : Unary = s; }
+		calc def Qualified { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Qualified::v; } return : Unary = s; }
+		calc def Sized :> Unary { in :>> x; in q; return : Integer = x + q.num; }
+		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> q = 5 [u]; } return : Unary = s; }
 		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
 	}`
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
@@ -262,6 +265,7 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		{"Pure", false, 6}, {"Held", false, 6}, {"SubPure", false, 6},
 		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
+		{"Qualified", true, 8}, {"Measured", true, 8},
 	} {
 		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
 		if err != nil {

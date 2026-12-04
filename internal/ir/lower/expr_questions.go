@@ -171,9 +171,9 @@ func (e *ExprEntry) Reads(visit func(segments []string, chain, ok bool) bool) {
 	ast.Inspect(e.Tree, walk)
 }
 
-// Mentions visits the first name of each reference, chain and invoked type the expression
-// writes, a quantity's unit aside; it stops where visit answers false.
-func (e *ExprEntry) Mentions(visit func(name string) bool) {
+// Mentions visits each name the expression writes: of a reference, a chain's head, an
+// invoked type and a quantity's unit; it stops where visit answers false.
+func (e *ExprEntry) Mentions(visit func(name *ast.QualifiedName) bool) {
 	if e == nil || e.Tree == nil {
 		return
 	}
@@ -184,17 +184,12 @@ func (e *ExprEntry) Mentions(visit func(name string) bool) {
 			return false
 		}
 		switch ref := n.(type) {
-		case *ast.IndexExpr:
-			if ref.Bracket {
-				ast.Inspect(ref.Operand, walk)
-				return false
-			}
 		case *ast.FeatureChainExpr:
 			ast.Inspect(ref.Operand, walk)
 			return false
 		case *ast.QualifiedName:
 			if len(ref.Parts) > 0 {
-				going = visit(ref.Parts[0].Text)
+				going = visit(ref)
 			}
 			return false
 		}

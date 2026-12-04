@@ -933,11 +933,25 @@ func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
 // nested in, or a behavior declared in shape's own bodies, which may name one in turn.
 func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope) bool {
 	found := false
-	entry.Mentions(func(name string) bool {
-		if ctx.statedAround(scope, name, shape.Sym) != nil {
-			found = true
-		} else if sym, ok := ctx.model.resolvedName(scope, name, nil); ok && sym != nil {
-			found = (holdsRunningValues(sym) || isConstraintSymbol(sym)) && slices.Contains(shape.Chain, enclosingBehavior(sym))
+	entry.Mentions(func(name *ast.QualifiedName) bool {
+		// A qualified name reads what it denotes, reached through what its first name does.
+		syms := make([]*symbols.Symbol, 0, 2)
+		if sym, ok := ctx.model.resolvedName(scope, name.Parts[0].Text, nil); ok {
+			syms = append(syms, sym)
+		}
+		if len(name.Parts) > 1 || name.Global {
+			if sym, ok := ctx.model.resolver.ResolveQualified(scope, name); ok {
+				syms = append(syms, sym)
+			}
+		}
+		for _, sym := range syms {
+			if sym == nil {
+				continue
+			}
+			if ctx.behaviorAround(sym, shape.Sym) != nil ||
+				(holdsRunningValues(sym) || isConstraintSymbol(sym)) && slices.Contains(shape.Chain, enclosingBehavior(sym)) {
+				found = true
+			}
 		}
 		return !found
 	})
