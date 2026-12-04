@@ -19,6 +19,7 @@ import {
   labelLines,
   MARGIN,
   PLACEABLE_KINDS,
+  FONT_SIZE,
   PORT_SIZE,
   portKind,
   shapeOfNode,
@@ -44,6 +45,8 @@ const elk = new ELK();
 // PACK_ASPECT_RATIO is the width to height a container packs its unwired children toward.
 const PACK_ASPECT_RATIO = 2.5;
 const ORDER_STEP = 100000;
+// How far below its node the name of a port on the south side reaches: portLabelPlacement's baseline.
+const UNWIRED_PORT_REACH = PORT_SIZE / 2 + FONT_SIZE;
 
 /**
  * autoLayout lays the rendering out with ELK, or returns undefined when the kind
@@ -157,6 +160,11 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
   const packed = new Map<string, ElkNode>();
   const names = simpleNames(result.nodes ?? []);
   const memberships = featureMemberships(result);
+  // unwiredPort reports a node drawing a port or a border pin that no laid edge reaches.
+  const unwiredPort = (node: RenderNode): boolean =>
+    [...(node.ports ?? []), ...(children.get(node.id) ?? []).filter(pinOnBorder)].some(
+      (port) => !connectedPorts.get(node.id)?.has(port.id),
+    );
   const elkNode = (node: RenderNode, packing = false): ElkNode => {
     const label =
       headerSize(shapeOfNode(node), labelLines(node, result.shown, names, memberships.get(node.id)));
@@ -198,6 +206,9 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
     }
     if (kids.length > 0 && !alone) {
       out.children = kids.map((kid) => elkNode(kid, packing));
+      // A port no edge reaches is drawn on its node's south side with its name below, out of
+      // ELK's sight, so the padding under such a member holds the name clear of the border.
+      const foot = kids.some(unwiredPort) ? UNWIRED_PORT_REACH + CONTAINER_PAD / 2 : CONTAINER_PAD;
       // A container's label sits above its children, so the top padding is its height.
       out.layoutOptions = {
         ...options,
@@ -208,8 +219,8 @@ async function layOut(result: RenderResult, free: boolean): Promise<AutoLayout> 
             }
           : {}),
         "elk.padding": turn
-          ? `[top=${CONTAINER_PAD},left=${label.height},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`
-          : `[top=${label.height},left=${CONTAINER_PAD},bottom=${CONTAINER_PAD},right=${CONTAINER_PAD}]`,
+          ? `[top=${CONTAINER_PAD},left=${label.height},bottom=${CONTAINER_PAD},right=${foot}]`
+          : `[top=${label.height},left=${CONTAINER_PAD},bottom=${foot},right=${CONTAINER_PAD}]`,
         "elk.nodeSize.constraints": "MINIMUM_SIZE",
         "elk.nodeSize.minimum": `(${least.width},${least.height})`,
       };

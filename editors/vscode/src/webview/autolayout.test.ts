@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { RenderEdge, RenderNode, RenderPoint, RenderResult } from "../protocol";
 import { AUTO_LAYOUT_LIMIT, autoLayout, type AutoLayout } from "./autolayout";
-import { GAP, labelSize, layoutCanvas, portFace, type Box } from "./layout";
+import { GAP, labelSize, layoutCanvas, nodeExtent, portFace, type Box } from "./layout";
 
 const origin = { uri: "file:///m.sysml", range: { start: { line: 0, character: 0 }, end: { line: 0, character: 4 } }, digest: "d0" };
 
@@ -449,3 +449,30 @@ test("autoLayout lays an unplaced sibling out clear of a stated box, not of the 
     });
   }
 }
+
+test("autoLayout keeps the name of a member's unconnected port inside the member's owner", async () => {
+  const result = rendering(
+    [
+      node("descender", "Lander::descender"),
+      node("tank", "tank", { parent: "descender", inherited: true }),
+      node("capacity", "capacity", { kind: "attribute", parent: "tank", inherited: true }),
+      node("outlet", "outlet", { kind: "port", parent: "tank", inherited: true }),
+      node("antenna", "antenna", { parent: "descender", ports: [{ id: "downlink", name: "downlink" }] }),
+    ],
+    [edge("descender", "tank", { kind: "composition" }), edge("descender", "antenna", { kind: "composition" })],
+  );
+  const laid = await autoLayout(result);
+  assert.ok(laid);
+  const drawn = layoutCanvas(result, {}, laid).nodes;
+  const owner = drawn.get("descender")!.box;
+  // The tank's port is a pin snapped to its border, the antenna's a port of its own.
+  assert.ok(drawn.get("outlet")!.snapped, "the outlet is a pin on the tank's border");
+  assert.equal(drawn.get("antenna")!.ports.length, 1);
+  for (const id of ["outlet", "antenna"]) {
+    const reach = nodeExtent(drawn.get(id)!);
+    assert.ok(
+      reach.y + reach.height < owner.y + owner.height,
+      `${id}'s port name reaches ${reach.y + reach.height}, past its owner's border at ${owner.y + owner.height}`,
+    );
+  }
+});
