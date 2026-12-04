@@ -466,7 +466,7 @@ func (a annotation) featureNames() []string {
 // prefix metadata, the prefix metadata written among its members, and the
 // metadata usages in its body.
 func (m *Model) declaredAnnotations(sym *symbols.Symbol) []annotation {
-	prefixes, members, ok := ast.DeclaredMetadata(sym.Decl)
+	prefixes, members, ok := symbols.DeclaredMetadataOf(sym)
 	if !ok {
 		return nil
 	}

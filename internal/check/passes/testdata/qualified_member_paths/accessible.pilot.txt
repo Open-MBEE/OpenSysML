@@ -1,0 +1,7 @@
+accessible.sysml:24:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:25:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:26:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:27:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:28:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:29:20: error: Must be an accessible feature (use dot notation for nesting)
+accessible.sysml:30:20: error: Must be an accessible feature (use dot notation for nesting)

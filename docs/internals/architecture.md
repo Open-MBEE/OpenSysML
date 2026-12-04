@@ -504,8 +504,11 @@ Parse + model all behavioral bodies with unified fallback grammar:
 
 **Lifecycle:**
 - `initialize` — Advertise server capabilities, record the session's folders
-- `initialized` — Scan those folders and index every `.sysml`/`.kerml` file they
-  hold, so cross-file names resolve without the editor opening each file
+- `initialized` — Register `workspace/didChangeWatchedFiles` for the model sources,
+  archives and `.project.json` when the client accepts dynamic registration and
+  does not advertise `openSysmlWatchesFiles` (watching them itself), then
+  scan the folders and index every `.sysml`/`.kerml` file they hold, so cross-file
+  names resolve without the editor opening each file
 - `shutdown` / `exit` — Graceful termination
 
 **Document Synchronization:**

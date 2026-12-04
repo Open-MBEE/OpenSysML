@@ -839,7 +839,7 @@ func (e *Engine) instantiate(ctx context.Context, req *JInstantiateRequest) ([]b
 	return marshal(&JInstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: runNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: append(runNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached), graph.Cutoffs...),
 	})
 }
 

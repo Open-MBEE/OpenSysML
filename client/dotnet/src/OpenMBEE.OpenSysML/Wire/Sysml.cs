@@ -24382,6 +24382,10 @@ namespace OpenMBEE.OpenSysML.Wire {
     private static readonly pb::FieldCodec<global::OpenMBEE.OpenSysML.Wire.Diagnostic> _repeated_diagnostics_codec
         = pb::FieldCodec.ForMessage(26, global::OpenMBEE.OpenSysML.Wire.Diagnostic.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> diagnostics_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic>();
+    /// <summary>
+    /// A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+    /// here names the references `instances` leaves out; without one it is whole.
+    /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
     public pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.Diagnostic> Diagnostics {

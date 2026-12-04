@@ -249,6 +249,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+		m.symCtx.LibraryName = elementform.LibraryName
 	})
 	return m.symCtx
 }
