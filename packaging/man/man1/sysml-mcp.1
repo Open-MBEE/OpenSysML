@@ -507,6 +507,10 @@ report the trace (rpc ExecuteState, sysml \-state).
 runtime, sysml:read: Export the lowered action and state graphs of a model
 (rpc ExportGraphs, sysml \-graphs).
 .TP
+.B get_instance
+runtime, sysml:execute: Fetch an instantiated object by id or path, with the
+objects reachable from it (rpc GetInstance).
+.TP
 .B import_data
 runtime, sysml:read: Set the feature values a CSV, TSV, JSON or JSON Lines
 file assigns, one row per element (rpc ImportData, sysml \-import, sysml

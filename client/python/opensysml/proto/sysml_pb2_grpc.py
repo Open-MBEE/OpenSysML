@@ -75,6 +75,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.InstancePathsRequest.SerializeToString,
                 response_deserializer=sysml__pb2.InstancePathsResponse.FromString,
                 _registered_method=True)
+        self.GetInstance = channel.unary_unary(
+                '/sysml.SysMLService/GetInstance',
+                request_serializer=sysml__pb2.GetInstanceRequest.SerializeToString,
+                response_deserializer=sysml__pb2.GetInstanceResponse.FromString,
+                _registered_method=True)
         self.ExecuteAction = channel.unary_unary(
                 '/sysml.SysMLService/ExecuteAction',
                 request_serializer=sysml__pb2.ExecuteActionRequest.SerializeToString,
@@ -262,6 +267,14 @@ class SysMLServiceServicer:
         """List every root-relative usage path that reaches one object the model's
         population holds, aliases through connector ends and references included.
         Reported as the "instance_paths" capability.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetInstance(self, request, context):
+        """The graph of an object the service already holds, by id or by path; it
+        creates no root. Reported as the "instance_fetch" capability.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -536,6 +549,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.InstancePaths,
                     request_deserializer=sysml__pb2.InstancePathsRequest.FromString,
                     response_serializer=sysml__pb2.InstancePathsResponse.SerializeToString,
+            ),
+            'GetInstance': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetInstance,
+                    request_deserializer=sysml__pb2.GetInstanceRequest.FromString,
+                    response_serializer=sysml__pb2.GetInstanceResponse.SerializeToString,
             ),
             'ExecuteAction': grpc.unary_unary_rpc_method_handler(
                     servicer.ExecuteAction,
@@ -880,6 +898,33 @@ class SysMLService:
             '/sysml.SysMLService/InstancePaths',
             sysml__pb2.InstancePathsRequest.SerializeToString,
             sysml__pb2.InstancePathsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetInstance(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/GetInstance',
+            sysml__pb2.GetInstanceRequest.SerializeToString,
+            sysml__pb2.GetInstanceResponse.FromString,
             options,
             channel_credentials,
             insecure,
