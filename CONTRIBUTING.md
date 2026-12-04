@@ -458,6 +458,13 @@ and for the same reason provisions the corpora with `save: 'false'`, which resto
 and the apt archives of `poppler-utils` without saving one, and sets up Go with `cache: false` and Node with `package-manager-cache: false`. `tests/hygiene`
 walks every local action that job reaches and fails on a step that can save a cache.
 
+The derived-property differential's recorded pilot export (`build/pilot-apijson-record`, restored by
+the `pilot-apijson-record-` prefix) is saved on `develop` the same way: by the nightly oracle
+reproduction, which exports every root afresh, and by `.github/workflows/pilot-export-record.yml` on
+each push to `develop` that changes an input of a root's record key (the libraries, a corpus root,
+the errata, the pin or the bridge), which exports only the roots that push moved. Without the second
+a pull request exported every such root itself until the next night.
+
 Python packages are held to the same policy. No workflow or action runs `pip install` against PyPI:
 each names its pins to `.github/actions/pip-install` (`packages`, a pinned `requirements` file, or
 `projects`, whose build requirements and dependencies join the set without being installed), which
