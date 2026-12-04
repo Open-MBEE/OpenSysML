@@ -14,7 +14,7 @@ reading order.
 - **[Airflow provider](airflow-provider.md)** — `airflow-provider-opensysml`: model assets,
   analysis and verification operators, requirement sensors and gates, and DAGs generated from an
   `action def`, all over the `sysml-grpc` service
-- **[Diagnostics: lints](diagnostics.md)** — the codes of the advisory lints, what each reports and
+- **[Diagnostics](diagnostics.md)** — the codes of the advisory lints, what each reports and
   how each surface switches one off
 - **[Environment variables](environment.md)** — the resource limits for a single run, and paths
 - **[External engines](external-engines.md)** — the `OPENSYSML_ENGINES` manifest entry, the
