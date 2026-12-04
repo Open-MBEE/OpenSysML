@@ -1357,6 +1357,23 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   object is often a value of several features (a port and the connector end referencing it
   are one object): `reachedBy` is the one path the traversal came by, and `InstancePaths`
   below lists every path.
+- `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
+  1000 instances, eight steps below the root, and at a part whose type an instance on the path
+  to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
+  stays in its holder's feature value as an `instanceId` that `instances` does not list, and
+  each reason is reported once as a `warning` diagnostic — `code` `graph-object-bound`,
+  `graph-depth-bound` or `graph-recursive-type` — whose message counts the instances left out
+  and names the first eight references to them as a path from the root and the id held there:
+
+  ```json
+  {"severity": "warning", "code": "graph-recursive-type",
+   "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
+  ```
+
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
+  field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object
 
@@ -2369,7 +2386,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false

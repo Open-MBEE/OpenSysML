@@ -61,7 +61,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "digest": "sha256:2969d12f0c8d6ae586356f478ab3256baf8e070c36db0a57cdaf638a7abe5ecb"
       },
       {
         "name": "probes",
@@ -85,7 +85,7 @@
         "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-12-02"
+    "recorded": "2026-12-03"
   },
   "structure": "metamodel.SymbolStructure (symbol-backed; metamodel.New over metamodel.NewSymbolStructure)",
   "policy": [
@@ -148,9 +148,9 @@
       "name": "spec-examples",
       "dir": "examples/spec-examples",
       "files": 511,
-      "rejected": 38,
-      "elements": 11918,
-      "implied": 6785,
+      "rejected": 37,
+      "elements": 11959,
+      "implied": 6808,
       "pilotElements": 15900,
       "pilotImplied": 0,
       "pilotDuplicates": 40,

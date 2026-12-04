@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:912ba6d8c58598093b3fa5978b7c699a0d2fe93947a697176320de98547ccd09"
+        "digest": "sha256:3986a5c1d8ff48ad415be1e91177badf289a291b3d03ba5720950db694a9583d"
       },
       {
         "name": "probes",
@@ -86,16 +86,16 @@
         "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-04"
   },
   "totals": {
     "files": 945,
-    "filesFullyAgreeing": 545,
+    "filesFullyAgreeing": 546,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 149,
+    "openSysMLOnly": 148,
     "pilotOnly": 2469,
-    "openSysMLDiagnostics": 1276,
+    "openSysMLDiagnostics": 1275,
     "pilotDiagnostics": 3596
   },
   "roots": [
@@ -574,12 +574,12 @@
       "dir": "examples/spec-examples",
       "totals": {
         "files": 511,
-        "filesFullyAgreeing": 151,
+        "filesFullyAgreeing": 152,
         "agreement": 1042,
         "severityMismatch": 4,
-        "openSysMLOnly": 48,
+        "openSysMLOnly": 47,
         "pilotOnly": 2345,
-        "openSysMLDiagnostics": 1094,
+        "openSysMLDiagnostics": 1093,
         "pilotDiagnostics": 3391
       },
       "files": [
@@ -14544,20 +14544,6 @@
           ]
         },
         {
-          "path": "sysml/8.4.13.6/8.sysml",
-          "agreement": [],
-          "severityMismatch": [],
-          "openSysMLOnly": [
-            {
-              "line": 9,
-              "severity": "error",
-              "category": "syntax",
-              "count": 1
-            }
-          ],
-          "pilotOnly": []
-        },
-        {
           "path": "sysml/8.4.13.7/1.sysml",
           "agreement": [
             {
@@ -25532,12 +25518,12 @@
     ],
     "totals": {
       "files": 945,
-      "filesFullyAgreeing": 546,
+      "filesFullyAgreeing": 547,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 148,
+      "openSysMLOnly": 147,
       "pilotOnly": 2469,
-      "openSysMLDiagnostics": 1275,
+      "openSysMLDiagnostics": 1274,
       "pilotDiagnostics": 3596
     },
     "findings": [

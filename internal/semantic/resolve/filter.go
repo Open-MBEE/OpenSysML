@@ -290,17 +290,15 @@ func (r *Resolver) MembersNamedIn(scope *symbols.Scope, ns *symbols.Symbol, name
 	return out
 }
 
-// namesLeftToLookup lists the names below ns only name lookup reads: those the index
-// holds candidates for, and of what the index registers nothing for, those a named
-// import of ns brings, and where a recursive import or one of
-// an inheritable namespace reaches ns, those any import brings.
+// namesLeftToLookup lists the names below ns only name lookup reads: the index's candidates, those a named import
+// of ns brings, and those any import brings where a recursive, inheriting or named import reaches ns.
 func (r *Resolver) namesLeftToLookup(ns *symbols.Symbol) []string {
 	fqn := r.idx.GetFQN(ns)
 	names := r.idx.NamesLeftToLookup(fqn)
 	if ns.Scope == nil {
 		return names
 	}
-	reached := r.idx.ReachesRecursiveImport(fqn) || r.idx.ReachesInheritedTarget(fqn)
+	reached := r.idx.ReachesRecursiveImport(fqn) || r.idx.ReachesInheritedTarget(fqn) || r.idx.ImportsNamedImporter(fqn)
 	for _, imp := range ns.Scope.Imports() {
 		if !reached && imp.Kind != ast.ImportMembership {
 			continue

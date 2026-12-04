@@ -162,6 +162,13 @@ func (f frame) read(ctx *Context, name string) (Value, bool, error) {
 		if value, ok, err = ctx.readBodyCell(f.cells, name); err != nil {
 			return Value{}, false, err
 		}
+		if !ok && len(ctx.deriving) != 0 && f.perf != nil {
+			// A feature of the performance read before it is valued: the value being
+			// derived depends on it all the same, and derives again once it is written.
+			if _, declared := f.perf.features[name]; declared {
+				ctx.noteRead(nil, &f.cells.cell(name).fv)
+			}
+		}
 	}
 	if held, ok := f.occurrenceValue(name, ok); ok {
 		f.set(name, held) // the run's data mirrors what its occurrence holds

@@ -176,7 +176,7 @@ func (e *ActionExecutor) moveKindOf(t Token) moveKind {
 // — a step parking the tokens at their accepts or on the clock. Nothing due is no
 // error: the clock is the checker's to move.
 func (e *ActionExecutor) stepOne() error {
-	err := e.Step()
+	err := e.step()
 	if errors.Is(err, ErrNothingDue) {
 		return nil
 	}
@@ -297,7 +297,7 @@ func (e *StateExecutor) stepOne() error {
 	if !moved {
 		return &checkMoveError{Move: e.dueLabel(), Faced: "the machine had nothing to do"}
 	}
-	return nil
+	return e.stateViolation()
 }
 
 // incomplete is nil for a machine: one at rest in a configuration nothing wakes

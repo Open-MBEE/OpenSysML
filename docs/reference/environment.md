@@ -7,7 +7,7 @@ run that would never finish into a reported error instead of a hang.
 |----------|---------|---------|
 | `OPENSYSML_LIBRARY_PATH` | unset (use the bundled standard library) | Directory to load the SysML/KerML standard library from instead of the embedded copy; a project interchange archive (`.kpar`), or a directory of them as the OMG publishes the library, serves as well |
 | `OPENSYSML_LIBRARY_ROOTS` | unset (the project's own well-known library directories) | Directories, separated as `PATH` is, to look for installed projects under when a loaded file belongs to a project (a directory holding `.project.json`), besides the project's own `.sysand/lib`; what `-library-root` adds for one run of `sysml` or `sysml-lsp`. An installed project may be a directory or a `.kpar` archive. See the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project) |
-| `OPENSYSML_MAX_STEPS` | `10000000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
+| `OPENSYSML_MAX_STEPS` | `650000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
 | `OPENSYSML_MAX_ACTION_STEPS` | `1000000` | Token-flow steps one action run may perform |
 | `OPENSYSML_MAX_EVENTS` | `1000000` | Events one state machine run may dispatch, and the events one `%advance` drains |
 | `OPENSYSML_MAX_DO_STEPS` | `5000000` | Do actions one state machine run may perform, and the ones one `%advance` drains |
@@ -344,12 +344,13 @@ operations never runs out. A run started inside another, such as an action invok
 from an expression, shares the outer run's budget rather than getting a fresh
 one, and so does a run stepped through with `%step`/`%advance`.
 
-The step and event defaults are chosen by how long a runaway takes to report rather
-than by memory. Those steps allocate nothing that outlives them (peak RSS is about 34
-MB whether a run spends ten thousand steps or fifty million), and the only thing
-they make grow is a `%trace`, at 34–83 bytes per entry. At the measured ~13.6M
-evaluation steps/s and ~1.9M events/s, each default reports a runaway within about
-a second, and a fully traced run at those four ceilings holds about 320 MB.
+The event defaults are chosen by how long a runaway takes to report: at the measured
+~1.9M events/s each reports one within about a second. The step default is chosen by
+memory. An expression's steps allocate nothing that outlives them, but an action that
+loops keeps records for each pass, and `-engine check` keeps more: a search of a looping
+action that spends the default 650000 steps holds about 1.6 GB and answers
+`within bounds`, naming `steps`, where a larger default let the same search exhaust
+the machine. A run that needs more sets `OPENSYSML_MAX_STEPS`.
 
 Collection elements are the exception, and `OPENSYSML_MAX_ELEMENTS` is the budget
 that really is about memory: a materialized element is a 104-byte value that lives as
@@ -404,7 +405,7 @@ The evaluation step budget:
 
 ```
 error: execution failed: eval assignment RHS: evaluation step limit exceeded
-(10000000 steps; raise OPENSYSML_MAX_STEPS to allow more)
+(650000 steps; raise OPENSYSML_MAX_STEPS to allow more)
 ```
 
 A legitimately long run (a numeric integration in an action body, say) needs a
@@ -420,7 +421,7 @@ ignored:
 
 ```bash
 $ OPENSYSML_MAX_STEPS=lots sysml model.sysml
-sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 10000000)
+sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 650000)
 ```
 
 The other budgets behave identically, and their errors name the variable that
