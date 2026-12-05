@@ -1,6 +1,9 @@
 package runtimetools
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,5 +85,35 @@ func TestImportModelDiagramWritesAMovedCellIntoTheModel(t *testing.T) {
 
 	if msg := h.fails("import_model_diagram", map[string]any{"paths": model["paths"], "content": ""}); !strings.Contains(msg, "INVALID_ARGUMENT") {
 		t.Errorf("empty content: %s", msg)
+	}
+}
+
+// A document named outside the workspace root does not carry a picture read
+// there: the replaced picture is refused before its file is opened.
+func TestImportModelDiagramReadsNoPictureOutsideTheRoot(t *testing.T) {
+	h := attach(t, newService(t))
+	outside := t.TempDir()
+	for _, name := range []string{"site.png", "other.png"} {
+		var data bytes.Buffer
+		if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(outside, name), data.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pictured := strings.Replace(plantModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\t@DiagramLayout::Picture { location = \"site.png\"; x = 10; y = 20; width = 40; height = 30; }", 1)
+	sources := []map[string]any{{"path": filepath.Join(outside, "plant.sysml"), "text": pictured}}
+	var view pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"sources": sources, "view": "PlantViews::loopView", "form": "drawio"}, &view)
+	image := regexp.MustCompile(`image=[^;"]*;`)
+	if !image.MatchString(view.GetText()) {
+		t.Fatalf("the export draws no picture:\n%s", view.GetText())
+	}
+	edited := image.ReplaceAllLiteralString(view.GetText(), "image=other.png;")
+	var resp pb.ImportDiagramResponse
+	h.ok("import_model_diagram", map[string]any{"sources": sources, "content": edited, "dryRun": true}, &resp)
+	if len(resp.GetEdits()) != 0 || len(resp.GetNotices()) != 1 || !strings.Contains(resp.GetNotices()[0], "a file the import may not read") {
+		t.Errorf("a picture outside the root: edits %v, notices %q", resp.GetEdits(), resp.GetNotices())
 	}
 }

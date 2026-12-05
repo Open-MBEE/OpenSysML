@@ -17,6 +17,12 @@ import (
 // ImportDiagram imports a draw.io file the drawio form wrote and a user edited, as
 // `sysml -import-diagram` does; a file the model refuses leaves the model as it was.
 func (s *Service) ImportDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error) {
+	return s.ImportDiagramGuarded(ctx, req, nil)
+}
+
+// ImportDiagramGuarded is ImportDiagram for a caller in this process that confines file reads:
+// guard refuses a replaced picture's file before the import opens it, and nil refuses none.
+func (s *Service) ImportDiagramGuarded(ctx context.Context, req *pb.ImportDiagramRequest, guard func(path string) error) (*pb.ImportDiagramResponse, error) {
 	if err := s.requireCapability(CapabilityImportDiagram); err != nil {
 		return nil, err
 	}
@@ -44,7 +50,7 @@ func (s *Service) ImportDiagram(ctx context.Context, req *pb.ImportDiagramReques
 	if err != nil {
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
-	imp, err := importedDiagram(ctx, cached, file)
+	imp, err := importedDiagram(ctx, cached, file, guard)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +120,7 @@ func (s *Service) ImportDiagram(ctx context.Context, req *pb.ImportDiagramReques
 
 // importedDiagram renders the view the file draws as the export rendered it and
 // reads what the file changed against that rendering.
-func importedDiagram(ctx context.Context, cached *CachedModel, file *view.DrawioFile) (*view.DrawioImport, error) {
+func importedDiagram(ctx context.Context, cached *CachedModel, file *view.DrawioFile, guard func(path string) error) (*view.DrawioImport, error) {
 	worker, release := cached.worker()
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
@@ -138,7 +144,7 @@ func importedDiagram(ctx context.Context, cached *CachedModel, file *view.Drawio
 		}
 		return nil
 	}))
-	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: sites}})
+	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: sites}, PictureGuard: guard})
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

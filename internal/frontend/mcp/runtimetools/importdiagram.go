@@ -39,7 +39,11 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 		var resp *pb.ImportDiagramResponse
 		res, out, err := g.verify(ctx, in, in.ModelInput, req, func() (proto.Message, error) {
 			var err error
-			resp, err = g.svc.ImportDiagram(ctx, req)
+			// A replaced picture is read under the workspace root alone, whatever a document is named.
+			resp, err = g.svc.ImportDiagramGuarded(ctx, req, func(path string) error {
+				_, err := g.root.Resolve(path)
+				return err
+			})
 			return resp, err
 		}, func() string {
 			var b strings.Builder

@@ -223,7 +223,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 		return filled.Import(file)
 	}
 	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{guard: i.options.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
@@ -282,6 +282,8 @@ func drawioNodes(roots []*Node) []*Node {
 // turns each difference into an edit.
 type drawioMatcher struct {
 	renames []drawioRename
+	// guard refuses a replaced picture's file before it is read; nil refuses none.
+	guard func(path string) error
 	norm  *Rendering
 	// drawn is the rendering's own record of what it drew; its normalization
 	// for the writer, a clone, carries none.
@@ -1333,7 +1335,7 @@ func (m *drawioMatcher) diffPicture(cell, base *DrawioCell) {
 	picture, box := m.norm.Pictures[i], boxOf(cell)
 	location, changed := picture.Location, cell.Style["image"] != base.Style["image"]
 	if changed {
-		if replaced, problem := drawioPictureLocation(cell.Style["image"], picture.Dir); problem != "" {
+		if replaced, problem := drawioPictureLocation(cell.Style["image"], picture.Dir, m.guard); problem != "" {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("picture %s (%s): its image was changed to %s, so the picture keeps its file", cell.ID, picture.Location, problem))
 			changed = false
 		} else {
@@ -1384,7 +1386,7 @@ func drawioOutside(rel string) bool {
 
 // drawioPictureLocation is the Picture location (a path relative to the view's directory dir) a draw.io
 // image source names; embedded data, a URL, a file outside dir or a non-image is a problem, worded for a notice.
-func drawioPictureLocation(src, dir string) (location, problem string) {
+func drawioPictureLocation(src, dir string, guard func(path string) error) (location, problem string) {
 	src = strings.TrimSpace(src)
 	switch {
 	case src == "":
@@ -1407,6 +1409,11 @@ func drawioPictureLocation(src, dir string) (location, problem string) {
 		return "", fmt.Sprintf("%s, a file outside the view's directory, which the import does not read", src)
 	}
 	location = within
+	if guard != nil {
+		if err := guard(Picture{Location: location, Dir: dir}.Path()); err != nil {
+			return "", fmt.Sprintf("%s, a file the import may not read", src)
+		}
+	}
 	data, err := os.ReadFile(Picture{Location: location, Dir: dir}.Path()) // #nosec G304 -- the user named the file in the diagram.
 	if err != nil {
 		return "", fmt.Sprintf("%q, a file that does not read", location)

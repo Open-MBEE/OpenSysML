@@ -2,6 +2,7 @@ package view
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -238,4 +239,26 @@ func mustReadFile(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestDrawioImportAsksThePictureGuardBeforeReading(t *testing.T) {
+	rendering, exported, dir := drawioPicturedRendering(t)
+	file, err := ReadDrawio([]byte(setImage(t, exported, "picture0", "other.png")), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	imp, err := rendering.ImportDrawio(file, Options{PictureGuard: func(path string) error {
+		asked = append(asked, path)
+		return errors.New("outside the root")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(asked) != 1 || asked[0] != filepath.Join(dir, "other.png") {
+		t.Errorf("the guard was asked about %q, want the replaced picture's file", asked)
+	}
+	if len(imp.Edits) != 0 || len(imp.Notices) != 1 || !strings.Contains(imp.Notices[0], "a file the import may not read") {
+		t.Errorf("a refused picture: edits %+v notices %q", imp.Edits, imp.Notices)
+	}
 }
