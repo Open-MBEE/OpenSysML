@@ -893,6 +893,9 @@ $ … /Evaluate -d '{"modelHash":"e587…f81e","expression":"F::scaler"}'
   has ended and cannot be reconstructed remotely. It is sent as the unsupported null
   `{"null":"unsupported: function <calcId> closing over a body's bindings"}`, under the `null`
   arm's rule.
+  A calc declared in a behavior body whose own body and defaults name nothing of that
+  behavior (`calc inner :> Unary { in :>> v; return : Real = v * 2.0; }`) closes over
+  nothing, and crosses as the calc it names.
 - The arm is gated by the `function_values` capability (see [Capabilities, and what an absent one does](service-transports.md#capabilities-and-what-an-absent-one-does)).
   A service without it sends every function, at any depth, as
   `{"null":"unsupported: function <calcId>"}` and refuses a request that carries one.
