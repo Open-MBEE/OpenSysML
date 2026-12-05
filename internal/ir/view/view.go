@@ -733,12 +733,17 @@ func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
 	return out, nil
 }
 
-// drawsAs reports whether r draws what other does, whatever each was asked to include.
+// drawsAs reports whether r draws what other does: the same nodes, edges, cells and annotations,
+// whatever each was asked to include and whatever it reports of what it left out.
 func (r *Rendering) drawsAs(other *Rendering) bool {
-	a, b := *r, *other
-	a.Included, a.IncludedPastFilters, a.drawn, a.includeDrew = nil, nil, nil, false
-	b.Included, b.IncludedPastFilters, b.drawn, b.includeDrew = nil, nil, nil, false
-	return reflect.DeepEqual(&a, &b)
+	drawing := func(r *Rendering) *Rendering {
+		return &Rendering{
+			Kind: r.Kind, Roots: r.Roots, Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
+			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
+		}
+	}
+	return reflect.DeepEqual(drawing(r), drawing(other))
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.

@@ -905,3 +905,49 @@ func TestDrawioImportDeletesFromAnExportWhoseIncludeIsALineTheViewDraws(t *testi
 		t.Errorf("structure = %v (notices %q), want the spare deleted", imp.Structure, imp.Notices)
 	}
 }
+
+func TestDrawioImportDeletesFromAnExportWhoseIncludeDrewOnlyANotice(t *testing.T) {
+	const source = `package Demo {
+	private import Views::*;
+	part def Wheel;
+	part def Vehicle {
+		part front : Wheel;
+		part rear : Wheel;
+		part spare : Wheel;
+		connection axle connect front to rear;
+	}
+	view vehicleView {
+		expose Vehicle::front;
+		expose Vehicle::spare;
+		render asInterconnectionDiagram;
+	}
+}
+`
+	m := loadContent(t, "model.sysml", source)
+	_, plain, options := drawioModelOf(t, m, "Demo::vehicleView")
+	r, sem := m.resolver()
+	viewSym, err := m.viewNamed(0, "Demo::vehicleView", "", "no view")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The include names a connection with an end the view does not expose: it draws no line, and says so.
+	renderer := view.NewRenderer(sem, r, nil)
+	renderer.SetIncluded(m.declared("Demo::Vehicle::axle"))
+	including, err := renderer.Render(viewSym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, exported := drawioExport(t, including, options)
+	record := regexp.MustCompile(` render="[^"]*"|<!-- notice: [^\n]*\n`)
+	if without, _ := drawioExport(t, plain, options); record.ReplaceAllString(document, "") != record.ReplaceAllString(without, "") {
+		t.Fatalf("the include changed the cells of the export:\n%s\nwithout it:\n%s", document, without)
+	}
+	if len(including.Notices) == len(plain.Notices) {
+		t.Fatalf("the include is not reported: %q", including.Notices)
+	}
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	_, imp := drawioAuthor(t, drawioImporter(t, plain, options), plain.View, drawioDelete(t, document, exported, spare.ID))
+	if len(imp.Structure) != 1 || imp.Structure[0].Target != "Demo::Vehicle::spare" {
+		t.Errorf("structure = %v (notices %q), want the spare deleted", imp.Structure, imp.Notices)
+	}
+}
