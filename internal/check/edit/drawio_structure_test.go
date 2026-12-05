@@ -551,3 +551,93 @@ func TestDrawioImportPlacesWhatItAuthorsInAViewThatPlacesItsNodes(t *testing.T) 
 		t.Errorf("the power connection is not redrawn as a line")
 	}
 }
+
+func TestDrawioImportKeepsALineReattachedFromADeletedEnd(t *testing.T) {
+	_, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	line := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Edge && c.Kind == "connection" })
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	if line == nil {
+		t.Fatal("the export draws no connection")
+	}
+	object := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(line.ID) + `".*?</object>`).FindString(document)
+	moved := strings.Replace(object, `target="`+line.Target+`"`, `target="`+spare.ID+`"`, 1)
+	if moved == object {
+		t.Fatalf("the connection's cell names no target to move:\n%s", object)
+	}
+	// The line is drawn to the spare and the end it left is deleted: it joins two cells, so it is no loose line.
+	edited := drawioDropCell(t, strings.Replace(document, object, moved, 1), line.Target)
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	for _, s := range imp.Structure {
+		if s.Kind == view.DrawioDelete && s.Target == "Demo::Vehicle::drive" {
+			t.Errorf("a line re-attached from a deleted end plans %v", s)
+		}
+	}
+	if notices := strings.Join(imp.Notices, "\n"); !strings.Contains(notices, "a re-attached line is not imported, and nothing is deleted") {
+		t.Errorf("notices do not say the line is kept:\n%s", notices)
+	}
+}
+
+func TestDrawioImportPlacesNothingForARefusedShape(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Demo::Vehicle")
+	edited := drawioDraw(document, drawioShapeCell("u1", "«part» wheel", vehicle.ID))
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	applied := false
+	_, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) {
+		res, err := Apply(m, ops)
+		applied = applied || err == nil
+		return res, err
+	})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if applied || imp.Planned() != 0 {
+		t.Errorf("a file whose one new shape is refused still plans %v", imp.Edits)
+	}
+}
+
+func TestDrawioImportAuthorsAShapeTheViewDoesNotDraw(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle {
+		part wheel : Wheel;
+	}
+	view vehicleView {
+		expose Vehicle;
+		expose Wheel;
+	}
+}
+`
+	m, rendering, options := drawioModel(t, source, "Demo::vehicleView")
+	document, _ := drawioExport(t, rendering, options)
+	// The view exposes its elements by name, so it does not draw a definition added beside them.
+	edited := drawioDraw(document, drawioShapeCell("u1", "«part def» Battery", "1"), drawioShapeCell("u2", "«part» seat", drawioCellOf(t, mustDrawio(t, document, rendering.View), "part def", "Demo::Vehicle").ID))
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v (notices %q)", err, imp.Notices)
+	}
+	content := string(res.Content)
+	for _, want := range []string{"part def Battery;", "part seat;"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("the authored model lacks %q:\n%s", want, content)
+		}
+	}
+	if strings.Contains(content, "Layout about Demo::Battery") {
+		t.Errorf("the model places Battery in a view that does not draw it:\n%s", content)
+	}
+	if notices := strings.Join(imp.Notices, "\n"); !strings.Contains(notices, "Demo::Battery is not placed") {
+		t.Errorf("notices do not say Battery is left unplaced:\n%s", notices)
+	}
+}
+
+func mustDrawio(t *testing.T, document, viewName string) *view.DrawioFile {
+	t.Helper()
+	file, err := view.ReadDrawio([]byte(document), viewName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
