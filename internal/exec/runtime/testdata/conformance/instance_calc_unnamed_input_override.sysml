@@ -82,6 +82,9 @@ package test {
 		attribute childHigh : Integer = ChildHigh();
 		attribute highChild : Integer = HighChild();
 		attribute childHighClause : Integer = ChildHighClause();
+		calc referenced : High;
+		calc lowReferencing : Low ::> referenced { in :>> p, a; }
+		attribute lowReferencingCall : Integer = lowReferencing();
 		attribute crossed : Integer = Crossed(n = 2);
 		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }

@@ -601,9 +601,13 @@ func redefinesByPosition(sym *symbols.Symbol, param program.CalcParam, env CalcE
 }
 
 // firstGeneralFirst orders the inputs at slots by the general of link each reaches it
-// through, in the order link states its generals.
+// through, in the order link states its generals: what it specializes, then the feature it
+// reference-subsets.
 func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Symbol, env CalcEnv) []int {
-	generals := env.Semantics.DirectSupertypes(link)
+	generals := slices.Clone(env.Semantics.DirectSupertypes(link))
+	if referenced := env.Semantics.ReferencedFeature(link); referenced != nil {
+		generals = append(generals, referenced)
+	}
 	general := func(slot int) int {
 		owner := params[slot].Owner
 		if declarations := params[slot].Declarations; len(declarations) > 0 {
