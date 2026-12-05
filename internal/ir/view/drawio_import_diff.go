@@ -145,14 +145,21 @@ type DrawioImport struct {
 	Notices []string
 	// Structure are the structural edits of an authoring import, in the order they apply; empty until Author opts in.
 	Structure []DrawioStructure
-	// Authored is whether Author opted the import into model authoring.
+	// Authored marks an import the file authors the model in (DrawioImporter.Author).
 	Authored bool
 
 	// What Author makes of the file's structure.
-	structure        []DrawioStructure
-	structureNotices []string
 	// omitted marks a file whose missing cells cannot be told from elements its export left out: they stay reported.
 	omitted bool
+}
+
+// AuthorDrawio is ImportDrawio with the file authoring the model, as DrawioImporter.Author reads it.
+func (r *Rendering) AuthorDrawio(file *DrawioFile, options Options) (*DrawioImport, error) {
+	importer, err := r.DrawioImporter(options)
+	if err != nil {
+		return nil, err
+	}
+	return importer.Author(file)
 }
 
 // ImportDrawio reads an edited draw.io file of this rendering back as edits:
@@ -219,13 +226,31 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
-	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
+	return i.importing(file, false), nil
+}
+
+// Author is Import with the file authoring the model: the shapes and lines it drew and the cells it deleted
+// become Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
+func (i *DrawioImporter) Author(file *DrawioFile) (*DrawioImport, error) {
+	if file.View != "" && file.View != i.norm.View {
+		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
+	}
+	return i.importing(file, true), nil
+}
+
+// importing matches the file against the baseline; authoring also reads what the file drew and deleted as
+// structural edits, which place what they add.
+func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImport {
+	out := &DrawioImport{View: i.norm.View, Authored: authoring}
+	m := &drawioMatcher{authoring: authoring, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
 	m.resolveRenames()
-	return out, nil
+	if authoring {
+		out.coverStructure()
+	}
+	return out
 }
 
 // nestedView names the view nested in the imported one that drew a baseline cell's node, what is
@@ -299,6 +324,8 @@ type drawioMatcher struct {
 	paired  map[string]*DrawioCell
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// authoring marks an import that reads structural edits off the file.
+	authoring bool
 	// restPlaced is set once the import places the roots the file left alone.
 	restPlaced bool
 }
@@ -363,9 +390,11 @@ func (m *drawioMatcher) match() {
 			m.diff(cell, base, baseKeys)
 		}
 	}
+	if m.authoring {
+		m.readStructure()
+	}
 	m.placeRoots()
 	m.deleted()
-	m.readStructure()
 }
 
 // baselineIndex lists the baseline's named vertices by qualified name and its

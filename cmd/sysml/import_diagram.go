@@ -40,12 +40,13 @@ func runImportDiagram(files []string) error {
 	if err != nil {
 		return err
 	}
-	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: sites}})
+	read := rendering.ImportDrawio
+	if importStructure {
+		read = rendering.AuthorDrawio
+	}
+	imp, err := read(file, view.Options{Links: view.Links{Sites: sites}})
 	if err != nil {
 		return fmt.Errorf("%s: %w", importDiagramPath, err)
-	}
-	if importStructure {
-		imp.Author()
 	}
 	doc := drawioImportDocument(imp, files)
 	result, err := modeledit.ImportDrawio(imp, false, func(ops []modeledit.Operation) (*model.EditResult, error) {

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 )
@@ -80,20 +81,14 @@ func drawioNamespace(owner string) string {
 	return cmp.Or(owner, "the root namespace")
 }
 
-// Author opts the import into model authoring: drawn shapes and lines and deleted cells become
-// Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
-func (imp *DrawioImport) Author() {
-	if imp.Authored {
-		return
-	}
-	imp.Authored = true
-	imp.Structure, imp.structure = imp.structure, nil
-	imp.Notices = append(imp.Notices, imp.structureNotices...)
-	imp.structureNotices = nil
+// coverStructure drops from an authoring import's reports what its structural edits cover.
+func (imp *DrawioImport) coverStructure() {
 	gone := map[string]bool{}
 	for _, s := range imp.Structure {
 		if s.unknown != "" {
-			imp.Unknown = slices.DeleteFunc(imp.Unknown, func(c DrawioCell) bool { return c.ID == s.unknown })
+			// The label draw.io keeps as a child of a line is read with the line.
+			line := s.Kind == DrawioAddConnection
+			imp.Unknown = slices.DeleteFunc(imp.Unknown, func(c DrawioCell) bool { return c.ID == s.unknown || line && c.Parent == s.unknown })
 		}
 		if s.unmatched != "" {
 			if i := slices.Index(imp.Unmatched, s.unmatched); i >= 0 {
@@ -139,6 +134,8 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 			return true
 		})
 	}
+	// Nor is what was not added placed.
+	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool { return dropped[e.Cell] })
 }
 
 // Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
@@ -201,13 +198,14 @@ type drawioStructure struct {
 	omitted      bool
 }
 
-// readStructure records what the file drew or deleted as structural edits, held back until the import is authored.
+// readStructure records what the file drew or deleted as the import's structural edits.
 func (m *drawioMatcher) readStructure() {
 	s := &drawioStructure{m: m, added: map[string]string{}, kinds: map[string]string{}}
 	s.deletions()
 	s.shapes()
 	s.lines()
-	m.out.structure, m.out.structureNotices, m.out.omitted = s.out, s.notices, s.omitted
+	m.out.Structure, m.out.omitted = s.out, s.omitted
+	m.out.Notices = append(m.out.Notices, s.notices...)
 }
 
 func (s *drawioStructure) notice(format string, args ...any) {
@@ -252,8 +250,14 @@ func (s *drawioStructure) deletions() {
 				continue
 			}
 			if moved := m.file.Cell(base.ID); moved != nil && moved.Edge {
-				s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
-				continue
+				if !s.endDeleted(base) {
+					s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
+					continue
+				}
+				// A line draw.io left with a loose end where its end was deleted is deleted with that end.
+				if at := slices.Index(m.out.Unmatched, m.edgeLabel(moved, m.file)); at >= 0 {
+					m.out.Unmatched = slices.Delete(m.out.Unmatched, at, at+1)
+				}
 			}
 			if !drawioDeclaredEdges[edge.Kind] {
 				if !s.endDeleted(base) {
@@ -404,6 +408,10 @@ func (s *drawioStructure) shapes() {
 			}
 			cell = parent
 		}
+		if shape := shapes[id]; shape != nil && shape.unmatched != "" {
+			// draw.io pastes a copy onto the page's layer wherever it is dropped: it is declared beside its original.
+			return drawioOwnerOf(shape.unmatched), depth, true
+		}
 		within, ok := s.canvasOwner()
 		return within, depth, ok
 	}
@@ -413,6 +421,7 @@ func (s *drawioStructure) shapes() {
 	}
 	var adds []placed
 	taken := map[string]string{}
+	shifts := map[string]DrawioBox{}
 	for _, id := range order {
 		shape := shapes[id]
 		within, depth, ok := owner(id, 0)
@@ -442,12 +451,43 @@ func (s *drawioStructure) shapes() {
 			add.unknown = id
 		}
 		adds = append(adds, placed{add, depth})
+		if shift, ok := s.shift(shape.cell, within, shapes, shifts); ok && shape.cell.HasGeometry {
+			shifts[id] = shift
+			box := fullBox(shape.cell)
+			layout := &semantics.Layout{X: box.X - shift.X, Y: box.Y - shift.Y, Width: box.Width, Height: box.Height, HasSize: true}
+			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: id, Label: cmp.Or(shape.cell.Label, shape.cell.Value), FQN: fqn, Layout: layout, Moved: true})
+		}
 	}
 	// An owner is declared before what is drawn inside it.
 	sort.SliceStable(adds, func(i, j int) bool { return adds[i].depth < adds[j].depth })
 	for _, add := range adds {
 		s.out = append(s.out, add.DrawioStructure)
 	}
+}
+
+// shift is frameShift for an added shape: what the writer adds to the Layout of a node drawn where the file
+// draws it. ok is false for a shape in a cell that frames no node, which is left for the view to place.
+func (s *drawioStructure) shift(cell *DrawioCell, owner string, shapes map[string]*drawioShape, shifts map[string]DrawioBox) (DrawioBox, bool) {
+	m := s.m
+	parent := m.file.Cell(cell.Parent)
+	if parent != nil && shapes[parent.ID] != nil {
+		shift, placed := shifts[parent.ID]
+		return shift, placed
+	}
+	frame := ""
+	for i := range m.base.Cells {
+		base := &m.base.Cells[i]
+		paired := m.paired[base.ID]
+		// A pasted copy sits on the page's layer: it is placed in the frame of the element that owns it.
+		if paired != nil && (paired == parent || parent == nil && paired.Vertex && paired.FQN == owner && m.nodes[base.ID] != nil) {
+			frame = base.ID
+			break
+		}
+	}
+	if parent != nil && frame == "" {
+		return DrawioBox{}, false
+	}
+	return m.frameShift(&DrawioCell{Parent: frame}), true
 }
 
 // canvasOwner is the namespace a shape drawn on the canvas is declared in: the one declaring

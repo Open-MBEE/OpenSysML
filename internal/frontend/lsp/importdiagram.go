@@ -113,12 +113,13 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	}); err != nil {
 		return nil, err
 	}
-	imp, err := rendering.ImportDrawio(file, view.Options{Links: view.Links{Sites: snapshot.Sites()}})
+	read := rendering.ImportDrawio
+	if params.Structure {
+		read = rendering.AuthorDrawio
+	}
+	imp, err := read(file, view.Options{Links: view.Links{Sites: snapshot.Sites()}})
 	if err != nil {
 		return nil, err
-	}
-	if params.Structure {
-		imp.Author()
 	}
 	var version int
 	var ok bool

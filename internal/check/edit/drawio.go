@@ -129,11 +129,20 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 			return none, nil
 		}
 		result, err := apply(DrawioOperations(imp, inline))
-		var refusal *Error
-		if !errors.As(err, &refusal) {
-			return result, err
+		if err == nil {
+			return result, nil
 		}
 		structural := len(imp.Structure)
+		var refusal *Error
+		if !errors.As(err, &refusal) || refusal.OperationIndex < 0 {
+			// The editor names no operation: the model the edits leave is not valid. A structural edit that
+			// alone leaves it so is refused like any other; else the failure is the caller's.
+			if i, reason, found := drawioInvalidStructure(imp, inline, apply); found {
+				imp.Refuse(i, reason)
+				continue
+			}
+			return result, err
+		}
 		if i := refusal.OperationIndex; i >= 0 && i < structural {
 			imp.Refuse(i, refusal.Message)
 			continue
@@ -146,6 +155,24 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 		imp.Notices = append(imp.Notices, fmt.Sprintf("%s: not renamed to %q: %s", e.FQN, e.NewName, refusal.Message))
 		imp.Edits = append(imp.Edits[:i:i], imp.Edits[i+1:]...)
 	}
+}
+
+// drawioInvalidStructure finds the first structural edit the editor does not apply after the ones before it,
+// and why: the one to refuse when the editor fails without naming an operation.
+func drawioInvalidStructure[R any](imp *view.DrawioImport, inline bool, apply func([]Operation) (R, error)) (int, string, bool) {
+	for n := 1; n <= len(imp.Structure); n++ {
+		probe := &view.DrawioImport{View: imp.View, Authored: true, Structure: imp.Structure[:n]}
+		_, err := apply(DrawioOperations(probe, inline))
+		if err == nil {
+			continue
+		}
+		var refusal *Error
+		if errors.As(err, &refusal) {
+			return n - 1, refusal.Message, true
+		}
+		return n - 1, err.Error(), true
+	}
+	return 0, "", false
 }
 
 // importDrawioRefusal is a refusal that is the caller's — neither a rename nor a structural edit —

@@ -602,5 +602,12 @@ reported and nothing deleted, while its shapes and lines are still imported. A
 shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
 added in the document that declares the view, so a shape drawn in an element another file declares
 is reported and not added.
-A shape added this way carries no `Layout` yet; the next rendering places it. Re-parenting a shape
-and editing a type or multiplicity in a label are not imported.
+A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
+the lines that join it, and the import places the view's other nodes with it as it does when a
+cell is moved. A line is drawn again as the view draws its kind: a general view shows a transition
+as a node of its own, never as a line between two states, and one with no name it does not draw.
+A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
+draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
+that leaves the model invalid — a `flow` between two parts, which names no feature — is refused
+like any other and the rest is imported. Re-parenting a shape and editing a type or multiplicity
+in a label are not imported.

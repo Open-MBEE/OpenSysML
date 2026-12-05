@@ -4,6 +4,7 @@ package lsp
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -119,11 +120,18 @@ func TestImportDiagramAuthorsStructureOnlyWhenAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.Edit == nil || out.Refused != nil || len(out.Unknown) != 0 || len(out.Edits) != 1 ||
+	if out.Edit == nil || out.Refused != nil || len(out.Unknown) != 0 || len(out.Edits) == 0 ||
 		out.Edits[0].Kind != "add" || out.Edits[0].Target != "add part valve to Plant::Loop" || out.Edits[0].Cell != "u1" {
-		t.Fatalf("authoring import = %+v, want the valve added", out)
+		t.Fatalf("authoring import = %+v, want the valve added first", out)
 	}
-	if applied := applyWorkspaceEdit(t, plantModel, out.Edit, docURI); !strings.Contains(applied, "part valve;") {
-		t.Errorf("applied edit declares no valve:\n%s", applied)
+	// The valve is placed where the file drew it, and the view's other nodes with it.
+	if !slices.ContainsFunc(out.Edits, func(e ImportDiagramEdit) bool {
+		return e.Kind == "Layout" && e.Target == "Plant::Loop::valve" && e.Cell == "u1"
+	}) {
+		t.Errorf("edits = %+v, want a Layout of the valve", out.Edits)
+	}
+	applied := applyWorkspaceEdit(t, plantModel, out.Edit, docURI)
+	if !strings.Contains(applied, "part valve;") || !strings.Contains(applied, "Layout about Plant::Loop::valve") {
+		t.Errorf("applied edit declares or places no valve:\n%s", applied)
 	}
 }

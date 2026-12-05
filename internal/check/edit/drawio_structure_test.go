@@ -45,6 +45,20 @@ func drawioDropCell(t *testing.T, document, id string) string {
 	return labels.ReplaceAllString(re.ReplaceAllString(document, ""), "")
 }
 
+// drawioAuthor is drawioImport with the file authoring the model.
+func drawioAuthor(t *testing.T, importer *view.DrawioImporter, viewName, document string) (*view.DrawioFile, *view.DrawioImport) {
+	t.Helper()
+	file, err := view.ReadDrawio([]byte(document), viewName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp, err := importer.Author(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file, imp
+}
+
 // drawioDelete removes a shape and the lines attached to it, as deleting it in draw.io does.
 func drawioDelete(t *testing.T, document string, exported *view.DrawioFile, id string) string {
 	t.Helper()
@@ -121,8 +135,7 @@ func TestDrawioImportLeavesStructureAloneByDefault(t *testing.T) {
 
 func TestDrawioImportAuthorsShapesLinesAndDeletions(t *testing.T) {
 	m, importer, edited := drawioAuthoredFile(t)
-	_, imp := drawioImport(t, importer, "Demo::vehicleView", edited)
-	imp.Author()
+	_, imp := drawioAuthor(t, importer, "Demo::vehicleView", edited)
 	var planned []string
 	for _, s := range imp.Structure {
 		planned = append(planned, s.String())
@@ -158,8 +171,7 @@ func TestDrawioImportAuthorsShapesLinesAndDeletions(t *testing.T) {
 	document, re := drawioExport(t, redrawn, reoptions)
 	drawioCellOf(t, re, "part", "Demo::Vehicle::battery")
 	drawioCellOf(t, re, "state", "Demo::Vehicle::Mode::idle")
-	_, again := drawioImport(t, drawioImporter(t, redrawn, reoptions), "Demo::vehicleView", document)
-	again.Author()
+	_, again := drawioAuthor(t, drawioImporter(t, redrawn, reoptions), "Demo::vehicleView", document)
 	if again.Planned() != 0 {
 		t.Errorf("the re-export imports %v %v", again.Structure, again.Edits)
 	}
@@ -172,8 +184,7 @@ func TestDrawioImportAuthorsADeletedLine(t *testing.T) {
 	if line == nil {
 		t.Fatal("the export draws no connection")
 	}
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, line.ID))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, line.ID))
 	if len(imp.Structure) != 1 || imp.Structure[0].Kind != view.DrawioDelete || imp.Structure[0].Target != "Demo::Vehicle::drive" {
 		t.Fatalf("structure = %+v notices %q, want the connection deleted", imp.Structure, imp.Notices)
 	}
@@ -186,8 +197,7 @@ func TestDrawioImportAuthorsADeletedLine(t *testing.T) {
 	}
 	// A line the declaration of one of its ends states is not a declaration to delete.
 	composition := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Edge && c.Kind == "composition" })
-	_, imp = drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, composition.ID))
-	imp.Author()
+	_, imp = drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, composition.ID))
 	if len(imp.Structure) != 0 || len(imp.Notices) != 1 || !strings.Contains(imp.Notices[0], "nothing is deleted") {
 		t.Errorf("deleting a composition line: structure %v notices %q", imp.Structure, imp.Notices)
 	}
@@ -206,8 +216,7 @@ func TestDrawioImportReportsTheStructureItCannotAuthor(t *testing.T) {
 		drawioLineCell("u5", "", "u4", ""),
 		drawioLineCell("u6", "", "u4", vehicle.ID),
 	)
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
 	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
 	if err != nil {
 		t.Fatalf("apply: %v", err)
@@ -241,13 +250,11 @@ func TestDrawioImportAuthorsARetypedCopy(t *testing.T) {
 	object := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(spare.ID) + `".*?</object>`).FindString(document)
 	copied := strings.Replace(object, `id="`+spare.ID+`"`, `id="copy"`, 1)
 	// Pasted and left as it is, the copy names the element already drawn: nothing is added.
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, copied))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, copied))
 	if len(imp.Structure) != 0 || !slices.Contains(imp.Unmatched, "Demo::Vehicle::spare") {
 		t.Fatalf("an unedited copy: structure %v unmatched %v", imp.Structure, imp.Unmatched)
 	}
-	_, imp = drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, strings.Replace(copied, "spare\"", "reserve\"", 1)))
-	imp.Author()
+	_, imp = drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, strings.Replace(copied, "spare\"", "reserve\"", 1)))
 	if len(imp.Structure) != 1 || imp.Structure[0].String() != "add part reserve to Demo::Vehicle" || len(imp.Unmatched) != 0 {
 		t.Fatalf("a retyped copy: structure %v unmatched %v notices %q", imp.Structure, imp.Unmatched, imp.Notices)
 	}
@@ -273,8 +280,7 @@ func TestDrawioImportDropsWhatARefusedShapeHolds(t *testing.T) {
 		drawioLineCell("u4", "torque", engine.ID, "u1"),
 		drawioShapeCell("u5", "«part» seat", vehicle.ID),
 	)
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
 	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
 	if err != nil {
 		t.Fatalf("apply: %v", err)
@@ -314,8 +320,7 @@ func TestDrawioImportKeepsAReattachedLine(t *testing.T) {
 	if moved == object {
 		t.Fatalf("the connection's cell names no target to move:\n%s", object)
 	}
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, strings.Replace(document, object, moved, 1))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, strings.Replace(document, object, moved, 1))
 	if len(imp.Structure) != 0 {
 		t.Errorf("re-attaching a line plans %v", imp.Structure)
 	}
@@ -331,8 +336,7 @@ func TestDrawioImportSurvivesShapesNestedInACycle(t *testing.T) {
 	bare := func(id, label, parent string) string {
 		return `<mxCell id="` + id + `" value="` + label + `" style="rounded=1;html=1;" vertex="1" parent="` + parent + `"/>`
 	}
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, bare("u1", "«part» a", "u2"), bare("u2", "«part» b", "u1")))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, bare("u1", "«part» a", "u2"), bare("u2", "«part» b", "u1")))
 	if len(imp.Structure) != 0 || !strings.Contains(strings.Join(imp.Notices, "\n"), "cell u1 (part a)") {
 		t.Errorf("shapes that hold each other plan %v, notices %q", imp.Structure, imp.Notices)
 	}
@@ -353,8 +357,7 @@ func TestDrawioImportDeletesNothingAnExportMayHaveOmitted(t *testing.T) {
 			if c.document == missing {
 				t.Fatal("the export records no render options to change")
 			}
-			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(c.document, drawioShapeCell("u1", "«part» seat", drawioCellOf(t, exported, "part def", "Demo::Vehicle").ID)))
-			imp.Author()
+			_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(c.document, drawioShapeCell("u1", "«part» seat", drawioCellOf(t, exported, "part def", "Demo::Vehicle").ID)))
 			if len(imp.Structure) != 1 || imp.Structure[0].Kind != view.DrawioAddMember {
 				t.Fatalf("structure = %v, want the drawn seat alone", imp.Structure)
 			}
@@ -427,8 +430,7 @@ func TestDrawioImportKeepsAConnectionOtherLinesStillDraw(t *testing.T) {
 	if len(segments) != 3 {
 		t.Fatalf("the ternary connection is drawn as %d lines, want 3", len(segments))
 	}
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, segments[0]))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, segments[0]))
 	if len(imp.Structure) != 0 {
 		t.Errorf("deleting one of three segments plans %v", imp.Structure)
 	}
@@ -449,8 +451,7 @@ func TestDrawioImportReportsALineTheModelDoesNotValidate(t *testing.T) {
 		drawioLineCell("u2", "flow f1", engine.ID, wheel.ID),
 		drawioShapeCell("u3", "«part» belt", vehicle.ID),
 	)
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
 	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
 	if err != nil {
 		t.Fatalf("one line the model does not validate holds the import back: %v", err)
@@ -477,8 +478,7 @@ func TestDrawioImportReadsALineLeftDanglingAsDeletedWithItsEnd(t *testing.T) {
 		t.Fatal("no line of the export ends at the spare")
 	}
 	label := `<mxCell id="u2" value="power" style="edgeLabel;html=1;" vertex="1" connectable="0" parent="u1"><mxGeometry relative="1" as="geometry"/></mxCell>`
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(loose, drawioLineCell("u1", "", engine.ID, wheel.ID), label))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(loose, drawioLineCell("u1", "", engine.ID, wheel.ID), label))
 	var planned []string
 	for _, s := range imp.Structure {
 		planned = append(planned, s.String())
@@ -492,6 +492,9 @@ func TestDrawioImportReadsALineLeftDanglingAsDeletedWithItsEnd(t *testing.T) {
 	if len(imp.Unknown) != 0 {
 		t.Errorf("unknown = %v, want the label of the authored line covered by it", imp.Unknown)
 	}
+	if len(imp.Unmatched) != 0 {
+		t.Errorf("unmatched = %q, want the loose line covered by the deletion of its end", imp.Unmatched)
+	}
 }
 
 func TestDrawioImportAuthorsAPastedCopyBesideItsOriginal(t *testing.T) {
@@ -501,8 +504,7 @@ func TestDrawioImportAuthorsAPastedCopyBesideItsOriginal(t *testing.T) {
 	object := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(spare.ID) + `".*?</object>`).FindString(document)
 	// draw.io pastes onto the page's layer, whatever the copy is dropped on.
 	pasted := regexp.MustCompile(` parent="[^"]*"`).ReplaceAllString(strings.Replace(strings.Replace(object, `id="`+spare.ID+`"`, `id="copy"`, 1), "spare\"", "reserve\"", 1), ` parent="1"`)
-	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, pasted))
-	imp.Author()
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, pasted))
 	if len(imp.Structure) != 1 || imp.Structure[0].String() != "add part reserve to Demo::Vehicle" {
 		t.Fatalf("structure = %v notices %q, want the copy declared beside the spare", imp.Structure, imp.Notices)
 	}
@@ -520,8 +522,7 @@ func TestDrawioImportPlacesWhatItAuthorsInAViewThatPlacesItsNodes(t *testing.T) 
 	if moved == edited {
 		t.Fatalf("the engine's cell has no geometry to move:\n%s", edited)
 	}
-	_, imp := drawioImport(t, importer, "Demo::vehicleView", moved)
-	imp.Author()
+	file, imp := drawioAuthor(t, importer, "Demo::vehicleView", moved)
 	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
 	if err != nil {
 		t.Fatalf("apply: %v (notices %q)", err, imp.Notices)
@@ -535,14 +536,18 @@ func TestDrawioImportPlacesWhatItAuthorsInAViewThatPlacesItsNodes(t *testing.T) 
 	// The view draws them as the file did: shapes and lines, not rows of a compartment.
 	_, redrawn, reoptions := drawioModel(t, content, "Demo::vehicleView")
 	_, re := drawioExport(t, redrawn, reoptions)
-	battery := drawioCellOf(t, re, "part", "Demo::Vehicle::battery")
-	idle := drawioCellOf(t, re, "state", "Demo::Vehicle::Mode::idle")
-	if !battery.Vertex || !battery.HasGeometry || battery.Geometry.X != 400 || battery.Geometry.Y != 90 {
-		t.Errorf("the battery is redrawn at %+v, want where the file drew it", battery.Geometry)
-	}
-	for name, ends := range map[string][2]string{"power": {battery.ID, drawioCellOf(t, re, "part", "Demo::Vehicle::engine").ID}, "the transition": {drawioCellOf(t, re, "state", "Demo::Vehicle::Mode::on").ID, idle.ID}} {
-		if drawioFirst(re, func(c *view.DrawioCell) bool { return c.Edge && c.Source == ends[0] && c.Target == ends[1] }) == nil {
-			t.Errorf("%s is not redrawn as a line", name)
+	for cell, fqn := range map[string]string{"u1": "Demo::Vehicle::battery", "u2": "Demo::Vehicle::Mode::idle"} {
+		drawn, redrawn := file.Cell(cell), drawioFirst(re, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == fqn })
+		if redrawn == nil {
+			t.Errorf("%s is not redrawn as a shape", fqn)
+		} else if redrawn.Geometry != drawn.Geometry {
+			t.Errorf("%s is redrawn at %+v, want %+v where the file drew it", fqn, redrawn.Geometry, drawn.Geometry)
 		}
+	}
+	battery, engine := drawioCellOf(t, re, "part", "Demo::Vehicle::battery"), drawioCellOf(t, re, "part", "Demo::Vehicle::engine")
+	if drawioFirst(re, func(c *view.DrawioCell) bool {
+		return c.Edge && c.Kind == "connection" && c.Source == battery.ID && c.Target == engine.ID
+	}) == nil {
+		t.Errorf("the power connection is not redrawn as a line")
 	}
 }
