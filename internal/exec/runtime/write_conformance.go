@@ -365,7 +365,9 @@ func (ctx *Context) checkWriteType(scope *symbols.Scope, what func() string, dec
 // its preferred unit, a Rational a Real feature holds as its nearest binary64, scalars
 // an enumeration admits as the enumerated value they equal.
 func (ctx *Context) holdForDeclared(value *Value, declared *symbols.Symbol) error {
-	ctx.spellForDeclared(value, declared)
+	if err := ctx.spellForDeclared(value, declared); err != nil {
+		return err
+	}
 	ctx.holdAsMeasured(value, declared)
 	if err := ctx.holdAsReal(value, declared); err != nil {
 		return err
@@ -489,16 +491,23 @@ func (ctx *Context) holdAsEnumerated(value *Value, declared *symbols.Symbol) err
 	return nil
 }
 
-// spellForDeclared re-spells the quantities a value holds by the coherent unit
-// the declared type's measurement reference prefers, leaving the magnitude as is.
-func (ctx *Context) spellForDeclared(value *Value, declared *symbols.Symbol) {
+// spellForDeclared re-spells the quantities a value holds by the coherent unit the declared
+// type's measurement reference prefers, or the unit system's for a result it chose the unit of.
+func (ctx *Context) spellForDeclared(value *Value, declared *symbols.Symbol) error {
 	if declared == nil || ctx.model.semantics == nil {
-		return
+		return nil
 	}
 	switch value.Kind {
 	case ValQuantity:
 		if q := value.Quantity(); q != nil {
-			if spelt := ctx.model.semantics.CoherentSpelling(*q, declared); spelt.Unit.Text != q.Unit.Text {
+			spelt := ctx.model.semantics.CoherentSpelling(*q, declared)
+			if q.SystemUnit {
+				var err error
+				if spelt, err = ctx.model.semantics.QuantityInSystem(spelt, ctx.unitSystem, declared); err != nil {
+					return err
+				}
+			}
+			if spelt.Unit.Text != q.Unit.Text {
 				*value = NewQuantityValue(&spelt).ofQuantityKind(value.QuantityKind())
 			}
 		}
@@ -507,18 +516,21 @@ func (ctx *Context) spellForDeclared(value *Value, declared *symbols.Symbol) {
 		spelt := false
 		for i := range elements {
 			before := elements[i].Quantity()
-			ctx.spellForDeclared(&elements[i], declared)
+			if err := ctx.spellForDeclared(&elements[i], declared); err != nil {
+				return err
+			}
 			spelt = spelt || elements[i].Quantity() != before
 		}
 		if !spelt {
-			return
+			return nil
 		}
 		if value.Kind == ValSequence {
 			*value = sequenceOf(elements)
-			return
+			return nil
 		}
 		*value = ctx.setOf(elements)
 	}
+	return nil
 }
 
 // writeTypeRefusal says why the first element no feature of the declared type

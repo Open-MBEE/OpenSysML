@@ -5443,8 +5443,11 @@ type EvaluateRequest struct {
 	// optional: FQN to instantiate and evaluate against, so a feature reads that
 	// object's value rather than the declared default (as %eval after %instantiate)
 	SubjectSymbolId string `protobuf:"bytes,4,opt,name=subject_symbol_id,json=subjectSymbolId,proto3" json:"subject_symbol_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// optional: "si" or "us-customary", the unit system computed quantities are reported
+	// in; any other name is INVALID_ARGUMENT. Capability "evaluate_unit_system".
+	UnitSystem    string `protobuf:"bytes,5,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EvaluateRequest) Reset() {
@@ -5505,12 +5508,22 @@ func (x *EvaluateRequest) GetSubjectSymbolId() string {
 	return ""
 }
 
+func (x *EvaluateRequest) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
+}
+
 // EvaluateResponse contains evaluation result
 type EvaluateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Result        *Value                 `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
-	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"` // non-empty if evaluation failed
-	Diagnostics   []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Result      *Value                 `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	Error       string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"` // non-empty if evaluation failed
+	Diagnostics []*Diagnostic          `protobuf:"bytes,3,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
+	// The unit system the result was computed under, as the request named it;
+	// empty when it named none.
+	UnitSystem    string `protobuf:"bytes,4,opt,name=unit_system,json=unitSystem,proto3" json:"unit_system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5564,6 +5577,13 @@ func (x *EvaluateResponse) GetDiagnostics() []*Diagnostic {
 		return x.Diagnostics
 	}
 	return nil
+}
+
+func (x *EvaluateResponse) GetUnitSystem() string {
+	if x != nil {
+		return x.UnitSystem
+	}
+	return ""
 }
 
 // Instance represents a runtime instance of a part/usage
@@ -20765,7 +20785,7 @@ const file_sysml_proto_rawDesc = "" +
 	"enableLint\"`\n" +
 	"\x13DiagnosticsResponse\x123\n" +
 	"\vdiagnostics\x18\x01 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\xa8\x01\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\xc9\x01\n" +
 	"\x0fEvaluateRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\x1e\n" +
@@ -20773,11 +20793,15 @@ const file_sysml_proto_rawDesc = "" +
 	"expression\x18\x02 \x01(\tR\n" +
 	"expression\x12*\n" +
 	"\x11context_symbol_id\x18\x03 \x01(\tR\x0fcontextSymbolId\x12*\n" +
-	"\x11subject_symbol_id\x18\x04 \x01(\tR\x0fsubjectSymbolId\"\x83\x01\n" +
+	"\x11subject_symbol_id\x18\x04 \x01(\tR\x0fsubjectSymbolId\x12\x1f\n" +
+	"\vunit_system\x18\x05 \x01(\tR\n" +
+	"unitSystem\"\xa4\x01\n" +
 	"\x10EvaluateResponse\x12$\n" +
 	"\x06result\x18\x01 \x01(\v2\f.sysml.ValueR\x06result\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x123\n" +
-	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\"\xa4\x02\n" +
+	"\vdiagnostics\x18\x03 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x1f\n" +
+	"\vunit_system\x18\x04 \x01(\tR\n" +
+	"unitSystem\"\xa4\x02\n" +
 	"\bInstance\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12$\n" +
 	"\x0etype_symbol_id\x18\x02 \x01(\tR\ftypeSymbolId\x12I\n" +

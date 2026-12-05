@@ -19,6 +19,7 @@ type EvaluateInput struct {
 	Expression      string `json:"expression" jsonschema:"the SysML expression, as 2 + 2 or Demo::sedan.mass"`
 	ContextSymbolID string `json:"contextSymbolId,omitempty" jsonschema:"qualified name of the namespace the expression's names resolve in; empty is the model root"`
 	SubjectSymbolID string `json:"subjectSymbolId,omitempty" jsonschema:"qualified name of a part/usage to instantiate and evaluate against, so a feature reads that object's value rather than its declared default"`
+	UnitSystem      string `json:"unitSystem,omitempty" jsonschema:"the unit system every computed quantity is reported in (sysml -unit-system): si or us-customary; empty leaves each result in the unit its operation gives"`
 }
 
 // InstantiateInput names the part or usage to build an object of.
@@ -68,7 +69,8 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		Description: "Evaluate a SysML expression against a parsed model (the Evaluate RPC, the REPL's %eval): arithmetic, feature " +
 			"reads, quantities with units, collection operators. The result is the EvaluateResponse as protojson writes it: `result` is a " +
 			"Value (64-bit integers are JSON strings, as the proto3 JSON mapping writes them), `error` is set when the expression could " +
-			"not be evaluated. The text spells the value as the REPL prints it.",
+			"not be evaluated. unitSystem reports every computed quantity in one unit system, si or us-customary, and the answer names it; " +
+			"unset, a sum keeps its left operand's unit and a product or quotient is in coherent SI units. The text spells the value as the REPL prints it.",
 		Annotations: toolkit.ReadOnly("Evaluate expression"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EvaluateInput) (*mcp.CallToolResult, Result, error) {
 		m, err := g.resolve(ctx, in.ModelInput)

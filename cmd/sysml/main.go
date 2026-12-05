@@ -21,6 +21,7 @@ import (
 	_ "github.com/Open-MBEE/OpenSysML/internal/frontend/repl/replext/positional" // registers the positional REPL commands
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
@@ -204,6 +205,9 @@ var budgets = runtime.DefaultBudgets()
 // `tool:<name>` per entry of OPENSYSML_TOOLS and one engine per entry of OPENSYSML_ENGINES.
 var engines = engineset.Default()
 
+// unitSystem is -unit-system: none unless the flag names a system.
+var unitSystem unitSystemSelection
+
 // resolveEngines reads the manifests into engines; a manifest that cannot be read, or
 // that lies under the working directory the models are read from, is reported at startup
 // like a bad run bound.
@@ -258,6 +262,26 @@ func (s *schedulePolicy) Set(value string) error {
 		return err
 	}
 	s.value, s.text = policy, value
+	return nil
+}
+
+// unitSystemSelection is -unit-system as written: the unit system computed quantities are
+// reported in, rejected where it is parsed so an unknown name is reported at startup.
+type unitSystemSelection struct {
+	system semantics.UnitSystem
+}
+
+func (u *unitSystemSelection) String() string { return string(u.system) }
+
+func (u *unitSystemSelection) Set(value string) error {
+	system, err := semantics.ParseUnitSystem(value)
+	if err != nil {
+		return err
+	}
+	if system == semantics.UnitSystemNone {
+		return fmt.Errorf("name a unit system: %s or %s", semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	u.system = system
 	return nil
 }
 
@@ -1065,6 +1089,7 @@ func resolveRunBounds() int {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		return 2
 	}
+	budgets.UnitSystem = unitSystem.system
 	if jobs, err = resolveJobs(); err != nil {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		return 2

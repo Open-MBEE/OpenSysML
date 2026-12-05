@@ -157,6 +157,10 @@ CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
 #: service says nothing of a cut, so ``Instance.complete`` is ``None``.
 CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
 
+#: ``EvaluateRequest.unit_system`` honoured: every computed quantity reported
+#: in the unit system the request names.
+CAPABILITY_EVALUATE_UNIT_SYSTEM = "evaluate_unit_system"
+
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
 #: crosses as an instance id, which is indistinguishable from an object of a

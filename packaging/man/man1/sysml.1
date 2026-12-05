@@ -204,6 +204,17 @@ Runs of one check that may go concurrently, each on a worker of its own, and
 files of one load that are parsed and validated at once; the result is the
 same at any count. Default OPENSYSML_JOBS, else one per CPU, fewer where the
 memory available leaves less than 512 MiB per worker
+.TP
+.BR \-unit\-system " \fIsystem\fP"
+Report every computed quantity in one unit system, si or `us\-customary`:
+sums, products, quotients and powers are converted to the system's unit for
+their dimension, where the default leaves a sum in its left operand's unit and
+reduces the others to coherent SI units. Under us\-customary a result takes
+the US customary unit preferred for its quantity kind (ft, lb, lbf,
+ft\[u00B2], ft/s, lbf/in\[u00B2] and the like; a declared EnergyValue or
+TorqueValue decides between ft\[u22C5]lbf and lbf\[u22C5]ft) and falls back to
+the coherent SI unit where there is none. Literals keep the unit they are
+written in, and ConvertQuantity still chooses a unit for one result
 .SS Analysis engines
 .TP
 .B \-engines

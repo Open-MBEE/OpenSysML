@@ -365,6 +365,13 @@ type EvaluateOption func(*evaluateOptions)
 type evaluateOptions struct {
 	contextSymbolID string
 	subjectSymbolID string
+	unitSystem      string
+}
+
+// WithUnitSystem reports every computed quantity in one unit system, "si" or
+// "us-customary". Needs CapabilityEvaluateUnitSystem.
+func WithUnitSystem(system string) EvaluateOption {
+	return func(o *evaluateOptions) { o.unitSystem = system }
 }
 
 // WithContextSymbol names the symbol whose scope the expression's names are
@@ -791,11 +798,17 @@ func (c *client) Evaluate(ctx context.Context, model *Model, expression string, 
 			return nil, err
 		}
 	}
+	if options.unitSystem != "" {
+		if err := c.requireCapabilities(ctx, CapabilityEvaluateUnitSystem); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := c.caller.evaluate(ctx, &pb.EvaluateRequest{
 		ModelHash:       hash,
 		Expression:      expression,
 		ContextSymbolId: options.contextSymbolID,
 		SubjectSymbolId: options.subjectSymbolID,
+		UnitSystem:      options.unitSystem,
 	})
 	if err != nil {
 		return nil, err

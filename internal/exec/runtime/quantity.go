@@ -33,6 +33,15 @@ func (ctx *Context) coherentResult(q semantics.Quantity, err error) (Value, erro
 	if err == nil && ctx != nil {
 		q, err = ctx.model.semantics.CoherentQuantity(q, nil)
 	}
+	return ctx.systemResult(q, err)
+}
+
+// systemResult is quantityResult over a computed quantity, re-expressed in the
+// unit system the run selected; with none selected the quantity is kept as given.
+func (ctx *Context) systemResult(q semantics.Quantity, err error) (Value, error) {
+	if err == nil && ctx != nil && ctx.unitSystem != semantics.UnitSystemNone {
+		q, err = ctx.model.semantics.QuantityInSystem(q, ctx.unitSystem, nil)
+	}
 	return quantityResult(q, err)
 }
 

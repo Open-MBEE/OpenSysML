@@ -211,3 +211,12 @@ func TestImpliedElementPropertiesAreNotAskedWithoutTheCapability(t *testing.T) {
 	_, err := c.ElementPropertiesIncludingImplied(context.Background(), &Model{Hash: "h"}, "P::Machine::t", "succession")
 	wantMissingCapability(t, "ElementProperties", err, CapabilityElementPropertiesImplied)
 }
+
+// A unit system is refused the same way without evaluate_unit_system, since a service
+// without it would answer in the default units as if they were the system asked for.
+func TestUnitSystemIsNotAskedWithoutTheCapability(t *testing.T) {
+	old := &oldCaller{t: t, capabilities: []string{CapabilityEvaluateSubject}}
+	c := &client{caller: old}
+	_, err := c.Evaluate(context.Background(), &Model{Hash: "h"}, "1 + 1", WithUnitSystem("si"))
+	wantMissingCapability(t, "Evaluate", err, CapabilityEvaluateUnitSystem)
+}

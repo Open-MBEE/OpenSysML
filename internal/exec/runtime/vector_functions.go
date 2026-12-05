@@ -452,7 +452,12 @@ func (ctx *Context) combineVectors(name string, op ast.OperatorKind, v, w vector
 	}
 	axes := make([]Value, v.dimension())
 	for i := range axes {
-		axis, err := ctx.addQuantities(op, v.axis(i), w.axis(i))
+		// A coordinate frame states its axes' units, so only a free vector takes the unit system's.
+		add := ctx.addQuantities
+		if frame != nil {
+			add = ctx.addInLeftUnit
+		}
+		axis, err := add(op, v.axis(i), w.axis(i))
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}
@@ -780,7 +785,7 @@ func (ctx *Context) innerQuantity(name string, v, w vectorOperand) (Value, error
 			sum = term
 			continue
 		}
-		added, err := ctx.addQuantities(ast.OpAdd, sum, term)
+		added, err := ctx.addInLeftUnit(ast.OpAdd, sum, term)
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}

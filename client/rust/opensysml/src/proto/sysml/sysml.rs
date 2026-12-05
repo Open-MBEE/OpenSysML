@@ -1349,6 +1349,10 @@ pub struct EvaluateRequest {
     /// object's value rather than the declared default (as %eval after %instantiate)
     #[prost(string, tag="4")]
     pub subject_symbol_id: ::prost::alloc::string::String,
+    /// optional: "si" or "us-customary", the unit system computed quantities are reported
+    /// in; any other name is INVALID_ARGUMENT. Capability "evaluate_unit_system".
+    #[prost(string, tag="5")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// EvaluateResponse contains evaluation result
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -1360,6 +1364,10 @@ pub struct EvaluateResponse {
     pub error: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The unit system the result was computed under, as the request named it;
+    /// empty when it named none.
+    #[prost(string, tag="4")]
+    pub unit_system: ::prost::alloc::string::String,
 }
 /// Instance represents a runtime instance of a part/usage
 #[derive(Clone, PartialEq, ::prost::Message)]

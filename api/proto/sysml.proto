@@ -1182,6 +1182,9 @@ message EvaluateRequest {
   // optional: FQN to instantiate and evaluate against, so a feature reads that
   // object's value rather than the declared default (as %eval after %instantiate)
   string subject_symbol_id = 4;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in; any other name is INVALID_ARGUMENT. Capability "evaluate_unit_system".
+  string unit_system = 5;
 }
 
 // EvaluateResponse contains evaluation result
@@ -1189,6 +1192,9 @@ message EvaluateResponse {
   Value result = 1;
   string error = 2;              // non-empty if evaluation failed
   repeated Diagnostic diagnostics = 3;
+  // The unit system the result was computed under, as the request named it;
+  // empty when it named none.
+  string unit_system = 4;
 }
 
 // Instance represents a runtime instance of a part/usage

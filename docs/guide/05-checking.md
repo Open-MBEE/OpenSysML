@@ -384,6 +384,40 @@ handing `MassValue`s to `RealFunctions::sum`, declared over `Real`, draws the va
 `Bound features should have conforming types` at the argument, as the SysML v2 pilot reports it;
 `QuantityCalculations::sum` is the sum declared over quantities, and takes them silently.
 
+### Choosing a unit system
+
+A sum or difference is in its left operand's unit, so `1 ['in'] + 25.4 [mm]` is `2.0 ['in']`
+and `25.4 [mm] + 1 ['in']` is `50.8 [mm]`, while a product, quotient or power is in the coherent
+SI unit. `sysml -unit-system si` or `-unit-system us-customary` reports every computed quantity
+in one system instead, whatever the expression's shape; it is off unless asked for, and the
+output without it is unchanged.
+
+| Expression | No flag | `-unit-system si` | `-unit-system us-customary` |
+|---|---|---|---|
+| `1 ['in'] + 25.4 [mm]` | `2.0 ['in']` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `25.4 [mm] + 1 ['in']` | `50.8 [mm]` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `(3 [ft]) ** 2` | `0.83612736 [SI::'m²']` | `0.83612736 [SI::'m²']` | `9.0 [USCustomaryUnits::'ft²']` |
+| `20 ['°C'] + 5 [K]` | `25 ['°C']` | `25 [SI::K]` | `45.0 [USCustomaryUnits::'°R']` |
+| `2 [A] * 3 [s]` | `6 [SI::C]` | `6 [SI::C]` | `6 [SI::C]` |
+
+Under `us-customary` a result takes the unit of `USCustomaryUnits` preferred for its quantity
+kind: `ft`, `lb`, `lbf`, `°R`, `ft²`, `ft³`, `ft/s`, `ft/s²`, `ft⋅lbf`, `lbf⋅ft`, `ft⋅lbf/s`,
+`lbf/in²`, `lb/ft³`, `ft³/s`, `lb/s` and `lbf⋅s/ft²`. The conversion factors are the library's
+own. A dimension the system has no preferred unit for, electric charge above, stays in the
+coherent SI unit. Where two units share a dimension the declared type of the feature holding the
+result decides: `attribute e : EnergyValue = 10 [lbf] * 2 [ft]` is `20.0 [USCustomaryUnits::'ft⋅lbf']`
+and the same product held as a `MomentOfForceValue` is `20.0 [USCustomaryUnits::'lbf⋅ft']`. A
+bare `10 [lbf] * 2 [ft]` states no kind, so the system does not guess one: it stays
+`27.116361312 [SI::'kg⋅m²⋅s⁻²']`, as without the flag.
+
+The system moves computed magnitudes only. A literal keeps the unit it is written in, so
+`attribute len : LengthValue = 1 [SI::m]` reads `1 [SI::m]` under either system.
+`QuantityCalculations::ConvertQuantity(x, mm)` answers in `mm`: it is the local override when
+the system's unit is not the one wanted. A point on a scale (`20 ['°C_abs']`), a cyclic value, a
+vector or tensor measured in a coordinate frame and a number of dimension one keep their own
+references. The service takes the same setting as `EvaluateRequest.unit_system` and the MCP
+`evaluate` tool as `unitSystem`, and both name the system in the answer.
+
 ## Arrays, sets and tensors
 
 **Arrays:** a `Collections::Array` is one value of a fixed shape — `dimensions` gives the length

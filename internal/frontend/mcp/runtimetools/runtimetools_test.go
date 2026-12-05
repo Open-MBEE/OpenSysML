@@ -429,6 +429,21 @@ func TestEvaluateSpellsTheValueAndTheError(t *testing.T) {
 	if resp.GetResult().GetRealValue() != 1200.0 {
 		t.Errorf("sedan.mass = %v\n%s", resp.GetResult(), out)
 	}
+	for system, want := range map[string]string{"": "USCustomaryUnits::'in'", "si": "SI::m", "us-customary": "USCustomaryUnits::ft"} {
+		resp.Reset()
+		args := map[string]any{"modelHash": hash, "expression": "1 [USCustomaryUnits::'in'] + 25.4 [SI::mm]"}
+		if system != "" {
+			args["unitSystem"] = system
+		}
+		_, out = h.ok("evaluate", args, &resp)
+		if got := resp.GetResult().GetQuantity().GetUnit(); got != want || resp.GetUnitSystem() != system {
+			t.Errorf("unitSystem %q: a sum in %s under %q, want %s\n%s", system, got, resp.GetUnitSystem(), want, out)
+		}
+	}
+	if msg := h.fails("evaluate", map[string]any{"modelHash": hash, "expression": "1", "unitSystem": "imperial"}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Errorf("evaluate under an unknown unit system: %s", msg)
+	}
+	resp.Reset()
 	_, out = h.ok("evaluate", map[string]any{"modelHash": hash, "expression": "nothing + 1"}, &resp)
 	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {
 		t.Errorf("an unresolved name evaluated: %v\n%s", resp.GetResult(), out)

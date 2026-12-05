@@ -24,6 +24,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -422,6 +423,10 @@ const CapabilityElementProperties = "element_properties"
 // GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
 const CapabilityElementPropertiesImplied = "element_properties_implied"
 
+// CapabilityEvaluateUnitSystem names the capability of honouring EvaluateRequest.unit_system:
+// every computed quantity reported in the unit system the request names.
+const CapabilityEvaluateUnitSystem = "evaluate_unit_system"
+
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
 var capabilities = []string{
@@ -499,6 +504,7 @@ var capabilities = []string{
 	CapabilityRenderNodeShape,
 	CapabilityElementPropertiesImplied,
 	CapabilityGraphCutoffWarnings,
+	CapabilityEvaluateUnitSystem,
 }
 
 type capabilityAvailability struct {
@@ -1404,6 +1410,10 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 			return nil, err
 		}
 	}
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
 
 	// Lookup cached model
 	cached, ok := s.cache.Get(req.ModelHash)
@@ -1470,6 +1480,11 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	limits := runtimeCtx.Budgets()
+	limits.UnitSystem = unitSystem
+	if err := runtimeCtx.SetBudgets(limits); err != nil {
+		return nil, statusErrorf(connect.CodeInvalidArgument, "%v", err)
+	}
 
 	var self *runtime.Instance
 	if subject != nil {
@@ -1486,17 +1501,37 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 	// resolved of the model, not what it memoized about the expression's nodes.
 	evalCtx := runtime.NewEvalContextIn(runtimeCtx, scope, self)
 	var result runtime.Value
-	var err error
 	runtimeCtx.Resolver().Scratch(astcodec.Reachable(exprNode), func() { result, err = evalCtx.Eval(exprNode) })
 	if err != nil {
 		return &pb.EvaluateResponse{
-			Error: fmt.Sprintf("evaluation failed: %v", err),
+			Error:      fmt.Sprintf("evaluation failed: %v", err),
+			UnitSystem: string(unitSystem),
 		}, nil
 	}
 
 	return &pb.EvaluateResponse{
-		Result: s.valueToProto(runtimeCtx, result, cached),
+		Result:     s.valueToProto(runtimeCtx, result, cached),
+		UnitSystem: string(unitSystem),
 	}, nil
+}
+
+// unitSystemOf reads a request's unit_system field. Empty is no system; anything else
+// needs the unit-system capability and must name a system.
+func (s *Service) unitSystemOf(name string) (semantics.UnitSystem, error) {
+	if name == "" {
+		return semantics.UnitSystemNone, nil
+	}
+	if err := s.requireCapability(CapabilityEvaluateUnitSystem); err != nil {
+		return semantics.UnitSystemNone, err
+	}
+	system, err := semantics.ParseUnitSystem(name)
+	if err != nil {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "%v", err)
+	}
+	if system == semantics.UnitSystemNone {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "unknown unit system %q: expected %s or %s", name, semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	return system, nil
 }
 
 // evalScope is the namespace a subject's features are named in: its own scope,

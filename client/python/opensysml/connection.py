@@ -58,6 +58,7 @@ from opensysml.capabilities import (
     CAPABILITY_DOCUMENT_QUERY,
     CAPABILITY_ENGINES,
     CAPABILITY_EVALUATE_SUBJECT,
+    CAPABILITY_EVALUATE_UNIT_SYSTEM,
     CAPABILITY_FEATURE_VALUES,
     CAPABILITY_INSTANCE_PATHS,
     CAPABILITY_FUNCTION_VALUES,
@@ -2560,6 +2561,7 @@ class Connection:
         model_hash,
         context_symbol_id=None,
         subject_symbol_id=None,
+        unit_system=None,
     ):
         """Evaluate a SysML expression.
         
@@ -2570,6 +2572,9 @@ class Connection:
             subject_symbol_id (str, optional): FQN of a part/usage to
                 instantiate and evaluate against, so a feature reads that
                 object's value rather than the declared default
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives
             
         Returns:
             Value from expression (int, float, bool, str, Instance, etc.)
@@ -2588,16 +2593,26 @@ class Connection:
                 upgrade_remedy(CAPABILITY_EVALUATE_SUBJECT),
             )
 
+        if unit_system:
+            # A service that ignores the system would answer in the default
+            # units, which reads as a result in the system asked for.
+            require(
+                self.server_info(),
+                CAPABILITY_EVALUATE_UNIT_SYSTEM,
+                upgrade_remedy(CAPABILITY_EVALUATE_UNIT_SYSTEM),
+            )
+
         req = sysml_pb2.EvaluateRequest(
             model_hash=model_hash,
             expression=expression,
             context_symbol_id=context_symbol_id or "",
             subject_symbol_id=subject_symbol_id or "",
+            unit_system=unit_system or "",
         )
         
         capabilities = (
             (CAPABILITY_EVALUATE_SUBJECT,) if subject_symbol_id else ()
-        )
+        ) + ((CAPABILITY_EVALUATE_UNIT_SYSTEM,) if unit_system else ())
         with translate_rpc_errors(
             unimplemented=self._capability_refusal(capabilities)
         ):

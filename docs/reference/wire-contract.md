@@ -719,6 +719,16 @@ $ … /Evaluate -d '{"modelHash":"07bfcf7c99b9bc7176279e47f22e7c6deabae0e012fdae
 boolean and testing it for truth is therefore a bug waiting for the arm to be absent: the
 question is "is the `unset` key present", never "is `unset` true".
 
+**`unitSystem`.** `EvaluateRequest.unitSystem` names the unit system every computed quantity of
+the result is reported in, `si` or `us-customary`, as `sysml -unit-system` does (see
+[Choosing a unit system](../guide/05-checking.md#choosing-a-unit-system)); absent or empty, each
+result is in the unit its operation gives, as before the field existed. The response repeats the
+name in its own `unitSystem`, on a result and on an in-band `error` alike, so a stored answer
+states the system it was computed under; it is absent when none was asked for. Any other name is
+`INVALID_ARGUMENT`. The field needs the `evaluate_unit_system` capability: a service without it
+refuses a request that names a system with `UNIMPLEMENTED` rather than answer in units that
+would read as the system's, and a request that names none is unaffected.
+
 `undetermined` is the engine declining to invent an answer the model does not give: with a
 `subjectSymbolId` the feature is read on the object standing for the subject, and a required
 value that object lacks is `unset`; without one the model alone is asked, `d` is a feature no

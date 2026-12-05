@@ -200,6 +200,9 @@ func (s *Session) EvaluateContext(ctx context.Context, expression string, opts .
 	if options.subjectSymbolID != "" {
 		return nil, &StatusError{Code: CodeInvalidArgument, Message: "Session.Evaluate takes no subject: instantiate one and read its features instead"}
 	}
+	if options.unitSystem != "" {
+		return nil, &StatusError{Code: CodeInvalidArgument, Message: "Session.Evaluate takes no unit system: Client.Evaluate reports a result in one"}
+	}
 	err = s.answerContext(ctx, "Evaluate", func() error {
 		raw, err := s.engine.Evaluate(expression, options.contextSymbolID)
 		if err != nil {
