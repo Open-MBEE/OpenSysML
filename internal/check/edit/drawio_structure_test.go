@@ -641,3 +641,48 @@ func mustDrawio(t *testing.T, document, viewName string) *view.DrawioFile {
 	}
 	return file
 }
+
+func TestDrawioImportAuthorsInTheFileThatDeclaresTheOwner(t *testing.T) {
+	const parts = `package Parts {
+	part def Engine;
+	part def Vehicle {
+		part engine : Engine;
+	}
+}
+`
+	const views = `package Views {
+	private import Parts::*;
+	view vehicleView {
+		expose Parts::Vehicle::**;
+	}
+}
+`
+	m, rendering, options := drawioModelOf(t, loadEditableWorkspace(t, "views.sysml", views, map[string]string{"parts.sysml": parts}), "Views::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Parts::Vehicle")
+	engine := drawioCellOf(t, exported, "part", "Parts::Vehicle::engine")
+	edited := drawioDraw(document,
+		drawioShapeCell("u1", "«part» battery", vehicle.ID),
+		drawioLineCell("u2", "power", "u1", engine.ID),
+	)
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v (notices %q)", err, imp.Notices)
+	}
+	if len(imp.Structure) != 2 || res == nil {
+		t.Fatalf("applied structure = %v (notices %q), want the battery and its line", imp.Structure, imp.Notices)
+	}
+	if len(res.Others) != 1 || res.Others[0].Name != "parts.sysml" {
+		t.Fatalf("rewritten documents = %+v, want parts.sysml", res.Others)
+	}
+	other := string(res.Others[0].Content)
+	for _, want := range []string{"\t\tpart battery;\n", "\t\tconnection power connect battery to engine;\n"} {
+		if !strings.Contains(other, want) {
+			t.Errorf("parts.sysml lacks %q:\n%s", want, other)
+		}
+	}
+	if own := string(res.Content); strings.Contains(own, "part battery") || strings.Contains(own, "connection power") {
+		t.Errorf("the declarations were written beside the view:\n%s", own)
+	}
+}

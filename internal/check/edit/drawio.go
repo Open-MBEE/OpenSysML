@@ -88,12 +88,13 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 func drawioStructureOperation(s view.DrawioStructure) Operation {
 	switch s.Kind {
 	case view.DrawioAddMember:
-		return AddMember(s.Owner, s.MemberKind, s.Name)
+		// A declaration is written in the body of its owner, in whichever document declares it.
+		return AddMember(s.Owner, s.MemberKind, s.Name).OwnedAnywhere()
 	case view.DrawioAddConnection:
 		if s.MemberKind == "transition" {
-			return AddTransition(s.Owner, Transition{Name: s.Name, From: s.From, To: s.To})
+			return AddTransition(s.Owner, Transition{Name: s.Name, From: s.From, To: s.To}).OwnedAnywhere()
 		}
-		return AddConnection(s.Owner, s.MemberKind, s.From, s.To, s.Name)
+		return AddConnection(s.Owner, s.MemberKind, s.From, s.To, s.Name).OwnedAnywhere()
 	default:
 		// Never a cascade: what still refers to the element refuses its deletion, which is reported.
 		return Delete(s.Target, false).DeclaredIn(s.Origin.Doc)
