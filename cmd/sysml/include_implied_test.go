@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -574,5 +575,96 @@ func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 	}
 	if info, err := os.Stat(large); err != nil || info.Size() != 64<<20+1 {
 		t.Errorf("the refused conversion changed the file beside its output (%v)", err)
+	}
+}
+
+// An output file that takes no write fails where it is installed, after everything beside it was
+// staged: the table beside it stays as it was.
+func TestConvertThatCannotInstallItsOutputFileLeavesWhatIsBesideIt(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the superuser writes a read-only file")
+	}
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	input, table, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "refs.json"), filepath.Join(locked, "out.json")
+	for path, content := range map[string]string{input: "package A {\n    part def V { attribute m = 1; }\n}\n", table: "kept\n", output: "old\n"} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(output, 0o444); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	out, err := exec.Command(binary, input, "-convert", "api-json", "-o", output, "-library-references", table).CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
+	}
+	for path, want := range map[string]string{table: "kept\n", output: "old\n"} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Errorf("the failed conversion left %s as %q (%v), want %q", path, got, err, want)
+		}
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, ".*")); len(left) != 0 {
+		t.Errorf("the failed conversion left %v", left)
+	}
+}
+
+// A table or a record that is a writable file in a directory taking no new file is written in
+// place, as the output is there.
+func TestConvertWritesBesideItsOutputInADirectoryThatTakesNoNewFile(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("the superuser writes a read-only directory")
+	}
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "locked")
+	if err := os.Mkdir(locked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	input := filepath.Join(dir, "a.sysml")
+	table, output := filepath.Join(locked, "refs.json"), filepath.Join(locked, "out.ttl")
+	record := output + export.InclusionRecordSuffix
+	for path, content := range map[string]string{input: "package A {\n    part def V { attribute m = 1; }\n}\n", table: "old\n", output: "old\n", record: "old\n"} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+	if out, err := exec.Command(binary, input, "-convert", "api-json", "-o", filepath.Join(dir, "out.json"), "-library-references", table).CombinedOutput(); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	var refs []export.APIJSONLibraryReference
+	if data, err := os.ReadFile(table); err != nil || json.Unmarshal(data, &refs) != nil {
+		t.Errorf("the table was not written in place: %q (%v)", data, err)
+	}
+	if out, err := exec.Command(binary, input, "-convert", "ttl", "-include-implied", "-o", output).CombinedOutput(); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	exported, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := export.ParseInclusionRecord(data)
+	if err != nil {
+		t.Fatalf("the record was not written in place: %v", err)
+	}
+	if err := parsed.Verify(exported); err != nil {
+		t.Error(err)
 	}
 }

@@ -508,8 +508,29 @@ type besideOutput struct {
 	notices []string
 	// remove is the record of the output this one replaces, where this output is not what it describes.
 	remove string
-	// through is the -library-references table of a destination that is not a file.
-	through []byte
+	// through is what is written into its destination as it stands: one that is not a file, or a
+	// writable file in a directory that takes no file beside it.
+	through []throughWrite
+}
+
+type throughWrite struct {
+	path string
+	data []byte
+}
+
+// stage stages data for path, or holds it to write in place where path is a writable file whose
+// directory refuses the staged one, as the output itself is written there (export.WriteFileFrom).
+func (b *besideOutput) stage(path string, data []byte) error {
+	s, err := export.Stage(path, data)
+	if err == nil {
+		b.staged = append(b.staged, s)
+		return nil
+	}
+	if info, statErr := os.Stat(path); errors.Is(err, os.ErrPermission) && statErr == nil && info.Mode().IsRegular() {
+		b.through = append(b.through, throughWrite{path, data})
+		return nil
+	}
+	return err
 }
 
 func (b *besideOutput) discard() {
@@ -522,8 +543,8 @@ func (b *besideOutput) discard() {
 func (b *besideOutput) commit() error {
 	staged, notices, remove, through := b.staged, b.notices, b.remove, b.through
 	*b = besideOutput{}
-	if through != nil {
-		if _, err := export.WriteFile(libraryReferencesPath, through); err != nil {
+	for _, w := range through {
+		if _, err := export.WriteFile(w.path, w.data); err != nil {
 			for _, s := range staged {
 				s.Discard()
 			}
@@ -596,11 +617,9 @@ func (b *besideOutput) stageInclusionRecord(replaced *export.InclusionRecord, pr
 	case path == "":
 		b.notices = append(b.notices, "note: "+convert.InclusionRecordOmittedNotice)
 	default:
-		s, err := export.Stage(path, record)
-		if err != nil {
+		if err := b.stage(path, record); err != nil {
 			return fmt.Errorf("writing the inclusion record of %s: %w", outputPath, err)
 		}
-		b.staged = append(b.staged, s)
 		b.notices = append(b.notices, fmt.Sprintf("wrote %s: what requires each included implied relationship", path))
 	}
 	return nil
@@ -847,15 +866,10 @@ func (b *besideOutput) stageLibraryReferences() error {
 	data = append(data, '\n')
 	if _, info, err := export.Destination(libraryReferencesPath); err == nil && info != nil && !info.IsDir() && !info.Mode().IsRegular() {
 		// A pipe or device has nothing to stage beside: it is written once the output is.
-		b.through = data
+		b.through = append(b.through, throughWrite{libraryReferencesPath, data})
 		return nil
 	}
-	s, err := export.Stage(libraryReferencesPath, data)
-	if err != nil {
-		return err
-	}
-	b.staged = append(b.staged, s)
-	return nil
+	return b.stage(libraryReferencesPath, data)
 }
 
 // writeLibraryReferences writes the table of a conversion that wrote no output through writeProduced.
