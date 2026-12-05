@@ -771,6 +771,7 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 | `path` / `content` | The draw.io file, by path on the server's host or as its text; one of the two. The compressed form draw.io desktop saves is read as the uncompressed one is. |
 | `view` | The view to import when the file has several pages; omitted, the one page's view. |
 | `inline` | Write the annotations beside the elements rather than in the view's body (for a node a view nested in the imported one draws, the body of that nested view, which is the one it reads). A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
+| `structure` | Let the file author the model: shapes and lines drawn in draw.io are declared and elements whose cells were deleted are deleted (see below). Omitted, they are reported as `unknown` and `deleted` and the model keeps its structure. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with
@@ -786,6 +787,19 @@ the view's directory) — and either
 `edit`, a `WorkspaceEdit` the client
 applies as it applies `opensysml/applyModelEdit`'s, or `refused`, the planned edit the model
 editor refused and why. An untouched export answers no edits and no `edit`.
+
+With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
+`connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
+it was read from: a shape labelled `«kind» name` or `kind name` (or a copy of an exported shape
+retyped to a new name) is declared in the element it is drawn inside, or in the namespace of the
+elements the view draws at its top; a line between two elements is declared as a `connection` (a
+`transition` between states, a `succession` between actions, or the kind its label states as
+`«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
+file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
+is deleted without cascading — and only when the file's cells record the render options the
+import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a
+taken name, an element something still refers to — and a shape or line that declares nothing are
+listed in `notices`, and the rest is imported.
 
 ```json
 { "view": "PlantViews::loopView", "dryRun": true, "version": 3,
