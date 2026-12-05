@@ -158,6 +158,15 @@ func (idx *Index) LookupLibrary(fqn string) []*Symbol {
 	return idx.LookupQualified(fqn)
 }
 
+// LookupReported returns the elements an element's reported qualified name names: what the
+// name reads as, else the library's below a workspace namespace that brings none under it.
+func (idx *Index) LookupReported(fqn string) []*Symbol {
+	if syms := idx.LookupQualified(fqn); len(syms) != 0 {
+		return syms
+	}
+	return idx.LookupLibrary(fqn)
+}
+
 // belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the
 // workspace's declarations of its root namespace, when they shadow a library's: nothing
 // where they bring no element under the name, as a reference by it resolves.

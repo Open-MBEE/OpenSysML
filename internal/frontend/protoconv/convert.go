@@ -936,7 +936,7 @@ func functionFromProto(rt *runtime.Context, fn *pb.Function, idx *symbols.Index)
 			"%w: %s: self_id %d names no object of this call: an object lives only within the response that created it",
 			ErrFunctionUnbound, fn.GetCalcId(), fn.GetSelfId())
 	}
-	for _, sym := range idx.LookupQualified(fn.GetCalcId()) {
+	for _, sym := range idx.LookupReported(fn.GetCalcId()) {
 		val, isFunction, err := rt.FunctionValue(sym)
 		if !isFunction {
 			continue
@@ -987,7 +987,7 @@ func ResolveElement(id string, idx *symbols.Index, sem *semantics.Model, ids Ele
 	if ids != nil {
 		return ids.ResolveElement(id, sem)
 	}
-	return idx.LookupQualified(id)
+	return idx.LookupReported(id)
 }
 
 // protoToSet rebuilds a set from elements sent in any order, refusing one sent
@@ -1186,7 +1186,7 @@ func ProtoToQuantity(pq *pb.Quantity, idx *symbols.Index, sem *semantics.Model) 
 	if idx == nil || sem == nil {
 		return runtime.Value{}, fmt.Errorf("%w: %s", ErrQuantityNeedsIndex, pq.GetValueType())
 	}
-	matches := idx.LookupQualified(pq.GetValueType())
+	matches := idx.LookupReported(pq.GetValueType())
 	if len(matches) != 1 {
 		return runtime.Value{}, fmt.Errorf("%w: %s", runtime.ErrNotAQuantityValueType, pq.GetValueType())
 	}
@@ -1227,7 +1227,7 @@ func ProtoToMeasurementRef(pm *pb.MeasurementRef, idx *symbols.Index, sem *seman
 // declaredMeasurementRef is the reference to the unit declaration id names, refused
 // unless it is a measurement unit reducing to term that text, if any, spells.
 func declaredMeasurementRef(id, text string, term semantics.UnitTerm, idx *symbols.Index, sem *semantics.Model) (runtime.Value, error) {
-	matches := idx.LookupQualified(id)
+	matches := idx.LookupReported(id)
 	if len(matches) != 1 {
 		return runtime.Value{}, fmt.Errorf("%w: %s", ErrUnknownMeasurementUnit, id)
 	}
@@ -1476,7 +1476,7 @@ func shortUnitReadings(names []*ast.QualifiedName, idx *symbols.Index, sem *sema
 func unitsNamed(name string, idx *symbols.Index, sem *semantics.Model) []*symbols.Symbol {
 	var units []*symbols.Symbol
 	for _, fqn := range idx.FQNsEndingIn(name, math.MaxInt) {
-		for _, sym := range idx.LookupQualified(fqn) {
+		for _, sym := range idx.LookupReported(fqn) {
 			if unit, ok := measurementRefOf(sym, sem); ok && !slices.Contains(units, unit) {
 				units = append(units, unit)
 			}
@@ -1596,7 +1596,7 @@ func protoToUnitTerm(pt *pb.UnitTerm, idx *symbols.Index, sem *semantics.Model) 
 		if f.GetUnitId() == "" {
 			return semantics.UnitTerm{}, fmt.Errorf("%w: unit factor names no unit", ErrUnknownBaseUnit)
 		}
-		matches := idx.LookupQualified(f.GetUnitId())
+		matches := idx.LookupReported(f.GetUnitId())
 		if len(matches) != 1 {
 			return semantics.UnitTerm{}, fmt.Errorf("%w: %s", ErrUnknownBaseUnit, f.GetUnitId())
 		}
@@ -1643,7 +1643,7 @@ func enumLiteralFromProto(rt *runtime.Context, lit *pb.EnumLiteral, idx *symbols
 	if idx == nil {
 		return runtime.Value{}, fmt.Errorf("enumeration literal %s: no model to resolve it against", lit.GetLiteralId())
 	}
-	for _, sym := range idx.LookupQualified(lit.GetLiteralId()) {
+	for _, sym := range idx.LookupReported(lit.GetLiteralId()) {
 		if semantics.EnumerationOwning(sym) == nil {
 			continue
 		}
