@@ -203,8 +203,8 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 		w.attr("unit", r.Canvas.Unit)
 	}
 	w.b.WriteString(` math="0" shadow="0">` + "\n")
-	// The page records the render options too, as draw.io keeps a page's data: on its root cell,
-	// which outlives every cell a user deletes.
+	// The page records its view and the render options too, as draw.io keeps a page's data: on its root cell,
+	// which outlives every cell a user deletes and which renaming the page does not change.
 	w.b.WriteString("      <root>\n        <object label=\"\"")
 	w.attr("render", w.render)
 	w.b.WriteString(" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
@@ -240,14 +240,36 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
 }
 
+// drawioRedundantInclude reports whether including the element declared at origin drew nothing more: a node
+// below the top level draws it, as the view draws it under its owner anyway, and no line is drawn for it but
+// the one from its owner to that node. A line of its own is a difference, for it places the nodes at its ends.
+func drawioRedundantInclude(r *Rendering, origin Origin) bool {
+	drawn := map[string]bool{}
+	var walk func(nodes []*Node, nested bool)
+	walk = func(nodes []*Node, nested bool) {
+		for _, node := range nodes {
+			if nested && node.Origin == origin {
+				drawn[node.ID] = true
+			}
+			walk(node.Children, true)
+		}
+	}
+	walk(r.Roots, false)
+	if len(drawn) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(r.Edges, func(e Edge) bool { return e.Origin == origin && !drawn[e.To] })
+}
+
 // drawioRenderOptions records the options that decide which elements an export draws — the depth, what is included,
 // shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
 func drawioRenderOptions(r *Rendering, options Options) string {
 	parts := []string{"depth=" + strconv.Itoa(r.Depth)}
-	// An included element the view already draws under its owner adds no cell, so it is no difference.
+	// An included element the view already draws under its owner adds no cell, so it is no difference;
+	// any other include is one, whether it drew a node of its own or only a line.
 	included := len(r.IncludedPastFilters)
 	for _, origin := range r.Included {
-		if slices.ContainsFunc(r.Roots, func(root *Node) bool { return root.Origin == origin }) {
+		if !drawioRedundantInclude(r, origin) {
 			included++
 		}
 	}
