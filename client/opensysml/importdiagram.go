@@ -36,9 +36,8 @@ type DiagramImportResult struct {
 	// View is the view the file draws, by qualified name.
 	View  string
 	Edits []DiagramEdit
-	// Unmatched are elements the file names that the view does not draw, Unknown
-	// the ids of cells naming no element, Deleted elements whose cells the file
-	// lost; nothing is imported, created or deleted for them.
+	// Unmatched are elements the file names that the view does not draw, Unknown the ids
+	// of cells naming no element, Deleted elements whose cells the file lost; none is edited.
 	Unmatched, Unknown, Deleted []string
 	// Notices are changes no edit carries, a refused rename among them.
 	Notices []string
