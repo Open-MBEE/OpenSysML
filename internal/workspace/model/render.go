@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
@@ -215,8 +216,7 @@ func (w *Workspace) RenderViewLinked(doc, fqn string) (*view.Rendering, *Snapsho
 // linkSitesLocked freezes into snapshot the source sites of rendering's nodes,
 // ports and edges, so they can be read after the lock is released.
 func (w *Workspace) linkSitesLocked(rendering *view.Rendering, snapshot *Snapshot) {
-	resolver, sem := w.semanticsLocked()
-	renderer := view.NewRenderer(sem, resolver, w.sourceText())
+	renderer, sem := w.newRendererLocked()
 	sites := renderer.Sites(view.FileLocator(sem, func(name string) *source.LineIndex {
 		if doc := snapshot.docs[name]; doc != nil {
 			return doc.Lines()
@@ -388,8 +388,40 @@ func (w *Workspace) rendererLocked(doc string) *view.Renderer {
 	if w.docs[doc] == nil {
 		return nil
 	}
+	renderer, _ := w.newRendererLocked()
+	return renderer
+}
+
+// newRendererLocked is a renderer over the workspace's semantics, with its element ids.
+func (w *Workspace) newRendererLocked() (*view.Renderer, *semantics.Model) {
 	resolver, sem := w.semanticsLocked()
-	return view.NewRenderer(sem, resolver, w.sourceText())
+	renderer := view.NewRenderer(sem, resolver, w.sourceText())
+	renderer.SetElementIDs(w.elementIDsLocked())
+	return renderer, sem
+}
+
+// elementIDsLocked is the table renderings of the workspace read element ids from, opened through
+// the registered converter once per change to the documents; nil when the binary links none.
+func (w *Workspace) elementIDsLocked() view.ElementIDs {
+	if w.elementIDsKnown && w.elementIDsGen == w.generation {
+		return w.elementIDs
+	}
+	names := make([]string, 0, len(w.docs))
+	for name := range w.docs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	docs := make([]view.ElementIDDocument, 0, len(names))
+	for _, name := range names {
+		doc := w.docs[name]
+		entry := view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST}
+		if syntax := parser.SyntaxErrorOf(name, entry.File, doc.ParseDiagnostics); syntax != nil {
+			entry.Unreadable = syntax
+		}
+		docs = append(docs, entry)
+	}
+	w.elementIDs, w.elementIDsGen, w.elementIDsKnown = view.OpenElementIDs(w.index, docs, w.sourceText()), w.generation, true
+	return w.elementIDs
 }
 
 // sourceText reads notation from whichever document the workspace currently

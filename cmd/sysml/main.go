@@ -423,7 +423,7 @@ func runCLI() int {
 		return 2
 	}
 	if flagGiven("as-view") && (asViewPath == "" || queryText == "" && len(modelChecks.queries) == 0) {
-		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTS::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
+		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTSView::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
 		return 2
 	}
 	if flagGiven("graphs") && graphsSubject == "" {
@@ -1120,11 +1120,7 @@ func newSession() *repl.Session {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		os.Exit(2)
 	}
-	if err := sess.SetConformanceMode(diag.ConformanceModeOf(strictMode)); err != nil {
-		// Unreachable: a session that has loaded nothing holds no recorded document.
-		fmt.Fprintln(os.Stderr, errPrefix, err)
-		os.Exit(2)
-	}
+	sess.SetConformanceMode(diag.ConformanceModeOf(strictMode))
 	if err := sess.SetDisabledLints(disabledLints); err != nil {
 		// Unreachable: the codes were validated as the flag was parsed.
 		fmt.Fprintln(os.Stderr, errPrefix, err)

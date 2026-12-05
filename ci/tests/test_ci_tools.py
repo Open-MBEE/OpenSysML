@@ -388,6 +388,40 @@ class WatcherTest(Stub):
         self.assertIn("(#8 not admitted)", self.text("watch.log"))
         self.assertEqual((st["holders"], [e["pr"] for e in st["queue"]]), ({}, [8]))
 
+    def test_merge_queue_jobs_waiting_for_the_projects_own_runners_hold_nothing(self):
+        mg = {"id": 900, "name": "PR", "head_branch": "gh-readonly-queue/develop/pr-5-abc", "head_sha": "e" * 40, "status": "in_progress"}
+        jobs = {"jobs": [{"status": "queued", "labels": ["self-hosted", "linux"]}, {"status": "waiting", "labels": ["self-hosted-arm"]},
+                         {"status": "in_progress", "labels": ["ubuntu-24.04"]}, {"status": "queued", "labels": ["ubuntu-24.04"]},
+                         {"status": "queued"}]}
+
+        def waiting(prefix, status="in_progress", jobs=jobs):
+            # The stub gh ignores --jq, so the filter the watcher sent is run through jq itself.
+            self.write("config.json", {"repo": REPO, "cap": 1, "checkout": self.dir, "own_runner_label_prefix": prefix})
+            self.write("auth_rerun.json", [{"pr": 7, "run": 555, "head": "0000000000"}])
+            os.remove(self.calls_file) if os.path.exists(self.calls_file) else None
+            self.pass_rules([], mg_runs=[mg], extra=[
+                [r"^run list .*--status in_progress --event merge_group", [{"databaseId": 900, "status": status}], 0],
+                [r"^api repos/Example/Repo/actions/runs/900/jobs", 0, 0], [r"^run rerun 555 --failed", "", 0]])
+            log = self.run_once()
+            flt = [c.split(" --jq ", 1)[1] for c in self.calls() if c.startswith("api repos/Example/Repo/actions/runs/900/jobs")][0]
+            return int(subprocess.run(["jq", flt], input=json.dumps(jobs), capture_output=True, text=True, check=True).stdout), log
+
+        n, log = waiting("self-hosted")
+        self.assertEqual(n, 2)
+        self.assertNotIn("merge-queue first", log)
+        self.assertEqual([c.split()[2] for c in self.calls() if c.startswith("run rerun")], ["555"])
+        self.assertEqual(waiting(None)[0], 4)
+        self.assertEqual(waiting('a"b')[0], 4)
+        # A queued run counts unless every job it has waiting is for the project's own runners.
+        self.assertEqual(waiting("self-hosted", "queued")[0], 2)
+        n, log = waiting("self-hosted", "queued", {"jobs": jobs["jobs"][:2]})
+        self.assertEqual(n, 0)
+        self.assertNotIn("merge-queue first", log)
+        self.assertEqual(waiting("self-hosted", "queued", {"jobs": []})[0], 1)
+        with self.assertRaises(IndexError):  # no prefix: the run is waiting without its jobs being read
+            waiting(None, "queued")
+        self.assertEqual([c for c in self.calls() if c.startswith("run rerun")], [])
+
     def test_waiting_merge_queue_still_counts_a_started_pinned_run(self):
         self.write("pinned.json", [7])
         mg = {"id": 900, "name": "PR", "head_branch": "gh-readonly-queue/develop/pr-5-abc", "head_sha": "e" * 40, "status": "in_progress"}
@@ -1174,6 +1208,29 @@ class StarveSweepTest(Stub):
         self.starved_rules(10, [{"status": "in_progress", "created_at": stamp(10)}, {"status": "queued", "created_at": stamp(1)}])
         self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
         self.assertEqual(sorted(self.cancels()), ["21", "23", "24"])
+
+    def test_jobs_waiting_for_the_projects_own_runners_do_not_starve_the_group(self):
+        own = {"status": "queued", "labels": ["self-hosted", "linux"]}
+        self.starved_rules(10, [{"status": "in_progress", "labels": ["ubuntu-24.04"]}, own])
+        self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+        self.assertEqual(sorted(self.cancels()), ["21", "23", "24"])
+        os.remove(self.calls_file)
+        self.write("config.json", {"repo": REPO, "cap": 4, "checkout": self.dir, "own_runner_label_prefix": "self-hosted"})
+        self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+        self.assertEqual(self.cancels(), [])
+        self.assertIn("heartbeat: mq waiting=no starved=no", self.text("watch.log"))
+        # A job for a shared runner beside it still starves the group.
+        self.starved_rules(10, [own, {"status": "queued", "labels": ["ubuntu-24.04"]}, {"status": "waiting"}])
+        self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+        self.assertEqual(sorted(self.cancels()), ["21", "23", "24"])
+        # A queued run counts unless every job it has waiting is for the project's own runners.
+        queued = [r"event=merge_group&status=in_progress", {"workflow_runs": [
+            {"id": 900, "status": "queued", "created_at": stamp(10), "head_branch": "gh-readonly-queue/develop/pr-1-x"}]}, 0]
+        for mg_jobs, state in (([own], "waiting=no starved=no"), ([], "waiting=yes starved=no"), ([own, {"status": "queued"}], "waiting=yes starved=yes")):
+            open(os.path.join(self.dir, "watch.log"), "w").close()
+            self.starved_rules(10, mg_jobs, extra=[queued])
+            self.assertEqual(starve_sweep.main(["--config", self.config, "--once"]), 0)
+            self.assertIn(f"heartbeat: mq {state}", self.text("watch.log"))
 
     def test_every_event_is_a_candidate_except_protected_runs(self):
         self.cap(2)

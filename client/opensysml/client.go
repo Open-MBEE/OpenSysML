@@ -176,7 +176,7 @@ type Client interface {
 	// the oslc_query capability.
 	QueryOSLC(ctx context.Context, model *Model, oslc string) ([]QueryElement, error)
 
-	// QueryAsView is Query answering the selection with its QVTS::QueryResult view; a path error
+	// QueryAsView is Query answering the selection with its QVTSView::QueryResult view; a path error
 	// carries its view in the StatusError. Requires query_result_view.
 	QueryAsView(ctx context.Context, model *Model, query Query) (*QueryAnswer, error)
 
@@ -192,6 +192,11 @@ type Client interface {
 	// ElementPropertiesByID is ElementProperties of the element carrying an element form
 	// id or a symbol id, the id never read as a name.
 	ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesIncludingImplied is ElementProperties of the model with its implied relationships
+	// included (KerML 8.3.2.1), as Convert's include-implied form writes it: every element states
+	// isImpliedIncluded and owns the relationships the semantic constraints imply, so a succession's
+	// unwritten source end has its ReferenceSubsetting. Needs CapabilityElementPropertiesImplied.
+	ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error)
 
 	// RunDocumentQuery runs the named document query, binding its entry
 	// parameters — to elements, scalars, or objects the service holds for the
@@ -203,7 +208,7 @@ type Client interface {
 	// query, as RunDocumentQuery runs one. Requires inline_document_query.
 	RunInlineDocumentQuery(ctx context.Context, model *Model, expression string, bindings ...Binding) (*Rows, error)
 
-	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTS::QueryResult
+	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTSView::QueryResult
 	// view; a path or model error carries its view in the StatusError. Requires query_result_view.
 	RunDocumentQueryAsView(ctx context.Context, model *Model, queryID string, bindings ...Binding) (*Rows, error)
 
@@ -321,6 +326,7 @@ type parseOptions struct {
 	language string
 	strict   bool
 	base     string
+	keep     *bool
 }
 
 // WithBaseModel relates ParseDocuments to a previous model of the same documents, so
@@ -331,6 +337,12 @@ func WithBaseModel(base *Model) ParseOption {
 		hash = base.Hash
 	}
 	return func(o *parseOptions) { o.base = hash }
+}
+
+// WithKeep(false) answers a transient parse without evicting or promoting a cached
+// model; omitting it keeps the model. Requires parse_sources_keep.
+func WithKeep(keep bool) ParseOption {
+	return func(o *parseOptions) { o.keep = &keep }
 }
 
 // WithLanguage names the notation of inline content: LanguageSysML (the
@@ -534,10 +546,16 @@ func (c *client) ParseDocuments(ctx context.Context, documents []Document, opts 
 			return nil, err
 		}
 	}
+	if options.keep != nil {
+		if err := c.requireCapabilities(ctx, CapabilityParseSourcesKeep); err != nil {
+			return nil, err
+		}
+	}
 	req := &pb.ParseSourcesRequest{
 		Documents:         make([]*pb.SourceDocument, 0, len(documents)),
 		StrictConformance: options.strict,
 		BaseModelHash:     options.base,
+		Keep:              options.keep,
 	}
 	for _, doc := range documents {
 		pbDoc := &pb.SourceDocument{}
@@ -594,6 +612,12 @@ func parseRequest(opts []ParseOption) (*pb.ParseFileRequest, error) {
 			Message: "WithBaseModel applies to ParseDocuments: a model of one document has no documents to relate",
 		}
 	}
+	if options.keep != nil {
+		return nil, &StatusError{
+			Code:    CodeInvalidArgument,
+			Message: "WithKeep applies to ParseDocuments: a model of one document is always kept",
+		}
+	}
 	return &pb.ParseFileRequest{
 		Language:          options.language,
 		StrictConformance: options.strict,
@@ -629,7 +653,8 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}, nil
 }
 
-// DiagnosticsOption selects the lints Diagnostics reports.
+// DiagnosticsOption selects the lints Diagnostics reports. Options run in order over the request sent, after
+// ModelHash is set, so one written outside this package can overwrite it and ask about another model.
 type DiagnosticsOption func(*pb.DiagnosticsRequest)
 
 // DisableLint leaves the named lint codes out, as sysml -disable-lint does.
@@ -666,7 +691,8 @@ func (c *client) Diagnostics(ctx context.Context, model *Model, opts ...Diagnost
 	return diagnosticsFromProto(resp.Diagnostics), nil
 }
 
-// SymbolOption widens what LookupSymbol asks the service to report.
+// SymbolOption widens what LookupSymbol asks the service to report. Options run in order over the request sent, after
+// ModelHash, SymbolId and ResolveName are set, so one written outside this package can overwrite them (README, Stability).
 type SymbolOption func(*pb.GetSymbolRequest)
 
 // WithLibraryMembers lists the members inherited from standard-library content

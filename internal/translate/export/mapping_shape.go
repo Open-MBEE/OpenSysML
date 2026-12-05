@@ -60,9 +60,18 @@ func mappingHasElementName(graph *rdf.Graph, subject rdf.Term) bool {
 	return false
 }
 
-func mappingHasMemberName(graph *rdf.Graph, subject rdf.Term) bool {
-	return graph.HasProperty(subject, rdf.SysML+pMemberName) ||
-		graph.HasProperty(subject, rdf.SysML+pMemberShortName)
+// mappingMembershipNamesType reports a member its membership alone names that is no feature — a port definition's
+// conjugate: a nameless feature takes its membership's name from the feature it redefines, and stays positional.
+func mappingMembershipNamesType(graph *rdf.Graph, membership, member rdf.Term) bool {
+	if !graph.HasProperty(membership, rdf.SysML+pMemberName) && !graph.HasProperty(membership, rdf.SysML+pMemberShortName) {
+		return false
+	}
+	for _, typ := range graph.ObjectsView(member, rdf.RDFType) {
+		if ontology.IsAncestorOrSelf(ontology.LocalName(typ.Value), "Feature") {
+			return false
+		}
+	}
+	return true
 }
 
 func mappingHasIdentity(graph *rdf.Graph, subject rdf.Term) bool {
@@ -283,6 +292,16 @@ func mappingExpressionBodyMemberSubject(graph *rdf.Graph, subject rdf.Term) bool
 	return false
 }
 
+// mappingExpressionBodyParameter reports whether the subject is a parameter an expression body
+// declares (`{ in k { … } … }`): the expression writes it and what its own body declares.
+func mappingExpressionBodyParameter(graph *rdf.Graph, subject rdf.Term) bool {
+	if graph == nil || !strings.HasPrefix(subject.Value, rdf.Expression) {
+		return false
+	}
+	body := firstIRI(graph, firstIRI(graph, subject, pOwningMembership), pMembershipOwningNamespace)
+	return body.IsIRI() && slices.Contains(graph.ObjectsView(body, rdf.OpenSysML+"bodyParameter"), subject)
+}
+
 // MappingMembershipMemberIsElement reports whether the forward mapping emits a
 // membership's member as an Element rather than as an expression part.
 func MappingMembershipMemberIsElement(graph *rdf.Graph, membership, member rdf.Term) bool {
@@ -342,7 +361,7 @@ func mappingMembershipMemberIsElementUncached(
 	if mappingExpressionType(graph, owner) && !ownerIsElement {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(graph, owner) {
+	if mappingExpressionBodyMemberSubject(graph, owner) || mappingExpressionBodyParameter(graph, owner) {
 		return false
 	}
 	// A `for` loop's variable is written in the loop's head, not as a member of its body.
@@ -356,12 +375,9 @@ func mappingMembershipMemberIsElementUncached(
 		return false
 	}
 	if owner.IsIRI() && !ownerIsElement && !resultExpression {
-		// A nameless feature its FeatureMembership names — a flow end's ReferenceUsage, named by
-		// the feature it redefines — is positional under a positional owner, as the end is.
-		if context.conforms(graph, membership, "FeatureMembership") && !mappingHasElementName(graph, member) {
-			return false
-		}
-		return mappingHasElementName(graph, member) || mappingHasMemberName(graph, membership)
+		// A nameless feature its membership names — a flow end's ReferenceUsage or an expression's
+		// parameter, named by the feature it redefines — is positional under a positional owner, as the end is.
+		return mappingHasElementName(graph, member)
 	}
 	if context.conforms(graph, membership, "TransitionFeatureMembership") {
 		for _, typ := range graph.ObjectsView(member, rdf.RDFType) {
@@ -376,7 +392,7 @@ func mappingMembershipMemberIsElementUncached(
 		return true
 	}
 	if !parameter && context.conforms(graph, membership, "FeatureMembership") {
-		if mappingHasElementName(graph, member) || mappingHasMemberName(graph, membership) {
+		if mappingHasElementName(graph, member) {
 			return true
 		}
 		if mappingTransitionLink(graph, membership, member, owner, context) {
@@ -394,18 +410,14 @@ func mappingMembershipMemberIsElementUncached(
 			return true
 		}
 	}
-	if mappingHasElementName(graph, member) || mappingHasMemberName(graph, membership) {
+	if mappingHasElementName(graph, member) || mappingMembershipNamesType(graph, membership, member) {
 		return true
 	}
-	if !graph.HasProperty(member, rdf.OpenSysML+"memberIndex") || mappingExpressionType(graph, member) {
+	// An expression's own parameter is a part of it whatever name it takes from the parameter it redefines.
+	if parameter && mappingExpressionType(graph, owner) && mappingHasExactType(graph, member, "Feature") {
 		return false
 	}
-	if (context.conforms(graph, membership, "ParameterMembership") ||
-		context.conforms(graph, membership, "ReturnParameterMembership")) &&
-		mappingExpressionType(graph, owner) && mappingHasExactType(graph, member, "Feature") {
-		return false
-	}
-	return true
+	return graph.HasProperty(member, rdf.OpenSysML+"memberIndex") && !mappingExpressionType(graph, member)
 }
 
 // mappingTransitionLink reports the transitionLink a transition owns last (transitionLinkMember): a nameless

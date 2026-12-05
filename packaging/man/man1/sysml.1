@@ -124,7 +124,7 @@ place \(em and report its rows, as \-run\-inline\-query
 .TP
 .BR \-as\-view " \fIfile\fP"
 Write the answer of each \-run\-query, \-run\-inline\-query or \-query into
-this file as a QVTS::QueryResult view, or with \- print it in place of the
+this file as a QVTSView::QueryResult view, or with \- print it in place of the
 rows: the selected elements exposed, or a path or model error's frontier and
 finding elements, with the query, source, outcome and provenance
 .TP
@@ -1384,7 +1384,7 @@ the project's own well\-known library directory (.sysand/lib).
 .TP
 .B OPENSYSML_MAX_STEPS
 Expression evaluations one run may spend before it is reported as a runaway.
-Default 10000000.
+Default 650000.
 .TP
 .B OPENSYSML_MAX_ACTION_STEPS
 Token\-flow steps one action run may perform. Default 1000000.

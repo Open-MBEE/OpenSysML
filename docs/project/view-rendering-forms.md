@@ -26,6 +26,17 @@ action, case and mixed kinds are produced from the model — the behavior kinds 
 `StateGraph` and `ActionGraph` the runtime executes — and nothing in the rendering is text of any
 diagram language.
 
+Each node, port and edge also carries the `ElementID` of the element it stands
+for: the id the API element form writes for it, which the renderer reads from a
+table its frontend supplies (`view.ElementIDs`) rather than minting one, so a
+rendered id is always one `GetElementProperties` reads back. A relationship edge
+carries its relationship element's id. It is separate from the node's own `id`,
+which only names it within one rendering, and is empty where no table is
+supplied, as in the WebAssembly engine, which links no converter. The structured
+transports expose it as `elementId`, so a canvas can address an element without
+resolving its identity again, and a written form's `{id}` link anchor fills with
+the same id; a form written without `{id}` is unchanged.
+
 What a kind walks into nodes is model content. A view's own bookkeeping is left out of every
 kind, by the one member walk the kinds share (`contentKind` in `tree.go`): a
 [DiagramLayout](diagram-layout-annotations.md) annotation — a `Canvas`, `Layout` or `Route`,
@@ -199,8 +210,8 @@ What each of the other graphs draws, as nodes from the exposed set and edges bet
 
 | Kind | Nodes | Edges (`EdgeKind`) |
 | --- | --- | --- |
-| `requirement` | requirement and concern definitions and usages, labelled with their short name as `id` and the first line of their documentation or text, and the drawn ends of the relationships below | `satisfy` (from the satisfying feature), `verify` (from each verification case whose objectives verify it: its own, and those it inherits and does not redefine or restate by name, as the runtime runs them), `derive` (a `#derivation` connection's `derivedRequirement` from its `originalRequirement`), `refine` (a `#refinement` dependency), `allocate`, `specialization`, `typing`, and a requirement's `«subject»`, `«actor»` and `«stakeholder»` (a composition or reference edge to the definition typing the feature, named by the role and the feature; a role redeclared without a type goes to the type of the feature it redefines, and a role the filter draws as a node keeps the role on the edge from its owner) |
-| `definition` | definitions and usages | `specialization` (subclassification, subsetting — a same-named subsetting to the inherited feature, as `DirectSupertypes` reads it — redefinition), `typing` (a drawn usage to its definition), `composition` (a drawn owner to a composite usage drawn as a node, its multiplicity at the usage's end; or, for a usage of the owner's that is not drawn, the owner to the drawn definitions typing it, named by the usage) and `reference` (a usage the model derives as non-composite — `ref`, attribute, port outside a port, end, directed or enumeration usage — likewise) |
+| `requirement` | requirement and concern definitions and usages, labelled with their short name as `id` and the first line of their documentation or text, and the drawn ends of the relationships below | `satisfy` (from the satisfying feature), `verify` (from each verification case whose objectives verify it: its own, and those it inherits and does not redefine or restate by name, as the runtime runs them), `derive` (a `#derivation` connection's `derivedRequirement` from its `originalRequirement`), `refine` (a `#refinement` dependency), `allocate`, `specialization`, `typing`, and a requirement's `«subject»`, `«actor»` and `«stakeholder»` (a composition or reference edge to the definition typing the feature, named by the role and the feature; a role redeclared without a type goes to the type of the feature it redefines, and a role the filter draws as a node keeps the role on the edge from its owner), and `containment` (a drawn definition to a drawn definition it owns, as in the requirements group of the specification's Figure 70) |
+| `definition` | definitions and usages | `specialization` (subclassification, subsetting — a same-named subsetting to the inherited feature, as `DirectSupertypes` reads it — redefinition), `typing` (a drawn usage to its definition), `composition` (a drawn owner to a composite usage drawn as a node, its multiplicity at the usage's end; or, for a usage of the owner's that is not drawn, the owner to the drawn definitions typing it, named by the usage) and `reference` (a usage the model derives as non-composite — `ref`, attribute, port outside a port, end, directed or enumeration usage — likewise), and `containment` (a drawn definition to a drawn definition it owns) |
 | `package` | packages | `containment` (an owned package) and `import` (a membership or namespace import, recursive or not, to the package it names, or to the package owning the member it names, labelled `::<member>`; one edge per import declaration, linked to it) |
 
 A relationship end that does not resolve draws no edge and is listed as a notice, and a cycle (mutually recursive part
@@ -451,7 +462,18 @@ The edges come in the nodes' order, an owner's before its members' own. Each is 
 draws from the container's border; DOT and Mermaid write nothing for it, since Graphviz cannot clip
 an edge at a cluster holding its other end and a flowchart has no edge from a subgraph's border,
 both running it from an invisible anchor inside the container instead — the nesting is the drawing
-of the membership there, as it was. Only the member's own membership is left out (`nestedMembership`:
+of the membership there, as it was. The VS Code diagram panel draws the rendering's nodes and edges
+itself and follows DOT and Mermaid: it draws no edge for the own membership of a member drawn inside
+its owner's box, or pinned on its border, and its Relations list does not count one; a member the
+model places outside its owner's box keeps the edge. What the undrawn edge of a nested usage said, the
+usage's label says in all three (`Rendering.nestedFeatures`, `featureMemberships` in the panel): a
+referential usage of a kind that could be composite (a part, an item, an occurrence, an action and
+the like) is `ref` before its kind keyword and after its modifiers, `«ref part»`,
+`«abstract ref part»`; a kind that settles it alone takes none (an attribute, a port, an end, a
+subject, a `perform`, an `exhibit`, a succession), nor does a feature the standard library declares,
+and the multiplicity follows the name, `wheels[4] : Wheel`, when
+multiplicities are shown. The forms that draw the edge keep its diamond and end label and the plain
+node label. Only the member's own membership is left out (`nestedMembership`:
 declared where the member's node was); a relationship stated about a nested member, such as
 `require inner;` beside `constraint inner`, keeps its edge in every form. A member a view exposes
 apart from its owner is a separate node in every form, and the edge is drawn to it. A `Route` about a nested usage steers its membership
@@ -1821,12 +1843,23 @@ Pilot visualizer does; the specification leaves what a rendering draws to the to
 §10.2). Four mechanisms bound it, all applied by the containment walks (`Renderer.walkMembers`,
 `Renderer.walkBound`), so the DOT, Mermaid, PlantUML, D2 and text forms and `Rendering.Data` agree:
 
-- **`expose` and `filter`** (SysML v2 §7.24, normative). What a view exposes are its roots; its
+- **`expose` and `filter`** (SysML v2 §7.26, normative). What a view exposes are its roots; its
   filter conditions — `filter` members, the `[…]` clauses of its `expose` lines, and those
   inherited from its view definition and that definition's supertypes — also decide which contained
   members the walk draws beneath each root: a member a condition rejects is not drawn, nor its
   subtree. The one admission (`semantics.Model.SatisfiesElementFilter`) decides roots and children
-  alike. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
+  alike. A `filter` member holds for every member; the `[…]` clause of an `expose` bounds only
+  what that expose brings in, and the view draws the union of its exposes — a view exposing
+  `P::**[@SysML::RequirementDefinition]` and `P::**[@SysML::ActorMembership]` draws a nested
+  requirement definition under its owner, though it is no actor membership. A member an expose reaches and
+  its clause rejects is not drawn, whatever the clause of another expose says. An expose stating a clause
+  also judges what lies beneath its reach: a member an exposed element inherits counts as reached by the
+  `::*` or `::**` expose of that element, and every member below what a `P::x[…]` or `P::*[…]` reaches is
+  judged by that expose's clause though the expose is not recursive, along with the comments, documentation
+  and textual representations in the bodies of those members. A member under no such reach, one an element
+  exposed without a clause contains (`expose P::x;` beside another expose's clause), is drawn when it passes
+  the clause of one of the view's exposes. An element the caller includes in a rendering is drawn where the walk
+  reaches it whatever the conditions say, so a connection ending at it is drawn. So `filter @SysML::PartUsage;` prunes attributes and ports from a part tree, and a
   standard metadata marker blacklists single elements:
 
   ```sysml
@@ -1910,7 +1943,7 @@ A whitelist is the filter's other direction: `expose rover::**[@Shown]` selects 
 elements and draws each as a root, the condition pruning their unmarked contents as any filter
 does, and nothing synthesizes the ancestors between them; `filter @Shown` on `expose rover`
 rejects an unmarked root and renders empty, naming the filter. The specification's filter
-conditions exclude, they never add (SysML v2 §7.24), so a picture of a few deep elements with
+conditions exclude, they never add (SysML v2 §7.26), so a picture of a few deep elements with
 their context is stated by exposing the context and bounding its `depth`, not by a whitelist.
 
 ## Surfaces

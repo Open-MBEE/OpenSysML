@@ -162,3 +162,40 @@ func TestConcurrentLoadsShareTheConverterLimit(t *testing.T) {
 		}
 	}
 }
+
+// TestAConverterInstalledAfterALoadChecksTheBody pins that a service started once the
+// converter is there checks the unchanged body rather than answering the earlier warning.
+func TestAConverterInstalledAfterALoadChecksTheBody(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the converter double is a shell script")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh to run the converter double")
+	}
+	scratch := t.TempDir()
+	ran, converter := filepath.Join(scratch, "ran"), filepath.Join(scratch, "asciidoctor-json")
+	t.Setenv(markup.AsciiDocEnv, converter)
+	model := strings.Replace(strings.Replace(markupBodyModel, "markdown", "asciidoc", 1), "%s", "mount", 1)
+	request := &pb.ParseSourcesRequest{Documents: inlineDocuments("report.sysml", model)}
+	cache, _ := recordCacheIn(t)
+	parsed, err := recordingService(t, cache).ParseSources(context.Background(), request)
+	if err != nil || len(parsed.Diagnostics) != 1 || parsed.Diagnostics[0].Code != "document-plan-markup-tool-missing" {
+		t.Fatalf("loaded with %v, %v, want the one warning of the missing converter", parsed.GetDiagnostics(), err)
+	}
+	script := "#!/bin/sh\n: >'" + ran + "'\ncat >/dev/null\necho '{\"blocks\":[]}'\n"
+	if err := os.WriteFile(converter, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+		t.Fatal(err)
+	}
+	parsed, err = recordingService(t, cache).ParseSources(context.Background(), request)
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	for _, d := range parsed.Diagnostics {
+		if d.Code == "document-plan-markup-tool-missing" {
+			t.Errorf("the restarted service answers the earlier warning: %v", d)
+		}
+	}
+	if _, err := os.Stat(ran); err != nil {
+		t.Errorf("the converter was not run on the unchanged body: %v", err)
+	}
+}

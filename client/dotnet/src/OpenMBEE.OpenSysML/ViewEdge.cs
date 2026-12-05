@@ -17,6 +17,7 @@ public sealed record ViewEdge
     /// <param name="origin">Where it is declared; null when the service located it nowhere.</param>
     /// <param name="route">The waypoints it follows, in order; copied.</param>
     /// <param name="style">How a style draws it; null when no style colours it.</param>
+    /// <param name="elementId">The id the model's written forms give the relationship; empty when no element declares the edge.</param>
     /// <exception cref="ArgumentNullException">An argument other than the origin or style is null.</exception>
     /// <exception cref="ArgumentException">A waypoint is null.</exception>
     internal ViewEdge(
@@ -29,7 +30,8 @@ public sealed record ViewEdge
         string kind,
         SourceSpan? origin,
         IEnumerable<ViewPoint> route,
-        ViewStyle? style)
+        ViewStyle? style,
+        string elementId)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
@@ -38,6 +40,7 @@ public sealed record ViewEdge
         ArgumentNullException.ThrowIfNull(label);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(kind);
+        ArgumentNullException.ThrowIfNull(elementId);
         From = from;
         To = to;
         FromPort = fromPort;
@@ -48,6 +51,7 @@ public sealed record ViewEdge
         Origin = origin;
         Route = new ValueList<ViewPoint>(route);
         Style = style;
+        ElementId = elementId;
     }
 
     /// <summary>The <see cref="ViewNode.Id"/> the edge leaves.</summary>
@@ -79,4 +83,10 @@ public sealed record ViewEdge
 
     /// <summary>How a style draws the edge; null when no style colours it.</summary>
     public ViewStyle? Style { get; }
+
+    /// <summary>
+    /// The id the model's written forms give the relationship, which stays the same across renderings; empty when no
+    /// element declares the edge.
+    /// </summary>
+    public string ElementId { get; }
 }

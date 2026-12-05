@@ -256,6 +256,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	}
 	w.nodes[sym] = append(w.nodes[sym], node)
 	w.sites = append(w.sites, drawnSite{sym: sym, at: edgeEnd{node: node}})
+	defer w.out.under(sym)()
 	w.pinPorts(node, sym)
 	w.pinParameters(node, sym)
 	r.notesOf(w.view, sym, node.ID, w.out)
@@ -280,7 +281,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			}
 			continue
 		}
-		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(sym, member) {
+		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(w.out.ownersTo(sym), member) {
 			skipped = true
 			continue
 		}
@@ -330,7 +331,7 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(port) {
 			continue
 		}
-		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, localName(port), w.out))
+		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
 }
 
@@ -354,7 +355,7 @@ func (w *featureWalk) pinParameters(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(parameter) {
 			continue
 		}
-		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, localName(parameter), w.out))
+		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, parameter.Name, w.out))
 	}
 }
 
@@ -582,7 +583,7 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	style := r.edgeDress(w.view, connector, resolved[0].node.ID, resolved[1].node.ID, out)
 	noteEnd := len(out.Notes)
 	if kind == EdgeConnection && nary(len(resolved)) {
-		w.naryConnection(connector, within, ends, resolved, r.unsteeredRoute(w.view, connector, out), style)
+		w.naryConnection(connector, within, ends, resolved, r.dotRoute(w.view, connector, out), style)
 		// The connection's notes, anchored on its first two ends by edgeDress, sit at the dot.
 		for i := notes; i < len(out.Notes); i++ {
 			out.Notes[i].Anchor, out.Notes[i].EdgeFrom, out.Notes[i].EdgeTo = w.nodes[connector][len(w.nodes[connector])-1].ID, "", ""
@@ -913,7 +914,7 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
-	return qualifiedText(usage.FlowEnds.Payload)
+	return payloadName(usage.FlowEnds)
 }
 
 // isBindingUsage reports whether a symbol is a binding equating two features,

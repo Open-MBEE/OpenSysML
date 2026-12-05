@@ -44,6 +44,9 @@ type CachedDocument struct {
 	// answered from it; nil when the document was not analyzed.
 	Unfiltered []diag.Diagnostic
 	Warnings   []string
+	// parseWarnings are the parser's warnings, kept on documents parsed here
+	// so the parse can be stored losslessly.
+	parseWarnings []parser.Diagnostic
 	// proto is Diagnostics and Warnings converted to protobuf, once per document;
 	// a lineage hands the same cell to the next model when neither changed.
 	proto *protoDiagnostics
@@ -119,6 +122,10 @@ type CachedModel struct {
 	// GetElementProperties, built on first use.
 	elementReaderOnce  sync.Once
 	elementReaderValue *elementReader
+	// impliedElementReaderValue is the same over the model with its implied relationships
+	// included, for a request stating include_implied.
+	impliedElementReaderOnce  sync.Once
+	impliedElementReaderValue *elementReader
 	// propertyTable is the reflective property table the query translator
 	// reads, built once per model.
 	queryTableOnce sync.Once
@@ -242,6 +249,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+		m.symCtx.LibraryName = elementform.LibraryName
 	})
 	return m.symCtx
 }
@@ -328,6 +336,13 @@ func (m *CachedModel) LookupElementID(id string) []*symbols.Symbol {
 	return sc.LookupID(id)
 }
 
+// UnrecordedID is symbolfacts.Context.UnrecordedID under the symbol context's lock.
+func (m *CachedModel) UnrecordedID(id string) error {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return sc.UnrecordedID(id)
+}
+
 // ResolveName reads a string stated without a lookup kind as a qualified name from the root
 // first, then as an id (see symbolfacts.Context.Resolve), under the symbol context's lock.
 func (m *CachedModel) ResolveName(name string) []*symbols.Symbol {
@@ -383,6 +398,19 @@ func (c *Cache) Get(hash string) (*CachedModel, bool) {
 	c.lruList.MoveToFront(elem)
 	entry := elem.Value.(*cacheEntry)
 	return entry.value, true
+}
+
+// Peek retrieves a model without refreshing its LRU position: a transient parse
+// reuses a kept answer and resolves a base hash without changing eviction.
+func (c *Cache) Peek(hash string) (*CachedModel, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	elem, ok := c.items[hash]
+	if !ok {
+		return nil, false
+	}
+	return elem.Value.(*cacheEntry).value, true
 }
 
 // Put adds a model to cache, evicting LRU if at capacity

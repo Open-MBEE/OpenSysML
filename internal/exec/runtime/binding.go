@@ -321,8 +321,6 @@ func (ctx *Context) bindingsForFeature(typeSym *symbols.Symbol, name string) []l
 	return bindings
 }
 
-// bindingLinksNothing reports a binding with an end or connector multiplicity of [0],
-// which links no value and so constrains neither feature (KerML 1.0 §7.4.9.2).
 // bindingLinks is how many links the binding states it makes, its own lower bound; one, and
 // not stated, where it gives none.
 func (ctx *Context) bindingLinks(binding lower.Binding) (links int64, stated bool) {
@@ -334,11 +332,19 @@ func (ctx *Context) bindingLinks(binding lower.Binding) (links int64, stated boo
 }
 
 func (ctx *Context) bindingLinksNothing(binding lower.Binding) bool {
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0 {
+	return binding.LinksNothing(ctx.model.semantics)
+}
+
+// bindingStatesLinks reports a binding stating how many links it makes, on itself or an end: one that may
+// link only some of the values of the features it binds, which so stay two features.
+func (ctx *Context) bindingStatesLinks(binding lower.Binding) bool {
+	if _, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok {
 		return true
 	}
+	one := semantics.Bound{Value: 1, Known: true}
 	for _, end := range binding.Ends {
-		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0 {
+		// An end stated as the one link each value has by default states nothing more.
+		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok && r != (semantics.Range{Lower: one, Upper: one}) {
 			return true
 		}
 	}
@@ -869,7 +875,7 @@ func (ctx *Context) ownEndpointValue(loc bindingLocation) (Value, bool, error) {
 // wholeBindingCounts checks the value a whole binding identifies its ends with against the cross
 // multiplicity of each end and the number of links the connector declares, one per value.
 func (ctx *Context) wholeBindingCounts(binding lower.Binding, val Value) error {
-	count := int64(len(elementsOf(val)))
+	count := elementCount(&val)
 	for end := range binding.Ends {
 		if cross, stated := ctx.endCross(binding, end); stated && unlinkable(cross) && count > 0 {
 			return ctx.bindingEndCrossError(binding, end, cross)
@@ -966,6 +972,10 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 		attempt.err = err
 		return attempt
 	}
+	// An optional end holding no object of its own gives the other none: the two hold what either is given.
+	if leftSet && !rightSet && ctx.endHoldsNothingOfItsOwn(left, leftValue) || rightSet && !leftSet && ctx.endHoldsNothingOfItsOwn(right, rightValue) {
+		leftSet, rightSet = false, false
+	}
 	for _, endpoint := range []bindingEndpoint{left, right} {
 		for _, loc := range endpoint.locations {
 			if ctx.genuineBindingCycle(featureValueRef{instance: loc.instance.ID, feature: loc.name}, binding.Origin) {
@@ -1056,6 +1066,70 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 	return attempt
 }
 
+// wholeFeatureEnd reports a binding end that is a feature of the binding's holder, whole and not a `default`.
+func wholeFeatureEnd(end lower.BindingEnd) bool {
+	return end.Path != "" && !strings.Contains(end.Path, ".") && end.Index == nil && !end.Default && len(end.Via) == 0
+}
+
+// boundConnectorsOf is the named feature of inst with the connector usages of inst whole-feature
+// bindings make one feature with it, in the order the bindings name them; the name alone where none do.
+func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
+	isConnector := func(name string) bool {
+		fv := inst.FeatureValues[name]
+		return fv != nil && fv.Feature != nil && ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol)
+	}
+	if !isConnector(name) {
+		return []string{name}
+	}
+	whole := func(end lower.BindingEnd) bool { return wholeFeatureEnd(end) && isConnector(end.Path) }
+	var pairs [][2]string
+	for typ := range inst.eachType {
+		for _, binding := range ctx.objectBindings(typ) {
+			if whole(binding.Ends[0]) && whole(binding.Ends[1]) && !ctx.bindingStatesLinks(binding) {
+				pairs = append(pairs, [2]string{binding.Ends[0].Path, binding.Ends[1].Path})
+			}
+		}
+	}
+	in := map[string]bool{name: true}
+	for grew := true; grew; {
+		grew = false
+		for _, pair := range pairs {
+			if in[pair[0]] != in[pair[1]] {
+				in[pair[0]], in[pair[1]], grew = true, true, true
+			}
+		}
+	}
+	if len(in) == 1 {
+		return []string{name}
+	}
+	bound := make([]string, 0, len(in))
+	for _, pair := range pairs {
+		for _, end := range pair {
+			if in[end] && !slices.Contains(bound, end) {
+				bound = append(bound, end)
+			}
+		}
+	}
+	return bound
+}
+
+// boundSubsettingFeaturesOf is subsettingFeaturesOf over the named feature and the connector usages bound to it.
+func (ctx *Context) boundSubsettingFeaturesOf(inst *Instance, name string) []EffectiveFeature {
+	bound := ctx.boundConnectorsOf(inst, name)
+	if len(bound) == 1 {
+		return ctx.subsettingFeaturesOf(inst, name)
+	}
+	var out []EffectiveFeature
+	for _, name := range bound {
+		for _, feat := range ctx.subsettingFeaturesOf(inst, name) {
+			if !slices.ContainsFunc(out, func(f EffectiveFeature) bool { return f.Name == feat.Name }) {
+				out = append(out, feat)
+			}
+		}
+	}
+	return out
+}
+
 // readBindingEnds reads the other end first, through its own bindings, so what it holds is what the
 // carrying end becomes; a spread other end is materialized once the carrying end has nothing of its own.
 func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndpoint, otherCarries bool, carryingRead endRead,
@@ -1080,11 +1154,85 @@ func (ctx *Context) readBindingEnds(owner *Instance, carrying, other bindingEndp
 		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
 		return
 	}
+	// An optional connection bound to a required one holds the required one's connectors, unless
+	// a subsetter below it may hold one of its own, which leaves the binding as it was.
+	if !otherSet && carryingRead == endMaterialized &&
+		ctx.endpointConnectorLower(carrying, func(lower int64) bool { return lower == 0 }) &&
+		ctx.endpointConnectorLower(other, func(lower int64) bool { return lower > 0 }) {
+		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
+		if err != nil {
+			return
+		}
+	}
+	// An end making no object of its own holds the one the other end makes, unless its subsetters give it one.
+	if !otherSet && carryingRead == endMaterialized && ctx.endpointMakesNoObject(carrying) {
+		var given bool
+		if given, err = ctx.endpointGivenBelow(carrying); err != nil {
+			return
+		}
+		if given {
+			carryingValue, carryingSet, err = ctx.bindingEndpointValue(carrying, owner, carryingRead)
+			return
+		}
+		otherValue, otherSet, err = ctx.bindingEndpointValue(other, owner, endMaterialized)
+		if err != nil {
+			return
+		}
+	}
 	if otherSet && carryingRead == endMaterialized {
 		carryingRead = endBound
 	}
 	carryingValue, carryingSet, err = ctx.bindingEndpointValue(carrying, owner, carryingRead)
 	return
+}
+
+// endpointConnectorLower reports whether a whole-feature end names one connector usage whose
+// multiplicity has a known finite lower bound that holds.
+func (ctx *Context) endpointConnectorLower(endpoint bindingEndpoint, holds func(int64) bool) bool {
+	if endpoint.expr != nil || endpoint.selects() || len(endpoint.locations) != 1 {
+		return false
+	}
+	fv := endpoint.locations[0].instance.FeatureValues[endpoint.locations[0].name]
+	if fv == nil || fv.Feature == nil || !ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol) {
+		return false
+	}
+	lower := fv.Feature.Multiplicity.Lower
+	return lower.Known && !lower.Infinite && holds(lower.Value)
+}
+
+// endpointMakesNoObject reports a whole-feature end none of whose features, holding nothing yet, makes an object.
+func (ctx *Context) endpointMakesNoObject(endpoint bindingEndpoint) bool {
+	if endpoint.expr != nil || endpoint.selects() {
+		return false
+	}
+	for _, loc := range endpoint.locations {
+		fv := loc.instance.FeatureValues[loc.name]
+		if fv == nil || fv.Feature == nil || fv.Materialized || ctx.holdsData(fv.Feature) ||
+			ctx.makesOwnObjects(fv.Feature, ctx.CompositeTypeOf(fv.Feature)) {
+			return false
+		}
+	}
+	return len(endpoint.locations) != 0
+}
+
+// endpointGivenBelow reports an end one of whose features a feature subsetting it gives a value: one making
+// an object, or one stating a value that is not empty.
+func (ctx *Context) endpointGivenBelow(endpoint bindingEndpoint) (bool, error) {
+	for _, loc := range endpoint.locations {
+		for _, sub := range ctx.holdingSubsetters(loc.instance, loc.name, map[string]bool{}) {
+			if sub.DefaultValue == nil {
+				return true, nil
+			}
+			fv, err := loc.instance.GetFeatureValue(ctx, sub.Name)
+			if err != nil {
+				return false, err
+			}
+			if !isEmptyValue(fv.HeldValue()) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // endpointDeclaresValue reports a feature end whose every feature states a value of its own,
@@ -1637,4 +1785,15 @@ func (ctx *Context) bindingExprText(expr ast.Node, scope *symbols.Scope) string 
 
 func bindingValueText(val Value) string {
 	return FormatValue(val)
+}
+
+// endHoldsNothingOfItsOwn reports a binding end that is one optional feature, whole, read as empty because
+// nothing gave it an object.
+func (ctx *Context) endHoldsNothingOfItsOwn(endpoint bindingEndpoint, value Value) bool {
+	if endpoint.expr != nil || len(endpoint.locations) != 1 || elementCount(&value) != 0 {
+		return false
+	}
+	loc := endpoint.locations[0]
+	fv := loc.instance.FeatureValues[loc.name]
+	return fv != nil && fv.Feature != nil && ctx.emptyButBound(loc.instance, loc.name)
 }

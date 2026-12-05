@@ -3,6 +3,7 @@ package queryexec
 import (
 	"context"
 	"fmt"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"math"
 	"slices"
 	"strconv"
@@ -27,6 +28,9 @@ type Context struct {
 	// ElementID reads the elementId a conversion of the model writes for an
 	// element, or why the model has none; without one, elementId is absent.
 	ElementID func(sym *symbols.Symbol) (string, error)
+	// Rendered opens the table a diagram of the model reads its element ids from (view.OpenElementIDs),
+	// asked when a diagram is drawn; without one a diagram carries none.
+	Rendered func() view.ElementIDs
 	// Identity names an element where a frontend reports it under another
 	// identity than its qualified name; nil keeps the qualified name.
 	Identity func(sym *symbols.Symbol) string

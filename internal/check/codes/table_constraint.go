@@ -185,6 +185,13 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 §8.3.3.3.6 Redefinition",
 	},
 	{
+		Code: "redefinition-resolves-to-nothing", Tier: TierConstraint, Severity: "error",
+		Summary: "a strict-conformance `:>>` naming no member of the declaring type",
+		Meaning: "OpenSysML's strict-conformance export-integrity check: a redefinition replaces a feature the declaring type owns or inherits, but the name resolves only through an import or the enclosing namespace, so the redefinition would export a `redefines` handle with no target. " +
+			"Redefine a member the type declares or inherits, or drop the redefinition. The default mode keeps the looser name lookup.",
+		Spec: "",
+	},
+	{
 		Code: "redefinition-no-derived-name", Tier: TierConstraint, Severity: "warning",
 		Summary: "an unnamed redefinition given a value in a context that names it differently",
 		Meaning: "A member written `:>> x = v` takes the name of what it redefines; here the redefined feature's name differs from what the owner's other members expect, so the value lands on a member the model names otherwise. " +
@@ -199,11 +206,11 @@ var constraintCodes = []Entry{
 		Spec: "KerML 1.0 §8.3.3.3.6 Redefinition",
 	},
 	{
-		Code: "specialization-cycle", Tier: TierConstraint, Severity: "error",
+		Code: "specialization-cycle", Tier: TierConstraint, Severity: "warning",
 		Summary: "a type that specializes itself, directly or through others",
-		Meaning: "Specialization is acyclic: following `:>` from this type leads back to it. " +
-			"Break the cycle by dropping one specialization.",
-		Spec: "KerML 1.0 §8.3.3.1 (specialization is a partial order)",
+		Meaning: "Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. " +
+			"Drop one specialization unless the types are meant to have the same extent.",
+		Spec: "KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)",
 	},
 	{
 		Code: "multiplicity-range", Tier: TierConstraint, Severity: "error",
@@ -539,7 +546,7 @@ var constraintCodes = []Entry{
 		Summary: "`satisfy` in a view body naming no viewpoint",
 		Meaning: "A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. " +
 			"Name a viewpoint usage.",
-		Spec: "SysML v2 §7.24 (views satisfy viewpoints)",
+		Spec: "SysML v2 §7.26 (views satisfy viewpoints)",
 	},
 	{
 		Code: "only-one-view-rendering", Tier: TierConstraint, Severity: "error",

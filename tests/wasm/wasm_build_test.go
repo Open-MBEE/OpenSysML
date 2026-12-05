@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -35,6 +36,32 @@ var wasmTargets = []wasmTarget{
 
 // commands are the commands every target builds.
 var commands = []string{"sysml", "sysml-lsp", "sysml-grpc", "sysml-engine", "sysml-syntax", "sysml-core", "sysml-wasm"}
+
+// makefileValueRecipe matches a Makefile variable holding one whitespace-free value.
+var makefileValueRecipe = regexp.MustCompile(`(?m)^([A-Z_]+) := (\S+)$`)
+
+// makefileValue returns the Makefile's definition of the named variable, so a
+// gate links a command with exactly the flags and tags its recipe passes.
+func makefileValue(t *testing.T, variable string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	for _, m := range makefileValueRecipe.FindAllSubmatch(raw, -1) {
+		if string(m[1]) == variable {
+			return string(m[2])
+		}
+	}
+	t.Fatalf("the Makefile defines no %s matching %s", variable, makefileValueRecipe)
+	return ""
+}
+
+// makefileGCFlags returns the Makefile's definition of the named -gcflags variable.
+func makefileGCFlags(t *testing.T, variable string) string {
+	t.Helper()
+	return makefileValue(t, variable)
+}
 
 // versionStamp is what -version reports after the cross-link: the value the ldflags
 // below set, so a link that dropped the stamps is caught by a run, not by a release.
@@ -78,8 +105,8 @@ const libsDir = "internal/workspace/libs"
 // this run and the Go file embedding it over package libs, so the gate measures what the Makefile builds, not what the tree holds.
 var snapshotOverlay string
 
-// generateSnapshot runs the generator behind `make stdlib-snapshot` into dir and returns the overlay file naming
-// its output. It runs over an overlay deleting snapshot_embedded.go, which a tree holding it without stdlib.snapshot cannot compile.
+// generateSnapshot runs the generator behind `make stdlib-snapshot` into dir and returns the overlay naming its output;
+// it runs over an overlay deleting the generated embed files, which a tree without stdlib.snapshot cannot compile.
 func generateSnapshot(dir string) (string, error) {
 	root, err := repoRoot()
 	if err != nil {
@@ -91,7 +118,9 @@ func generateSnapshot(dir string) (string, error) {
 		return "", err
 	}
 	without, err := writeOverlay(filepath.Join(dir, "generate-overlay.json"), map[string]string{
-		filepath.Join(libs, "snapshot_embedded.go"): "",
+		filepath.Join(libs, "snapshot_embedded.go"):        "",
+		filepath.Join(libs, "snapshot_embedded_native.go"): "",
+		filepath.Join(libs, "snapshot_embedded_wasm.go"):   "",
 	})
 	if err != nil {
 		return "", err
@@ -107,11 +136,17 @@ func generateSnapshot(dir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintf(os.Stderr, "wasm gate: every build embeds the library snapshot generated for this run (%d bytes, %s)\n",
-		info.Size(), time.Since(started).Round(time.Millisecond))
+	infoGz, err := os.Stat(filepath.Join(out, "stdlib.snapshot.gz"))
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(os.Stderr, "wasm gate: every build embeds the library snapshot generated for this run (%d bytes, %d gzipped, %s)\n",
+		info.Size(), infoGz.Size(), time.Since(started).Round(time.Millisecond))
 	return writeOverlay(filepath.Join(dir, "overlay.json"), map[string]string{
-		filepath.Join(libs, "stdlib.snapshot"):      filepath.Join(out, "stdlib.snapshot"),
-		filepath.Join(libs, "snapshot_embedded.go"): filepath.Join(out, "snapshot_embedded.go"),
+		filepath.Join(libs, "stdlib.snapshot"):             filepath.Join(out, "stdlib.snapshot"),
+		filepath.Join(libs, "stdlib.snapshot.gz"):          filepath.Join(out, "stdlib.snapshot.gz"),
+		filepath.Join(libs, "snapshot_embedded_native.go"): filepath.Join(out, "snapshot_embedded_native.go"),
+		filepath.Join(libs, "snapshot_embedded_wasm.go"):   filepath.Join(out, "snapshot_embedded_wasm.go"),
 	})
 }
 
@@ -223,6 +258,20 @@ func link(t *testing.T, target wasmTarget, name, tags, gcflags string) string {
 	return a.path
 }
 
+// linkCommand links one command with the flags its Makefile target builds it under.
+func linkCommand(t *testing.T, target wasmTarget, name string) string {
+	t.Helper()
+	tags, gcflags := "", ""
+	if name == "sysml-lsp" {
+		tags = makefileValue(t, "LSP_WASM_TAGS")
+		gcflags = makefileGCFlags(t, "LSP_WASM_GCFLAGS")
+	}
+	if name == "sysml-wasm" {
+		gcflags = makefileGCFlags(t, "COMBINED_WASM_GCFLAGS")
+	}
+	return link(t, target, name, tags, gcflags)
+}
+
 // wasmModule reports whether the file starts with the WebAssembly magic.
 func wasmModule(path string) error {
 	f, err := os.Open(path)
@@ -258,9 +307,14 @@ func TestWasmBuilds(t *testing.T) {
 					t.Fatalf("GOOS=%s go vet ./...: %v\n%s", target.goos, err, out)
 				}
 			})
+			t.Run("lean language server vets", func(t *testing.T) {
+				if out, err := goFor(target, "vet", "-tags", "sysml_lsp_core", "./internal/frontend/lsp", "./cmd/sysml-lsp"); err != nil {
+					t.Fatalf("GOOS=%s go vet -tags sysml_lsp_core: %v\n%s", target.goos, err, out)
+				}
+			})
 			for _, name := range commands {
 				t.Run("links "+name, func(t *testing.T) {
-					link(t, target, name, "", "")
+					linkCommand(t, target, name)
 				})
 			}
 			if target.goos == "js" {

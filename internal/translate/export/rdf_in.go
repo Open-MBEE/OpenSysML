@@ -76,6 +76,9 @@ type element struct {
 	// against the collapsed property it restates, but never written, since the
 	// notation states the collapsed form.
 	implied bool
+	// inExpression marks a member an expression body declares: the expression
+	// writes it, so it is no member of the declaration holding the expression.
+	inExpression bool
 	// expressions holds the notation of each expression-valued property, keyed
 	// by predicate, resolved from the expression graph the property points at.
 	expressions map[string]string
@@ -745,8 +748,6 @@ type decoder struct {
 	nodeMemberships  map[string]membership
 	nodeMembership   map[string]bool
 	expressionNodes  map[string]bool
-	// assignedValue is set while an assignment's value is written, where no name is invoked with a bare body.
-	assignedValue bool
 	// openBodyMembers are the expression-body members being written, by IRI.
 	openBodyMembers      map[string]bool
 	featureValues        map[string]rdf.Term
@@ -988,6 +989,14 @@ func (d *decoder) linkOwners(order []*element) ([]*element, error) {
 			return nil, err
 		}
 		el.implied = implied
+		el.inExpression = mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(el.iri))
+		if !el.implied && !el.inExpression && mappingExpressionBodyMemberSubject(d.graph, rdf.IRI(parent.iri)) {
+			// The expression writes its member's head and body members only.
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("the element <%s>", el.iri),
+				Note: "a member of an expression's body owns it, and it restates nothing that member's notation writes, so it would be dropped; " + rdfLimitationsNote,
+			}
+		}
 	}
 	return roots, nil
 }
@@ -3100,6 +3109,22 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 		if err != nil {
 			return "", err
 		}
+		// The node's own declaration precedes `accept` (SysML.xtext
+		// AcceptNodeDeclaration); after the payload it would read as the payload's.
+		own, err := d.relationshipWords(el, typedPart, append(slices.Clone(skip), ast.RelVia)...)
+		if err != nil {
+			return "", err
+		}
+		words = append(words, own...)
+		if multPart != "" {
+			words = append(words, strings.TrimSpace(multPart))
+		}
+		typedPart, multPart = "", ""
+		for _, kind := range relationshipOrder {
+			if kind != ast.RelVia {
+				skip = append(skip, kind)
+			}
+		}
 		words = append(words, "accept")
 		words = append(words, acceptWords...)
 		// `via p` is the receiver parameter an AcceptActionUsage names as its
@@ -3526,11 +3551,11 @@ func (d *decoder) isFilterPackageNode(subject rdf.Term) bool {
 	return false
 }
 
-// filterPackageParts is the import a filter package owns and the condition of
-// its ElementFilterMembership, refusing a package that is not one of each,
-// which is all `import X::*[c]` can write.
-func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, rdf.Term, error) {
-	var imports, conditions []rdf.Term
+// filterPackageParts is the import a filter package owns and its filter conditions in the
+// order written, refusing a package without exactly one import and a condition.
+func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, []rdf.Term, error) {
+	var imports, memberships []rdf.Term
+	conditions := map[rdf.Term]rdf.Term{}
 	for _, rel := range d.graph.Objects(pkg, rdf.SysML+pOwnedRelationship) {
 		switch metaclass := d.metaclass(rel); {
 		case ontology.IsAncestorOrSelf(metaclass, mImport):
@@ -3539,38 +3564,61 @@ func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, rdf.T
 			condition, ok := d.graph.Object(rel, rdf.SysML+pCondition)
 			if !ok {
 				if condition, ok = d.graph.Object(rel, rdf.SysML+pMemberElement); !ok {
-					return rdf.Term{}, rdf.Term{}, d.missing(&element{iri: rel.Value}, sysmlPrefix+pCondition, "an element filter states the condition it filters by")
+					return rdf.Term{}, nil, d.missing(&element{iri: rel.Value}, sysmlPrefix+pCondition, "an element filter states the condition it filters by")
 				}
 			}
-			conditions = append(conditions, condition)
+			memberships = append(memberships, rel)
+			conditions[rel] = condition
 		}
 	}
-	if len(imports) != 1 || len(conditions) != 1 {
-		return rdf.Term{}, rdf.Term{}, &UnsupportedError{
+	if len(imports) != 1 || len(memberships) == 0 {
+		return rdf.Term{}, nil, &UnsupportedError{
 			What: fmt.Sprintf("the import <%s>", el.iri),
-			Note: fmt.Sprintf("its filter package owns %d imports and %d element filters, and `import X::*[c]` writes exactly one of each", len(imports), len(conditions)),
+			Note: fmt.Sprintf("its filter package owns %d imports and %d element filters, and `import X::*[c]` writes one import and a filter for each bracket", len(imports), len(memberships)),
 		}
 	}
-	return imports[0], conditions[0], nil
+	ordered := make([]rdf.Term, len(memberships))
+	if !slices.ContainsFunc(memberships, func(membership rdf.Term) bool {
+		return d.graph.HasProperty(membership, rdf.OpenSysML+xMemberIndex)
+	}) {
+		// A graph that states no index (the interchange form) lists them in ownedRelationship order.
+		for i, membership := range memberships {
+			ordered[i] = conditions[membership]
+		}
+		return imports[0], ordered, nil
+	}
+	for _, membership := range memberships {
+		index := intOf(d.graph, membership, rdf.OpenSysML+xMemberIndex)
+		if index < 0 || index >= len(ordered) || ordered[index].Value != "" {
+			return rdf.Term{}, nil, &UnsupportedError{
+				What: fmt.Sprintf("the import <%s>", el.iri),
+				Note: "its filter package's element filters do not state the order they are written in",
+			}
+		}
+		ordered[index] = conditions[membership]
+	}
+	return imports[0], ordered, nil
 }
 
-// importFilter is the filter an import writes in brackets: the condition of
-// its filter package's ElementFilterMembership, agreeing with the collapsed
-// sysx:filter where a graph states one too.
+// importFilter is the filters an import writes in brackets, its filter package's conditions;
+// a lone one agrees with the collapsed sysx:filter where a graph states it too.
 func (d *decoder) importFilter(el *element) (string, error) {
 	collapsed, hasCollapsed := d.stringOf(el, rdf.OpenSysML+xFilter)
 	pkg, ok := d.filterPackageOf(rdf.IRI(el.iri))
 	if !ok {
 		return collapsed, nil
 	}
-	_, condition, err := d.filterPackageParts(el, pkg)
+	_, conditions, err := d.filterPackageParts(el, pkg)
 	if err != nil {
 		return "", err
 	}
-	text, err := d.expressionOperand(condition, el, bindConditional)
-	if err != nil {
-		return "", err
+	texts := make([]string, len(conditions))
+	for i, condition := range conditions {
+		if texts[i], err = d.expressionOperand(condition, el, bindConditional); err != nil {
+			return "", err
+		}
 	}
+	text := strings.Join(texts, "][")
 	if hasCollapsed && collapsed != text {
 		return "", &UnsupportedError{
 			What: fmt.Sprintf("the import <%s>", el.iri),
@@ -4336,7 +4384,7 @@ func (d *decoder) bodyChildren(el *element) []*element {
 	var out []*element
 	for _, child := range el.children {
 		headEnd := child.metaclass == mFlowEnd && d.headEnd(child, el)
-		if child != cross && child != payload && !headEnd && !child.implied && d.metadataSigil(child) != "#" {
+		if child != cross && child != payload && !headEnd && !child.implied && !child.inExpression && d.metadataSigil(child) != "#" {
 			out = append(out, child)
 		}
 	}
@@ -4588,7 +4636,17 @@ func (d *decoder) chainsNames(el *element) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return []string{strings.Join(parts, ".")}, nil
+	// An unresolved qualified name opens its own clause: as a dotted link it would also be
+	// read outward through the enclosing namespaces (KerML 7.2.5) and could bind there.
+	clauses := []string{parts[0]}
+	for i := 1; i < len(parts); i++ {
+		if segments, _ := source.QualifiedNameSegments(links[i].Value); links[i].IsLiteral() && len(segments) > 1 {
+			clauses = append(clauses, parts[i])
+			continue
+		}
+		clauses[len(clauses)-1] += "." + parts[i]
+	}
+	return clauses, nil
 }
 
 func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.RelationshipKind) ([]string, error) {
@@ -4616,6 +4674,13 @@ func (d *decoder) relationshipWords(el *element, multPart string, skip ...ast.Re
 	written := map[headClause]bool{}
 	var words []string
 	clause := func(kind ast.RelationshipKind, names []string) {
+		if kind == ast.RelChains {
+			// `chains` takes one chain, not a list (KerML 8.2.4.3.1 ChainingPart).
+			for _, name := range names {
+				words = append(words, relationshipSyntax[kind], name)
+			}
+			return
+		}
 		text := strings.Join(names, ", ")
 		// A multiplicity no membership places follows the first typing clause.
 		if kind == ast.RelTyping && !placed {
@@ -5066,7 +5131,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	}
 	// An implied element is never written, so a reference inside it is no
 	// spelling a rendering could check.
-	if !el.implied {
+	if !el.implied && !el.inExpression {
 		d.wanted.references[key] = wantedReference{
 			qualified: spelled,
 			written:   written,

@@ -232,8 +232,8 @@ func (c *Context) Model() *semantics.Model {
 		c.model = c.newModel(c.Resolver())
 		// Attach model to resolver for inheritance-aware member resolution
 		c.Resolver().SetModel(c.model)
-		if c.Batch != nil {
-			c.model.SetSourceText(c.Batch.Source)
+		if c.Source != nil {
+			c.model.SetSourceText(c.Source)
 		}
 	}
 	return c.model

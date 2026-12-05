@@ -15,7 +15,7 @@ func TestMembersOfAModelPackageOfALibraryNameKeepNothingPerRequest(t *testing.T)
 	if doc == nil || doc.Scope == nil {
 		t.Fatal("the document has no scope")
 	}
-	members := func() int { return len(ws.MembersOnPath(doc.Scope, []string{"ScalarValues"})) }
+	members := func() int { return len(ws.MembersOnPath(doc.Scope, []string{"ScalarValues"}, false)) }
 	kept := func() int {
 		ws.mu.Lock()
 		defer ws.mu.Unlock()

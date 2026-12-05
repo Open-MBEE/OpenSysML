@@ -26,6 +26,10 @@ type SymbolIDs struct {
 	symbols  map[string]*symbols.Symbol
 	order    []*symbols.Symbol
 	walked   bool
+	// declared, bodies and expressions index the reachable symbols by declaration, built on first use.
+	declared    map[ast.Node]*symbols.Symbol
+	bodies      map[ast.Node]*symbols.Symbol
+	expressions map[ast.Node]*symbols.Symbol
 }
 
 // NewSymbolIDs spells the symbols of model, analyzed over res, by the ids ids
@@ -61,6 +65,118 @@ func (s *SymbolIDs) Of(sym *symbols.Symbol) (string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.of(sym)
+}
+
+// ClauseOf is the relationship owner's declaration states as clause, among those owner owns; nil when it owns none such.
+func (s *SymbolIDs) ClauseOf(owner *symbols.Symbol, clause *ast.Relationship) *symbols.Symbol {
+	if s == nil || owner == nil || clause == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel != nil && rel.Implicit != nil && rel.Implicit.Form == symbols.ImplicitWritten && rel.Implicit.Node == clause {
+			return rel
+		}
+	}
+	return nil
+}
+
+// Declared is the element decl declares in its own right, neither a relationship nor a part another element's
+// expression implies, among the reachable ones; nil when the conversion writes none. A usage written as its
+// statement (`action a assign x := 1;`) is the element of that statement.
+func (s *SymbolIDs) Declared(decl ast.Node) *symbols.Symbol {
+	return s.declaredAs(decl, declaredElement)
+}
+
+// Expression is the element the conversion writes for the expression expr as its owner states it,
+// nil when it writes none.
+func (s *SymbolIDs) Expression(expr ast.Node) *symbols.Symbol {
+	return s.declaredAs(expr, declaredExpression)
+}
+
+// LoopBody is the action the body of the loop decl writes is, nil when the conversion writes none.
+func (s *SymbolIDs) LoopBody(loop ast.Node) *symbols.Symbol {
+	return s.declaredAs(loop, declaredLoopBody)
+}
+
+// declaredPart is which of the elements written for one declaration is asked for.
+type declaredPart int
+
+const (
+	declaredElement declaredPart = iota
+	declaredLoopBody
+	declaredExpression
+)
+
+func (s *SymbolIDs) declaredAs(decl ast.Node, part declaredPart) *symbols.Symbol {
+	if s == nil || decl == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.declared == nil {
+		s.declared, s.bodies, s.expressions = map[ast.Node]*symbols.Symbol{}, map[ast.Node]*symbols.Symbol{}, map[ast.Node]*symbols.Symbol{}
+		for _, sym := range s.walk() {
+			switch {
+			case sym.Decl == nil || sym.Implicit != nil:
+			case sym.Expr == nil:
+				if _, ok := s.declared[sym.Decl]; !ok {
+					s.declared[sym.Decl] = sym
+				}
+				if usage, ok := sym.Decl.(*ast.Usage); ok {
+					if statement := semantics.NodeStatementOf(usage); statement != nil {
+						s.declared[statement] = sym
+					}
+				}
+			case sym.Expr.Role == symbols.ExpressionLoopBody:
+				s.bodies[sym.Decl] = sym
+			default:
+				if _, ok := s.expressions[sym.Decl]; !ok {
+					s.expressions[sym.Decl] = sym
+				}
+			}
+		}
+	}
+	switch part {
+	case declaredLoopBody:
+		return s.bodies[decl]
+	case declaredExpression:
+		return s.expressions[decl]
+	}
+	return s.declared[decl]
+}
+
+// TypingOf is the typing owner's declaration states of the type target, among the relationships owner owns;
+// nil when it states none. A conjugated port type is typed by the definition it conjugates.
+func (s *SymbolIDs) TypingOf(owner, target *symbols.Symbol) *symbols.Symbol {
+	if s == nil || owner == nil || target == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel == nil || rel.Implicit == nil || rel.Implicit.Form != symbols.ImplicitWritten || rel.Implicit.Kind != ast.RelTyping {
+			continue
+		}
+		typ := s.model.RelationshipTarget(owner, rel.Implicit.Node)
+		if original := semantics.OriginalPortDefinitionOf(typ); original != nil {
+			typ = original
+		}
+		if typ == target {
+			return rel
+		}
+	}
+	return nil
+}
+
+// ImportOf is the import or expose decl declares in owner, among the relationships owner owns; nil when it owns none such.
+func (s *SymbolIDs) ImportOf(owner *symbols.Symbol, decl *ast.Import) *symbols.Symbol {
+	if s == nil || owner == nil || decl == nil {
+		return nil
+	}
+	for _, rel := range s.model.OwnedRelationships(owner) {
+		if rel != nil && rel.Implicit != nil && rel.Implicit.Form == symbols.ImplicitImport && rel.Implicit.Decl == ast.Node(decl) {
+			return rel
+		}
+	}
+	return nil
 }
 
 // Symbol is the symbol whose element the conversion writes under id, among the
@@ -247,7 +363,7 @@ func (s *SymbolIDs) impliedPartID(sym *symbols.Symbol) (id string, ok, settled b
 		// A `then` succession's or a flow's end is minted under its edge at end0/end1 (recordSuccessionEnds,
 		// recordFlowEnds); a transition's succession's under the transition at succession.end0/end1.
 		implied, _ := symbols.ImpliedDeclOf(sym)
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		if symbols.ImpliedTransitionSuccessionEnd(sym) {
 			slot = "succession." + slot
 		}
@@ -391,7 +507,7 @@ func (s *SymbolIDs) implicitMembershipID(rel *symbols.ImplicitRelationship, doc 
 		if !ok {
 			return "", false
 		}
-		return base + filterMembershipSuffix, true
+		return base + filterMembershipSuffixAt(rel.Member.Expr.Index), true
 	}
 	if node, ok := semantics.SubactionMemberOf(rel.Owner, rel.Member); ok {
 		// An action a subaction performs is owned through the member written as the membership.
@@ -526,14 +642,14 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// The wrapper's referent is the condition, minted off the wrapper (changeArgument).
 		return s.partID(owner, "change")
 	case symbols.ExpressionChainFeature, symbols.ExpressionOperand:
-		if sym.Expr.Slot == "filter" && owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
+		if owner.Implicit != nil && semantics.IsFilterPackage(owner.Implicit.Owner) {
 			// A filter package's condition is minted off the import written with the filter.
 			filtered := s.model.FilterPackageImport(owner.Implicit.Owner)
 			base, ok := s.of(filtered)
 			if !ok {
 				return "", false
 			}
-			return rdf.ExpressionNodeID(base, xFilter), true
+			return rdf.ExpressionNodeID(base, sym.Expr.Slot), true
 		}
 		return s.partID(owner, sym.Expr.Slot)
 	case symbols.ExpressionAccess:
@@ -553,7 +669,7 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's transitionLink is minted off the transition too (transitionLinkMember).
 		return s.partID(owner, "transitionlink")
 	case symbols.ExpressionConnectorEnd:
-		return s.partID(owner, fmt.Sprintf("end%d", sym.Expr.Index))
+		return s.partID(owner, rdf.ConnectorEndPosition(sym.Expr.Index))
 	case symbols.ExpressionBound:
 		// A range's bound is minted off the feature declaring the range, or off a
 		// multiplicity declaration's own id (multiplicityBound).
@@ -568,7 +684,11 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 		// A transition's link parameters are minted at linkparam and triggerparam (transitionHeadMembers).
 		return s.partID(owner, []string{"linkparam", "triggerparam"}[sym.Expr.Index])
 	case symbols.ExpressionTriggerAction:
-		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger).
+		// The trigger's accept is minted as the transition's `@trigger` member (encodeTrigger), off the
+		// transition's qualified name whatever id the transition declares.
+		if element, _, ok := s.ids.OfExpressionPart(doc, owner.Decl, "trigger"); ok && element != "" {
+			return element, true
+		}
 		if base, ok := s.of(owner); ok {
 			return base + encodedSegment(naming.TriggerSegment), true
 		}
@@ -578,7 +698,11 @@ func (s *SymbolIDs) expressionID(sym *symbols.Symbol) (string, bool) {
 			return s.partID(owner, slot)
 		}
 		if owner.Kind == symbols.SymbolSendActionUsage {
-			// A send's argument parameter is its unnamed member at the argument's position (encodeSendArguments).
+			// A send's argument parameter is its unnamed member at the argument's position, minted off the
+			// send's qualified name whatever id the send declares (encodeSendArguments).
+			if id, ok := s.ids.OfPositionalMember(doc, owner.Decl, sym.Expr.Index); ok {
+				return id, true
+			}
 			base, ok := s.of(owner)
 			if !ok {
 				return "", false
@@ -644,7 +768,9 @@ func (s *SymbolIDs) declaredExpressionID(sym, owner *symbols.Symbol) (string, bo
 
 // partID is the id of the part the conversion mints at slot under owner.
 func (s *SymbolIDs) partID(owner *symbols.Symbol, slot string) (string, bool) {
-	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" {
+	// A change wrapper shares its node with the trigger it is the argument of, whose parts that node records.
+	wrapper := owner.Expr != nil && owner.Expr.Role == symbols.ExpressionChangeWrapper
+	if element, _, ok := s.ids.OfExpressionPart(owner.DocName, owner.Decl, slot); ok && element != "" && !wrapper {
 		return element, true
 	}
 	if owner.Expr != nil && owner.Expr.Role == symbols.ExpressionBody && owner.Expr.Owner != nil {

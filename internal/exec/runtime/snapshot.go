@@ -528,6 +528,7 @@ func (ctx *Context) rollbackJournal(mark journalMark) {
 		*ctx.journalWrites[i].fv = ctx.journalWrites[i].prior
 	}
 	ctx.journalWrites = dropFrom(ctx.journalWrites, mark.writes)
+	ctx.forgetBoundOutside()
 	for i := len(ctx.journalUndos) - 1; i >= mark.undos; i-- {
 		ctx.journalUndos[i]()
 	}
@@ -665,6 +666,7 @@ type actionCapture struct {
 	steps, stepsSpent int64
 	inRun, held       bool
 	moved             bool
+	failure           error
 	awaiting          *actionFrame
 	occurrence        *Instance
 	outputListeners   []outputListener
@@ -686,7 +688,7 @@ func (e *ActionExecutor) capture() actionCapture {
 		nextTokenID: e.nextTokenID, nextRepetitionID: e.nextRepetitionID,
 		stepCount: e.stepCount, sweep: e.sweep, sweeps: e.sweeps,
 		pausedAt: e.pausedAt, released: e.released, pauses: e.pauses,
-		steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, held: e.held, moved: e.moved, awaiting: e.awaiting,
+		steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, held: e.held, moved: e.moved, failure: e.failure, awaiting: e.awaiting,
 		occurrence:       e.occurrence,
 		outputListeners:  slices.Clone(e.outputListeners),
 		firedBreakpoints: captureMap(e.firedBreakpoints),
@@ -709,7 +711,7 @@ func (c actionCapture) restore() {
 		c.state, c.nextTokenID, c.nextRepetitionID, c.stepCount, c.sweep, c.sweeps
 	e.pausedAt, e.released, e.pauses = c.pausedAt, c.released, c.pauses
 	e.steps, e.stepsSpent, e.inRun, e.held = c.steps, c.stepsSpent, c.inRun, c.held
-	e.moved, e.awaiting = c.moved, c.awaiting
+	e.moved, e.failure, e.awaiting = c.moved, c.failure, c.awaiting
 	e.occurrence, e.performances.occurrence = c.occurrence, c.occurrence
 	e.outputListeners = slices.Clone(c.outputListeners)
 	e.firedBreakpoints = c.firedBreakpoints.restore()

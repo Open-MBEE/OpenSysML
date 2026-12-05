@@ -11,8 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 )
 
-// planSource names this pass in the diagnostics it emits.
-const planSource = "document-plan"
+// PlanSource names this pass in the diagnostics it emits.
+const PlanSource = "document-plan"
 
 // PlanPass validates native document definitions.
 type PlanPass struct{}
@@ -83,22 +83,22 @@ func planDiagnostic(err error) diag.Diagnostic {
 		return diag.Diagnostic{
 			Severity: diag.SeverityError,
 			Message:  err.Error(),
-			Code:     planSource,
-			Source:   planSource,
+			Code:     PlanSource,
+			Source:   PlanSource,
 		}
 	}
 	return diag.Diagnostic{
 		Severity: planning.Kind.Severity(),
 		Span:     planning.Origin.Span,
 		Message:  planning.Error(),
-		Code:     planSource + "-" + string(planning.Kind),
-		Source:   planSource,
+		Code:     PlanSource + "-" + string(planning.Kind),
+		Source:   PlanSource,
 	}
 }
 
 // OfConverter reports whether d states what a markup converter outside the
 // model did, missing or failing, which the same model does not get elsewhere.
 func OfConverter(d diag.Diagnostic) bool {
-	return d.Code == planSource+"-"+string(docplan.ErrorMarkupToolMissing) ||
-		d.Code == planSource+"-"+string(docplan.ErrorMarkupToolFailed)
+	return d.Code == PlanSource+"-"+string(docplan.ErrorMarkupToolMissing) ||
+		d.Code == PlanSource+"-"+string(docplan.ErrorMarkupToolFailed)
 }

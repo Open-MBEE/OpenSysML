@@ -91,6 +91,9 @@ type refSite struct {
 	// anonBody is the body of an unnamed action (a loop or branch body, an
 	// Actions::Action) the site stands in, which features its members unnamed.
 	anonBody *symbols.Scope
+	// enclosing is the site of the expression body a body member's own body stands in, whose
+	// features that body reaches too.
+	enclosing *refSite
 }
 
 // accessibleFrom reports whether target is reachable from the site.
@@ -107,7 +110,10 @@ func (c *featureReferenceChecker) accessibleFrom(site refSite, target *symbols.S
 	if site.inBody && site.sym != nil && c.cc.featuredWithin(target, site.sym) {
 		return true
 	}
-	return c.cc.redefinedAccessible(site.sym, target, map[*symbols.Symbol]bool{})
+	if c.cc.redefinedAccessible(site.sym, target, map[*symbols.Symbol]bool{}) {
+		return true
+	}
+	return site.enclosing != nil && c.accessibleFrom(*site.enclosing, target)
 }
 
 func (c *featureReferenceChecker) checkSymbol(sym *symbols.Symbol) {
@@ -550,13 +556,50 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Operand)
 		c.walkExpr(site, scope, e.Body)
 	case *ast.BodyExpr:
-		body := symbols.BodyExprScope(scope, e)
+		body := enclosingBodyExprScope(scope, e)
+		// What a body names is its own expression's referent, not the argument the body stands as.
+		site.invocationArgumentValue = false
 		for i := range e.Params {
 			c.walkExpr(site, body, e.Params[i].Value)
-			c.walkMembers(site, body, e.Params[i].Members)
+			c.walkBodyDeclarations(site, body, e.Params[i].Members)
 		}
-		c.walkMembers(site, body, e.Members)
+		c.walkBodyDeclarations(site, body, e.Members)
 		c.walkExpr(site, body, e.Result)
+	}
+}
+
+// enclosingBodyExprScope is the scope of a body written in scope: a declaration's value is walked
+// in the declaration's own scope, and its bodies are scoped beside it.
+func enclosingBodyExprScope(scope *symbols.Scope, e *ast.BodyExpr) *symbols.Scope {
+	for s := scope; s != nil; s = s.Parent() {
+		if body := symbols.BodyExprScope(s, e); body != s {
+			return body
+		}
+	}
+	return scope
+}
+
+// walkBodyDeclarations is walkMembers for an expression body, whose declarations are no symbols
+// visited on their own: the value and the body of each are visited here.
+func (c *featureReferenceChecker) walkBodyDeclarations(site refSite, scope *symbols.Scope, members []ast.Node) {
+	for _, m := range members {
+		if mem, ok := m.(*ast.Membership); ok {
+			m = mem.Member
+		}
+		usage, ok := m.(*ast.Usage)
+		if !ok {
+			c.walkMember(site, scope, m)
+			continue
+		}
+		inner, bodySite := childScopeOr(scope, usage), site
+		for _, sym := range scope.AllMembers() {
+			// The declaration's own body features its members, as a symbol visited on its own has it.
+			if sym != nil && sym.Decl == ast.Node(usage) && sym.Scope != nil {
+				inner, bodySite = sym.Scope, refSite{sym: sym, inBody: true, enclosing: &site}
+			}
+		}
+		c.walkExpr(site, inner, usage.Value)
+		c.walkBodyDeclarations(bodySite, inner, usage.Members)
 	}
 }
 

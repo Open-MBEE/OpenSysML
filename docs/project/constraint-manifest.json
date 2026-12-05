@@ -772,7 +772,7 @@
         "clause": "8.3.3.2.2",
         "name": "validateClassifierMultiplicityDomain"
       },
-      "checks": "A classifier's multiplicity has no featuring type (`Multiplicity must not have a featuring type`). The pilot reports it only for `class C { alias m for K::f::m; }` — its `Type.multiplicity` scans alias memberships and finds the *feature's* multiplicity — but KerML 8.3.3.1 derives `multiplicity` from `ownedMember`, which an alias's target is not, so that model is valid and OpenSysML declines to report it (filed as Systems-Modeling/SysML-v2-Pilot-Implementation#802; fixed upstream on ST6RI-975, commit `1563e068`, 2026-10-02, but not yet included in a release; see `omg-issues.md`). Every direct spelling is grammar-unconstructable: `multiplicity` admits no `featured by`, a multiplicity owned by a classifier has no featuring type, and a standalone `featuring C::m by D` leaves the pilot silent. Shapes tried: `class C [2]`, an owned `multiplicity m [3]` in a class, data type, structure, association and behavior, `featuring` in every position, a classifier nested in a feature, an alias from a subclass",
+      "checks": "A classifier's multiplicity has no featuring type (`Multiplicity must not have a featuring type`). The pilot reports it only for `class C { alias m for K::f::m; }` — its `Type.multiplicity` scans alias memberships and finds the *feature's* multiplicity — but KerML 8.3.3.1 derives `multiplicity` from `ownedMember`, which an alias's target is not, so that model is valid and OpenSysML declines to report it (filed as Systems-Modeling/SysML-v2-Pilot-Implementation#802; fixed upstream on ST6RI-975, commit `1563e068`, 2026-10-02, and shipped in release `2026-09`; see `omg-issues.md`). Every direct spelling is grammar-unconstructable: `multiplicity` admits no `featured by`, a multiplicity owned by a classifier has no featuring type, and a standalone `featuring C::m by D` leaves the pilot silent. Shapes tried: `class C [2]`, an owned `multiplicity m [3]` in a class, data type, structure, association and behavior, `featuring` in every position, a classifier nested in a feature, an alias from a subclass",
       "implementation": "—",
       "message": "—",
       "negativeCase": "none",
@@ -1791,7 +1791,7 @@
         "clause": "8.3.3.3.4",
         "name": "validateFeatureMultiplicityDomain"
       },
-      "checks": "A feature's multiplicity has the same featuring types as the feature (`Multiplicity must have same featuring types as it feature`). The genuine violation is a standalone `featuring of C::x::m by D;` on a feature-owned multiplicity; OpenSysML reports it on the featuring relationship member, while a target that is the feature's owner or specializes it is accepted. The pinned pilot is silent on this genuine form because its `featuringType` reads only owned type featurings. Its only observable trigger is the defective alias/reference derivation recorded in [omg-issues.md](omg-issues.md#a-multiplicity-is-found-through-aliases-and-references-pilot-2026-07) and filed as Systems-Modeling/SysML-v2-Pilot-Implementation#802; fixed upstream on ST6RI-975, commit `1563e068`, 2026-10-02, but not yet included in a release.",
+      "checks": "A feature's multiplicity has the same featuring types as the feature (`Multiplicity must have same featuring types as it feature`). The genuine violation is a standalone `featuring of C::x::m by D;` on a feature-owned multiplicity; OpenSysML reports it on the featuring relationship member, while a target that is the feature's owner or specializes it is accepted. The pinned pilot is silent on this genuine form because its `featuringType` reads only owned type featurings. Its only observable trigger is the defective alias/reference derivation recorded in [omg-issues.md](omg-issues.md#a-multiplicity-is-found-through-aliases-and-references-pilot-2026-07) and filed as Systems-Modeling/SysML-v2-Pilot-Implementation#802; fixed upstream on ST6RI-975, commit `1563e068`, 2026-10-02, and shipped in release `2026-09`.",
       "implementation": "internal/check/passes/multiplicity_domain.go:MultiplicityDomainPass.Run",
       "message": "same wording",
       "negativeCase": "none",
@@ -13532,10 +13532,22 @@
       "note": "An action step whose declared multiplicity the executor cannot honour under the succession semantics of SysML §8.3.17.6 (an open or excluded count at an endpoint or control node); the pilot names no `validate*` constraint for it, and spec-compliance.md tracks it under action semantics."
     },
     {
+      "file": "internal/check/passes/strict_redefinition.go",
+      "pass": "StrictRedefinitionPass",
+      "basis": "extension",
+      "note": "OpenSysML strict-only export-integrity check: rejects a `:>>` clause whose name resolves through an import or an enclosing namespace while the declaring type owns or inherits no such member, preventing a redefines handle with no target in the element form. The default mode reports nothing; no SysML or KerML validation constraint states this rule."
+    },
+    {
       "file": "internal/check/passes/mosa.go",
       "pass": "MOSAPass",
       "basis": "extension",
       "note": "Audits the elements a model classifies with the MOSA extension library against that method's openness rules, beyond KerML and SysML."
+    },
+    {
+      "file": "internal/check/passes/nasastd7009.go",
+      "pass": "NASASTD7009Pass",
+      "basis": "extension",
+      "note": "Audits the elements a model classifies with the NASASTD7009 extension library against what NASA-STD-7009B states of them, beyond KerML and SysML."
     },
     {
       "file": "internal/check/passes/hdbk1009.go",

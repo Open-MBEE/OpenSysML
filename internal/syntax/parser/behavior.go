@@ -57,7 +57,7 @@ func (p *Parser) parseCalcBody() []ast.Node {
 		// `return` declares the result parameter (SysML.xtext ReturnParameterMember).
 		if p.isResultKeyword() {
 			body.add(p.parseResultMember())
-		} else if p.atCalcBodyItem() {
+		} else if p.atCalcBodyItem() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 		} else {
 			// An expression start that does not declare a member is the body's
@@ -156,7 +156,7 @@ func (p *Parser) parseMixedBody() []ast.Node {
 			continue
 		}
 
-		if p.isBehavioralKeyword() {
+		if p.isBehavioralKeyword() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 			continue
 		}
@@ -614,23 +614,23 @@ func (p *Parser) parseActionMember() ast.Node {
 		case "then":
 			return p.parseSuccessionEdge(tok, true)
 		case "assign":
-			return p.parseAssignmentAction(tok)
+			return p.prefixControlNode(p.parseAssignmentAction(tok), prefixes, start)
 		case "perform":
 			return p.parsePerformAction(tok)
 		case "while":
-			return p.parseWhileLoopAction(tok)
+			return p.prefixControlNode(p.parseWhileLoopAction(tok), prefixes, start)
 		case "loop":
-			return p.parseLoopAction(tok)
+			return p.prefixControlNode(p.parseLoopAction(tok), prefixes, start)
 		case "for":
-			return p.parseForAction(tok)
+			return p.prefixControlNode(p.parseForAction(tok), prefixes, start)
 		case "if":
-			return p.parseIfAction(tok)
+			return p.prefixControlNode(p.parseIfAction(tok), prefixes, start)
 		case "else":
 			return p.parseDefaultTargetSuccession(tok)
 		case "send":
-			return p.parseSendStatement(tok)
+			return p.prefixControlNode(p.parseSendStatement(tok), prefixes, start)
 		case "terminate":
-			return p.parseTerminateStatement(tok)
+			return p.prefixControlNode(p.parseTerminateStatement(tok), prefixes, start)
 		default:
 			// Unknown keyword - try as general body member
 			// Restore checkpoint since we consumed keyword
@@ -1121,6 +1121,21 @@ func (p *Parser) prefixControlNode(node ast.Node, prefixes []*ast.PrefixMetadata
 	case *ast.DecisionNode:
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
+	case *ast.AssignmentActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.WhileLoopActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.IfActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.SendStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.TerminateStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
 	}
 	return node
 }
@@ -1181,11 +1196,7 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	}
 	p.advance() // consume ':='
 
-	// A '{' after the value opens the assignment's body, so a name before it is not invoked with it.
-	within := p.assignmentValue
-	p.assignmentValue = true
 	value := p.ParseExpression()
-	p.assignmentValue = within
 
 	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
 	var members []ast.Node
@@ -1901,6 +1912,8 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 			}
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
+		case p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true):
+			member = p.parseActionMember()
 		case p.atConstraintBodyDeclaration():
 			member = p.parseBodyMember()
 		case p.atCalcBodyItem():
@@ -2769,9 +2782,8 @@ func (p *Parser) parseMemberLeadingSuccession(start int) ast.Node {
 	return en
 }
 
-// atAcceptNode reports whether the parser is at an accept node declaration
-// (SysML.xtext `AcceptNode`): the `accept` keyword, optionally preceded by the
-// `action` keyword and the node's own name.
+// atAcceptNode reports whether the parser is at an accept node (SysML.xtext
+// `AcceptNode`): `accept`, optionally after `action` and a usage declaration.
 func (p *Parser) atAcceptNode() bool {
 	return p.atAcceptNodeAt(0)
 }
@@ -2785,51 +2797,66 @@ func (p *Parser) atAcceptNodeAt(i int) bool {
 	if tok := p.peekN(i); tok.Kind != lexer.Keyword || tok.KeywordID != "action" {
 		return false
 	}
-	if p.peekN(i+1).Kind == lexer.Keyword && p.peekN(i+1).KeywordID == "accept" {
-		return true
-	}
-	switch p.peekN(i + 1).Kind {
-	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
-	default:
-		return false
-	}
-	// `action <name> accept …`, and `action <shortName> name accept …`, whose
-	// identification spends four tokens before the keyword.
-	for j := i + 1; j <= i+5; j++ {
+	// `action <UsageDeclaration>? accept …`: `accept` comes before whatever
+	// ends a plain action declaration (its `;`, body or value).
+	depth := 0
+	for j := i + 1; ; j++ {
 		tok := p.peekN(j)
-		if tok.Kind == lexer.Keyword {
-			return tok.KeywordID == "accept"
-		}
 		switch tok.Kind {
-		case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt, lexer.Gt:
-			continue
-		default:
+		case lexer.EOF:
 			return false
+		case lexer.LBracket, lexer.LParen:
+			depth++
+		case lexer.RBracket, lexer.RParen:
+			if depth == 0 {
+				return false
+			}
+			depth--
+		case lexer.Semicolon, lexer.LBrace, lexer.RBrace, lexer.Eq, lexer.ColonEq:
+			if depth == 0 {
+				return false
+			}
+		case lexer.Keyword:
+			if depth > 0 {
+				continue
+			}
+			switch tok.KeywordID {
+			case "accept":
+				return true
+			case "default", "then":
+				return false
+			}
 		}
 	}
-	return false
 }
 
-// parseAcceptNode parses an accept node: an action that waits for the occurrence
-// its payload parameter describes, optionally at a port (`via`), and may carry a
-// body like any other action node.
-//
-//	('action' <name>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
+// parseAcceptNode parses an accept node, an action waiting for its payload:
+// ('action' <declaration>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
 func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Trivia, prefixes []*ast.PrefixMetadata) ast.Node {
-	var ident ast.Identification
-	// `action accept …` names no node of its own, so the keyword must not be read
-	// as the declaration's name.
-	if p.acceptKeyword("action") && !p.atKeyword("accept") {
-		ident = p.parseIdentification()
-	}
-	p.advance() // consume 'accept'
-
 	action := &ast.Usage{
 		Prefixes: prefixes,
 		Kind:     ast.UsageAction,
 		Keyword:  "action",
-		Ident:    ident,
 	}
+	// `action accept …` declares nothing of its own, so the keyword must not be
+	// read as the declaration's name.
+	if p.acceptKeyword("action") && !p.atKeyword("accept") {
+		p.acceptEndsDecl = true
+		if p.atName() || p.at(lexer.Lt) {
+			action.Ident = p.parseIdentificationStopping("accept", "ordered", "nonunique")
+		}
+		p.parseFeatureSpecializationPart(action)
+		p.acceptEndsDecl = false
+	}
+	if !p.atKeyword("accept") {
+		// atAcceptNodeAt saw `accept` ahead, so what stands before it is not part
+		// of the declaration: it is reported once and the node is still read.
+		p.error(p.peek().Span, "expected 'accept' after the accept node's declaration")
+		for !p.atKeyword("accept") && !p.at(lexer.EOF) {
+			p.advance()
+		}
+	}
+	p.acceptKeyword("accept")
 
 	param := p.parsePayloadParameter()
 	member := &ast.Membership{Member: param}

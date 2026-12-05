@@ -1,0 +1,10 @@
+{
+	"type": "instance",
+	"libraries": true,
+	"instantiate": "test::box",
+	"slots": {
+		"heard": {"type": "Integer", "value": 1},
+		"links": {"type": "Integer", "value": 1},
+		"reals": {"type": "Integer", "value": 1}
+	}
+}

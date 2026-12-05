@@ -35,6 +35,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(RedefinitionDirectionPass{})
 	reg.Register(ElementFilterPass{})
 	reg.Register(ConstraintPass{})
+	reg.Register(StrictRedefinitionPass{})
 	reg.Register(VariantOwnerPass{})
 	reg.Register(VariantKindPass{})
 	reg.Register(document.QueryPass{})
@@ -83,6 +84,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(OOSEMMethodPass{})
 	reg.Register(MOSAPass{})
 	reg.Register(NPR7123Pass{})
+	reg.Register(NASASTD7009Pass{})
 	reg.Register(HDBK1009Pass{})
 	reg.Register(NPR7150Pass{})
 	reg.Register(NestedRedefinitionPass{})
@@ -131,6 +133,15 @@ func dropEscalatedWarnings(diags []diag.Diagnostic) []diag.Diagnostic {
 func AnalyzeWithOptions(name string, kind source.Kind, root *ast.RootNamespace,
 	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options) []diag.Diagnostic {
 	return analyze(NewContextWithOptions(name, kind, idx, parseDiags, opts), root)
+}
+
+// AnalyzeWithSource is AnalyzeWithOptions reading the documents' notation through
+// text, which a document's prose body and a fix reconstructing text are read from.
+func AnalyzeWithSource(name string, kind source.Kind, root *ast.RootNamespace,
+	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, text source.Lookup) []diag.Diagnostic {
+	ctx := NewContextWithOptions(name, kind, idx, parseDiags, opts)
+	ctx.Source = text
+	return analyze(ctx, root)
 }
 
 // PrepareBatch links what resolving every workspace document would write into

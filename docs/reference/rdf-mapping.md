@@ -375,7 +375,9 @@ Namespace's or Type's inherited and imported members — `membership`, `member`,
 `inheritedFeature` — are written
 only with `-inherited-members` (or `ConvertRequest.inherited_members`, advertised as
 `convert_inherited_members`): they follow from `ownedMembership`, the specializations and the
-imports, and repeating them on every element is most of a large model's document. Element ids
+imports, and repeating them on every element is most of a large model's document. A type annotated
+with semantic metadata inherits through the `baseType` it implicitly specializes (SysML v2
+§7.27.3) in these lists, though no specialization element is written for it. Element ids
 and every other property are the same with or without them. The library members a model only
 inherits are referenced by those lists alone, so without them the library-reference table and
 a graph read back from the document name only the library elements the owned structure
@@ -738,6 +740,7 @@ The `sysx:` properties:
 | `sysx:projectId`, `sysx:branch`, `sysx:org` | The `@IdentityMetadata::ProjectRef` provenance of a scope root, see [Element identity](#element-identity). |
 | `sysx:isRedefinitionImplicit` | A metadata body's bare `name = …` owns a Redefinition of the metadata definition's feature of that name (SysML.xtext `MetadataBodyUsage`): the name is no declared name but the redefinition's target, flagged implicit so the graph writes the bare form back rather than `:>> name` or a declared name. A body name resolving to no feature of the metadata type keeps its `sysml:declaredName` and owns none. |
 | `sysx:isKindImplicit` | The declaration wrote no kind keyword (`in x : Real;`), which takes its kind from its owner. Without it the canonical keyword would come back written out, declaring what the author did not. A kind named in a comment in the head (`in /* attribute */ x : Real;`) is trivia, not a keyword the declaration wrote. |
+| `sysx:isPayloadDeclared` | The flow declares its payload with no name (`of : Fuel`, `of [1] : Fuel`), where `of Fuel` only states the payload's type. Both own an unnamed PayloadFeature with one typing, and a producer may state the derived name `payload` for either, so the flag alone tells the writer to bring the `:` back. |
 | `sysx:headClause` | On a Subsetting or ReferenceSubsetting of a target the head also relates under the other clause kind that materializes as the same class (`feature f subsets x specializes x;` owns two Subsettings of `x`): the keyword this element stands for, `specializes`, `subsets` or `references`, so the reader keeps the clauses apart — and in their written order — where the collapsed properties alone cannot tell them apart. Absent elsewhere. |
 | the behavioral properties | `sysx:guard`, `sysx:expression`, `sysx:payload`, … — the parts of a behavioral node the vocabulary has no predicate for, listed under [Behavior](#behavior). |
 
@@ -772,6 +775,7 @@ no property; they are annotations, not replacements for the standard shape:
 | `sourceText`, `sourceTail` | Preserve source spelling, trivia and closing text when present; both are optional annotations and the decoder does not need them for the structural expression or end shapes. |
 | `argumentName` | Preserve a named argument's spelling; the metamodel has parameter ownership but no notation-level name on an argument occurrence. |
 | `typeArgument`, `isConstructor` | Preserve constructor syntax and a type argument on expression nodes where the metamodel has no corresponding notation flags. |
+| `isSequenceTail` | Mark the second argument of a `,` as the rest of one written sequence: `(a, b, c)` is the binary `,` of `a` and the `,` of `b` and `c` (KerML 8.2.5.8.2), and the mark tells it from the written `(a, (b, c))`. |
 | `hasBody` | Distinguish an explicitly empty expression body from one with no body; the metamodel does not preserve that source distinction. |
 | `resultExpression` | Identify the expression ending a body; the result expression's membership is structural, but the metamodel has no notation-level result marker for rebuilding the body form. |
 | `bodyParameter`, `bodyMember` | Preserve expression-body parameter/member roles and their source placement, which are not represented by a single standard predicate in this mapping. |
@@ -1383,10 +1387,10 @@ The rules the tree follows:
   `ownedFeatureMembership`, and a `FeatureValue` membership whose `value` is
   the operand expression. An operator's operand membership states
   `sysml:visibility "private"`, an invocation's argument membership none (public),
-  as the pilot writes them. A name invoked with a bare body (`F { in i; i }`)
-  states its one argument's membership `private`; written back as an assignment's
-  value it is `F({ in i; i })`, the braces after a name there being the assignment's
-  own body, and reads back with the public membership of an argument list. `sysml:parameter`/`sysml:input` identify the
+  as the pilot writes them. A graph stating a name invoked with one
+  `private` body argument and no receiver is written back `F({ in i; i })`, braces after a
+  name being its declaration's body, and reads back with the public membership of an
+  argument list. `sysml:parameter`/`sysml:input` identify the
   parameters, while the JSON annotation preserves their RDF order. An
   invocation also lists under `parameter` the invoked behavior's parameters no
   argument binds — `Time::DurationOf::clock` for `DurationOf(o)`, an `out`, a
@@ -1610,10 +1614,10 @@ the node, that name is used; the rest are `sysx:` terms, marked below.
 | `action a;`, `action a { x + 1 }` | `sysx:ActionExecutionNode` | `sysml:references` or `sysx:expression` |
 | `perform a;` | `sysml:PerformActionUsage` | `sysx:expression` (the action performed) |
 | `assign x := 1;`, `action a assign x := 1;` | `sysml:AssignmentActionUsage` (a named node is the one element, carrying the name) | `sysx:target`, `sysx:assignedValue`, `sysx:assignmentOperator` when it is not `:=`. It owns through `sysml:ParameterMembership`s the target's `sysml:ReferenceUsage` (which nests the assigned feature's and the accessed feature's, each through a `sysml:FeatureMembership`) and, after the target, the value's `sysml:ReferenceUsage`, which owns the value through a `sysml:FeatureValue` (SysML.xtext `AssignmentTargetMember`, `NodeParameterMember`). The members of the body an assignment ends in (`assign x := 1 { … }`, SysML.xtext `AssignmentNode`) are the assignment's own, after its parameters, with `sysx:hasBody` saying a body was written; an unnamed assignment whose id is not the one its position implies states it there as `@IdentityMetadata::ElementId`. A graph stating the value as `sysml:value` still reads |
-| `send M(x) to p;`, `… via p;`, `action s send M(x) to p;` | `sysml:SendActionUsage` (a named node is the one element, carrying the name) | none: the payload, `via` sender and `to` receiver are `in` `sysml:ReferenceUsage` parameters the send owns through `sysml:ParameterMembership`s, in that order, each valued by its expression through a `sysml:FeatureValue`; the send names the values as `sysml:payloadArgument`, `sysml:senderArgument` and `sysml:receiverArgument` (SysML v2 §8.3.17.15). A `to` with no `via` leaves an empty sender parameter between the payload and the receiver, and `send via p` an empty payload parameter, as the pilot writes them. |
+| `send M(x) to p;`, `… via p;`, `action s send M(x) to p;` | `sysml:SendActionUsage` (a named node is the one element, carrying the name) | none: the payload, `via` sender and `to` receiver are `in` `sysml:ReferenceUsage` parameters the send owns through `sysml:ParameterMembership`s, in that order, each valued by its expression through a `sysml:FeatureValue`; the send names the values as `sysml:payloadArgument`, `sysml:senderArgument` and `sysml:receiverArgument` (SysML v2 §8.3.17.15). A `to` with no `via` leaves an empty sender parameter between the payload and the receiver, and `send via p` an empty payload parameter, as the pilot writes them. The members of the send's body follow the parameters, so an unnamed one is identified by a position after them. |
 | `terminate;`, `terminate x;` | `sysml:TerminateActionUsage` | `sysx:expression` |
 | `action stop terminate;`, `action stop terminate x;` (a declared terminate action usage) | `sysml:TerminateActionUsage` | the usage's own properties, `sysx:hasBody` among them — which is what tells a declaration from the statement above, since a statement never states it — and `sysx:expression` for the occurrence it names |
-| `accept sig : Signal;`, `accept when c;` | `sysml:AcceptActionUsage` (SysML.xtext `AcceptNode`) | the payload is the action's `sysml:payloadParameter`, owned through a `sysml:ParameterMembership` and flagged `sysml:isAccept`; `via p` is the action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds, as a transition's trigger has it (a graph stating `sysml:via` instead still reads); and `sysx:declaredKeyword "accept"` where the optional `action` was not written; an `after`, `at` or `when` event is the payload's value, a `sysml:TriggerInvocationExpression` whose `sysml:kind` is the keyword |
+| `accept sig : Signal;`, `accept when c;` | `sysml:AcceptActionUsage` (SysML.xtext `AcceptNode`) | the payload is the action's `sysml:payloadParameter`, owned through a `sysml:ParameterMembership`, flagged `sysml:isAccept` and stated with `sysml:direction "inout"`, as the `Actions::AcceptAction::payload` it redefines is (SysML v2 §8.4.13.6); `via p` is the action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds, as a transition's trigger has it (a graph stating `sysml:via` instead still reads); and `sysx:declaredKeyword "accept"` where the optional `action` was not written; an `after`, `at` or `when` event is the payload's value, a `sysml:TriggerInvocationExpression` whose `sysml:kind` is the keyword |
 | `fork`, `join`, `merge`, `decide` | `sysml:ForkNode`, `JoinNode`, `MergeNode`, `DecisionNode` | `sysml:declaredName` |
 | `succession first a then b;`, and a state body's keyword-less `first a then b;` (a succession between two vertices, no initial node) | `sysml:SuccessionAsUsage` | `sysml:sourceFeature`, `sysml:targetFeature`, `sysx:declaredKeyword`; the keyword-less spelling comes back as `succession first a then b;` from the graph alone, the same succession |
 | `if g then b;`, `else b;` after a decision in an action body | `sysml:TransitionUsage` (SysML.xtext `GuardedTargetSuccession`, `DefaultTargetSuccession`) | its guard owned through a `sysml:TransitionFeatureMembership` of `sysml:kind "guard"` (none for `else`, which `sysx:isElse` marks), the `then` succession it owns as any transition does, `sysml:source` the decision ahead of it and `sysml:target`, and `sysx:transitionSyntax "target"`. A branch whose target is bound by position rather than named stays a `sysml:SuccessionAsUsage` with `sysx:guard`; graphs written with that form for every branch still read. Reading back, a branch the notation cannot state — one stating a source (`sysml:source` or `sysml:sourceFeature`) that is not the member before it, one stating a trigger, an effect or a body, or one with neither a guard nor `sysx:isElse`, which `then` alone would write as a succession — is refused rather than written as a different branch |
@@ -1929,7 +1933,12 @@ A flow's `of` clause is a `sysml:PayloadFeature` the flow owns through a
 is that feature, named `p`, so `m.p` reaches it; `of T` and `of T[1]` state
 only its `FeatureTyping` and multiplicity, and the feature takes the flow's next
 position as its name (`…::@0` in a flow with no body members). Read back, the
-feature is written after `of`, not in the flow's body. The 202407 metamodel
+feature is written after `of`, not in the flow's body: a type alone as `of T`, and
+any other payload as the declaration it is, named or not, with its specializations
+in the order it owns them, its multiplicity where it is placed, `ordered` and
+`nonunique`, and its value (`of redefines payload : T`, `of p subsets q : T[1]`,
+`of [1] redefines payload`). A payload stating no typing, no other specialization
+and no value has no declaration to be written as and is refused. The 202407 metamodel
 named the metaclass `ItemFeature`. A graph written before this states the payload as the
 expression `sysx:payload` and still reads back with it; a flow stating both, or
 a `PayloadFeature` owned by anything but a flow, is refused.

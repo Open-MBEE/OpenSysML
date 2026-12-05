@@ -199,6 +199,7 @@ func (c *refCollector) resolveDecl(scope *symbols.Scope, decl ast.Node) {
 	prev := c.member
 	c.member = decl
 	defer func() { c.member = prev }()
+	c.prefixes(scope, decl, ast.ActionNodePrefixes(decl))
 	switch {
 	case c.namespaceDecl(scope, decl):
 	case c.typeDecl(scope, decl):
@@ -366,10 +367,10 @@ func (c *refCollector) usage(scope *symbols.Scope, d *ast.Usage) {
 	if d.FlowEnds != nil {
 		c.expr(scope, d.FlowEnds.From)
 		c.expr(scope, d.FlowEnds.To)
-		// A declared payload (`of name : Type`) names a member of the flow
-		// itself, not an element of the enclosing scope.
+		// The flow owns its payload, so what the payload names is looked up
+		// from the flow: its own and inherited features before the enclosing scope.
 		payloadScope := scope
-		if d.FlowEnds.PayloadDecl != nil && child != nil {
+		if child != nil {
 			payloadScope = child
 		}
 		c.expr(payloadScope, d.FlowEnds.Payload)

@@ -1738,6 +1738,10 @@ type InstanceGraph struct {
 	All  []*pb.Instance // the root first
 	// Truncated reports that the instance bound cut the graph short.
 	Truncated bool
+	// Reached is the traversal All was serialized from; its Cutoffs are the
+	// objects a feature value in All names by id that All does not hold.
+	Reached runtime.Reached
+	bounds  GraphBounds
 	// Errors are the typed failures behind every FeatureValue.Error in All.
 	Errors []error
 }
@@ -1752,7 +1756,7 @@ func InstanceGraphToProtoWithin(rt *runtime.Context, inst *runtime.Instance, idx
 	// Traverse reads every feature value through GetFeatureValue, which is what
 	// lazily materializes the children it descends into, in traversal order.
 	reached := rt.Traverse(inst, runtime.TraversalBounds{Depth: bounds.Depth, Objects: bounds.Instances})
-	g.Truncated = reached.Truncated
+	g.Truncated, g.Reached, g.bounds = reached.Truncated, reached, bounds
 	for _, reach := range reached.Reaches {
 		pbInst := instanceToProto(rt, reach.Object, idx, ids, func(err error) { g.Errors = append(g.Errors, err) })
 		pbInst.ReachedBy = ReachToProto(reach, idx)
@@ -1760,6 +1764,17 @@ func InstanceGraphToProtoWithin(rt *runtime.Context, inst *runtime.Instance, idx
 	}
 	g.Root = g.All[0]
 	return g
+}
+
+// CutoffDiagnostics are the warnings of a graph cut short, one per reason
+// (runtime.Reached.CutoffNotes), each ending with hint's text.
+func (g InstanceGraph) CutoffDiagnostics(hint func(runtime.CutoffReason) string) []*pb.Diagnostic {
+	var out []*pb.Diagnostic
+	notes := g.Reached.CutoffNotes(runtime.TraversalBounds{Depth: g.bounds.Depth, Objects: g.bounds.Instances}, hint)
+	for _, note := range notes {
+		out = append(out, &pb.Diagnostic{Severity: "warning", Code: note.Code, Message: note.Message})
+	}
+	return out
 }
 
 // ReachToProto converts how a traversal reached an object; nil for the root,

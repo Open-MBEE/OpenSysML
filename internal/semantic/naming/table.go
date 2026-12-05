@@ -141,11 +141,17 @@ func (t *Table) EffectiveName(node ast.Node) Name {
 }
 
 func (t *Table) collect(members []ast.Node, owner, position string) error {
+	return t.collectFrom(members, 0, owner, position)
+}
+
+// collectFrom is collect with the members' positions starting at offset (MemberOffset).
+func (t *Table) collectFrom(members []ast.Node, offset int, owner, position string) error {
 	kept := t.Kept(members)
 	// last and beforeLast are the latest members a `then` sequences from; a member-attached
 	// `then` follows its target prev, so its source is the latest of them before prev.
 	var last, beforeLast, prev ast.Node
-	for i, member := range kept {
+	for at, member := range kept {
+		i := at + offset
 		node, _ := UnwrapMember(member)
 		if node == nil {
 			continue
@@ -155,8 +161,8 @@ func (t *Table) collect(members []ast.Node, owner, position string) error {
 			last, beforeLast = node, last
 		}
 		prev = node
-		if i+1 < len(kept) {
-			t.absorbFinal(node, kept[i+1])
+		if at+1 < len(kept) {
+			t.absorbFinal(node, kept[at+1])
 		}
 		declared, children := DeclaredNameAndMembers(node)
 		t.markTargetTransitions(node, children)
@@ -180,7 +186,7 @@ func (t *Table) collect(members []ast.Node, owner, position string) error {
 		}
 		t.nameTriggerPayload(node, fqn)
 		t.Declared[fqn] = true
-		if err := t.collect(children, fqn, positional); err != nil {
+		if err := t.collectFrom(children, MemberOffset(node), fqn, positional); err != nil {
 			return err
 		}
 		if err := t.collectPrefixes(node, fqn, t.PrefixIndex(node)); err != nil {
@@ -312,27 +318,37 @@ func (t *Table) CrossFeatureIndex(u *ast.Usage) int {
 }
 
 // PrefixIndex is the position a declaration's first `#M` prefix annotation takes among the members it
-// owns: after its kept members, and after the arguments a send node owns as parameters before them.
+// owns: after its kept members, which follow the arguments a send node owns as parameters.
 func (t *Table) PrefixIndex(node ast.Node) int {
 	_, children := DeclaredNameAndMembers(node)
-	index := len(t.Kept(children))
-	if usage, ok := node.(*ast.Usage); ok {
-		if send, ok := NodeStatement(usage).(*ast.SendStatement); ok {
-			_, written := SendArguments(send)
-			for _, stated := range written {
-				if stated {
-					index++
-				}
-			}
+	return MemberOffset(node) + len(t.Kept(children))
+}
+
+// MemberOffset is the position node's first body member takes among the members it owns: after the
+// arguments a send node owns as parameters (SysML.xtext SendNode), and first in any other declaration.
+func MemberOffset(node ast.Node) int {
+	send, ok := node.(*ast.SendStatement)
+	if usage, named := node.(*ast.Usage); named {
+		send, ok = NodeStatement(usage).(*ast.SendStatement)
+	}
+	if !ok {
+		return 0
+	}
+	offset := 0
+	_, written := SendArguments(send)
+	for _, stated := range written {
+		if stated {
+			offset++
 		}
 	}
-	return index
+	return offset
 }
 
 // SendArguments are a send's payload, sender and receiver in parameter order, and which of the three slots
-// its head states: a `to` alone states an empty sender slot (SysML.xtext SendNode, SenderReceiverPart).
+// its head states: a `to` alone states an empty sender slot, a `via` or `to` with no message an empty payload
+// slot, and a head with neither no slot at all (SysML.xtext SendNode, SenderReceiverPart).
 func SendArguments(send *ast.SendStatement) (arguments [3]ast.Node, written [3]bool) {
-	arguments[0], written[0] = send.Message, true
+	arguments[0], written[0] = send.Message, send.Message != nil || send.Target != nil
 	switch {
 	case send.IsVia:
 		arguments[1], written[1] = send.Target, true

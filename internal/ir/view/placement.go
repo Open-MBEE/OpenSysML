@@ -13,16 +13,18 @@ type placement struct {
 	derived  map[string]bool // node ID -> placed beside the placed nodes its edges reach
 	nodes    int             // nodes in the rendering, and how many have a place
 	count    int
-	pictures int     // pictures drawn, each at stated bounds
-	ends     []*Node // the unplaced start and final nodes, candidates for a derived place
-	pinned   bool    // a node other than a swimlane is placed in its own right
+	pictures int              // pictures drawn, each at stated bounds
+	ends     []*Node          // the unplaced start and final nodes, candidates for a derived place
+	steps    []*Node          // the unplaced steps no Layout in a view can name, candidates too
+	parents  map[string]*Node // node ID -> the node it is drawn under
+	pinned   bool             // a node other than a swimlane is placed in its own right
 }
 
 // placeRendering classifies every node of r. A rendering no Layout or Route
 // positions places nothing, and every form draws all of it. A start or final
 // node nothing positions takes its place beside the placed nodes its edges reach.
 func placeRendering(r *Rendering) *placement {
-	p := &placement{placed: map[string]bool{}, extent: map[string]bool{}, derived: map[string]bool{}, pictures: len(r.Pictures)}
+	p := &placement{placed: map[string]bool{}, extent: map[string]bool{}, derived: map[string]bool{}, parents: map[string]*Node{}, pictures: len(r.Pictures)}
 	// A Route about a usage steers the edge its owner draws to the usage's
 	// definitions once the usage folds into a row: it places those ends, not
 	// the usage's node, which a Layout alone places.
@@ -55,17 +57,66 @@ func placeRendering(r *Rendering) *placement {
 	// A swimlane frames the nodes of its performer, so swimlanes placed alone
 	// position nothing: the nodes they frame are still laid out and drawn.
 	if !p.pinned {
-		p.placed, p.extent, p.count, p.ends = map[string]bool{}, map[string]bool{}, 0, nil
+		p.placed, p.extent, p.count, p.ends, p.steps = map[string]bool{}, map[string]bool{}, 0, nil, nil
 	}
 	if p.count > 0 {
+		p.deriveSteps(r.Edges)
 		p.deriveEnds(r.Edges)
 	}
 	return p
 }
 
+// deriveSteps places every unplaced step with no name beside placed nodes: no view's Layout
+// can name it, so its placed siblings place it, or the nodes its edges lead to.
+func (p *placement) deriveSteps(edges []Edge) {
+	open, anchored := map[string]bool{}, map[string]bool{}
+	for _, node := range p.steps {
+		open[node.ID], anchored[node.ID] = true, p.siblingPlaced(node)
+	}
+	for spread := true; spread; {
+		spread = false
+		for _, edge := range edges {
+			for _, end := range [2][2]string{{edge.From, edge.To}, {edge.To, edge.From}} {
+				if open[end[0]] && !anchored[end[0]] && (anchored[end[1]] || !open[end[1]] && p.placed[end[1]]) {
+					anchored[end[0]], spread = true, true
+				}
+			}
+		}
+	}
+	for _, node := range p.steps {
+		if anchored[node.ID] {
+			p.placed[node.ID], p.extent[node.ID], p.derived[node.ID] = true, true, true
+			p.count++
+		}
+	}
+}
+
+// derivedStep reports whether node is a step with no name, which the placed nodes round it place.
+func derivedStep(node *Node) bool {
+	return node != nil && node.step && node.Name == "" && node.Member == "" && len(node.Children) == 0
+}
+
+// siblingPlaced reports whether a node beside node, under the same one, has a place with an extent.
+func (p *placement) siblingPlaced(node *Node) bool {
+	parent := p.parents[node.ID]
+	if parent == nil {
+		return false
+	}
+	for _, sibling := range parent.Children {
+		if sibling != node && p.extent[sibling.ID] {
+			return true
+		}
+	}
+	return false
+}
+
 // deriveEnds places every unplaced start or final node whose edges all reach a
-// node placed in its own right.
+// node placed in its own right or a node with no name placed by its neighbours.
 func (p *placement) deriveEnds(edges []Edge) {
+	steps := map[string]bool{}
+	for _, node := range p.steps {
+		steps[node.ID] = true
+	}
 	for _, node := range p.ends {
 		found := false
 		for _, edge := range edges {
@@ -73,7 +124,7 @@ func (p *placement) deriveEnds(edges []Edge) {
 			if !ok {
 				continue
 			}
-			if !p.placed[other] || p.derived[other] {
+			if !p.placed[other] || p.derived[other] && !steps[other] {
 				found = false
 				break
 			}
@@ -115,6 +166,7 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 	p.nodes++
 	members := false
 	for _, child := range node.Children {
+		p.parents[child.ID] = node
 		p.place(child, tree, routed)
 		members = members || p.extent[child.ID]
 	}
@@ -125,8 +177,12 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 	case cluster && members, routed[node.ID]:
 		p.extent[node.ID] = true
 	default:
-		if endKind(node.Kind) && !cluster {
+		switch {
+		case cluster:
+		case endKind(node.Kind):
 			p.ends = append(p.ends, node)
+		case derivedStep(node):
+			p.steps = append(p.steps, node)
 		}
 		return
 	}
@@ -451,7 +507,7 @@ func (f *folder) foldMemberships(edges []Edge) (folded []Edge, moved int) {
 				route = nil
 			}
 			folded = append(folded, Edge{From: f.owners[edge.To], To: edges[j].To, row: edge.To, Kind: edge.Kind, ToLabel: usagePrefix(row.Inherited && shown(row) != "") + shown(row) + edge.ToLabel,
-				Origin: edge.Origin, Route: route, Style: edge.Style})
+				Origin: edge.Origin, ElementID: edge.ElementID, Route: route, Style: edge.Style})
 		}
 	}
 	return folded, moved

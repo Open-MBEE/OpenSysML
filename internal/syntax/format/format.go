@@ -92,7 +92,16 @@ type formatter struct {
 	prev        lexer.Token
 	started     bool
 	lastCode    lexer.Kind // last non-comment token: what a line break interrupts
+	lastKeyword string     // its KeywordID, when it is a keyword
 	openComment bool       // the last token is a comment the lexer never saw closed
+
+	// inClauseLine: the statement's last line that began with a clause keyword
+	// is the clause still being continued.
+	inClauseLine bool
+
+	// annotating: the statement being read is a doc, comment or rep element.
+	// bodyEnded: the last token, notes aside, is such an element's body.
+	annotating, bodyEnded bool
 
 	// Statement layout: the kind of every `{` in order, the ones still open,
 	// and the line break the last code token asked for before the next.
@@ -167,7 +176,7 @@ func (f *formatter) emit(tok lexer.Token) {
 	f.pendingNL, f.pendingWS = 0, false
 
 	if f.atLineStart {
-		f.writeIndent(f.continues(tok))
+		f.writeIndent(f.continuationLevel(tok))
 	}
 	text := f.text(tok)
 	if !keepsLineEndings(tok.Kind) {
@@ -186,8 +195,13 @@ func (f *formatter) emit(tok lexer.Token) {
 	if !isComment(tok.Kind) {
 		// A trailing comment interrupts nothing, so the token before it is
 		// still what the next line continues.
-		f.lastCode = tok.Kind
+		f.lastCode, f.lastKeyword = tok.Kind, tok.KeywordID
 	}
+	switch tok.Kind {
+	case lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		f.inClauseLine = false
+	}
+	f.trackAnnotation(tok)
 	if i := strings.LastIndexByte(text, '\n'); i >= 0 {
 		// A multi-line note, block comment or string literal is emitted
 		// verbatim; the tokens after it start from wherever it ended.
@@ -255,8 +269,59 @@ func (f *formatter) continues(tok lexer.Token) bool {
 		// begins: `:>> x = 1;` redefines at the body's own level.
 		return false
 	}
-	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind]
+	if f.bodyEnded {
+		return false
+	}
+	return incompleteBefore[f.lastCode] || continuesAfter[tok.Kind] ||
+		clauseKeywords[f.lastKeyword] || clauseKeywords[tok.KeywordID]
 }
+
+// continuationLevel is how many levels deeper than its statement the line tok
+// begins is indented: one for a continuation, two for one inside a clause whose
+// keyword began a line above, so the clause's operands sit under its keyword.
+func (f *formatter) continuationLevel(tok lexer.Token) int {
+	if !f.continues(tok) {
+		f.inClauseLine = false
+		return 0
+	}
+	if clauseKeywords[tok.KeywordID] {
+		f.inClauseLine = true
+		return 1
+	}
+	if f.inClauseLine {
+		return 2
+	}
+	return 1
+}
+
+// trackAnnotation records whether tok ends a doc, comment or rep element with
+// its body; a `/* */` where a statement starts is a comment element of its own.
+// A `/* */` anywhere else, as inside an expression, ends nothing.
+func (f *formatter) trackAnnotation(tok lexer.Token) {
+	switch tok.Kind {
+	case lexer.SLNote, lexer.MLNote:
+	case lexer.RegularComment:
+		f.bodyEnded, f.annotating = f.annotating || f.atStatementStart(), false
+	case lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		f.bodyEnded, f.annotating = false, false
+	default:
+		f.bodyEnded = false
+		f.annotating = f.annotating || annotationKeywords[tok.KeywordID]
+	}
+}
+
+// atStatementStart reports whether the token about to be tracked opens a
+// statement: the file has just begun, or the last statement or body ended.
+func (f *formatter) atStatementStart() bool {
+	switch f.lastCode {
+	case lexer.Invalid, lexer.Semicolon, lexer.LBrace, lexer.RBrace:
+		return true
+	}
+	return f.bodyEnded
+}
+
+// annotationKeywords open an element whose `/* */` body ends it.
+var annotationKeywords = map[string]bool{"doc": true, "comment": true, "rep": true, "language": true}
 
 func isComment(k lexer.Kind) bool {
 	switch k {
@@ -288,6 +353,18 @@ var incompleteBefore = kindSet(infix, []lexer.Kind{
 // beginning with one continues the line above.
 var continuesAfter = kindSet(infix)
 
+// clauseKeywords join two clauses or operands as an infix token does, many of
+// them the spelled-out form of one (`subsets` for `:>`, `and` for `&`), so
+// a line break on either side of one falls inside a phrase.
+var clauseKeywords = map[string]bool{
+	"from": true, "to": true, "of": true, "via": true, "about": true,
+	"typed": true, "defined": true, "by": true,
+	"subsets": true, "redefines": true, "references": true, "crosses": true,
+	"specializes": true, "conjugates": true, "chains": true,
+	"and": true, "or": true, "xor": true, "implies": true,
+	"istype": true, "hastype": true, "as": true, "meta": true,
+}
+
 func kindSet(groups ...[]lexer.Kind) map[lexer.Kind]bool {
 	set := map[lexer.Kind]bool{}
 	for _, group := range groups {
@@ -298,11 +375,8 @@ func kindSet(groups ...[]lexer.Kind) map[lexer.Kind]bool {
 	return set
 }
 
-func (f *formatter) writeIndent(continuation bool) {
-	depth := f.depth
-	if continuation {
-		depth++
-	}
+func (f *formatter) writeIndent(levels int) {
+	depth := f.depth + levels
 	if f.opts.UseTabs {
 		f.buf.WriteString(strings.Repeat("\t", depth))
 		return

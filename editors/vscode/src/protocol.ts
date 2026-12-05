@@ -27,6 +27,9 @@ export const APPLY_MODEL_EDIT_CAPABILITY = "openSysmlApplyModelEdit";
 /** The capability each side advertises when it speaks the cross-document diagram contract: renderings naming other documents' declarations, `declaredHere`, and layouts pinned with `declaredIn`. */
 export const CROSS_DOCUMENT_CAPABILITY = "openSysmlCrossDocumentLayout";
 
+/** The capability the extension advertises because it watches the model files itself, so the server registers no watcher of its own. */
+export const WATCHES_FILES_CAPABILITY = "openSysmlWatchesFiles";
+
 /** The capability the server advertises when a render request's `palette` colours each node with `fill` and `border`. */
 export const RENDER_PALETTE_CAPABILITY = "openSysmlRenderPalette";
 
@@ -90,6 +93,8 @@ export interface RenderOrigin {
 
 export interface RenderNode {
   id: string;
+  /** The declared element's EffectiveID, the id a written form's `{id}` link anchor carries; absent for one drawn from no element. */
+  elementId?: string;
   kind: string;
   name: string;
   type: string;
@@ -103,6 +108,8 @@ export interface RenderNode {
   inherited?: boolean;
   /** The state's substates run in parallel; the label writes «parallel» under the name. */
   parallel?: boolean;
+  /** The notation outline derived from the node's metaclass, when the server reports it. */
+  shape?: string;
   /** The qualified name a model edit targets the declaration by, in whichever workspace document declares it; absent for a node with none, and for a library's. */
   fqn?: string;
   /** The requested document declares the node, so every edit reaches it; absent, only a layout does. */
@@ -117,6 +124,8 @@ export interface RenderNode {
   declaration?: Range;
   /** Where the node was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On an inherited node drawn for the owner inheriting it (a case's role, a state or step of a general's body): the name a layout edit targets instead of `fqn`, so that the drag moves that owner's node alone, and where the owner is declared. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** Where a `DiagramLayout::Layout` puts the node, in pixels, y down; absent when the model does not place it. */
   x?: number;
   y?: number;
@@ -137,6 +146,8 @@ export interface RenderNode {
 
 export interface RenderPort {
   id: string;
+  /** The declared feature's EffectiveID; absent when no element declares the port. */
+  elementId?: string;
   name: string;
   type?: string;
   direction?: string;
@@ -188,6 +199,8 @@ export interface RenderOwner {
 }
 
 export interface RenderEdge {
+  /** The connection's EffectiveID; absent when no element declares the edge. */
+  elementId?: string;
   from: string;
   to: string;
   label: string;
@@ -202,6 +215,8 @@ export interface RenderEdge {
   declaration?: Range;
   /** Where the connection was declared; absent for one drawn from no workspace document. */
   origin?: RenderOrigin;
+  /** On the edge of an inherited member drawn for the owner inheriting it (a case's role): the name a route edit targets instead of `fqn`, as on a node. */
+  placedAs?: { target: string; origin?: RenderOrigin };
   /** The waypoints a `DiagramLayout::Route` steers the edge through, source to target. */
   route?: RenderPoint[];
 }

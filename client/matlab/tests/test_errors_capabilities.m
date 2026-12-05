@@ -9,6 +9,7 @@ function test_errors_capabilities()
     assert_equal(caps.convertCompact, 'convert_compact', 'compact convert capability');
     assert_equal(caps.convertCheckDiagnostics, 'convert_check_diagnostics', 'check diagnostics capability');
     assert_equal(caps.parseSourcesAffected, 'parse_sources_affected', 'affected documents capability');
+    assert_equal(caps.parseSourcesKeep, 'parse_sources_keep', 'non-keeping parse capability');
     assert_equal(numel(fieldnames(caps)) >= 50, true, 'exhaustive capability list');
 
     conn = opensysml.external('127.0.0.1:1');
@@ -72,6 +73,14 @@ function test_errors_capabilities()
     err = opensysml.lastError();
     assert_equal(err.details.capability, 'parse_sources_affected', ...
         'baseModelHash needs parse_sources_affected');
+    stated = {false, true};
+    for i = 1:numel(stated)
+        expect_error(@() opensysml.parseSources(converting, {{'a.sysml', 'package A;'}}, ...
+            'keep', stated{i}), 'opensysml:missingCapability');
+        err = opensysml.lastError();
+        assert_equal(err.details.capability, 'parse_sources_keep', ...
+            'a stated keep needs parse_sources_keep');
+    end
 
     expect_error(@() opensysml.internal.connectError('invalid_argument', ...
         'bad request', 400, 'ParseSources', conn, {}, struct()), ...

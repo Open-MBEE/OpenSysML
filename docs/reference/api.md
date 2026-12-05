@@ -28,7 +28,10 @@ intended shape. `ParseFile` and `ParseSource` each parse one document; `ParseFil
 `ParseDocuments` parse several as one model, each keeping its own name, so an import between them
 resolves and a diagnostic locates itself in the file it came from. `ParseDocuments` given
 `WithBaseModel(previous)` fills the model's `Affected` with the documents whose results may differ
-from the base model's, under the `parse_sources_affected` capability.
+from the base model's, under the `parse_sources_affected` capability. `WithKeep(false)` answers a
+transient parse — a derived union read for its results — without evicting or promoting a model the
+caller holds, under the `parse_sources_keep` capability; its answer is otherwise the one a kept
+parse gives.
 
 `ExecuteAction`, `ExecuteState` and `RunAnalysis` answer one run, under the scheduling policy
 `WithSchedule`/`Schedule` names (`declared`, `reverse`, `seed:<n>`), on the object
@@ -127,7 +130,8 @@ notation of every document the batch reached, each under the name the parse gave
 model of one document, that one. (`EditResult.Content`, the sole-document notation the contract
 answered first, was deprecated in 0.9.0 and removed in 0.12.0.) The operations name elements declared
 in the model's first document; `ApplyDocumentEdits` names another. A rename or cascade delete
-follows its references into the model's other documents, every touched document is re-parsed
+follows its references into the model's other documents, a rename the names the links of a
+document's prose body write as well, every touched document is re-parsed
 and re-analysed together, and either all of them are answered or the refusal — an `*EditError`
 whose `Referrers` name each referrer with its document — carries none. The client sets the
 request's `accept_documents`, which is what lets a model of several documents be edited: a
@@ -1335,17 +1339,26 @@ for a query written in the request. Python:
 result table, captured, is on [the wire contract](wire-contract.md#rundocumentquery).
 
 `RunDocumentQueryRequest.as_view` and `QueryRequest.as_view` ask for the answer written as a
-`QVTS::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
+`QVTSView::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
 the response's `result_view` is the SysML text declaring it, a string that is empty when the
 request did not ask, and a query that fails with a `QueryOutcome` detail carries a
 `QueryResultView` detail beside it, whose `text` is the view. `RenderViewResponse.header` holds such a view's
 four attributes as `RenderHeaderField`s, and `RenderViewRequest.form` writes it into
 `RenderViewResponse.text` as a document of that header and its rows in `markdown`, `html` or
-`asciidoc`, besides the forms every view takes: `markdown` on a `QVTS::QueryResult` view is the
+`asciidoc`, besides the forms every view takes: `markdown` on a `QVTSView::QueryResult` view is the
 header-and-rows document, and `html` or `asciidoc` on a view of another definition is refused
 with `INVALID_ARGUMENT` as any form its kind is not written in. All of it is advertised as
 `query_result_view`, and the document forms need `render_view_form` as well; a service without
 the capability does not know the fields, so a client checks the capability before asking.
+
+Every `RenderNode` carries a `shape` naming the notation outline derived from the element's
+metaclass and the rendering kind: `rectangle` (a definition), `rounded` (a usage), `stadium`
+(a case), `actor`, `note`, `diamond`, `circle`, `ring`, `cross`, `bar`, `history` or `item`.
+A canvas can draw a use case, requirement or actor without parsing a written diagram form. The
+field is additive — written forms are byte-for-byte unchanged — and gated by `render_node_shape`:
+a service without it leaves `shape` empty. The same field is carried by the JSON-RPC engine's
+`RenderViewResponse`, by `opensysml/render` in the language server, by the typed Go, Python,
+Node, Java and Rust clients, and as a declared capability in Julia and MATLAB.
 
 Both name a loaded model by its hash and a definition by qualified name, and
 compose the engine packages the REPL and CLI compose — `queryplan` →
@@ -1396,7 +1409,12 @@ with `model.render_document(id, form="html")`; each checks the form's capability
 
 `RenderView` answers a named view or targeted pseudo-view as ordered nodes,
 edges, table and matrix rows, notes, source spans and optional canvas/geometry/style data,
-using the engine renderer's `view.Data` rather than diagram pictures. Its
+using the engine renderer's `view.Data` rather than diagram pictures. Every node, port and edge
+also carries `element_id`: the id the API element form writes for the element it stands for, a
+relationship edge's own relationship element included, which `GetElementProperties` reads back
+and the written forms link to through `{id}`. It is distinct from the render-local `id` that
+names a node within one rendering, so a canvas can address an element by `element_id` without
+resolving its identity again. The WebAssembly engine's answer carries none. Its
 `ports` field is empty or `minimal` by default; `full` includes all declared
 ports. Its `show` field names the
 [optional notation elements](../project/view-rendering-forms.md#optional-notation-elements)

@@ -1229,10 +1229,10 @@ is real is an A/B against a binary built from `main` in a `git worktree` — sam
 number.
 
 Things that must fail rather than hang: the REPL builds its runtime context with a step budget that
-defaults to **10000000** (`runtime.DefaultMaxSteps`, `internal/exec/runtime/budget.go`; sessions
+defaults to **650000** (`runtime.DefaultMaxSteps`, `internal/exec/runtime/budget.go`; sessions
 carry the five budgets via `Session.SetBudgets(runtime.Budgets)`), and every loop iteration spends
 several steps, so a runaway loop (or an empty loop body, whose condition can never change) returns
-`error: execution failed: eval … : evaluation step limit exceeded (10000000 steps; raise OPENSYSML_MAX_STEPS to allow more)`
+`error: execution failed: eval … : evaluation step limit exceeded (650000 steps; raise OPENSYSML_MAX_STEPS to allow more)`
 in under a second (0.7 s measured). Always follow the failure with another meta-command (`%tokens`, `%instances`)
 to prove the session survived — `%tokens` still shows the token parked at the node with its partial value. A
 `for` over a non-collection gives
@@ -1309,7 +1309,7 @@ Things that cost time when writing models for this area:
 - The whole block flow still runs inside **one** token step, so `%step` jumps
   `Token 1 @ start` → `@ iterate` (values still at their initial values) → `@ end` (final values).
 - A non-terminating `while` that performs an action fails with the **evaluation** step limit
-  (`eval assignment RHS: evaluation step limit exceeded (10000000 steps; …)`) in ~4 s, not the
+  (`eval assignment RHS: evaluation step limit exceeded (650000 steps; …)`) in ~4 s, not the
   action step limit — budget ~10 s, and don't assert on which of the five budgets trips.
 - To reach the `for`-over-a-non-collection error you need a **body expression**, e.g.
   `attribute notACollection = { in j; j > 1 };` then `for i in notACollection`. Naming a `calc def`
@@ -1328,7 +1328,7 @@ about the others:
 
 | Variable | Default | Counts |
 |---|---|---|
-| `OPENSYSML_MAX_STEPS` | 10000000 | expression evaluations |
+| `OPENSYSML_MAX_STEPS` | 650000 | expression evaluations |
 | `OPENSYSML_MAX_ACTION_STEPS` | 1000000 | action token-flow steps |
 | `OPENSYSML_MAX_EVENTS` | 1000000 | state machine events, and the events one `%advance` drains |
 | `OPENSYSML_MAX_DO_STEPS` | 5000000 | do actions, ditto for `%advance` |
@@ -5973,7 +5973,7 @@ allocations, so the memstats line tells you which one ran without any debug flag
 |---|---|---|
 | snapshot | `make build-sysml`, or `OPENSYSML_LIBRARY_PATH=<byte-identical copy of internal/workspace/libs/stdlib>` | 13–17 ms, ~67k allocations |
 | parse fallback | `OPENSYSML_LIBRARY_PATH=<copy with one comment appended to any .kerml>` | ~70 ms warm / ~220 ms cold cache, ~455k allocations |
-| no snapshot embedded | `rm internal/workspace/libs/stdlib.snapshot internal/workspace/libs/snapshot_embedded.go && go build -o /tmp/sysml ./cmd/sysml` (what `go install` ships) | the fallback numbers and no WARN from `sysml`; `sysml-grpc -log-level debug` logs `no stdlib snapshot embedded` |
+| no snapshot embedded | `rm internal/workspace/libs/stdlib.snapshot* internal/workspace/libs/snapshot_embedded_*.go && go build -o /tmp/sysml ./cmd/sysml` (what `go install` ships) | the fallback numbers and no WARN from `sysml`; `sysml-grpc -log-level debug` logs `no stdlib snapshot embedded` |
 | structurally corrupt blob | truncate `internal/workspace/libs/stdlib.snapshot`, then `go build` (not `make`, which regenerates it) | `WARN stdlib snapshot unreadable … pack: corrupt stream`, then the fallback numbers |
 
 - The unmodified-copy case is the one that catches a digest computed over the *path* instead of

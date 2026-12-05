@@ -122,9 +122,8 @@ func TestGateTimingForcesUncachedRuns(t *testing.T) {
 	}
 }
 
-// TestGateTimingWarmsTheExactTimedShardFlags pins that neither arm pays a cold
-// compilation the other reuses, and that the warmup sees the generated snapshot
-// and the same Go flags as the timed shards.
+// TestGateTimingWarmsTheExactTimedShardFlags pins that the warmup sees the
+// generated snapshot and the timed shards' flags.
 func TestGateTimingWarmsTheExactTimedShardFlags(t *testing.T) {
 	source := readRepoFile(t, "scripts/gate-timing.sh")
 	snapshot := strings.Index(source, "make --no-print-directory stdlib-snapshot")
@@ -196,9 +195,8 @@ func hasPair(args []string, flag, value string) bool {
 	return false
 }
 
-// TestGateTimingWarmupCompilesBothModules executes the script's warmup command
-// against a stubbed checkout: the root-module tests of both shards and the
-// tools module must all receive the complete '^$' regex and the measured flags.
+// TestGateTimingWarmupCompilesBothModules pins that both shards' warmups get
+// the complete '^$' regex and the measured flags.
 func TestGateTimingWarmupCompilesBothModules(t *testing.T) {
 	command := warmupCommandFromScript(t)
 	temp := t.TempDir()

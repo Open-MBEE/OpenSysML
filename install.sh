@@ -5,7 +5,7 @@
 # Windows installer):
 #
 #   curl -fsSL https://opensysml.org/install.sh | sh
-#   curl -fsSL https://opensysml.org/install.sh | sh -s -- --version v0.9.1 --tools sysml
+#   curl -fsSL https://opensysml.org/install.sh | sh -s -- --version v0.13.0 --tools sysml
 #
 # The release's bundle archive (opensysml-<os>-<arch>.tar.gz, .zip on Windows) is
 # downloaded with its SHA256SUMS.txt manifest, every download is checked against
@@ -53,7 +53,7 @@ the release's SHA256SUMS.txt.
 
 Options (each has an environment variable, so a piped `sh` can be configured):
 
-  --version <tag>      release tag (v0.9.1), `latest` (default) or `nightly`
+  --version <tag>      release tag (v0.13.0), `latest` (default) or `nightly`
                        [OPENSYSML_VERSION]
   --tools <list>       comma-separated subset of sysml,sysml-lsp,sysml-grpc,
                        sysml-jupyter-kernel,sysml-mcp, or `all` for every tool the chosen
@@ -154,7 +154,7 @@ case "$version" in
 latest | nightly) ;;
 v[0-9]*.[0-9]*.[0-9]*) ;;
 [0-9]*.[0-9]*.[0-9]*) version="v$version" ;;
-*) fail "--version must be a release tag like v0.9.1, 'latest' or 'nightly', not '$version'" ;;
+*) fail "--version must be a release tag like v0.13.0, 'latest' or 'nightly', not '$version'" ;;
 esac
 
 # `all` is resolved against the release's manifest once that is downloaded: a
