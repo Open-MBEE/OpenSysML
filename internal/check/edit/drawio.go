@@ -148,6 +148,12 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 			continue
 		}
 		i := refusal.OperationIndex - structural
+		if i >= 0 && i < len(imp.Edits) && imp.Edits[i].Kind == view.DrawioEditLayout && drawioAuthoredCell(imp, imp.Edits[i].Cell) {
+			// The view does not draw what the file added, so it has nowhere to place it: it is added all the same.
+			imp.Notices = append(imp.Notices, fmt.Sprintf("%s is not placed: %s", imp.Edits[i].FQN, refusal.Message))
+			imp.Edits = append(imp.Edits[:i:i], imp.Edits[i+1:]...)
+			continue
+		}
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {
 			return result, importDrawioRefusal(refusal, structural)
 		}
@@ -155,6 +161,13 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 		imp.Notices = append(imp.Notices, fmt.Sprintf("%s: not renamed to %q: %s", e.FQN, e.NewName, refusal.Message))
 		imp.Edits = append(imp.Edits[:i:i], imp.Edits[i+1:]...)
 	}
+}
+
+// drawioAuthoredCell reports whether an authoring import adds the element the cell draws.
+func drawioAuthoredCell(imp *view.DrawioImport, cell string) bool {
+	return slices.ContainsFunc(imp.Structure, func(s view.DrawioStructure) bool {
+		return s.Kind == view.DrawioAddMember && s.Cell == cell
+	})
 }
 
 // drawioInvalidStructure finds the first structural edit the editor does not apply after the ones before it,

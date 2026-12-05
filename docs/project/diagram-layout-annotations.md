@@ -604,7 +604,8 @@ added in the document that declares the view, so a shape drawn in an element ano
 is reported and not added.
 A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
 the lines that join it, and the import places the view's other nodes with it as it does when a
-cell is moved. A line is drawn again as the view draws its kind: a general view shows a transition
+cell is moved. A shape the view does not draw (a definition added beside the elements a view
+exposes by name) is added and reported as not placed. A line is drawn again as the view draws its kind: a general view shows a transition
 as a node of its own, never as a line between two states, and one with no name it does not draw.
 A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
 draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
