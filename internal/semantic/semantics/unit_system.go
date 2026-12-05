@@ -80,20 +80,39 @@ func (m *Model) QuantityInSystem(q Quantity, system UnitSystem, declared *symbol
 	return converted, nil
 }
 
-// systemUnitOf is the unit a system reports a unit's dimension in: its preferred
-// unit, else the coherent SI unit.
+// systemUnitOf is the unit a system reports a unit's dimension in: its preferred unit, else
+// the coherent SI unit, of the kind the declared type or the unit itself names.
 func (m *Model) systemUnitOf(unit Unit, system UnitSystem, declared *symbols.Symbol) (Unit, bool) {
+	admits := m.unitsOfKind(unit, declared)
 	if system == UnitSystemUSCustomary {
-		if preferred, ok := m.usCustomaryUnitOf(unit, declared); ok {
+		if preferred, ok := m.usCustomaryUnitOf(unit, admits); ok {
 			return preferred, true
 		}
 	}
-	return m.coherentUnitOf(unit, declared, true)
+	return m.coherentUnitAmong(unit, admits, true)
 }
 
-// usCustomaryUnitOf is the preferred US customary unit commensurable with unit that
-// the declared type admits; none when the candidates measure different kinds.
-func (m *Model) usCustomaryUnitOf(unit Unit, declared *symbols.Symbol) (Unit, bool) {
+// unitsOfKind admits the units measuring what a result measures: those the declared type
+// admits, else those declared by a unit definition the result's own named unit is (`J` and
+// `'ft⋅lbf'` are EnergyUnits). The base-unit spelling a bare product gets names no kind.
+func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.Symbol) bool {
+	if declared != nil {
+		return func(sym *symbols.Symbol) bool { return m.measuredBy(sym, declared) }
+	}
+	any := func(*symbols.Symbol) bool { return true }
+	if unit.Composed() || len(unit.Product.Powers) == 0 || unit.Product.Powers[0].Unit == nil {
+		return any
+	}
+	named := unit.Product.Powers[0].Unit
+	if bare, ok := m.coherentUnitOf(unit, nil, false); ok && len(bare.Product.Powers) == 1 && bare.Product.Powers[0].Unit == named {
+		return any
+	}
+	return func(sym *symbols.Symbol) bool { return m.shareUnitType([]coherentUnit{{sym: named}, {sym: sym}}) }
+}
+
+// usCustomaryUnitOf is the preferred US customary unit commensurable with unit among those
+// admits keeps; none when the candidates measure different kinds.
+func (m *Model) usCustomaryUnitOf(unit Unit, admits func(*symbols.Symbol) bool) (Unit, bool) {
 	if len(unit.Product.Powers) == 0 || unit.Term.Dimensionless() {
 		return Unit{}, false
 	}
@@ -106,7 +125,7 @@ func (m *Model) usCustomaryUnitOf(unit Unit, declared *symbols.Symbol) (Unit, bo
 	var terms []UnitTerm
 	for _, fqn := range usCustomaryPreferredUnits {
 		sym := m.libSymbol(fqn)
-		if sym == nil || !m.measuredBy(sym, declared) {
+		if sym == nil || !admits(sym) {
 			continue
 		}
 		term, err := m.UnitTermOf(sym)

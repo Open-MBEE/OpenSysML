@@ -415,7 +415,9 @@ coherent SI unit. Where two units share a dimension the declared type of the fea
 result decides: `attribute e : EnergyValue = 10 [lbf] * 2 [ft]` is `20.0 [USCustomaryUnits::'ft⋅lbf']`
 and the same product held as a `MomentOfForceValue` is `20.0 [USCustomaryUnits::'lbf⋅ft']`. A
 bare `10 [lbf] * 2 [ft]` states no kind, so the system does not guess one: it stays
-`27.116361312 [SI::'kg⋅m²⋅s⁻²']`, as without the flag.
+`27.116361312 [SI::'kg⋅m²⋅s⁻²']`, as without the flag. A result in one named unit states its kind
+by that unit: `1 ['ft⋅lbf'] + 1 ['ft⋅lbf']` is an energy, reported as `2 ['ft⋅lbf']` under
+`us-customary` and `2.7116361312 [SI::J]` under `si`, and `1 [J] + 1 [J]` is `2 [J]` under `si`.
 
 The system reports computed magnitudes only. A literal keeps the unit it is written in, so
 `attribute len : LengthValue = 1 [SI::m]` reads `1 [SI::m]` under either system.

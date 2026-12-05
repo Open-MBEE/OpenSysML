@@ -66,6 +66,13 @@ func testUnitSystemValues(t *testing.T) {
 		{"TensorCalculations::'-'(25.4 [mm], 1 ['in'])", "0.0 [mm]", "0.0 [SI::m]", "0.0 [USCustomaryUnits::ft]"},
 		// A tensor scaled by a number keeps its measurement reference, and so the units it states.
 		{"TensorCalculations::scalarTensorMult(2, TensorCalculations::'['((1.0, 2.0), stressRef))#(2, 1)", "4.0 ['lbf/in²']", "4.0 ['lbf/in²']", "4.0 ['lbf/in²']"},
+		// A sum of one named unit keeps that unit where it is the system's, and its kind where it is not.
+		{"1 ['ft⋅lbf'] + 1 ['ft⋅lbf']", "2 ['ft⋅lbf']", "2.7116361312 [SI::J]", "2 ['ft⋅lbf']"},
+		{"1 [J] + 1 [J]", "2 [J]", "2 [J]", "1250000000/847386291 [USCustomaryUnits::'ft⋅lbf']"},
+		{"1 [Hz] + 1 [Hz]", "2 [Hz]", "2 [Hz]", "2 [Hz]"},
+		// Negation reports as what it negates does: a literal as written, a sum in the system's unit.
+		{"-(3 [ft])", "-3 [ft]", "-3 [ft]", "-3 [ft]"},
+		{"3 [ft]", "3 [ft]", "3 [ft]", "3 [ft]"},
 		// A negated product is still the computed energy its declaration names.
 		{"spent", "-27.116361312 [SI::J]", "-27.116361312 [SI::J]", "-20.0 [USCustomaryUnits::'ft⋅lbf']"},
 		// A sum of temperature differences is a magnitude; a point on a scale stays on its scale.
