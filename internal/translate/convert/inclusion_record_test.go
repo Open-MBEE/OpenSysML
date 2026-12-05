@@ -220,6 +220,44 @@ func TestInclusionRecordOfAModelOfSeveralFiles(t *testing.T) {
 	}
 }
 
+// The whole model, as the standard library is converted, reports its record in both forms: the
+// output is the graph ModelGraph returns and the record verifies against it.
+func TestInclusionRecordOfTheWholeModel(t *testing.T) {
+	inputs := []Input{
+		{Name: "a.sysml", Data: []byte("package A {\n    part def V { attribute m = 1; }\n}\n")},
+		{Name: "b.sysml", Data: []byte("package B {\n    part v : A::V;\n}\n")},
+	}
+	for _, to := range []Format{FormatTurtle, FormatAPIJSON} {
+		var record []byte
+		var out bytes.Buffer
+		opts := Options{IncludeImplied: true, InclusionRecord: func(written []byte) error { record = written; return nil }}
+		if err := WholeModelTo(&out, inputs, to, opts); err != nil {
+			t.Fatal(err)
+		}
+		if record == nil {
+			t.Fatalf("%s: no record was reported", to)
+		}
+		if err := parsedRecord(t, record).Verify(out.Bytes()); err != nil {
+			t.Errorf("%s: %v", to, err)
+		}
+		graph, err := ModelGraph(inputs, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := FromGraphWith(graph, to, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(out.Bytes(), want) {
+			t.Errorf("%s: the output is not the model's whole graph", to)
+		}
+		var plain bytes.Buffer
+		if err := WholeModelTo(&plain, inputs, to, Options{InclusionRecord: func([]byte) error { return errors.New("called") }}); err != nil {
+			t.Errorf("%s: a record was reported without inclusion: %v", to, err)
+		}
+	}
+}
+
 // Asking for the record changes no byte of the output, and without inclusion none is written.
 func TestInclusionRecordLeavesTheOutputAlone(t *testing.T) {
 	for _, to := range []Format{FormatTurtle, FormatAPIJSON} {

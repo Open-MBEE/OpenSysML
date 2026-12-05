@@ -2660,6 +2660,8 @@ carries its normative id: the named ones the pilot implementation's library XMI 
 ids `tests/identity` is gated over), the derived ones — memberships, parameters, expressions —
 name-based uuids under them, as `-id uuid` spells them; `-id qualified` asks for the
 qualified-name spelling instead. No model file, `-from`, `-import` or check joins the run.
+`-include-implied` includes the library's implied relationships and writes their record beside a
+`-o` file, as for a model.
 
 ```bash
 sysml -stdlib -convert api-json -o stdlib.json                   # the library as one element set

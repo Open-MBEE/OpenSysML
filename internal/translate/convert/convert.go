@@ -276,13 +276,18 @@ func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) erro
 	if opts.IncludeImplied && opts.Interchange {
 		return ErrInterchangeIncludesImplied
 	}
+	return opts.modelTo(out, inputs, to, to == FormatTurtle || opts.WritesLibraryStubs())
+}
+
+// modelTo writes the model of inputs: whole, or for the API's JSON form the elements alone.
+func (opts Options) modelTo(out io.Writer, inputs []Input, to Format, whole bool) error {
 	documents, err := modelDocuments(inputs)
 	if err != nil {
 		return err
 	}
 	var graph *rdf.Graph
 	var records []export.ImpliedRecord
-	switch whole := to == FormatTurtle || opts.WritesLibraryStubs(); {
+	switch {
 	case whole && opts.IncludeImplied:
 		graph, records, err = export.ModelToRDFIncludingImplied(documents, opts.ID)
 	case whole:
@@ -321,6 +326,12 @@ func (opts Options) writeIncluding(out io.Writer, graph *rdf.Graph, to Format, r
 		return err
 	}
 	return opts.InclusionRecord(record.Turtle())
+}
+
+// WholeModelTo writes the graph ModelGraph returns, every element of the model in either form,
+// and reports the record of the implied relationships it includes as ConvertModelTo does.
+func WholeModelTo(out io.Writer, inputs []Input, to Format, opts Options) error {
+	return opts.modelTo(out, inputs, to, true)
 }
 
 // ModelGraph parses several documents as one model and returns its RDF graph,
