@@ -251,3 +251,14 @@ func TestDrawioBoxNamesTheFirstBadAttributeOnEveryRun(t *testing.T) {
 		}
 	}
 }
+
+// The v1 migrator writes negative heights and the exporter draws them, so a file that keeps one still reads.
+func TestReadDrawioTakesTheNegativeExtentAnExportWrites(t *testing.T) {
+	file, err := ReadDrawio([]byte(`<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"><mxGeometry x="10" y="20" width="80" height="-40" as="geometry"/></mxCell></object></root></mxGraphModel></diagram></mxfile>`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := file.Cell("a").Geometry.Height; got != -40 {
+		t.Errorf("height = %v, want the -40 the file states", got)
+	}
+}

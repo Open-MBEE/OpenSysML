@@ -603,8 +603,8 @@ func (f *DrawioFile) resolveGeometry() error {
 			if !cell.HasGeometry {
 				return fmt.Errorf("cell %s: no geometry to place %s by", cell.ID, cell.FQN)
 			}
-			if cell.Geometry.Width <= 0 || cell.Geometry.Height <= 0 {
-				return fmt.Errorf("cell %s: geometry: the width and height of %s must be positive", cell.ID, cell.FQN)
+			if cell.Geometry.Width == 0 || cell.Geometry.Height == 0 {
+				return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
 			}
 		}
 		if err := resolve(cell, 0); err != nil {
