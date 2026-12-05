@@ -71,6 +71,11 @@ func TestImportModelDiagramWritesAMovedCellIntoTheModel(t *testing.T) {
 	if len(applied.GetEdits()) != len(plan.GetEdits()) || applied.GetModelHash() == "" || applied.GetModelHash() == untouched.GetModelHash() || !strings.Contains(applied.GetContent(), "DiagramLayout") {
 		t.Errorf("import: edits %v, hash %q, content:\n%s", applied.GetEdits(), applied.GetModelHash(), applied.GetContent())
 	}
+	var byPath pb.ImportDiagramResponse
+	h.ok("import_model_diagram", map[string]any{"paths": model["paths"], "content": moved}, &byPath)
+	if byPath.GetModelHash() != applied.GetModelHash() {
+		t.Errorf("an import by paths answers hash %q, the imported model is %q", byPath.GetModelHash(), applied.GetModelHash())
+	}
 	if onDisk, err := os.ReadFile(path); err != nil || string(onDisk) != plantModel {
 		t.Errorf("the import wrote the document (%v):\n%s", err, onDisk)
 	}

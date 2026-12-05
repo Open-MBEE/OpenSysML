@@ -37,7 +37,7 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ImportModelDiagramInput) (*mcp.CallToolResult, Result, error) {
 		req := &pb.ImportDiagramRequest{}
 		var resp *pb.ImportDiagramResponse
-		return g.verify(ctx, in, in.ModelInput, req, func() (proto.Message, error) {
+		res, out, err := g.verify(ctx, in, in.ModelInput, req, func() (proto.Message, error) {
 			var err error
 			resp, err = g.svc.ImportDiagram(ctx, req)
 			return resp, err
@@ -80,5 +80,10 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 			}
 			return b.String()
 		})
+		// The imported model's hash stands over the one of a model parsed on the way.
+		if hash := resp.GetModelHash(); err == nil && hash != "" {
+			out["modelHash"] = hash
+		}
+		return res, out, err
 	})
 }
