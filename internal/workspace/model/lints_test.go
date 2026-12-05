@@ -1,6 +1,7 @@
 package model
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
@@ -148,5 +149,35 @@ func TestWorkspaceSignalLintReadsRecordedSenders(t *testing.T) {
 	}
 	if !ws.Recorded("b.sysml") {
 		t.Fatal("b.sysml was hydrated: the fixture does not exercise a recorded sender")
+	}
+}
+
+// A document held as its interface record still uses the definitions its body
+// names: the record keeps them, so they are not reported unused.
+func TestWorkspaceUnusedDefinitionReadsRecordedUsers(t *testing.T) {
+	user := []byte(`package B { part w : A::Wheel; }`)
+	library := []byte(`package A { part def Wheel; part def Spare; }`)
+	loaded := NewWorkspace()
+	loaded.OpenAll([]Input{{Name: "a.sysml", Content: library, Version: 1}, {Name: "b.sysml", Content: user, Version: 1}})
+	loaded.DiagnosticsAll([]string{"a.sysml", "b.sysml"})
+	rec, err := loaded.InterfaceRecord("b.sysml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.Scope.Gathered.UsedDefinitions; len(got) != 1 || got[0].FQN != "A::Wheel" || got[0].Doc != "a.sysml" {
+		t.Fatalf("the record keeps used definitions %+v, want A::Wheel of a.sysml", got)
+	}
+
+	ws := NewWorkspace(WithEnabledLints(passes.CodeUnusedDefinition))
+	ws.Open("a.sysml", library, 1)
+	if err := ws.OpenRecorded(rec, user); err != nil {
+		t.Fatal(err)
+	}
+	diags := ws.Diagnostics("a.sysml")
+	if len(diags) != 1 || diags[0].Code != passes.CodeUnusedDefinition || !strings.Contains(diags[0].Message, "part def Spare") {
+		t.Fatalf("diagnostics = %+v, want Spare alone unused", diags)
+	}
+	if !ws.Recorded("b.sysml") {
+		t.Fatal("b.sysml was hydrated: the fixture does not exercise a recorded user")
 	}
 }

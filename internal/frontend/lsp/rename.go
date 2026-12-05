@@ -47,7 +47,13 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 	if err := validateNewName(params.NewName); err != nil {
 		return nil, err
 	}
-	conflict, err := s.ws.RenameConflict(target.sym, target.name, params.NewName)
+	return s.renameEdit(target, params.NewName)
+}
+
+// renameEdit is the edit renaming target's name to newName in every workspace
+// document, or the conflict that refuses it.
+func (s *Server) renameEdit(target renameTarget, newName string) (*protocol.WorkspaceEdit, error) {
+	conflict, err := s.ws.RenameConflict(target.sym, target.name, newName)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +83,7 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 		}
 		changes[uri] = append(changes[uri], protocol.TextEdit{
 			Range:   pos.rangeOf(span),
-			NewText: params.NewName,
+			NewText: newName,
 		})
 	}
 

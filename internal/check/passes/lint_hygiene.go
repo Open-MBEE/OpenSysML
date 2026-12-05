@@ -1,0 +1,236 @@
+package passes
+
+import (
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+)
+
+// CodeMissingDoc marks a named definition whose body holds no `doc`.
+const CodeMissingDoc = "missing-doc"
+
+// CodeNamingConvention marks a definition named with a lower-case initial or a
+// usage named with an upper-case one, against the convention of the libraries.
+const CodeNamingConvention = "naming-convention"
+
+// CodeEmptyEnum marks an enumeration definition declaring no enumerated value.
+const CodeEmptyEnum = "empty-enum"
+
+// ModelHygienePass reports the opt-in lints read off a declaration alone:
+// missing documentation, a name against the convention, an empty enumeration.
+type ModelHygienePass struct{}
+
+// Level reports the syntax level: the declarations as written are all it reads.
+func (ModelHygienePass) Level() PassLevel { return LevelSyntax }
+
+func (ModelHygienePass) ElementScoped() { /* marker: per-element gating */ }
+
+// Run checks the declarations of one workspace document.
+func (ModelHygienePass) Run(ctx *Context, name string, root *ast.RootNamespace) []diag.Diagnostic {
+	if ctx == nil || !ctx.Options.ModelHygiene || ctx.Index == nil || root == nil || ctx.Index.IsLibraryDocument(name) {
+		return nil
+	}
+	rootScope := ctx.Index.DocumentRoot(name)
+	if rootScope == nil {
+		return nil
+	}
+	c := &hygieneLint{ctx: ctx, doc: name}
+	for _, at := range kit.ScopedNodes(ctx, rootScope) {
+		switch n := at.Node.(type) {
+		case *ast.Definition:
+			if ctx.DownstreamAnchoredIn(n.Span()) {
+				continue
+			}
+			c.checkName(n.Ident, definitionNoun(n), true)
+			c.checkDoc(n)
+			c.checkEnum(n)
+		case *ast.Usage:
+			if !ctx.DownstreamAnchoredIn(n.Span()) {
+				c.checkName(n.Ident, "usage", false)
+			}
+		}
+	}
+	return c.diags
+}
+
+type hygieneLint struct {
+	ctx   *Context
+	doc   string
+	diags []diag.Diagnostic
+}
+
+func (c *hygieneLint) report(code string, span source.Span, fixes []diag.Fix, format string, args ...any) {
+	c.diags = append(c.diags, diag.Diagnostic{
+		Severity: diag.SeverityWarning,
+		Span:     span,
+		Message:  fmt.Sprintf(format, args...),
+		Code:     code,
+		Source:   lintSource,
+		Fixes:    fixes,
+	})
+}
+
+// definitionNoun is how a message calls the definition d: its keywords as written.
+func definitionNoun(d *ast.Definition) string {
+	keyword := d.Keyword
+	if keyword == "" {
+		keyword = d.Kind.String()
+	}
+	if d.HasDefKeyword {
+		return keyword + " def"
+	}
+	return keyword
+}
+
+// checkName reports a declared name against the convention for its declaration.
+func (c *hygieneLint) checkName(id ast.Identification, noun string, definition bool) {
+	conventional, ok := ConventionalName(id.Name, definition)
+	if !ok {
+		return
+	}
+	initial, style := "a lower-case", "lowerCamelCase"
+	if definition {
+		initial, style = "an upper-case", "UpperCamelCase"
+	}
+	c.report(CodeNamingConvention, id.NameSpan, nil,
+		"%s %s is named against the convention that a %s name starts with %s letter (%s); rename it to %s",
+		noun, id.Name, declarationWord(definition), initial, style, conventional)
+}
+
+func declarationWord(definition bool) string {
+	if definition {
+		return "definition"
+	}
+	return "usage"
+}
+
+// ConventionalName respells name with a definition's upper-case initial or a usage's
+// lower-case one; false when it follows that, needs quotes or is a usage's all in capitals.
+func ConventionalName(name string, definition bool) (string, bool) {
+	if !basicName(name) {
+		return "", false
+	}
+	first, size := utf8.DecodeRuneInString(name)
+	if definition {
+		if !unicode.IsLower(first) {
+			return "", false
+		}
+		return string(unicode.ToUpper(first)) + name[size:], true
+	}
+	if !unicode.IsUpper(first) {
+		return "", false
+	}
+	runes := []rune(name)
+	run := 0
+	for run < len(runes) && unicode.IsUpper(runes[run]) {
+		run++
+	}
+	if !strings.ContainsFunc(name, unicode.IsLower) {
+		return "", false
+	}
+	// An acronym keeps its last capital as the initial of the word after it.
+	if run > 1 && run < len(runes) && unicode.IsLower(runes[run]) {
+		run--
+	}
+	return strings.ToLower(string(runes[:run])) + string(runes[run:]), true
+}
+
+// basicName reports whether name is written without quotes: letters, digits
+// and underscores, not starting with a digit.
+func basicName(name string) bool {
+	for i, r := range name {
+		if r != '_' && !unicode.IsLetter(r) && (i == 0 || !unicode.IsDigit(r)) {
+			return false
+		}
+	}
+	return name != ""
+}
+
+// checkDoc reports a named definition whose body holds no documentation.
+func (c *hygieneLint) checkDoc(d *ast.Definition) {
+	if d.Ident.Name == "" {
+		return
+	}
+	for _, member := range d.Members {
+		if _, ok := kit.UnwrapMembership(member).(*ast.Documentation); ok {
+			return
+		}
+	}
+	subject := "this element"
+	if basicName(d.Ident.Name) {
+		subject = d.Ident.Name
+	}
+	c.report(CodeMissingDoc, d.Ident.NameSpan,
+		c.bodyFix("Add a documentation stub", d, "doc /* TODO: describe "+subject+" */"),
+		"%s %s has no documentation; add a `doc` comment to its body saying what it is", definitionNoun(d), d.Ident.Name)
+}
+
+// checkEnum reports an enumeration definition declaring no enumerated value.
+func (c *hygieneLint) checkEnum(d *ast.Definition) {
+	if d.Kind != ast.DefEnumeration {
+		return
+	}
+	taken := map[string]bool{}
+	for _, member := range d.Members {
+		switch m := kit.UnwrapMembership(member).(type) {
+		case *ast.Usage:
+			if m.Kind == ast.UsageEnumeration {
+				return
+			}
+			taken[m.Ident.Name] = true
+		case *ast.Definition:
+			taken[m.Ident.Name] = true
+		}
+	}
+	span, label := d.Ident.NameSpan, d.Ident.Name
+	if d.Ident.Name == "" {
+		span, label = source.Span{Offset: d.Span().Offset}, "this enumeration definition"
+	}
+	placeholder := "value1"
+	for n := 2; taken[placeholder]; n++ {
+		placeholder = fmt.Sprintf("value%d", n)
+	}
+	c.report(CodeEmptyEnum, span,
+		c.bodyFix("Add a placeholder enumerated value", d, "enum "+placeholder+";"),
+		"%s declares no enumerated value, so nothing typed by it can hold one; declare its values", label)
+}
+
+// bodyFix is the fix writing statement as the first member of d's body, which
+// it opens when d ends in `;`; none when the document's text is unreadable.
+func (c *hygieneLint) bodyFix(title string, d *ast.Definition, statement string) []diag.Fix {
+	if c.ctx.Source == nil {
+		return nil
+	}
+	span := d.Span()
+	text := c.ctx.Source(c.doc, span)
+	var edit diag.Edit
+	switch {
+	case !d.HasBody && strings.HasSuffix(text, ";"):
+		edit = diag.Replace(source.Span{Offset: span.End() - 1, Len: 1}, " { "+statement+" }")
+	case d.HasBody && strings.HasSuffix(text, "}") && len(d.Members) > 0:
+		first := d.Members[0].Span().Offset
+		if before := first - span.Offset; before < 0 || before > len(text) || !strings.Contains(text[:before], "\n") {
+			// A body opened on the declaration's line keeps the statement on it.
+			edit = diag.Insert(first, statement+" ")
+			break
+		}
+		edit = diag.InsertLine(first, statement)
+	case d.HasBody && strings.HasSuffix(text, "}"):
+		open := strings.LastIndex(text, "{")
+		if open < 0 || strings.TrimSpace(text[open+1:len(text)-1]) != "" {
+			// The body holds comments only: the statement goes after them.
+			edit = diag.Insert(span.End()-1, statement+" ")
+			break
+		}
+		edit = diag.Replace(source.Span{Offset: span.Offset + open + 1, Len: len(text) - open - 2}, " "+statement+" ")
+	default:
+		return nil
+	}
+	return []diag.Fix{{Title: title, Edits: []diag.Edit{edit}}}
+}
