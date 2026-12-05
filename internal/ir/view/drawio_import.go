@@ -28,7 +28,8 @@ type DrawioFile struct {
 	// Render is the record of the render options every semantic cell of the page carries; "" when one
 	// carries none or two differ, as in a file an earlier version wrote or one pasted together from two exports.
 	Render string
-	// pageRender is the record the page's root cell carries.
+	// rootView and pageRender are the view and the record the page's root cell carries.
+	rootView   string
 	pageRender string
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
@@ -418,7 +419,7 @@ func (r *drawioModelReader) end(tok xml.EndElement) error {
 			if cell.ID != "0" && cell.ID != "1" {
 				r.f.Cells = append(r.f.Cells, *cell)
 			} else if cell.ID == "0" {
-				r.f.pageRender = cell.Render
+				r.f.rootView, r.f.pageRender = cell.View, cell.Render
 			}
 			r.f.byID[cell.ID] = nil
 		}
@@ -516,6 +517,10 @@ func (f *DrawioFile) pageView() string {
 		if cell.View != "" {
 			views[cell.View] = true
 		}
+	}
+	if len(views) == 0 {
+		// No cell is left to name the view: the root cell still does, whatever the page was renamed to.
+		return f.rootView
 	}
 	if len(views) != 1 {
 		return ""

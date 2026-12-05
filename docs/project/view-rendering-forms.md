@@ -1646,7 +1646,7 @@ one model write byte-identical files. No draw.io is run to write it, and none is
   <diagram name="VehicleViews::vehicleView">
     <mxGraphModel grid="1" page="1" pageWidth="827" pageHeight="1169">
       <root>
-        <object label="" render="depth=0" id="0">
+        <object label="" view="VehicleViews::vehicleView" render="depth=0" id="0">
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>

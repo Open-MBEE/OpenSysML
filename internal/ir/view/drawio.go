@@ -206,6 +206,7 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 	// The page records its view and the render options too, as draw.io keeps a page's data: on its root cell,
 	// which outlives every cell a user deletes and which renaming the page does not change.
 	w.b.WriteString("      <root>\n        <object label=\"\"")
+	w.attr("view", w.view)
 	w.attr("render", w.render)
 	w.b.WriteString(" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
 	w.writeFrame(r, width, height)

@@ -5,7 +5,7 @@
   <diagram id="FleetViews-structure" name="FleetViews::structure">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1094" pageHeight="1199" math="0" shadow="0">
       <root>
-        <object label="" render="depth=0" id="0">
+        <object label="" view="FleetViews::structure" render="depth=0" id="0">
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>
