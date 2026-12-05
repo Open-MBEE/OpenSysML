@@ -167,6 +167,9 @@ func collectFolds(content []byte) []fold {
 				imports.extend(tok.Span.Offset, tok.Span.End(), imports.depth)
 				importBody = -1
 			}
+		case tok.Kind == lexer.RBrace:
+			// The enclosing body ends here, and with it any import still open.
+			folds = imports.flush(folds)
 		case statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import":
 			inImport = true
 			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
