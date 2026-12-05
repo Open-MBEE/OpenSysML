@@ -775,6 +775,7 @@ no property; they are annotations, not replacements for the standard shape:
 | `sourceText`, `sourceTail` | Preserve source spelling, trivia and closing text when present; both are optional annotations and the decoder does not need them for the structural expression or end shapes. |
 | `argumentName` | Preserve a named argument's spelling; the metamodel has parameter ownership but no notation-level name on an argument occurrence. |
 | `typeArgument`, `isConstructor` | Preserve constructor syntax and a type argument on expression nodes where the metamodel has no corresponding notation flags. |
+| `isSequenceTail` | Mark the second argument of a `,` as the rest of one written sequence: `(a, b, c)` is the binary `,` of `a` and the `,` of `b` and `c` (KerML 8.2.5.8.2), and the mark tells it from the written `(a, (b, c))`. |
 | `hasBody` | Distinguish an explicitly empty expression body from one with no body; the metamodel does not preserve that source distinction. |
 | `resultExpression` | Identify the expression ending a body; the result expression's membership is structural, but the metamodel has no notation-level result marker for rebuilding the body form. |
 | `bodyParameter`, `bodyMember` | Preserve expression-body parameter/member roles and their source placement, which are not represented by a single standard predicate in this mapping. |
