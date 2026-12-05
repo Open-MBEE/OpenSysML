@@ -454,3 +454,105 @@ func TestConvertRemovesTheRecordOfAReplacedOutput(t *testing.T) {
 		}
 	})
 }
+
+// A conversion whose output cannot be written leaves what stands beside the output as it was.
+func TestConvertThatCannotWriteItsOutputLeavesWhatIsBesideIt(t *testing.T) {
+	if _, err := os.Stat("/dev/full"); err != nil {
+		t.Skip("no /dev/full to fail the output's write on")
+	}
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	input, table := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "refs.json")
+	if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(table, []byte("kept\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(binary, input, "-convert", "api-json", "-o", "/dev/full", "-library-references", table).CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
+	}
+	if got, err := os.ReadFile(table); err != nil || string(got) != "kept\n" {
+		t.Errorf("the failed conversion replaced the table beside its output with %d bytes (%v)", len(got), err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, ".*")); len(left) != 0 {
+		t.Errorf("the failed conversion left %v", left)
+	}
+}
+
+// An included output written again as the same model keeps its record: only its bytes can differ.
+func TestConvertKeepsTheRecordOfAnOutputWrittenAgain(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+	record := output + export.InclusionRecordSuffix
+	if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(binary, input, "-convert", "ttl", "-include-implied", "-o", output).CombinedOutput(); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	before, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(binary, output, "-convert", "ttl", "-o", output).CombinedOutput(); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	after, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatalf("the record of an output written again as it was is gone: %v", err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Error("the record of an output written again as it was changed")
+	}
+	parsed, err := export.ParseInclusionRecord(after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parsed.VerifyModel(written); err != nil {
+		t.Errorf("the kept record does not describe the output: %v", err)
+	}
+}
+
+// A file beside the output too large to read as its record refuses the conversion, unread.
+func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+	large := output + export.InclusionRecordSuffix
+	if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Create(large)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Sparse: the size is what the conversion must refuse on.
+	if err := file.Truncate(64<<20 + 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(binary, input, "-convert", "ttl", "-o", output).CombinedOutput()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+		t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
+	}
+	if !strings.Contains(string(out), "too large to read as the inclusion record") {
+		t.Errorf("the refusal does not name the oversized file:\n%s", out)
+	}
+	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the refused conversion wrote its output (%v)", err)
+	}
+	if info, err := os.Stat(large); err != nil || info.Size() != 64<<20+1 {
+		t.Errorf("the refused conversion changed the file beside its output (%v)", err)
+	}
+}

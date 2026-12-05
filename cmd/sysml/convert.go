@@ -456,31 +456,97 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 // writeProduced writes what write produces to stdout or the -o file and reports the
 // file. The file is staged from the stream, so a large output is never held whole.
 func writeProduced(to convert.Format, write func(io.Writer) error) error {
-	// What is written beside the output is written while the output is still staged, so a
-	// conversion that cannot write it leaves no output either.
+	replacedRecord, err := replacedInclusionRecord(to)
+	if err != nil {
+		return err
+	}
+	// What is written beside the output is staged while the output is, and lands once the output
+	// has: a conversion that cannot write one of them changes none of them.
+	var beside besideOutput
 	complete := func(out io.Writer) error {
+		beside.discard()
+		var produced bytes.Buffer
+		if replacedRecord != nil {
+			out = io.MultiWriter(out, &produced)
+		}
 		if err := write(out); err != nil {
 			return err
 		}
-		if err := writeLibraryReferences(); err != nil {
+		if err := beside.stageLibraryReferences(); err != nil {
 			return err
 		}
-		return writeInclusionRecord()
+		return beside.stageInclusionRecord(replacedRecord, produced.Bytes())
 	}
 	if outputPath == "" {
 		// Buffered whole, so a conversion that fails writes nothing to the stream.
 		var out bytes.Buffer
 		if err := complete(&out); err != nil {
+			beside.discard()
 			return err
 		}
-		_, err := os.Stdout.Write(out.Bytes())
-		return err
+		if _, err := os.Stdout.Write(out.Bytes()); err != nil {
+			beside.discard()
+			return err
+		}
+		return beside.commit()
 	}
 	replaced, written, err := export.WriteFileFrom(outputPath, complete)
 	if err != nil {
+		beside.discard()
+		return err
+	}
+	if err := beside.commit(); err != nil {
 		return err
 	}
 	reportConversion(outputPath, to, written, replaced)
+	return nil
+}
+
+// besideOutput is what a conversion writes beside its output, staged until the output is written.
+type besideOutput struct {
+	staged  []*export.Staged
+	notices []string
+	// remove is the record of the output this one replaces, where this output is not what it describes.
+	remove string
+	// through is the -library-references table of a destination that is not a file.
+	through []byte
+}
+
+func (b *besideOutput) discard() {
+	for _, s := range b.staged {
+		s.Discard()
+	}
+	*b = besideOutput{}
+}
+
+func (b *besideOutput) commit() error {
+	staged, notices, remove, through := b.staged, b.notices, b.remove, b.through
+	*b = besideOutput{}
+	if through != nil {
+		if _, err := export.WriteFile(libraryReferencesPath, through); err != nil {
+			for _, s := range staged {
+				s.Discard()
+			}
+			return err
+		}
+	}
+	for i, s := range staged {
+		if err := s.Commit(); err != nil {
+			for _, rest := range staged[i+1:] {
+				rest.Discard()
+			}
+			return err
+		}
+	}
+	if remove != "" {
+		if err := os.Remove(remove); err != nil {
+			return fmt.Errorf("removing the inclusion record of the output %s replaces: %w", outputPath, err)
+		}
+		notices = append(notices, fmt.Sprintf("removed %s: the record of an earlier output that included implied relationships", remove))
+	}
+	for _, notice := range notices {
+		fmt.Fprintln(os.Stderr, notice)
+	}
 	return nil
 }
 
@@ -514,22 +580,29 @@ func checkInclusionRecordPath(inputs []string, to convert.Format) error {
 	return nil
 }
 
-// writeInclusionRecord writes the provenance record of an output including implied relationships
+// stageInclusionRecord stages the provenance record of an output including implied relationships
 // beside the -o file; output that is not a file has nothing to write it beside, which a notice says.
-func writeInclusionRecord() error {
+// An output with no record of its own keeps the one beside it only while it is the model and the
+// implied relationships that record describes.
+func (b *besideOutput) stageInclusionRecord(replaced *export.InclusionRecord, produced []byte) error {
 	record := conversionInclusionRecord
 	conversionInclusionRecord = nil
-	if record == nil {
-		return removeReplacedInclusionRecord()
-	}
-	if path := inclusionRecordPath(); path != "" {
-		if _, err := export.WriteFile(path, record); err != nil {
+	path := inclusionRecordPath()
+	switch {
+	case record == nil:
+		if replaced != nil && replaced.VerifyModel(produced) != nil {
+			b.remove = path
+		}
+	case path == "":
+		b.notices = append(b.notices, "note: "+convert.InclusionRecordOmittedNotice)
+	default:
+		s, err := export.Stage(path, record)
+		if err != nil {
 			return fmt.Errorf("writing the inclusion record of %s: %w", outputPath, err)
 		}
-		fmt.Fprintf(os.Stderr, "wrote %s: what requires each included implied relationship\n", path)
-		return nil
+		b.staged = append(b.staged, s)
+		b.notices = append(b.notices, fmt.Sprintf("wrote %s: what requires each included implied relationship", path))
 	}
-	fmt.Fprintf(os.Stderr, "note: %s\n", convert.InclusionRecordOmittedNotice)
 	return nil
 }
 
@@ -658,34 +731,43 @@ func resolveFormat(flagValue, path string) (convert.Format, error) {
 // (convert.ConvertModel), to Turtle or the API's JSON element form. The
 // options of a single conversion that read or write a branch, migrate a v1
 // model or write its images do not apply to it.
-// removeReplacedInclusionRecord removes the record an earlier conversion wrote beside the -o file: the
-// output replacing that one includes no implied relationship, and the record would describe it wrongly.
-func removeReplacedInclusionRecord() error {
+// maxInclusionRecordBytes caps the file beside an output that is read to see whether it is its record.
+const maxInclusionRecordBytes = 64 << 20
+
+// replacedInclusionRecord reads the record an earlier conversion wrote beside the -o file; nil where
+// the file there is another's. A file too large to read is refused rather than left as a record.
+func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error) {
 	path := inclusionRecordPath()
-	if path == "" {
-		return nil
+	if path == "" || (includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON)) {
+		return nil, nil
 	}
-	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
-		return nil
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, nil
 	}
 	for _, other := range append(slices.Clone(conversionInputs), libraryReferencesPath) {
 		if other != "" && other != "-" && samePath(path, other) {
-			return nil
+			return nil, nil
 		}
 	}
-	data, err := os.ReadFile(path) // #nosec G304 -- the record is beside the output the command line names
+	file, err := os.Open(path) // #nosec G304 -- the record is beside the output the command line names
 	if err != nil {
-		return fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
+		return nil, fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
 	}
-	if _, err := export.ParseInclusionRecord(data); err != nil {
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxInclusionRecordBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
+	}
+	if len(data) > maxInclusionRecordBytes {
+		return nil, fmt.Errorf("%s is larger than %d bytes, too large to read as the inclusion record of the output %s replaces; remove it or write the output elsewhere", path, maxInclusionRecordBytes, outputPath)
+	}
+	record, err := export.ParseInclusionRecord(data)
+	if err != nil {
 		// Not a record of this tool's: nothing an earlier conversion left here.
-		return nil
+		return nil, nil
 	}
-	if err := os.Remove(path); err != nil {
-		return fmt.Errorf("removing the inclusion record of the output %s replaces: %w", outputPath, err)
-	}
-	fmt.Fprintf(os.Stderr, "removed %s: the record of an earlier output that included implied relationships\n", path)
-	return nil
+	return record, nil
 }
 
 func convertModel(files []string, to convert.Format) (int, error) {
@@ -749,7 +831,7 @@ func checkLibraryReferencesPath(inputs []string) error {
 	return nil
 }
 
-func writeLibraryReferences() error {
+func (b *besideOutput) stageLibraryReferences() error {
 	if libraryReferencesPath == "" {
 		return nil
 	}
@@ -762,8 +844,27 @@ func writeLibraryReferences() error {
 	if err != nil {
 		return err
 	}
-	_, err = export.WriteFile(libraryReferencesPath, append(data, '\n'))
-	return err
+	data = append(data, '\n')
+	if _, info, err := export.Destination(libraryReferencesPath); err == nil && info != nil && !info.IsDir() && !info.Mode().IsRegular() {
+		// A pipe or device has nothing to stage beside: it is written once the output is.
+		b.through = data
+		return nil
+	}
+	s, err := export.Stage(libraryReferencesPath, data)
+	if err != nil {
+		return err
+	}
+	b.staged = append(b.staged, s)
+	return nil
+}
+
+// writeLibraryReferences writes the table of a conversion that wrote no output through writeProduced.
+func writeLibraryReferences() error {
+	var beside besideOutput
+	if err := beside.stageLibraryReferences(); err != nil {
+		return err
+	}
+	return beside.commit()
 }
 
 // reportImpliedOmitted says, where -include-implied asks for output in the notation, that it holds no implied relationship.

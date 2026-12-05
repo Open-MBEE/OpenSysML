@@ -267,6 +267,18 @@ func NewInclusionRecord(exported []byte, records []ImpliedRecord, run InclusionR
 // Verify reports whether exported is the export r was written for and still holds the written model and
 // the implied relationships r describes; a difference is an *InclusionMismatchError.
 func (r *InclusionRecord) Verify(exported []byte) error {
+	if err := r.VerifyModel(exported); err != nil {
+		return err
+	}
+	if found := sha256Digest(exported); r.ExportDigest != found {
+		return &InclusionMismatchError{What: "the digest of the export", Recorded: r.ExportDigest, Found: found}
+	}
+	return nil
+}
+
+// VerifyModel is Verify without the export's bytes: it holds for the export r was written for however
+// it is serialized again.
+func (r *InclusionRecord) VerifyModel(exported []byte) error {
 	parts, err := readIncludingExport(exported, r.Format)
 	if err != nil {
 		return err
@@ -283,7 +295,6 @@ func (r *InclusionRecord) Verify(exported []byte) error {
 		{"the digest of the written model", r.ModelDigest, parts.model},
 		{"the digest of the implied relationships", r.RelationshipsDigest, parts.relationships},
 		{"the set of implied relationships", memberSummary(recorded, parts.members), memberSummary(parts.members, recorded)},
-		{"the digest of the export", r.ExportDigest, sha256Digest(exported)},
 	} {
 		if check.recorded != check.found {
 			return &InclusionMismatchError{What: check.what, Recorded: check.recorded, Found: check.found}

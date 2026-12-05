@@ -2859,12 +2859,17 @@ record. What a reader does with a record that no longer matches is not decided
 here. Output to stdout or to something that is not a file has nothing to write
 the record beside; a notice says the record was not written.
 
-The record is written while the output is still staged, so a run that cannot
-write it (or the `-library-references` table) writes no output either. A later
-conversion to the same `-o` file that includes no implied relationship removes
-the record the earlier one left beside it and says so, since the record would
-describe an output that is no longer there; a file of that name that does not
-parse as an inclusion record is left alone.
+The record and the `-library-references` table are staged while the output is
+and put in place once the output is: a run that cannot write one of them writes
+no output, and a run that cannot write its output leaves both as they were. A
+later conversion to the same `-o` file that includes no implied relationship
+removes the record the earlier one left beside it and says so, since the record
+would describe an output that is no longer there. It keeps the record where the
+new output still passes `InclusionRecord.VerifyModel`, the check of the written
+model and the included set without the output's bytes: an included Turtle
+output converted to Turtle again is the same model. A file of that name that
+does not parse as an inclusion record is left alone, and one larger than 64 MiB
+refuses the conversion rather than being read.
 
 `-interchange` refuses the option, and a graph written with it (Turtle or API
 JSON converted again). Its document leaves out the `sysx:` keys, the

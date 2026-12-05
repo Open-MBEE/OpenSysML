@@ -307,11 +307,12 @@ isImpliedIncluded. With \-o naming a file, a provenance record is written
 beside it as <output>.prov.ttl: a PROV\-O document naming, for each included
 relationship, the semantic constraint that requires it, its specification and
 the constrained element, bound to the output by digest; a later conversion to
-that file without the option removes the record; output to stdout gets a
-notice instead. With \-convert sysml or kerml they are left out, which a
-notice says: the notation has no form for an implied relationship. Not with
-\-interchange, whose document carries no marker to read them back by;
-\-interchange likewise refuses a graph written with this option (default off)
+that file without the option removes the record unless the output is still the
+model it describes; output to stdout gets a notice instead. With \-convert
+sysml or kerml they are left out, which a notice says: the notation has no
+form for an implied relationship. Not with \-interchange, whose document
+carries no marker to read them back by; \-interchange likewise refuses a graph
+written with this option (default off)
 .TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
