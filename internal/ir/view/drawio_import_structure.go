@@ -56,6 +56,8 @@ type DrawioStructure struct {
 
 	// What the layout-only import reports this edit as, withdrawn once it is authored.
 	unknown, deleted, unmatched string
+	// uses are the cells of the added shapes this edit is drawn in or attached to: it is not made without them.
+	uses []string
 }
 
 // String describes the edit as a report lists it.
@@ -109,6 +111,32 @@ func (imp *DrawioImport) Author() {
 		name := cmp.Or(e.Declared, e.FQN)
 		return name != "" && (gone[name] || drawioWithinAny(name, gone))
 	})
+}
+
+// Refuse drops the structural edit at i, which the model editor refused for reason, and with it every edit drawn
+// in or attached to the shape it would have added: applied without it they would land on a namesake.
+func (imp *DrawioImport) Refuse(i int, reason string) {
+	refused := imp.Structure[i]
+	imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: %s", refused, reason))
+	imp.Structure = slices.Delete(imp.Structure, i, i+1)
+	if refused.Kind != DrawioAddMember {
+		return
+	}
+	dropped := map[string]bool{refused.Cell: true}
+	for more := true; more; {
+		more = false
+		imp.Structure = slices.DeleteFunc(imp.Structure, func(e DrawioStructure) bool {
+			at := slices.IndexFunc(e.uses, func(cell string) bool { return dropped[cell] })
+			if at < 0 {
+				return false
+			}
+			imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: it is drawn in or attached to cell %s, which is not imported", e, e.uses[at]))
+			if e.Kind == DrawioAddMember {
+				dropped[e.Cell], more = true, true
+			}
+			return true
+		})
+	}
 }
 
 // Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
@@ -195,6 +223,15 @@ func (s *drawioStructure) deletions() {
 	}
 	var lines, elements []DrawioStructure
 	seen := map[Origin]bool{}
+	// drawn are the declarations a line the file kept still draws: one drawn as several lines keeps the rest.
+	drawn := map[Origin]bool{}
+	for i := range m.base.Cells {
+		if base := &m.base.Cells[i]; base.Edge && m.matched[base.ID] {
+			if edge, ok := s.edge(base); ok && edge.Origin.Located() {
+				drawn[edge.Origin] = true
+			}
+		}
+	}
 	names := map[string]bool{}
 	for i := range m.base.Cells {
 		base := &m.base.Cells[i]
@@ -204,11 +241,14 @@ func (s *drawioStructure) deletions() {
 		switch {
 		case base.Edge && base.Kind != "":
 			label := m.edgeLabel(base, m.base)
-			n, err := strconv.Atoi(strings.TrimPrefix(base.ID, "e"))
-			if err != nil || n < 0 || n >= len(m.norm.Edges) {
+			edge, ok := s.edge(base)
+			if !ok {
 				continue
 			}
-			edge := m.norm.Edges[n]
+			if moved := m.file.Cell(base.ID); moved != nil && moved.Edge {
+				s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
+				continue
+			}
 			if !drawioDeclaredEdges[edge.Kind] {
 				if !s.endDeleted(base) {
 					s.notice("%s was deleted from the file: the line is read off the declaration of one of its ends, which states it, so nothing is deleted", label)
@@ -223,6 +263,10 @@ func (s *drawioStructure) deletions() {
 				continue
 			}
 			seen[edge.Origin] = true
+			if drawn[edge.Origin] {
+				s.notice("%s was deleted from the file: its declaration draws other lines the file kept, so nothing is deleted", label)
+				continue
+			}
 			name := m.w.siteName(edge.Origin)
 			if name == "" {
 				s.notice("%s was deleted from the file: its declaration has no name for the model editor to delete it by, so nothing is deleted", label)
@@ -258,6 +302,15 @@ func (s *drawioStructure) deletions() {
 			}
 		}
 	}
+}
+
+// edge is the rendering's edge a baseline line cell was written for.
+func (s *drawioStructure) edge(base *DrawioCell) (Edge, bool) {
+	n, err := strconv.Atoi(strings.TrimPrefix(base.ID, "e"))
+	if err != nil || n < 0 || n >= len(s.m.norm.Edges) {
+		return Edge{}, false
+	}
+	return s.m.norm.Edges[n], true
 }
 
 // endDeleted reports whether the file dropped an end of a baseline line too, which alone removes the line.
@@ -311,7 +364,13 @@ func (s *drawioStructure) shapes() {
 				break
 			}
 			if shape := shapes[parent.ID]; shape != nil {
+				if depth >= len(m.file.Cells) {
+					return "", depth, false // the file nests its shapes in a cycle
+				}
 				within, d, ok := owner(parent.ID, depth+1)
+				if within == "" {
+					return shape.name, d, ok
+				}
 				return within + "::" + shape.name, d, ok
 			}
 			if parent.FQN != "" && parent.Vertex && paired[parent] {
@@ -346,6 +405,13 @@ func (s *drawioStructure) shapes() {
 		taken[fqn] = id
 		s.added[id], s.kinds[id] = fqn, shape.kind
 		add := DrawioStructure{Kind: DrawioAddMember, Cell: id, Owner: within, MemberKind: shape.kind, Name: shape.name, unmatched: shape.unmatched}
+		holder := m.file.Cell(shape.cell.Parent)
+		for hops := 0; holder != nil && shapes[holder.ID] == nil && !paired[holder] && hops < len(m.file.Cells); hops++ {
+			holder = m.file.Cell(holder.Parent)
+		}
+		if holder != nil && shapes[holder.ID] != nil {
+			add.uses = []string{holder.ID}
+		}
 		if shape.unmatched == "" {
 			add.unknown = id
 		}
@@ -489,9 +555,15 @@ func (s *drawioStructure) lines() {
 			s.notice("cell %s: a line is imported between usages one body can refer to; %s is a definition or package, or is reached through one, so the line is not imported", cell.ID, end)
 			continue
 		}
+		var uses []string
+		for _, end := range []string{cell.Source, cell.Target} {
+			if _, added := s.added[end]; added {
+				uses = append(uses, end)
+			}
+		}
 		s.out = append(s.out, DrawioStructure{
 			Kind: DrawioAddConnection, Cell: cell.ID, Owner: owner, MemberKind: kind, Name: name,
-			From: drawioReference(from, owner), To: drawioReference(to, owner), unknown: cell.ID,
+			From: drawioReference(from, owner), To: drawioReference(to, owner), unknown: cell.ID, uses: uses,
 		})
 	}
 }

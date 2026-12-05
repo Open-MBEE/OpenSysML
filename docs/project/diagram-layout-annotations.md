@@ -588,12 +588,17 @@ authoring, through the same model editor every other edit goes through:
 
 A deletion never cascades: an element something else still refers to is kept and the referrer
 named in a notice. So are a kind the owner does not admit, a name already taken, a shape whose
-label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an anonymous line (the editor deletes by name),
+label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an exported line re-attached to other ends, a line of a declaration that draws other lines the file kept, an anonymous line (the editor deletes by name),
 a line the declaration of one of its ends states (a composition, a typing, a specialization) and
 a member drawn where it is inherited rather than declared. The structural edits are applied before
 the annotations and renames of the same import, and `-dry-run` prints them with the unified diff.
 
 The file is compared with the model as it is now, so a cell missing because the element was added
 to the model after the export reads as a deletion: import a file exported from the current model.
+So does an element the export left out because it was written with `-render-depth` or another
+option the import does not repeat: author only from a file exported with the default options. A
+shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
+added in the document that declares the view, so a shape drawn in an element another file declares
+is reported and not added.
 A shape added this way carries no `Layout` yet; the next rendering places it. Re-parenting a shape
 and editing a type or multiplicity in a label are not imported.

@@ -257,3 +257,81 @@ func TestDrawioImportAuthorsARetypedCopy(t *testing.T) {
 		t.Errorf("model:\n%s", res.Content)
 	}
 }
+
+func TestDrawioImportDropsWhatARefusedShapeHolds(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Demo::Vehicle")
+	engine := drawioCellOf(t, exported, "part", "Demo::Vehicle::engine")
+	// The drawn wheel takes a name the vehicle already declares: its port and its line are not the existing wheel's.
+	edited := drawioDraw(document,
+		drawioShapeCell("u1", "«part» wheel", vehicle.ID),
+		drawioShapeCell("u2", "«port» axle", "u1"),
+		drawioShapeCell("u3", "«part» bolt", "u2"),
+		drawioLineCell("u4", "torque", engine.ID, "u1"),
+		drawioShapeCell("u5", "«part» seat", vehicle.ID),
+	)
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	imp.Author()
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if len(imp.Structure) != 1 || imp.Structure[0].Name != "seat" {
+		t.Errorf("applied structure = %v, want only the seat", imp.Structure)
+	}
+	content := string(res.Content)
+	for _, unwanted := range []string{"axle", "bolt", "torque"} {
+		if strings.Contains(content, unwanted) {
+			t.Errorf("the model gained %q on the existing wheel:\n%s", unwanted, content)
+		}
+	}
+	notices := strings.Join(imp.Notices, "\n")
+	for _, want := range []string{
+		`add part wheel to Demo::Vehicle: Demo::Vehicle already declares "wheel"`,
+		"add port axle to Demo::Vehicle::wheel: it is drawn in or attached to cell u1, which is not imported",
+		"add part bolt to Demo::Vehicle::wheel::axle: it is drawn in or attached to cell u2, which is not imported",
+		"add connection torque from engine to wheel in Demo::Vehicle: it is drawn in or attached to cell u1, which is not imported",
+	} {
+		if !strings.Contains(notices, want) {
+			t.Errorf("notices lack %q:\n%s", want, notices)
+		}
+	}
+}
+
+func TestDrawioImportKeepsAReattachedLine(t *testing.T) {
+	_, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	line := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Edge && c.Kind == "connection" })
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	if line == nil {
+		t.Fatal("the export draws no connection")
+	}
+	object := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(line.ID) + `".*?</object>`).FindString(document)
+	moved := strings.Replace(object, `target="`+line.Target+`"`, `target="`+spare.ID+`"`, 1)
+	if moved == object {
+		t.Fatalf("the connection's cell names no target to move:\n%s", object)
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, strings.Replace(document, object, moved, 1))
+	imp.Author()
+	if len(imp.Structure) != 0 {
+		t.Errorf("re-attaching a line plans %v", imp.Structure)
+	}
+	if notices := strings.Join(imp.Notices, "\n"); !strings.Contains(notices, "a re-attached line is not imported, and nothing is deleted") {
+		t.Errorf("notices do not say the line is kept:\n%s", notices)
+	}
+}
+
+func TestDrawioImportSurvivesShapesNestedInACycle(t *testing.T) {
+	_, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, _ := drawioExport(t, rendering, options)
+	// Cells with no geometry: the reader checks the parents of the cells it places, and these it does not place.
+	bare := func(id, label, parent string) string {
+		return `<mxCell id="` + id + `" value="` + label + `" style="rounded=1;html=1;" vertex="1" parent="` + parent + `"/>`
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, bare("u1", "«part» a", "u2"), bare("u2", "«part» b", "u1")))
+	imp.Author()
+	if len(imp.Structure) != 0 || !strings.Contains(strings.Join(imp.Notices, "\n"), "cell u1 (part a)") {
+		t.Errorf("shapes that hold each other plan %v, notices %q", imp.Structure, imp.Notices)
+	}
+}

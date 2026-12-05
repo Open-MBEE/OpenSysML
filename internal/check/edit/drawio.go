@@ -135,8 +135,7 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 		}
 		structural := len(imp.Structure)
 		if i := refusal.OperationIndex; i >= 0 && i < structural {
-			imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: %s", imp.Structure[i], refusal.Message))
-			imp.Structure = slices.Delete(imp.Structure, i, i+1)
+			imp.Refuse(i, refusal.Message)
 			continue
 		}
 		i := refusal.OperationIndex - structural
