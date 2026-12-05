@@ -17,7 +17,7 @@ Counting the `Merge pull request` commits each tag reaches and its predecessor d
 reaches 371 past `v0.11.0`, `v0.12.1` 2 more and `v0.13.0` 564 more, so every item the previous
 refresh called *landed, unreleased* or *open against `develop`* is now in a tag but one pull
 request that was closed unmerged (#1477, whose content landed as #1502). The
-integration branch `develop` (`e821309354`, #2900, 2026-12-04) carries 186 pull requests past
+integration branch `develop` (`5636257e8b`, #2889, 2026-12-04) carries 187 pull requests past
 `v0.13.0` (`git log --merges --first-parent v0.13.0..develop`, the back-merge of `main` #2692
 among them) and nothing else is counted ahead of it: the .NET client and its NuGet publication
 (#2728, #2852; I9), implied relationships as elements of the semantic model and of both export
@@ -73,8 +73,8 @@ crates.io `opensysml` 0.13.0 and Maven Central `org.openmbee:opensysml` 0.13.0 (
 index, read 2026-12-04 — Maven Central's `maven-metadata.xml` answered this time, which closes
 the check R2 carried forward); nuget.org lists no `OpenMBEE.OpenSysML` yet, since the .NET client
 merged after the tag. `CHANGELOG.md`'s **0.13.0**, **0.12.1** and **0.12.0** sections are the
-tags' content, and `changes/unreleased/` on `develop` holds 308 fragments merged after `v0.13.0`
-(62 added, 33 changed, 205 fixed, 2 performance, 6 security).
+tags' content, and `changes/unreleased/` on `develop` holds 309 fragments merged after `v0.13.0`
+(62 added, 34 changed, 205 fixed, 2 performance, 6 security).
 Between releases `.github/workflows/nightly.yml` publishes the newest green `develop` as the
 prerelease `nightly` (#284), with the VS Code extension as a `.vsix` beside it (#371, versioned as
 a development build of the release it leads to since #1290), so an item
@@ -165,9 +165,8 @@ enumeration rules (#907, #909) — stay retired and are not repeated.
 
 The full gate — `gofmt -l .` empty, `go build ./...`, `go vet ./...`, `go test ./...` and the
 corpus gates — is what CI ran: every status the `v0.13.0` commit reports is green, and the
-`develop` head before the one named below, `741c140e6e`, reported every status green but
-CircleCI's `Go coverage shards` job, which is still running on the head itself (read
-2026-12-04; #2896, open, splits those shards). This refresh re-ran the counts in the table
+`develop` head named below reports every status green but CircleCI's `Go coverage shards` job
+(read 2026-12-04; #2896, open, splits those shards). This refresh re-ran the counts in the table
 and the standard-library conformance gate at both revisions, not the whole suite. Run locally,
 the corpus gates need the pilot material re-fetched at its pin
 (`./scripts/download-pilot-corpora.sh`, `./scripts/download-pilot-xpect.sh`). A stale local copy
@@ -175,7 +174,7 @@ of the pilot corpora fails `tools/cmd/pilot-diff`, `tools/cmd/pilot-xpect` and t
 `TestPilotCorpora` gate with a provenance message naming the drift; that is the gate working, not
 a regression — re-fetch before re-recording anything.
 
-| Gate | Count at `develop` `e821309354` (2026-12-04, Go 1.27.4), nine days past `v0.13.0` (`df402e904b`, 2026-11-25); the previous table's figure — `develop` `76c98694c`, 2026-10-24, one day past `v0.11.0` — in brackets where it moved |
+| Gate | Count at `develop` `5636257e8b` (2026-12-04, Go 1.27.4), nine days past `v0.13.0` (`df402e904b`, 2026-11-25); the previous table's figure — `develop` `76c98694c`, 2026-10-24, one day past `v0.11.0` — in brackets where it moved |
 |---|---|
 | OMG training corpus | **100/100 clean** — asserted, not ratcheted: no file reports a semantic error |
 | OMG pilot corpora (ratchet) | 213 files; 11 report a diagnostic — 3 of 58 KerML examples, 7 of 99 SysML examples, 1 of 56 validation files — each adjudicated in [pilot-corpora.md](pilot-corpora.md) and [omg-issues.md](omg-issues.md) [16: 3, 11 and 2] |
@@ -192,7 +191,7 @@ a regression — re-fetch before re-recording anything.
 | Rejection oracle | 356 self-authored invalid models: 344 both reject by default and 346 when we are asked strictly, none the pilot alone, 10 ours alone [348: 331 and 336, 12 ours alone] |
 | Validation census | 165 of 219 named constraints reported (160 faithful, 5 approximate), 0 not implemented, 8 deliberate, 0 known failure, 46 unknown [164 of 217: 157 faithful and 7 approximate, 4 deliberate, 49 unknown] |
 | PSSM referee (advisory) | 103 tests: 56 `pass`, 6 `fail`, 34 `not-expressible`, 7 `differs-by-design` |
-| Top-level `Test` functions | 17,597 across the module, 2,346 of them in `internal/exec/runtime` and `internal/exec/sweep` and 679 in `internal/frontend/lsp` [13,595; 2,013 and 497] |
+| Top-level `Test` functions | 17,598 across the module, 2,346 of them in `internal/exec/runtime` and `internal/exec/sweep` and 679 in `internal/frontend/lsp` [13,595; 2,013 and 497] |
 | fUML referee (advisory) | 55 activities: 23 `pass`, 0 `fail`, 28 `not-expressible`, 4 `differs-by-design` |
 | RDF corpus round trip | 897 models: 853 stable, 7 whitespace-only, 37 refused at the parser, none unwritable or graph-diff [876: 830 stable, 1 unwritable, 38 refused] |
 | API element form corpus round trip | 897 models: 853 stable, 7 whitespace-only, 37 refused, none unwritable or graph-diff [876: 830 stable, 1 unwritable, 38 refused] |
@@ -208,7 +207,7 @@ since #291 and #345 the site build counts them into the compliance map's test in
 (`scripts/mkdocs_suite_figures.py`), the committed pages name what is counted without a figure,
 and a branch adding a test rewrites no shared line.
 
-The 186 pull requests between the `v0.13.0` tag and the `develop` head named above move ten
+The 187 pull requests between the `v0.13.0` tag and the `develop` head named above move ten
 rows: at the tag (`go run -C tools ./cmd/doc-counts -site-blocks` in a checkout of `df402e904b`,
 and the committed baselines there) the execution conformance cases are 2010, the golden AST
 fixtures 314 (278 SysML, 36 KerML), the gRPC robustness cases 74, the negative parser subtests
@@ -3613,7 +3612,7 @@ below are rewritten around what remains.
 
 The pull requests the earlier refreshes listed here as open or in progress have all merged or
 been superseded; what is open against `develop` now is listed under *What remains open*, and
-none of it is a roadmap item.
+only #2910 there touches a roadmap item.
 
 ## What `v0.9.0` and `v0.9.1` released
 
@@ -3765,11 +3764,13 @@ W and P (but P7) are closed; every pull request the previous refresh listed as o
   started); behavioral editing's in-place rewriting (not started); naming activity and state
   nodes so a migrated view can expose them (the MTIP augment's follow-up).
 - **Package layering** — P7's implementation (not started; its design record is #451).
-- **Open against `develop`, none of them a roadmap item** — the element form and the semantic
-  model (#2780, #2804, #2849, #2851, #2864, #2872, #2878, #2902), the runtime (#2869, #2906),
-  the service's instance graph (#2895), view naming (#2904), the bundled QVTS library's name
-  (#2889), migration-report acceptance checks (#2899), a runtime test's timing (#2907) and CI
-  (#2896, #2905, #2909) — eighteen, seven of which no longer merge cleanly onto `develop`.
+- **Open against `develop`** — model authoring on a draw.io import (#2910), which extends W6's
+  import; and, touching no roadmap item, the element form and the semantic model (#2780, #2804,
+  #2849, #2851, #2864, #2872, #2878, #2902), the runtime and its tests (#2869, #2906, #2907),
+  the service's instance graph, symbol facts and positional ids (#2895, #2913, #2914), view
+  naming (#2904), migration-report acceptance checks (#2899, a draft), the WebAssembly budgets
+  (#2912) and CI (#2896, #2905, #2909, #2911) — twenty-two, seven of which no longer merge
+  cleanly onto `develop` (#2780, #2804, #2851, #2864, #2872, #2878, #2895).
 
 ## Cross-cutting order
 
@@ -3806,7 +3807,7 @@ in the six steps has started, so the order stands with that step shortened.
 Beside the order, whenever a session has room: Track V's 46 *unknown* rows, T1's missing
 `0.13.0` record, N2.1's remainder, the large-model design's fourth step, behavioral editing's
 in-place rewriting, and the open pull requests above to review. The next release cuts from
-`develop`, which carries 308 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 33
+`develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
 changed, 205 fixed, 2 performance, 6 security) and will be the first to publish the .NET client;
 which segment it bumps is the release checklist's decision, recorded there (`CONTRIBUTING.md`
 § Versioning).
@@ -3842,7 +3843,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   and I6–I8 are closed, and I9 waits only on the next tag's NuGet publication.
 - **Track B.** B1, B2, then B3 — step 4 above; B4's file and HTTP providers whenever asked, its
   Flexo provider unblocked since D9.2 landed; B5 with Q1.
-- **Track W.** Nothing open; W1–W6 are released.
+- **Track W.** W1–W6 are released; the one open pull request is #2910, model authoring on a
+  draw.io import (W6).
 - **Track T.** T1's `0.13.0` record; every other record is regenerated by its tool when its
   subject moves.
 - **Track P.** P7's implementation, last, when the graph the layering test guards is otherwise
