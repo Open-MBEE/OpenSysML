@@ -346,3 +346,86 @@ func TestConnectionContextDrawsARedefinedConnection(t *testing.T) {
 		t.Errorf("edges = %+v, notices = %q, want the one interface and no notice", rendering.Edges, rendering.Notices)
 	}
 }
+
+// A connection with an end a filter excludes is not followed: it is not drawn
+// to another part's pin for the same port, and the others keep their edges.
+func TestConnectionContextDoesNotFollowToAFilteredEnd(t *testing.T) {
+	rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	metadata def Hidden;
+	part def D { port p; }
+	part common {
+		part a { port q; }
+		part hidden : D { @Hidden; }
+		part vis : D;
+		connection toHidden connect a.q to hidden.p;
+		connection toVis connect a.q to vis.p;
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		expose common::a;
+		filter not @Hidden;
+	}
+}`)
+	if got, want := drawnNames(rendering), []string{"Model::common", "a", "q", "vis"}; !slices.Equal(got, want) {
+		t.Errorf("nodes = %v, want %v", got, want)
+	}
+	if got, want := sortedEdgeLabels(rendering), []string{"toVis"}; !slices.Equal(got, want) {
+		t.Errorf("edges = %v, want %v", got, want)
+	}
+}
+
+// A filter excluding the definition that holds one connection leaves the pins
+// its ports are on admitted parts to the connections naming those parts.
+func TestConnectionContextFilteredHolderKeepsPinsOfAdmittedParts(t *testing.T) {
+	rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	metadata def Hidden;
+	part def D {
+		@Hidden;
+		port p;
+		part inner { port s; }
+		connection within connect p to inner.s;
+	}
+	part common {
+		part a { port q; }
+		part vis : D;
+		connection k connect a.q to vis.p;
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		expose common::a;
+		expose D::inner;
+		filter not @Hidden;
+	}
+}`)
+	if got, want := sortedEdgeLabels(rendering), []string{"k"}; !slices.Equal(got, want) {
+		t.Errorf("edges = %v, want %v; nodes %v, notices %q", got, want, drawnNames(rendering), rendering.Notices)
+	}
+}
+
+// endType is matched below what contains every end: the type of an element
+// containing both ends of a connection reaching outside its owner admits none.
+func TestConnectionContextEndTypeIgnoresWhatContainsEveryEnd(t *testing.T) {
+	rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	part def System;
+	part sys : System {
+		part outer { port p; }
+		part x {
+			part y { port q; }
+			connection k connect outer.p to y.q;
+		}
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext { ref :>> endType : System; }
+		expose sys::x::y;
+	}
+}`)
+	if got, want := drawnNames(rendering), []string{"Model::sys::x::y", "q"}; !slices.Equal(got, want) {
+		t.Errorf("nodes = %v, want %v", got, want)
+	}
+	if len(rendering.Edges) != 0 {
+		t.Errorf("edges = %+v, want none", rendering.Edges)
+	}
+}

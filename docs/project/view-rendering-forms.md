@@ -1988,8 +1988,9 @@ it inherits.
 
 An exposed element is still drawn whole, inside the element holding it when one is drawn. The
 view's filter conditions and `depth` apply to what the context adds as they do to the rest: a
-connection a filter excludes is not followed, an element one excludes is not drawn to hold an end,
-and an end they exclude is reported as before.
+connection a filter excludes is not followed, nor is one with an end the context would add that a
+filter excludes, or an element holding that end: the part an end names decides, not the definition
+declaring its port. An end they exclude inside an exposed element is reported as before.
 
 Two optional limits narrow what is followed, each stated by typing a feature of the annotation, the
 way `DiagramLayout::Route` names its `general`:
@@ -2004,7 +2005,8 @@ way `DiagramLayout::Route` names its `general`:
 `connectionType` keeps the connections that are, specialize or are typed by that element.
 `endType` keeps the connections whose other ends are of that type: every end away from the exposed
 elements, or one end of an exposed connection none of whose ends is at an exposed element, must be
-typed by it or be nested in a feature typed by it below the connection's owner.
+typed by it or be nested in a feature typed by it; an element containing the connection is not
+counted.
 
 The annotation is non-normative and tool-defined, like `depth`: the specification leaves what a
 rendering draws to the tool (SysML v2 §7.26.4), a model stating it stays valid SysML v2, and

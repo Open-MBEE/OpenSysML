@@ -118,7 +118,7 @@ func shownWhole(whole map[*symbols.Symbol]bool, sym *symbols.Symbol) bool {
 }
 
 // follow adds connector when it passes the limits and filters and, unless exposed,
-// has an end at or in an exposed element; a path stops above what a filter excludes.
+// has an end at or in an exposed element; one with an end a filter excludes is not followed.
 func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionContext, connector *symbols.Symbol, whole map[*symbols.Symbol]bool, exposed bool) {
 	r := w.r
 	ends, _ := r.connectorEnds(connector)
@@ -149,18 +149,14 @@ func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionC
 	if stated.EndType != nil && !r.endsTypedBy(connector, paths, near, anyNear, stated.EndType) {
 		return
 	}
+	if !filters.none() && slices.ContainsFunc(paths, func(path []*symbols.Symbol) bool {
+		return slices.ContainsFunc(path, func(sym *symbols.Symbol) bool { return !shownWhole(whole, sym) && !r.admits(filters, sym) })
+	}) {
+		return
+	}
 	c.selected[connector] = true
 	c.connectors = append(c.connectors, connector)
 	for _, path := range paths {
-		if !filters.none() {
-			for i, sym := range path {
-				if !shownWhole(whole, sym) && !r.admits(filters, sym) {
-					w.pruned[sym] = true
-					path = path[:i]
-					break
-				}
-			}
-		}
 		c.hold(path, whole)
 	}
 }
@@ -187,12 +183,18 @@ func heldBelow(paths [][]*symbols.Symbol, owner *symbols.Symbol) [][]*symbols.Sy
 // endsTypedBy reports whether the other ends of a connection are of limit:
 // every end away from the exposed elements, or one end of a connection with
 // none at them. An end is of limit when it, or an element it is nested in
-// below the connection's owner, is.
+// that does not contain the connection, is.
 func (r *Renderer) endsTypedBy(connector *symbols.Symbol, paths [][]*symbols.Symbol, near []bool, anyNear bool, limit *symbols.Symbol) bool {
+	contains := func(sym *symbols.Symbol) bool {
+		for owner := connector.Owner(); owner != nil; owner = owner.Owner() {
+			if owner == sym {
+				return true
+			}
+		}
+		return false
+	}
 	of := func(path []*symbols.Symbol) bool {
-		return slices.ContainsFunc(path, func(sym *symbols.Symbol) bool {
-			return sym != connector.Owner() && r.typedBy(sym, limit)
-		})
+		return slices.ContainsFunc(path, func(sym *symbols.Symbol) bool { return !contains(sym) && r.typedBy(sym, limit) })
 	}
 	if !anyNear {
 		return slices.ContainsFunc(paths, of)
