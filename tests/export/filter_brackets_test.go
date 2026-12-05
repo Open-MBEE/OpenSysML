@@ -51,10 +51,10 @@ func TestImportFilterBracketsEachOwnTheirMembership(t *testing.T) {
 
 // The interchange form states no member index, so the brackets read back in ownedRelationship order.
 func TestImportFilterBracketsReadBackFromInterchange(t *testing.T) {
-	for _, brackets := range []string{"[true]", "[true][not false]", "[not false][true][true and false]"} {
+	for _, brackets := range []string{"[true]", "[true][not false]", "[not false][true][true and false]", "[@S]", "[@S][true]"} {
 		t.Run(brackets, func(t *testing.T) {
 			want := "private import M::**" + brackets + ";"
-			src := "package T {\n    package M {\n        part a;\n    }\n    package F {\n        " + want + "\n    }\n}\n"
+			src := "package T {\n    metadata def S;\n    package M {\n        part a;\n    }\n    package F {\n        " + want + "\n    }\n}\n"
 			document, err := convert.ConvertWith("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
 			if err != nil {
 				t.Fatal(err)
