@@ -761,7 +761,13 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 	if path == "" {
 		return nil, nil
 	}
-	info, err := os.Lstat(path)
+	writes := includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON)
+	// The record written follows a link there, as any written file does; the one read does not.
+	stat := os.Lstat
+	if writes {
+		stat = os.Stat
+	}
+	info, err := stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, nil
 	}
@@ -774,7 +780,7 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 	if info.Size() > maxInclusionRecordBytes {
 		return nil, tooLarge
 	}
-	if includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON) {
+	if writes {
 		// The output's own record is written over the one there.
 		return nil, nil
 	}

@@ -547,16 +547,25 @@ func TestConvertKeepsTheRecordOfAnOutputWrittenAgain(t *testing.T) {
 func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 	binary := buildCLI(t)
 	for _, tc := range []struct {
-		name string
-		args []string
+		name   string
+		args   []string
+		linked bool
 	}{
-		{"read as the record replaced", nil},
-		{"written over", []string{"-include-implied"}},
+		{"read as the record replaced", nil, false},
+		{"written over", []string{"-include-implied"}, false},
+		{"written over through a link", []string{"-include-implied"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
 			input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
-			large := output + export.InclusionRecordSuffix
+			beside := output + export.InclusionRecordSuffix
+			large := beside
+			if tc.linked {
+				large = filepath.Join(dir, "elsewhere")
+				if err := os.Symlink(large, beside); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -576,7 +585,7 @@ func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 			if !errors.As(err, &exit) || exit.ExitCode() != 2 {
 				t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
 			}
-			if !strings.Contains(string(out), large+" is larger than 64 MiB, too large to read as the inclusion record") {
+			if !strings.Contains(string(out), beside+" is larger than 64 MiB, too large to read as the inclusion record") {
 				t.Errorf("the refusal does not name the file and the cap:\n%s", out)
 			}
 			if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
