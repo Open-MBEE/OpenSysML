@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -492,7 +493,7 @@ func modelEncodersIncluding(documents []ModelDocument, form IDForm, implied bool
 	res, model := analyzeModel(documents)
 	res, encoders, err := modelEncodersOver(documents, form, res, model)
 	if err == nil && implied {
-		includeImplied(res, model, encoders)
+		includeImplied(model, encoders)
 	}
 	return res, encoders, err
 }
@@ -524,6 +525,7 @@ func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Reso
 			e.ids.qualified = true
 		}
 	}
+	reflectModel(res, model, encoders)
 	return res, encoders, nil
 }
 
@@ -627,7 +629,7 @@ func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library st
 		return nil, err
 	}
 	if implied {
-		includeImplied(e.res, e.ids.model, []*encoder{e})
+		includeImplied(e.ids.model, []*encoder{e})
 	}
 	if err := e.encodeDocument(root); err != nil {
 		return nil, err
@@ -664,6 +666,7 @@ func (e *encoder) encodeDocument(root *ast.RootNamespace) error {
 	}
 	e.importedMemberships()
 	e.materializeNormative()
+	e.effectiveNames()
 	e.writeImplied()
 	if e.idErr != nil {
 		return e.idErr
@@ -766,14 +769,17 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 	}
 	e.names = names
 	e.indexTriggerMembers()
+	reflectModel(res, model, []*encoder{e})
 	return e, nil
 }
 
 type encoder struct {
 	// implied is set when the conversion includes the model's implied relationships (writeImplied).
-	implied *impliedInclusion
+	implied bool
 	// impliedRecords is what requires each included relationship the document wrote.
 	impliedRecords []ImpliedRecord
+	// reflection is the model's own elements by the ids this conversion mints, shared by the model's encoders.
+	reflection *modelReflection
 	// sysmlTerms are the SysML vocabulary terms the document's triples have used, by name.
 	sysmlTerms map[string]rdf.Term
 	// libraryRefs are the standard library elements the document links to, by
@@ -893,6 +899,15 @@ func importMetaclass(imported, exposed string, expose bool) string {
 	return imported
 }
 
+// filterMembershipSuffixAt is the suffix of a filter package's ElementFilterMembership for
+// the bracket at index: the plain one for the first, numbered from the second on.
+func filterMembershipSuffixAt(index int) string {
+	if index == 0 {
+		return filterMembershipSuffix
+	}
+	return filterMembershipSuffix + strconv.Itoa(index)
+}
+
 // importTarget types the import subject by what it imports and states the
 // target: a namespace directly, a membership once the walk has minted it.
 func (e *encoder) importTarget(subject, owner rdf.Term, head func(rdf.Term), n *ast.Import) {
@@ -920,8 +935,6 @@ func (e *encoder) importTarget(subject, owner rdf.Term, head func(rdf.Term), n *
 func (e *encoder) filterPackage(subject, owner rdf.Term, within string, n *ast.Import) error {
 	pkg := e.ids.minted(rdf.RelationshipIRI(subject, filterPackageSuffix), subject, filterPackageSuffix)
 	inner := e.ids.minted(rdf.RelationshipIRI(pkg, filterImportSuffix), pkg, filterImportSuffix)
-	membership := e.ids.minted(rdf.RelationshipIRI(pkg, filterMembershipSuffix), pkg, filterMembershipSuffix)
-	condition := e.ids.mintedNode(rdf.ExpressionIRI(subject, xFilter), subject, xFilter)
 	outerClass := e.metaclassOf(subject)
 
 	e.typed(pkg, mPackage)
@@ -952,15 +965,26 @@ func (e *encoder) filterPackage(subject, owner rdf.Term, within string, n *ast.I
 	e.graph.Add(pkg, e.sysml(pOwnedImport), inner)
 
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
-	e.graph.Add(subject, e.sysx(xFilter), condition)
-	if err := e.expressionNode(condition, within, n.FilterExpr); err != nil {
-		return err
+	conditions := n.FilterConditions()
+	for i, written := range conditions {
+		suffix, slot := filterMembershipSuffixAt(i), semantics.FilterConditionSlot(i)
+		membership := e.ids.minted(rdf.RelationshipIRI(pkg, suffix), pkg, suffix)
+		condition := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+		if len(conditions) == 1 {
+			e.graph.Add(subject, e.sysx(xFilter), condition)
+		} else {
+			// One membership per bracket (KerML 8.2.3.4.2), in the order written.
+			e.graph.Add(membership, e.sysx(xMemberIndex), rdf.Int(i))
+		}
+		if err := e.expressionNode(condition, within, written); err != nil {
+			return err
+		}
+		e.emitMembershipCore(membership, condition, pkg, mElementFilterMembership, true)
+		e.graph.Add(membership, e.sysml(pVisibility), rdf.String("private"))
+		e.graph.Add(membership, e.sysml(pCondition), condition)
+		e.graph.Add(pkg, e.sysml(pOwnedRelationship), membership)
+		e.graph.Add(pkg, e.sysml(pOwnedMembership), membership)
 	}
-	e.emitMembershipCore(membership, condition, pkg, mElementFilterMembership, true)
-	e.graph.Add(membership, e.sysml(pVisibility), rdf.String("private"))
-	e.graph.Add(membership, e.sysml(pCondition), condition)
-	e.graph.Add(pkg, e.sysml(pOwnedRelationship), membership)
-	e.graph.Add(pkg, e.sysml(pOwnedMembership), membership)
 	return nil
 }
 

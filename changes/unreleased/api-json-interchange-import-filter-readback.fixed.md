@@ -1,0 +1,1 @@
+- An import with filter brackets written by `-convert api-json -interchange` reads back: several brackets, `import M::**[c1][c2];`, in the order written, and a metadata filter, `import M::**[@S];`. The first was refused for stating no order, the second for the name of the library function `@`.
