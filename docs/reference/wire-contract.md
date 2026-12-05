@@ -293,6 +293,9 @@ id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
 A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
 no scope, so its id reads as a symbol only in a request that names `properties`, with
 `includeImplied` for an implied one; a plain read of it answers `symbol not found`.
+A standard-library element that has no symbol (an unnamed membership, typing or multiplicity of the
+library) is not answered by `GetSymbol`, named `properties` or not; its id reopens through
+`GetElementProperties`.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
