@@ -1695,8 +1695,8 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
 }
 
-// loweredInputs drops from a calc's parameters the inputs lowering merges into one
-// redefining several of them, so the call is checked against the list the runtime binds.
+// loweredInputs drops from a calc's parameters the inputs lowering merges into one redefining
+// several of them and orders the rest as lowering does: the list the runtime binds.
 func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
 	if !lower.IsCalcDecl(sym.Decl) {
 		return params
@@ -1707,10 +1707,12 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 	}
 	absorbed := make(map[*symbols.Symbol]bool)
 	valued := make(map[*symbols.Symbol]bool)
-	for _, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+	slot := make(map[*symbols.Symbol]int)
+	for i, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
 		if input.Sym == nil || !declared[input.Sym] {
 			continue
 		}
+		slot[input.Sym] = i
 		for _, declaration := range input.Declarations {
 			if declaration.Feature != input.Sym && declared[declaration.Feature] {
 				absorbed[declaration.Feature] = true
@@ -1729,6 +1731,10 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 		p.merged = valued[p.sym]
 		kept = append(kept, p)
 	}
+	if slices.ContainsFunc(kept, func(p parameter) bool { _, lowered := slot[p.sym]; return !lowered }) {
+		return kept
+	}
+	slices.SortStableFunc(kept, func(a, b parameter) int { return slot[a.sym] - slot[b.sym] })
 	return kept
 }
 

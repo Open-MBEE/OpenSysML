@@ -39,6 +39,8 @@
     "highChild": {"type": "Integer", "value": 3},
     "childHighClause": {"type": "Integer", "value": 1},
     "lowReferencingCall": {"type": "Integer", "value": 1},
+    "textedFlagged": {"type": "Integer", "value": 4},
+    "bothRedefined": {"type": "Integer", "value": 4},
     "er": {"type": "Integer", "value": 47}
   }
 }
