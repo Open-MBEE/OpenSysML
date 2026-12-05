@@ -3,6 +3,7 @@ package convert
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -103,7 +104,7 @@ func TestInclusionRecordDescribesTheRun(t *testing.T) {
 			}
 			entries := map[string]export.InclusionEntry{}
 			for _, entry := range parsed.Relationships {
-				if entry.Constraint == "" || entry.Constrained == "" || entry.ID != rdf.LocalName(entry.Element) {
+				if (entry.Constraint == "") == (entry.Clause == "") || entry.Constrained == "" || entry.ID != rdf.LocalName(entry.Element) {
 					t.Errorf("incomplete entry %+v", entry)
 				}
 				if entry.Specification != "KerML" && entry.Specification != "SysML" || !strings.HasSuffix(entry.SpecificationVersion, "Beta 2") {
@@ -288,6 +289,70 @@ func TestInclusionRecordVerifyReportsWhatDiffers(t *testing.T) {
 	}
 	if _, err := export.ParseInclusionRecord(exported); err == nil {
 		t.Error("a model's Turtle parsed as an inclusion record")
+	}
+}
+
+// A relationship the specification requires in prose alone is attributed to that clause, which the record
+// reads back and verifies with; an entry stating neither a constraint nor a clause, or both, is refused.
+func TestInclusionRecordAttributesAClause(t *testing.T) {
+	const model = `package P {
+    action def Drive { action start; then action stop; }
+    state def Machine { state s1; state s2; transition t first s1 then s2; }
+}
+`
+	for _, to := range []Format{FormatTurtle, FormatAPIJSON} {
+		exported, record := includedWithRecord(t, model, to, Options{})
+		parsed := parsedRecord(t, record)
+		if err := parsed.Verify(exported); err != nil {
+			t.Fatalf("%s: %v", to, err)
+		}
+		read, err := rdf.ParseTurtle(exported)
+		if to == FormatAPIJSON {
+			read, err = export.ReadAPIJSON(exported)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		// What the implied ReferenceSubsettings are attributed to, with the metaclass of the constrained element.
+		got := map[string]bool{}
+		for _, entry := range parsed.Relationships {
+			if rdf.LocalName(read.Type(rdf.IRI(entry.Element))) != "ReferenceSubsetting" || !read.BoolValue(rdf.IRI(entry.Element), rdf.SysML+"isImplied") {
+				continue
+			}
+			got[rdf.LocalName(read.Type(rdf.IRI(entry.Constrained)))+": "+entry.Specification+" "+entry.SpecificationVersion+" "+entry.Constraint+entry.Clause] = true
+		}
+		for _, want := range []string{
+			"SuccessionAsUsage: SysML 2.1 Beta 2 7.17.4 Succession Shorthands",
+			"TransitionUsage: SysML 2.1 Beta 2 checkTransitionUsageSuccessionSourceSpecialization",
+		} {
+			if !got[want] {
+				t.Errorf("%s: no implied source reference is attributed %q among %v", to, want, slices.Sorted(maps.Keys(got)))
+			}
+		}
+		if got["SuccessionAsUsage: SysML 2.1 Beta 2 checkTransitionUsageSuccessionSourceSpecialization"] {
+			t.Errorf("%s: a succession no transition owns is recorded under the transition's rule", to)
+		}
+		for _, c := range []struct{ name, old, new string }{
+			{"neither", `osprov:specificationClause "7.17.4 Succession Shorthands"`, `osprov:note "none"`},
+			{"both", `osprov:specificationClause "7.17.4 Succession Shorthands"`, `osprov:specificationClause "7.17.4 Succession Shorthands" ; osprov:semanticConstraint "checkX"`},
+		} {
+			broken := strings.Replace(string(record), c.old, c.new, 1)
+			if broken == string(record) {
+				t.Fatalf("%s: the record states no clause to change:\n%s", to, record)
+			}
+			if _, err := export.ParseInclusionRecord([]byte(broken)); err == nil {
+				t.Errorf("%s: a record whose entry states %s was read", to, c.name)
+			}
+		}
+		for _, entry := range []export.InclusionEntry{{Constraint: ""}, {Constraint: "checkX", Clause: "7.17.4 Succession Shorthands"}} {
+			unattributed := *parsed
+			unattributed.Relationships = slices.Clone(parsed.Relationships)
+			entry.Element = unattributed.Relationships[0].Element
+			unattributed.Relationships[0] = entry
+			if err := unattributed.Verify(exported); err == nil {
+				t.Errorf("%s: an entry stating constraint %q and clause %q verified", to, entry.Constraint, entry.Clause)
+			}
+		}
 	}
 }
 

@@ -2827,13 +2827,22 @@ and Dublin Core are `osprov:` (`urn:opensysml:provenance:`).
 | KerML and SysML (`osprov:Specification`) | `rdfs:label`, `osprov:version`, `osprov:pilotTag` (the pilot release the constraint tables were read at) |
 | the output (`osprov:IncludingExport`) | `osprov:digest` of its bytes, `osprov:format` (`ttl` or `api-json`), `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model |
 | the relationship set (`prov:Collection`, `osprov:ImpliedRelationshipSet`) | `osprov:digest`, `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model, `prov:hadMember` each included relationship |
-| each included relationship, under the IRI the output reads back with | `dcterms:identifier` (its `elementId`), `osprov:semanticConstraint` (the `check…` constraint of KerML 8.4 or SysML 8.4 that requires it), `osprov:specification`, `osprov:constrainedElement` (the written element the constraint is stated of) |
+| each included relationship, under the IRI the output reads back with | `dcterms:identifier` (its `elementId`), `osprov:semanticConstraint` (the `check…` constraint of KerML 8.4 or SysML 8.4 that requires it) or `osprov:specificationClause` (the clause that requires it, where the specification names no constraint), exactly one of the two, `osprov:specification`, `osprov:constrainedElement` (the written element the constraint is stated of) |
 
 Every implied relationship has an entry, and so does every relationship among
 the elements held for one (a membership, the reference subsetting of a connector
 end), under the constraint that requires the relationship it is held for. A
-relationship no constraint of the specifications' tables accounts for fails the
-conversion instead of being recorded without a reason.
+relationship neither a constraint nor a clause accounts for fails the conversion
+instead of being recorded without a reason.
+
+One relationship is required by prose alone. The source end of a `then`
+succession refers to the occurrence usage before it through an implied
+`ReferenceSubsetting`, which SysML requires in 7.17.4 (Succession Shorthands)
+and names no constraint for; its entry states that clause, of the succession.
+The same reference under a `TransitionUsage` is recorded under
+`checkTransitionUsageSuccessionSourceSpecialization`, of the transition. A
+record whose entry states neither a constraint nor a clause, or both, does not
+parse or verify.
 
 The digests are `sha256:` and hexadecimal. That of the output is over its bytes.
 The other two are over the statements the output reads back as, each as a

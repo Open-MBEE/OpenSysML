@@ -51,7 +51,7 @@ func TestEveryIncludedImpliedRelationshipHasAConstraint(t *testing.T) {
 				for _, rel := range append(slices.Clone(m.ImpliedRelationships(sym)), m.ImpliedMemberships(sym)...) {
 					count++
 					c, constrained, ok := m.ImpliedConstraint(rel)
-					if !ok || c.Name == "" || constrained == nil {
+					if !ok || (c.Name == "") == (c.Clause == "") || constrained == nil {
 						t.Errorf("%s at %v: implied %v relationship has no constraint", sym.Name, sym.DeclSpan, rel.Implicit.Kind)
 					}
 				}
@@ -180,6 +180,65 @@ func TestReferenceExpressionResultSpecializationIsTheExpressionsRule(t *testing.
 	})
 	if checked != 5 {
 		t.Fatalf("%d result subsettings were checked, want 5", checked)
+	}
+}
+
+// A source end written without a reference is attributed by the shape of its succession: a transition's
+// to the transition's rule, stated of the transition, and a `then`'s to the clause of the shorthand.
+func TestSuccessionSourceReferenceIsAttributedByItsShape(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "s.sysml", source.KindSysML, `package P {
+	attribute def Sig;
+	action def Shorthand { action a1; action a2; first a1; then a2; }
+	action def Declared { action a1; then action a2; }
+	action def Guarded { action a1; decide d; succession g first d if true then a1; }
+	state def Machine { state s1; state s2; transition t first s1 accept Sig then s2; }
+}`)
+	m.IncludeImpliedRelationships()
+	transition := ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSuccessionSourceSpecialization"}
+	shorthand := ImpliedConstraint{Specification: SysML, Clause: "7.17.4 Succession Shorthands"}
+	want := map[string]struct {
+		constraint ImpliedConstraint
+		metaclass  string
+	}{
+		"Shorthand": {shorthand, "SuccessionAsUsage"},
+		"Declared":  {shorthand, "SuccessionAsUsage"},
+		"Guarded":   {transition, "TransitionUsage"},
+		"Machine":   {transition, "TransitionUsage"},
+	}
+	seen := map[string]bool{}
+	var ends []*symbols.Symbol
+	walkWithHeld(m, root, func(sym *symbols.Symbol) {
+		if mc := m.MetaclassOf(sym); mc != nil && mc.Name == "SuccessionAsUsage" {
+			ends = append(ends, m.SuccessionEndMembers(sym)...)
+		}
+	})
+	for _, sym := range ends {
+		if m.impliedSuccessionSourceEnd(sym) == nil {
+			continue
+		}
+		owner := ""
+		for at := sym; at != nil && owner == ""; at = m.ownerOf(at) {
+			if _, ok := want[at.Name]; ok {
+				owner = at.Name
+			}
+		}
+		for _, rel := range m.ImpliedRelationships(sym) {
+			if rel.Implicit.Kind != ast.RelReferences {
+				continue
+			}
+			seen[owner] = true
+			c, constrained, ok := m.ImpliedConstraint(rel)
+			metaclass := ""
+			if mc := m.MetaclassOf(constrained); mc != nil {
+				metaclass = mc.Name
+			}
+			if !ok || c != want[owner].constraint || metaclass != want[owner].metaclass {
+				t.Errorf("%s: the source reference is required by %+v of a %s, want %+v of a %s", owner, c, metaclass, want[owner].constraint, want[owner].metaclass)
+			}
+		}
+	}
+	if len(seen) != len(want) {
+		t.Errorf("source references were found in %v, want one in each of %d owners", seen, len(want))
 	}
 }
 

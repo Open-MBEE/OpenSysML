@@ -301,7 +301,7 @@ func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass 
 		if e.idErr == nil {
 			e.idErr = &UnsupportedError{
 				What: "the implied " + metaclass + " <" + subject.Value + ">",
-				Note: "no semantic constraint of the specifications' tables is known to require it, and its provenance could not say why it is there",
+				Note: "no semantic constraint or clause of the specifications is known to require it, and its provenance could not say why it is there",
 			}
 		}
 		return false

@@ -39,7 +39,14 @@ func (s Specification) String() string {
 type ImpliedConstraint struct {
 	Specification Specification
 	Name          string
+	// Clause is the clause of Specification that requires the relationship in prose where its
+	// tables name no constraint for it; Name is then empty.
+	Clause string
 }
+
+// SuccessionShorthandClause is where SysML requires the source of a `then` succession to be the
+// occurrence usage lexically before it, a requirement no constraint of its tables states.
+const SuccessionShorthandClause = "7.17.4 Succession Shorthands"
 
 // libraryConstraint is a semantic constraint requiring a specialization or redefinition of one library element.
 type libraryConstraint struct {
@@ -295,7 +302,7 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	}
 	if name := m.resultSpecializationConstraint(owner, target); name != "" && rel.Implicit.Kind != ast.RelRedefines && rel.Implicit.Kind != ast.RelFeaturedBy {
 		// What a result specializes for its expression is required by the expression's rule, a library element included.
-		return ImpliedConstraint{KerML, name}, owner, true
+		return ImpliedConstraint{Specification: KerML, Name: name}, owner, true
 	}
 	if c, ok := m.libraryTargetConstraint(owner, target); ok {
 		return c, owner, true
@@ -318,12 +325,31 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	case ast.RelCrosses:
 		name = "checkFeatureCrossingSpecialization"
 	case ast.RelReferences:
-		return ImpliedConstraint{SysML, "checkTransitionUsageSuccessionSourceSpecialization"}, owner, true
+		return m.successionSourceConstraint(owner)
 	}
 	if name == "" {
 		return ImpliedConstraint{}, nil, false
 	}
-	return ImpliedConstraint{specificationOf(name), name}, owner, true
+	return ImpliedConstraint{Specification: specificationOf(name), Name: name}, owner, true
+}
+
+// successionSourceConstraint is what requires end, a succession's source end written without a reference,
+// to refer to its source: the transition's rule, stated of the transition, or the `then` shorthand's clause.
+func (m *Model) successionSourceConstraint(end *symbols.Symbol) (ImpliedConstraint, *symbols.Symbol, bool) {
+	decl, ok := symbols.ImpliedDeclOf(end)
+	succession := m.ownerOf(end)
+	if !ok || succession == nil {
+		return ImpliedConstraint{}, nil, false
+	}
+	switch decl.Form {
+	case symbols.ImpliedTransitionSuccessionSourceEnd:
+		if transitionSuccessionPart(succession) {
+			return ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSuccessionSourceSpecialization"}, succession.Expr.Owner, true
+		}
+	case symbols.ImpliedSuccessionSourceEnd:
+		return ImpliedConstraint{Specification: SysML, Clause: SuccessionShorthandClause}, succession, true
+	}
+	return ImpliedConstraint{}, nil, false
 }
 
 // redefinitionConstraint names the constraint requiring sym to redefine target, a feature no constraint names.
@@ -429,9 +455,9 @@ func (m *Model) heldConstraint(held *symbols.Symbol) (ImpliedConstraint, *symbol
 	case symbols.InclusionConnectorEnd:
 		return m.heldConstraint(owner)
 	case symbols.InclusionChainTarget:
-		return ImpliedConstraint{KerML, "checkFeatureChainExpressionTargetRedefinition"}, owner, true
+		return ImpliedConstraint{Specification: KerML, Name: "checkFeatureChainExpressionTargetRedefinition"}, owner, true
 	case symbols.InclusionSnapshots:
-		return ImpliedConstraint{KerML, "checkFeatureFeatureMembershipTypeFeaturing"}, owner, true
+		return ImpliedConstraint{Specification: KerML, Name: "checkFeatureFeatureMembershipTypeFeaturing"}, owner, true
 	case symbols.InclusionChain:
 		if owner.Inclusion != nil {
 			// The chain an end refers to, or the one featuring a connector that binds an initial value.
@@ -441,11 +467,11 @@ func (m *Model) heldConstraint(held *symbols.Symbol) (ImpliedConstraint, *symbol
 		switch {
 		case features == nil:
 		case held == features.crossing:
-			return ImpliedConstraint{KerML, "checkFeatureCrossingSpecialization"}, owner, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureCrossingSpecialization"}, owner, true
 		case held == features.valuation && owner.Expr != nil:
-			return ImpliedConstraint{KerML, "checkFeatureChainExpressionResultSpecialization"}, owner, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureChainExpressionResultSpecialization"}, owner, true
 		case held == features.valuation:
-			return ImpliedConstraint{KerML, "checkFeatureValuationSpecialization"}, owner, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureValuationSpecialization"}, owner, true
 		}
 	}
 	return ImpliedConstraint{}, nil, false
@@ -460,9 +486,9 @@ func (m *Model) heldRelationshipConstraint(held, rel *symbols.Symbol) (ImpliedCo
 		case ast.RelReferences:
 			return m.heldConstraint(held)
 		case ast.RelRedefines:
-			return ImpliedConstraint{KerML, "checkFeatureEndRedefinition"}, held, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureEndRedefinition"}, held, true
 		case ast.RelFeaturedBy:
-			return ImpliedConstraint{KerML, "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
 		}
 	case symbols.InclusionBindingConnector:
 		if kind != ast.RelFeaturedBy {
@@ -474,23 +500,23 @@ func (m *Model) heldRelationshipConstraint(held, rel *symbols.Symbol) (ImpliedCo
 		case binding.valued != nil:
 			return binding.constraint, held.Inclusion.Owner, true
 		case binding.owned:
-			return ImpliedConstraint{KerML, "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
 		default:
-			return ImpliedConstraint{KerML, "checkConnectorTypeFeaturing"}, held, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkConnectorTypeFeaturing"}, held, true
 		}
 	case symbols.InclusionChainTarget:
 		switch kind {
 		case ast.RelFeaturedBy:
-			return ImpliedConstraint{KerML, "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureFeatureMembershipTypeFeaturing"}, held, true
 		case ast.RelRedefines:
 			if c, ok := m.libraryTargetConstraint(held, target); ok {
 				return c, held.Inclusion.Owner, true
 			}
-			return ImpliedConstraint{KerML, "checkFeatureChainExpressionSourceTargetRedefinition"}, held.Inclusion.Owner, true
+			return ImpliedConstraint{Specification: KerML, Name: "checkFeatureChainExpressionSourceTargetRedefinition"}, held.Inclusion.Owner, true
 		}
 	case symbols.InclusionSnapshots:
 		// Feature::isFeaturingType asks for the feature of the owning type's snapshots.
-		return ImpliedConstraint{KerML, "checkFeatureFeatureMembershipTypeFeaturing"}, held.Inclusion.Owner, true
+		return ImpliedConstraint{Specification: KerML, Name: "checkFeatureFeatureMembershipTypeFeaturing"}, held.Inclusion.Owner, true
 	case symbols.InclusionChain:
 		if links := m.impliedChainingFeatures(held); len(links) > 0 && target == links[len(links)-1] {
 			return m.heldConstraint(held)
@@ -536,7 +562,7 @@ func (m *Model) libraryTargetConstraint(owner, target *symbols.Symbol) (ImpliedC
 			row = rows[at]
 		}
 	}
-	return ImpliedConstraint{row.specification, row.name}, true
+	return ImpliedConstraint{Specification: row.specification, Name: row.name}, true
 }
 
 // isResultParameter reports whether sym is the result parameter of the function or expression that owns it.

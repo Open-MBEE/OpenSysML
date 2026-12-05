@@ -47,7 +47,9 @@ type InclusionRun struct {
 type InclusionEntry struct {
 	// Element is the relationship's IRI and ID its elementId.
 	Element, ID string
-	Constraint  string
+	// Constraint is the semantic constraint requiring the relationship, or empty where the specification
+	// requires it in the prose of Clause alone; an entry states exactly one of the two.
+	Constraint, Clause string
 	// Specification is KerML or SysML, at SpecificationVersion.
 	Specification, SpecificationVersion string
 	Constrained                         string
@@ -73,6 +75,17 @@ type InclusionMismatchError struct {
 
 func (e *InclusionMismatchError) Error() string {
 	return fmt.Sprintf("the inclusion record does not describe this export: %s is %s, and the record states %s", e.What, e.Found, e.Recorded)
+}
+
+// attribution reports an entry that does not state exactly one of a constraint and a clause.
+func (e InclusionEntry) attribution() error {
+	switch {
+	case e.Constraint == "" && e.Clause == "":
+		return fmt.Errorf("the inclusion record states neither a semanticConstraint nor a specificationClause of <%s>", e.Element)
+	case e.Constraint != "" && e.Clause != "":
+		return fmt.Errorf("the inclusion record states both a semanticConstraint and a specificationClause of <%s>", e.Element)
+	}
+	return nil
 }
 
 func sha256Digest(data []byte) string {
@@ -238,10 +251,15 @@ func NewInclusionRecord(exported []byte, records []ImpliedRecord, run InclusionR
 			constrained = record.Constrained
 		}
 		out.Relationships = append(out.Relationships, InclusionEntry{
-			Element: member, ID: rdf.LocalName(member), Constraint: record.Constraint.Name,
+			Element: member, ID: rdf.LocalName(member), Constraint: record.Constraint.Name, Clause: record.Constraint.Clause,
 			Specification:        record.Constraint.Specification.String(),
 			SpecificationVersion: record.Constraint.Specification.Version(), Constrained: constrained,
 		})
+	}
+	for _, entry := range out.Relationships {
+		if err := entry.attribution(); err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }
@@ -255,6 +273,9 @@ func (r *InclusionRecord) Verify(exported []byte) error {
 	}
 	recorded := make([]string, 0, len(r.Relationships))
 	for _, entry := range r.Relationships {
+		if err := entry.attribution(); err != nil {
+			return err
+		}
 		recorded = append(recorded, entry.Element)
 	}
 	slices.Sort(recorded)
@@ -369,7 +390,11 @@ func (r *InclusionRecord) Turtle() []byte {
 		subject := rdf.IRI(entry.Element)
 		g.Add(subject, a, provTerm("Entity"))
 		g.Add(subject, rdf.IRI(dctermsNS+"identifier"), rdf.String(entry.ID))
-		g.Add(subject, inclusionTerm("semanticConstraint"), rdf.String(entry.Constraint))
+		if entry.Clause != "" {
+			g.Add(subject, inclusionTerm("specificationClause"), rdf.String(entry.Clause))
+		} else {
+			g.Add(subject, inclusionTerm("semanticConstraint"), rdf.String(entry.Constraint))
+		}
 		g.Add(subject, inclusionTerm("specification"), specificationTerm(entry.Specification, entry.SpecificationVersion))
 		g.Add(subject, inclusionTerm("constrainedElement"), rdf.IRI(entry.Constrained))
 	}
@@ -438,11 +463,17 @@ func ParseInclusionRecord(data []byte) (*InclusionRecord, error) {
 		if !ok && failure == nil {
 			failure = fmt.Errorf("the inclusion record states no constrainedElement of <%s>", member.Value)
 		}
-		out.Relationships = append(out.Relationships, InclusionEntry{
+		entry := InclusionEntry{
 			Element: member.Value, ID: text(member, rdf.IRI(dctermsNS+"identifier")),
-			Constraint:    text(member, inclusionTerm("semanticConstraint")),
 			Specification: text(spec, label), SpecificationVersion: text(spec, version), Constrained: constrained.Value,
-		})
+		}
+		// An entry states one of the two, so neither is required alone.
+		entry.Constraint, _ = g.Lexical(member, inclusionNS+"semanticConstraint")
+		entry.Clause, _ = g.Lexical(member, inclusionNS+"specificationClause")
+		if err := entry.attribution(); err != nil && failure == nil {
+			failure = err
+		}
+		out.Relationships = append(out.Relationships, entry)
 	}
 	if failure != nil {
 		return nil, failure
