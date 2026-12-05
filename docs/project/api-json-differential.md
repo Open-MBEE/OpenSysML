@@ -1142,9 +1142,12 @@ reaches outside the graph or applies a filter condition the evaluator does not r
 the family of a type one of whose generals the single-file graph does not resolve; and the
 causes itemised under step 5. `Behavior::step` (0 equal / 257 different),
 `Step::parameter` and `Behavior::parameter` (21 / 530), `InstantiationExpression::instantiatedType`
-(143 / 464), `Usage::nestedTransition`, `Definition::ownedTransition`, `objectiveRequirement`,
+(143 / 464), `Usage::nestedTransition`, `Definition::ownedTransition`,
 `Definition::ownedRequirement` were measured and withdrawn: the pilot's lists differ from the evaluator's in
-content or order and the difference is not yet adjudicated. `Relationship::relatedElement`, `source` and
+content or order and the difference is not yet adjudicated. `objectiveRequirement` is stated for a case
+whose objective is declared in its own body (SysML 8.3.22.2, 8.3.22.3); a case with none of its own stays
+unanswered, since the export reads implied-free and the library's objective reaches such a case only
+through its implied specialization. `Relationship::relatedElement`, `source` and
 `target` of a non-membership relationship were withdrawn because an import's library-membership end is
 derivable only on the first write, not after a read. `Expression::isModelLevelEvaluable`,
 `Import::importedElement`, `MetadataFeature::metaclass`, `EventOccurrenceUsage::eventOccurrence`,

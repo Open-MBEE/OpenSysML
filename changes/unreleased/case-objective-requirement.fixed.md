@@ -1,0 +1,1 @@
+- The `api-json` export states `objectiveRequirement` for a case definition or usage (analysis, verification and use cases included) whose objective is declared in its own body, as in `case c { objective obj; }`. It was left out before, though the element's `ObjectiveMembership` was written.

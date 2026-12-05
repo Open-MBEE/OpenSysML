@@ -38,7 +38,6 @@ AnalysisCaseDefinition::action	15	symbol-45
 AnalysisCaseDefinition::calculation	15	symbol-45
 AnalysisCaseDefinition::expression	15	symbol-28
 AnalysisCaseDefinition::isModelLevelEvaluable	15	symbol-45
-AnalysisCaseDefinition::objectiveRequirement	12	symbol-45
 AnalysisCaseDefinition::ownedRequirement	12	symbol-45
 AnalysisCaseDefinition::parameter	15	symbol-73
 AnalysisCaseDefinition::result	14	symbol-45
@@ -52,7 +51,6 @@ AnalysisCaseUsage::definition	2	symbol-37
 AnalysisCaseUsage::function	2	symbol-25
 AnalysisCaseUsage::isModelLevelEvaluable	16	symbol-45
 AnalysisCaseUsage::nestedCase	1	symbol-45
-AnalysisCaseUsage::objectiveRequirement	12	symbol-45
 AnalysisCaseUsage::occurrenceDefinition	2	symbol-41
 AnalysisCaseUsage::parameter	15	symbol-27
 AnalysisCaseUsage::type	2	symbol-19
@@ -164,7 +162,6 @@ CaseDefinition::action	2	symbol-45
 CaseDefinition::calculation	2	symbol-45
 CaseDefinition::expression	2	symbol-28
 CaseDefinition::isModelLevelEvaluable	2	symbol-45
-CaseDefinition::objectiveRequirement	2	symbol-45
 CaseDefinition::ownedRequirement	2	symbol-45
 CaseDefinition::parameter	2	symbol-73
 CaseDefinition::result	2	symbol-45
@@ -176,7 +173,6 @@ CaseUsage::caseDefinition	1	symbol-45
 CaseUsage::definition	1	symbol-37
 CaseUsage::function	1	symbol-25
 CaseUsage::isModelLevelEvaluable	4	symbol-45
-CaseUsage::objectiveRequirement	1	symbol-45
 CaseUsage::occurrenceDefinition	1	symbol-41
 CaseUsage::parameter	3	symbol-27
 CaseUsage::type	1	symbol-19
@@ -700,7 +696,6 @@ UseCaseDefinition::action	13	symbol-45
 UseCaseDefinition::calculation	13	symbol-45
 UseCaseDefinition::expression	13	symbol-28
 UseCaseDefinition::isModelLevelEvaluable	14	symbol-45
-UseCaseDefinition::objectiveRequirement	8	symbol-45
 UseCaseDefinition::ownedCase	1	symbol-45
 UseCaseDefinition::ownedFlow	1	symbol-45
 UseCaseDefinition::ownedRequirement	8	symbol-45
@@ -717,7 +712,6 @@ UseCaseUsage::function	11	symbol-25
 UseCaseUsage::isModelLevelEvaluable	14	symbol-45
 UseCaseUsage::nestedCase	7	symbol-45
 UseCaseUsage::nestedUseCase	7	symbol-45
-UseCaseUsage::objectiveRequirement	2	symbol-45
 UseCaseUsage::occurrenceDefinition	11	symbol-41
 UseCaseUsage::parameter	6	symbol-27
 UseCaseUsage::type	11	symbol-19
@@ -726,7 +720,6 @@ VerificationCaseDefinition::action	22	symbol-45
 VerificationCaseDefinition::calculation	22	symbol-45
 VerificationCaseDefinition::expression	22	symbol-28
 VerificationCaseDefinition::isModelLevelEvaluable	22	symbol-45
-VerificationCaseDefinition::objectiveRequirement	21	symbol-45
 VerificationCaseDefinition::ownedRequirement	21	symbol-45
 VerificationCaseDefinition::parameter	22	symbol-73
 VerificationCaseDefinition::result	22	symbol-45
@@ -740,7 +733,6 @@ VerificationCaseUsage::function	6	symbol-25
 VerificationCaseUsage::isModelLevelEvaluable	27	symbol-45
 VerificationCaseUsage::nestedCase	1	symbol-45
 VerificationCaseUsage::nestedVerificationCase	1	symbol-45
-VerificationCaseUsage::objectiveRequirement	24	symbol-45
 VerificationCaseUsage::occurrenceDefinition	6	symbol-41
 VerificationCaseUsage::parameter	22	symbol-27
 VerificationCaseUsage::type	6	symbol-19
