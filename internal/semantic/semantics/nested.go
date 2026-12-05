@@ -35,8 +35,9 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 	if fqn == "" {
 		return nil
 	}
-	if target := m.symbolByFQN(fqn); target != nil && target != sym {
-		return []*symbols.Symbol{target}
+	// The rule names the library's feature, whatever a model namespace of its package's name declares.
+	if targets := m.resolver.Index().LookupLibrary(fqn); len(targets) == 1 && targets[0] != sym {
+		return targets
 	}
 	return nil
 }

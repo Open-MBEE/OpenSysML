@@ -3,6 +3,8 @@ package model
 import (
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -57,5 +59,31 @@ func TestQualifiedNameUnderAModelPackageOfALibraryNameReadsAsItResolves(t *testi
 		if sym.Name == "Integer" {
 			t.Error("completion below ScalarValues offers the library's Integer")
 		}
+	}
+}
+
+// A model package of a library package's name does not unname the library feature a nested
+// usage implicitly subsets: the rule names the library's element, not a name read in the model.
+func TestImplicitSubsettingBesideAModelPackageOfALibraryName(t *testing.T) {
+	const doc = "file:///model.sysml"
+	ws := NewWorkspace()
+	ws.Open(doc, []byte(`
+		package Items { part def Crate; }
+		package P { part def Wheel; part vehicle { part wheels : Wheel; } }
+	`), 1)
+	err := ws.Read(func(r *Reading) error {
+		wheels := r.Declared(doc, "P::vehicle::wheels")
+		if wheels == nil {
+			t.Fatal("P::vehicle::wheels is not declared")
+		}
+		// A model over the index alone records no reads, so the name is read as the index answers it.
+		got := semantics.NewModel(resolve.New(r.Index())).ImplicitSubsettings(wheels)
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Items::Item::subparts" || !r.Index().IsLibraryDocument(got[0].DocName) {
+			t.Errorf("wheels implicitly subsets %v, want the library's Items::Item::subparts", got)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }
