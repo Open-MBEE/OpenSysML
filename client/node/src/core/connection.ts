@@ -43,6 +43,7 @@ import {
   CAPABILITY_CHECK,
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_IMPORT_DATA,
+  CAPABILITY_IMPORT_DIAGRAM,
   CAPABILITY_COMPARE_RESULTS,
   CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_SCHEDULE,
@@ -89,6 +90,7 @@ import {
   CheckBehaviorRequestSchema,
   ExportGraphsRequestSchema,
   ImportDataRequestSchema,
+  ImportDiagramRequestSchema,
   CompareResultsRequestSchema,
   RunAnalysisRequestSchema,
   RunDocumentQueryRequestSchema,
@@ -193,7 +195,9 @@ import {
   type Validation,
   type Verdict,
   importResultOf,
+  diagramImportResultOf,
   comparisonOf,
+  type DiagramImportResult,
   type ImportResult,
   type Comparison,
 } from "./verdict.js";
@@ -1926,6 +1930,33 @@ export class Connection {
       raiseFailure(response.error, FailureReason.UNSPECIFIED, diagnostics);
     }
     return importResultOf(response, diagnostics);
+  }
+
+  /** Imports an edited draw.io file of a view as layout annotations and
+   * renames, as `sysml -import-diagram` does. */
+  async importDiagram(
+    modelHash: string,
+    drawio: string,
+    options: { view?: string; inline?: boolean; dryRun?: boolean; acceptDocuments?: boolean } = {},
+  ): Promise<DiagramImportResult> {
+    requireCapability(this.info, CAPABILITY_IMPORT_DIAGRAM, upgradeRemedy(CAPABILITY_IMPORT_DIAGRAM));
+    const request = create(ImportDiagramRequestSchema, {
+      modelHash,
+      content: drawio,
+      view: options.view ?? "",
+      inline: options.inline ?? false,
+      dryRun: options.dryRun ?? false,
+      acceptDocuments: options.acceptDocuments ?? false,
+    });
+    const response = await callRpc(
+      this.rpc.importDiagram(request, this.callOptions()),
+      "model",
+      capabilityRefusal(this.info, [CAPABILITY_IMPORT_DIAGRAM]),
+    );
+    if (response.error !== "") {
+      raiseFailure(response.error, FailureReason.UNSPECIFIED, response.diagnostics.map(decodeDiagnostic));
+    }
+    return diagramImportResultOf(response);
   }
 
   /** Runs the configurations a SysML v1 tool's results sidecar indexes against

@@ -602,10 +602,10 @@ func TestPictureOutsideItsModelDirectoryIsRefusedByForms(t *testing.T) {
 		if err := os.Symlink(model, alias); err != nil {
 			t.Fatal(err)
 		}
-		if err := pictureRefusal(Picture{Location: filepath.Join(model, "mark.png"), Dir: alias}); err != nil {
+		if err := pictureRefusal(Picture{Location: filepath.Join(model, "mark.png"), Dir: alias}, nil); err != nil {
 			t.Errorf("a picture beside a model reached through a link is refused: %v", err)
 		}
-		if err := pictureRefusal(Picture{Location: filepath.Join(alias, "mark.png"), Dir: model}); err != nil {
+		if err := pictureRefusal(Picture{Location: filepath.Join(alias, "mark.png"), Dir: model}, nil); err != nil {
 			t.Errorf("a picture named through a link to its model's directory is refused: %v", err)
 		}
 	}

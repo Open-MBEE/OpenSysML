@@ -13,6 +13,9 @@ import (
 // ErrOutsidePicture is why a picture whose file is not under the directory of the model stating it is not read.
 var ErrOutsidePicture = errors.New("the file is outside the directory of the model that states it")
 
+// ErrGuardedPicture is why a picture whose file the rendering's PictureGuard refuses is not read.
+var ErrGuardedPicture = errors.New("the file is one this rendering may not read")
+
 // ErrRemotePicture is why a picture located by a URL scheme other than data: is neither drawn nor fetched.
 var ErrRemotePicture = errors.New("remote pictures are not drawn")
 
@@ -82,9 +85,13 @@ func CheckPicture(location string, data []byte) error {
 	return nil
 }
 
-func pictureRefusal(p Picture) error {
+func pictureRefusal(p Picture, guard func(path string) error) error {
 	if RemotePictureLocation(p.Location) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(p.Location)), "data:") {
 		return CheckPicture(p.Location, nil)
+	}
+	// The guard is asked before the file system is: a refused file is not so much as looked for.
+	if guard != nil && guard(p.Path()) != nil {
+		return ErrGuardedPicture
 	}
 	if p.outside() {
 		return ErrOutsidePicture
@@ -136,7 +143,7 @@ func pathUnder(path, dir string) bool {
 func (r *Rendering) pictureRefusals() []error {
 	refusals := make([]error, len(r.Pictures))
 	for i, picture := range r.Pictures {
-		refusals[i] = pictureRefusal(picture)
+		refusals[i] = pictureRefusal(picture, r.PictureGuard)
 	}
 	return refusals
 }
