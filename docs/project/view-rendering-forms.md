@@ -1946,6 +1946,65 @@ rejects an unmarked root and renders empty, naming the filter. The specification
 conditions exclude, they never add (SysML v2 §7.26), so a picture of a few deep elements with
 their context is stated by exposing the context and bounding its `depth`, not by a whitelist.
 
+### Drawing what the exposed elements connect to
+
+An interface-control or architecture picture wants an element, its connections and whatever is at
+their other ends, and no `expose` or `filter` reaches an element through a connection. An
+interconnection view opts into that with the `ConnectionContext` metadata of the
+`OpenSysMLRenderings` library, stated in its body; a view without it draws exactly what it exposes,
+as before.
+
+```sysml
+private import OpenSysMLRenderings::*;
+
+part common {
+    part a { port p; }
+    part bb { part b { port p; } }
+    part c;
+    interface i connect a.p to bb.b.p;
+}
+view interfaceV : StandardViewDefinitions::InterconnectionView {
+    @ConnectionContext;
+    expose common::i;
+}
+```
+
+draws `common` with `a`, `a.p`, `bb`, `bb.b`, `bb.b.p` and the interface between the two ports, and
+not `c`. The view then draws, besides what it exposes:
+
+- each connection it exposes, and each connection or flow of the model with an end at an exposed
+  element or at one nested in it (a binding is not followed);
+- for each end, the features the end names and the features containing them, up to the feature the
+  connection is declared in. These are drawn only to hold the end: none of their other members is
+  drawn, though a port one has from its type stays pinned on its border. A connection declared in
+  a package or a definition has no drawn owner, so each end's outermost feature is a root.
+
+An exposed element is still drawn whole, inside the element holding it when one is drawn. The
+view's filter conditions and `depth` apply to what the context adds as they do to the rest, and an
+end they exclude is reported as before.
+
+Two optional limits narrow what is followed, each stated by typing a feature of the annotation, the
+way `DiagramLayout::Route` names its `general`:
+
+```sysml
+@ConnectionContext {
+    ref :>> connectionType : PowerInterface;
+    ref :>> endType : Battery;
+}
+```
+
+`connectionType` keeps the connections that are, specialize or are typed by that element.
+`endType` keeps the connections whose other ends are of that type: every end away from the exposed
+elements, or one end of an exposed connection none of whose ends is at an exposed element, must be
+typed by it or be nested in a feature typed by it below the connection's owner.
+
+The annotation is non-normative and tool-defined, like `depth`: the specification leaves what a
+rendering draws to the tool (SysML v2 §7.26.4), a model stating it stays valid SysML v2, and
+another tool ignores it. One that follows nothing is reported (`view-connection-context`): stated
+outside the body of a view, or in a view rendered as another kind. Large expansions are not folded
+under a context, whose holders are drawn in part (`semantics.Model.ConnectionContextOf`,
+`view/connection_context.go`).
+
 ## Surfaces
 
 `dot`, `mermaid`, `plantuml` and `d2` are accepted wherever a diagram form is chosen,

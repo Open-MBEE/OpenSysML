@@ -1,0 +1,231 @@
+package view
+
+import (
+	"slices"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+)
+
+// connectionContext is what a view stating ConnectionContext draws besides
+// what it exposes: the connections it follows, and the elements drawn only to
+// hold their ends, each with the members it is drawn with.
+type connectionContext struct {
+	// connectors are the connections followed, in the order they are drawn.
+	connectors []*symbols.Symbol
+	selected   map[*symbols.Symbol]bool
+	// holders is each element drawn for the ends it holds, by the members
+	// drawn in it; nothing else of it is drawn.
+	holders map[*symbols.Symbol]map[*symbols.Symbol]bool
+	// roots are the outermost holders, in the order they are first reached.
+	roots []*symbols.Symbol
+}
+
+// keeps reports whether owner, drawn under the context, draws member: every
+// member of an element the view exposes, and of a holder those on the way to
+// an end and the connections followed.
+func (c *connectionContext) keeps(r *Renderer, owner, member *symbols.Symbol) bool {
+	if c == nil {
+		return true
+	}
+	kept, holder := c.holders[owner]
+	if !holder {
+		return true
+	}
+	if r.drawsConnector(member) {
+		return c.selected[member]
+	}
+	return kept[member]
+}
+
+// connectionContextOf plans the context of a view stating ConnectionContext,
+// nil for a view stating none: default renderings are untouched.
+func (w *featureWalk) connectionContextOf(exposed []*symbols.Symbol) *connectionContext {
+	r := w.r
+	stated, ok := r.model.ConnectionContextOf(w.view)
+	if !ok || w.mixed {
+		return nil
+	}
+	if len(stated.Problems) > 0 {
+		for _, problem := range stated.Problems {
+			w.out.Notices = append(w.out.Notices, problem.Message+"; the view draws only what it exposes")
+		}
+		return nil
+	}
+	c := &connectionContext{selected: map[*symbols.Symbol]bool{}, holders: map[*symbols.Symbol]map[*symbols.Symbol]bool{}}
+	whole := map[*symbols.Symbol]bool{}
+	var features []*symbols.Symbol
+	for _, elem := range exposed {
+		if !r.drawsConnector(elem) && w.drawsFeature(elem) {
+			whole[elem] = true
+			features = append(features, elem)
+		}
+	}
+	for _, elem := range exposed {
+		if r.drawsConnector(elem) {
+			c.follow(w, stated, elem, whole, true)
+		}
+	}
+	if len(features) > 0 {
+		for _, sym := range r.modelElements() {
+			if r.followsConnection(sym) && !c.selected[sym] && !shownWhole(whole, sym) {
+				c.follow(w, stated, sym, whole, false)
+			}
+		}
+	}
+	// An exposed element inside a holder is drawn there, not beside it.
+	for _, elem := range features {
+		var chain []*symbols.Symbol
+		for sym := elem; sym != nil && w.drawsFeature(sym); sym = sym.Owner() {
+			chain = append(chain, sym)
+			if _, holder := c.holders[sym]; holder && sym != elem {
+				slices.Reverse(chain)
+				c.hold(chain, whole)
+				break
+			}
+		}
+	}
+	return c
+}
+
+// followsConnection reports whether a context follows sym from an exposed
+// element: a connection or a flow, not a binding.
+func (r *Renderer) followsConnection(sym *symbols.Symbol) bool {
+	return !isBindingUsage(sym) && (r.model.IsConnectorUsage(sym) || isFlowUsage(sym))
+}
+
+// shownWhole reports whether sym is, or is declared in, an element the view
+// exposes, which is drawn with all its members.
+func shownWhole(whole map[*symbols.Symbol]bool, sym *symbols.Symbol) bool {
+	for ; sym != nil; sym = sym.Owner() {
+		if whole[sym] {
+			return true
+		}
+	}
+	return false
+}
+
+// follow adds connector to the context when it passes the stated limits and,
+// unless the view exposes it, has an end at or in an exposed element.
+func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionContext, connector *symbols.Symbol, whole map[*symbols.Symbol]bool, exposed bool) {
+	r := w.r
+	ends, _ := r.connectorEnds(connector)
+	if len(ends) == 0 || stated.ConnectionType != nil && !r.typedBy(connector, stated.ConnectionType) {
+		return
+	}
+	paths := make([][]*symbols.Symbol, len(ends))
+	near := make([]bool, len(ends))
+	anyNear := false
+	for i, end := range ends {
+		paths[i] = w.endPath(connector, end.attachment)
+		if paths[i] == nil {
+			return
+		}
+		near[i] = slices.ContainsFunc(paths[i], func(sym *symbols.Symbol) bool { return shownWhole(whole, sym) })
+		anyNear = anyNear || near[i]
+	}
+	if !exposed && !anyNear {
+		return
+	}
+	if stated.EndType != nil && !r.endsTypedBy(connector, paths, near, anyNear, stated.EndType) {
+		return
+	}
+	c.selected[connector] = true
+	c.connectors = append(c.connectors, connector)
+	for _, path := range paths {
+		c.hold(path, whole)
+	}
+}
+
+// endsTypedBy reports whether the other ends of a connection are of limit:
+// every end away from the exposed elements, or one end of a connection with
+// none at them. An end is of limit when it, or an element it is nested in
+// below the connection's owner, is.
+func (r *Renderer) endsTypedBy(connector *symbols.Symbol, paths [][]*symbols.Symbol, near []bool, anyNear bool, limit *symbols.Symbol) bool {
+	of := func(path []*symbols.Symbol) bool {
+		return slices.ContainsFunc(path, func(sym *symbols.Symbol) bool {
+			return sym != connector.Owner() && r.typedBy(sym, limit)
+		})
+	}
+	if !anyNear {
+		return slices.ContainsFunc(paths, of)
+	}
+	far := 0
+	for i, path := range paths {
+		if near[i] {
+			continue
+		}
+		far++
+		if !of(path) {
+			return false
+		}
+	}
+	return far > 0
+}
+
+// typedBy reports whether sym is limit, specializes it, or has a type that does.
+func (r *Renderer) typedBy(sym, limit *symbols.Symbol) bool {
+	conforms := func(t *symbols.Symbol) bool {
+		return t == limit || slices.Contains(r.model.AllSupertypes(t), limit)
+	}
+	return conforms(sym) || slices.ContainsFunc(r.model.FeatureTypes(sym), conforms)
+}
+
+// hold draws the elements of path, outermost first, down to the first one the
+// view exposes, each with the next as a member.
+func (c *connectionContext) hold(path []*symbols.Symbol, whole map[*symbols.Symbol]bool) {
+	for i, sym := range path {
+		if shownWhole(whole, sym) {
+			return
+		}
+		if i == 0 && !slices.Contains(c.roots, sym) {
+			c.roots = append(c.roots, sym)
+		}
+		if c.holders[sym] == nil {
+			c.holders[sym] = map[*symbols.Symbol]bool{}
+		}
+		if i+1 < len(path) {
+			c.holders[sym][path[i+1]] = true
+		}
+	}
+}
+
+// endPath is the elements from a connector's owner down to the end attachment
+// names: the features containing the first feature named, up to the owner
+// when it is drawn, then each feature of the chain. nil when a name does not
+// resolve.
+func (w *featureWalk) endPath(connector *symbols.Symbol, attachment ast.Node) []*symbols.Symbol {
+	named := w.chainFeatures(connector, attachment)
+	if len(named) == 0 {
+		return nil
+	}
+	var above []*symbols.Symbol
+	owner := connector.Owner()
+	for sym := named[0].Owner(); sym != nil && sym != owner && w.drawsFeature(sym); sym = sym.Owner() {
+		above = append(above, sym)
+	}
+	if owner != nil && w.drawsFeature(owner) {
+		above = append(above, owner)
+	}
+	slices.Reverse(above)
+	return append(above, named...)
+}
+
+// chainFeatures resolves each feature a connector end names, in chain order.
+func (w *featureWalk) chainFeatures(connector *symbols.Symbol, attachment ast.Node) []*symbols.Symbol {
+	if attachment == nil {
+		return nil
+	}
+	var prefix []*symbols.Symbol
+	if operand := chainOperand(attachment); operand != nil {
+		if prefix = w.chainFeatures(connector, operand); prefix == nil {
+			return nil
+		}
+	}
+	target, ok := w.r.resolver.ResolveTarget(connector.OwnerScope, attachment)
+	if !ok || target == nil {
+		return nil
+	}
+	return append(prefix, target)
+}
