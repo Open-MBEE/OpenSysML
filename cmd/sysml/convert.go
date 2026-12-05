@@ -51,6 +51,9 @@ func runConvert(files []string) (status int, err error) {
 	if err := checkLibraryReferencesPath(files); err != nil {
 		return 0, err
 	}
+	if err := checkInclusionRecordPath(files, to); err != nil {
+		return 0, err
+	}
 	if stdlibModel {
 		return convertLibrary(to)
 	}
@@ -470,6 +473,36 @@ func writeProduced(to convert.Format, write func(io.Writer) error) error {
 	return writeInclusionRecord()
 }
 
+// inclusionRecordPath is where the provenance record of the -o file is written: beside the
+// regular file the output lands on; empty for output that is not one.
+func inclusionRecordPath() string {
+	if outputPath == "" {
+		return ""
+	}
+	target, info, err := export.Destination(outputPath)
+	if err != nil || (info != nil && !info.Mode().IsRegular()) {
+		return ""
+	}
+	return target + export.InclusionRecordSuffix
+}
+
+// checkInclusionRecordPath refuses a conversion whose provenance record would replace a model input, the output or the -library-references table.
+func checkInclusionRecordPath(inputs []string, to convert.Format) error {
+	if !includeImplied || (to != convert.FormatTurtle && to != convert.FormatAPIJSON) {
+		return nil
+	}
+	record := inclusionRecordPath()
+	if record == "" {
+		return nil
+	}
+	for _, path := range append(slices.Clone(inputs), outputPath, libraryReferencesPath) {
+		if path != "" && path != "-" && samePath(record, path) {
+			return fmt.Errorf("-include-implied writes its record to %s, which names %s; the record must not replace a model input, the output or the -library-references table", record, path)
+		}
+	}
+	return nil
+}
+
 // writeInclusionRecord writes the provenance record of an output including implied relationships
 // beside the -o file; output that is not a file has nothing to write it beside, which a notice says.
 func writeInclusionRecord() error {
@@ -478,15 +511,12 @@ func writeInclusionRecord() error {
 	if record == nil {
 		return nil
 	}
-	if outputPath != "" {
-		if target, info, err := export.Destination(outputPath); err == nil && info != nil && info.Mode().IsRegular() {
-			path := target + export.InclusionRecordSuffix
-			if _, err := export.WriteFile(path, record); err != nil {
-				return fmt.Errorf("writing the inclusion record of %s: %w", outputPath, err)
-			}
-			fmt.Fprintf(os.Stderr, "wrote %s: what requires each included implied relationship\n", path)
-			return nil
+	if path := inclusionRecordPath(); path != "" {
+		if _, err := export.WriteFile(path, record); err != nil {
+			return fmt.Errorf("writing the inclusion record of %s: %w", outputPath, err)
 		}
+		fmt.Fprintf(os.Stderr, "wrote %s: what requires each included implied relationship\n", path)
+		return nil
 	}
 	fmt.Fprintf(os.Stderr, "note: %s\n", convert.InclusionRecordOmittedNotice)
 	return nil

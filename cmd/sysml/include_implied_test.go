@@ -291,3 +291,63 @@ func TestConvertIncludeImpliedWritesItsRecord(t *testing.T) {
 		t.Errorf("output to stdout left %d files where there were %d", len(after), len(before))
 	}
 }
+
+// The record is written beside the output, so a conversion whose record would land on a model
+// input, the output or the -library-references table is refused before anything is written.
+func TestConvertIncludeImpliedRefusesARecordOverAnotherFile(t *testing.T) {
+	binary := buildCLI(t)
+	const model = "package A {\n    part def V { attribute m = 1; }\n}\n"
+	for _, tc := range []struct {
+		name  string
+		setup func(dir string) (args []string, kept string)
+	}{
+		{"model input", func(dir string) ([]string, string) {
+			input := filepath.Join(dir, "out.ttl"+export.InclusionRecordSuffix)
+			return []string{input, "-from", "sysml", "-convert", "ttl", "-include-implied", "-o", filepath.Join(dir, "out.ttl")}, input
+		}},
+		{"library references", func(dir string) ([]string, string) {
+			input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.json")
+			return []string{input, "-convert", "api-json", "-include-implied", "-o", output, "-library-references", output + export.InclusionRecordSuffix}, input
+		}},
+		{"output", func(dir string) ([]string, string) {
+			input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+			if err := os.WriteFile(output, []byte("# kept\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(output, output+export.InclusionRecordSuffix); err != nil {
+				t.Skipf("no symbolic links here: %v", err)
+			}
+			return []string{input, "-convert", "ttl", "-include-implied", "-o", output}, output
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			args, kept := tc.setup(dir)
+			if _, err := os.Stat(kept); err != nil {
+				if err := os.WriteFile(kept, []byte(model), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if input := args[0]; input != kept {
+				if err := os.WriteFile(input, []byte(model), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := os.ReadFile(kept)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries, _ := os.ReadDir(dir)
+			out, err := exec.Command(binary, args...).CombinedOutput()
+			if err == nil || !strings.Contains(string(out), "the record must not replace") {
+				t.Fatalf("the conversion was not refused (%v):\n%s", err, out)
+			}
+			if after, _ := os.ReadFile(kept); !bytes.Equal(after, before) {
+				t.Errorf("%s was replaced", kept)
+			}
+			if left, _ := os.ReadDir(dir); len(left) != len(entries) {
+				t.Errorf("the refused conversion left %d files where there were %d", len(left), len(entries))
+			}
+		})
+	}
+}
