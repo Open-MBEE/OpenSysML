@@ -23,6 +23,7 @@ func TestEvaluateSubjectPositionalID(t *testing.T) {
 	part '@1' { attribute; }
 	part { attribute mass = 7; }
 	package 'it\'s' { part { attribute mass = 9; } }
+	package 'Named Like' { part '@1' { attribute mass = 3; } part { attribute mass = 4; } }
 }`}}})
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +59,10 @@ func TestEvaluateSubjectPositionalID(t *testing.T) {
 		"HL Requirements::@2":            7,
 		`'HL Requirements'::'it\'s'::@0`: 9,
 		"HL Requirements::it's::@0":      9,
+		// A member declared '@1' answers to @1 before the unnamed member at that position, however its owners are spelled.
+		"HL Requirements::Named Like::@1":       3,
+		"'HL Requirements'::'Named Like'::@1":   3,
+		"'HL Requirements'::'Named Like'::'@1'": 3,
 	} {
 		resp := evaluate(subject, "mass")
 		if resp.Error != "" || resp.Result == nil || resp.Result.IntValue == nil || *resp.Result.IntValue != want {

@@ -2,9 +2,14 @@ package grpc
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 )
 
 const quotedPositionalModel = `package 'HL Requirements' {
@@ -83,5 +88,86 @@ func TestQuotedPositionalIDKeepsNamedMembersApart(t *testing.T) {
 		if resp := evaluateSubject(t, srv, hash, id); resp.Error != "" {
 			t.Errorf("Evaluate(subject %s): %s", id, resp.Error)
 		}
+	}
+}
+
+// A member declared '@1' answers to @1 before the unnamed member at that position, however
+// the owner is spelled.
+func TestQuotedPositionalIDReadsADeclaredNameFirst(t *testing.T) {
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, "package 'Named Like' { part '@1' { attribute mass = 3; } part { attribute mass = 4; } }")
+	for _, id := range []string{"Named Like::@1", "'Named Like'::@1", "'Named Like'::'@1'"} {
+		resp, err := srv.Evaluate(context.Background(), &pb.EvaluateRequest{ModelHash: hash, Expression: "mass", SubjectSymbolId: id})
+		if err != nil {
+			t.Fatalf("Evaluate(subject %s): %v", id, err)
+		}
+		if resp.Error != "" || resp.Result.GetIntValue() != 3 {
+			t.Errorf("Evaluate(subject %s, mass) = %v error %q, want 3", id, resp.Result, resp.Error)
+		}
+	}
+}
+
+const quotedPositionalQueryModel = `package 'HL Requirements' {
+	part def A;
+	part { part inner; }
+}
+package Q {
+	private import DocumentQueries::*;
+	private import KerML::Root::Element;
+
+	calc def Members :> Query {
+		in root : Element;
+		Project(source = Descendants(source = root, maxDepth = 1), properties = ("name"))
+	}
+}`
+
+// A read that states an element id takes it exactly as reported. The quoted spelling of an
+// owner is refused there, and the refusal names the id the element is reported under.
+func TestQuotedPositionalIDReadAsAnElementIDNamesTheRecordedSpelling(t *testing.T) {
+	ctx := context.Background()
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, quotedPositionalQueryModel)
+	const quoted, recorded = "'HL Requirements'::@1", "HL Requirements::@1"
+	wantError := func(what, got string) {
+		t.Helper()
+		if !strings.Contains(got, quoted+": the element is reported under the id "+recorded) {
+			t.Errorf("%s error = %q, want it to name the recorded spelling %s", what, got, recorded)
+		}
+	}
+
+	sym, err := srv.GetSymbol(ctx, &pb.GetSymbolRequest{ModelHash: hash, SymbolId: quoted, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
+	if err != nil {
+		t.Fatalf("GetSymbol: %v", err)
+	}
+	wantError("GetSymbol(element id)", sym.Error)
+	member, err := srv.GetSymbol(ctx, &pb.GetSymbolRequest{ModelHash: hash, SymbolId: "HL Requirements::A", MemberOf: quoted})
+	if err != nil {
+		t.Fatalf("GetSymbol(member_of): %v", err)
+	}
+	wantError("GetSymbol(member_of)", member.Error)
+	props, err := srv.GetElementProperties(ctx, &pb.GetElementPropertiesRequest{ModelHash: hash, ElementId: quoted, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
+	if err != nil {
+		t.Fatalf("GetElementProperties: %v", err)
+	}
+	wantError("GetElementProperties(element id)", props.Error)
+
+	run := func(id string) error {
+		_, err := srv.RunDocumentQuery(ctx, &pb.RunDocumentQueryRequest{
+			ModelHash: hash, QueryId: "Q::Members",
+			Bindings: []*pb.DocumentQueryBinding{binding("root", element(id))},
+		})
+		return err
+	}
+	if err := run(recorded); err != nil {
+		t.Errorf("RunDocumentQuery(root = %s): %v", recorded, err)
+	}
+	err = run(quoted)
+	var unrecorded *symbolfacts.UnrecordedIDError
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !errors.As(err, &unrecorded) || unrecorded.Recorded != recorded {
+		t.Errorf("RunDocumentQuery(root = %s) = %v, want INVALID_ARGUMENT naming the recorded spelling %s", quoted, err, recorded)
+	}
+	// An id no element is reported under in either spelling is the plain refusal.
+	if err := run("'HL Requirements'::@9"); connect.CodeOf(err) != connect.CodeInvalidArgument || errors.As(err, &unrecorded) {
+		t.Errorf("RunDocumentQuery(root = 'HL Requirements'::@9) = %v, want the plain INVALID_ARGUMENT", err)
 	}
 }

@@ -115,6 +115,10 @@ func (m *cachedModel) lookupElement(id string) []*symbols.Symbol {
 	if syms := lookupNamed(m.Index, id); len(syms) > 0 || !naming.IsPositionalIdentity(id) {
 		return syms
 	}
+	// A member declared '@N' answers to @N before the unnamed one, whose owners are spelled either way.
+	if syms := m.Index.LookupQualified(naming.Recorded(id)); len(syms) > 0 {
+		return modelFirst(m.Index, syms)
+	}
 	if m.positional == nil {
 		docs := make([]naming.Document, 0, len(m.Documents))
 		for _, doc := range m.Documents {
