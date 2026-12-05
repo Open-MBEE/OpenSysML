@@ -6,10 +6,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
 // -include-implied writes a model's implied relationships to Turtle and API JSON, leaves the default
@@ -209,5 +211,83 @@ func TestConvertRefusesInterchangeOfAnIncludedGraph(t *testing.T) {
 		if err := exec.Command(binary, "-convert", "api-json", "-interchange", plain).Run(); err != nil {
 			t.Errorf("-interchange of default %s: %v", form, err)
 		}
+	}
+}
+
+// -include-implied writes, beside the -o file, the record of what requires each included relationship;
+// the record verifies against the file, and output with no file to sit beside says it has none.
+func TestConvertIncludeImpliedWritesItsRecord(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	var files []string
+	for name, text := range map[string]string{
+		"a.sysml": "package A {\n    part def V { attribute m = 1; }\n}\n",
+		"b.sysml": "package B {\n    part v : A::V;\n}\n",
+	} {
+		file := filepath.Join(dir, name)
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	slices.Sort(files)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command(binary, args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	for _, tc := range []struct {
+		name, format, file string
+		inputs             []string
+	}{
+		{"ttl", "ttl", "one.ttl", files[:1]},
+		{"api-json", "api-json", "one.json", files[:1]},
+		{"model ttl", "ttl", "model.ttl", files},
+		{"model api-json", "api-json", "model.json", files},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			output := filepath.Join(dir, tc.file)
+			sidecar := output + export.InclusionRecordSuffix
+			run(append(slices.Clone(tc.inputs), "-convert", tc.format, "-o", output)...)
+			if _, err := os.Stat(sidecar); !os.IsNotExist(err) {
+				t.Fatalf("a record was written without -include-implied (%v)", err)
+			}
+			notes := run(append(slices.Clone(tc.inputs), "-convert", tc.format, "-include-implied", "-o", output)...)
+			if !strings.Contains(notes, sidecar) {
+				t.Errorf("the run said %q, want it to name %s", notes, sidecar)
+			}
+			exported, err := os.ReadFile(output)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data, err := os.ReadFile(sidecar)
+			if err != nil {
+				t.Fatal(err)
+			}
+			record, err := export.ParseInclusionRecord(data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := record.Verify(exported); err != nil {
+				t.Error(err)
+			}
+			if record.Tool != "sysml" || record.ToolVersion == "" || len(record.Sources) != len(tc.inputs) || len(record.Relationships) == 0 {
+				t.Errorf("record of %s %q over %d sources with %d relationships", record.Tool, record.ToolVersion, len(record.Sources), len(record.Relationships))
+			}
+		})
+	}
+	before, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := run(files[0], "-convert", "ttl", "-include-implied")
+	if !strings.Contains(notes, convert.InclusionRecordOmittedNotice) {
+		t.Errorf("output to stdout said nothing of its missing record")
+	}
+	if after, _ := os.ReadDir(dir); len(after) != len(before) {
+		t.Errorf("output to stdout left %d files where there were %d", len(after), len(before))
 	}
 }

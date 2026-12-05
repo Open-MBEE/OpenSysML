@@ -414,6 +414,14 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 		return opts, convert.ErrInterchangeIncludesImplied
 	}
 	opts.IncludeImplied = includeImplied
+	conversionInclusionRecord = nil
+	if includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON) {
+		opts.Tool, opts.ToolVersion = "sysml", build().Version
+		opts.InclusionRecord = func(record []byte) error {
+			conversionInclusionRecord = record
+			return nil
+		}
+	}
 	if keepLineBreaks && (from != convert.FormatSysML || to != convert.FormatSysML) {
 		return opts, errors.New("-keep-line-breaks applies to -convert sysml or kerml of a model in that notation")
 	}
@@ -449,14 +457,38 @@ func writeProduced(to convert.Format, write func(io.Writer) error) error {
 		if err := write(&out); err != nil {
 			return err
 		}
-		_, err := os.Stdout.Write(out.Bytes())
-		return err
+		if _, err := os.Stdout.Write(out.Bytes()); err != nil {
+			return err
+		}
+		return writeInclusionRecord()
 	}
 	replaced, written, err := export.WriteFileFrom(outputPath, write)
 	if err != nil {
 		return err
 	}
 	reportConversion(outputPath, to, written, replaced)
+	return writeInclusionRecord()
+}
+
+// writeInclusionRecord writes the provenance record of an output including implied relationships
+// beside the -o file; output that is not a file has nothing to write it beside, which a notice says.
+func writeInclusionRecord() error {
+	record := conversionInclusionRecord
+	conversionInclusionRecord = nil
+	if record == nil {
+		return nil
+	}
+	if outputPath != "" {
+		if target, info, err := export.Destination(outputPath); err == nil && info != nil && info.Mode().IsRegular() {
+			path := target + export.InclusionRecordSuffix
+			if _, err := export.WriteFile(path, record); err != nil {
+				return fmt.Errorf("writing the inclusion record of %s: %w", outputPath, err)
+			}
+			fmt.Fprintf(os.Stderr, "wrote %s: what requires each included implied relationship\n", path)
+			return nil
+		}
+	}
+	fmt.Fprintf(os.Stderr, "note: %s\n", convert.InclusionRecordOmittedNotice)
 	return nil
 }
 

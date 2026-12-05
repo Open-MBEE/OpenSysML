@@ -126,6 +126,7 @@ var (
 	includeImplied              bool
 	keepLineBreaks              bool
 	conversionLibraryReferences []export.APIJSONLibraryReference
+	conversionInclusionRecord   []byte
 	stdlibModel                 bool
 	migrateFormat               string
 	bundleDir                   string
