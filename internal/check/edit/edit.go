@@ -484,9 +484,8 @@ func (op Operation) OwnedAnywhere() Operation {
 	return op
 }
 
-// ownerModel is m read as the document declaring the owner of an add operation stated OwnedAnywhere,
-// with that document's name, empty for the edited one: m itself for an owner m's document declares
-// or no one other document does, which addOwner then refuses.
+// ownerModel is m read as the document declaring the owner of an OwnerAnywhere add, with that document's name:
+// m itself, and no name, for an owner m's document declares or no one other document does (addOwner refuses that).
 func (m Model) ownerModel(i int, op Operation) (Model, string, error) {
 	if !op.OwnerAnywhere || op.Owner == "" {
 		return m, "", nil

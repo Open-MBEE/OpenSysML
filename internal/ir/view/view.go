@@ -14,6 +14,7 @@ package view
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -639,6 +640,9 @@ type Rendering struct {
 	// IncludedPastFilters is where each included element the view's filter conditions
 	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
 	IncludedPastFilters []Origin
+	// includeDrew is set when the included elements changed what the rendering draws:
+	// one the view draws anyway, as a node or as a line, changes nothing.
+	includeDrew bool
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -713,7 +717,28 @@ func (r *Rendering) Positioned() bool {
 // recognized kind this package does not produce is an *UnsupportedKindError —
 // never another kind's rendering.
 func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
-	return r.render(view, newDrawn(), false)
+	out, err := r.render(view, newDrawn(), false)
+	if err != nil || len(r.included) == 0 {
+		return out, err
+	}
+	// What the included elements drew is what the view's own rendering lacks.
+	included := r.included
+	r.included = nil
+	own, err := r.render(view, newDrawn(), false)
+	r.included = included
+	if err != nil {
+		return nil, err
+	}
+	out.includeDrew = !out.drawsAs(own)
+	return out, nil
+}
+
+// drawsAs reports whether r draws what other does, whatever each was asked to include.
+func (r *Rendering) drawsAs(other *Rendering) bool {
+	a, b := *r, *other
+	a.Included, a.IncludedPastFilters, a.drawn, a.includeDrew = nil, nil, nil, false
+	b.Included, b.IncludedPastFilters, b.drawn, b.includeDrew = nil, nil, nil, false
+	return reflect.DeepEqual(&a, &b)
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.

@@ -241,38 +241,14 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
 }
 
-// drawioRedundantInclude reports whether including the element declared at origin drew nothing more: a node
-// below the top level draws it, as the view draws it under its owner anyway, and no line is drawn for it but
-// the one from its owner to that node. A line of its own is a difference, for it places the nodes at its ends.
-func drawioRedundantInclude(r *Rendering, origin Origin) bool {
-	drawn := map[string]bool{}
-	var walk func(nodes []*Node, nested bool)
-	walk = func(nodes []*Node, nested bool) {
-		for _, node := range nodes {
-			if nested && node.Origin == origin {
-				drawn[node.ID] = true
-			}
-			walk(node.Children, true)
-		}
-	}
-	walk(r.Roots, false)
-	if len(drawn) == 0 {
-		return false
-	}
-	return !slices.ContainsFunc(r.Edges, func(e Edge) bool { return e.Origin == origin && !drawn[e.To] })
-}
-
 // drawioRenderOptions records the options that decide which elements an export draws — the depth, what is included,
 // shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
 func drawioRenderOptions(r *Rendering, options Options) string {
 	parts := []string{"depth=" + strconv.Itoa(r.Depth)}
-	// An included element the view already draws under its owner adds no cell, so it is no difference;
-	// any other include is one, whether it drew a node of its own or only a line.
-	included := len(r.IncludedPastFilters)
-	for _, origin := range r.Included {
-		if !drawioRedundantInclude(r, origin) {
-			included++
-		}
+	// Included elements the view draws anyway add no cell and move none, so they are no difference.
+	included := 0
+	if r.includeDrew {
+		included = len(r.Included) + len(r.IncludedPastFilters)
 	}
 	if included > 0 {
 		parts = append(parts, "include="+strconv.Itoa(included))
