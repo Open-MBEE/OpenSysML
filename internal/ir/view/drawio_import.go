@@ -28,6 +28,8 @@ type DrawioFile struct {
 	// Render is the record of the render options every semantic cell of the page carries; "" when one
 	// carries none or two differ, as in a file an earlier version wrote or one pasted together from two exports.
 	Render string
+	// pageRender is the record the page's root cell carries.
+	pageRender string
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
 	byID  map[string]*DrawioCell
@@ -415,6 +417,8 @@ func (r *drawioModelReader) end(tok xml.EndElement) error {
 			r.open = r.open[:len(r.open)-1]
 			if cell.ID != "0" && cell.ID != "1" {
 				r.f.Cells = append(r.f.Cells, *cell)
+			} else if cell.ID == "0" {
+				r.f.pageRender = cell.Render
 			}
 			r.f.byID[cell.ID] = nil
 		}
@@ -613,9 +617,10 @@ func attrValue(attrs []xml.Attr, name string) string {
 	return ""
 }
 
-// renderOptions is the one record of render options the page's semantic cells agree on.
+// renderOptions is the one record of render options the page's semantic cells agree on,
+// the page's own when it has none left.
 func (f *DrawioFile) renderOptions() string {
-	render, any := "", false
+	render, any := f.pageRender, false
 	for i := range f.Cells {
 		cell := &f.Cells[i]
 		if cell.Kind == "" {

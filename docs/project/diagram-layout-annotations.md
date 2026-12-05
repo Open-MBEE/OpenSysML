@@ -596,7 +596,7 @@ the annotations and renames of the same import, and `-dry-run` prints them with 
 The file is compared with the model as it is now, so a cell missing because the element was added
 to the model after the export reads as a deletion: import a file exported from the current model.
 An element the export left out is not one: every cell records the options that decided what the
-export drew (`render`), and a file that records none — one an earlier version wrote — or other
+export drew (`render`), as does the page itself for a file whose every cell was deleted, and a file that records none — one an earlier version wrote — or other
 options than the import renders with, as one written with `-render-depth`, has its missing cells
 reported and nothing deleted, while its shapes and lines are still imported. A
 shape or line refused takes with it what is drawn inside it or attached to it. A declaration is

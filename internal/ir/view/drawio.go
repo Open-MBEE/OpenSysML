@@ -203,7 +203,11 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 		w.attr("unit", r.Canvas.Unit)
 	}
 	w.b.WriteString(` math="0" shadow="0">` + "\n")
-	w.b.WriteString("      <root>\n        <mxCell id=\"0\"/>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
+	// The page records the render options too, as draw.io keeps a page's data: on its root cell,
+	// which outlives every cell a user deletes.
+	w.b.WriteString("      <root>\n        <object label=\"\"")
+	w.attr("render", w.render)
+	w.b.WriteString(" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
 	w.writeFrame(r, width, height)
 	refusals := r.pictureRefusals()
 	for i, picture := range r.Pictures {

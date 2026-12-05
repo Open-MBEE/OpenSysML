@@ -686,3 +686,27 @@ func TestDrawioImportAuthorsInTheFileThatDeclaresTheOwner(t *testing.T) {
 		t.Errorf("the declarations were written beside the view:\n%s", own)
 	}
 }
+
+func TestDrawioImportDeletesEveryCellOfAFreshExport(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	view wheelView {
+		expose Wheel;
+	}
+}
+`
+	_, rendering, options := drawioModel(t, source, "Demo::wheelView")
+	document, exported := drawioExport(t, rendering, options)
+	wheel := drawioCellOf(t, exported, "part def", "Demo::Wheel")
+	// No semantic cell is left to carry the record of the export's options: the page carries it too.
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, drawioDelete(t, document, exported, wheel.ID))
+	if len(imp.Structure) != 1 || imp.Structure[0].Kind != view.DrawioDelete || imp.Structure[0].Target != "Demo::Wheel" {
+		t.Errorf("structure = %v (notices %q), want the wheel deleted", imp.Structure, imp.Notices)
+	}
+	// A file that records nothing still deletes nothing.
+	legacy := regexp.MustCompile(` render="[^"]*"`).ReplaceAllString(drawioDelete(t, document, exported, wheel.ID), "")
+	_, imp = drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, legacy)
+	if len(imp.Structure) != 0 || !strings.Contains(strings.Join(imp.Notices, "\n"), "nothing is deleted") {
+		t.Errorf("a file with no record plans %v (notices %q)", imp.Structure, imp.Notices)
+	}
+}

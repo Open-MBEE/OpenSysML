@@ -5,7 +5,9 @@
   <diagram id="VariationViews-familyLinks" name="VariationViews::familyLinks">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» VariationViews::familyLinks : Family" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=386;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
