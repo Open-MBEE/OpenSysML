@@ -34,7 +34,7 @@ package test {
 	calc def High { in p : Integer default = 3; }
 	calc def LowHigh :> Low, High { in : Integer; }
 	calc def HighLow :> High, Low { in : Integer; }
-	calc def LowHighNamed :> Low, High { in c :>> a, p; return r : Integer = c; }
+	calc def LowHighNamed :> Low, High { in c :>> a, p; }
 	calc def LowHighClause :> Low, High { in :>> a, p; }
 
 	part def Direct {

@@ -436,6 +436,14 @@ func paramNames(params []program.CalcParam) []string {
 	return names
 }
 
+// CalcInputs returns the inputs the calc sym is invoked with, as ToCalc lowers them: the
+// one parameter list the runtime binds and the checker counts arguments against.
+func CalcInputs(sym *symbols.Symbol, env CalcEnv) []program.CalcParam {
+	var aliases map[string]string
+	trees := &CalcTrees{Exprs: ExprTable{resolver: env.Resolver}}
+	return calcParameters(CalcChain(sym, env), env, trees, &aliases)
+}
+
 // calcParameters flattens the input parameters declared along chain (most general
 // first): a redeclaration keeps its position and default, a renamed one is aliased.
 func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases *map[string]string) []program.CalcParam {
