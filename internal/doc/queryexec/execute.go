@@ -31,6 +31,8 @@ type Context struct {
 	// Rendered opens the table a diagram of the model reads its element ids from (view.OpenElementIDs),
 	// asked when a diagram is drawn; without one a diagram carries none.
 	Rendered func() view.ElementIDs
+	// PictureGuard refuses a picture's file before a diagram of the model opens it; nil refuses none.
+	PictureGuard func(path string) error
 	// Identity names an element where a frontend reports it under another
 	// identity than its qualified name; nil keeps the qualified name.
 	Identity func(sym *symbols.Symbol) string

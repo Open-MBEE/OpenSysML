@@ -174,6 +174,8 @@ export {
   verdictEvaluated,
   verdictHolds,
   ImportResult,
+  DiagramEdit,
+  DiagramImportResult,
   ImportedFile,
   ImportedValue,
   Comparison,
@@ -282,6 +284,7 @@ export {
   requireCapability,
   upgradeRemedy,
   CAPABILITY_IMPORT_DATA,
+  CAPABILITY_IMPORT_DIAGRAM,
   CAPABILITY_COMPARE_RESULTS,
 } from "./capabilities.js";
 export {

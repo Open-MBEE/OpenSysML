@@ -1,4 +1,4 @@
-"""Typed answers of ``import_data`` and ``compare_results``."""
+"""Typed answers of ``import_data``, ``import_diagram`` and ``compare_results``."""
 
 from opensysml.diagnostic import Diagnostic
 from opensysml.engines import Standing
@@ -291,6 +291,73 @@ class Comparison:
 
     def __repr__(self):
         return f"Comparison({self.source!r}, {len(self.configurations)} configuration(s))"
+
+
+class DiagramEdit:
+    """One edit a draw.io import makes.
+
+    Attributes:
+        kind (str): What the edit sets: ``Layout``, ``Route``, ``Style``,
+            ``Canvas``, ``Note``, ``Picture`` or ``Rename``
+        target (str): The element or the connection the edit is about; ``""``
+            for the page
+        new_name (str): The name a ``Rename`` gives; ``""`` otherwise
+        label (str): The label of the cell the edit was read from
+        cell (str): The id of the draw.io cell the edit was read from
+    """
+
+    def __init__(self, kind, target, new_name="", label="", cell=""):
+        self.kind = kind
+        self.target = target
+        self.new_name = new_name
+        self.label = label
+        self.cell = cell
+
+    def __repr__(self):
+        if self.new_name:
+            return f"DiagramEdit({self.kind!r}, {self.target!r}, new_name={self.new_name!r})"
+        return f"DiagramEdit({self.kind!r}, {self.target!r})"
+
+
+class DiagramImportResult:
+    """What ``import_diagram`` answers: the edits and the model they made.
+
+    Attributes:
+        view (str): The qualified name of the view imported
+        edits (list[DiagramEdit]): The edits, in the order they are written
+        unmatched (list[str]): Elements the view draws that the file's cells
+            no longer name
+        unknown (list[str]): Ids of cells that name nothing the view draws
+        deleted (list[str]): Elements whose cells the file no longer holds;
+            the import never deletes them from the model
+        notices (list[str]): What the import declined, such as a refused rename
+        content (str): The edited content of a one-document model; ``""``
+            when nothing changed
+        documents (list[EditedDocument]): Every edited document
+        model_hash (str): The imported model's hash, the given model's when
+            nothing changed; ``""`` on a dry run
+    """
+
+    def __init__(self, view, edits, unmatched, unknown, deleted, notices, content, documents, model_hash):
+        self.view = view
+        self.edits = list(edits)
+        self.unmatched = list(unmatched)
+        self.unknown = list(unknown)
+        self.deleted = list(deleted)
+        self.notices = list(notices)
+        self.content = content
+        self.documents = list(documents)
+        self.model_hash = model_hash
+
+    def __repr__(self):
+        return f"DiagramImportResult({self.view!r}, edits={self.edits!r}, model_hash={self.model_hash!r})"
+
+
+def diagram_import_result(response, documents):
+    """The DiagramImportResult of an ImportDiagramResponse, with its edited documents decoded."""
+    edits = [DiagramEdit(e.kind, e.target, e.new_name, e.label, e.cell) for e in response.edits]
+    return DiagramImportResult(response.view, edits, response.unmatched, response.unknown, response.deleted,
+                               response.notices, response.content, documents, response.model_hash)
 
 
 def import_result(response, documents):
