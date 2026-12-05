@@ -2218,7 +2218,7 @@ func formatValue(ctx *runtime.Context, val runtime.Value) string {
 	case runtime.ValArray:
 		return val.Array().Format(func(element runtime.Value) string { return formatValue(ctx, element) })
 	}
-	return runtime.FormatValue(val)
+	return runtime.FormatValue(ctx.Reported(val))
 }
 
 // doCalc invokes a calculation with the arguments the command line states.

@@ -29,6 +29,8 @@ const unitSystemModel = `package U {
 	attribute literal : LengthValue = 5 [mm];
 	attribute converted = QuantityCalculations::ConvertQuantity(1 [ft] + 1 [ft], mm);
 	attribute ratio = 1 [ft] / 1 [m];
+	attribute whole = QuantityCalculations::ToInteger(1 [ft] + 1 [ft]);
+	attribute holds = QuantityCalculations::ToInteger(1 [ft] + 1 [ft]) == 2;
 }
 `
 
@@ -55,7 +57,7 @@ func TestUnitSystemFlag(t *testing.T) {
 		// A sum takes the system's unit whichever operand is written first.
 		{"sum", "2.0 ['in']", "0.0508 [SI::m]", "1/6 [USCustomaryUnits::ft]"},
 		{"swapped", "50.8 [mm]", "0.0508 [SI::m]", "1/6 [USCustomaryUnits::ft]"},
-		{"difference", "630/127 [ft]", "1.512 [SI::m]", "630/127 [USCustomaryUnits::ft]"},
+		{"difference", "630/127 [ft]", "1.512 [SI::m]", "630/127 [ft]"},
 		{"area", "0.00387096 [SI::'m²']", "0.00387096 [SI::'m²']", "1/24 [USCustomaryUnits::'ft²']"},
 		{"speed", "1.524 [SI::'m/s']", "1.524 [SI::'m/s']", "5.0 [USCustomaryUnits::'ft/s']"},
 		{"square", "0.83612736 [SI::'m²']", "0.83612736 [SI::'m²']", "9.0 [USCustomaryUnits::'ft²']"},
@@ -65,7 +67,7 @@ func TestUnitSystemFlag(t *testing.T) {
 		// the coherent SI unit stands; the declared type decides.
 		{"work", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']"},
 		{"energy", "27.116361312 [SI::J]", "27.116361312 [SI::J]", "20.0 [USCustomaryUnits::'ft⋅lbf']"},
-		{"moment", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'N⋅m']", "20.0 [USCustomaryUnits::'lbf⋅ft']"},
+		{"moment", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "20.0 [USCustomaryUnits::'lbf⋅ft']"},
 		// The library declares no US customary unit of torque or of electric charge: coherent SI.
 		{"torque", "27.116361312 [SI::'N⋅m']", "27.116361312 [SI::'N⋅m']", "27.116361312 [SI::'N⋅m']"},
 		{"charge", "6 [SI::C]", "6 [SI::C]", "6 [SI::C]"},
@@ -73,6 +75,9 @@ func TestUnitSystemFlag(t *testing.T) {
 		{"literal", "5 [mm]", "5 [mm]", "5 [mm]"},
 		{"converted", "609.6 [mm]", "609.6 [mm]", "609.6 [mm]"},
 		{"ratio", "0.3048", "0.3048", "0.3048"},
+		// A bare magnitude is read from the evaluated quantity, so no verdict depends on the system.
+		{"whole", "2", "2", "2"},
+		{"holds", "true", "true", "true"},
 	} {
 		for _, mode := range []struct {
 			name  string

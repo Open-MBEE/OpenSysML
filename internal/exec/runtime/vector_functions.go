@@ -300,7 +300,11 @@ func (ctx *Context) vectorResult(name string, axes []Value) (Value, error) {
 	if !withUnit {
 		return ctx.vectorValue(num)
 	}
-	return ctx.vectorQuantityValue(num, units)
+	val, err := ctx.vectorQuantityValue(num, units)
+	if err == nil {
+		val.VectorQuantity().Computed = true
+	}
+	return val, err
 }
 
 // checkedNumeric screens a computed numeric value, so an arithmetic result that
@@ -452,12 +456,7 @@ func (ctx *Context) combineVectors(name string, op ast.OperatorKind, v, w vector
 	}
 	axes := make([]Value, v.dimension())
 	for i := range axes {
-		// A coordinate frame states its axes' units, so only a free vector takes the unit system's.
-		add := ctx.addQuantities
-		if frame != nil {
-			add = ctx.addInLeftUnit
-		}
-		axis, err := add(op, v.axis(i), w.axis(i))
+		axis, err := ctx.addQuantities(op, v.axis(i), w.axis(i))
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}
@@ -785,7 +784,7 @@ func (ctx *Context) innerQuantity(name string, v, w vectorOperand) (Value, error
 			sum = term
 			continue
 		}
-		added, err := ctx.addInLeftUnit(ast.OpAdd, sum, term)
+		added, err := ctx.addQuantities(ast.OpAdd, sum, term)
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}

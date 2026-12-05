@@ -70,7 +70,7 @@ func (m *Model) CoherentSpelling(q Quantity, declared *symbols.Symbol) Quantity 
 		return q
 	}
 	coherent.Product.Identity = q.Unit.Product.Identity
-	return Quantity{Num: q.Num, Unit: coherent}
+	return Quantity{Num: q.Num, Unit: coherent, Computed: q.Computed}
 }
 
 // coherentUnitOf is the coherent unit a unit is re-expressed in: a declared

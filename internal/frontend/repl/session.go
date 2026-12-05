@@ -1590,20 +1590,16 @@ func (s *Session) runtimeModel() (*runtime.Model, error) {
 }
 
 // SetUnitSystem selects the unit system computed quantities are reported in from here
-// on, none leaving each result in the unit its operation gives it. The current context
-// is dropped as SetBudgets drops it; an unknown name is an error.
+// on, none leaving each result in the unit its operation gives it. It is a reporting
+// setting, so the session keeps what it holds; an unknown name is an error.
 func (s *Session) SetUnitSystem(system semantics.UnitSystem) error {
 	if _, err := semantics.ParseUnitSystem(string(system)); err != nil {
 		return err
 	}
 	defer s.enter()()
-	if s.unitSystem == system {
-		return nil
-	}
 	s.unitSystem = system
-	s.rtCtx, s.replaced = nil, nil
-	if n := s.heldObjects(); n > 0 {
-		s.lost = lossOnUnitSystem(n)
+	if s.rtCtx != nil {
+		return s.rtCtx.SetUnitSystem(system)
 	}
 	return nil
 }

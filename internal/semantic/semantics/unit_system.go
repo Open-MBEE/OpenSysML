@@ -60,15 +60,15 @@ var usCustomaryPreferredUnits = []string{
 	"USCustomaryUnits::lbf⋅s/ft²",
 }
 
-// QuantityInSystem re-expresses a computed quantity in the unit the system prefers
-// for it, the declared type deciding between units of one dimension, and marks it so.
+// QuantityInSystem is a computed quantity as the system reports it: in the unit the system
+// prefers, the declared type deciding between units of one dimension, else the coherent SI
+// unit. A quantity no operation computed, and one already in a unit of that scale, is returned as given.
 func (m *Model) QuantityInSystem(q Quantity, system UnitSystem, declared *symbols.Symbol) (Quantity, error) {
-	if m == nil || system == UnitSystemNone {
+	if m == nil || system == UnitSystemNone || !q.Computed {
 		return q, nil
 	}
-	q.SystemUnit = true
 	target, ok := m.systemUnitOf(q.Unit, system, declared)
-	if !ok || target.Text == q.Unit.Text && target.Term.Same(q.Unit.Term) {
+	if !ok || target.Term.Same(q.Unit.Term) {
 		return q, nil
 	}
 	target.Product.Identity = q.Unit.Product.Identity
@@ -76,7 +76,7 @@ func (m *Model) QuantityInSystem(q Quantity, system UnitSystem, declared *symbol
 	if err != nil {
 		return Quantity{}, err
 	}
-	converted.Object, converted.SystemUnit = q.Object, true
+	converted.Object, converted.Computed = q.Object, true
 	return converted, nil
 }
 

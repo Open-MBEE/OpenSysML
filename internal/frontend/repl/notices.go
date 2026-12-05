@@ -191,10 +191,6 @@ func lossOnBudgets(n int) instanceLoss {
 	return instanceLoss{count: n, why: "when the run bounds were changed"}
 }
 
-func lossOnUnitSystem(n int) instanceLoss {
-	return instanceLoss{count: n, why: "when the unit system was changed"}
-}
-
 // goneNote explains an empty instance list that was not always empty, which
 // %instances would otherwise report the same way as a fresh session.
 func (l instanceLoss) goneNote() string {

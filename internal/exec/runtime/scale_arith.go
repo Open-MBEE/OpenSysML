@@ -188,31 +188,9 @@ func operatorText(op ast.OperatorKind) string {
 	return "operator '" + op.String() + "'"
 }
 
-// addQuantities is `+` or `-` over quantities, reported in the run's unit system when
-// one is selected: a point, or a result on a cyclic scale, stays on its own reference.
-func (ctx *Context) addQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
-	val, err := ctx.addInLeftUnit(op, left, right)
-	if err != nil || ctx.unitSystem == semantics.UnitSystemNone {
-		return val, err
-	}
-	q, ok := asQuantity(val)
-	if !ok {
-		return val, nil
-	}
-	for _, on := range []*Quantity{left, right, q} {
-		if scale, err := ctx.cyclicScaleOf(on); err != nil || scale != nil {
-			return val, err
-		}
-	}
-	if _, point, err := ctx.pointOf(q); err != nil || point {
-		return val, err
-	}
-	return ctx.systemResult(*q, nil)
-}
-
-// addInLeftUnit is `+` or `-` over quantities, on the left one's reference: a value on a
+// addQuantities is `+` or `-` over quantities, on the left one's reference: a value on a
 // cyclic ratio scale enters as the magnitude it is, and a result on that scale stays on it.
-func (ctx *Context) addInLeftUnit(op ast.OperatorKind, left, right *Quantity) (Value, error) {
+func (ctx *Context) addQuantities(op ast.OperatorKind, left, right *Quantity) (Value, error) {
 	operands, cyclic, err := ctx.cyclicOperands(left, right)
 	if err != nil {
 		return Value{}, err
@@ -242,7 +220,9 @@ func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) 
 	}
 	switch {
 	case !lpoint && !rpoint:
-		return quantityResult(semantics.AddQuantities(op, *left, *right, ctx.maxIntegerBits))
+		sum, err := semantics.AddQuantities(op, *left, *right, ctx.maxIntegerBits)
+		sum.Computed = true
+		return quantityResult(sum, err)
 	case lpoint && rpoint:
 		if op == ast.OpAdd && !ctx.isIntervalScale(lscale) {
 			return Value{}, ctx.notIntervalError(operatorText(op), lscale)
@@ -298,7 +278,9 @@ func (ctx *Context) subtractPoints(left *Quantity, lscale *CoordinateFrame, righ
 	if err != nil {
 		return Value{}, err
 	}
-	return quantityResult(semantics.InUnit(num, lscale.Scale.Unit))
+	difference, err := semantics.InUnit(num, lscale.Scale.Unit)
+	difference.Computed = true
+	return quantityResult(difference, err)
 }
 
 // alignForComparison carries right onto left's reference so their magnitudes compare;

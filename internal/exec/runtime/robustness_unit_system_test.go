@@ -27,6 +27,9 @@ func unitSystemContext(t *testing.T, system semantics.UnitSystem) (*Context, *sy
 		attribute copied : LengthValue = doubled;
 		attribute energy : EnergyValue = 10 [lbf] * 2 [ft];
 		attribute moment : MomentOfForceValue = 10 [lbf] * 2 [ft];
+		attribute stressRef : TensorMeasurementReference { :>> dimensions = (2, 1); :>> mRefs = ('lbf/in²', 'lbf/in²'); }
+		constraint twoFeet { QuantityCalculations::ToInteger(1 [ft] + 1 [ft]) == 2 }
+		attribute spent : EnergyValue = -(10 [lbf] * 2 [ft]);
 	}`)
 	if err := ctx.SetUnitSystem(system); err != nil {
 		t.Fatal(err)
@@ -43,42 +46,55 @@ func unitSystemContext(t *testing.T, system semantics.UnitSystem) (*Context, *sy
 func TestRuntimeRobustnessUnitSystem(t *testing.T) {
 	t.Parallel()
 	t.Run("unit_system_values", testUnitSystemValues)
+	t.Run("unit_system_verdicts", testUnitSystemVerdicts)
 	t.Run("unit_system_unknown_name", testUnitSystemUnknownName)
 	t.Run("unit_system_keeps_errors", testUnitSystemKeepsErrors)
 }
 
-// testUnitSystemValues: only a computed magnitude moves. A literal, a point on a scale, a cyclic
-// value, a framed vector, a number and an explicit conversion read the same under every system.
+// testUnitSystemValues: a unit system reports a computed magnitude in its unit and evaluates
+// nothing differently. A literal, a point on a scale, a cyclic value, a framed vector, a
+// referenced tensor, a number and an explicit conversion are reported as evaluated.
 func testUnitSystemValues(t *testing.T) {
 	for _, tc := range []struct{ src, unset, si, us string }{
 		{"1 ['in'] + 25.4 [mm]", "2.0 ['in']", "0.0508 [SI::m]", "1/6 [USCustomaryUnits::ft]"},
 		{"25.4 [mm] + 1 ['in']", "50.8 [mm]", "0.0508 [SI::m]", "1/6 [USCustomaryUnits::ft]"},
-		{"-(1 [ft] + 1 [ft])", "-2 [ft]", "-0.6096 [SI::m]", "-2 [USCustomaryUnits::ft]"},
+		{"-(1 [ft] + 1 [ft])", "-2 [ft]", "-0.6096 [SI::m]", "-2 [ft]"},
 		{"(3 [ft]) ** 2", "0.83612736 [SI::'m²']", "0.83612736 [SI::'m²']", "9.0 [USCustomaryUnits::'ft²']"},
-		{"(1 [ft] + 1 ['in'], 2 [m] * 1 [m])", "[13/12 [ft], 2 [SI::'m²']]", "[0.3302 [SI::m], 2 [SI::'m²']]", "[13/12 [USCustomaryUnits::ft], 3125000/145161 [USCustomaryUnits::'ft²']]"},
+		{"(1 [ft] + 1 ['in'], 2 [m] * 1 [m])", "[13/12 [ft], 2 [SI::'m²']]", "[0.3302 [SI::m], 2 [SI::'m²']]", "[13/12 [ft], 3125000/145161 [USCustomaryUnits::'ft²']]"},
+		// The tensor overloads of a scalar sum report as the operator does.
+		{"TensorCalculations::'+'(1 ['in'], 25.4 [mm])", "2.0 ['in']", "0.0508 [SI::m]", "1/6 [USCustomaryUnits::ft]"},
+		{"TensorCalculations::'-'(25.4 [mm], 1 ['in'])", "0.0 [mm]", "0.0 [SI::m]", "0.0 [USCustomaryUnits::ft]"},
+		// A tensor scaled by a number keeps its measurement reference, and so the units it states.
+		{"TensorCalculations::scalarTensorMult(2, TensorCalculations::'['((1.0, 2.0), stressRef))#(2, 1)", "4.0 ['lbf/in²']", "4.0 ['lbf/in²']", "4.0 ['lbf/in²']"},
+		// A negated product is still the computed energy its declaration names.
+		{"spent", "-27.116361312 [SI::J]", "-27.116361312 [SI::J]", "-20.0 [USCustomaryUnits::'ft⋅lbf']"},
 		// A sum of temperature differences is a magnitude; a point on a scale stays on its scale.
-		{"20 ['°C'] + 5 [K]", "25 ['°C']", "25 [SI::K]", "45.0 [USCustomaryUnits::'°R']"},
+		{"20 ['°C'] + 5 [K]", "25 ['°C']", "25 ['°C']", "45.0 [USCustomaryUnits::'°R']"},
 		{"20 ['°C_abs'] + 9 ['°R']", "25.0 ['°C_abs']", "25.0 ['°C_abs']", "25.0 ['°C_abs']"},
 		{"9 ['°R'] + 20 ['°C_abs']", "25.0 ['°C_abs']", "25.0 ['°C_abs']", "25.0 ['°C_abs']"},
-		{"30 ['°C_abs'] - 20 ['°C_abs']", "10 ['°C']", "10 [SI::K]", "18.0 [USCustomaryUnits::'°R']"},
+		{"30 ['°C_abs'] - 20 ['°C_abs']", "10 ['°C']", "10 ['°C']", "18.0 [USCustomaryUnits::'°R']"},
 		// Dimension one, a cancelled unit and a dimension with no unit in the system: as computed.
 		{"350 ['°'] + 20 ['°']", "370 ['°']", "370 ['°']", "370 ['°']"},
 		{"1 [ft] / 1 [m]", "0.3048", "0.3048", "0.3048"},
 		{"2 [A] * 3 [s]", "6 [SI::C]", "6 [SI::C]", "6 [SI::C]"},
 		{"10 [lbf] * 2 [ft]", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']"},
 		{"1 [ft] > 300 [mm]", "true", "true", "true"},
+		// A bare magnitude is read from the evaluated quantity, whatever the system reports it in.
+		{"QuantityCalculations::ToInteger(1 [ft] + 1 [ft])", "2", "2", "2"},
+		{"(1 [ft] + 1 [ft]).num", "2", "2", "2"},
+		{"QuantityCalculations::ToInteger(1 [ft] + 1 [ft]) == 2", "true", "true", "true"},
 		// Written values and an asked-for unit are not computed results.
 		{"written", "1 [SI::m]", "1 [SI::m]", "1 [SI::m]"},
 		{"joules", "5 [SI::J]", "5 [SI::J]", "5 [SI::J]"},
 		{"QuantityCalculations::ConvertQuantity(1 [ft] + 1 [ft], mm)", "609.6 [mm]", "609.6 [mm]", "609.6 [mm]"},
 		{"ScalarFunctions::max(1 [ft], 400 [mm])", "400 [mm]", "400 [mm]", "400 [mm]"},
-		// A result held under a declared type takes the system's unit for that type, and keeps it when read.
+		// A result held under a declared type is reported in the system's unit for that type.
 		{"doubled", "2 [SI::m]", "2 [SI::m]", "2500/381 [USCustomaryUnits::ft]"},
 		{"copied", "2 [SI::m]", "2 [SI::m]", "2500/381 [USCustomaryUnits::ft]"},
 		{"energy", "27.116361312 [SI::J]", "27.116361312 [SI::J]", "20.0 [USCustomaryUnits::'ft⋅lbf']"},
-		{"moment", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'N⋅m']", "20.0 [USCustomaryUnits::'lbf⋅ft']"},
+		{"moment", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "27.116361312 [SI::'kg⋅m²⋅s⁻²']", "20.0 [USCustomaryUnits::'lbf⋅ft']"},
 		// A free vector takes the system's unit; one in a coordinate frame keeps the frame's.
-		{"free + free", "⟨2.0, 4.0, 6.0⟩ [ft]", "⟨0.6096, 1.2192, 1.8288⟩ [SI::m]", "⟨2.0, 4.0, 6.0⟩ [USCustomaryUnits::ft]"},
+		{"free + free", "⟨2.0, 4.0, 6.0⟩ [ft]", "⟨0.6096, 1.2192, 1.8288⟩ [SI::m]", "⟨2.0, 4.0, 6.0⟩ [ft]"},
 		{"free / (2 [s])", "⟨0.1524, 0.3048, 0.4572⟩ [SI::'m/s']", "⟨0.1524, 0.3048, 0.4572⟩ [SI::'m/s']", "⟨0.5, 1.0, 1.5⟩ [USCustomaryUnits::'ft/s']"},
 		{"framed + framed", "⟨2.0, 4.0, 6.0⟩ [cf]", "⟨2.0, 4.0, 6.0⟩ [cf]", "⟨2.0, 4.0, 6.0⟩ [cf]"},
 		{"VectorFunctions::inner(free, free)", "14.0", "14.0", "14.0"},
@@ -93,9 +109,43 @@ func testUnitSystemValues(t *testing.T) {
 				t.Errorf("%s under %q: %v", tc.src, mode.system, err)
 				continue
 			}
-			if got := FormatValue(val); got != mode.want {
-				t.Errorf("%s under %q = %s, want %s", tc.src, mode.system, got, mode.want)
+			if got := FormatValue(val); got != tc.unset {
+				t.Errorf("%s under %q evaluates to %s, want %s as with no system", tc.src, mode.system, got, tc.unset)
 			}
+			if got := reportedText(t, ctx, val); got != mode.want {
+				t.Errorf("%s under %q is reported as %s, want %s", tc.src, mode.system, got, mode.want)
+			}
+		}
+	}
+}
+
+// reportedText spells a value as the context reports it, element by element.
+func reportedText(t *testing.T, ctx *Context, val Value) string {
+	t.Helper()
+	if val.Kind != ValSequence {
+		return FormatValue(ctx.Reported(val))
+	}
+	elements, err := ctx.HeldElements(val)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := make([]string, len(elements))
+	for i, element := range elements {
+		parts[i] = reportedText(t, ctx, element)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// testUnitSystemVerdicts: a constraint reading a sum's bare magnitude holds under every system.
+func testUnitSystemVerdicts(t *testing.T) {
+	for _, system := range []semantics.UnitSystem{semantics.UnitSystemNone, semantics.UnitSystemSI, semantics.UnitSystemUSCustomary} {
+		ctx, scope := unitSystemContext(t, system)
+		sym, ok := scope.LookupLocal("twoFeet")
+		if !ok {
+			t.Fatal("constraint twoFeet not indexed")
+		}
+		if holds, err := ctx.EvaluateConstraint(sym, scope); err != nil || !holds {
+			t.Errorf("twoFeet under %q: %v, %v, want it to hold", system, holds, err)
 		}
 	}
 }
@@ -112,8 +162,8 @@ func testUnitSystemUnknownName(t *testing.T) {
 		t.Errorf("after a refused system the context runs under %q", got)
 	}
 	val, err := evalIn(t, ctx, scope, "1 ['in'] + 25.4 [mm]")
-	if err != nil || FormatValue(val) != "0.0508 [SI::m]" {
-		t.Errorf("after a refused system: %s, %v", FormatValue(val), err)
+	if err != nil || FormatValue(ctx.Reported(val)) != "0.0508 [SI::m]" {
+		t.Errorf("after a refused system: %s, %v", FormatValue(ctx.Reported(val)), err)
 	}
 }
 

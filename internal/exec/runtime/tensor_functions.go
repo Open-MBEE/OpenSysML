@@ -102,7 +102,7 @@ func (ctx *Context) tensorResult(name string, shape tensorOperand, components []
 		return NewArrayValue(shape.dims, constValues(checked)), nil
 	}
 	return Value{Kind: ValTensorQuantity, ref: &TensorQuantity{
-		Dimensions: shape.dims, Num: checked, Units: units, MRef: shape.mRef,
+		Dimensions: shape.dims, Num: checked, Units: units, MRef: shape.mRef, Computed: true,
 	}}, nil
 }
 
@@ -282,7 +282,7 @@ func (ctx *Context) combineTensors(name string, op ast.OperatorKind, x, y tensor
 	}
 	components := make([]Value, x.size())
 	for i := range components {
-		component, err := ctx.addInLeftUnit(op, x.component(i), y.component(i))
+		component, err := ctx.addQuantities(op, x.component(i), y.component(i))
 		if err != nil {
 			return Value{}, functionError(name, err)
 		}

@@ -157,6 +157,8 @@ type VectorQuantity struct {
 	// Frame is the coordinate frame the vector was written over (`(1, 2, 3) [datum]`),
 	// whose axes Units are; nil for one written over a scalar unit.
 	Frame *CoordinateFrame
+	// Computed marks the result of a vector operation, as a Quantity's does.
+	Computed bool
 }
 
 // NewVectorQuantityValue wraps a vector quantity; num and units are the same length.
