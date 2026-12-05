@@ -212,7 +212,7 @@ func argumentError(format string, args ...any) error {
 }
 
 // toolError turns a refused RPC into a tool error that keeps the status code's name and the message, as a client
-// reads them on the wire, and after them the QVTS::QueryResult view a query asked for with asView failed with.
+// reads them on the wire, and after them the QVTSView::QueryResult view a query asked for with asView failed with.
 func toolError(err error) error {
 	var cerr *connect.Error
 	if errors.As(err, &cerr) {

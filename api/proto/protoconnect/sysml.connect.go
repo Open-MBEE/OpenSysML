@@ -244,10 +244,8 @@ type SysMLServiceClient interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(context.Context, *connect.Request[proto.ImportDataRequest]) (*connect.Response[proto.ImportDataResponse], error)
-	// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-	// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-	// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-	// edits without changing the model. Reported as the "import_diagram" capability.
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
 	ImportDiagram(context.Context, *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,
@@ -802,10 +800,8 @@ type SysMLServiceHandler interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(context.Context, *connect.Request[proto.ImportDataRequest]) (*connect.Response[proto.ImportDataResponse], error)
-	// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-	// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-	// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-	// edits without changing the model. Reported as the "import_diagram" capability.
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
 	ImportDiagram(context.Context, *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,

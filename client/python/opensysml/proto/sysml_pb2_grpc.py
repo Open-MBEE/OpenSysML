@@ -5,7 +5,7 @@ import warnings
 
 from . import sysml_pb2 as sysml__pb2
 
-GRPC_GENERATED_VERSION = '1.83.0'
+GRPC_GENERATED_VERSION = '1.86.0'
 GRPC_VERSION = grpc.__version__
 _version_not_supported = False
 
@@ -490,10 +490,8 @@ class SysMLServiceServicer:
         raise NotImplementedError('Method not implemented!')
 
     def ImportDiagram(self, request, context):
-        """Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-        as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-        DiagramLayout annotations, a retyped name a rename; a dry run reports the
-        edits without changing the model. Reported as the "import_diagram" capability.
+        """Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+        dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')

@@ -704,7 +704,7 @@ follows; until it lands, a library parameter gaining a default moves the rows of
 
 **The OpenSysML Libraries pin gains `QVTS`, and `examples/qvts` its result views** (re-recorded when the
 vendored libraries took the `QVTS` library — 17 → 18 files — and eleven files joined the `examples` root: nine
-recorded `QVTS::QueryResult` views under `examples/qvts/expected/views/` and the QVTS repository's
+recorded `QVTSView::QueryResult` views under `examples/qvts/expected/views/` and the QVTS repository's
 `observatory.sysml` and `result.sysml`): only the `examples` root moves, 57 → 68 files, and by the new files'
 own elements — 622 more matched (109597 → 110219), 6 ours-only, 11 pilot-only, 413 more
 `pilotLibraryElements` (library elements in the pilot's exports of the new files, left out as every library element is),

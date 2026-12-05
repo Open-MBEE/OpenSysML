@@ -2075,10 +2075,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.AsyncUnaryCall(__Method_ImportData, null, options, request);
       }
       /// <summary>
-      /// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-      /// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-      /// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-      /// edits without changing the model. Reported as the "import_diagram" capability.
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -2091,10 +2089,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return ImportDiagram(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-      /// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-      /// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-      /// edits without changing the model. Reported as the "import_diagram" capability.
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>
@@ -2105,10 +2101,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return CallInvoker.BlockingUnaryCall(__Method_ImportDiagram, null, options, request);
       }
       /// <summary>
-      /// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-      /// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-      /// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-      /// edits without changing the model. Reported as the "import_diagram" capability.
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="headers">The initial metadata to send with the call. This parameter is optional.</param>
@@ -2121,10 +2115,8 @@ namespace OpenMBEE.OpenSysML.Wire {
         return ImportDiagramAsync(request, new grpc::CallOptions(headers, deadline, cancellationToken));
       }
       /// <summary>
-      /// Import a draw.io file RenderView wrote with form "drawio" and a user edited,
-      /// as `sysml -import-diagram` does: what moved, resized or was restyled becomes
-      /// DiagramLayout annotations, a retyped name a rename; a dry run reports the
-      /// edits without changing the model. Reported as the "import_diagram" capability.
+      /// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+      /// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
       /// </summary>
       /// <param name="request">The request to send to the server.</param>
       /// <param name="options">The options for the call.</param>

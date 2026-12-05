@@ -225,7 +225,7 @@ public final class Capabilities {
 
   /**
    * {@code as_view} of the two query requests and {@code form} of {@code RenderViewRequest}: an
-   * answer written as a {@code QVTS::QueryResult} view, and such a view rendered as a document.
+   * answer written as a {@code QVTSView::QueryResult} view, and such a view rendered as a document.
    */
   public static final String QUERY_RESULT_VIEW = "query_result_view";
 
