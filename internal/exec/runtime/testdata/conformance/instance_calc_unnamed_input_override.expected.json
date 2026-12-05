@@ -24,6 +24,8 @@
     "bothByClauseArgument": {"type": "Integer", "value": 3},
     "reused": {"type": "Integer", "value": 23},
     "reusedByName": {"type": "Integer", "value": 13},
+    "rejoined": {"type": "Integer", "value": 7},
+    "restored": {"type": "Integer", "value": 7},
     "fixedFirst": {"type": "Integer", "value": 5},
     "fixedLast": {"type": "Integer", "value": 5},
     "crossed": {"type": "Integer", "value": 3},
@@ -32,6 +34,7 @@
     "highLow": {"type": "Integer", "value": 3},
     "lowHighNamed": {"type": "Integer", "value": 1},
     "lowHighClause": {"type": "Integer", "value": 1},
+    "highLowClause": {"type": "Integer", "value": 1},
     "er": {"type": "Integer", "value": 47}
   }
 }

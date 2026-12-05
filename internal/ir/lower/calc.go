@@ -484,8 +484,9 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
 				fixed[param.Default] = true
 			}
-			// A name an input gave up when it was redeclared under another is free again.
-			if at, stale := index[name]; stale && params[at].Name != name {
+			// A name an input gave up when it was redeclared under another is free again,
+			// unless this input takes it back by redefining that input at its position.
+			if at, stale := index[name]; stale && params[at].Name != name && !redefinesByPosition(sym, params[at], env) {
 				delete(index, name)
 				delete(*aliases, name)
 			}
@@ -498,7 +499,7 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				inherits := param.Default == 0
 				// A redeclaration binding no value keeps the inherited one, written in the scope of
 				// the calc that stated it: a fixed binding, else the first general's default.
-				for _, other := range redefined {
+				for _, other := range nearestGeneralFirst(merged, params, chain) {
 					if inherited := params[other].Default; inherits && inherited != 0 &&
 						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
 						param.Default = inherited
@@ -586,6 +587,32 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 		}
 	}
 	return 0, false
+}
+
+// redefinesByPosition reports whether sym, stating no redefinition, sits at the
+// position of a declaration of param in a general calc (KerML 7.4.7.2).
+func redefinesByPosition(sym *symbols.Symbol, param program.CalcParam, env CalcEnv) bool {
+	for _, target := range env.Semantics.ImplicitParameterRedefinitions(sym) {
+		if slices.ContainsFunc(param.Declarations, func(declared program.CalcMember) bool { return declared.Feature == target }) {
+			return true
+		}
+	}
+	return false
+}
+
+// nearestGeneralFirst orders the inputs at slots by the calc that last declared each, the
+// later in chain first: the order the specializing calc names its generals in.
+func nearestGeneralFirst(slots []int, params []program.CalcParam, chain []*symbols.Symbol) []int {
+	declarer := func(slot int) int {
+		owner := params[slot].Owner
+		if declarations := params[slot].Declarations; len(declarations) > 0 {
+			owner = declarations[len(declarations)-1].Owner
+		}
+		return slices.Index(chain, owner)
+	}
+	out := slices.Clone(slots)
+	slices.SortStableFunc(out, func(a, b int) int { return declarer(b) - declarer(a) })
+	return out
 }
 
 // alsoRedeclared lists the flattened inputs sym redefines besides the one at at:

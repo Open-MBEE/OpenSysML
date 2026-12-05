@@ -22,6 +22,9 @@ package test {
 	calc def Next { in y : Integer[1]; }
 	calc def Joined :> First, Next { in z :>> x, y default = 1; }
 	calc def Reused :> Joined { in :>> z; in y : Integer[1]; return r : Integer = z * 10 + y; }
+	calc def Rejoined :> Joined { in x : Integer[1]; return r : Integer = x; }
+	calc def Renamed :> Required { in w :>> x; }
+	calc def Restored :> Renamed { in x : Integer; }
 	calc def Preset { in x : Integer[1] default = 3; }
 	calc def Fixed { in y : Integer[1] = 5; }
 	calc def FixedFirst :> Fixed, Preset { in z :>> x, y; return r : Integer = z; }
@@ -36,6 +39,7 @@ package test {
 	calc def HighLow :> High, Low { in : Integer; }
 	calc def LowHighNamed :> Low, High { in c :>> a, p; }
 	calc def LowHighClause :> Low, High { in :>> a, p; }
+	calc def HighLowClause :> Low, High { in :>> p, a; }
 
 	part def Direct {
 		calc c : M;
@@ -62,12 +66,15 @@ package test {
 		attribute bothByClauseArgument : Integer = BothByClause(2);
 		attribute reused : Integer = Reused(2, 3);
 		attribute reusedByName : Integer = Reused(y = 3);
+		attribute rejoined : Integer = Rejoined(7);
+		attribute restored : Integer = Restored(7);
 		attribute fixedFirst : Integer = FixedFirst();
 		attribute fixedLast : Integer = FixedLast();
 		attribute lowHigh : Integer = LowHigh();
 		attribute highLow : Integer = HighLow();
 		attribute lowHighNamed : Integer = LowHighNamed();
 		attribute lowHighClause : Integer = LowHighClause();
+		attribute highLowClause : Integer = HighLowClause();
 		attribute crossed : Integer = Crossed(n = 2);
 		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }
