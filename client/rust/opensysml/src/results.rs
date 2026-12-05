@@ -2060,11 +2060,11 @@ impl ImportResult {
 pub struct DiagramEdit {
     /// What the edit sets: Layout, Route, Style, Canvas, Note, Picture or Rename.
     pub kind: String,
-    /// The element, or the connection, the edit is about.
+    /// The element or the connection the edit is about; "" for the page.
     pub target: String,
     /// The name a Rename gives; "" otherwise.
     pub new_name: String,
-    /// The annotation written, as notation; "" for a rename.
+    /// The label of the cell the edit was read from.
     pub label: String,
     /// The id of the draw.io cell the edit was read from.
     pub cell: String,

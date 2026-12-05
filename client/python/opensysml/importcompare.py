@@ -299,9 +299,10 @@ class DiagramEdit:
     Attributes:
         kind (str): What the edit sets: ``Layout``, ``Route``, ``Style``,
             ``Canvas``, ``Note``, ``Picture`` or ``Rename``
-        target (str): The element, or the connection, the edit is about
+        target (str): The element or the connection the edit is about; ``""``
+            for the page
         new_name (str): The name a ``Rename`` gives; ``""`` otherwise
-        label (str): The annotation written, as notation; ``""`` for a rename
+        label (str): The label of the cell the edit was read from
         cell (str): The id of the draw.io cell the edit was read from
     """
 

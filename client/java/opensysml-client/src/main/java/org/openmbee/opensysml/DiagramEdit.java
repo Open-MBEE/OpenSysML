@@ -8,9 +8,9 @@ import java.util.Optional;
  *
  * @param kind what the edit sets: {@code Layout}, {@code Route}, {@code Style}, {@code Canvas},
  *     {@code Note}, {@code Picture} or {@code Rename}
- * @param target the element, or the connection, the edit is about
+ * @param target the element or the connection the edit is about; {@code ""} for the page
  * @param newName the name a {@code Rename} gives; empty otherwise
- * @param label the annotation written, as notation; {@code ""} for a rename
+ * @param label the label of the cell the edit was read from
  * @param cell the id of the draw.io cell the edit was read from
  */
 public record DiagramEdit(
