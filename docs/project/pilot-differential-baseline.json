@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:2969d12f0c8d6ae586356f478ab3256baf8e070c36db0a57cdaf638a7abe5ecb"
+        "digest": "sha256:b22a6e94e97b73ed24b670ed8b50aa12e286a4096d198777b0b18cd47353d2e1"
       },
       {
         "name": "probes",
@@ -83,10 +83,10 @@
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
         "files": 22,
-        "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
+        "digest": "sha256:d0a7ff29d50afb30ccc94978bbcaa7beabd36e8417c5441269e04a659ed39b60"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-04"
   },
   "totals": {
     "files": 945,

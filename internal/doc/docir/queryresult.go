@@ -6,7 +6,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
-// QueryResult is the document a QVTS::QueryResult view is written as: titled by
+// QueryResult is the document a QVTSView::QueryResult view is written as: titled by
 // the view, its header as definitions, its exposed elements as the table's rows.
 func QueryResult(rendering *view.Rendering) (*Document, error) {
 	if rendering == nil {

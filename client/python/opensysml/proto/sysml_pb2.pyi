@@ -883,12 +883,14 @@ class GetSymbolRequest(_message.Message):
     def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., include_library_members: _Optional[bool] = ..., resolve_name: _Optional[bool] = ..., lookup: _Optional[_Union[LookupKind, str]] = ..., member_of: _Optional[str] = ..., properties: _Optional[_Iterable[str]] = ..., include_implied: _Optional[bool] = ..., all_supertypes: _Optional[bool] = ...) -> None: ...
 
 class SymbolResponse(_message.Message):
-    __slots__ = ("symbol", "error")
+    __slots__ = ("symbol", "error", "excluded_documents")
     SYMBOL_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    EXCLUDED_DOCUMENTS_FIELD_NUMBER: _ClassVar[int]
     symbol: SymbolInfo
     error: str
-    def __init__(self, symbol: _Optional[_Union[SymbolInfo, _Mapping]] = ..., error: _Optional[str] = ...) -> None: ...
+    excluded_documents: _containers.RepeatedCompositeFieldContainer[ExcludedDocument]
+    def __init__(self, symbol: _Optional[_Union[SymbolInfo, _Mapping]] = ..., error: _Optional[str] = ..., excluded_documents: _Optional[_Iterable[_Union[ExcludedDocument, _Mapping]]] = ...) -> None: ...
 
 class GetElementPropertiesRequest(_message.Message):
     __slots__ = ("model_hash", "element_id", "properties", "lookup", "include_implied")
