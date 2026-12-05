@@ -38,7 +38,7 @@ public record RenderedView(
   }
 
   /**
-   * One attribute a {@code QVTS::QueryResult} view binds: its query, source, outcome or
+   * One attribute a {@code QVTSView::QueryResult} view binds: its query, source, outcome or
    * provenance. {@link RenderedView#header()} holds the four in that order, and is empty for any
    * other view; {@link RenderedView#text()} is the view written in the form asked for.
    */

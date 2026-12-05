@@ -98,4 +98,29 @@ library package DiagramLayout {
         attribute alt : ScalarValues::String[0..1];
         attribute above : ScalarValues::Boolean[0..1];
     }
+
+    enum def Direction {
+        doc /* The direction a graph-shaped drawing flows in: TB from top to
+             * bottom, LR from left to right, RL from right to left and BT
+             * from bottom to top. */
+        enum TB;
+        enum LR;
+        enum RL;
+        enum BT;
+    }
+
+    metadata def Arrangement {
+        doc /* How the view it annotates is laid out where no position is
+             * stated: the direction its drawing flows in. A direction a tool
+             * is asked for when the view is drawn takes its place. */
+        attribute direction : Direction[0..1];
+    }
+
+    metadata def Rank {
+        doc /* Names, with `about`, the attribute of a metadata definition
+             * whose value orders the elements of the view that states it:
+             * sibling elements are drawn in ascending order of the number
+             * each one's annotation binds to that attribute, and those
+             * binding none follow them in declaration order. */
+    }
 }

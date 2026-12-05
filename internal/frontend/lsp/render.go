@@ -546,7 +546,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
-	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included)
+	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
 		out.Rows = append(out.Rows, RenderRow{Cells: row.Cells, Origin: origin(row.Origin)})
@@ -590,7 +590,7 @@ type heldNode struct {
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
-func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included []view.Origin) {
+func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included, pastFilters []view.Origin) {
 	holders := map[string]heldNode{}
 	name := snapshot.Rendered.Name
 	var declared []declaredNode
@@ -615,7 +615,7 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 			Style:           wireStyle(node.Style),
 			Verdict:         node.Verdict,
 			Fitted:          node.Fitted,
-			Included:        node.Parent == "" && slices.Contains(included, node.Origin),
+			Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
 		}
 		for _, port := range node.Ports {
 			n.Ports = append(n.Ports, RenderPort{

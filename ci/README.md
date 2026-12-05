@@ -77,6 +77,7 @@ the directory that contains the configuration file.
 | `known_flakes` | `[{"job", "test", "note"}]`: a red result whose only failures are this job's (plus the required check) and only this test is reported as the known flake, not as the PR's failure. |
 | `job_timeout_minutes` | A cancelled job that ran at least this long is reported as a timeout (default 59). |
 | `starve_grace_seconds` | How old a merge-queue run (its own `created_at`, not its jobs') with a queued or waiting job may get before the sweeper counts the queue as starved (default 180). |
+| `own_runner_label_prefix` | A queued or waiting merge-queue job with a `runs-on` label that starts with this (`"self-hosted"` for self-hosted runners) waits for a machine of the project's own to boot, not for a shared runner: neither the watcher nor the sweeper counts it as the queue waiting. `null` (the default) counts every such job. |
 | `protected_events` | Events whose runs the sweeper never treats as ordinary (default `["merge_group", "schedule", "dynamic", "release", "registry_package"]`). |
 | `protected_tags` | Regular expression for the tags whose non-pull-request runs the sweeper never treats as ordinary (default `^v[0-9]`). |
 | `gh_token_file` | Optional file holding the GitHub token. The `gh` wrapper re-reads it for every call and passes it as `GH_TOKEN`, so a token refresh that rewrites the file takes effect without a restart. Unset, `gh` uses its own credentials. |

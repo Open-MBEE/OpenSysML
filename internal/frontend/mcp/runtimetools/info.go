@@ -57,6 +57,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilityBigIntValues:                   "evaluate",
 	sysmlgrpc.CapabilityRationalValues:                 "evaluate",
 	sysmlgrpc.CapabilityFeatureValues:                  "instantiate",
+	sysmlgrpc.CapabilityGraphCutoffWarnings:            "instantiate",
 	sysmlgrpc.CapabilitySchedule:                       "execute_action",
 	sysmlgrpc.CapabilityScheduleExplore:                "execute_action",
 	sysmlgrpc.CapabilityFinalTime:                      "execute_action",

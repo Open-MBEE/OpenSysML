@@ -1155,12 +1155,17 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 // withUntypedResultGenerals narrows an expression result's types by those of each untyped feature
 // it specializes: that feature's kind types it, which no typing the result reaches says.
 func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.Symbol) []*symbols.Symbol {
-	if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionResult {
+	if !isExpressionResult(sym) {
 		return types
 	}
 	all := types
 	for _, general := range m.expressionElementGenerals(sym) {
-		if general == nil || general == sym || !general.IsFeature() || len(m.TypedFeatureTypes(general)) > 0 {
+		if general == nil || general == sym || !general.IsFeature() {
+			continue
+		}
+		// A typed general's types are already reached, but for an operand's result, which its
+		// own untyped generals narrow in turn (`plain.inner#(1)`).
+		if !isExpressionResult(general) && len(m.TypedFeatureTypes(general)) > 0 {
 			continue
 		}
 		for _, typ := range m.FeatureTypeSet(general) {
@@ -1173,6 +1178,11 @@ func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.
 		return types
 	}
 	return m.mostSpecificTypes(all)
+}
+
+// isExpressionResult reports whether sym is the result parameter of an expression.
+func isExpressionResult(sym *symbols.Symbol) bool {
+	return sym.Expr != nil && sym.Expr.Role == symbols.ExpressionResult
 }
 
 // TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a

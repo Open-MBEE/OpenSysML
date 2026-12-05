@@ -3109,6 +3109,22 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 		if err != nil {
 			return "", err
 		}
+		// The node's own declaration precedes `accept` (SysML.xtext
+		// AcceptNodeDeclaration); after the payload it would read as the payload's.
+		own, err := d.relationshipWords(el, typedPart, append(slices.Clone(skip), ast.RelVia)...)
+		if err != nil {
+			return "", err
+		}
+		words = append(words, own...)
+		if multPart != "" {
+			words = append(words, strings.TrimSpace(multPart))
+		}
+		typedPart, multPart = "", ""
+		for _, kind := range relationshipOrder {
+			if kind != ast.RelVia {
+				skip = append(skip, kind)
+			}
+		}
 		words = append(words, "accept")
 		words = append(words, acceptWords...)
 		// `via p` is the receiver parameter an AcceptActionUsage names as its

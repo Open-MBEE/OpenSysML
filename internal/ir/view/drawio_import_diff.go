@@ -1,6 +1,7 @@
 package view
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/imagefile"
 	"html"
@@ -8,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -81,6 +83,12 @@ type DrawioEdit struct {
 	// Moved marks a Layout of a node the file shows elsewhere than the baseline drew it, not one
 	// only pinned where it was because a node about it moved.
 	Moved bool
+	// Kept marks a Layout of a node the file left where a view placing nothing drew it, stated
+	// for the view to keep it drawn once the file's change places another.
+	Kept bool
+	// Specialized marks a Layout of a member FQN names through a definition inheriting it, whose
+	// body states a Layout of its own for it.
+	Specialized bool
 	// View is the view nested in the imported one that drew the cell's element, which reads
 	// the annotations of that view's body; "" for an element the imported view drew itself.
 	View string
@@ -202,7 +210,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
 	}
 	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
@@ -275,11 +283,14 @@ type drawioMatcher struct {
 	// framed are the cells whose Layout pinning a container already wrote;
 	// paired is the file's cell for each baseline cell matched so far.
 	framed map[string]bool
-	// unnamed are the frames holding a node with no name the import left unplaced, each noticed once.
-	unnamed map[string]bool
+	// unnamed are the frames holding a node with no name the import left unplaced, each noticed
+	// once for the ones the view still draws (true) and once for the ones it leaves undrawn.
+	unnamed map[string]map[bool]bool
 	paired  map[string]*DrawioCell
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// restPlaced is set once the import places the roots the file left alone.
+	restPlaced bool
 }
 
 // match pairs the file's semantic cells with the baseline's — by the exported
@@ -903,17 +914,16 @@ func (m *drawioMatcher) pinNode(base *DrawioCell, node *Node) {
 	}
 }
 
-// placesEveryRoot reports whether the import places every root the file shows: the view places
-// nothing but swimlanes, or the file moved one.
-func (m *drawioMatcher) placesEveryRoot() bool {
-	return !m.positioned && (m.laneMoved() || m.lanePlaced())
+// sparesUnnamed reports whether the import leaves a node with no name the file left alone
+// unplaced: beside a swimlane placed or moved, and in a root placed only for the file showing it.
+func (m *drawioMatcher) sparesUnnamed() bool {
+	return !m.positioned && (m.restPlaced || m.laneMoved() || m.lanePlaced())
 }
 
-// placeRoots places every root of a view placing nothing but swimlanes, once the file moves a
-// swimlane or a node beside a placed one and so places a node: a view placing some nodes
-// leaves the rest undrawn, and the file shows all.
+// placeRoots places every root of a view placing no node, once the file's change places one:
+// a view placing some nodes leaves the rest undrawn, and the file shows all.
 func (m *drawioMatcher) placeRoots() {
-	if !m.placesEveryRoot() {
+	if m.positioned {
 		return
 	}
 	placed, stated := map[string]bool{}, map[layoutTarget]bool{}
@@ -929,13 +939,22 @@ func (m *drawioMatcher) placeRoots() {
 		return
 	}
 	moved := len(m.out.Edits)
-	// A node drawn twice has one Layout: the one the file's own change states stands.
+	m.restPlaced = true
+	// A node drawn twice has one Layout, the file's own change first, then its declaring owner's;
+	// a member has one for each owner inheriting it that it is drawn for.
 	defer func() {
-		kept := m.out.Edits[:moved]
-		for _, e := range m.out.Edits[moved:] {
-			if e.Kind != DrawioEditLayout || !stated[layoutTargetOf(e)] {
-				kept = append(kept, e)
+		rest := m.out.Edits[moved:]
+		slices.SortStableFunc(rest, func(a, b DrawioEdit) int { return cmp.Compare(min(len(a.Declared), 1), min(len(b.Declared), 1)) })
+		kept := m.out.Edits[:moved:moved]
+		for _, e := range rest {
+			if e.Kind == DrawioEditLayout {
+				e.Kept = true
+				if stated[layoutTargetOf(e)] {
+					continue
+				}
+				stated[layoutTargetOf(e)] = true
 			}
+			kept = append(kept, e)
 		}
 		m.out.Edits = kept
 	}()
@@ -954,15 +973,16 @@ func (m *drawioMatcher) placeRoots() {
 	}
 }
 
-// layoutTarget is what a Layout edit is about: the element and, for a swimlane, the nodes it is drawn in.
+// layoutTarget is what a Layout edit is about: the node as its owner names it, its declaration,
+// the view nested that draws it and, for a swimlane, the nodes it is drawn in.
 type layoutTarget struct {
-	name, within string
-	origin       Origin
+	under, within, in string
+	origin            Origin
 }
 
 // layoutTargetOf is the target of the Layout edit e.
 func layoutTargetOf(e DrawioEdit) layoutTarget {
-	return layoutTarget{name: e.FQN, within: strings.Join(e.Within, "\x00"), origin: e.Origin}
+	return layoutTarget{under: e.FQN, within: strings.Join(e.Within, "\x00"), in: e.View, origin: e.Origin}
 }
 
 // lanePlaced reports whether a Layout places a swimlane of the rendering.
@@ -1007,16 +1027,26 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 	if base.FQN == "" && cell.FQN == "" && !origin.Located() {
 		return // a section of a node's box, standing for no declaration
 	}
-	if name == "" && m.placesEveryRoot() && m.leftAlone(cell, base) {
+	if name == "" && m.sparesUnnamed() && m.leftAlone(cell, base) {
 		// Only a Layout on its declaration places a node with no name, in every view; the file left
 		// it alone, and it is placed here only because the import places every root.
-		if frame := m.frameOf(base); !m.unnamed[frame] {
-			m.unnamed[frame] = true
-			holder := "the view"
-			if parent := m.base.Cell(frame); parent != nil && parent.FQN != "" {
-				holder = parent.FQN
+		frame, drawn := m.frameOf(base), m.placedByNeighbours(base, node)
+		if m.unnamed[frame] == nil {
+			m.unnamed[frame] = map[bool]bool{}
+		}
+		if !m.unnamed[frame][drawn] {
+			m.unnamed[frame][drawn] = true
+			holder, outcome := "the view", "so it is not placed and the view leaves it undrawn"
+			for parent := m.base.Cell(frame); parent != nil; parent = m.base.Cell(m.frameOf(parent)) {
+				if parent.FQN != "" {
+					holder = parent.FQN
+					break
+				}
 			}
-			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, so it is not placed and the view leaves it undrawn", holder))
+			if drawn {
+				outcome = "so no Layout is written and the view draws it by the placed nodes round it"
+			}
+			m.out.Notices = append(m.out.Notices, fmt.Sprintf("%s: holds a node with no name, which only a Layout on its declaration places, in every view; the file left it alone, %s", holder, outcome))
 		}
 		return
 	}
@@ -1029,10 +1059,34 @@ func (m *drawioMatcher) framePlace(cell, base *DrawioCell, node *Node, sized boo
 		layout.Hidden = node.Geometry.Hidden
 	}
 	edit := DrawioEdit{Kind: DrawioEditLayout, Cell: cell.ID, Label: cell.Label, FQN: name, Declared: declared, Origin: origin, View: m.nestedView(base, origin), Within: within, Layout: layout, Moved: !m.leftAlone(cell, base)}
+	if owner := m.nodes[m.frameOf(base)]; declared != "" && owner != nil && isDefinitionKind(owner.Kind) {
+		edit.Specialized = true
+	}
 	if within == nil {
 		edit.Copies = m.copies(base)
 	}
 	m.out.Edits = append(m.out.Edits, edit)
+}
+
+// placedByNeighbours reports whether the view draws the node of base, which the import leaves
+// unplaced, by the nodes round it: a step with no name beside a node the import places (derivedStep).
+func (m *drawioMatcher) placedByNeighbours(base *DrawioCell, node *Node) bool {
+	if !derivedStep(node) {
+		return false
+	}
+	frame := m.frameOf(base)
+	for i := range m.base.Cells {
+		beside := &m.base.Cells[i]
+		other := m.nodes[beside.ID]
+		if beside == base || other == nil || !beside.Vertex || beside.Relative || m.frameOf(beside) != frame {
+			continue
+		}
+		edited := m.editedOf(beside)
+		if other.Geometry.placed() || m.targetName(edited, beside) != "" || !m.leftAlone(edited, beside) {
+			return true
+		}
+	}
+	return false
 }
 
 // leftAlone reports whether the file shows the cell as the baseline drew it, folded or not, at

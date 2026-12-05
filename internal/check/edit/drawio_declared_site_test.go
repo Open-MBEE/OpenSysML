@@ -125,7 +125,9 @@ func auditCell(t *testing.T, shape, edit, through string, usages int) (before, a
 	if si < 0 || ei < 0 {
 		t.Fatalf("no shape %q or edit %q in the audit", shape, edit)
 	}
-	return auditRun(t, auditShapes()[si], auditEdits()[ei], through, usages)
+	start := newAuditStart(t, auditShapes()[si], through, usages)
+	after, wrote, err = auditRun(t, start, auditEdits()[ei])
+	return start.before, after, wrote, err
 }
 
 // TestLayoutAboutAnInheritedMemberThroughANamespaceNotItsOwner places and edits an inherited valve by

@@ -397,14 +397,14 @@ class RenderedView:
     frame: Optional[RenderFrame] = None
     #: The rendering written in the form asked for; empty when none was.
     text: str = ""
-    #: A ``QVTS::QueryResult`` view's query, source, outcome and provenance, in
+    #: A ``QVTSView::QueryResult`` view's query, source, outcome and provenance, in
     #: that order; empty for any other view.
     header: tuple = ()
 
 
 @dataclass(frozen=True)
 class RenderHeaderField:
-    """One attribute a ``QVTS::QueryResult`` view binds."""
+    """One attribute a ``QVTSView::QueryResult`` view binds."""
 
     name: str
     value: str
@@ -538,7 +538,7 @@ class DocumentQueryResult:
 
     columns: tuple
     rows: tuple
-    #: The answer as a ``QVTS::QueryResult`` view, SysML text exposing the
+    #: The answer as a ``QVTSView::QueryResult`` view, SysML text exposing the
     #: selected elements; ``""`` unless the call asked ``as_view``.
     result_view: str = ""
 

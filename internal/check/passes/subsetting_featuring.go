@@ -66,8 +66,9 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 	if !ok || subsetted == nil || subsetted == sym || !isUsageKind(subsetted.Kind) {
 		return
 	}
-	// A package-level feature is featured by Anything, so Feature::canAccess holds for it everywhere.
-	if cc.model.CanAccess(sym, subsetted) {
+	// A package-level feature is featured by Anything, so Feature::canAccess holds for it everywhere;
+	// the pilot accepts a feature the library declares from any context as well.
+	if cc.model.CanAccess(sym, subsetted) || cc.libraryDeclared(subsetted) {
 		return
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{

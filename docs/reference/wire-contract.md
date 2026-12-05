@@ -221,7 +221,10 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. `childIds` are the
+`@id`. The owners of a positional id may be written as the notation quotes them
+(`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
+element id, which is read exactly as reported: there, and in a document-query element binding,
+the quoted spelling is refused with an error naming the reported id. `childIds` are the
 members the element itself declares under the same ids, named and unnamed alike (a `bind`, a
 `connect`, a `part : P;`, a `@M { … }` or `#M` annotation), each of which `GetSymbol` resolves;
 a member no id reaches, such as a body-local declaration, is not listed. A connection, interface
@@ -867,6 +870,9 @@ $ … /Evaluate -d '{"modelHash":"e587…f81e","expression":"F::scaler"}'
   has ended and cannot be reconstructed remotely. It is sent as the unsupported null
   `{"null":"unsupported: function <calcId> closing over a body's bindings"}`, under the `null`
   arm's rule.
+  A calc declared in a behavior body whose own body and defaults name nothing of that
+  behavior (`calc inner :> Unary { in :>> v; return : Real = v * 2.0; }`) closes over
+  nothing, and crosses as the calc it names.
 - The arm is gated by the `function_values` capability (see [Capabilities, and what an absent one does](service-transports.md#capabilities-and-what-an-absent-one-does)).
   A service without it sends every function, at any depth, as
   `{"null":"unsupported: function <calcId>"}` and refuses a request that carries one.
@@ -1357,6 +1363,23 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   object is often a value of several features (a port and the connector end referencing it
   are one object): `reachedBy` is the one path the traversal came by, and `InstancePaths`
   below lists every path.
+- `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
+  1000 instances, eight steps below the root, and at a part whose type an instance on the path
+  to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
+  stays in its holder's feature value as an `instanceId` that `instances` does not list, and
+  each reason is reported once as a `warning` diagnostic — `code` `graph-object-bound`,
+  `graph-depth-bound` or `graph-recursive-type` — whose message counts the instances left out
+  and names the first eight references to them as a path from the root and the id held there:
+
+  ```json
+  {"severity": "warning", "code": "graph-recursive-type",
+   "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
+  ```
+
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
+  field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object
 
@@ -2369,7 +2392,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false

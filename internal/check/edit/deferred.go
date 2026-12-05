@@ -207,7 +207,7 @@ func (m Model) metadataPrefixAt(offset int) (*symbols.Symbol, *ast.PrefixMetadat
 	for scope != nil {
 		scope.ForEachMember(func(candidate *symbols.Symbol) bool {
 			if sp := candidate.DeclSpan; sp.Offset <= offset && offset < sp.End() {
-				prefixes, _, _ := ast.DeclaredMetadata(candidate.Decl)
+				prefixes, _, _ := symbols.DeclaredMetadataOf(candidate)
 				for _, p := range prefixes {
 					if p != nil && p.Span().Offset == offset {
 						sym, prefix = candidate, p

@@ -1,5 +1,5 @@
 package AmbiguousPartResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view ambiguousPart : QueryResult {
 		expose Duplicates;

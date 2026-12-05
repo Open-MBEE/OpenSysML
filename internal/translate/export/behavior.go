@@ -1443,7 +1443,12 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		return "done", true, nil
 
 	case mFork, mJoin, mMerge, mDecision:
-		words := []string{controlNodeKeyword[el.metaclass]}
+		// `#M fork f;`: a control node's user keywords lead it (SysML.xtext ActionNodePrefix).
+		words, err := d.prefixWords(el)
+		if err != nil {
+			return "", true, err
+		}
+		words = append(words, controlNodeKeyword[el.metaclass])
 		return strings.Join(append(words, d.identWords(el)...), " "), true, nil
 
 	case mActionExecution:
@@ -1513,7 +1518,11 @@ func (d *decoder) behaviorHead(el *element) (string, bool, error) {
 		if d.declaresUsage(el) || len(d.identWords(el)) > 0 {
 			return "", false, nil
 		}
-		words := []string{"terminate"}
+		words, err := d.prefixWords(el)
+		if err != nil {
+			return "", true, err
+		}
+		words = append(words, "terminate")
 		if target, ok := d.stringOf(el, rdf.OpenSysML+xExpression); ok {
 			words = append(words, target)
 		}
@@ -3019,6 +3028,14 @@ func nodeDeclaration(d *decoder, el *element) ([]string, error) {
 	}
 	if head == "action" {
 		return nil, nil
+	}
+	// `#M send x;`: the bare statement keeps its user keywords and no `action`.
+	prefixes, err := d.prefixWords(el)
+	if err != nil {
+		return nil, err
+	}
+	if len(prefixes) > 0 && head == strings.Join(append(prefixes, "action"), " ") {
+		return prefixes, nil
 	}
 	return []string{head}, nil
 }

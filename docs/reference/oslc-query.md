@@ -237,7 +237,7 @@ as a `QueryOutcome` status detail on every transport, as `RunDocumentQuery`
 does, so a client reads the failing step, the frontier and the nearest spelling
 rather than parsing prose.
 
-The answer can be written as a `QVTS::QueryResult` view instead
+The answer can be written as a `QVTSView::QueryResult` view instead
 ([Write the answer as a view](../guide/qvts.md#write-the-answer-as-a-view)): `-query … -as-view
 <file|->`, `%query -as-view …`, and `as_view` on the `Query` RPC, which fills
 `QueryResponse.result_view` under the `query_result_view` capability. The view's `query`

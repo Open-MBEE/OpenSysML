@@ -175,6 +175,59 @@ type shortNaming struct {
 	dependent []*symbols.Symbol          // complete derivations that met such an answer
 }
 
+// namingMode is a feature named in one resolution mode: a filter condition and
+// an `import all` resolve unfiltered, so what they derive is theirs alone.
+type namingMode struct {
+	sym                   *symbols.Symbol
+	condition, allVisible bool
+}
+
+// waitingNames are the naming answers a guard cut short for one enclosing
+// lookup: each holds while that lookup is under way and is dropped as it ends.
+// Unkept, every namespace walked under the lookup derived its siblings' names
+// anew, each walking the others': factorial in the views exposing one package.
+type waitingNames struct {
+	binds  map[namingMode]bool
+	shorts map[namingMode]string
+}
+
+func (r *Resolver) namingMode(sym *symbols.Symbol) namingMode {
+	return namingMode{sym: sym, condition: r.inCondition > 0, allVisible: r.allVisible > 0}
+}
+
+// waitingOn returns the answers waiting on the lookup at depth.
+func (r *Resolver) waitingOn(depth int) *waitingNames {
+	w := r.waiting[depth]
+	if w == nil {
+		w = &waitingNames{binds: map[namingMode]bool{}, shorts: map[namingMode]string{}}
+		r.waiting[depth] = w
+	}
+	return w
+}
+
+// waitingBinds is the answer BindsName gave for mode under a lookup still under
+// way, which the caller's lookup then waits on as that answer did.
+func (r *Resolver) waitingBinds(mode namingMode) (named, ok bool) {
+	for depth, w := range r.waiting {
+		if named, ok = w.binds[mode]; ok {
+			r.CutShort(depth)
+			return named, true
+		}
+	}
+	return false, false
+}
+
+// waitingShortName is waitingBinds for derivedShortName.
+func (r *Resolver) waitingShortName(mode namingMode) (short string, ok bool) {
+	for depth, w := range r.waiting {
+		if short, ok = w.shorts[mode]; ok {
+			r.CutShort(depth)
+			return short, true
+		}
+	}
+	return "", false
+}
+
 // derivedShortName is the short name sym takes from its naming feature (KerML
 // 8.3.3.3 effectiveShortName): none past a declared name or a naming under way.
 // Memoized, as deriving each sibling anew per sibling was exponential in them.
@@ -204,6 +257,10 @@ func (r *Resolver) derivedShortName(sym *symbols.Symbol) string {
 			}
 		}
 	}
+	mode := r.namingMode(sym)
+	if short, waits := r.waitingShortName(mode); waits {
+		return short
+	}
 	if r.naming[sym] != 0 {
 		if run != nil {
 			run.guarded[sym] = true
@@ -223,7 +280,11 @@ func (r *Resolver) derivedShortName(sym *symbols.Symbol) string {
 	delete(r.naming, sym)
 	// A settled lookup that finds no naming feature is final too: re-deriving it
 	// per sibling lookup re-ran the failed lookup each time.
-	complete := r.Leave()
+	waits := r.leaveWaiting()
+	complete := waits == 0
+	if !complete {
+		r.waitingOn(waits).shorts[mode] = short
+	}
 	if ordinary {
 		run.derived[sym] = short
 		switch {
@@ -344,6 +405,10 @@ func (r *Resolver) BindsName(sym *symbols.Symbol) bool {
 	if r.naming[sym] != 0 {
 		return true
 	}
+	mode := r.namingMode(sym)
+	if named, waits := r.waitingBinds(mode); waits {
+		return named
+	}
 	r.naming[sym] = r.Enter()
 	defer delete(r.naming, sym)
 	named := true
@@ -355,9 +420,11 @@ func (r *Resolver) BindsName(sym *symbols.Symbol) bool {
 		}
 	})
 	// A lookup cut short by a guard answered for an enclosing one, not for good.
-	if r.Leave() {
+	if waits := r.leaveWaiting(); waits == 0 {
 		journalNew(r, r.effNames, sym, sym.Decl)
 		r.effNames[sym] = named
+	} else {
+		r.waitingOn(waits).binds[mode] = named
 	}
 	return named
 }
@@ -409,12 +476,13 @@ func (r *Resolver) visibleMemberReading(sym *symbols.Symbol, name string, hide *
 	if hide.contributedOnly() {
 		// The owner's own declarations are the local bindings already filtered
 		// by the caller, so only contributed ones remain.
-		found, ok := r.lookupContributedMember(sym, name, hide)
-		if !ok {
-			return nil, false, false
+		// The first source may hold a feature a later one redefines; that one is the member.
+		for _, found := range r.contributedMembers(sym, name, hide) {
+			if found, ok := admits(found); ok {
+				return found, true, false
+			}
 		}
-		found, ok = admits(found)
-		return found, ok, false
+		return nil, false, false
 	}
 	found, ok, missed := r.memberThrough(sym, name, hide, nil)
 	if !ok {

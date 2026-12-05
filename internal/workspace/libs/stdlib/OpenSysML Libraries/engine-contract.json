@@ -1,5 +1,5 @@
 {
-  "contract": 1,
+  "contract": 2,
   "description": "Qualified names in libraries/ that Open-MBEE/OpenSysML binds to. Removing, renaming or changing an entry is a breaking change.",
   "entries": [
     {
@@ -44,6 +44,17 @@
       "consumers": []
     },
     {
+      "name": "DiagramLayout::Arrangement",
+      "kind": "metadata",
+      "attributes": [
+        "direction"
+      ],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
+      ]
+    },
+    {
       "name": "DiagramLayout::Canvas",
       "kind": "metadata",
       "attributes": [
@@ -62,6 +73,14 @@
       "kind": "element",
       "consumers": [
         "internal/semantic/semantics/layout.go"
+      ]
+    },
+    {
+      "name": "DiagramLayout::Direction",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
       ]
     },
     {
@@ -141,6 +160,15 @@
       "kind": "element",
       "consumers": [
         "internal/semantic/semantics/layout.go"
+      ]
+    },
+    {
+      "name": "DiagramLayout::Rank",
+      "kind": "metadata",
+      "attributes": [],
+      "consumers": [
+        "internal/semantic/semantics/layout.go",
+        "internal/semantic/semantics/layout_arrangement.go"
       ]
     },
     {
@@ -1343,14 +1371,14 @@
       ]
     },
     {
-      "name": "QVTS",
+      "name": "QVTSView",
       "kind": "package",
       "consumers": [
         "internal/doc/queryexec/resultview.go"
       ]
     },
     {
-      "name": "QVTS::QueryResult",
+      "name": "QVTSView::QueryResult",
       "kind": "element",
       "consumers": [
         "internal/doc/queryexec/resultview.go",
