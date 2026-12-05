@@ -88,6 +88,8 @@ import org.openmbee.opensysml.CaseStatistics;
 import org.openmbee.opensysml.ComparedDistribution;
 import org.openmbee.opensysml.Comparison;
 import org.openmbee.opensysml.ConfigurationComparison;
+import org.openmbee.opensysml.DiagramEdit;
+import org.openmbee.opensysml.DiagramImportResult;
 import org.openmbee.opensysml.ImportResult;
 import org.openmbee.opensysml.ImportedFile;
 import org.openmbee.opensysml.ImportedValue;
@@ -98,6 +100,7 @@ import org.openmbee.opensysml.proto.ElementProperty;
 import org.openmbee.opensysml.proto.ElementPropertyValue;
 import org.openmbee.opensysml.proto.GetElementPropertiesResponse;
 import org.openmbee.opensysml.proto.ImportDataResponse;
+import org.openmbee.opensysml.proto.ImportDiagramResponse;
 import org.openmbee.opensysml.proto.InstancePath;
 import org.openmbee.opensysml.proto.InstancePathStep;
 import org.openmbee.opensysml.proto.InstancePathsResponse;
@@ -2240,6 +2243,40 @@ public final class Protos {
         response.getContent(),
         present(response.getModelHash()),
         diagnostics(response.getDiagnosticsList()),
+        response);
+  }
+
+  /**
+   * What a draw.io import made, with the edited model.
+   *
+   * @param response the generated response
+   * @return the import result
+   */
+  public static DiagramImportResult diagramImportResult(ImportDiagramResponse response) {
+    List<DiagramEdit> edits = new ArrayList<>(response.getEditsCount());
+    for (org.openmbee.opensysml.proto.DiagramEdit edit : response.getEditsList()) {
+      edits.add(
+          new DiagramEdit(
+              edit.getKind(),
+              edit.getTarget(),
+              present(edit.getNewName()),
+              edit.getLabel(),
+              edit.getCell()));
+    }
+    List<EditedDocument> documents = new ArrayList<>(response.getDocumentsCount());
+    for (org.openmbee.opensysml.proto.EditedDocument document : response.getDocumentsList()) {
+      documents.add(new EditedDocument(document.getName(), document.getContent()));
+    }
+    return new DiagramImportResult(
+        response.getView(),
+        edits,
+        response.getUnmatchedList(),
+        response.getUnknownList(),
+        response.getDeletedList(),
+        response.getNoticesList(),
+        documents,
+        response.getContent(),
+        present(response.getModelHash()),
         response);
   }
 
