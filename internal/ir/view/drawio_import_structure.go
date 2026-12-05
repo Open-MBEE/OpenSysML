@@ -135,23 +135,29 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 		})
 	}
 	// Nor is what was not added placed.
-	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool { return dropped[e.Cell] })
-	imp.unpin()
+	imp.unplace(func(e DrawioEdit) bool { return dropped[e.Cell] })
 }
 
 // Unplace drops the Layout edit at i, of a shape the import adds and the view has nowhere to place.
 func (imp *DrawioImport) Unplace(i int) {
-	imp.Edits = slices.Delete(imp.Edits, i, i+1)
-	imp.unpin()
+	cell := imp.Edits[i].Cell
+	imp.unplace(func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && e.Cell == cell })
 }
 
-// unpin drops the Layouts of the nodes pinned where they were only because a shape that is no longer placed was:
-// with nothing else the file moved or placed, the view stays laid out automatically.
-func (imp *DrawioImport) unpin() {
-	pinned := func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !e.Moved && !e.Layout.Unplaced }
-	if !slices.ContainsFunc(imp.Edits, func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !pinned(e) }) {
-		imp.Edits = slices.DeleteFunc(imp.Edits, pinned)
-	}
+// unplace drops the edits of the cells that are not placed after all, and with them the Layouts kept only
+// for their placing: a view the file places nothing else in stays laid out automatically.
+func (imp *DrawioImport) unplace(dropped func(DrawioEdit) bool) {
+	gone := map[string]bool{}
+	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
+		if !dropped(e) {
+			return false
+		}
+		gone[e.Cell] = true
+		return true
+	})
+	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
+		return len(e.For) > 0 && !slices.ContainsFunc(e.For, func(cell string) bool { return !gone[cell] })
+	})
 }
 
 // Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
@@ -436,6 +442,9 @@ func (s *drawioStructure) shapes() {
 		depth int
 	}
 	var adds []placed
+	// pins are the Layouts stated only to place a shape in a frame, placedCells the shapes placed.
+	var pins []int
+	var placedCells []string
 	taken := map[string]string{}
 	shifts := map[string]DrawioBox{}
 	for _, id := range order {
@@ -467,12 +476,22 @@ func (s *drawioStructure) shapes() {
 			add.unknown = id
 		}
 		adds = append(adds, placed{add, depth})
-		if shift, ok := s.shift(shape.cell, within, shapes, shifts); ok && shape.cell.HasGeometry {
+		pinned := len(m.out.Edits)
+		shift, ok := s.shift(shape.cell, within, shapes, shifts)
+		for at := pinned; at < len(m.out.Edits); at++ {
+			pins = append(pins, at)
+		}
+		if ok && shape.cell.HasGeometry {
+			placedCells = append(placedCells, id)
 			shifts[id] = shift
 			box := fullBox(shape.cell)
 			layout := &semantics.Layout{X: box.X - shift.X, Y: box.Y - shift.Y, Width: box.Width, Height: box.Height, HasSize: true}
 			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: id, Label: cmp.Or(shape.cell.Label, shape.cell.Value), FQN: fqn, Layout: layout, Moved: true})
 		}
+	}
+	// A container pinned to place a shape in its frame is pinned for as long as a shape is placed.
+	for _, at := range pins {
+		m.out.Edits[at].For = placedCells
 	}
 	// An owner is declared before what is drawn inside it.
 	sort.SliceStable(adds, func(i, j int) bool { return adds[i].depth < adds[j].depth })

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/imagefile"
 	"html"
+	"maps"
 	"math"
 	"net/url"
 	"os"
@@ -86,6 +87,9 @@ type DrawioEdit struct {
 	// Kept marks a Layout of a node the file left where a view placing nothing drew it, stated
 	// for the view to keep it drawn once the file's change places another.
 	Kept bool
+	// For are the cells whose placing alone made the import state the Layout, of a node kept or pinned where
+	// it was drawn: it is stated for as long as one of them is placed.
+	For []string
 	// Specialized marks a Layout of a member FQN names through a definition inheriting it, whose
 	// body states a Layout of its own for it.
 	Specialized bool
@@ -978,7 +982,7 @@ func (m *drawioMatcher) placeRoots() {
 	if len(placed) == 0 {
 		return
 	}
-	moved := len(m.out.Edits)
+	moved, causes := len(m.out.Edits), slices.Sorted(maps.Keys(placed))
 	m.restPlaced = true
 	// A node drawn twice has one Layout, the file's own change first, then its declaring owner's;
 	// a member has one for each owner inheriting it that it is drawn for.
@@ -988,7 +992,7 @@ func (m *drawioMatcher) placeRoots() {
 		kept := m.out.Edits[:moved:moved]
 		for _, e := range rest {
 			if e.Kind == DrawioEditLayout {
-				e.Kept = true
+				e.Kept, e.For = true, causes
 				if stated[layoutTargetOf(e)] {
 					continue
 				}
