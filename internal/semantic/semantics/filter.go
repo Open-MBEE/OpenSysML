@@ -1093,7 +1093,12 @@ func (m *Model) indexedElement(sym *symbols.Symbol) *symbols.Symbol {
 	if sym == nil || bodyLocalSymbol(sym) {
 		return sym
 	}
-	if indexed := m.symbolByFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
+	// A library element is the library's under its name, whatever a model namespace reads there.
+	byFQN := m.symbolByFQN
+	if m.isLibraryElement(sym) {
+		byFQN = m.libraryElementByFQN
+	}
+	if indexed := byFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
 		return indexed
 	}
 	return sym
@@ -1833,7 +1838,12 @@ func (m *Model) ownerOf(sym *symbols.Symbol) *symbols.Symbol {
 	if i < 0 {
 		return nil
 	}
-	if owners := m.resolver.Index().LookupQualified(fqn[:i]); len(owners) == 1 {
+	// A library element's owner is the library's, whatever a model namespace reads under its name.
+	lookup := m.resolver.Index().LookupQualified
+	if m.isLibraryElement(sym) {
+		lookup = m.resolver.Index().LookupLibrary
+	}
+	if owners := lookup(fqn[:i]); len(owners) == 1 {
 		return owners[0]
 	}
 	return nil
