@@ -1,6 +1,7 @@
 package symbolfacts
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -120,5 +121,35 @@ func TestLookupFindsAPositionallyNamedReturnInEitherSpelling(t *testing.T) {
 	quoted := sc.Lookup("BaseFunctions::'@'::result")
 	if len(quoted) != 1 || quoted[0] != plain[0] {
 		t.Fatalf("Lookup(BaseFunctions::'@'::result) = %v, want the same return", quoted)
+	}
+}
+
+// An id-only read takes an id exactly as reported: the quoted spelling of an owner is not found,
+// and the refusal names the id the element is reported under.
+func TestLookupIDNamesTheRecordedSpellingOfAQuotedID(t *testing.T) {
+	_, sc := modelWithLibrary(t, "package 'HL Requirements' { part def A; part def B; part; part '@1'; }")
+	for _, tc := range []struct{ id, recorded string }{
+		{"'HL Requirements'::@2", "HL Requirements::@2"},
+		{"'HL Requirements'::A", "HL Requirements::A"},
+		{"'HL Requirements'::'@1'", "HL Requirements::'@1'"},
+	} {
+		if syms := sc.LookupID(tc.id); len(syms) > 0 {
+			t.Errorf("LookupID(%s) found %d element(s), want none: an id is read as reported", tc.id, len(syms))
+		}
+		var unrecorded *UnrecordedIDError
+		if err := sc.UnrecordedID(tc.id); !errors.As(err, &unrecorded) || unrecorded.Recorded != tc.recorded {
+			t.Errorf("UnrecordedID(%s) = %v, want an UnrecordedIDError naming %s", tc.id, err, tc.recorded)
+		}
+		if len(sc.LookupID(tc.recorded)) != 1 {
+			t.Errorf("LookupID(%s) did not find the element", tc.recorded)
+		}
+		if err := sc.UnrecordedID(tc.recorded); err != nil {
+			t.Errorf("UnrecordedID(%s) = %v, want nil for the reported id", tc.recorded, err)
+		}
+	}
+	for _, id := range []string{"'HL Requirements'::@9", "'No Such'::@0", "'HL Requirements'::Missing", "HL Requirements::@9"} {
+		if err := sc.UnrecordedID(id); err != nil {
+			t.Errorf("UnrecordedID(%s) = %v, want nil: no element is reported under either spelling", id, err)
+		}
 	}
 }

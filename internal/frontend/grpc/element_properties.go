@@ -65,6 +65,11 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		return &pb.GetElementPropertiesResponse{Error: reader.idsRefusal.Error()}
 	}
 	sym, ok := s.lookupElement(reader, req)
+	if !ok && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := reader.model.UnrecordedID(req.ElementId); err != nil {
+			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
+		}
+	}
 	return reader.answer(sym, ok, req.ElementId, req.Properties, s.looksUpByName(req))
 }
 
