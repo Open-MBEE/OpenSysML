@@ -169,3 +169,35 @@ func TestImportDiagramRewritesLoadedFiles(t *testing.T) {
 	}
 	wants(t, run(t, s, "%import-diagram "+writeData(t, "again.drawio", run(t, s, "%render "+diagramView+" drawio"))), "nothing to import")
 }
+
+func TestImportDiagramResizesThePageOfALoadedView(t *testing.T) {
+	s := NewSession()
+	plant, views := writeData(t, "plant.sysml", diagramPlant+"\n"), writeData(t, "views.sysml", diagramPlantViews+"\n")
+	if got := run(t, s, "%load "+plant+" "+views); strings.Contains(got, errPrefix) {
+		t.Fatalf("load: %s", got)
+	}
+	drawn := run(t, s, "%render "+diagramView+" drawio")
+	page := regexp.MustCompile(`pageWidth="[^"]*"`)
+	if !page.MatchString(drawn) {
+		t.Fatalf("the export states no page width:\n%s", drawn)
+	}
+	resized := page.ReplaceAllString(drawn, `pageWidth="1234"`)
+	wants(t, run(t, s, "%import-diagram "+writeData(t, "page.drawio", resized)), "✓ imported 1 edit into "+diagramView, "Canvas about the page")
+	if got := run(t, s, "%render "+diagramView+" drawio"); !strings.Contains(got, `pageWidth="1234"`) {
+		t.Errorf("the page kept its width:\n%s", got)
+	}
+}
+
+func TestImportDiagramRenamesAcrossAdjacentSubmissions(t *testing.T) {
+	s := NewSession()
+	for _, src := range []string{"part def Pump;\npart pump : Pump;", "part spare :> pump;", "package V {\n\tprivate import Views::*;\n\tview v { expose pump; }\n}"} {
+		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+			t.Fatalf("model has errors: %v", errs)
+		}
+	}
+	edited := relabelDiagramCell(t, run(t, s, "%render V::v drawio"), "pump", "pump", "motor")
+	wants(t, run(t, s, "%import-diagram "+writeData(t, "renamed.drawio", edited)), "✓ imported 1 edit into V::v")
+	if got := s.text(); !strings.Contains(got, "part motor : Pump;") || !strings.Contains(got, "part spare :> motor;") {
+		t.Errorf("the session after the rename:\n%s", got)
+	}
+}

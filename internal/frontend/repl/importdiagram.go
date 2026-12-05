@@ -82,7 +82,7 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err != nil {
 		return fail(fmt.Errorf("%s: %w", path, err))
 	}
-	doc := docName
+	doc := s.importDocument()
 	for _, e := range imp.Edits {
 		if e.Origin.Located() {
 			doc = e.Origin.Doc
@@ -130,6 +130,20 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 		lines = append(lines, fmt.Sprintf("  %s about %s", e.Kind, diagramEditTarget(e)))
 	}
 	return Verdict{Subject: path, Status: VerdictHolds, Lines: append(lines, left...)}
+}
+
+// importDocument names the document a page-only import is applied through:
+// the transcript, else the first loaded file of a session that typed nothing.
+func (s *Session) importDocument() string {
+	if _, typed := s.transcript(); typed {
+		return docName
+	}
+	for _, sn := range s.snippets {
+		if sn.origin != "" && !sn.open {
+			return sn.origin
+		}
+	}
+	return docName
 }
 
 // diagramEditTarget names what an edit is about: the page, the edge's ends, the element or its label.
@@ -206,7 +220,7 @@ func (s *Session) transcriptSnippets(d model.DocumentEdit, out map[int]string) e
 		}
 		return list
 	}
-	hunks := model.DiffLines(intern(oldLines), intern(newLines))
+	hunks := s.snippetHunks(model.DiffLines(intern(oldLines), intern(newLines)))
 	first, h := 0, 0
 	for i, sn := range s.snippets {
 		end := first + strings.Count(sn.src, "\n") + 1
@@ -228,4 +242,27 @@ func (s *Session) transcriptSnippets(d model.DocumentEdit, out map[int]string) e
 		first = end
 	}
 	return nil
+}
+
+// snippetHunks cuts a hunk replacing lines one for one at each snippet's end: a
+// rename rewriting the last line of one snippet and the first of the next is one hunk.
+func (s *Session) snippetHunks(hunks []model.Hunk) []model.Hunk {
+	var out []model.Hunk
+	end, i := 0, 0
+	for _, h := range hunks {
+		for h.OldEnd-h.OldStart == h.NewEnd-h.NewStart {
+			for i < len(s.snippets) && end <= h.OldStart {
+				end += strings.Count(s.snippets[i].src, "\n") + 1
+				i++
+			}
+			if end <= h.OldStart || end >= h.OldEnd {
+				break
+			}
+			cut := h.NewStart + end - h.OldStart
+			out = append(out, model.Hunk{OldStart: h.OldStart, OldEnd: end, NewStart: h.NewStart, NewEnd: cut})
+			h.OldStart, h.NewStart = end, cut
+		}
+		out = append(out, h)
+	}
+	return out
 }
