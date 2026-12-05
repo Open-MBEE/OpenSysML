@@ -507,6 +507,193 @@
       "expect": {
         "status": "NOT_FOUND"
       }
-    }
+    },
+      {
+        "id": "symbol/a_definition_reports_what_its_declaration_writes",
+        "description": "A definition's symbol carries its short name, owner, metaclass and the documentation, comments and textual representations it owns, each with its id, body and locale or language.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::Vehicle"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "short_name": "V",
+              "owner_id": "Demo",
+              "metaclass": "PartDefinition",
+              "is_individual": false,
+              "documentation": [
+                {
+                  "id": "Demo::Vehicle::@0",
+                  "body": "A vehicle. ",
+                  "locale": "en_US"
+                }
+              ],
+              "comments": [
+                {
+                  "id": "Demo::Vehicle::note",
+                  "body": "Reviewed. ",
+                  "locale": "en_GB"
+                }
+              ],
+              "textual_representations": [
+                {
+                  "id": "Demo::Vehicle::source",
+                  "body": "self.mass > 0 ",
+                  "language": "ocl"
+                }
+              ]
+            }
+          },
+          "absent": [
+            "symbol.annotating",
+            "symbol.annotated_element_ids",
+            "symbol.value",
+            "symbol.properties",
+            "symbol.all_supertypes",
+            "excluded_documents"
+          ]
+        }
+      },
+      {
+        "id": "symbol/a_feature_reports_its_written_value_and_flags",
+        "description": "A feature's symbol says how its value is written and names the value expression, beside the flags its metaclass has.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::Vehicle::mass"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "owner_id": "Demo::Vehicle",
+              "metaclass": "AttributeUsage",
+              "is_composite": false,
+              "is_reference": true,
+              "is_end": false,
+              "value": {
+                "is_default": true,
+                "is_initial": false
+              }
+            }
+          },
+          "non_empty": [
+            "symbol.value.expression_id"
+          ]
+        }
+      },
+      {
+        "id": "symbol/an_initial_value_is_reported_as_one",
+        "description": "A value written with := is initial rather than bound or default.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::Vehicle::odometer"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "value": {
+                "is_default": false,
+                "is_initial": true
+              }
+            }
+          },
+          "non_empty": [
+            "symbol.value.expression_id"
+          ]
+        }
+      },
+      {
+        "id": "symbol/an_end_feature_is_reported_as_an_end",
+        "description": "An end feature of a connection definition is an end.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::Link::a"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "is_end": true,
+              "metaclass": "PartUsage"
+            }
+          }
+        }
+      },
+      {
+        "id": "symbol/an_individual_definition_is_reported_as_one",
+        "description": "An individual definition is an individual.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::Car"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "is_individual": true,
+              "metaclass": "PartDefinition"
+            }
+          }
+        }
+      },
+      {
+        "id": "symbol/an_annotating_element_names_what_it_annotates",
+        "description": "A comment written about another element is annotating and names that element.",
+        "rpc": "GetSymbol",
+        "requires_capabilities": [
+          "symbol_written_facts"
+        ],
+        "model": {
+          "fixture": "written_facts.sysml"
+        },
+        "request": {
+          "model_hash": "${model_hash}",
+          "symbol_id": "Demo::remark"
+        },
+        "expect": {
+          "response": {
+            "symbol": {
+              "annotating": true,
+              "annotated_element_ids": [
+                "Demo::Vehicle"
+              ],
+              "metaclass": "Comment"
+            }
+          }
+        }
+      }
   ]
 }
