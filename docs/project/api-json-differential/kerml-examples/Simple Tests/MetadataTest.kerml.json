@@ -117,6 +117,7 @@
     "Feature.member": [0,12,5,0,0,0,0],
     "Feature.membership": [0,11,5,0,0,1,0],
     "Feature.name": [17,0,0,0,0,0,0],
+    "Feature.nestedMetadata": [0,0,0,1,0,0,0],
     "Feature.output": [0,0,2,0,15,0,0],
     "Feature.ownedAnnotation": [0,0,0,0,17,0,0],
     "Feature.ownedDifferencing": [0,0,0,0,17,0,0],
@@ -688,4 +689,3 @@
     "Subclassification.textualRepresentation": [0,0,0,0,1,0,0]
   }
 }
-    "Feature.nestedMetadata": [0,0,0,1,0,0,0],
