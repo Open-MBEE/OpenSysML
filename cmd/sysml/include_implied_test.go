@@ -553,6 +553,7 @@ func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 	}{
 		{"read as the record replaced", nil, false},
 		{"written over", []string{"-include-implied"}, false},
+		{"behind a link where the record replaced would be", nil, true},
 		{"written over through a link", []string{"-include-implied"}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -762,12 +762,8 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 		return nil, nil
 	}
 	writes := includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON)
-	// The record written follows a link there, as any written file does; the one read does not.
-	stat := os.Lstat
-	if writes {
-		stat = os.Stat
-	}
-	info, err := stat(path)
+	// The size is that of the file a link there leads to, which is the one a record is written to.
+	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, nil
 	}
@@ -782,6 +778,10 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 	}
 	if writes {
 		// The output's own record is written over the one there.
+		return nil, nil
+	}
+	if link, err := os.Lstat(path); err != nil || !link.Mode().IsRegular() {
+		// A link is not a record an earlier conversion wrote here.
 		return nil, nil
 	}
 	file, err := os.Open(path) // #nosec G304 -- the record is beside the output the command line names

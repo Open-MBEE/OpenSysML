@@ -2873,7 +2873,9 @@ until reading a record is settled, so a kept record may state a bytes digest
 the output written again no longer has. A file of that name that
 does not parse as an inclusion record is left alone, and one larger than 64 MiB
 refuses the conversion rather than being read, or being written over by a
-conversion that includes implied relationships. A record or a table that is a
+conversion that includes implied relationships; a link of that name counts as
+the file it leads to, for the size and for what a conversion that includes them
+writes over. A record or a table that is a
 writable file in a directory taking no new file is written in place once the
 output is, as the output itself is there. `-stdlib -include-implied` writes the
 library's record beside its `-o` file the same way.
