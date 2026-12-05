@@ -355,3 +355,36 @@ func TestSymbolReachesExpressionStructureByNamedReads(t *testing.T) {
 		t.Errorf("argument is %s with value %v", seven.Metaclass, seven.Properties[0])
 	}
 }
+
+// A comment whose `about` names its owner is the owner's; an alias owns no annotation of its target's.
+func TestSymbolOwnedAnnotationsAreItsOwn(t *testing.T) {
+	r := parseForElementProperties(t, `package Q {
+	part def T { doc /* t doc */ }
+	alias U for T;
+	package Inner {
+		comment self about Inner /* about inner */
+		comment other about T /* about t */
+		comment plain /* plain */
+	}
+}`)
+	ids := func(annotations []*pb.AnnotationInfo) []string {
+		var out []string
+		for _, a := range annotations {
+			out = append(out, a.Id)
+		}
+		return out
+	}
+	inner := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "Q::Inner"})
+	if got, want := ids(inner.Comments), []string{"Q::Inner::self", "Q::Inner::plain"}; !slices.Equal(got, want) {
+		t.Errorf("Q::Inner comments = %v, want %v", got, want)
+	}
+	if doc := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "Q::T"}).Documentation; len(doc) != 1 {
+		t.Errorf("Q::T documentation = %v, want its one doc", doc)
+	}
+	for _, child := range symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "Q"}).ChildIds {
+		alias := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: child, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
+		if alias.Kind == "alias" && len(alias.Documentation) != 0 {
+			t.Errorf("alias %s documentation = %v, want none", alias.Id, alias.Documentation)
+		}
+	}
+}
