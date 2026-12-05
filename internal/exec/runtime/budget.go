@@ -83,9 +83,6 @@ type Budgets struct {
 	MaxCalcDepth   int64
 	MaxSweepRuns   int64
 	MaxIntegerBits int64
-	// UnitSystem is the unit system computed quantities are reported in; none
-	// leaves each result in the unit its operation gives it.
-	UnitSystem semantics.UnitSystem
 }
 
 // DefaultBudgets returns the bounds a run uses when the environment names no
@@ -145,9 +142,6 @@ func (b Budgets) Validate() error {
 		if v.ceiling > 0 && n > v.ceiling {
 			errs = append(errs, fmt.Errorf("%s budget must be at most %d, got %d (%s)", v.counts, v.ceiling, n, v.env))
 		}
-	}
-	if _, err := semantics.ParseUnitSystem(string(b.UnitSystem)); err != nil {
-		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
@@ -221,7 +215,6 @@ func (ctx *Context) Budgets() Budgets {
 		MaxCalcDepth:   ctx.maxCalcDepth,
 		MaxSweepRuns:   ctx.maxSweepRuns,
 		MaxIntegerBits: ctx.maxIntegerBits,
-		UnitSystem:     ctx.unitSystem,
 	}
 }
 
@@ -240,7 +233,6 @@ func (ctx *Context) SetBudgets(b Budgets) error {
 	ctx.maxCalcDepth = b.MaxCalcDepth
 	ctx.maxSweepRuns = b.MaxSweepRuns
 	ctx.maxIntegerBits = b.MaxIntegerBits
-	ctx.unitSystem = b.UnitSystem
 	return nil
 }
 

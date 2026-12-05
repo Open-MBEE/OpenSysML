@@ -28,9 +28,7 @@ func unitSystemContext(t *testing.T, system semantics.UnitSystem) (*Context, *sy
 		attribute energy : EnergyValue = 10 [lbf] * 2 [ft];
 		attribute moment : MomentOfForceValue = 10 [lbf] * 2 [ft];
 	}`)
-	limits := ctx.Budgets()
-	limits.UnitSystem = system
-	if err := ctx.SetBudgets(limits); err != nil {
+	if err := ctx.SetUnitSystem(system); err != nil {
 		t.Fatal(err)
 	}
 	pkg, ok := idx.DocumentRoot("<test>").LookupLocal("test")
@@ -106,13 +104,11 @@ func testUnitSystemValues(t *testing.T) {
 func testUnitSystemUnknownName(t *testing.T) {
 	ctx, scope := unitSystemContext(t, semantics.UnitSystemSI)
 	for _, name := range []semantics.UnitSystem{"imperial", "SI", " si"} {
-		limits := ctx.Budgets()
-		limits.UnitSystem = name
-		if err := ctx.SetBudgets(limits); err == nil || !strings.Contains(err.Error(), "si or us-customary") {
+		if err := ctx.SetUnitSystem(name); err == nil || !strings.Contains(err.Error(), "si or us-customary") {
 			t.Errorf("unit system %q: %v, want it refused naming the systems", name, err)
 		}
 	}
-	if got := ctx.Budgets().UnitSystem; got != semantics.UnitSystemSI {
+	if got := ctx.UnitSystem(); got != semantics.UnitSystemSI {
 		t.Errorf("after a refused system the context runs under %q", got)
 	}
 	val, err := evalIn(t, ctx, scope, "1 ['in'] + 25.4 [mm]")

@@ -1480,9 +1480,7 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
-	limits := runtimeCtx.Budgets()
-	limits.UnitSystem = unitSystem
-	if err := runtimeCtx.SetBudgets(limits); err != nil {
+	if err := runtimeCtx.SetUnitSystem(unitSystem); err != nil {
 		return nil, statusErrorf(connect.CodeInvalidArgument, "%v", err)
 	}
 

@@ -1089,7 +1089,6 @@ func resolveRunBounds() int {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		return 2
 	}
-	budgets.UnitSystem = unitSystem.system
 	if jobs, err = resolveJobs(); err != nil {
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		return 2
@@ -1104,6 +1103,11 @@ func newSession() *repl.Session {
 	sess.SetToolVersion("sysml " + build().Version)
 	if err := sess.SetBudgets(budgets); err != nil {
 		// Unreachable: budgets are validated in main before any session exists.
+		fmt.Fprintln(os.Stderr, errPrefix, err)
+		os.Exit(2)
+	}
+	if err := sess.SetUnitSystem(unitSystem.system); err != nil {
+		// Unreachable: -unit-system accepts only a known name.
 		fmt.Fprintln(os.Stderr, errPrefix, err)
 		os.Exit(2)
 	}
