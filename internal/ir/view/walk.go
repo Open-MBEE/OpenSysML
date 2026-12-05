@@ -15,6 +15,12 @@ import (
 // caller's, which overrides it — cuts the walk so many levels below each root,
 // and a collapsed Layout folds an element's children away.
 
+// SetPictureGuard confines the picture files the renderings that follow read, and an import
+// of one reads, to those guard accepts; nil confines none.
+func (r *Renderer) SetPictureGuard(guard func(path string) error) {
+	r.pictureGuard = guard
+}
+
 // SetDepth overrides the depth every view states for the renders that follow:
 // each exposed element is drawn with depth levels of nested elements below it.
 // 0 restores the model's say.

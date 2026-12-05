@@ -108,17 +108,24 @@ func TestImportModelDiagramReadsNoPictureOutsideTheRoot(t *testing.T) {
 		}
 	}
 	pictured := strings.Replace(plantModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\t@DiagramLayout::Picture { location = \"site.png\"; x = 10; y = 20; width = 40; height = 30; }", 1)
+	// A document given as text and named outside the root has its pictures there: none is read.
 	sources := []map[string]any{{"path": filepath.Join(outside, "plant.sysml"), "text": pictured}}
 	var view pb.RenderViewResponse
 	h.ok("render_model_view", map[string]any{"sources": sources, "view": "PlantViews::loopView", "form": "drawio"}, &view)
-	image := regexp.MustCompile(`image=[^;"]*;`)
-	if !image.MatchString(view.GetText()) {
-		t.Fatalf("the export draws no picture:\n%s", view.GetText())
+	if strings.Contains(view.GetText(), "image=") || !strings.Contains(view.GetText(), "the file is one this rendering may not read") {
+		t.Fatalf("the export reads a picture outside the root, or does not say it is refused:\n%s", view.GetText())
 	}
-	edited := image.ReplaceAllLiteralString(view.GetText(), "image=other.png;")
+	// The cell an export of the same model outside the tool draws, its image replaced, is no picture of this one.
+	cell := `<mxCell id="picture0" value="" style="shape=image;image=other.png;" vertex="1" parent="1"><mxGeometry x="10" y="20" width="40" height="30" as="geometry"/></mxCell>`
+	edited := strings.Replace(view.GetText(), "</root>", cell+"</root>", 1)
 	var resp pb.ImportDiagramResponse
 	h.ok("import_model_diagram", map[string]any{"sources": sources, "content": edited, "dryRun": true}, &resp)
-	if len(resp.GetEdits()) != 0 || len(resp.GetNotices()) != 1 || !strings.Contains(resp.GetNotices()[0], "a file the import may not read") {
-		t.Errorf("a picture outside the root: edits %v, notices %q", resp.GetEdits(), resp.GetNotices())
+	if len(resp.GetEdits()) != 0 || resp.GetError() != "" {
+		t.Errorf("a picture outside the root: edits %v, error %q", resp.GetEdits(), resp.GetError())
+	}
+	for _, notice := range resp.GetNotices() {
+		if strings.Contains(notice, "does not read") || strings.Contains(notice, "not an image") || strings.Contains(notice, "not drawn") {
+			t.Errorf("the import says what the file outside the root is: %q", notice)
+		}
 	}
 }

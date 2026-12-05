@@ -223,7 +223,7 @@ func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 		return filled.Import(file)
 	}
 	out := &DrawioImport{View: i.norm.View}
-	m := &drawioMatcher{guard: i.options.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
+	m := &drawioMatcher{guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
@@ -1416,16 +1416,15 @@ func drawioPictureLocation(src, dir string, guard func(path string) error) (loca
 	default:
 		location = src
 	}
+	// The guard is asked before the file system is: a refused file is not so much as looked for.
+	if guard != nil && guard(Picture{Location: location, Dir: dir}.Path()) != nil {
+		return "", fmt.Sprintf("%s, a file the import may not read", src)
+	}
 	within, ok := drawioPictureWithin(location, dir)
 	if !ok {
 		return "", fmt.Sprintf("%s, a file outside the view's directory, which the import does not read", src)
 	}
 	location = within
-	if guard != nil {
-		if err := guard(Picture{Location: location, Dir: dir}.Path()); err != nil {
-			return "", fmt.Sprintf("%s, a file the import may not read", src)
-		}
-	}
 	data, err := os.ReadFile(Picture{Location: location, Dir: dir}.Path()) // #nosec G304 -- the user named the file in the diagram.
 	if err != nil {
 		return "", fmt.Sprintf("%q, a file that does not read", location)

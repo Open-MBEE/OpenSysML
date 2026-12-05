@@ -134,7 +134,7 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 	}
 	sc := cached.SymbolContext()
 	defer sc.Lock()()
-	qctx := held.queryContext()
+	qctx := held.queryContext(ctx)
 	eval := &queryEval{sc: sc, cached: cached}
 	qctx.Identity = eval.identity
 	table := cached.queryTable(qctx)

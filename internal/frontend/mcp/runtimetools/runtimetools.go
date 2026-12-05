@@ -533,3 +533,12 @@ func coordinateFrameText(frame *pb.CoordinateFrame) string {
 	}
 	return frame.GetName() + " [" + strings.Join(units, ", ") + "]"
 }
+
+// underRoot confines the picture files a call made with the returned context reads to the
+// workspace root, whatever a document given as text is named.
+func (g *group) underRoot(ctx context.Context) context.Context {
+	return sysmlgrpc.WithPictureGuard(ctx, func(path string) error {
+		_, err := g.root.Resolve(path)
+		return err
+	})
+}

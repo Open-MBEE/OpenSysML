@@ -135,7 +135,10 @@ to that directory, or an absolute path into it. A file outside it — by an abso
 a symbolic link — is not read: every diagram form leaves the picture out and states it in a
 notice, which `-render-document -doc-form pdf` writes to stderr, a PDF holding no diagram
 source. A model read from no file (standard input) has no such directory, and its pictures are
-read as located. Every diagram form refuses an SVG picture with active content rather
+read as located. The MCP server's `render_model_view`, `render_model_document`, `import_model_diagram`
+and query tools read a picture under the workspace root alone: a model given as text and named
+outside it has its pictures left out with the notice `the file is one this rendering may not
+read`, and none is looked for. Every diagram form refuses an SVG picture with active content rather
 than cleaning it: a `script`, `foreignObject`, `iframe`, `embed`, `object`, `handler` or `listener`
 element; an event-handler attribute; an `href` or `xlink:href` other than a same-document `#`
 fragment or `data:image/` URL; `xml:base`; an `xml-stylesheet` instruction; an entity declaration;

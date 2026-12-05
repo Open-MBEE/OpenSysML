@@ -233,9 +233,6 @@ type Options struct {
 	// AnimationStep is how long the animated SVG form spends on each step of a
 	// run; zero is DefaultAnimationStep.
 	AnimationStep time.Duration
-	// PictureGuard refuses a file a draw.io import may not read a replaced
-	// picture from, before it is opened; nil reads any under the view's directory.
-	PictureGuard func(path string) error
 }
 
 // Write is the rendering in form, with the default options: no particular
