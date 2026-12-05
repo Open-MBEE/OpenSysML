@@ -202,3 +202,23 @@ func TestReadDrawioCompressedDesktopRenameAndNote(t *testing.T) {
 		t.Errorf("reported %v %d %v %v, want nothing", imp.Unmatched, len(imp.Unknown), imp.Deleted, imp.Notices)
 	}
 }
+
+func TestReadDrawioRefusesPagesInflatingPastTheLimitTogether(t *testing.T) {
+	var deflated bytes.Buffer
+	w, err := flate.NewWriter(&deflated, flate.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(bytes.Repeat([]byte("<"), drawioInflateLimit/2+1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	page := `<diagram name="x">` + base64.StdEncoding.EncodeToString(deflated.Bytes()) + `</diagram>`
+	_, err = ReadDrawio([]byte(`<mxfile>`+page+page+`</mxfile>`), "")
+	var fileErr *DrawioFileError
+	if !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "inflate past 64 MiB together") {
+		t.Fatalf("err = %v, want the file's inflate limit", err)
+	}
+}

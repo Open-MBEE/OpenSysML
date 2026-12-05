@@ -197,6 +197,8 @@ type drawioPageScanner struct {
 	text    strings.Builder
 	model   bytes.Buffer
 	enc     *xml.Encoder
+	// inflated counts the bytes the compressed pages decoded to so far.
+	inflated int
 }
 
 func (s *drawioPageScanner) token(token xml.Token) error {
@@ -262,6 +264,9 @@ func (s *drawioPageScanner) end(tok xml.EndElement) error {
 			if err != nil {
 				return &DrawioFileError{Message: "page " + strconv.Quote(s.current.name) + " holds no model", Err: err}
 			}
+			if s.inflated += len(decoded); s.inflated > drawioInflateLimit {
+				return &DrawioFileError{Message: fmt.Sprintf("the file's pages inflate past %d MiB together", drawioInflateLimit>>20)}
+			}
 			s.current.model = decoded
 		}
 		s.pages = append(s.pages, *s.current)
@@ -291,8 +296,8 @@ func (s *drawioPageScanner) encode(tok xml.Token) error {
 	return nil
 }
 
-// drawioInflateLimit bounds the XML a compressed page may inflate to, so a
-// small file cannot exhaust memory.
+// drawioInflateLimit bounds the XML a compressed page, and a file's compressed
+// pages together, may inflate to, so a small file cannot exhaust memory.
 const drawioInflateLimit = 64 << 20
 
 // decodeDrawioDiagram undoes draw.io's compressed page encoding: base64, raw
