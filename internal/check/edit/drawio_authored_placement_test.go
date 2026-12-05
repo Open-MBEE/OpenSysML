@@ -132,3 +132,40 @@ func TestDrawioImportPlacesPartsDrawnInAGroup(t *testing.T) {
 		}
 	}
 }
+
+// A line the view draws as a line places nothing, so a view laid out automatically stays so: both machines are drawn again.
+func TestDrawioImportPinsNothingForALineBesideAnotherStateMachine(t *testing.T) {
+	const source = `package Demo {
+	state def M {
+		state off;
+		state on;
+		transition go first off then on;
+	}
+	state def N {
+		state a;
+		state b;
+	}
+	view modes : StandardViewDefinitions::StateTransitionView {
+		expose M::**;
+		expose N::**;
+	}
+}
+`
+	m, rendering, options := drawioModel(t, source, "Demo::modes")
+	document, exported := drawioExport(t, rendering, options)
+	on := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == "Demo::M::on" })
+	off := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == "Demo::M::off" })
+	edited := drawioDraw(document, drawioLineCell("u2", "t1", on.ID, off.ID))
+	imp, content, re := drawioReexport(t, m, drawioImporter(t, rendering, options), "Demo::modes", edited)
+	if !strings.Contains(content, "transition t1 first on then off;") || strings.Contains(content, "DiagramLayout") || len(imp.Notices) != 0 {
+		t.Fatalf("want the transition authored and nothing placed (notices %q):\n%s", imp.Notices, content)
+	}
+	for _, fqn := range []string{"Demo::M", "Demo::M::on", "Demo::M::off", "Demo::N", "Demo::N::a", "Demo::N::b"} {
+		if drawioFirst(re, func(c *view.DrawioCell) bool { return c.Vertex && c.FQN == fqn }) == nil {
+			t.Errorf("%s is not drawn again:\n%s", fqn, content)
+		}
+	}
+	if drawioFirst(re, func(c *view.DrawioCell) bool { return c.Edge && c.FQN == "Demo::M::t1" }) == nil {
+		t.Errorf("transition t1 is not drawn again as a line:\n%s", content)
+	}
+}

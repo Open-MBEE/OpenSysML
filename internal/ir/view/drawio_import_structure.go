@@ -161,9 +161,23 @@ func (imp *DrawioImport) unplace(dropped func(DrawioEdit) bool) {
 		imp.unplaced[e.Cell] = true
 		return true
 	})
-	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
-		return len(e.For) > 0 && !slices.ContainsFunc(e.For, func(cell string) bool { return !imp.unplaced[cell] })
-	})
+	// A placing stated only for dropped ones goes with them, and so does what was stated for it in turn.
+	for more := true; more; {
+		more = false
+		var gone []string
+		imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
+			if len(e.For) == 0 || slices.ContainsFunc(e.For, func(cell string) bool { return !imp.unplaced[cell] }) {
+				return false
+			}
+			gone = append(gone, e.Cell)
+			return true
+		})
+		for _, cell := range gone {
+			if !imp.unplaced[cell] && !slices.ContainsFunc(imp.Edits, func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && e.Cell == cell }) {
+				imp.unplaced[cell], more = true, true
+			}
+		}
+	}
 }
 
 // Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
