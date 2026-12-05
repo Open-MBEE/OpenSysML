@@ -14,11 +14,12 @@ before(() => {
 const PLANT = readFileSync(join(repoRoot, "conformance/fixtures/import_diagram.sysml"), "utf8");
 
 // The draw.io file RenderView writes of the fixture's view, as the scenarios hold it.
-const EXPORT: string = (
+const scenarios = (
   JSON.parse(readFileSync(join(repoRoot, "conformance/scenarios/22-import-diagram.json"), "utf8")) as {
     scenarios: { id: string; request: { content: string } }[];
   }
-).scenarios.find((s) => s.id === "import_diagram/untouched_export_changes_nothing")!.request.content;
+).scenarios;
+const EXPORT = scenarios.find((s) => s.id === "import_diagram/untouched_export_changes_nothing")?.request.content ?? "";
 
 const LABEL = 'label="«part»&#xA;pump"';
 
