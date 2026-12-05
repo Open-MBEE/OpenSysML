@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -51,11 +52,16 @@ func (s *Server) foldingClient() foldingClient {
 // FoldingRanges answers a document's folding ranges: every `{ }` body, comment and
 // run of line notes or imports that spans more than one line.
 func (s *Server) FoldingRanges(ctx context.Context, params *protocol.FoldingRangeParams) ([]protocol.FoldingRange, error) {
-	doc := s.document(uriToName(params.TextDocument.URI))
+	return s.foldingRangesIn(params.TextDocument.URI, allLines), nil
+}
+
+// foldingRangesIn answers the document's folding ranges lying wholly within w.
+func (s *Server) foldingRangesIn(docURI uri.URI, w lineWindow) []protocol.FoldingRange {
+	doc := s.document(uriToName(docURI))
 	if doc == nil {
-		return nil, nil
+		return nil
 	}
-	return foldingRanges(positionsOf(doc), s.foldingClient()), nil
+	return foldingRanges(positionsOf(doc), s.foldingClient(), w)
 }
 
 // fold is one foldable region: the offsets it hides between, and how deeply it nests.
@@ -65,14 +71,18 @@ type fold struct {
 	depth      int
 }
 
-// foldingRanges lexes the content and returns its folds in document order, at most
-// one a line, the outermost kept when the client's limit is exceeded.
-func foldingRanges(pos positions, client foldingClient) []protocol.FoldingRange {
+// foldingRanges lexes the content and returns its folds within w in document order,
+// at most one a line, the outermost kept when they exceed the client's limit.
+func foldingRanges(pos positions, client foldingClient, w lineWindow) []protocol.FoldingRange {
 	out := []protocol.FoldingRange{}
+	var depths []int
 	startLines := map[uint32]bool{}
-	for _, f := range limitFolds(collectFolds(pos.content), client.limit) {
+	for _, f := range collectFolds(pos.content) {
 		start, end := pos.position(f.start), pos.position(f.end)
-		if client.lineOnly && f.kind == "" {
+		if !w.has(int(start.Line)) || !w.has(int(end.Line)) {
+			continue
+		}
+		if client.lineOnly && f.kind == "" && end.Line > 0 {
 			// The line of the closing brace stays visible under the folded body.
 			end = protocol.Position{Line: end.Line - 1}
 		}
@@ -85,19 +95,28 @@ func foldingRanges(pos positions, client foldingClient) []protocol.FoldingRange 
 			r.StartCharacter, r.EndCharacter = &start.Character, &end.Character
 		}
 		out = append(out, r)
+		depths = append(depths, f.depth)
 	}
-	return out
+	return limitFolds(out, depths, client.limit)
 }
 
-// limitFolds keeps at most limit folds, dropping the most deeply nested first.
-func limitFolds(folds []fold, limit int) []fold {
-	if limit <= 0 || len(folds) <= limit {
-		return folds
+// limitFolds keeps at most limit ranges in their order, dropping the most deeply
+// nested first; depths[i] is how deeply ranges[i] nests.
+func limitFolds(ranges []protocol.FoldingRange, depths []int, limit int) []protocol.FoldingRange {
+	if limit <= 0 || len(ranges) <= limit {
+		return ranges
 	}
-	byDepth := slices.Clone(folds)
-	slices.SortStableFunc(byDepth, func(a, b fold) int { return cmp.Compare(a.depth, b.depth) })
-	kept := byDepth[:limit]
-	slices.SortStableFunc(kept, func(a, b fold) int { return cmp.Compare(a.start, b.start) })
+	order := make([]int, len(ranges))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(depths[a], depths[b]) })
+	order = order[:limit]
+	slices.Sort(order)
+	kept := make([]protocol.FoldingRange, 0, limit)
+	for _, i := range order {
+		kept = append(kept, ranges[i])
+	}
 	return kept
 }
 
@@ -109,6 +128,7 @@ func collectFolds(content []byte) []fold {
 	notes := run{kind: protocol.FoldingRangeKindComment}
 	imports := run{kind: protocol.FoldingRangeKindImports}
 	statementStart, inImport := true, false
+	importBody := -1 // index in open of the `{` of an import's body, when inside one
 	lx := lexer.New(source.New("", content))
 	prevEnd := 0
 	for {
@@ -139,13 +159,23 @@ func collectFolds(content []byte) []fold {
 			}
 		}
 		folds = notes.flush(folds)
-		startsImport := statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import"
-		if startsImport {
+		closesImport := tok.Kind == lexer.RBrace && importBody == len(open)-1
+		switch {
+		case importBody >= 0:
+			// An import's body belongs to the import, so the run goes on past it.
+			if closesImport {
+				imports.extend(tok.Span.Offset, tok.Span.End(), imports.depth)
+				importBody = -1
+			}
+		case statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import":
 			inImport = true
 			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
-		} else if inImport {
+		case inImport:
 			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
-		} else if !(statementStart && isVisibility(tok)) {
+			if tok.Kind == lexer.LBrace {
+				importBody = len(open)
+			}
+		case !(statementStart && isVisibility(tok)):
 			folds = imports.flush(folds)
 		}
 		switch tok.Kind {
@@ -153,7 +183,6 @@ func collectFolds(content []byte) []fold {
 			open = append(open, tok.Span.End())
 			statementStart, inImport = true, false
 		case lexer.RBrace:
-			folds = imports.flush(folds)
 			if n := len(open); n > 0 {
 				folds = append(folds, fold{open[n-1], tok.Span.Offset, "", n - 1})
 				open = open[:n-1]

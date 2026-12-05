@@ -128,6 +128,7 @@ func TestFoldingRangesOfMalformedTextNeitherFailNorCrossAnUnopenedBrace(t *testi
 		"import A::*; // why\nimport B::*;\n":   {"0-1 imports"},
 		"part p; // a\n// b\n// c\n":            {"1-2 comment"},
 		"// a\n\n// b\n":                        nil,
+		"import A::* {\n\tdoc /* d */\n}\nimport B::*;\npart p;\n":          {"0-3 imports"},
 		"doc /* d */ import A::*;\nprivate import B::*;\nprivate part p;\n": {"0-1 imports"},
 	} {
 		got := foldsOf(t, src, &protocol.FoldingRangeClientCapabilities{LineFoldingOnly: new(true)})
@@ -161,5 +162,28 @@ func TestInitializeAdvertisesFoldingRanges(t *testing.T) {
 	result := asJSON(w.call("initialize", `{"capabilities":{}}`))
 	if !strings.Contains(result, `"foldingRangeProvider":true`) {
 		t.Errorf("initialize result does not advertise folding ranges: %s", result)
+	}
+}
+
+func TestFoldingRangeLimitCountsOnlyTheRangesAnswered(t *testing.T) {
+	src := "part def A { part x; }\npart def B { part y; }\npackage P {\n\tpart def C {\n\t\tpart z;\n\t}\n}\n"
+	client := &protocol.FoldingRangeClientCapabilities{LineFoldingOnly: new(true), RangeLimit: new(uint32(2))}
+	if got, want := foldsOf(t, src, client), []string{"2-5", "3-4"}; !slices.Equal(got, want) {
+		t.Errorf("folding ranges = %v, want %v", got, want)
+	}
+}
+
+// A window is a notebook cell's lines: a fold another cell closes is not in it, and
+// the limit is spent on the cell's own folds.
+func TestFoldingRangesInAWindowAreTheOnesWhollyInside(t *testing.T) {
+	src := "package P {\n\tpart a;\n}\npart def B {\n\tpart b;\n}\n"
+	pos := positionsFor([]byte(src))
+	lineOnly := foldingClient{lineOnly: true, limit: 1}
+	if got := foldingRanges(pos, lineOnly, lineWindow{0, 2}); len(got) != 0 {
+		t.Errorf("folds of the lines before the closing brace = %v, want none", got)
+	}
+	got := foldingRanges(pos, lineOnly, lineWindow{3, 6})
+	if len(got) != 1 || got[0].StartLine != 3 || got[0].EndLine != 4 {
+		t.Errorf("folds of the second declaration's lines = %v, want 3-4", got)
 	}
 }
