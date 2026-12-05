@@ -442,11 +442,19 @@ func TestImportDiagramReadsARenamedEmptyPageByItsNameUnlessAuthoring(t *testing.
 		t.Fatal(err)
 	}
 
-	// A layout-only import reads the page as the view its name states, as it did before the root cell recorded one.
-	for _, selector := range [][]string{{"-view", "Plant::otherView"}, nil} {
-		got := runFiles(t, binary, []string{modelPath}, append([]string{"-import-diagram", file, "-dry-run"}, selector...)...)
-		if got.status != exitHolds || strings.Contains(got.output(), "Plant::loopView") {
-			t.Errorf("%v: exit status = %d, want the page read as Plant::otherView's\n%s", selector, got.status, got.output())
+	// A layout-only import reads the page as the view its name states: develop's output on this file, byte for byte.
+	want := "✓ package Plant\n"
+	for _, gone := range []string{"Plant::Loop", "Plant::Loop::pump", "Plant::Loop::spare", "composition Plant::Loop → Plant::Loop::pump", "composition Plant::Loop → Plant::Loop::spare"} {
+		want += file + ": " + gone + " was deleted from the file; the element stays in the model\n"
+	}
+	want += file + ": nothing differs from the rendering of Plant::otherView; nothing to import\n"
+	for _, args := range [][]string{{"-view", "Plant::otherView"}, {"-view", "Plant::otherView", "-dry-run"}, nil, {"-dry-run"}} {
+		got := runFiles(t, binary, []string{modelPath}, append([]string{"-import-diagram", file}, args...)...)
+		if got.status != exitHolds || got.stdout != "" || got.stderr != want {
+			t.Errorf("%v: exit status = %d, stdout %q, stderr:\n%s\nwant exit 0, no stdout and stderr:\n%s", args, got.status, got.stdout, got.stderr, want)
+		}
+		if written, err := os.ReadFile(modelPath); err != nil || string(written) != model {
+			t.Errorf("%v: the model is rewritten (error %v):\n%s", args, err, written)
 		}
 	}
 	// An authoring import deletes what a page lacks, so it reads the page as the view it was exported from.

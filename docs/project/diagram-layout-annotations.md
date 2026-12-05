@@ -610,7 +610,8 @@ exposes by name) is added and reported as not placed. A line is drawn again as t
 as a node of its own, never as a line between two states, and one with no name it does not draw.
 A named line the view draws as a node is given a `Layout` at the middle of the line the file drew,
 so the node stands where the line ran. A shape drawn inside a draw.io group, which declares nothing,
-is declared and placed in the element the group is drawn in. A page left with no cell is the page of
+is declared and placed in the element the group is drawn in, at its own position on the page; the group
+itself is not kept, and the next export draws its shapes ungrouped. A page left with no cell is the page of
 the view the export recorded on it, whatever its tab was renamed to; the layout-only import still reads
 such a page by its name.
 A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
