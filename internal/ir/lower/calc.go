@@ -499,7 +499,7 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				inherits := param.Default == 0
 				// A redeclaration binding no value keeps the inherited one, written in the scope of
 				// the calc that stated it: a fixed binding, else the first general's default.
-				for _, other := range nearestGeneralFirst(merged, params, chain) {
+				for _, other := range firstGeneralFirst(merged, params, link, env) {
 					if inherited := params[other].Default; inherits && inherited != 0 &&
 						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
 						param.Default = inherited
@@ -600,18 +600,21 @@ func redefinesByPosition(sym *symbols.Symbol, param program.CalcParam, env CalcE
 	return false
 }
 
-// nearestGeneralFirst orders the inputs at slots by the calc that last declared each, the
-// later in chain first: the order the specializing calc names its generals in.
-func nearestGeneralFirst(slots []int, params []program.CalcParam, chain []*symbols.Symbol) []int {
-	declarer := func(slot int) int {
+// firstGeneralFirst orders the inputs at slots by the general of link each reaches it
+// through, in the order link states its generals.
+func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Symbol, env CalcEnv) []int {
+	generals := env.Semantics.DirectSupertypes(link)
+	general := func(slot int) int {
 		owner := params[slot].Owner
 		if declarations := params[slot].Declarations; len(declarations) > 0 {
 			owner = declarations[len(declarations)-1].Owner
 		}
-		return slices.Index(chain, owner)
+		return slices.IndexFunc(generals, func(g *symbols.Symbol) bool {
+			return g == owner || slices.Contains(env.Semantics.MemberSources(g), owner)
+		})
 	}
 	out := slices.Clone(slots)
-	slices.SortStableFunc(out, func(a, b int) int { return declarer(b) - declarer(a) })
+	slices.SortStableFunc(out, func(a, b int) int { return general(a) - general(b) })
 	return out
 }
 

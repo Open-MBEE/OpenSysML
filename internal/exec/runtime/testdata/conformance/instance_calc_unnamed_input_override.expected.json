@@ -35,6 +35,9 @@
     "lowHighNamed": {"type": "Integer", "value": 1},
     "lowHighClause": {"type": "Integer", "value": 1},
     "highLowClause": {"type": "Integer", "value": 1},
+    "childHigh": {"type": "Integer", "value": 1},
+    "highChild": {"type": "Integer", "value": 3},
+    "childHighClause": {"type": "Integer", "value": 1},
     "er": {"type": "Integer", "value": 47}
   }
 }

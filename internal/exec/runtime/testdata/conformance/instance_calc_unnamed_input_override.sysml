@@ -40,6 +40,10 @@ package test {
 	calc def LowHighNamed :> Low, High { in c :>> a, p; }
 	calc def LowHighClause :> Low, High { in :>> a, p; }
 	calc def HighLowClause :> Low, High { in :>> p, a; }
+	calc def LowChild :> Low { }
+	calc def ChildHigh :> LowChild, High { in : Integer; }
+	calc def HighChild :> High, LowChild { in : Integer; }
+	calc def ChildHighClause :> LowChild, High { in :>> p, a; }
 
 	part def Direct {
 		calc c : M;
@@ -75,6 +79,9 @@ package test {
 		attribute lowHighNamed : Integer = LowHighNamed();
 		attribute lowHighClause : Integer = LowHighClause();
 		attribute highLowClause : Integer = HighLowClause();
+		attribute childHigh : Integer = ChildHigh();
+		attribute highChild : Integer = HighChild();
+		attribute childHighClause : Integer = ChildHighClause();
 		attribute crossed : Integer = Crossed(n = 2);
 		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }
