@@ -2,10 +2,11 @@ package passes
 
 import (
 	"fmt"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -168,6 +169,92 @@ func TestInferredBodyParameterTypeQuickFix(t *testing.T) {
 	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
 		if after := specificationTypingDiags(t, mode, `attribute m = vs.{ in v : Vehicle; v.mass };`); len(after) != 0 {
 			t.Errorf("after the fix (%v): got %v, want none", mode, after)
+		}
+	}
+}
+
+// fixedBy is src after every fix of diags is applied.
+func fixedBy(src string, diags []diag.Diagnostic) string {
+	var edits []diag.Edit
+	for _, d := range diags {
+		for _, fix := range d.Fixes {
+			edits = append(edits, fix.Edits...)
+		}
+	}
+	slices.SortFunc(edits, func(a, b diag.Edit) int { return b.Span.Offset - a.Span.Offset })
+	for _, edit := range edits {
+		src = src[:edit.Span.Offset] + edit.NewText + src[edit.Span.Offset+edit.Span.Len:]
+	}
+	return src
+}
+
+// wantFixedClean wants the fixes of member's one reliance warning to write declared in
+// its place and to leave nothing to report under either conformance mode.
+func wantFixedClean(t *testing.T, member, declared string) {
+	t.Helper()
+	diags := specificationTypingDiags(t, diag.ConformanceDefault, member)
+	if _, relied := inferredTypingDiags(diags); len(diags) != 1 || len(relied) != 1 {
+		t.Fatalf("got %v, want one reliance warning", diags)
+	}
+	if fixed := fixedBy(member, rebased(diags, -strings.Index(specificationTypingModel, "%s"))); fixed != declared {
+		t.Fatalf("fixes wrote %q, want %q", fixed, declared)
+	}
+	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
+		if after := specificationTypingDiags(t, mode, declared); len(after) != 0 {
+			t.Errorf("after the fixes (%v): got %v, want none", mode, after)
+		}
+	}
+}
+
+// rebased moves the fixes of diags by delta, from the model's offsets to the member's.
+func rebased(diags []diag.Diagnostic, delta int) []diag.Diagnostic {
+	out := make([]diag.Diagnostic, len(diags))
+	for i, d := range diags {
+		out[i] = d
+		out[i].Fixes = nil
+		for _, fix := range d.Fixes {
+			moved := diag.Fix{Title: fix.Title}
+			for _, edit := range fix.Edits {
+				edit.Span.Offset += delta
+				moved.Edits = append(moved.Edits, edit)
+			}
+			out[i].Fixes = append(out[i].Fixes, moved)
+		}
+	}
+	return out
+}
+
+// The fix writes a type no bare name reaches by its qualified name, each segment quoted
+// as notation needs.
+func TestInferredBodyParameterTypeQuickFixQuotesNames(t *testing.T) {
+	wantFixedClean(t,
+		`package 'My Pkg' { part def 'My Vehicle' { attribute mass : Real; } }
+	part ws : 'My Pkg'::'My Vehicle'[*];
+	attribute m = ws.{ in w; w.mass };`,
+		`package 'My Pkg' { part def 'My Vehicle' { attribute mass : Real; } }
+	part ws : 'My Pkg'::'My Vehicle'[*];
+	attribute m = ws.{ in w : P::'My Pkg'::'My Vehicle'; w.mass };`)
+}
+
+// A member read in a nested body through an outer untyped parameter is fixed on the
+// outer body, where that parameter is declared.
+func TestInferredBodyParameterTypeQuickFixReachesOuterBody(t *testing.T) {
+	wantFixedClean(t,
+		`attribute ok = vs->forAll{ in v; flags->exists{ in f : Boolean; v.mass > 1.0 } };`,
+		`attribute ok = vs->forAll{ in v : Vehicle; flags->exists{ in f : Boolean; v.mass > 1.0 } };`)
+}
+
+// An error the specification's typing shares stays one on an expression that also relies
+// on the inferred typing: a selection's predicate decides neither its type nor its count.
+func TestSpecifiedErrorStaysAroundInferredReliance(t *testing.T) {
+	for _, member := range []string{
+		`part v1 : Vehicle; part two : Vehicle[2] = v1.?{ in v; v.mass > 1.0 };`,
+		`part b : Boat = vs.?{ in v; v.mass > 1.0 };`,
+	} {
+		diags := specificationTypingDiags(t, diag.ConformanceDefault, member)
+		errs := errorsOf(diags)
+		if _, relied := inferredTypingDiags(diags); len(diags) != 2 || len(relied) != 1 || len(errs) != 1 || errs[0].Source != "type" {
+			t.Errorf("%s: got %v, want the binding error beside one reliance warning", member, diags)
 		}
 	}
 }

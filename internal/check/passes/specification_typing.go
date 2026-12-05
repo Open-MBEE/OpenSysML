@@ -3,7 +3,6 @@ package passes
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -72,10 +71,11 @@ func (s *specificationTyping) reconcile(p Pass, name string, failures []source.S
 		return diags
 	}
 	_, elementScoped := p.(ElementScoped)
-	if s.failed && p.Level() > s.failedLevel && !elementScoped {
-		return s.aroundFailures(p.Level(), diags)
-	}
-	s.spec.SetFailures(append(spansBelow(s.byLevel, p.Level()), failures...))
+	// Past a finding of the specification's typing alone, p under it only confirms
+	// the errors it shares; what it adds follows from that finding and is dropped.
+	below := spansBelow(s.byLevel, p.Level())
+	confirming := s.failed && p.Level() > s.failedLevel && !elementScoped
+	s.spec.SetFailures(append(below, failures...))
 	specified := p.Run(s.spec, name, s.root)
 	s.spec.SetFailures(nil)
 
@@ -92,11 +92,14 @@ func (s *specificationTyping) reconcile(p Pass, name string, failures []source.S
 		key := finding{d.Code, d.Span}
 		if unmatched[key] > 0 {
 			unmatched[key]--
-		} else if d.Severity == diag.SeverityError {
+		} else if d.Severity == diag.SeverityError && (!confirming || around(below, d.Span)) {
 			d.Severity = diag.SeverityWarning
 			d.Message += noteInferredTyping
 		}
 		out = append(out, d)
+	}
+	if confirming {
+		return out
 	}
 	matched := map[finding]int{}
 	for _, d := range diags {
@@ -125,57 +128,49 @@ func (s *specificationTyping) reconcile(p Pass, name string, failures []source.S
 	return out
 }
 
-// aroundFailures rates as inferred each error of diags on an expression holding a finding
-// of the specification's typing alone below level, which that typing never came to judge.
-func (s *specificationTyping) aroundFailures(level PassLevel, diags []diag.Diagnostic) []diag.Diagnostic {
-	failures := spansBelow(s.byLevel, level)
-	out := make([]diag.Diagnostic, 0, len(diags))
-	for _, d := range diags {
-		if d.Severity == diag.SeverityError && slices.ContainsFunc(failures, func(f source.Span) bool {
-			return encloses(d.Span, f) || encloses(f, d.Span)
-		}) {
-			d.Severity = diag.SeverityWarning
-			d.Message += noteInferredTyping
-		}
-		out = append(out, d)
-	}
-	return out
+// around reports span on an expression holding one of failures, or held by one.
+func around(failures []source.Span, span source.Span) bool {
+	return slices.ContainsFunc(failures, func(f source.Span) bool {
+		return encloses(span, f) || encloses(f, span)
+	})
 }
 
-// declareParameterFixes writes the inferred type on each untyped parameter of the
-// innermost body expression around span.
+// declareParameterFixes writes the inferred type on each untyped parameter of the body
+// expressions around span, outermost first.
 func (s *specificationTyping) declareParameterFixes(span source.Span) []diag.Fix {
-	body, scope := s.bodyAround(span)
-	if scope == nil {
-		return nil
-	}
 	var fixes []diag.Fix
-	for _, param := range body.Params {
-		if param.Type != nil || len(param.Relationships) > 0 || param.Name == "" {
+	for _, body := range s.bodiesAround(span) {
+		scope := s.scopes[body]
+		if scope == nil {
 			continue
 		}
-		sym, ok := scope.LookupLocal(param.Name)
-		if !ok {
-			continue
+		for _, param := range body.Params {
+			if param.Type != nil || len(param.Relationships) > 0 || param.Name == "" {
+				continue
+			}
+			sym, ok := scope.LookupLocal(param.Name)
+			if !ok {
+				continue
+			}
+			types := s.ctx.Model().BodyParameterElementTypes(sym)
+			if len(types) != 1 {
+				continue
+			}
+			typeName := s.nameFrom(scope, types[0])
+			if typeName == "" {
+				continue
+			}
+			fixes = append(fixes, diag.Fix{
+				Title: fmt.Sprintf("Declare `%s : %s`", source.NameText(param.Name), typeName),
+				Edits: []diag.Edit{diag.Insert(param.Span.Offset+param.Span.Len, " : "+typeName)},
+			})
 		}
-		types := s.ctx.Model().BodyParameterElementTypes(sym)
-		if len(types) != 1 {
-			continue
-		}
-		typeName := s.nameFrom(scope, types[0])
-		if typeName == "" {
-			continue
-		}
-		fixes = append(fixes, diag.Fix{
-			Title: fmt.Sprintf("Declare `%s : %s`", param.Name, typeName),
-			Edits: []diag.Edit{diag.Insert(param.Span.Offset+param.Span.Len, " : "+typeName)},
-		})
 	}
 	return fixes
 }
 
-// bodyAround is the innermost body expression around span and the scope it declares into.
-func (s *specificationTyping) bodyAround(span source.Span) (*ast.BodyExpr, *symbols.Scope) {
+// bodiesAround are the body expressions around span, outermost first.
+func (s *specificationTyping) bodiesAround(span source.Span) []*ast.BodyExpr {
 	if s.scopes == nil {
 		s.scopes = map[*ast.BodyExpr]*symbols.Scope{}
 		ast.Inspect(s.root, func(n ast.Node) bool {
@@ -186,31 +181,27 @@ func (s *specificationTyping) bodyAround(span source.Span) (*ast.BodyExpr, *symb
 		})
 		bodyScopes(s.ctx.Index.DocumentRoot(s.ctx.Name), s.scopes)
 	}
-	var body *ast.BodyExpr
+	var around []*ast.BodyExpr
 	for _, b := range s.bodies {
 		if encloses(b.Span(), span) {
-			body = b
+			around = append(around, b)
 		}
 	}
-	return body, s.scopes[body]
+	return around
 }
 
-// nameFrom is a name sym resolves by from scope: its own where that reaches it, else
-// its qualified name; empty where neither does.
+// nameFrom is a name sym resolves by from scope, as notation writes it: its own where
+// that reaches it, else its qualified name; empty where neither does.
 func (s *specificationTyping) nameFrom(scope *symbols.Scope, sym *symbols.Symbol) string {
 	resolver := s.ctx.Resolver()
 	if found, ok := resolver.LookupName(scope, sym.Name); ok && found == sym {
 		return source.NameText(sym.Name)
 	}
-	fqn := s.ctx.Index.GetFQN(sym)
-	if fqn == "" {
-		return ""
-	}
-	segments := strings.Split(fqn, "::")
+	segments := symbols.NameChain(sym)
 	if found, ok := resolver.ResolveSegments(scope, segments...); !ok || found != sym {
 		return ""
 	}
-	return fqn
+	return source.QualifiedNameOf(segments)
 }
 
 // encloses reports outer covering inner.
