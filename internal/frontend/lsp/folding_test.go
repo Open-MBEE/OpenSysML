@@ -129,6 +129,7 @@ func TestFoldingRangesOfMalformedTextNeitherFailNorCrossAnUnopenedBrace(t *testi
 		"part p; // a\n// b\n// c\n":            {"1-2 comment"},
 		"// a\n\n// b\n":                        nil,
 		"import A::* {\n\tdoc /* d */\n}\nimport B::*;\npart p;\n":          {"0-3 imports"},
+		"import A::* {\n\tdoc /* d */\n}\npart p;\n":                        {"0-1"},
 		"package P {\n\timport A::*\n}\nimport B::*;\nimport C::*;\n":       {"0-1", "3-4 imports"},
 		"doc /* d */ import A::*;\nprivate import B::*;\nprivate part p;\n": {"0-1 imports"},
 	} {

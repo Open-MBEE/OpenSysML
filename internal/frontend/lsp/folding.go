@@ -173,10 +173,12 @@ func collectFolds(content []byte) []fold {
 		case statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import":
 			inImport = true
 			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
+			imports.members++
 		case inImport:
 			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
 			if tok.Kind == lexer.LBrace {
 				importBody = len(open)
+				imports.bodied = true
 			}
 		case !(statementStart && isVisibility(tok)):
 			folds = imports.flush(folds)
@@ -213,6 +215,8 @@ type run struct {
 	start, end int
 	depth      int
 	active     bool
+	members    int  // the imports in a run of imports
+	bodied     bool // whether one of them has a `{ }` body
 }
 
 // extend adds [start, end) to the run, opening it at start when it is empty.
@@ -223,12 +227,13 @@ func (r *run) extend(start, end, depth int) {
 	r.end = end
 }
 
-// flush appends the run's fold, if it has one, and empties the run.
+// flush appends the run's fold, if it has one, and empties the run. A lone import
+// with a body has none: it folds as its body, which leaves the closing brace in view.
 func (r *run) flush(folds []fold) []fold {
-	if r.active {
+	if r.active && !(r.members == 1 && r.bodied) {
 		folds = append(folds, fold{r.start, r.end, r.kind, r.depth})
-		r.active = false
 	}
+	r.active, r.members, r.bodied = false, 0, false
 	return folds
 }
 
