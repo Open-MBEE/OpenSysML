@@ -33,6 +33,9 @@ type Context struct {
 	// ElementForm is the element form's ids, which name the elements the
 	// semantic side tables synthesize; nil when the host converts no form.
 	ElementForm func() ElementForm
+	// LibraryName is the qualified name of the standard-library element whose normative id is
+	// id, which no name can be decoded from; nil when the host links no library catalog.
+	LibraryName func(id string) (name string, ok bool)
 }
 
 // NewContext builds a conversion context over a symbol index.

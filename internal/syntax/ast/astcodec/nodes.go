@@ -667,6 +667,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Value)
 		e.nodes(n.Members)
 		e.w.Bool(n.HasBody)
+		e.prefixes(n.Prefixes)
 	case *ast.AssumeMember:
 		e.base(&n.NodeBase)
 		e.prefixes(n.Prefixes)
@@ -837,6 +838,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Condition)
 		e.node(n.Then)
 		e.node(n.Else)
+		e.prefixes(n.Prefixes)
 	case *ast.IfBranchNode:
 		e.base(&n.NodeBase)
 		e.w.Int(int64(n.Kind))
@@ -1018,6 +1020,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Receiver)
 		e.nodes(n.Members)
 		e.w.Bool(n.HasBody)
+		e.prefixes(n.Prefixes)
 	case *ast.SequenceExpr:
 		e.base(&n.NodeBase)
 		e.nodes(n.Elements)
@@ -1065,6 +1068,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		e.base(&n.NodeBase)
 		e.node(n.Target)
+		e.prefixes(n.Prefixes)
 	case *ast.TextualRepresentation:
 		e.base(&n.NodeBase)
 		e.ident(n.Ident)
@@ -1153,6 +1157,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.ident(n.Variable)
 		e.rels(n.VariableRelationships)
 		e.node(n.Collection)
+		e.prefixes(n.Prefixes)
 	}
 }
 
@@ -1187,6 +1192,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Value = d.node()
 		n.Members = d.nodes()
 		n.HasBody = d.r.Bool()
+		n.Prefixes = d.prefixes()
 	case *ast.AssumeMember:
 		d.base(&n.NodeBase)
 		n.Prefixes = d.prefixes()
@@ -1357,6 +1363,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Condition = d.node()
 		n.Then = typed[*ast.IfBranchNode](d)
 		n.Else = typed[*ast.IfBranchNode](d)
+		n.Prefixes = d.prefixes()
 	case *ast.IfBranchNode:
 		d.base(&n.NodeBase)
 		n.Kind = ast.IfBranchKind(d.r.Int())
@@ -1538,6 +1545,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Receiver = d.node()
 		n.Members = d.nodes()
 		n.HasBody = d.r.Bool()
+		n.Prefixes = d.prefixes()
 	case *ast.SequenceExpr:
 		d.base(&n.NodeBase)
 		n.Elements = d.nodes()
@@ -1585,6 +1593,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		d.base(&n.NodeBase)
 		n.Target = d.node()
+		n.Prefixes = d.prefixes()
 	case *ast.TextualRepresentation:
 		d.base(&n.NodeBase)
 		n.Ident = d.ident()
@@ -1673,5 +1682,6 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Variable = d.ident()
 		n.VariableRelationships = d.rels()
 		n.Collection = d.node()
+		n.Prefixes = d.prefixes()
 	}
 }

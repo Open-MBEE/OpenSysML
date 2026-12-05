@@ -321,8 +321,6 @@ func (ctx *Context) bindingsForFeature(typeSym *symbols.Symbol, name string) []l
 	return bindings
 }
 
-// bindingLinksNothing reports a binding with an end or connector multiplicity of [0],
-// which links no value and so constrains neither feature (KerML 1.0 §7.4.9.2).
 // bindingLinks is how many links the binding states it makes, its own lower bound; one, and
 // not stated, where it gives none.
 func (ctx *Context) bindingLinks(binding lower.Binding) (links int64, stated bool) {
@@ -334,15 +332,7 @@ func (ctx *Context) bindingLinks(binding lower.Binding) (links int64, stated boo
 }
 
 func (ctx *Context) bindingLinksNothing(binding lower.Binding) bool {
-	if r, ok := ctx.model.semantics.RangeIn(binding.Scope, binding.Multiplicity); ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0 {
-		return true
-	}
-	for _, end := range binding.Ends {
-		if r, ok := ctx.model.semantics.RangeIn(binding.Scope, end.Multiplicity); ok && r.Upper.Known && !r.Upper.Infinite && r.Upper.Value == 0 {
-			return true
-		}
-	}
-	return false
+	return binding.LinksNothing(ctx.model.semantics)
 }
 
 // bindingStatesLinks reports a binding stating how many links it makes, on itself or an end: one that may

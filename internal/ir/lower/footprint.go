@@ -436,8 +436,10 @@ func (f Footprint) DependentBy(g Footprint, rel Relation) bool {
 	return false
 }
 
-// placesMeet reports whether a place of the first move's, among as, may name the
+// PlacesMeet reports whether a place of the first move's, among as, may name the
 // value of one of the second's, among bs.
+func (rel Relation) PlacesMeet(as, bs []Place) bool { return rel.placesMeet(as, bs) }
+
 func (rel Relation) placesMeet(as, bs []Place) bool {
 	for _, a := range as {
 		for _, b := range bs {

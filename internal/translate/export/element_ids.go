@@ -1293,6 +1293,17 @@ func NewElementIDReader(documents []ElementIDDocument) *ElementIDReader {
 	return &ElementIDReader{documents: documents}
 }
 
+// Refused reports whether a parse the reader was given has a syntax error, which
+// Convert refuses: known without converting, so a host can ask before any read.
+func (r *ElementIDReader) Refused() bool {
+	if r == nil {
+		return false
+	}
+	return slices.ContainsFunc(r.documents, func(doc ElementIDDocument) bool {
+		return doc.File != nil && doc.Root != nil && len(doc.ParseDiags) > 0
+	})
+}
+
 // Read is the elementId written for the element declared at decl in document
 // doc, named fqn (ElementIDs.OfDeclaration), or why the model has none.
 func (r *ElementIDReader) Read(doc string, decl ast.Node, fqn string) (string, error) {

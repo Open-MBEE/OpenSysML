@@ -5,7 +5,7 @@
 # TestExamplesSweep fails on a row not here, on a count above the one here, on a row
 # here the run no longer produces, and on a ? key; a count that fell is re-recorded
 # with -update-agreement-ratchet.
-AcceptActionUsage::input	98	symbol-53
+AcceptActionUsage::input	99	symbol-53
 ActionDefinition::feature	12	symbol-51
 ActionDefinition::featureMembership	12	symbol-51
 ActionDefinition::member	12	symbol-51
@@ -262,7 +262,7 @@ OperatorExpression::parameter	16	symbol-54
 OwningMembership::visibility	1	export-05
 Package::documentation	2	export-57
 Package::ownedElement	3	symbol-02
-ParameterMembership::memberName	3708	symbol-85
+ParameterMembership::memberName	3712	symbol-85
 ParameterMembership::visibility	15	export-05
 PartDefinition::feature	1	symbol-51
 PartDefinition::featureMembership	1	symbol-51
@@ -380,7 +380,7 @@ RequirementUsage::membership	6	symbol-51
 RequirementUsage::shortName	5	export-57
 RequirementUsage::usage	6	symbol-51
 RequirementVerificationMembership::memberShortName	5	export-57
-ReturnParameterMembership::memberName	4138	symbol-85
+ReturnParameterMembership::memberName	4142	symbol-85
 ReturnParameterMembership::membershipOwningNamespace	2	export-56
 ReturnParameterMembership::owner	2	export-56
 ReturnParameterMembership::owningRelatedElement	2	export-56

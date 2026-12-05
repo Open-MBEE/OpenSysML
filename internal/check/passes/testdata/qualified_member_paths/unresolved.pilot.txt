@@ -1,0 +1,13 @@
+unresolved.sysml:23:20: error: Couldn't resolve reference to Feature 'u5::s'.
+unresolved.sysml:25:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:26:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:27:20: error: Couldn't resolve reference to Feature 'w::a'.
+unresolved.sysml:28:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:29:20: error: Couldn't resolve reference to Feature 'UD::subj'.
+unresolved.sysml:30:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:31:20: error: Couldn't resolve reference to Feature 'CD::result'.
+unresolved.sysml:32:20: error: Couldn't resolve reference to Feature 'Ca1::result'.
+unresolved.sysml:33:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:34:20: error: Couldn't resolve reference to Feature 'C::a'.
+unresolved.sysml:35:20: error: Must be an accessible feature (use dot notation for nesting)
+unresolved.sysml:36:20: error: Must be an accessible feature (use dot notation for nesting)

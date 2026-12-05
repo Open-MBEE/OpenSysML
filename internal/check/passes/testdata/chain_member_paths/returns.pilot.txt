@@ -1,0 +1,9 @@
+returns.sysml:13:28: error: Couldn't resolve reference to Element 'result'.
+returns.sysml:14:28: error: Couldn't resolve reference to Element 'r'.
+returns.sysml:16:28: error: Couldn't resolve reference to Element 'r'.
+returns.sysml:18:28: error: Couldn't resolve reference to Element 'r'.
+returns.sysml:19:28: error: Couldn't resolve reference to Element 'result'.
+returns.sysml:21:28: error: Couldn't resolve reference to Element 'result'.
+returns.sysml:22:28: error: Couldn't resolve reference to Element 's'.
+returns.sysml:24:34: error: Couldn't resolve reference to Element 'result'.
+returns.sysml:25:34: error: Couldn't resolve reference to Element 'r'.

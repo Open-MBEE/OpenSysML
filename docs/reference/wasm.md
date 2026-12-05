@@ -287,6 +287,8 @@ diagnostics and shared symbol facts.
 - `GetDiagnostics` returns the parser and validation diagnostics for a cached model.
 - `GetSymbol` returns the symbol's type, multiplicity, specialization and attribute facts, and
   the ids of its children, an unnamed member by its position (`Owner::@N`) as the service names it.
+  A member no scope declares (a transition's link parameter, trigger, guard, succession and
+  `transitionLink`) is listed under the element form's `@id`, which the core links the exporter to mint.
   `lookup` states whether `symbolId` is a qualified name (`LOOKUP_KIND_QUALIFIED_NAME`) or an
   element id (`LOOKUP_KIND_ELEMENT_ID`), each read only as that kind; without it the string is
   read name first, as the service's
@@ -352,8 +354,10 @@ Passing `-stdio` selects the sequential, `Content-Length`-framed JSON-RPC pipe i
 native and `wasip1` builds always use that pipe. Every other method answers Unimplemented
 with `<Method> is not served by sysml-wasm: it is served by sysml-grpc`.
 
-Measured on a `go1.25.11` `js/wasm` build with `-s -w -trimpath`: 35,311,967 raw bytes,
-8,722,361 bytes gzipped with gzip `-9`, and 6,087,934 bytes with Brotli `-q 11`.
+It is built without inlining in the module's own packages (`COMBINED_WASM_GCFLAGS` in the
+Makefile) to keep the download small. Measured on a `go1.27.4` `js/wasm` build with
+`-s -w -trimpath`: 47,230,036 raw bytes, 10,753,735 bytes gzipped with gzip `-9` (12,416,862
+with inlining), and about 7.9 MB with Brotli.
 
 The documentation homepage runs on this module. `make docs-engine-assets` builds it from
 the tree into `docs/assets/sysml-wasm.wasm.gz` (and the REPL's `sysml-repl.wasm.gz`), and

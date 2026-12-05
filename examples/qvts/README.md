@@ -804,7 +804,7 @@ SysML v2 REPL — %help for commands, Ctrl-D to exit
 Exit status: 0
 
 
-## 11. The answer as a `QVTS::QueryResult` view
+## 11. The answer as a `QVTSView::QueryResult` view
 
 `-as-view -` prints a query's answer as a view in place of its rows; `-as-view
 <file>` writes it to a file beside them. The view exposes the selected elements
@@ -819,7 +819,7 @@ $ bin/sysml examples/qvts/lander.sysml examples/qvts/queries.sysml -run-query QV
 ✓ package Lander
 ✓ package QVTSDemo
 package CabinMassResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view cabinMass : QueryResult {
 		expose Lander::lander::cabin;
@@ -844,7 +844,7 @@ $ bin/sysml examples/qvts/lander.sysml examples/qvts/queries.sysml -run-query QV
 ✓ package Lander
 ✓ package QVTSDemo
 package MisspelledNameResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view misspelledName : QueryResult {
 		expose Lander::lander;
@@ -872,7 +872,7 @@ $ bin/sysml examples/qvts/lander.sysml -query 'oslc.where=sysml:name="cabin"' -a
 ```text
 ✓ package Lander
 package AnswerResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view answer : QueryResult {
 		expose Lander::lander::cabin;
@@ -893,7 +893,7 @@ $ bin/sysml examples/qvts/lander.sysml -query 'oslc.where=sysml:nme="cabin"' -as
 ```text
 ✓ package Lander
 package AnswerResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view answer : QueryResult {
 		attribute :>> query = "oslc.where=sysml:nme=\"cabin\"";
