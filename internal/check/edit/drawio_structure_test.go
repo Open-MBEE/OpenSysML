@@ -1,6 +1,7 @@
 package edit
 
 import (
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -750,5 +751,103 @@ func TestDrawioImportDeletesFromAnExportWhoseIncludeDrewNothingMore(t *testing.T
 	_, imp := drawioAuthor(t, drawioImporter(t, plain, options), plain.View, drawioDelete(t, document, exported, spare.ID))
 	if len(imp.Structure) != 1 || imp.Structure[0].Target != "Demo::Vehicle::spare" {
 		t.Errorf("structure = %v (notices %q), want the spare deleted", imp.Structure, imp.Notices)
+	}
+}
+
+func TestDrawioImportPinsNothingForAShapeTheViewDoesNotDraw(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle {
+		part wheel : Wheel;
+	}
+	view vehicleView {
+		expose Vehicle;
+		expose Wheel;
+	}
+}
+`
+	m, rendering, options := drawioModel(t, source, "Demo::vehicleView")
+	document, _ := drawioExport(t, rendering, options)
+	edited := drawioDraw(document, drawioShapeCell("u1", "«part def» Battery", "1"))
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v (notices %q)", err, imp.Notices)
+	}
+	content := string(res.Content)
+	if !strings.Contains(content, "part def Battery;") {
+		t.Errorf("the authored model lacks Battery:\n%s", content)
+	}
+	// The file moved nothing: the nodes placed only to keep Battery company stay laid out automatically.
+	if strings.Contains(content, "Layout") {
+		t.Errorf("the model pins nodes the file did not move:\n%s", content)
+	}
+}
+
+func TestDrawioImportDeletesNothingFromAnEmptiedPageOfAnotherView(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle;
+	view wheelView {
+		expose Wheel;
+	}
+	view vehicleView {
+		expose Vehicle;
+	}
+}
+`
+	_, rendering, options := drawioModel(t, source, "Demo::wheelView")
+	document, exported := drawioExport(t, rendering, options)
+	emptied := drawioDelete(t, document, exported, drawioCellOf(t, exported, "part def", "Demo::Wheel").ID)
+	// The page name is all that names the view once the cells are gone, and anyone can retype it.
+	renamed := strings.ReplaceAll(emptied, `name="Demo::wheelView"`, `name="Demo::vehicleView"`)
+	if renamed == emptied {
+		t.Fatalf("the page is not named after its view:\n%s", emptied)
+	}
+	var mismatch *view.DrawioViewError
+	if file, err := view.ReadDrawio([]byte(renamed), "Demo::vehicleView"); !errors.As(err, &mismatch) {
+		t.Errorf("a page emptied for another view reads as %v (error %v), want it refused as no page of the view", file, err)
+	}
+	// Read for whatever view it holds, it is still the view it was exported from.
+	file, err := view.ReadDrawio([]byte(renamed), "")
+	if err != nil || file.View != "Demo::wheelView" {
+		t.Errorf("the renamed page reads as %v (error %v), want Demo::wheelView", file, err)
+	}
+}
+
+func TestDrawioExportRecordsAnIncludeThatDrawsOnlyALine(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle {
+		part front : Wheel;
+		part rear : Wheel;
+		connection axle connect front to rear;
+	}
+	view vehicleView {
+		expose Vehicle;
+	}
+}
+`
+	m := loadContent(t, "model.sysml", source)
+	_, plain, options := drawioModelOf(t, m, "Demo::vehicleView")
+	r, sem := m.resolver()
+	viewSym, err := m.viewNamed(0, "Demo::vehicleView", "", "no view")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renderer := view.NewRenderer(sem, r, nil)
+	renderer.SetIncluded(m.declared("Demo::Vehicle::axle"))
+	including, err := renderer.Render(viewSym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, _ := drawioExport(t, including, options)
+	without, _ := drawioExport(t, plain, options)
+	record := regexp.MustCompile(` render="[^"]*"`)
+	if record.ReplaceAllString(document, "") == record.ReplaceAllString(without, "") {
+		t.Fatal("the include draws nothing in this view")
+	}
+	if !strings.Contains(document, "include=1") {
+		t.Errorf("an export the include changed does not record it:\n%s", document)
 	}
 }
