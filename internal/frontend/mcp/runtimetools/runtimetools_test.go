@@ -443,6 +443,30 @@ func TestEvaluateSpellsTheValueAndTheError(t *testing.T) {
 	if msg := h.fails("evaluate", map[string]any{"modelHash": hash, "expression": "1", "unitSystem": "imperial"}); !strings.Contains(msg, "INVALID_ARGUMENT") {
 		t.Errorf("evaluate under an unknown unit system: %s", msg)
 	}
+	// The calc, action and analysis tools carry unitSystem to their RPCs as evaluate does.
+	units := []map[string]any{{"path": "units.sysml", "text": `package U {
+		private import SI::*;
+		private import USCustomaryUnits::*;
+		calc def Reach { 1 ['in'] + 25.4 [mm] }
+		action def Stretch { out total = 1 ['in'] + 25.4 [mm]; }
+		part thing;
+		analysis def Span { subject s; return total = 1 ['in'] + 25.4 [mm]; }
+	}`}}
+	var calc pb.EvaluateCalcResponse
+	_, out = h.ok("evaluate_calc", map[string]any{"sources": units, "symbolId": "U::Reach", "unitSystem": "si"}, &calc)
+	if calc.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("evaluate_calc under si names %q:\n%s", calc.GetUnitSystem(), out)
+	}
+	var action pb.ExecuteActionResponse
+	_, out = h.ok("execute_action", map[string]any{"sources": units, "actionSymbolId": "U::Stretch", "unitSystem": "us-customary"}, &action)
+	if action.GetUnitSystem() != "us-customary" || !strings.Contains(out, "[USCustomaryUnits::ft]") {
+		t.Errorf("execute_action under us-customary names %q:\n%s", action.GetUnitSystem(), out)
+	}
+	var analysis pb.RunAnalysisResponse
+	_, out = h.ok("run_analysis", map[string]any{"sources": units, "symbolId": "U::Span", "subjectSymbolId": "U::thing", "unitSystem": "si"}, &analysis)
+	if analysis.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("run_analysis under si names %q:\n%s", analysis.GetUnitSystem(), out)
+	}
 	resp.Reset()
 	_, out = h.ok("evaluate", map[string]any{"modelHash": hash, "expression": "nothing + 1"}, &resp)
 	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {

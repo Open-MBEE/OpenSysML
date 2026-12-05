@@ -423,9 +423,9 @@ const CapabilityElementProperties = "element_properties"
 // GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
 const CapabilityElementPropertiesImplied = "element_properties_implied"
 
-// CapabilityEvaluateUnitSystem names the capability of honouring EvaluateRequest.unit_system:
-// every computed quantity reported in the unit system the request names.
-const CapabilityEvaluateUnitSystem = "evaluate_unit_system"
+// CapabilityUnitSystem names the capability of honouring unit_system on Evaluate, EvaluateCalc,
+// ExecuteAction and RunAnalysis: every computed quantity reported in the unit system the request names.
+const CapabilityUnitSystem = "unit_system"
 
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
@@ -504,7 +504,7 @@ var capabilities = []string{
 	CapabilityRenderNodeShape,
 	CapabilityElementPropertiesImplied,
 	CapabilityGraphCutoffWarnings,
-	CapabilityEvaluateUnitSystem,
+	CapabilityUnitSystem,
 }
 
 type capabilityAvailability struct {
@@ -1480,9 +1480,7 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
-	if err := runtimeCtx.SetUnitSystem(unitSystem); err != nil {
-		return nil, statusErrorf(connect.CodeInvalidArgument, "%v", err)
-	}
+	reportIn(runtimeCtx, unitSystem)
 
 	var self *runtime.Instance
 	if subject != nil {
@@ -1519,7 +1517,7 @@ func (s *Service) unitSystemOf(name string) (semantics.UnitSystem, error) {
 	if name == "" {
 		return semantics.UnitSystemNone, nil
 	}
-	if err := s.requireCapability(CapabilityEvaluateUnitSystem); err != nil {
+	if err := s.requireCapability(CapabilityUnitSystem); err != nil {
 		return semantics.UnitSystemNone, err
 	}
 	system, err := semantics.ParseUnitSystem(name)
@@ -1530,6 +1528,15 @@ func (s *Service) unitSystemOf(name string) (semantics.UnitSystem, error) {
 		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "unknown unit system %q: expected %s or %s", name, semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
 	}
 	return system, nil
+}
+
+// reportIn has rt report computed quantities in system, which unitSystemOf read, and
+// returns what restores the system rt reported in before.
+func reportIn(rt *runtime.Context, system semantics.UnitSystem) func() {
+	was := rt.UnitSystem()
+	// Both are systems a context was already given or unitSystemOf parsed.
+	_ = rt.SetUnitSystem(system)
+	return func() { _ = rt.SetUnitSystem(was) }
 }
 
 // evalScope is the namespace a subject's features are named in: its own scope,
@@ -1627,6 +1634,19 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 
 // ExecuteAction executes an action definition
 func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.executeAction(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// executeAction answers ExecuteAction, reporting computed quantities in unitSystem.
+func (s *Service) executeAction(ctx context.Context, req *pb.ExecuteActionRequest, unitSystem semantics.UnitSystem) (*pb.ExecuteActionResponse, error) {
 	schedule, err := s.schedulePolicy(req.Schedule)
 	if err != nil {
 		return nil, err
@@ -1673,6 +1693,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	reportIn(runtimeCtx, unitSystem)
 	opts.apply(runtimeCtx)
 	var traceRecorder *runtime.TraceRecorder
 	if req.Trace {
@@ -1710,6 +1731,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 		// Inputs are read and the performer made again on each run's own context,
 		// so an object among them belongs to the run that binds it.
 		x, err := s.exploreWith(ctx, req.ActionSymbolId, schedule, analysis.Auto(), cached, opts, func(rt *runtime.Context) (runtime.Outcome, error) {
+			reportIn(rt, unitSystem)
 			inputs, resp, err := readInputs(rt)
 			if err != nil {
 				return runtime.Outcome{}, err

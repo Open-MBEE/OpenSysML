@@ -47,6 +47,7 @@ type ExecuteActionInput struct {
 	ClockStep         float64                   `json:"clockStep,omitempty" jsonschema:"the step in seconds the run's clock ticks by (sysml -clock-step); 0 is a continuous clock"`
 	Trace             bool                      `json:"trace,omitempty" jsonschema:"also answer the run's typed trace (token steps, waits, accepts, decisions, assignments, completion), up to a failure; unavailable under explore"`
 	Events            []string                  `json:"events,omitempty" jsonschema:"signals or items to post to the performer in order, each once every token of the run waits (the REPL's %send); needs performerSymbolId"`
+	UnitSystem        string                    `json:"unitSystem,omitempty" jsonschema:"the unit system every computed quantity is reported in (sysml -unit-system): si or us-customary; empty leaves each result in the unit its operation gives"`
 }
 
 // ExecuteStateInput runs a state machine.
@@ -156,7 +157,8 @@ func (g *group) registerRuntime(s *mcp.Server) {
 			"bounded by the service's OPENSYSML_MAX_* budgets; a budget hit is reported in `error`. `advance`, `seed`, `draws` and " +
 			"`clockStep` are the run options of `sysml -advance`, `-seed`, `-draws` and `-clock-step`. With `trace` the answer also " +
 			"carries every record the run made (token steps, waits, accepts, decisions, assignments, completion), up to a failure; " +
-			"`events` are posted to the performer in order, each once every token waits. The result is the " +
+			"`events` are posted to the performer in order, each once every token waits. `unitSystem` reports every computed " +
+			"quantity in one unit system, si or us-customary, and the answer names it. The result is the " +
 			"ExecuteActionResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Execute action"),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in ExecuteActionInput) (*mcp.CallToolResult, Result, error) {
