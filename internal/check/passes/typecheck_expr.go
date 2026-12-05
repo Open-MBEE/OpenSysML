@@ -1695,8 +1695,8 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
 }
 
-// loweredInputs gives a calc's parameters the inputs of lowering: those it merges into one
-// redefining several are dropped, and the rest take the order the runtime binds them in.
+// loweredInputs drops from a calc's parameters the inputs lowering merges into one
+// redefining several of them, so the call is checked against the list the runtime binds.
 func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
 	if !lower.IsCalcDecl(sym.Decl) {
 		return params
@@ -1705,14 +1705,12 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 	for _, p := range params {
 		declared[p.sym] = true
 	}
-	slot := make(map[*symbols.Symbol]int)
 	absorbed := make(map[*symbols.Symbol]bool)
 	valued := make(map[*symbols.Symbol]bool)
-	for i, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+	for _, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
 		if input.Sym == nil || !declared[input.Sym] {
 			continue
 		}
-		slot[input.Sym] = i
 		for _, declaration := range input.Declarations {
 			if declaration.Feature != input.Sym && declared[declaration.Feature] {
 				absorbed[declaration.Feature] = true
@@ -1720,26 +1718,16 @@ func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []
 			}
 		}
 	}
+	if len(absorbed) == 0 {
+		return params
+	}
 	kept := make([]parameter, 0, len(params))
-	var lowered []int
 	for _, p := range params {
 		if absorbed[p.sym] {
 			continue
 		}
-		if _, ok := slot[p.sym]; ok {
-			lowered = append(lowered, len(kept))
-		}
 		p.merged = valued[p.sym]
 		kept = append(kept, p)
-	}
-	// The lowered inputs trade places among themselves; every other parameter keeps its own.
-	inputs := make([]parameter, len(lowered))
-	for i, at := range lowered {
-		inputs[i] = kept[at]
-	}
-	slices.SortStableFunc(inputs, func(a, b parameter) int { return slot[a.sym] - slot[b.sym] })
-	for i, at := range lowered {
-		kept[at] = inputs[i]
 	}
 	return kept
 }
