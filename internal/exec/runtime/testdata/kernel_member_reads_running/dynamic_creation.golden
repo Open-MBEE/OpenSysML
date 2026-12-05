@@ -108,6 +108,7 @@ spaceSlices: [build]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [build]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::dynamic_creation::Root::build  [static-only pilot=decl]
 suboccurrences: [object of Running::dynamic_creation::Root::build::make1, object of Running::dynamic_creation::Root::build::w, object of Running::dynamic_creation::Root::build::make2]  [static-only pilot=decl]
 subperformances: [object of Running::dynamic_creation::Root::build::make1, object of Running::dynamic_creation::Root::build::w, object of Running::dynamic_creation::Root::build::make2]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -308,6 +309,7 @@ spaceSlices: [build]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [build]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [build, object of Running::dynamic_creation::Root::build, object of Running::dynamic_creation::Root::build]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::dynamic_creation::Root::build  [static-only pilot=decl]
 suboccurrences: [object of Running::dynamic_creation::Root::build::make1, object of Running::dynamic_creation::Root::build::w, object of Running::dynamic_creation::Root::build::make2]  [static-only pilot=decl]
 subperformances: [object of Running::dynamic_creation::Root::build::make1, object of Running::dynamic_creation::Root::build::w, object of Running::dynamic_creation::Root::build::make2]  [static-only pilot=decl]
 successors: empty  [populated pilot=decl]
@@ -463,5 +465,5 @@ build.timeEnclosedOccurrences->SequenceFunctions::includes(cars#(1)): constant f
 ## buckets
 populated: 48
 refused: 10
-static-only: 278
+static-only: 280
 undetermined: 110

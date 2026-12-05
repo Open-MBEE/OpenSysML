@@ -108,6 +108,7 @@ spaceSlices: [act]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [act]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::clock_wait::Root::act  [static-only pilot=decl]
 suboccurrences: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 subperformances: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -250,6 +251,7 @@ spaceSlices: [act]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [act]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::clock_wait::Root::act  [static-only pilot=decl]
 suboccurrences: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 subperformances: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -392,6 +394,7 @@ spaceSlices: [act]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [act]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [act, object of Running::clock_wait::Root::act, object of Running::clock_wait::Root::act]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::clock_wait::Root::act  [static-only pilot=decl]
 suboccurrences: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 subperformances: [object of Running::clock_wait::Root::act::w, object of Running::clock_wait::Root::act::m]  [static-only pilot=decl]
 successors: empty  [populated pilot=decl]
@@ -430,5 +433,5 @@ act.timeEnclosedOccurrences->SequenceFunctions::includes(self): constant false  
 ## buckets
 populated: 52
 refused: 15
-static-only: 243
+static-only: 246
 undetermined: 101
