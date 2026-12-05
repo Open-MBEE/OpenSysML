@@ -237,3 +237,13 @@ func TestLoadDrawioRefusesAFilePastTheLimit(t *testing.T) {
 		t.Fatalf("LoadDrawio = %q, %v", data, err)
 	}
 }
+
+// A geometry with several attributes that are no numbers names the same one on every run.
+func TestDrawioBoxNamesTheFirstBadAttributeOnEveryRun(t *testing.T) {
+	for range 64 {
+		_, err := drawioBoxOf(map[string]string{"x": "left", "y": "top", "width": "wide", "height": "tall"})
+		if err == nil || err.Error() != `x="left" is no number` {
+			t.Fatalf("got %v, want the x attribute named", err)
+		}
+	}
+}

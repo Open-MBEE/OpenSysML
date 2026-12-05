@@ -604,7 +604,10 @@ func (f *DrawioFile) resolveGeometry() error {
 // drawioBoxOf reads x, y, width and height attributes, each 0 when absent.
 func drawioBoxOf(attrs map[string]string) (DrawioBox, error) {
 	var box DrawioBox
-	for name, field := range map[string]*float64{"x": &box.X, "y": &box.Y, "width": &box.Width, "height": &box.Height} {
+	// The attributes are read in one order, so the first that is no number is the one named on every run.
+	fields := [...]*float64{&box.X, &box.Y, &box.Width, &box.Height}
+	for i, name := range [...]string{"x", "y", "width", "height"} {
+		field := fields[i]
 		text, ok := attrs[name]
 		if !ok || text == "" {
 			continue
