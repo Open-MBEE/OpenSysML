@@ -89,9 +89,10 @@ its own set after every change (an edit, an inserted, deleted or moved cell), an
 when the cell leaves the notebook or the notebook closes; a reference to a declaration in a
 later cell is reported as a warning from source `notebook`. Positions in a request are read in
 the cell; positions in an answer — hover and lens ranges, locations, text and workspace edits,
-document symbols, inlay hints, semantic tokens — are the cell's, and a location in another
+document symbols, inlay hints, folding ranges, semantic tokens — are the cell's, and a location in another
 open notebook's document names that notebook's cell. `textDocument/documentSymbol`,
-`codeLens` and `semanticTokens` on a cell answer that cell's part of the notebook;
+`codeLens`, `foldingRange` and `semanticTokens` on a cell answer that cell's part of the notebook
+(a fold that another cell opens or closes is in neither);
 `textDocument/formatting` on a cell formats that cell's lines, laying its statements out one
 per line with every edit within the cell. A cell's code lenses are its
 reference counts only: the kernel runs a cell, so the *Run* and *Evaluate* lenses, which hand

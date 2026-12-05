@@ -92,6 +92,14 @@ func (s *Server) cellRequest(ctx context.Context, req *jsonrpc2.Request, nb *not
 			}
 		}
 		return own, err
+	case protocol.MethodTextDocumentFoldingRange:
+		p, err := decodeParams[protocol.FoldingRangeParams](req)
+		if err != nil {
+			return nil, err
+		}
+		p.TextDocument.URI = docURI
+		ranges, err := s.FoldingRanges(ctx, p)
+		return cellFolds(ranges, cell), err
 	case protocol.MethodTextDocumentFormatting:
 		p, err := decodeParams[protocol.DocumentFormattingParams](req)
 		if err != nil {
@@ -524,5 +532,20 @@ func encodeValue(v any) any {
 	raw, _ := json.Marshal(v)
 	var out any
 	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+// cellFolds keeps the folding ranges lying wholly in the cell, in the cell's lines.
+func cellFolds(ranges []protocol.FoldingRange, cell *notebookCell) []protocol.FoldingRange {
+	out := []protocol.FoldingRange{}
+	first, end := uint32Clamp(cell.startLine), uint32Clamp(cell.startLine+cell.lines)
+	for _, r := range ranges {
+		if r.StartLine < first || r.EndLine >= end {
+			continue
+		}
+		r.StartLine -= first
+		r.EndLine -= first
+		out = append(out, r)
+	}
 	return out
 }
