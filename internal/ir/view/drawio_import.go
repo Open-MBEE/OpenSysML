@@ -19,6 +19,8 @@ import (
 type DrawioFile struct {
 	// View is the view the page's cells were rendered from, the writer's `view` attribute.
 	View string
+	// Palette is the palette the writer filled the page's cells from, its `palette` attribute; empty is none.
+	Palette Palette
 	// Page is the diagram's name, Pages every diagram name of the file in order.
 	Page  string
 	Pages []string
@@ -439,6 +441,9 @@ func (r *drawioModelReader) openCell(attrs map[string]string) error {
 	if n := len(r.objects); n > 0 {
 		o := r.objects[n-1]
 		cell.ID, cell.FQN, cell.Kind, cell.View, cell.Link, cell.Label = o["id"], o["fqn"], o["kind"], o["view"], o["link"], o["label"]
+		if palette, ok := ParsePalette(o["palette"]); ok && r.f.Palette == "" {
+			r.f.Palette = palette
+		}
 		r.objects[n-1] = nil
 	}
 	if cell.ID == "" {

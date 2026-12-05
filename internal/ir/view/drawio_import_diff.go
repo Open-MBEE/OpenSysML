@@ -170,6 +170,9 @@ type DrawioImporter struct {
 	ports   map[string]Port
 	// positioned is whether the rendering states a place for anything it draws.
 	positioned bool
+	// source and options are what the baseline was prepared from, for a file of another palette.
+	source  *Rendering
+	options Options
 }
 
 // DrawioImporter prepares the baseline that Import diffs edited files of this
@@ -187,7 +190,7 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 	if err != nil {
 		return nil, err
 	}
-	importer := &DrawioImporter{norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
+	importer := &DrawioImporter{source: r, options: options, norm: norm, drawn: r.drawn, w: w, base: base, positioned: placeRendering(r).positioned(), nodes: map[string]*Node{}, holders: map[string]*Node{}, ports: map[string]Port{}}
 	for _, node := range drawioNodes(norm.Roots) {
 		importer.nodes[node.ID] = node
 		for _, port := range node.Ports {
@@ -208,6 +211,16 @@ func (r *Rendering) DrawioImporter(options Options) (*DrawioImporter, error) {
 func (i *DrawioImporter) Import(file *DrawioFile) (*DrawioImport, error) {
 	if file.View != "" && file.View != i.norm.View {
 		return nil, &DrawioViewError{View: i.norm.View, Pages: []string{file.View}}
+	}
+	// A file written with a palette is diffed against the baseline of that palette, so its fills are no edits.
+	if file.Palette != "" && file.Palette != i.options.Palette {
+		options := i.options
+		options.Palette = file.Palette
+		filled, err := i.source.DrawioImporter(options)
+		if err != nil {
+			return nil, err
+		}
+		return filled.Import(file)
 	}
 	out := &DrawioImport{View: i.norm.View}
 	m := &drawioMatcher{norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
@@ -269,7 +282,7 @@ func drawioNodes(roots []*Node) []*Node {
 // turns each difference into an edit.
 type drawioMatcher struct {
 	renames []drawioRename
-	norm    *Rendering
+	norm  *Rendering
 	// drawn is the rendering's own record of what it drew; its normalization
 	// for the writer, a clone, carries none.
 	drawn      *Drawn

@@ -339,6 +339,9 @@ func (w *drawioWriter) openObject(o drawioObject) {
 	}
 	w.attr("kind", o.kind)
 	w.attr("view", w.view)
+	if w.fills.palette != "" {
+		w.attr("palette", string(w.fills.palette))
+	}
 	if o.link != "" {
 		w.attr("link", o.link)
 	}
