@@ -254,7 +254,7 @@ func (s *drawioStructure) deletions() {
 				continue
 			}
 			if moved := m.file.Cell(base.ID); moved != nil && moved.Edge {
-				if !s.endDeleted(base) {
+				if !s.endDeleted(base) || m.file.Cell(moved.Source) != nil && m.file.Cell(moved.Target) != nil {
 					s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
 					continue
 				}
