@@ -70,7 +70,9 @@ class Sweeper:
                 continue
             waiting = waiting or r["status"] == "queued"
             # A run with no jobs at all has nothing waiting for a runner, so it is never starved.
-            if any(j["status"] in WAITING for j in jobs):
+            own = self.cfg["own_runner_label_prefix"]
+            if any(j["status"] in WAITING and not (own and any(label.startswith(own) for label in j.get("labels") or []))
+                   for j in jobs):
                 waiting = True
                 starved = starved or old
         return waiting, starved, failing

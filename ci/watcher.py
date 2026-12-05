@@ -945,8 +945,10 @@ def mq_waiting():
         for r in out:
             if r["status"] == "queued":
                 return f"merge_group run {r['databaseId']} queued"
+            own = json.dumps(CFG["own_runner_label_prefix"] or "")
             n = gh_json(["api", f"repos/{REPO}/actions/runs/{r['databaseId']}/jobs?per_page=100", "--jq",
-                         '[.jobs[] | select(.status == "queued" or .status == "waiting")] | length'], ok_fail=True)
+                         '[.jobs[] | select((.status == "queued" or .status == "waiting") and ('
+                         f'{own} == "" or ([.labels[]? | startswith({own})] | any | not)))] | length'], ok_fail=True)
             if n is None:
                 return f"merge_group run {r['databaseId']} jobs unreadable"
             if n:
