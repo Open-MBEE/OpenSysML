@@ -608,6 +608,11 @@ the lines that join it, and the import places the view's other nodes with it as 
 cell is moved. A shape the view does not draw (a definition added beside the elements a view
 exposes by name) is added and reported as not placed. A line is drawn again as the view draws its kind: a general view shows a transition
 as a node of its own, never as a line between two states, and one with no name it does not draw.
+A named line the view draws as a node is given a `Layout` at the middle of the line the file drew,
+so the node stands where the line ran. A shape drawn inside a draw.io group, which declares nothing,
+is declared and placed in the element the group is drawn in. A page left with no cell is the page of
+the view the export recorded on it, whatever its tab was renamed to; the layout-only import still reads
+such a page by its name.
 A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
 draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
 that leaves the model invalid — a `flow` between two parts, which names no feature — is refused

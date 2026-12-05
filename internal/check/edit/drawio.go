@@ -149,11 +149,16 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 			continue
 		}
 		i := refusal.OperationIndex - structural
-		if i >= 0 && i < len(imp.Edits) && imp.Edits[i].Kind == view.DrawioEditLayout && drawioAuthoredCell(imp, imp.Edits[i].Cell) {
+		if i >= 0 && i < len(imp.Edits) && imp.Edits[i].Kind == view.DrawioEditLayout {
 			// The view does not draw what the file added, so it has nowhere to place it: it is added all the same.
-			imp.Notices = append(imp.Notices, fmt.Sprintf("%s is not placed: %s", imp.Edits[i].FQN, refusal.Message))
-			imp.Unplace(i)
-			continue
+			if kind, authored := drawioAuthoredCell(imp, imp.Edits[i].Cell); authored {
+				// A line the view draws no node for stays the line the file drew.
+				if kind == view.DrawioAddMember {
+					imp.Notices = append(imp.Notices, fmt.Sprintf("%s is not placed: %s", imp.Edits[i].FQN, refusal.Message))
+				}
+				imp.Unplace(i)
+				continue
+			}
 		}
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {
 			return result, importDrawioRefusal(refusal, structural)
@@ -164,11 +169,15 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 	}
 }
 
-// drawioAuthoredCell reports whether an authoring import adds the element the cell draws.
-func drawioAuthoredCell(imp *view.DrawioImport, cell string) bool {
-	return slices.ContainsFunc(imp.Structure, func(s view.DrawioStructure) bool {
-		return s.Kind == view.DrawioAddMember && s.Cell == cell
+// drawioAuthoredCell reports whether an authoring import adds the element the cell draws, and as what.
+func drawioAuthoredCell(imp *view.DrawioImport, cell string) (view.DrawioStructureKind, bool) {
+	at := slices.IndexFunc(imp.Structure, func(s view.DrawioStructure) bool {
+		return s.Kind != view.DrawioDelete && s.Cell == cell
 	})
+	if at < 0 {
+		return 0, false
+	}
+	return imp.Structure[at].Kind, true
 }
 
 // drawioInvalidStructure finds the first structural edit the editor does not apply after the ones before it,

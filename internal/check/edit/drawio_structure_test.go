@@ -814,13 +814,38 @@ func TestDrawioImportDeletesNothingFromAnEmptiedPageOfAnotherView(t *testing.T) 
 		t.Fatalf("the page is not named after its view:\n%s", emptied)
 	}
 	var mismatch *view.DrawioViewError
-	if file, err := view.ReadDrawio([]byte(renamed), "Demo::vehicleView"); !errors.As(err, &mismatch) {
+	if file, err := view.ReadDrawioAuthoring([]byte(renamed), "Demo::vehicleView"); !errors.As(err, &mismatch) {
 		t.Errorf("a page emptied for another view reads as %v (error %v), want it refused as no page of the view", file, err)
 	}
 	// Read for whatever view it holds, it is still the view it was exported from.
-	file, err := view.ReadDrawio([]byte(renamed), "")
+	file, err := view.ReadDrawioAuthoring([]byte(renamed), "")
 	if err != nil || file.View != "Demo::wheelView" {
 		t.Errorf("the renamed page reads as %v (error %v), want Demo::wheelView", file, err)
+	}
+}
+
+func TestDrawioImportReadsARenamedEmptyPageByItsNameByDefault(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle;
+	view wheelView {
+		expose Wheel;
+	}
+	view vehicleView {
+		expose Vehicle;
+	}
+}
+`
+	_, rendering, options := drawioModel(t, source, "Demo::wheelView")
+	document, exported := drawioExport(t, rendering, options)
+	emptied := drawioDelete(t, document, exported, drawioCellOf(t, exported, "part def", "Demo::Wheel").ID)
+	renamed := strings.ReplaceAll(emptied, `name="Demo::wheelView"`, `name="Demo::vehicleView"`)
+	// The layout-only import reads the page as it did before the root cell recorded a view: by its name.
+	for _, selector := range []string{"Demo::vehicleView", ""} {
+		file, err := view.ReadDrawio([]byte(renamed), selector)
+		if err != nil || file.View != "Demo::vehicleView" {
+			t.Errorf("selected with %q, the renamed page reads as %v (error %v), want Demo::vehicleView", selector, file, err)
+		}
 	}
 }
 
@@ -949,5 +974,25 @@ func TestDrawioImportDeletesFromAnExportWhoseIncludeDrewOnlyANotice(t *testing.T
 	_, imp := drawioAuthor(t, drawioImporter(t, plain, options), plain.View, drawioDelete(t, document, exported, spare.ID))
 	if len(imp.Structure) != 1 || imp.Structure[0].Target != "Demo::Vehicle::spare" {
 		t.Errorf("structure = %v (notices %q), want the spare deleted", imp.Structure, imp.Notices)
+	}
+}
+
+func TestDrawioImportPlacesNothingForTwoRefusedShapes(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Demo::Vehicle")
+	edited := drawioDraw(document, drawioShapeCell("u1", "part wheel", vehicle.ID), drawioShapeCell("u2", "part engine", vehicle.ID))
+	_, imp := drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	applied := false
+	_, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) {
+		res, err := Apply(m, ops)
+		applied = applied || err == nil
+		return res, err
+	})
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if applied || imp.Planned() != 0 {
+		t.Errorf("a file whose two new shapes are refused still plans %v (notices %q)", imp.Edits, imp.Notices)
 	}
 }

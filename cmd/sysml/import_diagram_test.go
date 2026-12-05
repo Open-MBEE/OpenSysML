@@ -419,3 +419,39 @@ func TestImportDiagramAuthorsInTheFileThatDeclaresTheOwner(t *testing.T) {
 		t.Errorf("the tank is declared beside the view:\n%s", after)
 	}
 }
+
+func TestImportDiagramReadsARenamedEmptyPageByItsNameUnlessAuthoring(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "plant.sysml")
+	model := strings.Replace(importDiagramModel, "\tview loopView {", "\tview otherView {\n\t\texpose Loop;\n\t}\n\tview loopView {", 1)
+	if err := os.WriteFile(modelPath, []byte(model), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := exportDrawio(t, binary, dir, modelPath)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptied := regexp.MustCompile(`(?s)\s*<object id=.*?</object>`).ReplaceAllString(string(data), "")
+	renamed := strings.Replace(emptied, `name="Plant::loopView"`, `name="Plant::otherView"`, 1)
+	if renamed == emptied || strings.Contains(renamed, "fqn=") || !strings.Contains(renamed, "Plant::loopView") {
+		t.Fatalf("the page is not emptied and renamed with its root cell still recording the view:\n%s", renamed)
+	}
+	if err := os.WriteFile(file, []byte(renamed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A layout-only import reads the page as the view its name states, as it did before the root cell recorded one.
+	for _, selector := range [][]string{{"-view", "Plant::otherView"}, nil} {
+		got := runFiles(t, binary, []string{modelPath}, append([]string{"-import-diagram", file, "-dry-run"}, selector...)...)
+		if got.status != exitHolds || strings.Contains(got.output(), "Plant::loopView") {
+			t.Errorf("%v: exit status = %d, want the page read as Plant::otherView's\n%s", selector, got.status, got.output())
+		}
+	}
+	// An authoring import deletes what a page lacks, so it reads the page as the view it was exported from.
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-dry-run", "-view", "Plant::otherView")
+	if got.status != 2 || !strings.Contains(got.stderr, "no page of the file was rendered from Plant::otherView") {
+		t.Errorf("authoring: exit status = %d\n%s", got.status, got.output())
+	}
+}

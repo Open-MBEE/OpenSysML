@@ -3,6 +3,7 @@ package view
 import (
 	"cmp"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -116,10 +117,13 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 	refused := imp.Structure[i]
 	imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: %s", refused, reason))
 	imp.Structure = slices.Delete(imp.Structure, i, i+1)
+	dropped := map[string]bool{refused.Cell: true}
 	if refused.Kind != DrawioAddMember {
+		if refused.Kind == DrawioAddConnection {
+			imp.unplace(func(e DrawioEdit) bool { return dropped[e.Cell] })
+		}
 		return
 	}
-	dropped := map[string]bool{refused.Cell: true}
 	for more := true; more; {
 		more = false
 		imp.Structure = slices.DeleteFunc(imp.Structure, func(e DrawioStructure) bool {
@@ -128,8 +132,8 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 				return false
 			}
 			imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: it is drawn in or attached to cell %s, which is not imported", e, e.uses[at]))
-			if e.Kind == DrawioAddMember {
-				dropped[e.Cell], more = true, true
+			if e.Kind != DrawioDelete {
+				dropped[e.Cell], more = true, more || e.Kind == DrawioAddMember
 			}
 			return true
 		})
@@ -147,16 +151,18 @@ func (imp *DrawioImport) Unplace(i int) {
 // unplace drops the edits of the cells that are not placed after all, and with them the Layouts kept only
 // for their placing: a view the file places nothing else in stays laid out automatically.
 func (imp *DrawioImport) unplace(dropped func(DrawioEdit) bool) {
-	gone := map[string]bool{}
+	if imp.unplaced == nil {
+		imp.unplaced = map[string]bool{}
+	}
 	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
 		if !dropped(e) {
 			return false
 		}
-		gone[e.Cell] = true
+		imp.unplaced[e.Cell] = true
 		return true
 	})
 	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
-		return len(e.For) > 0 && !slices.ContainsFunc(e.For, func(cell string) bool { return !gone[cell] })
+		return len(e.For) > 0 && !slices.ContainsFunc(e.For, func(cell string) bool { return !imp.unplaced[cell] })
 	})
 }
 
@@ -218,14 +224,24 @@ type drawioStructure struct {
 	out          []DrawioStructure
 	notices      []string
 	omitted      bool
+	// shapes are the shapes the file adds, by cell; shifts the frame shift of each one placed.
+	shapes map[string]*drawioShape
+	shifts map[string]DrawioBox
+	// pins are the Layouts stated only to place an addition in a frame, placed the cells of the additions placed.
+	pins   []int
+	placed []string
 }
 
 // readStructure records what the file drew or deleted as the import's structural edits.
 func (m *drawioMatcher) readStructure() {
 	s := &drawioStructure{m: m, added: map[string]string{}, kinds: map[string]string{}}
 	s.deletions()
-	s.shapes()
+	s.addShapes()
 	s.lines()
+	// A container pinned to place an addition in its frame is pinned for as long as one is placed.
+	for _, at := range s.pins {
+		m.out.Edits[at].For = s.placed
+	}
 	m.out.Structure, m.out.omitted = s.out, s.omitted
 	m.out.Notices = append(m.out.Notices, s.notices...)
 }
@@ -379,7 +395,7 @@ type drawioShape struct {
 
 // shapes declares the element each shape the export did not write names: a shape drawn in draw.io labelled
 // `«kind» name` or `kind name`, or a copy of an exported shape retyped to a name of its own.
-func (s *drawioStructure) shapes() {
+func (s *drawioStructure) addShapes() {
 	m := s.m
 	paired := map[*DrawioCell]bool{}
 	for _, cell := range m.paired {
@@ -407,6 +423,7 @@ func (s *drawioStructure) shapes() {
 			order = append(order, cell.ID)
 		}
 	}
+	s.shapes, s.shifts = shapes, map[string]DrawioBox{}
 	var owner func(id string, depth int) (string, int, bool)
 	owner = func(id string, depth int) (string, int, bool) {
 		cell := m.file.Cell(id)
@@ -442,11 +459,7 @@ func (s *drawioStructure) shapes() {
 		depth int
 	}
 	var adds []placed
-	// pins are the Layouts stated only to place a shape in a frame, placedCells the shapes placed.
-	var pins []int
-	var placedCells []string
 	taken := map[string]string{}
-	shifts := map[string]DrawioBox{}
 	for _, id := range order {
 		shape := shapes[id]
 		within, depth, ok := owner(id, 0)
@@ -476,22 +489,14 @@ func (s *drawioStructure) shapes() {
 			add.unknown = id
 		}
 		adds = append(adds, placed{add, depth})
-		pinned := len(m.out.Edits)
-		shift, ok := s.shift(shape.cell, within, shapes, shifts)
-		for at := pinned; at < len(m.out.Edits); at++ {
-			pins = append(pins, at)
-		}
+		shift, ok := s.shift(m.file.Cell(shape.cell.Parent), within)
 		if ok && shape.cell.HasGeometry {
-			placedCells = append(placedCells, id)
-			shifts[id] = shift
+			s.placed = append(s.placed, id)
+			s.shifts[id] = shift
 			box := fullBox(shape.cell)
 			layout := &semantics.Layout{X: box.X - shift.X, Y: box.Y - shift.Y, Width: box.Width, Height: box.Height, HasSize: true}
 			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: id, Label: cmp.Or(shape.cell.Label, shape.cell.Value), FQN: fqn, Layout: layout, Moved: true})
 		}
-	}
-	// A container pinned to place a shape in its frame is pinned for as long as a shape is placed.
-	for _, at := range pins {
-		m.out.Edits[at].For = placedCells
 	}
 	// An owner is declared before what is drawn inside it.
 	sort.SliceStable(adds, func(i, j int) bool { return adds[i].depth < adds[j].depth })
@@ -500,13 +505,16 @@ func (s *drawioStructure) shapes() {
 	}
 }
 
-// shift is frameShift for an added shape: what the writer adds to the Layout of a node drawn where the file
-// draws it. ok is false for a shape in a cell that frames no node, which is left for the view to place.
-func (s *drawioStructure) shift(cell *DrawioCell, owner string, shapes map[string]*drawioShape, shifts map[string]DrawioBox) (DrawioBox, bool) {
+// shift is frameShift for an addition drawn in parent and declared in owner: what the writer adds to the Layout
+// of a node drawn where the file draws it. ok is false in a cell that frames no node, left for the view to place.
+func (s *drawioStructure) shift(parent *DrawioCell, owner string) (DrawioBox, bool) {
 	m := s.m
-	parent := m.file.Cell(cell.Parent)
-	if parent != nil && shapes[parent.ID] != nil {
-		shift, placed := shifts[parent.ID]
+	// A draw.io group, or any other shape declaring nothing, frames nothing: what it holds is drawn in its holder.
+	for hops := 0; parent != nil && parent.Vertex && s.shapes[parent.ID] == nil && m.base.Cell(parent.ID) == nil && hops < len(m.file.Cells); hops++ {
+		parent = m.file.Cell(parent.Parent)
+	}
+	if parent != nil && s.shapes[parent.ID] != nil {
+		shift, placed := s.shifts[parent.ID]
 		return shift, placed
 	}
 	frame := ""
@@ -522,7 +530,65 @@ func (s *drawioStructure) shift(cell *DrawioCell, owner string, shapes map[strin
 	if parent != nil && frame == "" {
 		return DrawioBox{}, false
 	}
-	return m.frameShift(&DrawioCell{Parent: frame}), true
+	pinned := len(m.out.Edits)
+	shift := m.frameShift(&DrawioCell{Parent: frame})
+	for at := pinned; at < len(m.out.Edits); at++ {
+		s.pins = append(s.pins, at)
+	}
+	return shift, true
+}
+
+// placeLine places the node a view may draw for a named line where the file draws the line's middle: a general
+// view draws a named transition or connection as a node of its own, and lists one it cannot place as a row.
+func (s *drawioStructure) placeLine(line *DrawioCell, owner, name string) {
+	m := s.m
+	from, to := m.file.Cell(line.Source), m.file.Cell(line.Target)
+	if from == nil || to == nil || !from.HasGeometry || !to.HasGeometry {
+		return
+	}
+	var holder *DrawioCell
+	for id, fqn := range s.added {
+		if fqn == owner {
+			holder = m.file.Cell(id)
+		}
+	}
+	shift, ok := s.shift(holder, owner)
+	if !ok {
+		return
+	}
+	path := []Point{drawioCentre(from)}
+	path = append(append(path, line.Points...), drawioCentre(to))
+	middle := drawioMiddle(path)
+	s.placed = append(s.placed, line.ID)
+	fqn := name
+	if owner != "" {
+		fqn = owner + "::" + name
+	}
+	layout := &semantics.Layout{X: middle.X - shift.X, Y: middle.Y - shift.Y}
+	m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: line.ID, Label: name, FQN: fqn, Layout: layout, Moved: true})
+}
+
+func drawioCentre(cell *DrawioCell) Point {
+	box := fullBox(cell)
+	return Point{X: box.X + box.Width/2, Y: box.Y + box.Height/2}
+}
+
+// drawioMiddle is the point halfway along a path.
+func drawioMiddle(path []Point) Point {
+	length := 0.0
+	for i := 1; i < len(path); i++ {
+		length += math.Hypot(path[i].X-path[i-1].X, path[i].Y-path[i-1].Y)
+	}
+	half := length / 2
+	for i := 1; i < len(path); i++ {
+		step := math.Hypot(path[i].X-path[i-1].X, path[i].Y-path[i-1].Y)
+		if step >= half && step > 0 {
+			t := half / step
+			return Point{X: path[i-1].X + t*(path[i].X-path[i-1].X), Y: path[i-1].Y + t*(path[i].Y-path[i-1].Y)}
+		}
+		half -= step
+	}
+	return path[0]
 }
 
 // canvasOwner is the namespace a shape drawn on the canvas is declared in: the one declaring
@@ -666,6 +732,9 @@ func (s *drawioStructure) lines() {
 			Kind: DrawioAddConnection, Cell: cell.ID, Owner: owner, MemberKind: kind, Name: name,
 			From: drawioReference(from, owner), To: drawioReference(to, owner), unknown: cell.ID, uses: uses,
 		})
+		if name != "" {
+			s.placeLine(cell, owner, name)
+		}
 	}
 }
 

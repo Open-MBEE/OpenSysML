@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -124,6 +125,16 @@ type drawioPageData struct {
 // page is of the view its semantic cells name; one with none left is of the
 // view its name states, the writer naming each page after its view.
 func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
+	return readDrawio(data, view, false)
+}
+
+// ReadDrawioAuthoring is ReadDrawio for an authoring import, which deletes what a page no longer holds: a page
+// with no semantic cell left is of the view its root cell records, whatever the page was renamed to.
+func ReadDrawioAuthoring(data []byte, view string) (*DrawioFile, error) {
+	return readDrawio(data, view, true)
+}
+
+func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	pages, err := drawioPages(data)
 	if err != nil {
 		return nil, err
@@ -136,6 +147,9 @@ func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
 			return nil, &DrawioFileError{Message: "page " + strconv.Quote(page.name), Err: err}
 		}
 		f.Page = page.name
+		if f.View == "" && authoring && !f.namesViews() {
+			f.View = f.rootView
+		}
 		if f.View == "" {
 			f.View = page.name
 		}
@@ -518,10 +532,6 @@ func (f *DrawioFile) pageView() string {
 			views[cell.View] = true
 		}
 	}
-	if len(views) == 0 {
-		// No cell is left to name the view: the root cell still does, whatever the page was renamed to.
-		return f.rootView
-	}
 	if len(views) != 1 {
 		return ""
 	}
@@ -620,6 +630,11 @@ func attrValue(attrs []xml.Attr, name string) string {
 		}
 	}
 	return ""
+}
+
+// namesViews reports whether a semantic cell of the page names a view.
+func (f *DrawioFile) namesViews() bool {
+	return slices.ContainsFunc(f.Cells, func(cell DrawioCell) bool { return cell.View != "" })
 }
 
 // renderOptions is the one record of render options the page's semantic cells agree on,

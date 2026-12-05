@@ -96,7 +96,11 @@ func (s *Server) ImportDiagram(params *ImportDiagramParams) (*ImportDiagramResul
 	case params.Content == "":
 		return nil, fmt.Errorf("%s: the draw.io file is required, by path or content", jsonrpc2.ErrInvalidParams)
 	}
-	file, err := view.ReadDrawio(data, params.View)
+	readFile := view.ReadDrawio
+	if params.Structure {
+		readFile = view.ReadDrawioAuthoring
+	}
+	file, err := readFile(data, params.View)
 	if err != nil {
 		return nil, err
 	}

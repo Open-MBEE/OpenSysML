@@ -24,7 +24,11 @@ func runImportDiagram(files []string) error {
 	if err != nil {
 		return err
 	}
-	file, err := view.ReadDrawio(data, importView)
+	readFile := view.ReadDrawio
+	if importStructure {
+		readFile = view.ReadDrawioAuthoring
+	}
+	file, err := readFile(data, importView)
 	if err != nil {
 		return fmt.Errorf("%s: %w", importDiagramPath, err)
 	}
