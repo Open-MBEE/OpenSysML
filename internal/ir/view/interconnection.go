@@ -64,6 +64,7 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 				continue
 			}
 			out.Roots = append(out.Roots, w.featureNode(elem, nil, expansion{}, 0, true))
+		case w.context != nil && w.context.redefining[elem]:
 		default:
 			out.Notices = append(out.Notices, fmt.Sprintf(
 				"%s %s has no place in an interconnection rendering; it is not shown",

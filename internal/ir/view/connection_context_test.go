@@ -224,3 +224,125 @@ func TestConnectionContextFollowsPackageConnectionsAndFlows(t *testing.T) {
 		}
 	}
 }
+
+// An end naming a feature the connection's owner inherits is held by the
+// owner, as an end naming one it declares is.
+func TestConnectionContextHoldsInheritedEnds(t *testing.T) {
+	for _, base := range []string{
+		"part base { part a { port p; } part z; }\n\tpart x :> base {",
+		"part def Base { part a { port p; } part z; }\n\tpart x : Base {",
+	} {
+		rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	`+base+`
+		part y { port q; }
+		part c;
+		interface i connect a.p to y.q;
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		expose x::i;
+	}
+}`)
+		if got, want := drawnNames(rendering), []string{"Model::x", "a", "p", "q", "y"}; !slices.Equal(got, want) {
+			t.Errorf("nodes = %v, want %v", got, want)
+		}
+		if len(rendering.Edges) != 1 || len(rendering.Notices) != 0 {
+			t.Errorf("edges = %+v, notices = %q, want the one interface and no notice", rendering.Edges, rendering.Notices)
+		}
+	}
+}
+
+// An end outside the element declaring the connection is drawn where it is,
+// beside that element in what contains both.
+func TestConnectionContextHoldsEndsOutsideTheOwner(t *testing.T) {
+	rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	part sys {
+		part outer { port p; }
+		part other;
+		part x {
+			part y { port q; }
+			part c;
+			connection k connect outer.p to y.q;
+		}
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		expose sys::x::k;
+	}
+}`)
+	if got, want := drawnNames(rendering), []string{"Model::sys", "outer", "p", "q", "x", "y"}; !slices.Equal(got, want) {
+		t.Errorf("nodes = %v, want %v", got, want)
+	}
+	if len(rendering.Roots) != 1 || len(rendering.Edges) != 1 {
+		t.Errorf("roots = %d, edges = %+v, want one root and the one connection", len(rendering.Roots), rendering.Edges)
+	}
+}
+
+// The view's filters govern what the context adds: a connection, a far end
+// and a holder a filter excludes are not drawn.
+func TestConnectionContextFiltersWhatItAdds(t *testing.T) {
+	for _, tc := range []struct {
+		name, model, filter string
+		nodes               []string
+	}{
+		{"connection", `part common {
+		part a { port p; }
+		part d { port p; }
+		interface i connect a.p to d.p;
+	}`, "expose common::a;\n\t\tfilter not @SysML::InterfaceUsage;", []string{"Model::common::a", "p"}},
+		{"far end", `part a { port p; }
+	item d { port p; }
+	connection k connect a.p to d.p;`, "expose a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::a", "p"}},
+		{"holder", `item common {
+		part a { port p; }
+		part d { port p; }
+		connection k connect a.p to d.p;
+	}`, "expose common::a;\n\t\tfilter @SysML::PartUsage or @SysML::PortUsage;", []string{"Model::common::a", "p"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	`+tc.model+`
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		`+tc.filter+`
+	}
+}`)
+			if got := drawnNames(rendering); !slices.Equal(got, tc.nodes) {
+				t.Errorf("nodes = %v, want %v", got, tc.nodes)
+			}
+			if len(rendering.Edges) != 0 {
+				t.Errorf("edges = %+v, want none", rendering.Edges)
+			}
+		})
+	}
+}
+
+// An exposed connection that redefines one without writing ends is drawn
+// with the ends it inherits.
+func TestConnectionContextDrawsARedefinedConnection(t *testing.T) {
+	rendering := renderSource(t, "Model::v", `package Model {
+	private import OpenSysMLRenderings::*;
+	part def Base {
+		part a { port p; }
+		part d { port p; }
+		part z;
+		interface i connect a.p to d.p;
+	}
+	part x : Base {
+		interface :>> i;
+	}
+	view v : StandardViewDefinitions::InterconnectionView {
+		@ConnectionContext;
+		expose x::i;
+	}
+}`)
+	if got, want := drawnNames(rendering), []string{"Model::Base", "a", "d", "p", "p"}; !slices.Equal(got, want) {
+		t.Errorf("nodes = %v, want %v", got, want)
+	}
+	if len(rendering.Edges) != 1 || len(rendering.Notices) != 0 {
+		t.Errorf("edges = %+v, notices = %q, want the one interface and no notice", rendering.Edges, rendering.Notices)
+	}
+}

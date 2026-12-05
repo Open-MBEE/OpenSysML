@@ -1978,12 +1978,18 @@ not `c`. The view then draws, besides what it exposes:
   connection is declared in. These are drawn only to hold the end: none of their other members is
   drawn, though a port one has from its type stays pinned on its border. A connection declared in
   a definition is held by that definition, also for an exposed feature a usage inherits from it.
-  A connection declared in a package has no drawn owner, so each end's outermost feature is a
-  root.
+  An end naming a feature the connection's owner inherits is held by the owner like one it
+  declares. A connection declared in a package has no drawn owner, so each end's outermost feature
+  is a root; so is that of a connection with an end outside the feature declaring it, which is
+  then drawn in what contains both.
+
+An exposed connection that redefines another without writing ends is drawn as the one whose ends
+it inherits.
 
 An exposed element is still drawn whole, inside the element holding it when one is drawn. The
-view's filter conditions and `depth` apply to what the context adds as they do to the rest, and an
-end they exclude is reported as before.
+view's filter conditions and `depth` apply to what the context adds as they do to the rest: a
+connection a filter excludes is not followed, an element one excludes is not drawn to hold an end,
+and an end they exclude is reported as before.
 
 Two optional limits narrow what is followed, each stated by typing a feature of the annotation, the
 way `DiagramLayout::Route` names its `general`:

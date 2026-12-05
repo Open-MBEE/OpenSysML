@@ -20,6 +20,8 @@ type connectionContext struct {
 	holders map[*symbols.Symbol]map[*symbols.Symbol]bool
 	// roots are the outermost holders, in the order they are first reached.
 	roots []*symbols.Symbol
+	// redefining are the exposed connections drawn as the one whose ends they inherit.
+	redefining map[*symbols.Symbol]bool
 }
 
 // keeps reports whether owner, drawn under the context, draws member: every
@@ -53,7 +55,8 @@ func (w *featureWalk) connectionContextOf(exposed []*symbols.Symbol) *connection
 		}
 		return nil
 	}
-	c := &connectionContext{selected: map[*symbols.Symbol]bool{}, holders: map[*symbols.Symbol]map[*symbols.Symbol]bool{}}
+	c := &connectionContext{selected: map[*symbols.Symbol]bool{}, holders: map[*symbols.Symbol]map[*symbols.Symbol]bool{},
+		redefining: map[*symbols.Symbol]bool{}}
 	whole := map[*symbols.Symbol]bool{}
 	var features []*symbols.Symbol
 	for _, elem := range exposed {
@@ -63,8 +66,16 @@ func (w *featureWalk) connectionContextOf(exposed []*symbols.Symbol) *connection
 		}
 	}
 	for _, elem := range exposed {
-		if r.drawsConnector(elem) {
-			c.follow(w, stated, elem, whole, true)
+		connector := elem
+		if !r.drawsConnector(elem) {
+			// A connection redefining one without writing ends attaches its ends.
+			if connector = r.model.ConnectorEndsOrigin(elem); connector == nil || connector == elem {
+				continue
+			}
+			c.redefining[elem] = true
+		}
+		if !c.selected[connector] {
+			c.follow(w, stated, connector, whole, true)
 		}
 	}
 	if len(features) > 0 {
@@ -106,12 +117,16 @@ func shownWhole(whole map[*symbols.Symbol]bool, sym *symbols.Symbol) bool {
 	return false
 }
 
-// follow adds connector to the context when it passes the stated limits and,
-// unless the view exposes it, has an end at or in an exposed element.
+// follow adds connector when it passes the limits and filters and, unless exposed,
+// has an end at or in an exposed element; a path stops above what a filter excludes.
 func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionContext, connector *symbols.Symbol, whole map[*symbols.Symbol]bool, exposed bool) {
 	r := w.r
 	ends, _ := r.connectorEnds(connector)
 	if len(ends) == 0 || stated.ConnectionType != nil && !r.typedBy(connector, stated.ConnectionType) {
+		return
+	}
+	filters := r.walkFilters(w.view)
+	if !exposed && !filters.none() && !r.admits(filters, connector) {
 		return
 	}
 	paths := make([][]*symbols.Symbol, len(ends))
@@ -122,6 +137,9 @@ func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionC
 		if paths[i] == nil {
 			return
 		}
+	}
+	paths = heldBelow(paths, connector.Owner())
+	for i := range ends {
 		near[i] = slices.ContainsFunc(paths[i], func(sym *symbols.Symbol) bool { return shownWhole(whole, sym) })
 		anyNear = anyNear || near[i]
 	}
@@ -134,8 +152,36 @@ func (c *connectionContext) follow(w *featureWalk, stated *semantics.ConnectionC
 	c.selected[connector] = true
 	c.connectors = append(c.connectors, connector)
 	for _, path := range paths {
+		if !filters.none() {
+			for i, sym := range path {
+				if !shownWhole(whole, sym) && !r.admits(filters, sym) {
+					w.pruned[sym] = true
+					path = path[:i]
+					break
+				}
+			}
+		}
 		c.hold(path, whole)
 	}
+}
+
+// heldBelow cuts from a connection's end paths what lies above its owner; paths
+// that do not all run through it (an end outside it, a package's connection) stay whole.
+func heldBelow(paths [][]*symbols.Symbol, owner *symbols.Symbol) [][]*symbols.Symbol {
+	at := slices.Index(paths[0], owner)
+	if at < 0 {
+		return paths
+	}
+	for _, path := range paths[1:] {
+		if len(path) <= at || !slices.Equal(path[:at+1], paths[0][:at+1]) {
+			return paths
+		}
+	}
+	out := make([][]*symbols.Symbol, len(paths))
+	for i, path := range paths {
+		out[i] = path[at:]
+	}
+	return out
 }
 
 // endsTypedBy reports whether the other ends of a connection are of limit:
@@ -191,22 +237,23 @@ func (c *connectionContext) hold(path []*symbols.Symbol, whole map[*symbols.Symb
 	}
 }
 
-// endPath is the elements from a connector's owner down to the end attachment
-// names: the features containing the first feature named, up to the owner
-// when it is drawn, then each feature of the chain. nil when a name does not
-// resolve.
+// endPath is the features containing the element the end's first name is a member of,
+// own or inherited, then that element and each feature named; nil when a name does not resolve.
 func (w *featureWalk) endPath(connector *symbols.Symbol, attachment ast.Node) []*symbols.Symbol {
 	named := w.chainFeatures(connector, attachment)
 	if len(named) == 0 {
 		return nil
 	}
-	var above []*symbols.Symbol
-	owner := connector.Owner()
-	for sym := named[0].Owner(); sym != nil && sym != owner && w.drawsFeature(sym); sym = sym.Owner() {
-		above = append(above, sym)
+	holder := named[0].Owner()
+	for sym := connector.Owner(); sym != nil && sym != holder; sym = sym.Owner() {
+		if (featureLike(sym) || sym.Kind.IsDefinition()) && slices.Contains(w.r.effectiveMembers(sym), named[0]) {
+			holder = sym
+			break
+		}
 	}
-	if owner != nil && w.drawsFeature(owner) {
-		above = append(above, owner)
+	var above []*symbols.Symbol
+	for sym := holder; sym != nil && w.drawsFeature(sym); sym = sym.Owner() {
+		above = append(above, sym)
 	}
 	slices.Reverse(above)
 	return append(above, named...)
