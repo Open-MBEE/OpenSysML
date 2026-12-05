@@ -140,6 +140,10 @@ func (d *decoder) normativeImplied(el, parent *element) (bool, error) {
 			return false, nil
 		}
 		return d.impliedRelationship(el, parent)
+	case el.metaclass == mFeatureChaining:
+		// A link of the chain its owner's `chains` clause states; one with no clause to
+		// restate is not written.
+		return parent != nil && d.graph.HasProperty(rdf.IRI(parent.iri), rdf.SysML+relationshipProperty[ast.RelChains]), nil
 	case el.metaclass == mPortConjugation:
 		if parent == nil || parent.metaclass != mConjugatedPortDefinition {
 			return false, nil

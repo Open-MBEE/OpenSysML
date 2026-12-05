@@ -30,8 +30,10 @@ type ElementIDs struct {
 	// addressByID is the address the conversion stated for each declared element's id: its
 	// qualifiedName, or its positional address (`P::@2::x`) where the metamodel derives none.
 	addressByID map[string]string
-	res         *resolve.Resolver
-	encoders    []*encoder
+	// addressBySpan is the same address by the declaration's place, which two declarations sharing an id keep apart.
+	addressBySpan map[spanKey]string
+	res           *resolve.Resolver
+	encoders      []*encoder
 	// leftOut names the documents ReadableElementIDs analyzed without recording their elements.
 	leftOut map[string]bool
 	// membershipByNode, membershipBySpan and membershipByName are the ids written
@@ -155,7 +157,7 @@ func recordedElementIDs(res *resolve.Resolver, encoders []*encoder) *ElementIDs 
 }
 
 func newElementIDTables(res *resolve.Resolver, encoders []*encoder) *ElementIDs {
-	return &ElementIDs{byNode: map[ast.Node]string{}, bySpan: map[spanKey]string{}, byName: map[string]string{}, addressByID: map[string]string{},
+	return &ElementIDs{byNode: map[ast.Node]string{}, bySpan: map[spanKey]string{}, byName: map[string]string{}, addressByID: map[string]string{}, addressBySpan: map[spanKey]string{},
 		membershipByNode: map[ast.Node]string{}, membershipBySpan: map[spanKey]string{}, membershipByName: map[string]string{},
 		relationshipByNode: map[ast.Node]string{}, relationshipBySpan: map[spanKey]string{},
 		conjugateByNode: map[ast.Node]conjugateIDs{}, conjugateBySpan: map[spanKey]conjugateIDs{},
@@ -172,6 +174,7 @@ func (ids *ElementIDs) recordDeclaration(e *encoder, node ast.Node, parents map[
 	if fqn != "" {
 		ids.byName[fqn] = id
 		ids.addressByID[id] = fqn
+		ids.addressBySpan[spanKey{e.file.Name(), node.Span()}] = fqn
 	}
 	if membership, ok := e.writtenOwningMembership(node, parents[node], fqn); ok {
 		local := rdf.LocalName(membership.Value)
@@ -858,7 +861,7 @@ func (e *encoder) writtenDependencyAnnotation(node, parent ast.Node, subject rdf
 // writtenClauseRelationships records the relationship written for each distinct target of the
 // head's clauses (materializeRelationships), by the clause or by the target of an implicit one.
 func (e *encoder) writtenClauseRelationships(node, parent ast.Node, subject rdf.Term, parents map[ast.Node]ast.Node, out map[ast.Node]string) {
-	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node)), e.writtenHeadClauses(node, parent, parents), out)
+	e.clauseRelationshipIDs(subject, isClassifier(declaredMetaclass(node, e.file.Kind() == source.KindKerML)), e.writtenHeadClauses(node, parent, parents), out)
 }
 
 // clauseRelationshipIDs records, into out, the relationship materialized under subject for
@@ -1146,6 +1149,24 @@ func (ids *ElementIDs) AddressOf(id string) (string, bool) {
 	return address, ok
 }
 
+// OfPositionalMember is the id the conversion writes for the unnamed member at index of the declaration decl of
+// doc (a send's argument parameter), which it mints off the declaration's address whatever id that declares.
+func (ids *ElementIDs) OfPositionalMember(doc string, decl ast.Node, index int) (string, bool) {
+	if ids == nil || decl == nil {
+		return "", false
+	}
+	address, ok := ids.addressBySpan[spanKey{doc, decl.Span()}]
+	if !ok {
+		return "", false
+	}
+	for _, e := range ids.encoders {
+		if e.file.Name() == doc {
+			return rdf.LocalName(e.ids.subjectFor(naming.Positional(address, index)).Value), true
+		}
+	}
+	return "", false
+}
+
 func (ids *ElementIDs) OfDeclaration(doc string, decl ast.Node, fqn string) (string, bool) {
 	if ids == nil {
 		return "", false
@@ -1270,6 +1291,17 @@ type ElementIDReader struct {
 // document without text is not written. Nothing is converted until Read.
 func NewElementIDReader(documents []ElementIDDocument) *ElementIDReader {
 	return &ElementIDReader{documents: documents}
+}
+
+// Refused reports whether a parse the reader was given has a syntax error, which
+// Convert refuses: known without converting, so a host can ask before any read.
+func (r *ElementIDReader) Refused() bool {
+	if r == nil {
+		return false
+	}
+	return slices.ContainsFunc(r.documents, func(doc ElementIDDocument) bool {
+		return doc.File != nil && doc.Root != nil && len(doc.ParseDiags) > 0
+	})
 }
 
 // Read is the elementId written for the element declared at decl in document

@@ -187,7 +187,8 @@ type Operation struct {
 	// in, by FQN and outermost first, a node with none by an empty one: which lane the operation moved.
 	Within []string
 	// Rendering names the view, or the pseudo-view (`#<kind>` or `#<kind>:<fqn>`) of the
-	// edited document, that swimlane was moved in, for a Layout written inline, without View.
+	// edited document, an inline operation, one without View, was read from: the rendering a
+	// swimlane was moved in, and the view whose own statement about Target is rewritten instead.
 	Rendering string
 	// ImportedFrom names the view an inline Layout, Route or Style was read from the drawing of:
 	// one that view's body already states about Target is rewritten instead, as it is what the view draws.
@@ -205,9 +206,15 @@ type Operation struct {
 	// repeats marks an operation on an annotation an earlier one of the request already edits alike:
 	// clearing what that one cleared is no failure.
 	repeats bool
+	// apart marks an operation whose request states another value for the same member by another
+	// name: each is the statement of the node it names, not one about every usage's.
+	apart bool
 	// clearedBeside marks an operation whose request also edits the annotation that is about its node
 	// beside the one it writes.
 	clearedBeside bool
+	// generalStated marks a clear of a specialization's own Route or Style whose request states its
+	// general's: the node would follow that one, so its own is emptied whatever the operations' order.
+	generalStated bool
 	// The geometry to write, the one Annotation names; all nil clears the
 	// annotation. NoteBox is the Note annotation, Note the text an OpAddNote adds.
 	Layout  *semantics.Layout
@@ -224,7 +231,7 @@ func (op Operation) InLane(within ...string) Operation {
 	return op
 }
 
-// MovedIn names the view or pseudo-view the swimlane an inline Layout operation moved is drawn in.
+// MovedIn names the view or pseudo-view an inline operation was read from.
 func (op Operation) MovedIn(rendering string) Operation {
 	op.Rendering = rendering
 	return op

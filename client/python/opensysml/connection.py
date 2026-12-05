@@ -30,6 +30,7 @@ from opensysml.capabilities import (
     CAPABILITY_AUTHORING,
     CAPABILITY_CONNECTION_AUTHORING,
     CAPABILITY_MEMBER_MODIFIERS,
+    CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
@@ -2006,7 +2007,7 @@ class Connection:
                 place of the standard's Query; not combined with the others.
                 An empty string is no OSLC at all, so the structured query
                 (empty, answering every element) is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a query that ends in a
                 path error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2143,7 +2144,7 @@ class Connection:
                 "PartUsage"), ("name", "mass"))`` — with the
                 ``DocumentQueries`` library in scope and the model's own names
                 reachable; needs the ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a query that ends in a path or model
                 error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2617,7 +2618,9 @@ class Connection:
             model_hash (str): Hash from ParseFile response
             
         Returns:
-            Instance object
+            Instance object. Its ``diagnostics`` are the warnings the service
+            answered with, and ``complete`` is False when the graph was cut
+            short and a feature value names an object the graph does not hold.
             
         Raises:
             ExecutionError: If instantiation fails
@@ -2640,7 +2643,11 @@ class Connection:
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
 
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the

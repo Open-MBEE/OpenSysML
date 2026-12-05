@@ -943,12 +943,20 @@ def mq_waiting():
             return "merge_group runs unreadable"
         seen = seen or bool(out)
         for r in out:
-            if r["status"] == "queued":
+            own = CFG["own_runner_label_prefix"]
+            queued = r["status"] == "queued"
+            if queued and not own:
                 return f"merge_group run {r['databaseId']} queued"
-            n = gh_json(["api", f"repos/{REPO}/actions/runs/{r['databaseId']}/jobs?per_page=100", "--jq",
-                         '[.jobs[] | select(.status == "queued" or .status == "waiting")] | length'], ok_fail=True)
+            own = json.dumps(own or "")
+            held = '[.jobs[] | select(.status == "queued" or .status == "waiting")]'
+            shared = f'[.[] | select({own} == "" or ([.labels[]? | startswith({own})] | any | not))] | length'
+            # A queued run counts unless every job it has waiting is for the project's own runners.
+            flt = f'{held} | if length == 0 then 1 else {shared} end' if queued else f'{held} | {shared}'
+            n = gh_json(["api", f"repos/{REPO}/actions/runs/{r['databaseId']}/jobs?per_page=100", "--jq", flt], ok_fail=True)
             if n is None:
                 return f"merge_group run {r['databaseId']} jobs unreadable"
+            if n and queued:
+                return f"merge_group run {r['databaseId']} queued"
             if n:
                 return f"merge_group run {r['databaseId']} has {n} job(s) waiting for runners"
     if not seen:

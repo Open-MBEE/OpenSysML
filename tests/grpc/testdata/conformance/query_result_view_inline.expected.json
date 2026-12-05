@@ -22,5 +22,5 @@
       ]
     }
   ],
-  "expected_result_view": "package AnswerResult {\n\tprivate import QVTS::*;\n\n\tview answer : QueryResult {\n\t\texpose Probe::probe::antenna;\n\t\tattribute :>> query = \"Project(Named(\\\"Probe::probe::antenna\\\"), (\\\"name\\\"))\";\n\t\tattribute :>> source = \"model:<model>\";\n\t\tattribute :>> outcome = Outcome::established;\n\t\tattribute :>> provenance = \"model:<model>\";\n\t}\n}\n"
+  "expected_result_view": "package AnswerResult {\n\tprivate import QVTSView::*;\n\n\tview answer : QueryResult {\n\t\texpose Probe::probe::antenna;\n\t\tattribute :>> query = \"Project(Named(\\\"Probe::probe::antenna\\\"), (\\\"name\\\"))\";\n\t\tattribute :>> source = \"model:<model>\";\n\t\tattribute :>> outcome = Outcome::established;\n\t\tattribute :>> provenance = \"model:<model>\";\n\t}\n}\n"
 }

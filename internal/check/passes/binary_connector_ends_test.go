@@ -240,3 +240,40 @@ func TestBinaryConnectionExplicitEndRedefinition(t *testing.T) {
 		t.Fatalf("connector-ends diagnostics = %v, want the two binary link reports", diags)
 	}
 }
+
+// A message or flow typed by a flow definition declaring its ends, and not redefining them itself, has
+// more than two ends; each row is the pilot's verdict ("Cannot have more than two ends" or clean).
+func TestMessageTypedByAFlowDefinitionWithEndsHasMoreThanTwo(t *testing.T) {
+	const carry = "flow def Carry { end a; end b; }"
+	for _, c := range []struct {
+		name, defs, usage string
+		lines             []int
+	}{
+		{"message from and to", carry, "message f : Carry from s to t;", []int{7}},
+		{"bare message", carry, "message f : Carry;", []int{7}},
+		{"bare flow", carry, "flow f : Carry;", []int{7}},
+		{"abstract message", carry, "abstract message f : Carry;", []int{7}},
+		{"succession flow", carry, "succession flow f : Carry;", []int{7}},
+		{"message with a payload", carry, "message f : Carry of Fuel from s to t;", []int{7}},
+		{"definition specializing it", carry + " flow def Carry2 :> Carry;", "message f : Carry2 from s to t;", []int{7}},
+		{"ends redefining the library's", "flow def Carry { end :>> source; end :>> target; }", "message f : Carry from s to t;", []int{7}},
+		{"message subsetting the library's", carry, "message f : Carry :> Flows::messages from s to t;", []int{7}},
+		{"message subsetting such a message", carry, "message g : Carry from s to t; message f :> g from s to t;", []int{7, 7}},
+		{"flow from and to", carry, "flow f : Carry from s.o to t.i;", nil},
+		{"body redefining both ends", carry, "message f : Carry { end :>> a references s; end :>> b references t; }", nil},
+		{"message subsetting a flow from and to", carry, "flow g : Carry from s.o to t.i; message f :> g from s to t;", nil},
+		{"untyped message", "", "message f from s to t;", nil},
+		{"message subsetting an untyped one", "", "message g from s to t; message f :> g from s to t;", nil},
+		{"connection typed by a definition with ends", "connection def C { end a; end b; }", "connection c : C connect s to t;", nil},
+		{"connection subsetting one of its type", "connection def C { end a; end b; }", "connection g : C connect s to t; connection h : C :> g;", nil},
+		{"connection subsetting an untyped one", "connection def C { end a; end b; }", "connection g connect s to t; connection h : C :> g;", []int{7}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			src := "package D {\n item def Fuel;\n " + c.defs + "\n part def Pump {\n  action s { out o : Fuel; }\n  action t { in i : Fuel; }\n  " +
+				c.usage + "\n }\n}\n"
+			if got := binaryEndLines(t, src, false); !sameLines(got, c.lines) {
+				t.Fatalf("more than two ends reported on lines %v, want %v", got, c.lines)
+			}
+		})
+	}
+}
