@@ -30,6 +30,12 @@ package test {
 	calc def Tail { in k : Integer[1]; in q : Integer[1] default = k + 1; }
 	calc def Crossed :> Tail, Head { in m :>> p, q; in n :>> s, k; return r : Integer = m; }
 	calc def CrossedInOrder :> Head, Tail { in m :>> p, q; in n :>> s, k; return r : Integer = m; }
+	calc def Low { in a : Integer default = 1; return r : Integer = a; }
+	calc def High { in p : Integer default = 3; }
+	calc def LowHigh :> Low, High { in : Integer; }
+	calc def HighLow :> High, Low { in : Integer; }
+	calc def LowHighNamed :> Low, High { in c :>> a, p; return r : Integer = c; }
+	calc def LowHighClause :> Low, High { in :>> a, p; }
 
 	part def Direct {
 		calc c : M;
@@ -58,6 +64,10 @@ package test {
 		attribute reusedByName : Integer = Reused(y = 3);
 		attribute fixedFirst : Integer = FixedFirst();
 		attribute fixedLast : Integer = FixedLast();
+		attribute lowHigh : Integer = LowHigh();
+		attribute highLow : Integer = HighLow();
+		attribute lowHighNamed : Integer = LowHighNamed();
+		attribute lowHighClause : Integer = LowHighClause();
 		attribute crossed : Integer = Crossed(n = 2);
 		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }

@@ -484,18 +484,20 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			if at, seen := redeclaredIndex(index, sym, name, env); seen {
 				// One input redefining inputs of several generals stands for them all.
 				var redeclared []program.CalcMember
-				merged := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
-				slices.Sort(merged)
+				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
+				merged := slices.Sorted(slices.Values(redefined))
 				at = merged[0]
 				inherits := param.Default == 0
-				for _, other := range merged {
-					// A redeclaration binding no value keeps the inherited one, written in the
-					// scope of the calc that stated it: a fixed binding before any default.
+				// A redeclaration binding no value keeps the inherited one, written in the scope of
+				// the calc that stated it: a fixed binding, else the first general's default.
+				for _, other := range redefined {
 					if inherited := params[other].Default; inherits && inherited != 0 &&
 						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
 						param.Default = inherited
 						param.Owner = params[other].Owner
 					}
+				}
+				for _, other := range merged {
 					redeclared = append(redeclared, params[other].Declarations...)
 					*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
 				}

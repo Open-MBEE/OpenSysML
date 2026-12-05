@@ -28,6 +28,10 @@
     "fixedLast": {"type": "Integer", "value": 5},
     "crossed": {"type": "Integer", "value": 3},
     "crossedInOrder": {"type": "Integer", "value": 3},
+    "lowHigh": {"type": "Integer", "value": 1},
+    "highLow": {"type": "Integer", "value": 3},
+    "lowHighNamed": {"type": "Integer", "value": 1},
+    "lowHighClause": {"type": "Integer", "value": 1},
     "er": {"type": "Integer", "value": 47}
   }
 }
