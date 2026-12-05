@@ -2,9 +2,11 @@ package semantics
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -180,6 +182,33 @@ func TestReferenceExpressionResultSpecializationIsTheExpressionsRule(t *testing.
 	})
 	if checked != 5 {
 		t.Fatalf("%d result subsettings were checked, want 5", checked)
+	}
+}
+
+// A type featuring is required by a type-featuring rule, whatever the featuring type is: the bounds of a
+// multiplicity are featured by the library type that features their feature, not specialized from it.
+func TestImpliedTypeFeaturingOfMultiplicityBoundsIsATypeFeaturingRule(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "f.kerml", source.KindKerML, `package F {
+	feature f : Occurrences::Occurrence [1] featured by Occurrences::Occurrence;
+	feature g : Occurrences::Occurrence [0..2] featured by Occurrences::Occurrence;
+}`)
+	m.IncludeImpliedRelationships()
+	got := map[string]int{}
+	walkWithHeld(m, root, func(sym *symbols.Symbol) {
+		for _, rel := range m.ImpliedRelationships(sym) {
+			if rel.Implicit.Kind != ast.RelFeaturedBy {
+				continue
+			}
+			c, constrained, ok := m.ImpliedConstraint(rel)
+			if !ok || constrained != sym || c.Specification != KerML || !strings.HasSuffix(c.Name, "TypeFeaturing") {
+				t.Errorf("the type featuring of %v is required by %s %s", sym.DeclSpan, c.Specification, c.Name)
+			}
+			got[c.Name]++
+		}
+	})
+	want := map[string]int{"checkMultiplicityTypeFeaturing": 2, "checkMultiplicityRangeExpressionTypeFeaturing": 3}
+	if !maps.Equal(got, want) {
+		t.Errorf("type featurings by rule: %v, want %v", got, want)
 	}
 }
 

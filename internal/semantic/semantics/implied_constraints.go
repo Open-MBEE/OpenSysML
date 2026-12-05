@@ -304,8 +304,11 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 		// What a result specializes for its expression is required by the expression's rule, a library element included.
 		return ImpliedConstraint{Specification: KerML, Name: name}, owner, true
 	}
-	if c, ok := m.libraryTargetConstraint(owner, target); ok {
-		return c, owner, true
+	if rel.Implicit.Kind != ast.RelFeaturedBy {
+		// A library type that features an element is not specialized by it: only a type-featuring rule requires that.
+		if c, ok := m.libraryTargetConstraint(owner, target); ok {
+			return c, owner, true
+		}
 	}
 	name := ""
 	switch rel.Implicit.Kind {
@@ -521,6 +524,9 @@ func (m *Model) heldRelationshipConstraint(held, rel *symbols.Symbol) (ImpliedCo
 		if links := m.impliedChainingFeatures(held); len(links) > 0 && target == links[len(links)-1] {
 			return m.heldConstraint(held)
 		}
+	}
+	if kind == ast.RelFeaturedBy {
+		return ImpliedConstraint{}, nil, false
 	}
 	if c, ok := m.libraryTargetConstraint(held, target); ok {
 		return c, held, true
