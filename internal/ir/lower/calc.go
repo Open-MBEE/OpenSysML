@@ -436,11 +436,21 @@ func paramNames(params []program.CalcParam) []string {
 	return names
 }
 
+// CalcInputs returns the inputs the calc sym is invoked with, as ToCalc lowers them: the
+// one parameter list the runtime binds and the checker counts arguments against.
+func CalcInputs(sym *symbols.Symbol, env CalcEnv) []program.CalcParam {
+	var aliases map[string]string
+	trees := &CalcTrees{Exprs: ExprTable{resolver: env.Resolver}}
+	return calcParameters(CalcChain(sym, env), env, trees, &aliases)
+}
+
 // calcParameters flattens the input parameters declared along chain (most general
 // first): a redeclaration keeps its position and default, a renamed one is aliased.
 func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases *map[string]string) []program.CalcParam {
 	var params []program.CalcParam
 	index := make(map[string]int)
+	// fixed holds the defaults written as a binding (`=`), which no redefinition overrides.
+	fixed := make(map[program.ExprID]bool)
 
 	for _, link := range chain {
 		for _, member := range UnwrappedDeclMembers(link.Decl) {
@@ -452,31 +462,59 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			if !ok {
 				continue
 			}
-			name, _ := ast.EffectiveName(usage)
-			if name == "" {
-				continue
-			}
 			actor := usage.Kind == ast.UsageActor
 			if !actor && usage.Direction != ast.DirIn && usage.Direction != ast.DirInOut {
 				continue
 			}
 			sym := memberSymbol(declScope(link), usage)
+			name, _ := ast.EffectiveName(usage)
+			unnamed := name == ""
+			if unnamed {
+				// An unnamed input answers to the name of the parameter its position redefines.
+				name = env.Semantics.EffectiveNameOf(sym)
+			}
+			if name == "" {
+				continue
+			}
 			param := program.CalcParam{
 				Name: name, Default: trees.intern(usage.Value, link), Owner: link,
 				Sym: sym, IsActor: actor,
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
+			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
+				fixed[param.Default] = true
+			}
+			// A name an input gave up when it was redeclared under another is free again.
+			if at, stale := index[name]; stale && params[at].Name != name {
+				delete(index, name)
+				delete(*aliases, name)
+			}
 			if at, seen := redeclaredIndex(index, sym, name, env); seen {
-				// A redeclaration binding no value keeps the inherited default,
-				// which is written in the scope of the calc that stated it.
-				if param.Default == 0 {
-					param.Default = params[at].Default
-					param.Owner = params[at].Owner
+				// One input redefining inputs of several generals stands for them all.
+				var redeclared []program.CalcMember
+				redefined := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
+				merged := slices.Sorted(slices.Values(redefined))
+				at = merged[0]
+				inherits := param.Default == 0
+				// A redeclaration binding no value keeps the inherited one, written in the scope of
+				// the calc that stated it: a fixed binding, else the first general's default.
+				for _, other := range redefined {
+					if inherited := params[other].Default; inherits && inherited != 0 &&
+						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
+						param.Default = inherited
+						param.Owner = params[other].Owner
+					}
 				}
-				param.Declarations = declarationsOf(params[at].Declarations, link, sym, name)
-				*aliases = program.AliasRedefined(*aliases, params[at].Name, name)
+				for _, other := range merged {
+					redeclared = append(redeclared, params[other].Declarations...)
+					*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
+				}
+				param.Declarations = declarationsOf(redeclared, link, sym, name)
 				params[at] = param
 				index[name] = at
+				for i := len(merged) - 1; i > 0; i-- {
+					params = dropParameter(params, index, merged[i], at)
+				}
 				continue
 			}
 			index[param.Name] = len(params)
@@ -548,6 +586,38 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 		}
 	}
 	return 0, false
+}
+
+// alsoRedeclared lists the flattened inputs sym redefines besides the one at at:
+// by clause, or for an unnamed input by its position.
+func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, unnamed bool, env CalcEnv) []int {
+	redefined := env.Semantics.RedefinedFeatures(sym)
+	if unnamed {
+		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
+	}
+	var out []int
+	for _, feature := range redefined {
+		other, seen := index[feature.Name]
+		if !seen || other == at || slices.Contains(out, other) {
+			continue
+		}
+		out = append(out, other)
+	}
+	return out
+}
+
+// dropParameter removes the input at gone, which the one at into now stands for:
+// the names it was indexed by lead to into, and the later inputs move up.
+func dropParameter(params []program.CalcParam, index map[string]int, gone, into int) []program.CalcParam {
+	for name, i := range index {
+		switch {
+		case i == gone:
+			index[name] = into
+		case i > gone:
+			index[name] = i - 1
+		}
+	}
+	return slices.Delete(params, gone, gone+1)
 }
 
 // linkSubject is the subject a link of a specialization chain declares, with the member declaring it.
