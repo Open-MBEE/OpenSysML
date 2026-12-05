@@ -183,7 +183,7 @@ package OpenSysMLPipeline {
     #SemanticEngine part def PassRegistry :> Stage {
         attribute :>> goPackage = "internal/check/passes";
         attribute tierCount : Integer = 4;
-        attribute passCount : Integer = 70;
+        attribute passCount : Integer = 72;
         attribute sortsByLevel : Boolean = true;
         attribute skipsDocumentScopedAboveFailure : Boolean = true;
 
@@ -195,6 +195,12 @@ package OpenSysMLPipeline {
         // The undefined `~` reads only the written operator, so an unresolved
         // name never hides the warning.
         part undefinedOperator : SyntaxCheck { attribute :>> goType = "UndefinedOperatorPass"; }
+        // The opt-in model hygiene lints that read one document's declarations:
+        // naming conventions, missing documentation, empty enumerations.
+        part modelHygiene : SyntaxCheck {
+            attribute :>> goType = "ModelHygienePass";
+            attribute :>> elementScoped = true;
+        }
         part nameResolution : NameResolutionCheck { attribute :>> goType = "NameResolutionPass"; }
         part stateTransitions : NameResolutionCheck { attribute :>> goType = "StateTransitionPass"; }
         part actionEndpoints : NameResolutionCheck {
@@ -204,6 +210,11 @@ package OpenSysMLPipeline {
         // A lint: a signal trigger's name no declaration and no send accounts for.
         part undeclaredSignals : NameResolutionCheck {
             attribute :>> goType = "UndeclaredSignalPass";
+            attribute :>> elementScoped = true;
+        }
+        // An opt-in lint: a definition no document of the workspace names.
+        part unusedDefinitions : NameResolutionCheck {
+            attribute :>> goType = "UnusedDefinitionPass";
             attribute :>> elementScoped = true;
         }
         // A lint: a deferred signal's keeping loop written without its marker.

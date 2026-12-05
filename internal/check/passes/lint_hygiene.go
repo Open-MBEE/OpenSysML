@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
@@ -41,22 +42,62 @@ func (ModelHygienePass) Run(ctx *Context, name string, root *ast.RootNamespace) 
 		return nil
 	}
 	c := &hygieneLint{ctx: ctx, doc: name}
+	classifiers := kermlClassifiers(ctx, rootScope)
+	// The conjugate a port definition implies holds that definition too, so
+	// the walk reaches it in both scopes: a declaration is judged once.
+	seen := map[ast.Node]bool{}
 	for _, at := range kit.ScopedNodes(ctx, rootScope) {
+		if seen[at.Node] {
+			continue
+		}
+		seen[at.Node] = true
 		switch n := at.Node.(type) {
 		case *ast.Definition:
 			if ctx.DownstreamAnchoredIn(n.Span()) {
 				continue
 			}
-			c.checkName(n.Ident, definitionNoun(n), true)
-			c.checkDoc(n)
-			c.checkEnum(n)
+			d := typeDeclaration{node: n, ident: n.Ident, noun: definitionNoun(n), hasBody: n.HasBody, members: n.Members}
+			c.checkName(d.ident, d.noun, true)
+			c.checkDoc(d)
+			c.checkEnum(n, d)
 		case *ast.Usage:
-			if !ctx.DownstreamAnchoredIn(n.Span()) {
-				c.checkName(n.Ident, "usage", false)
+			if ctx.DownstreamAnchoredIn(n.Span()) {
+				continue
 			}
+			if !classifiers[n] {
+				c.checkName(n.Ident, "usage", false)
+				continue
+			}
+			d := typeDeclaration{node: n, ident: n.Ident, noun: n.Keyword, hasBody: n.HasBody, members: n.Members}
+			c.checkName(d.ident, d.noun, true)
+			c.checkDoc(d)
 		}
 	}
 	return c.diags
+}
+
+// typeDeclaration is what the lints read of a declaration of a type: a
+// definition, or a KerML classifier, which the parser records as a usage.
+type typeDeclaration struct {
+	node    ast.Node
+	ident   ast.Identification
+	noun    string
+	hasBody bool
+	members []ast.Node
+}
+
+// kermlClassifiers is the usage nodes under root that declare a KerML
+// classifier (`class C;`, `datatype D;`), which is named and documented as a
+// definition is.
+func kermlClassifiers(ctx *Context, root *symbols.Scope) map[*ast.Usage]bool {
+	out := map[*ast.Usage]bool{}
+	model := ctx.Model()
+	for _, sym := range kit.Symbols(ctx, root) {
+		if usage, ok := sym.Decl.(*ast.Usage); ok && model.DeclaresKerMLClassifier(sym) {
+			out[usage] = true
+		}
+	}
+	return out
 }
 
 type hygieneLint struct {
@@ -159,31 +200,31 @@ func bodyOpening(text string) int {
 }
 
 // checkDoc reports a named definition whose body holds no documentation.
-func (c *hygieneLint) checkDoc(d *ast.Definition) {
-	if d.Ident.Name == "" {
+func (c *hygieneLint) checkDoc(d typeDeclaration) {
+	if d.ident.Name == "" {
 		return
 	}
-	for _, member := range d.Members {
+	for _, member := range d.members {
 		if _, ok := kit.UnwrapMembership(member).(*ast.Documentation); ok {
 			return
 		}
 	}
 	subject := "this element"
-	if source.IsIdentifier(d.Ident.Name) {
-		subject = d.Ident.Name
+	if source.IsIdentifier(d.ident.Name) {
+		subject = d.ident.Name
 	}
-	c.report(CodeMissingDoc, d.Ident.NameSpan,
+	c.report(CodeMissingDoc, d.ident.NameSpan,
 		c.bodyFix("Add a documentation stub", d, "doc /* TODO: describe "+subject+" */"),
-		"%s %s has no documentation; add a `doc` comment to its body saying what it is", definitionNoun(d), d.Ident.Name)
+		"%s %s has no documentation; add a `doc` comment to its body saying what it is", d.noun, d.ident.Name)
 }
 
 // checkEnum reports an enumeration definition declaring no enumerated value.
-func (c *hygieneLint) checkEnum(d *ast.Definition) {
-	if d.Kind != ast.DefEnumeration {
+func (c *hygieneLint) checkEnum(def *ast.Definition, d typeDeclaration) {
+	if def.Kind != ast.DefEnumeration {
 		return
 	}
 	taken := map[string]bool{}
-	for _, member := range d.Members {
+	for _, member := range d.members {
 		switch m := kit.UnwrapMembership(member).(type) {
 		case *ast.Usage:
 			if m.Kind == ast.UsageEnumeration {
@@ -194,9 +235,9 @@ func (c *hygieneLint) checkEnum(d *ast.Definition) {
 			taken[m.Ident.Name] = true
 		}
 	}
-	span, label := d.Ident.NameSpan, d.Ident.Name
-	if d.Ident.Name == "" {
-		span, label = source.Span{Offset: d.Span().Offset}, "this enumeration definition"
+	span, label := d.ident.NameSpan, d.ident.Name
+	if d.ident.Name == "" {
+		span, label = source.Span{Offset: d.node.Span().Offset}, "this enumeration definition"
 	}
 	placeholder := "value1"
 	for n := 2; taken[placeholder]; n++ {
@@ -209,34 +250,66 @@ func (c *hygieneLint) checkEnum(d *ast.Definition) {
 
 // bodyFix is the fix writing statement as the first member of d's body, which
 // it opens when d ends in `;`; none when the document's text is unreadable.
-func (c *hygieneLint) bodyFix(title string, d *ast.Definition, statement string) []diag.Fix {
+func (c *hygieneLint) bodyFix(title string, d typeDeclaration, statement string) []diag.Fix {
 	if c.ctx.Source == nil {
 		return nil
 	}
-	span := d.Span()
+	span := d.node.Span()
 	text := c.ctx.Source(c.doc, span)
 	var edit diag.Edit
 	switch {
-	case !d.HasBody && strings.HasSuffix(text, ";"):
+	case !d.hasBody && strings.HasSuffix(text, ";"):
 		edit = diag.Replace(source.Span{Offset: span.End() - 1, Len: 1}, " { "+statement+" }")
-	case d.HasBody && strings.HasSuffix(text, "}") && len(d.Members) > 0:
-		first := d.Members[0].Span().Offset
+	case d.hasBody && strings.HasSuffix(text, "}") && len(d.members) > 0:
+		first := d.members[0].Span().Offset
 		if before := first - span.Offset; before < 0 || before > len(text) || !strings.Contains(text[:before], "\n") {
 			// A body opened on the declaration's line keeps the statement on it.
 			edit = diag.Insert(first, statement+" ")
 			break
 		}
 		edit = diag.InsertLine(first, statement)
-	case d.HasBody && strings.HasSuffix(text, "}"):
+	case d.hasBody && strings.HasSuffix(text, "}"):
 		open := bodyOpening(text)
-		if open < 0 || strings.TrimSpace(text[open+1:len(text)-1]) != "" {
-			// The body holds comments only: the statement goes after them.
-			edit = diag.Insert(span.End()-1, statement+" ")
+		if open >= 0 && strings.TrimSpace(text[open+1:len(text)-1]) == "" {
+			edit = diag.Replace(source.Span{Offset: span.Offset + open + 1, Len: len(text) - open - 2}, " "+statement+" ")
 			break
 		}
-		edit = diag.Replace(source.Span{Offset: span.Offset + open + 1, Len: len(text) - open - 2}, " "+statement+" ")
+		// The body holds comments only: the statement goes after them.
+		if deeper, ok := closingLineIndent(text, open); ok {
+			edit = diag.InsertLine(span.End()-1, deeper+statement)
+			break
+		}
+		edit = diag.Insert(span.End()-1, statement+" ")
 	default:
 		return nil
 	}
 	return []diag.Fix{{Title: title, Edits: []diag.Edit{edit}}}
+}
+
+// closingLineIndent is what a member's line is indented by beyond the line of
+// the `}` ending text, when that brace has its line to itself: what the last
+// written line of the body opened at open is, or one level when that line is
+// the opening one.
+func closingLineIndent(text string, open int) (string, bool) {
+	closing := strings.LastIndexByte(text, '\n') + 1
+	indent := text[closing : len(text)-1]
+	if closing == 0 || strings.Trim(indent, " \t") != "" {
+		return "", false
+	}
+	for end := closing - 1; end > open; {
+		start := strings.LastIndexByte(text[:end], '\n') + 1
+		line := strings.TrimRight(text[start:end], "\r")
+		if start > open && strings.Trim(line, " \t") != "" {
+			written := line[:len(line)-len(strings.TrimLeft(line, " \t"))]
+			if deeper, ok := strings.CutPrefix(written, indent); ok {
+				return deeper, true
+			}
+			break
+		}
+		end = start - 1
+	}
+	if strings.Contains(indent, "\t") {
+		return "\t", true
+	}
+	return "    ", true
 }

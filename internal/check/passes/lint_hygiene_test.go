@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -153,9 +154,16 @@ func TestHygieneBodyFixes(t *testing.T) {
 		{"doc after a lone comment", CodeMissingDoc,
 			"part def Vehicle { /* { later } */ }", "part def Vehicle { doc /* TODO: describe Vehicle */ /* { later } */ }"},
 		{"doc after a lone note", CodeMissingDoc,
-			"part def Vehicle {\n\t// later\n}", "part def Vehicle {\n\t// later\ndoc /* TODO: describe Vehicle */ }"},
+			"part def Orphan {\n    // only a note\n}", "part def Orphan {\n    // only a note\n    doc /* TODO: describe Orphan */\n}"},
+		{"doc after a note in a nested body", CodeMissingDoc,
+			"package P {\r\n\tpart def Orphan {\r\n\t\t// only a note\r\n\r\n\t}\r\n\tpart o : Orphan;\r\n}",
+			"package P {\r\n\tpart def Orphan {\r\n\t\t// only a note\r\n\r\n\t\tdoc /* TODO: describe Orphan */\r\n\t}\r\n\tpart o : Orphan;\r\n}"},
+		{"doc after a note on the opening line", CodeMissingDoc,
+			"part def Orphan { // only a note\n}", "part def Orphan { // only a note\n    doc /* TODO: describe Orphan */\n}"},
 		{"doc after a note ending in a brace", CodeMissingDoc,
-			"part def Vehicle {\n\t// later {\n}", "part def Vehicle {\n\t// later {\ndoc /* TODO: describe Vehicle */ }"},
+			"part def Vehicle {\n\t// later {\n}", "part def Vehicle {\n\t// later {\n\tdoc /* TODO: describe Vehicle */\n}"},
+		{"enum value after a lone note", CodeEmptyEnum,
+			"enum def Color {\n\t// to come\n}", "enum def Color {\n\t// to come\n\tenum value1;\n}"},
 		{"doc of an unrestricted name", CodeMissingDoc,
 			"part def 'A */ B';", "part def 'A */ B' { doc /* TODO: describe this element */ }"},
 		{"enum value on a semicolon body", CodeEmptyEnum,
@@ -208,4 +216,70 @@ func TestUnusedDefinitionLintCountsEveryUse(t *testing.T) {
 	if got := lintDiags(t, src, CodeUnusedDefinition, diag.ConformanceDefault); len(got) != 0 {
 		t.Fatalf("got %+v, want every definition used", got)
 	}
+}
+
+// kermlDiags analyzes src as a KerML document and returns the messages of the
+// findings carrying code.
+func kermlDiags(t *testing.T, src, code string) []string {
+	t.Helper()
+	const name = "lint.kerml"
+	root := parser.New(source.New(name, []byte(src))).ParseFile()
+	idx := newTestIndex()
+	idx.AddDocument(name, root)
+	var out []string
+	for _, d := range AnalyzeWithOptions(name, source.KindKerML, root, nil, idx, Options{ModelHygiene: true}) {
+		if d.Code == code {
+			out = append(out, d.Message)
+		}
+	}
+	return out
+}
+
+func wantLintMessages(t *testing.T, code string, got []string, wants ...string) {
+	t.Helper()
+	if len(got) != len(wants) {
+		t.Fatalf("%s: got %d findings %q, want %d", code, len(got), got, len(wants))
+	}
+	for i, want := range wants {
+		if !strings.Contains(got[i], want) {
+			t.Errorf("%s: message %q, want it to contain %q", code, got[i], want)
+		}
+	}
+}
+
+// A port definition is reached through its implied conjugate too: each lint
+// still reports it once.
+func TestHygieneLintsReportAPortDefinitionOnce(t *testing.T) {
+	const src = "package P {\n\tport def plug;\n}"
+	for _, code := range []string{CodeMissingDoc, CodeNamingConvention, CodeUnusedDefinition} {
+		if got := lintDiags(t, src, code, diag.ConformanceDefault); len(got) != 1 {
+			t.Errorf("%s: got %d findings %+v, want 1", code, len(got), got)
+		}
+	}
+	if got := lintDiags(t, "package P {\n\tport def Plug;\n}", CodeMissingDoc, diag.ConformanceDefault); len(got) != 1 {
+		t.Errorf("port def Plug: got %d missing-doc findings %+v, want 1", len(got), got)
+	}
+}
+
+// A KerML classifier is a definition to every lint, though the parser records
+// it as a usage; a feature is a usage.
+func TestHygieneLintsReadKerMLClassifiersAsDefinitions(t *testing.T) {
+	const src = `package P {
+	class Animal { doc /* A living thing. */ }
+	class dog { doc /* A pet. */ }
+	struct Unused { doc /* Nothing names it. */ }
+	datatype d;
+	behavior b; function f; predicate p; classifier c; metaclass m;
+	feature Legs : Animal;
+	feature pet : dog;
+	feature others : d, b, f, p, c, m;
+}`
+	wantLintMessages(t, CodeNamingConvention, kermlDiags(t, src, CodeNamingConvention),
+		"class dog is named against the convention that a definition name starts with an upper-case letter (UpperCamelCase); rename it to Dog",
+		"datatype d", "behavior b", "function f", "predicate p", "classifier c", "metaclass m",
+		"usage Legs is named against the convention that a usage name starts with a lower-case letter (lowerCamelCase); rename it to legs")
+	wantLintMessages(t, CodeUnusedDefinition, kermlDiags(t, src, CodeUnusedDefinition),
+		"struct Unused is named nowhere in the workspace")
+	wantLintMessages(t, CodeMissingDoc, kermlDiags(t, src, CodeMissingDoc),
+		"datatype d has no documentation", "behavior b", "function f", "predicate p", "classifier c", "metaclass m")
 }

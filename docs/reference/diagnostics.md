@@ -228,7 +228,9 @@ editor setting to find the literals whose rounding matters.
 Four opt-in lints report what makes a model harder to read or maintain rather than a slip in
 what it means. Each is off until switched on by its code (`-enable-lint missing-doc`, `%lint
 missing-doc on`, the `enabledLints` editor setting), reports the declared name, and leaves the
-standard libraries alone. In an editor each of the last three carries a quick fix.
+standard libraries alone. In an editor each of the last three carries a quick fix. A KerML
+classifier (`class`, `datatype`, `struct`, `behavior`, `function`, `predicate`, `classifier`,
+`metaclass`) is a definition to each of them; a `feature` is a usage.
 
 - `unused-definition` reports a named definition that nothing in the workspace names: no
   typing, specialization, import by name, alias or expression reaches it from any workspace

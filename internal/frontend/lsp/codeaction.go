@@ -80,7 +80,12 @@ func (s *Server) conventionRename(name string, reported protocol.Diagnostic) (pr
 	if err != nil {
 		return protocol.CodeAction{}, false
 	}
-	newName, ok := passes.ConventionalName(target.name, target.sym.DeclaresDefinition())
+	// The finding has judged which convention the declaration is held to, and
+	// a name is against one only: its initial is in the other's case.
+	newName, ok := passes.ConventionalName(target.name, true)
+	if !ok {
+		newName, ok = passes.ConventionalName(target.name, false)
+	}
 	if !ok {
 		return protocol.CodeAction{}, false
 	}

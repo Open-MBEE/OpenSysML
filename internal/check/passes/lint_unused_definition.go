@@ -43,8 +43,8 @@ func (UnusedDefinitionPass) Run(ctx *Context, name string, root *ast.RootNamespa
 	}
 	var diags []diag.Diagnostic
 	for _, sym := range kit.Symbols(ctx, rootScope) {
-		def, ok := sym.Decl.(*ast.Definition)
-		if !ok || !isDefinition(sym) || ctx.DownstreamAnchoredIn(sym.DeclSpan) {
+		noun, ok := typeNoun(ctx, sym)
+		if !ok || ctx.DownstreamAnchoredIn(sym.DeclSpan) {
 			continue
 		}
 		ref, ok := definitionRef(ctx.Index, sym)
@@ -59,12 +59,33 @@ func (UnusedDefinitionPass) Run(ctx *Context, name string, root *ast.RootNamespa
 			Severity: diag.SeverityWarning,
 			Span:     sym.NameSpan,
 			Message: fmt.Sprintf("%s %s is named nowhere in the workspace: nothing is typed by it, specializes it or imports it; use it or remove it",
-				definitionNoun(def), sym.Name),
+				noun, sym.Name),
 			Code:   CodeUnusedDefinition,
 			Source: lintSource,
 		})
 	}
 	return diags
+}
+
+// declaresType reports a named definition, or a KerML classifier, which the
+// parser records as a usage.
+func declaresType(ctx *Context, sym *symbols.Symbol) bool {
+	return isDefinition(sym) || sym != nil && sym.Named() && ctx.Model().DeclaresKerMLClassifier(sym)
+}
+
+// typeNoun is how a message calls the type sym declares in a document read
+// here: its keywords as written. False when sym declares none.
+func typeNoun(ctx *Context, sym *symbols.Symbol) (string, bool) {
+	if !declaresType(ctx, sym) {
+		return "", false
+	}
+	switch d := sym.Decl.(type) {
+	case *ast.Definition:
+		return definitionNoun(d), true
+	case *ast.Usage:
+		return d.Keyword, true
+	}
+	return "", false
 }
 
 // definitionName names a definition by its qualified name and document.
@@ -96,7 +117,7 @@ func gatherUsedDefinitions(ctx *Context, root *symbols.Scope) map[definitionName
 		r.ResolveReference(ref)
 		for i, part := range ref.QN.Parts {
 			sym, ok := r.PartSymbol(ref.QN, i)
-			if !ok || !isDefinition(sym) || ctx.Index.IsLibraryDocument(sym.DocName) {
+			if !ok || !declaresType(ctx, sym) || ctx.Index.IsLibraryDocument(sym.DocName) {
 				continue
 			}
 			if sym.DocName == ref.Scope.DocName() && sym.DeclSpan.Contains(part.Span) {

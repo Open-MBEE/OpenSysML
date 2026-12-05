@@ -209,3 +209,50 @@ func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
 		}
 	}
 }
+
+// titlesOf lists the titles of acts, sorted.
+func titlesOf(acts []protocol.CodeAction) []string {
+	var out []string
+	for _, act := range acts {
+		out = append(out, act.Title)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// A port definition is reached through its implied conjugate too: it is
+// reported, and its fixes offered, once.
+func TestHygieneLintsOfferAPortDefinitionsFixesOnce(t *testing.T) {
+	const src = "package P {\n    port def plug;\n}\n"
+	s, ws := hygieneServer(t, passes.CodeMissingDoc, passes.CodeNamingConvention)
+	name := uri.File("/tmp/hygiene_port.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	if got, want := codesOf(ws, name), []string{passes.CodeMissingDoc, passes.CodeNamingConvention}; !slices.Equal(got, want) {
+		t.Errorf("diagnostics = %v, want %v", got, want)
+	}
+	want := []string{"Add a documentation stub", "Rename 'plug' to 'Plug'"}
+	if got := titlesOf(fixesOf(t, s, name)); !slices.Equal(got, want) {
+		t.Errorf("fixes = %q, want %q", got, want)
+	}
+}
+
+// A KerML classifier is renamed as a definition is, and reported when unused.
+func TestHygieneLintsReadKerMLClassifiersAsDefinitions(t *testing.T) {
+	const src = "package P {\n    class Animal;\n    class dog;\n    struct Unused;\n    feature pets : dog, Animal;\n}\n"
+	s, ws := hygieneServer(t, passes.CodeNamingConvention, passes.CodeUnusedDefinition)
+	name := uri.File("/tmp/hygiene_classifiers.kerml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	var reported []string
+	for _, d := range ws.Diagnostics(name) {
+		if d.Code == passes.CodeNamingConvention || d.Code == passes.CodeUnusedDefinition {
+			reported = append(reported, d.Code+": "+d.Message[:strings.Index(d.Message, " is ")])
+		}
+	}
+	slices.Sort(reported)
+	if want := []string{"naming-convention: class dog", "unused-definition: struct Unused"}; !slices.Equal(reported, want) {
+		t.Errorf("diagnostics = %q, want %q", reported, want)
+	}
+	if got, want := titlesOf(fixesOf(t, s, name)), []string{"Rename 'dog' to 'Dog'"}; !slices.Equal(got, want) {
+		t.Errorf("fixes = %q, want %q", got, want)
+	}
+}
