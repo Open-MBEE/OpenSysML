@@ -39,8 +39,10 @@ func runConvertExit(files []string) int {
 }
 
 func runConvert(files []string) (status int, err error) {
+	conversionInputs, libraryReferencesWritten = files, false
 	defer func() {
-		if err == nil {
+		// A conversion that wrote no output through writeProduced still writes the table it was asked for.
+		if err == nil && !libraryReferencesWritten {
 			err = writeLibraryReferences()
 		}
 	}()
@@ -454,23 +456,32 @@ func convertOptions(from, to convert.Format) (convert.Options, error) {
 // writeProduced writes what write produces to stdout or the -o file and reports the
 // file. The file is staged from the stream, so a large output is never held whole.
 func writeProduced(to convert.Format, write func(io.Writer) error) error {
-	if outputPath == "" {
-		// Buffered whole, so a conversion that fails writes nothing to the stream.
-		var out bytes.Buffer
-		if err := write(&out); err != nil {
+	// What is written beside the output is written while the output is still staged, so a
+	// conversion that cannot write it leaves no output either.
+	complete := func(out io.Writer) error {
+		if err := write(out); err != nil {
 			return err
 		}
-		if _, err := os.Stdout.Write(out.Bytes()); err != nil {
+		if err := writeLibraryReferences(); err != nil {
 			return err
 		}
 		return writeInclusionRecord()
 	}
-	replaced, written, err := export.WriteFileFrom(outputPath, write)
+	if outputPath == "" {
+		// Buffered whole, so a conversion that fails writes nothing to the stream.
+		var out bytes.Buffer
+		if err := complete(&out); err != nil {
+			return err
+		}
+		_, err := os.Stdout.Write(out.Bytes())
+		return err
+	}
+	replaced, written, err := export.WriteFileFrom(outputPath, complete)
 	if err != nil {
 		return err
 	}
 	reportConversion(outputPath, to, written, replaced)
-	return writeInclusionRecord()
+	return nil
 }
 
 // inclusionRecordPath is where the provenance record of the -o file is written: beside the
@@ -509,7 +520,7 @@ func writeInclusionRecord() error {
 	record := conversionInclusionRecord
 	conversionInclusionRecord = nil
 	if record == nil {
-		return nil
+		return removeReplacedInclusionRecord()
 	}
 	if path := inclusionRecordPath(); path != "" {
 		if _, err := export.WriteFile(path, record); err != nil {
@@ -647,6 +658,36 @@ func resolveFormat(flagValue, path string) (convert.Format, error) {
 // (convert.ConvertModel), to Turtle or the API's JSON element form. The
 // options of a single conversion that read or write a branch, migrate a v1
 // model or write its images do not apply to it.
+// removeReplacedInclusionRecord removes the record an earlier conversion wrote beside the -o file: the
+// output replacing that one includes no implied relationship, and the record would describe it wrongly.
+func removeReplacedInclusionRecord() error {
+	path := inclusionRecordPath()
+	if path == "" {
+		return nil
+	}
+	if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	for _, other := range append(slices.Clone(conversionInputs), libraryReferencesPath) {
+		if other != "" && other != "-" && samePath(path, other) {
+			return nil
+		}
+	}
+	data, err := os.ReadFile(path) // #nosec G304 -- the record is beside the output the command line names
+	if err != nil {
+		return fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
+	}
+	if _, err := export.ParseInclusionRecord(data); err != nil {
+		// Not a record of this tool's: nothing an earlier conversion left here.
+		return nil
+	}
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("removing the inclusion record of the output %s replaces: %w", outputPath, err)
+	}
+	fmt.Fprintf(os.Stderr, "removed %s: the record of an earlier output that included implied relationships\n", path)
+	return nil
+}
+
 func convertModel(files []string, to convert.Format) (int, error) {
 	if len(modelChecks.records) > 0 || migrationReport != "" || migrationResults != "" || syncState != "" {
 		return 0, errors.New("a model of several files converts on its own: -record, -migration-report, -migration-results and -sync-state take one file")
@@ -712,6 +753,7 @@ func writeLibraryReferences() error {
 	if libraryReferencesPath == "" {
 		return nil
 	}
+	libraryReferencesWritten = true
 	refs := conversionLibraryReferences
 	if refs == nil {
 		refs = []export.APIJSONLibraryReference{}

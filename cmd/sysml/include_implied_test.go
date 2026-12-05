@@ -351,3 +351,106 @@ func TestConvertIncludeImpliedRefusesARecordOverAnotherFile(t *testing.T) {
 		})
 	}
 }
+
+// A conversion that cannot write its record or its library-reference table writes no output either.
+func TestConvertWritesNoOutputItCannotComplete(t *testing.T) {
+	binary := buildCLI(t)
+	const model = "package A {\n    part def V { attribute m = 1; }\n}\n"
+	for _, tc := range []struct {
+		name string
+		args func(input, output string) []string
+	}{
+		{"record", func(input, output string) []string {
+			if err := os.Mkdir(output+export.InclusionRecordSuffix, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			return []string{input, "-convert", "ttl", "-include-implied", "-o", output}
+		}},
+		{"library references", func(input, output string) []string {
+			table := filepath.Join(filepath.Dir(output), "refs")
+			if err := os.Mkdir(table, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			return []string{input, "-convert", "api-json", "-o", output, "-library-references", table}
+		}},
+	} {
+		for _, existing := range []bool{false, true} {
+			t.Run(tc.name, func(t *testing.T) {
+				dir := t.TempDir()
+				input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out")
+				if err := os.WriteFile(input, []byte(model), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if existing {
+					if err := os.WriteFile(output, []byte("kept\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				out, err := exec.Command(binary, tc.args(input, output)...).CombinedOutput()
+				var exit *exec.ExitError
+				if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+					t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
+				}
+				got, err := os.ReadFile(output)
+				switch {
+				case existing && string(got) != "kept\n":
+					t.Errorf("the failed conversion replaced its output with %d bytes", len(got))
+				case !existing && err == nil:
+					t.Errorf("the failed conversion left an output of %d bytes", len(got))
+				}
+				if left, _ := filepath.Glob(filepath.Join(dir, ".*")); len(left) != 0 {
+					t.Errorf("the failed conversion left %v", left)
+				}
+			})
+		}
+	}
+}
+
+// An output written without implied relationships keeps no record of an earlier one that included them.
+func TestConvertRemovesTheRecordOfAReplacedOutput(t *testing.T) {
+	binary := buildCLI(t)
+	const model = "package A {\n    part def V { attribute m = 1; }\n}\n"
+	for _, format := range []string{"ttl", "api-json", "sysml"} {
+		t.Run(format, func(t *testing.T) {
+			dir := t.TempDir()
+			input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out")
+			record := output + export.InclusionRecordSuffix
+			if err := os.WriteFile(input, []byte(model), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command(binary, input, "-convert", "ttl", "-include-implied", "-o", output).CombinedOutput(); err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			if _, err := os.Stat(record); err != nil {
+				t.Fatal(err)
+			}
+			out, err := exec.Command(binary, input, "-convert", format, "-o", output).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			if _, err := os.Stat(record); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the record of the replaced output is still there (%v)", err)
+			}
+			if !strings.Contains(string(out), "removed "+record) {
+				t.Errorf("the conversion does not say it removed the record:\n%s", out)
+			}
+		})
+	}
+	t.Run("another file", func(t *testing.T) {
+		dir := t.TempDir()
+		input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+		other := output + export.InclusionRecordSuffix
+		if err := os.WriteFile(input, []byte(model), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(other, []byte("@prefix ex: <urn:ex:> .\nex:a ex:b ex:c .\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(binary, input, "-convert", "ttl", "-o", output).CombinedOutput(); err != nil {
+			t.Fatalf("%v:\n%s", err, out)
+		}
+		if _, err := os.Stat(other); err != nil {
+			t.Errorf("a file that is no inclusion record was removed: %v", err)
+		}
+	})
+}

@@ -306,8 +306,9 @@ stating isImplied, with the elements held for it, and every element states
 isImpliedIncluded. With \-o naming a file, a provenance record is written
 beside it as <output>.prov.ttl: a PROV\-O document naming, for each included
 relationship, the semantic constraint that requires it, its specification and
-the constrained element, bound to the output by digest; output to stdout gets
-a notice instead. With \-convert sysml or kerml they are left out, which a
+the constrained element, bound to the output by digest; a later conversion to
+that file without the option removes the record; output to stdout gets a
+notice instead. With \-convert sysml or kerml they are left out, which a
 notice says: the notation has no form for an implied relationship. Not with
 \-interchange, whose document carries no marker to read them back by;
 \-interchange likewise refuses a graph written with this option (default off)

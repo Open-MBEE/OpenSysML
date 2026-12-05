@@ -2858,6 +2858,13 @@ record. What a reader does with a record that no longer matches is not decided
 here. Output to stdout or to something that is not a file has nothing to write
 the record beside; a notice says the record was not written.
 
+The record is written while the output is still staged, so a run that cannot
+write it (or the `-library-references` table) writes no output either. A later
+conversion to the same `-o` file that includes no implied relationship removes
+the record the earlier one left beside it and says so, since the record would
+describe an output that is no longer there; a file of that name that does not
+parse as an inclusion record is left alone.
+
 `-interchange` refuses the option, and a graph written with it (Turtle or API
 JSON converted again). Its document leaves out the `sysx:` keys, the
 marker of this mapping among them, so it would read back as an external writer's
