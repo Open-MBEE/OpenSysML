@@ -62,6 +62,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		portBoxes: map[string]drawioBox{},
 		fqns:      map[string]bool{},
 		items:     map[string]bool{},
+		steered:   map[drawioSteered]bool{},
 	}
 	if r.Kind == KindAction {
 		w.used = r.usedPorts(w.ports)
@@ -72,6 +73,11 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		w.collectItems(root)
 	}
 	w.layout(r)
+	for _, edge := range r.Edges {
+		if len(edge.Route) > 0 {
+			w.steered[drawioSteered{edge.Origin, edge.InheritedBy, edge.Kind}] = true
+		}
+	}
 	edges, err := w.routeEdges(r)
 	if err != nil {
 		return nil, nil, err
@@ -92,13 +98,20 @@ type drawioWriter struct {
 	used      map[string]map[string]bool
 	links     Links
 	view      string
-	cells     map[string]bool       // the cell IDs written, the ends an edge may attach to
-	portBoxes map[string]drawioBox  // port cell ID -> its box in canvas coordinates
-	fqns      map[string]bool       // the qualified names written on cells so far
-	items     map[string]bool       // the item boxes the flows on a connection line are drawn as, and the n-ary dots
-	names     map[string]drawioName // cell ID -> where its label shows the declared name
-	edgeIDs   map[[2]string]string  // edge ends -> its cell ID, the anchor an edge note joins
+	cells     map[string]bool        // the cell IDs written, the ends an edge may attach to
+	portBoxes map[string]drawioBox   // port cell ID -> its box in canvas coordinates
+	fqns      map[string]bool        // the qualified names written on cells so far
+	items     map[string]bool        // the item boxes the flows on a connection line are drawn as, and the n-ary dots
+	names     map[string]drawioName  // cell ID -> where its label shows the declared name
+	edgeIDs   map[[2]string]string   // edge ends -> its cell ID, the anchor an edge note joins
+	steered   map[drawioSteered]bool // the edges a Route of the model gives waypoints, not the router alone
 	b         strings.Builder
+}
+
+// drawioSteered names an edge by what its Route is about: its element, the owner inheriting it, its kind.
+type drawioSteered struct {
+	origin, inheritedBy Origin
+	kind                EdgeKind
 }
 
 // drawioBox is an axis-aligned box in canvas coordinates: the top-left corner

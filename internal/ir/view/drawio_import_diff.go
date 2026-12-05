@@ -483,6 +483,16 @@ func (m *drawioMatcher) linePoints(line []int, edited bool) []Point {
 	return points
 }
 
+// routed reports whether a Route of the model steers a segment of the line.
+func (m *drawioMatcher) routed(line []int) bool {
+	for _, j := range line {
+		if e := m.norm.Edges[j]; m.w.steered[drawioSteered{e.Origin, e.InheritedBy, e.Kind}] {
+			return true
+		}
+	}
+	return false
+}
+
 // reroutedSegment is the first segment of a line whose waypoints the file moved,
 // the cell a Route edit of the line is reported on; the first segment when none did.
 func (m *drawioMatcher) reroutedSegment(line []int) int {
@@ -1245,6 +1255,8 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		if i == line[0] {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("edge %s re-routed: no Route steers a %s edge yet, so its waypoints are not imported", key.String(), edge.Kind))
 		}
+	} else if len(points) == 0 && !m.routed(line) {
+		// The baseline's bends are the router's own: a file without them states no Route to clear.
 	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
 		if len(points) > 0 {

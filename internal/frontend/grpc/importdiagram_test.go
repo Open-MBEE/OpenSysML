@@ -327,3 +327,22 @@ func TestGRPCRobustnessImportDiagram(t *testing.T) {
 		}
 	})
 }
+
+// A moved file imported a second time finds its move made: the bend the router now gives an
+// edge no Route steers is not the file's to clear.
+func TestImportDiagramOfTheSameMovedFileTwiceChangesNothingMore(t *testing.T) {
+	srv := mustNewService(t, 10)
+	hash := mustParse(t, srv, diagramModel)
+	moved := moveDiagramCell(t, exportDiagram(t, srv, hash, diagramView), "Plant::Loop::tank")
+	first := importDiagram(t, srv, &pb.ImportDiagramRequest{ModelHash: hash, Content: moved})
+	if first.Error != "" || !hasDiagramEdit(first.Edits, "Layout", "Plant::Loop::tank") {
+		t.Fatalf("import = %v, want a Layout about Plant::Loop::tank", first)
+	}
+	if !strings.Contains(exportDiagram(t, srv, first.ModelHash, diagramView), `<Array as="points">`) {
+		t.Fatal("the imported model's edge is drawn with no bend, so the case tests nothing")
+	}
+	again := importDiagram(t, srv, &pb.ImportDiagramRequest{ModelHash: first.ModelHash, Content: moved})
+	if again.Error != "" || len(again.Edits) != 0 || len(again.Notices) != 0 {
+		t.Errorf("the second import = %v, want no edit, notice or error", again)
+	}
+}
