@@ -1302,7 +1302,7 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		info.Properties = reader.symbolProperties(syms[0], req.Properties)
+		info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
 		resp.ExcludedDocuments = reader.exclusions
 	}
 	return resp, nil

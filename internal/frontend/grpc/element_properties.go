@@ -85,14 +85,14 @@ func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properti
 	return libraryElementProperties(id, properties, byName)
 }
 
-// symbolProperties derives the named properties of sym for GetSymbol: one entry per name, in order,
+// symbolProperties derives the named properties of sym, reported under id, for GetSymbol: one entry per name, in order,
 // each saying in `unsupported` why the element cannot be read when it cannot.
-func (r *elementReader) symbolProperties(sym *symbols.Symbol, names []string) []*pb.ElementProperty {
+func (r *elementReader) symbolProperties(sym *symbols.Symbol, id string, names []string) []*pb.ElementProperty {
 	var resp *pb.GetElementPropertiesResponse
 	if r.idsRefusal != nil {
 		resp = &pb.GetElementPropertiesResponse{Error: r.idsRefusal.Error()}
 	} else {
-		resp = r.answer(sym, true, r.model.SymbolContext().Identity(sym), names, false)
+		resp = r.answer(sym, true, id, names, false)
 	}
 	if resp.Error == "" {
 		return resp.Properties
