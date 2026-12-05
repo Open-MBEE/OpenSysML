@@ -37,7 +37,7 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ImportModelDiagramInput) (*mcp.CallToolResult, Result, error) {
 		req := &pb.ImportDiagramRequest{}
 		var resp *pb.ImportDiagramResponse
-		res, out, err := g.verify(ctx, in, in.ModelInput, req, func() (proto.Message, error) {
+		return g.verify(ctx, in, in.ModelInput, req, func() (proto.Message, error) {
 			var err error
 			// A replaced picture is read under the workspace root alone, whatever a document is named.
 			resp, err = g.svc.ImportDiagramGuarded(ctx, req, func(path string) error {
@@ -84,10 +84,5 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 			}
 			return b.String()
 		})
-		// The imported model's hash stands over the one of a model parsed on the way.
-		if hash := resp.GetModelHash(); err == nil && hash != "" {
-			out["modelHash"] = hash
-		}
-		return res, out, err
 	})
 }

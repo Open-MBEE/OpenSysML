@@ -284,7 +284,8 @@ func result(resp proto.Message, m model) (Result, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
-	if m.parsed != nil {
+	// A response naming a model of its own, the edited one or none on a dry run, keeps its answer.
+	if _, own := out["modelHash"]; m.parsed != nil && !own {
 		out["modelHash"] = m.hash
 	}
 	return out, nil

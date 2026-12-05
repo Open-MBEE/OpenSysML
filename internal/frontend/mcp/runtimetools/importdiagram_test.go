@@ -79,6 +79,11 @@ func TestImportModelDiagramWritesAMovedCellIntoTheModel(t *testing.T) {
 	if byPath.GetModelHash() != applied.GetModelHash() {
 		t.Errorf("an import by paths answers hash %q, the imported model is %q", byPath.GetModelHash(), applied.GetModelHash())
 	}
+	var planned pb.ImportDiagramResponse
+	h.ok("import_model_diagram", map[string]any{"paths": model["paths"], "content": moved, "dryRun": true}, &planned)
+	if planned.GetModelHash() != "" {
+		t.Errorf("a dry run by paths answers hash %q, and imports no model", planned.GetModelHash())
+	}
 	if onDisk, err := os.ReadFile(path); err != nil || string(onDisk) != plantModel {
 		t.Errorf("the import wrote the document (%v):\n%s", err, onDisk)
 	}
