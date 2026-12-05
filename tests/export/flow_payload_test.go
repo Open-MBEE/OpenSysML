@@ -265,10 +265,8 @@ func TestLegacyEndFlowPayloadStillReads(t *testing.T) {
 	}
 }
 
-// A payload's `ordered` (and `nonunique`, read the same way) follows its
-// multiplicity (PayloadFeatureSpecializationPart's MultiplicityPart) and comes
-// back from the graph alone; `of T[1]` has no place for them, so an unnamed payload stating
-// one is refused.
+// A payload's `ordered` and `nonunique` follow its multiplicity and come back from the graph alone;
+// `of T[1]` has no place for them, so an unnamed payload stating one is written as declared.
 func TestPayloadOrderingFlags(t *testing.T) {
 	const model = `package O {
     item def Fuel;
@@ -295,8 +293,23 @@ func TestPayloadOrderingFlags(t *testing.T) {
 		t.Fatalf("the graph no longer states %q", unnamed)
 	}
 	flagged := strings.Replace(string(turtle), unnamed, unnamed+"\n    sysml:isOrdered \"true\"^^xsd:boolean ;", 1)
-	if back, err := convert.Convert("o.ttl", withoutSourceText(t, []byte(flagged)), convert.FormatTurtle, convert.FormatSysML); err == nil {
-		t.Errorf("an unnamed ordered payload was converted:\n%s", back)
+	back, err := convert.Convert("o.ttl", withoutSourceText(t, []byte(flagged)), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("an unnamed ordered payload was refused: %v", err)
+	}
+	if want := "flow of : Fuel[*] ordered from x.i to y.j;"; !strings.Contains(string(back), want) {
+		t.Fatalf("the notation should contain %q:\n%s", want, back)
+	}
+	again, err := convert.Convert("o.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := convert.Convert("o.ttl", withoutSourceText(t, again), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(second) != string(back) {
+		t.Errorf("the written payload does not read back as written:\n%s\nfirst:\n%s", second, back)
 	}
 }
 

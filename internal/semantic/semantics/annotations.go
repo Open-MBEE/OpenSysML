@@ -466,7 +466,7 @@ func (a annotation) featureNames() []string {
 // prefix metadata, the prefix metadata written among its members, and the
 // metadata usages in its body.
 func (m *Model) declaredAnnotations(sym *symbols.Symbol) []annotation {
-	prefixes, members, ok := ast.DeclaredMetadata(sym.Decl)
+	prefixes, members, ok := symbols.DeclaredMetadataOf(sym)
 	if !ok {
 		return nil
 	}
@@ -2136,7 +2136,7 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
 		}
-		if m.impliedChainingFeatures(sym) != nil {
+		if written, _ := m.declaredChain(sym); written > 0 || m.impliedChainingFeatures(sym) != nil {
 			// A held chain owns the implied relationships of a feature beside its chainings.
 			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}
@@ -2728,9 +2728,8 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	return target, target == nil
 }
 
-// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
-func successionChainedEnds(decl ast.Node) (chained [2]bool) {
-	var names [2]*ast.QualifiedName
+// successionEndNames are the names the succession decl writes for its source and target, nil for one it leaves out.
+func successionEndNames(decl ast.Node) (names [2]*ast.QualifiedName) {
 	switch d := decl.(type) {
 	case *ast.InitialNode:
 		names = [2]*ast.QualifiedName{d.First, d.Successor}
@@ -2739,7 +2738,12 @@ func successionChainedEnds(decl ast.Node) (chained [2]bool) {
 	case *ast.SuccessionEdge:
 		names[1] = d.Target
 	}
-	for i, name := range names {
+	return names
+}
+
+// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
+func successionChainedEnds(decl ast.Node) (chained [2]bool) {
+	for i, name := range successionEndNames(decl) {
 		chained[i] = name != nil && slices.ContainsFunc(name.Parts, func(part ast.NameSegment) bool { return part.Chained })
 	}
 	return chained

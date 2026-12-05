@@ -1052,12 +1052,21 @@ func TestSetLayoutAboutAnInheritedStart(t *testing.T) {
 	if got != motorModel {
 		t.Fatalf("clearing the start's Layout did not restore the model:\n%s", got)
 	}
+	// In no view the Layout is stated in the body of Motor, which inherits the start.
+	got = applyLayout(t, motorModel, SetLayout("Plant::Motor::start", "", at(1, 2)))
+	requireReplaced(t, motorModel, "        transition t first off then on;\n",
+		"        transition t first off then on;\n        metadata DiagramLayout::Layout about start { x = 1; y = 2; }\n", got)
+	inOwner := got
+	got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", at(3, 4)))
+	requireReplaced(t, inOwner, "{ x = 1; y = 2; }", "{ x = 3; y = 4; }", got)
+	if got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", nil)); got != motorModel {
+		t.Fatalf("clearing the start's Layout in no view did not restore the model:\n%s", got)
+	}
 	for _, tc := range []struct {
 		op      Operation
 		failure Failure
 		message string
 	}{
-		{SetLayout("Plant::Motor::start", "", at(1, 2)), FailureReferencedElsewhere, "a member Plant::Motor inherits"},
 		{SetLayout("Plant::Motor::finish", "PlantViews::motorView", at(1, 2)), FailureUnknownTarget, "no element named"},
 		{SetRoute("Plant::Motor::start", "PlantViews::motorView", &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}), FailureUnknownTarget, "no element named"},
 	} {
@@ -1160,4 +1169,36 @@ func TestSetInlineLayoutOfAPerformerDrawnAsANode(t *testing.T) {
 			t.Errorf("%s: the part was not placed inline:\n%s", pseudo, got)
 		}
 	}
+}
+
+// A Route names a member through an owner inheriting it only where the view draws that owner
+// an edge of its own: an inherited transition is drawn once, so that name stays no element's.
+func TestSetRouteThroughAnInheritingOwnerOfAnEdgeDrawnOnce(t *testing.T) {
+	const model = `package Plant {
+    state def Motor {
+        entry; then off;
+        state off;
+        state on;
+        transition t first off then on;
+    }
+    state def Drive :> Motor;
+}
+package PlantViews {
+    private import StandardViewDefinitions::*;
+    view driveView : StateTransitionView {
+        expose Plant::Drive;
+    }
+}
+`
+	route := &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}
+	for _, viewName := range []string{"PlantViews::driveView", ""} {
+		m := loadContent(t, "plant.sysml", model)
+		_, err := Apply(m, []Operation{SetRoute("Plant::Drive::t", viewName, route)})
+		if e := editError(t, err); e.Failure != FailureUnknownTarget || !strings.Contains(e.Message, "no element named") {
+			t.Errorf("in view %q: err = %v, want unknown-target", viewName, err)
+		}
+	}
+	got := applyLayout(t, model, SetRoute("Plant::Motor::t", "PlantViews::driveView", route))
+	requireReplaced(t, model, "        expose Plant::Drive;\n    }\n",
+		"        expose Plant::Drive;\n        metadata DiagramLayout::Route about Plant::Motor::t { points = (1, 2); }\n    }\n", got)
 }

@@ -92,7 +92,15 @@ func (m *Model) expressionParameterRedefinitions(sym *symbols.Symbol) []*symbols
 	var out []*symbols.Symbol
 	// An expression writes no specialization: its generals are the implied ones left after pruning.
 	roles := m.controlParameterRedefinitions(owner)
-	for _, general := range append(slices.Clone(m.ImpliedSpecializations(owner)), roles...) {
+	generals := append(slices.Clone(m.ImpliedSpecializations(owner)), roles...)
+	// The function invoked types the expression before the library base it subsets, so its parameter is
+	// the first redefined, the one naming sym (KerML 8.3.3.3.4 namingFeature): `F(1)` results in F's `verdict`.
+	if function := m.ExpressionFunction(owner); function != nil {
+		if i := slices.Index(generals, function); i > 0 {
+			generals = slices.Insert(slices.Delete(generals, i, i+1), 0, function)
+		}
+	}
+	for _, general := range generals {
 		target := m.argumentParameter(general, expressionParameterPosition(sym), isResult)
 		if target == nil && isResult && slices.Contains(roles, general) {
 			// A control action's test redefines the parameter of its role, whose result the library inherits.

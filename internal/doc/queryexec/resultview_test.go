@@ -34,7 +34,7 @@ calc def RootMiss :> Query { Named(qualifiedName = "Observatry") }
 		return text
 	}
 	header := func(name, view string) string {
-		return "package " + name + "Result {\n\tprivate import QVTS::*;\n\n\tview " + view + " : QueryResult {\n"
+		return "package " + name + "Result {\n\tprivate import QVTSView::*;\n\n\tview " + view + " : QueryResult {\n"
 	}
 	attributes := func(name, outcome, provenance string) string {
 		return "\t\tattribute :>> query = \"Observatory::" + name + "\";\n" +

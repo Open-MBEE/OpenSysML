@@ -126,6 +126,10 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
+// cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
+const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
+
 // CapabilityInstancePaths names the InstancePaths RPC, which lists every
 // root-relative path reaching an object, and the `reached_by` of an Instance
 // in an instantiated graph, which says how the traversal reached it.
@@ -414,6 +418,10 @@ const CapabilityRenderNodeShape = "render_node_shape"
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
 
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
+
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
 var capabilities = []string{
@@ -489,6 +497,8 @@ var capabilities = []string{
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
 	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
+	CapabilityGraphCutoffWarnings,
 }
 
 type capabilityAvailability struct {
@@ -1248,6 +1258,11 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 
 	syms := s.lookupSymbol(cached, req)
 	if len(syms) == 0 {
+		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+			if err := cached.UnrecordedID(req.SymbolId); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
 		return &pb.SymbolResponse{
 			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
 		}, nil
@@ -1257,6 +1272,9 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := cached.UnrecordedID(req.MemberOf); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
 			return &pb.SymbolResponse{
 				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
 			}, nil
@@ -1562,10 +1580,15 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	}
 	held.hold(sym, inst)
 
+	// A graph cut short says so: the response then names ids it does not hold.
+	diagnostics := RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }
 

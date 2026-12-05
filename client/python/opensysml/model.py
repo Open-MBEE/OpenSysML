@@ -408,7 +408,7 @@ class Model:
         """
         return Editor(self._hash, self.connection)
 
-    def element_properties(self, element=None, *properties, name=None, id=None):
+    def element_properties(self, element=None, *properties, name=None, id=None, include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         The KerML 1.1 / SysML 2.1 abstract syntax of the element —
@@ -427,13 +427,20 @@ class Model:
             id (str, optional): An element form id or a symbol's id, never read as a name
             *properties (str): Specification names to read; none reads every
                 property the element form carries for the element
+            include_implied (bool): Read the model with its implied relationships
+                included (KerML 8.3.2.1), as ``convert(include_implied=True)`` writes
+                it: every element states ``isImpliedIncluded`` and owns the
+                relationships the semantic constraints imply, so the unwritten
+                source end of a ``then`` succession or a transition has its
+                ``ownedReferenceSubsetting``. Left False, no element owns one.
 
         Returns:
             ElementProperties: The element and one entry per property, each with
             its values or why it has none
 
         Raises:
-            MissingCapabilityError: If the service lacks ``element_properties``
+            MissingCapabilityError: If the service lacks ``element_properties``, or
+                ``element_properties_implied`` when ``include_implied`` is asked
             SymbolNotFoundError: If the model has no such element
             ConversionError: If a document of the model could not be read whole
             ModelNotFoundError: If the service no longer holds this model
@@ -444,7 +451,8 @@ class Model:
             >>> str(inherited[0])
             'Demo::Unit::p'
         """
-        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id)
+        return self._client.get_element_properties(self._hash, element, properties, name=name, id=id,
+                                                   include_implied=include_implied)
 
     def query(self, payload=None, scope=None, select=None, where=None, order_by=None,
               oslc=None, as_view=False):
@@ -467,7 +475,7 @@ class Model:
                 ``sysml:name="vehicle"``, evaluated in place of the standard's
                 Query; not combined with the others. An empty string is no
                 OSLC at all, so the structured query is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a path error then raises
                 with the view as the error's ``result_view``. Needs the
                 ``query_result_view`` capability
@@ -514,7 +522,7 @@ class Model:
                 Named("Vehicles")), "PartUsage"), ("name", "mass"))`` — with
                 the ``DocumentQueries`` library in scope; needs the
                 ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a path or model error then raises
                 with the view as the error's ``result_view``. Needs the
                 ``query_result_view`` capability
@@ -608,7 +616,7 @@ class Model:
                 ``sysml -render <view> -render-form <form>`` writes: ``"text"``,
                 ``"mermaid"``, ``"markdown"``, ``"dot"``, ``"plantuml"``,
                 ``"d2"``, ``"drawio"``, ``"csv"`` or ``"tsv"``; ``None`` (the
-                default) writes none. A ``QVTS::QueryResult`` view is written
+                default) writes none. A ``QVTSView::QueryResult`` view is written
                 as a document of its header and rows in ``"markdown"``,
                 ``"html"`` or ``"asciidoc"``, which needs the
                 ``query_result_view`` capability too

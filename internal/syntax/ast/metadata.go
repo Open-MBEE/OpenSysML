@@ -21,22 +21,16 @@ func DeclaredMetadata(node Node) (prefixes []*PrefixMetadata, body []Node, ok bo
 	case *InitialNode:
 		// A two-ended `first a then b { … }` is a succession whose UsageBody is its own; a `first a;` marker declares none.
 		return nil, d.Members, d.Successor != nil
-	case *ForkNode:
-		return d.Prefixes, d.Members, true
-	case *JoinNode:
-		return d.Prefixes, d.Members, true
-	case *MergeNode:
-		return d.Prefixes, d.Members, true
-	case *DecisionNode:
-		return d.Prefixes, d.Members, true
+	case *ForkNode, *JoinNode, *MergeNode, *DecisionNode, *SendStatement, *AssignmentActionNode:
+		return ActionNodePrefixes(d), NodeBodyMembers(d), true
+	case *TerminateStatement, *IfActionNode, *WhileLoopActionNode:
+		// These declare no body of their own to annotate from; only a user keyword annotates them.
+		prefixes = ActionNodePrefixes(d)
+		return prefixes, nil, len(prefixes) > 0
 	case *Definition:
 		return d.Prefixes, d.Members, true
 	case *Usage:
 		return d.Prefixes, UsageBodyMembers(d), true
-	case *SendStatement:
-		return nil, d.Members, true
-	case *AssignmentActionNode:
-		return nil, d.Members, true
 	case *Package:
 		return d.Prefixes, d.Members, true
 	case *Namespace:
@@ -52,6 +46,32 @@ func DeclaredMetadata(node Node) (prefixes []*PrefixMetadata, body []Node, ok bo
 	default:
 		return nil, nil, false
 	}
+}
+
+// ActionNodePrefixes returns the user keywords written before an action node (`#M fork f;`,
+// `#M send x;`; SysML.xtext ActionNodePrefix); nil for any other node.
+func ActionNodePrefixes(node Node) []*PrefixMetadata {
+	switch d := node.(type) {
+	case *ForkNode:
+		return d.Prefixes
+	case *JoinNode:
+		return d.Prefixes
+	case *MergeNode:
+		return d.Prefixes
+	case *DecisionNode:
+		return d.Prefixes
+	case *SendStatement:
+		return d.Prefixes
+	case *AssignmentActionNode:
+		return d.Prefixes
+	case *TerminateStatement:
+		return d.Prefixes
+	case *IfActionNode:
+		return d.Prefixes
+	case *WhileLoopActionNode:
+		return d.Prefixes
+	}
+	return nil
 }
 
 // ActionNodeStatement is the statement an action usage is written as (`action a assign x := y;`,

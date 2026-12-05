@@ -1,0 +1,1 @@
+- **The symbol kind of a succession is `successionAsUsage`**, after its SysML metaclass (SysML v2 §8.3.13.6), as a binding's is `bindingConnectorAsUsage`; it was `successionUsage`. A client matching the old spelling must match the new one.

@@ -885,16 +885,18 @@ class SymbolResponse(_message.Message):
     def __init__(self, symbol: _Optional[_Union[SymbolInfo, _Mapping]] = ..., error: _Optional[str] = ...) -> None: ...
 
 class GetElementPropertiesRequest(_message.Message):
-    __slots__ = ("model_hash", "element_id", "properties", "lookup")
+    __slots__ = ("model_hash", "element_id", "properties", "lookup", "include_implied")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     ELEMENT_ID_FIELD_NUMBER: _ClassVar[int]
     PROPERTIES_FIELD_NUMBER: _ClassVar[int]
     LOOKUP_FIELD_NUMBER: _ClassVar[int]
+    INCLUDE_IMPLIED_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     element_id: str
     properties: _containers.RepeatedScalarFieldContainer[str]
     lookup: LookupKind
-    def __init__(self, model_hash: _Optional[str] = ..., element_id: _Optional[str] = ..., properties: _Optional[_Iterable[str]] = ..., lookup: _Optional[_Union[LookupKind, str]] = ...) -> None: ...
+    include_implied: bool
+    def __init__(self, model_hash: _Optional[str] = ..., element_id: _Optional[str] = ..., properties: _Optional[_Iterable[str]] = ..., lookup: _Optional[_Union[LookupKind, str]] = ..., include_implied: _Optional[bool] = ...) -> None: ...
 
 class GetElementPropertiesResponse(_message.Message):
     __slots__ = ("element", "properties", "error", "excluded_documents")
