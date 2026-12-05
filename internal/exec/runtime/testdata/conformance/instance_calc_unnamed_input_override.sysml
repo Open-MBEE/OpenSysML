@@ -26,6 +26,10 @@ package test {
 	calc def Fixed { in y : Integer[1] = 5; }
 	calc def FixedFirst :> Fixed, Preset { in z :>> x, y; return r : Integer = z; }
 	calc def FixedLast :> Preset, Fixed { in z :>> x, y; return r : Integer = z; }
+	calc def Head { in p : Integer[1]; in s : Integer[1]; }
+	calc def Tail { in k : Integer[1]; in q : Integer[1] default = k + 1; }
+	calc def Crossed :> Tail, Head { in m :>> p, q; in n :>> s, k; return r : Integer = m; }
+	calc def CrossedInOrder :> Head, Tail { in m :>> p, q; in n :>> s, k; return r : Integer = m; }
 
 	part def Direct {
 		calc c : M;
@@ -54,6 +58,8 @@ package test {
 		attribute reusedByName : Integer = Reused(y = 3);
 		attribute fixedFirst : Integer = FixedFirst();
 		attribute fixedLast : Integer = FixedLast();
+		attribute crossed : Integer = Crossed(n = 2);
+		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }
 		attribute er : Integer = e.result;
 	}

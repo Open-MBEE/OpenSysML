@@ -26,6 +26,8 @@
     "reusedByName": {"type": "Integer", "value": 13},
     "fixedFirst": {"type": "Integer", "value": 5},
     "fixedLast": {"type": "Integer", "value": 5},
+    "crossed": {"type": "Integer", "value": 3},
+    "crossedInOrder": {"type": "Integer", "value": 3},
     "er": {"type": "Integer", "value": 47}
   }
 }
