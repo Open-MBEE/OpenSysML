@@ -63,6 +63,7 @@ func (LayoutPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []
 		if !seen[sym] {
 			seen[sym] = true
 			c.check(sym)
+			c.checkConnectionContext(sym)
 		}
 	}
 	return c.diags
