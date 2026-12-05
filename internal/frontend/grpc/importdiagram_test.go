@@ -346,3 +346,22 @@ func TestImportDiagramOfTheSameMovedFileTwiceChangesNothingMore(t *testing.T) {
 		t.Errorf("the second import = %v, want no edit, notice or error", again)
 	}
 }
+
+// A view holding the negative height the v1 migrator writes exports and imports again: the cell
+// keeps its extent and an edit to another element gets in.
+func TestImportDiagramOfAMigratedNegativeHeightTakesAnotherEdit(t *testing.T) {
+	srv := mustNewService(t, 10)
+	migrated := strings.Replace(diagramModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::pump { x = 40; y = 120; width = 80; height = -40; }\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::tank { x = 240; y = 80; width = 80; height = 40; }", 1)
+	hash := mustParse(t, srv, migrated)
+	exported := exportDiagram(t, srv, hash, diagramView)
+	if !strings.Contains(exported, `height="-40"`) {
+		t.Fatalf("the export states no negative height, so the case tests nothing:\n%s", exported)
+	}
+	resp := importDiagram(t, srv, &pb.ImportDiagramRequest{ModelHash: hash, Content: moveDiagramCell(t, exported, "Plant::Loop::tank")})
+	if resp.Error != "" || !hasDiagramEdit(resp.Edits, "Layout", "Plant::Loop::tank") || len(resp.Diagnostics) != 0 {
+		t.Fatalf("import = %v, want a Layout about Plant::Loop::tank and no error", resp)
+	}
+	if !strings.Contains(resp.Content, "width = 80; height = -40; }") {
+		t.Errorf("the pump lost the height the model states:\n%s", resp.Content)
+	}
+}
