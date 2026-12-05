@@ -11,38 +11,47 @@ import (
 // frameIndex evaluates the index of `num [ref]` when it names or composes a
 // coordinate frame or measurement scale rather than a unit; false for any other index.
 func (ec *EvalContext) frameIndex(index ast.Node) (*CoordinateFrame, bool, error) {
-	switch n := index.(type) {
-	case *ast.FeatureReference, *ast.QualifiedName, *ast.FeatureChainExpr:
-		if ec.ctx.model.resolver == nil {
-			return nil, false, nil
-		}
-		sym, ok := ec.ctx.resolveTarget(ec.scope, index)
-		if !ok || sym == nil {
-			return nil, false, nil
-		}
-		if alias, ok := ec.ctx.resolveAliasTarget(sym); ok {
-			sym = alias
-		}
-		if !ec.ctx.isFrameType(ec.ctx.extractType(sym)) {
-			return nil, false, nil
-		}
-	case *ast.OperatorExpr:
-		// `spatialCF / s`: a frame the checker proves 'CoordinateFrame/' composes.
-		if ec.ctx.model.semantics.CoordinateFrameExprType(ec.scope, n) == nil {
-			return nil, false, nil
-		}
-	default:
+	if !ec.ctx.writesFrame(ec.scope, index, true) {
 		return nil, false, nil
 	}
 	val, err := ec.Eval(index)
 	if err != nil {
 		return nil, true, err
 	}
+	// A calc's result read by name is held as a sequence of the one frame.
+	val = soleElement(val)
 	if val.Kind != ValCoordinateFrame {
 		return nil, true, fmt.Errorf("%w: %s evaluates to %s, want a coordinate frame or a measurement scale",
 			errNotAQuantity, semantics.UnitExprText(index), DescribeValue(val))
 	}
 	return val.CoordinateFrame(), true, nil
+}
+
+// writesFrame reports index, a quantity's bracket read in scope, writing a coordinate frame
+// or a measurement scale, which is evaluated, rather than a unit; noted records the reads.
+func (ctx *Context) writesFrame(scope *symbols.Scope, index ast.Node, noted bool) bool {
+	switch n := index.(type) {
+	case *ast.FeatureReference, *ast.QualifiedName, *ast.FeatureChainExpr:
+		if ctx.model.resolver == nil {
+			return false
+		}
+		resolve, aliased := ctx.model.resolver.ResolveTarget, ctx.model.resolver.ResolveAliasTarget
+		if noted {
+			resolve, aliased = ctx.resolveTarget, ctx.resolveAliasTarget
+		}
+		sym, ok := resolve(scope, index)
+		if !ok || sym == nil {
+			return false
+		}
+		if alias, ok := aliased(sym); ok {
+			sym = alias
+		}
+		return ctx.isFrameType(ctx.extractType(sym))
+	case *ast.OperatorExpr:
+		// `spatialCF / s`: a frame the checker proves 'CoordinateFrame/' composes.
+		return ctx.model.semantics.CoordinateFrameExprType(scope, n) != nil
+	}
+	return false
 }
 
 // framedQuantity is `elements [frame]` (VectorCalculations::'['): a vector quantity

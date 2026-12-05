@@ -1448,11 +1448,12 @@ func (ctx *Context) checkConstraintOn(sym *symbols.Symbol, scope *symbols.Scope,
 	// Evaluate every condition the constraint states, inherited ones included.
 	conds := ctx.conditionsOf(sym, members)
 	verdict, err := ctx.judgeVerdict(conditionCheck{
-		sym:      sym,
-		kind:     "constraint",
-		what:     "assertion",
-		self:     subject.instance,
-		bindings: mapFrame(bindings),
+		sym:  sym,
+		kind: "constraint",
+		what: "assertion",
+		self: subject.instance,
+		// The check is the constraint's evaluation, which a predicate declared in its body reads.
+		bindings: ownedFrame(ctx.predicateShapeOf(sym), bindings),
 		negated:  NegatedDecl(sym),
 	}, conds)
 	return ctx.checkResultOf(verdict.holds, subject), err
