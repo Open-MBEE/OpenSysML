@@ -27,6 +27,9 @@ export const APPLY_MODEL_EDIT_CAPABILITY = "openSysmlApplyModelEdit";
 /** The capability each side advertises when it speaks the cross-document diagram contract: renderings naming other documents' declarations, `declaredHere`, and layouts pinned with `declaredIn`. */
 export const CROSS_DOCUMENT_CAPABILITY = "openSysmlCrossDocumentLayout";
 
+/** The capability the extension advertises because it watches the model files itself, so the server registers no watcher of its own. */
+export const WATCHES_FILES_CAPABILITY = "openSysmlWatchesFiles";
+
 /** The capability the server advertises when a render request's `palette` colours each node with `fill` and `border`. */
 export const RENDER_PALETTE_CAPABILITY = "openSysmlRenderPalette";
 

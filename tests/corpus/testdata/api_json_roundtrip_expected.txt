@@ -718,7 +718,7 @@ stable	spec-examples/sysml/8.4.13.6/4.sysml
 stable	spec-examples/sysml/8.4.13.6/5.sysml
 stable	spec-examples/sysml/8.4.13.6/6.sysml
 stable	spec-examples/sysml/8.4.13.6/7.sysml
-refused:syntax	spec-examples/sysml/8.4.13.6/8.sysml
+stable	spec-examples/sysml/8.4.13.6/8.sysml
 stable	spec-examples/sysml/8.4.13.7/1.sysml
 stable	spec-examples/sysml/8.4.13.7/2.sysml
 stable	spec-examples/sysml/8.4.13.8/1.sysml

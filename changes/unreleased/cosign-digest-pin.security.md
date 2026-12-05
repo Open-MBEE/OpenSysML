@@ -1,0 +1,1 @@
+- The release pipeline installs the cosign that signs `SHA256SUMS.txt` as the v3.1.4 release binary, checked against a pinned SHA-256 by `scripts/ci-install-cosign.sh`, instead of building it with `go install` at that version.

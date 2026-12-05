@@ -1,5 +1,5 @@
 
-âÉ
+™É
 sysml.protosysml"‡
 Verdict
 kind (	Rkind
@@ -1791,7 +1791,7 @@ RenderView.sysml.RenderViewRequest.sysml.RenderViewResponseG
 ExportGraphs.sysml.ExportGraphsRequest.sysml.ExportGraphsResponseA
 
 ImportData.sysml.ImportDataRequest.sysml.ImportDataResponseM
-CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ˚˘
+CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJú˙
   ö
 
   
@@ -11020,8 +11020,8 @@ B
 å Ù	
 
 å Ù
-ÇE
-åÙ#ÚD Named capabilities this build supports, each an exact string a client can
+ÜE
+åÙ#ˆD Named capabilities this build supports, each an exact string a client can
  require. Capabilities are only ever added, never renamed or removed with
  their behaviour intact, so requiring one is stable across releases.
  Currently defined:
@@ -11109,7 +11109,7 @@ B
                   and the response carries the document in `asciidoc`.
    "render_view" - the RenderView RPC renders a declared view or targeted
                   pseudo-view as machine-readable diagram data.
-   "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+   "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
                   QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
    "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
                   action or state machine as canonical graphs:1 JSON.
@@ -11189,8 +11189,8 @@ N
 ç¸	
 
 ç¸
-•
-çˇï Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+©
+çˇô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
  QueryResultView detail. Under the "query_result_view" capability.
 
 
@@ -12957,8 +12957,8 @@ P
 §¥	
 
 §¥
-•
-§∑ï Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+©
+§∑ô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
  QueryResultView detail. Under the "query_result_view" capability.
 
 
@@ -13609,8 +13609,8 @@ s
 ÆÔ 
 
 ÆÔ#$
-Ì
-ÆÚ› The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+Ò
+ÆÚ· The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
  that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
 
 
@@ -13619,8 +13619,8 @@ s
 ÆÚ	
 
 ÆÚ
-…
-Ø˜ ˘π QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+Õ
+Ø˜ ˘Ω QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
  detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 
 
@@ -14066,9 +14066,9 @@ W
 ∏Á	
 
 ∏Á
-∫
-∏Í™ Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
- QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+æ
+∏ÍÆ Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
+ QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
 
 
 ∏Í
@@ -14282,8 +14282,8 @@ Z
 πî	
 
 πî
-å
-πó)} A QVTS::QueryResult view's query, source, outcome and provenance, in that
+ë
+πó)Å A QVTSView::QueryResult view's query, source, outcome and provenance, in that
  order, above its rows; empty for any other view.
 
 
@@ -14295,8 +14295,8 @@ Z
 πó#
 
 πó&(
-W
-∫õ ûH RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+[
+∫õ ûL RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 
 
 ∫õ

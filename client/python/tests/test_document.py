@@ -90,7 +90,7 @@ STATE_FIXTURE = os.path.join(
 )
 VIEW_FIXTURE = os.path.join(REPO_ROOT, "conformance", "fixtures", "views.sysml")
 #: The service's result-view fixture: a probe, queries over it and two
-#: ``QVTS::QueryResult`` views.
+#: ``QVTSView::QueryResult`` views.
 RESULT_VIEW_FIXTURE = os.path.join(
     REPO_ROOT, "tests", "grpc", "testdata", "conformance", "query_result_view.sysml",
 )
@@ -179,7 +179,7 @@ def test_a_result_view_requires_its_own_capability(fake_service):
 
 
 def test_a_result_view_document_form_requires_both_capabilities(fake_service):
-    """Only a QVTS::QueryResult view is written in html or asciidoc, so those ask for its capability too."""
+    """Only a QVTSView::QueryResult view is written in html or asciidoc, so those ask for its capability too."""
     port, service = fake_service(capabilities=(CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_FORM))
     with Connection(port=port, auto_start=False) as conn:
         model = conn.load_from_content("package Demo;")

@@ -291,7 +291,7 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 		Chain:  chain,
 	}
 	trees := &CalcTrees{Exprs: ExprTable{resolver: env.Resolver}}
-	trees.Body, trees.BodyOrder, calc.BodyOwner = calcBodyWithOrder(chain, env.Resolver, &trees.Exprs)
+	trees.Body, trees.BodyOrder, calc.BodyOwner = calcBodyWithOrder(chain, env, &trees.Exprs)
 	trees.Steps = CalcSteps(trees.Body)
 	trees.Nodes = BlockNodes(trees.Steps)
 	calc.StepCount = len(trees.Nodes)
@@ -728,15 +728,15 @@ func collectAssignedOutputs(stmts []Statement, declared map[string]string, assig
 
 // calcBodyWithOrder returns the body the invoked calc runs — its own, else the closest
 // inherited one — with its statement order and the calc whose scope it is written in.
-func calcBodyWithOrder(chain []*symbols.Symbol, resolver *resolve.Resolver, exprs *ExprTable) ([]Statement, *StatementOrder, *symbols.Symbol) {
+func calcBodyWithOrder(chain []*symbols.Symbol, env CalcEnv, exprs *ExprTable) ([]Statement, *StatementOrder, *symbols.Symbol) {
 	var stated []Statement
 	var statedOrder *StatementOrder
 	var owner *symbols.Symbol
 	for i := len(chain) - 1; i >= 0; i-- {
 		link := chain[i]
-		stmts, order := CalcBodyWithOrder(link.Decl, UnwrappedDeclMembers(link.Decl), link.Scope, resolver, exprs)
+		stmts, order := CalcBodyWithOrder(link.Decl, UnwrappedDeclMembers(link.Decl), link.Scope, env.Resolver, exprs)
 		if Returns(stmts) {
-			return stmts, order, link
+			return redefinedDeclarations(stmts, chain[i+1:], env, exprs), order, link
 		}
 		// A body that computes but returns nothing leaves an inherited result in
 		// force, so keep looking up the chain before settling for it.
@@ -745,6 +745,47 @@ func calcBodyWithOrder(chain []*symbols.Symbol, resolver *resolve.Resolver, expr
 		}
 	}
 	return stated, statedOrder, owner
+}
+
+// redefinedDeclarations restates each attribute the body declares that a more specific link
+// redefines with a value, the most specific last: the run binds the redefining feature's value.
+func redefinedDeclarations(stmts []Statement, specific []*symbols.Symbol, env CalcEnv, exprs *ExprTable) []Statement {
+	if env.Semantics == nil {
+		return stmts
+	}
+	redefining := make(map[*symbols.Symbol]Declare)
+	for _, link := range specific {
+		scope := declScope(link)
+		for _, member := range UnwrappedDeclMembers(link.Decl) {
+			usage, ok := member.(*ast.Usage)
+			if !ok || usage.Kind != ast.UsageAttribute || usage.Value == nil {
+				continue
+			}
+			sym := memberSymbol(scope, usage)
+			if sym == nil {
+				continue
+			}
+			restated := Declare{
+				Value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault),
+				Node: usage, Scope: scope, Symbol: sym, Restated: true,
+			}
+			for _, redefined := range env.Semantics.AllRedefinedFeatures(sym) {
+				redefining[redefined] = restated
+			}
+		}
+	}
+	for i, stmt := range stmts {
+		declared, ok := stmt.(Declare)
+		if !ok || declared.Symbol == nil {
+			continue
+		}
+		if restated, ok := redefining[declared.Symbol]; ok {
+			// The body reads the feature under the name it declares it by.
+			restated.Name = declared.Name
+			stmts[i] = withExprs(restated, exprs)
+		}
+	}
+	return stmts
 }
 
 func calcBindings(chain []*symbols.Symbol) []Binding {
@@ -777,7 +818,7 @@ func resultBindingExpr(bindings []Binding) ast.Node {
 // CalcStatesComputation reports whether a calc chain states a computation: a body
 // that returns or assigns an output, or a binding of the result.
 func CalcStatesComputation(chain []*symbols.Symbol, env CalcEnv) bool {
-	body, _, _ := calcBodyWithOrder(chain, env.Resolver, nil)
+	body, _, _ := calcBodyWithOrder(chain, env, nil)
 	if Returns(body) || resultBindingExpr(calcBindings(chain)) != nil {
 		return true
 	}
