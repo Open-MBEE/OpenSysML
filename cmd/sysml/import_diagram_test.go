@@ -368,3 +368,54 @@ func TestImportDiagramDeletesNothingADepthCutExportLeftOut(t *testing.T) {
 		}
 	}
 }
+
+func TestImportDiagramAuthorsInTheFileThatDeclaresTheOwner(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	const parts = "package Parts {\n\tpart def Pump;\n\tpart def Loop {\n\t\tpart pump : Pump;\n\t}\n}\n"
+	const views = "package Plant {\n\tprivate import Views::*;\n\tprivate import OpenSysMLRenderings::*;\n\tview loopView {\n\t\texpose Parts::Loop;\n\t\trender asInterconnectionDiagram;\n\t}\n}\n"
+	partsPath, viewsPath := filepath.Join(dir, "parts.sysml"), filepath.Join(dir, "views.sysml")
+	for path, text := range map[string]string{partsPath: parts, viewsPath: views} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{partsPath, viewsPath}
+	file := filepath.Join(dir, "loop.drawio")
+	if got := runFiles(t, binary, files, "-render", "Plant::loopView", "-render-form", "drawio", "-o", file); got.status != exitHolds {
+		t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loop := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Parts::Loop"`).FindStringSubmatch(string(data))
+	if loop == nil {
+		t.Fatalf("no Parts::Loop cell in the export:\n%s", data)
+	}
+	edited := strings.Replace(string(data), "</root>", `<mxCell id="u1" value="«part» tank" style="rounded=1;html=1;" vertex="1" parent="`+loop[1]+`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell>
+</root>`, 1)
+	if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dry := runFiles(t, binary, files, "-import-diagram", file, "-import-structure", "-dry-run")
+	if dry.status != exitHolds {
+		t.Fatalf("dry run: exit status = %d\n%s", dry.status, dry.output())
+	}
+	for _, want := range []string{"add part tank to Parts::Loop", "--- a/" + partsPath, "+\t\tpart tank;"} {
+		if !strings.Contains(dry.stdout, want) {
+			t.Errorf("stdout is missing %q:\n%s", want, dry.output())
+		}
+	}
+	written := runFiles(t, binary, files, "-import-diagram", file, "-import-structure")
+	if written.status != exitHolds || !strings.Contains(written.stderr, partsPath+": written") {
+		t.Fatalf("import: status %d\n%s", written.status, written.output())
+	}
+	if after, _ := os.ReadFile(partsPath); !strings.Contains(string(after), "\t\tpart tank;\n") {
+		t.Errorf("parts.sysml does not declare the tank:\n%s", after)
+	}
+	if after, _ := os.ReadFile(viewsPath); strings.Contains(string(after), "part tank") {
+		t.Errorf("the tank is declared beside the view:\n%s", after)
+	}
+}

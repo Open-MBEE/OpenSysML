@@ -600,8 +600,9 @@ export drew (`render`), and a file that records none — one an earlier version 
 options than the import renders with, as one written with `-render-depth`, has its missing cells
 reported and nothing deleted, while its shapes and lines are still imported. A
 shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
-added in the document that declares the view, so a shape drawn in an element another file declares
-is reported and not added.
+written in the body of its owner, in whichever file declares it: a shape drawn in an element another
+file of the workspace declares is added to that file, which the dry run's diff shows beside the
+view's, and one whose owner is declared where the import cannot write (a library) is reported.
 A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
 the lines that join it, and the import places the view's other nodes with it as it does when a
 cell is moved. A shape the view does not draw (a definition added beside the elements a view
