@@ -68,11 +68,13 @@ class Sweeper:
             if bad:
                 failing.append((r, bad[0].get("name")))
                 continue
-            waiting = waiting or r["status"] == "queued"
-            # A run with no jobs at all has nothing waiting for a runner, so it is never starved.
             own = self.cfg["own_runner_label_prefix"]
-            if any(j["status"] in WAITING and not (own and any(label.startswith(own) for label in j.get("labels") or []))
-                   for j in jobs):
+            held = [j for j in jobs if j["status"] in WAITING]
+            shared = [j for j in held if not (own and any(label.startswith(own) for label in j.get("labels") or []))]
+            # A queued run counts unless every job it has waiting is for the project's own runners.
+            waiting = waiting or (r["status"] == "queued" and (bool(shared) or not held))
+            # A run with no jobs at all has nothing waiting for a runner, so it is never starved.
+            if shared:
                 waiting = True
                 starved = starved or old
         return waiting, starved, failing
