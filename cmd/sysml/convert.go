@@ -754,10 +754,11 @@ func resolveFormat(flagValue, path string) (convert.Format, error) {
 const maxInclusionRecordBytes = 64 << 20
 
 // replacedInclusionRecord reads the record an earlier conversion wrote beside the -o file; nil where
-// the file there is another's. A file too large to read is refused rather than left as a record.
+// the file there is another's, or the output writes its own record over it. A file too large to read
+// is refused either way rather than left as a record or taken for one.
 func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error) {
 	path := inclusionRecordPath()
-	if path == "" || (includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON)) {
+	if path == "" {
 		return nil, nil
 	}
 	info, err := os.Lstat(path)
@@ -769,6 +770,14 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 			return nil, nil
 		}
 	}
+	tooLarge := fmt.Errorf("%s is larger than %d MiB, too large to read as the inclusion record of the output %s replaces; remove it or write the output elsewhere", path, maxInclusionRecordBytes>>20, outputPath)
+	if info.Size() > maxInclusionRecordBytes {
+		return nil, tooLarge
+	}
+	if includeImplied && (to == convert.FormatTurtle || to == convert.FormatAPIJSON) {
+		// The output's own record is written over the one there.
+		return nil, nil
+	}
 	file, err := os.Open(path) // #nosec G304 -- the record is beside the output the command line names
 	if err != nil {
 		return nil, fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
@@ -779,7 +788,7 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 		return nil, fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
 	}
 	if len(data) > maxInclusionRecordBytes {
-		return nil, fmt.Errorf("%s is larger than %d MiB, too large to read as the inclusion record of the output %s replaces; remove it or write the output elsewhere", path, maxInclusionRecordBytes>>20, outputPath)
+		return nil, tooLarge
 	}
 	record, err := export.ParseInclusionRecord(data)
 	if err != nil {

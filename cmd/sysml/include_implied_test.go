@@ -542,39 +542,50 @@ func TestConvertKeepsTheRecordOfAnOutputWrittenAgain(t *testing.T) {
 	}
 }
 
-// A file beside the output too large to read as its record refuses the conversion, unread.
+// A file beside the output too large to read as its record refuses the conversion, unread, whether
+// the conversion would read it as the record it replaces or write its own record over it.
 func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 	binary := buildCLI(t)
-	dir := t.TempDir()
-	input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
-	large := output + export.InclusionRecordSuffix
-	if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	file, err := os.Create(large)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Sparse: the size is what the conversion must refuse on.
-	if err := file.Truncate(64<<20 + 1); err != nil {
-		t.Fatal(err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatal(err)
-	}
-	out, err := exec.Command(binary, input, "-convert", "ttl", "-o", output).CombinedOutput()
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
-		t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
-	}
-	if !strings.Contains(string(out), large+" is larger than 64 MiB, too large to read as the inclusion record") {
-		t.Errorf("the refusal does not name the file and the cap:\n%s", out)
-	}
-	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the refused conversion wrote its output (%v)", err)
-	}
-	if info, err := os.Stat(large); err != nil || info.Size() != 64<<20+1 {
-		t.Errorf("the refused conversion changed the file beside its output (%v)", err)
+	for _, tc := range []struct {
+		name string
+		args []string
+	}{
+		{"read as the record replaced", nil},
+		{"written over", []string{"-include-implied"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+			large := output + export.InclusionRecordSuffix
+			if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.Create(large)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Sparse: the size is what the conversion must refuse on.
+			if err := file.Truncate(64<<20 + 1); err != nil {
+				t.Fatal(err)
+			}
+			if err := file.Close(); err != nil {
+				t.Fatal(err)
+			}
+			out, err := exec.Command(binary, append([]string{input, "-convert", "ttl", "-o", output}, tc.args...)...).CombinedOutput()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 2 {
+				t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
+			}
+			if !strings.Contains(string(out), large+" is larger than 64 MiB, too large to read as the inclusion record") {
+				t.Errorf("the refusal does not name the file and the cap:\n%s", out)
+			}
+			if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the refused conversion wrote its output (%v)", err)
+			}
+			if info, err := os.Stat(large); err != nil || info.Size() != 64<<20+1 {
+				t.Errorf("the refused conversion changed the file beside its output (%v)", err)
+			}
+		})
 	}
 }
 
