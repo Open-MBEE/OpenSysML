@@ -1,5 +1,5 @@
 {
-  "contract": 1,
+  "contract": 2,
   "description": "Qualified names in libraries/ that Open-MBEE/OpenSysML binds to. Removing, renaming or changing an entry is a breaking change.",
   "entries": [
     {
@@ -1341,14 +1341,14 @@
       ]
     },
     {
-      "name": "QVTS",
+      "name": "QVTSView",
       "kind": "package",
       "consumers": [
         "internal/doc/queryexec/resultview.go"
       ]
     },
     {
-      "name": "QVTS::QueryResult",
+      "name": "QVTSView::QueryResult",
       "kind": "element",
       "consumers": [
         "internal/doc/queryexec/resultview.go",

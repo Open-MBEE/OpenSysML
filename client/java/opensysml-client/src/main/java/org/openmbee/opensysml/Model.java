@@ -1503,7 +1503,7 @@ public final class Model {
 
   /**
    * Selects elements as {@link #query(Query)} does, answering the selection with its {@code
-   * QVTS::QueryResult} view. A query that ends in a path error throws a {@link
+   * QVTSView::QueryResult} view. A query that ends in a path error throws a {@link
    * QueryOutcomeException} whose {@link QueryOutcomeException#resultView()} is the view of it.
    *
    * @param query the elements considered, the properties reported and the filter applied
@@ -2042,7 +2042,7 @@ public final class Model {
 
   /**
    * Runs a document query as {@link #runDocumentQuery(String, Map)} does, the result also carrying
-   * the answer as a {@code QVTS::QueryResult} view. A query that ends in a path or model error
+   * the answer as a {@code QVTSView::QueryResult} view. A query that ends in a path or model error
    * throws a {@link QueryOutcomeException} whose {@link QueryOutcomeException#resultView()} is the
    * view of that outcome.
    *
@@ -2220,14 +2220,14 @@ public final class Model {
   }
 
   /**
-   * Renders a {@code QVTS::QueryResult} view as a document too: its {@link RenderedView#header()}
+   * Renders a {@code QVTSView::QueryResult} view as a document too: its {@link RenderedView#header()}
    * is the view's query, source, outcome and provenance, its rows the exposed elements, and its
    * {@link RenderedView#text()} the same written as a document in {@code form}.
    *
    * @param viewName qualified name of the view
    * @param form the document form
    * @return the rendering, with the document
-   * @throws ServiceException if the view is not a {@code QVTS::QueryResult} view
+   * @throws ServiceException if the view is not a {@code QVTSView::QueryResult} view
    * @throws CapabilityException if the service does not advertise {@code render_view_form} and
    *     {@code query_result_view}
    */

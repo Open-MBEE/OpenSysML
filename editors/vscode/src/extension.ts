@@ -13,7 +13,7 @@ import {
 
 import { DiagramPanels } from "./diagram";
 import { DocumentRendering } from "./document";
-import { CROSS_DOCUMENT_CAPABILITY, STDLIB_SCHEME } from "./protocol";
+import { CROSS_DOCUMENT_CAPABILITY, STDLIB_SCHEME, WATCHES_FILES_CAPABILITY } from "./protocol";
 import { SHOW_REFERENCES_COMMAND, showReferencesArguments } from "./references";
 import { ElementRunner } from "./run";
 import { documentSelector } from "./selector";
@@ -25,10 +25,15 @@ const EXECUTABLE = process.platform === "win32" ? "sysml-lsp.exe" : "sysml-lsp";
 const TOOL = process.platform === "win32" ? "sysml.exe" : "sysml";
 
 // Tells the server the diagram panel pins another document's declarations to
-// the text they were drawn from, so renderings may name them.
-const crossDocumentFeature: StaticFeature = {
+// the text they were drawn from, so renderings may name them, and that the
+// extension's own watcher reports file changes, so the server registers none.
+const experimentalFeature: StaticFeature = {
   fillClientCapabilities(capabilities: ClientCapabilities): void {
-    capabilities.experimental = { ...(capabilities.experimental as object | undefined), [CROSS_DOCUMENT_CAPABILITY]: true };
+    capabilities.experimental = {
+      ...(capabilities.experimental as object | undefined),
+      [CROSS_DOCUMENT_CAPABILITY]: true,
+      [WATCHES_FILES_CAPABILITY]: true,
+    };
   },
   initialize(): void {},
   getState() {
@@ -160,7 +165,7 @@ async function startClient(): Promise<void> {
   };
 
   client = new LanguageClient("opensysml", "SysML v2 Language Server", serverOptions, clientOptions);
-  client.registerFeature(crossDocumentFeature);
+  client.registerFeature(experimentalFeature);
   try {
     await client.start();
     output.appendLine(serverReport(extensionVersion, client.initializeResult?.serverInfo));

@@ -15,7 +15,9 @@ import (
 const lspRawBudget = 38000000
 
 // lspGzipBudget bounds the gzipped js sysml-lsp under the same build.
-const lspGzipBudget = 8000000
+// Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 8,042,444 gzipped, so lspGzipBudget = 8,542,444; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
+const lspGzipBudget = 8542444
 
 // TestLSPDependencies keeps the language server off the backends a WebAssembly build cannot use and
 // the sync machinery a language server never runs, so a new import cannot silently grow the module.

@@ -295,7 +295,7 @@ no element is refused as `INVALID_ARGUMENT`, and an unknown property as a
 `QueryOutcomeException` (see [Document queries](#document-queries-and-rendering)).
 
 `queryAsView(query)` and `queryOslcAsView(text)` return a `QuerySelection`: the same
-`elements()` and, in `resultView()`, the answer written as a `QVTS::QueryResult` view (see
+`elements()` and, in `resultView()`, the answer written as a `QVTSView::QueryResult` view (see
 [The answer as a view](#the-answer-as-a-view)).
 
 ### Several documents, and conversion
@@ -502,7 +502,7 @@ found.elements(); found.resultView();
 ```
 
 `runDocumentQueryAsView`, `runInlineDocumentQueryAsView`, `queryAsView` and `queryOslcAsView`
-ask the service to write the answer as one view typed by `QVTS::QueryResult`
+ask the service to write the answer as one view typed by `QVTSView::QueryResult`
 ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)); `resultView()` is its SysML text,
 and `""` from the calls that did not ask. A query the model has no answer for still has a
 view, of its path or model error: `QueryOutcomeException.resultView()`. These calls need the
@@ -512,7 +512,7 @@ view, of its path or model error: `QueryOutcomeException.resultView()`. These ca
 that is part of the model as a document: `RenderedView.header()` holds its four attributes as
 `HeaderField`s, `rows()` the exposed elements, and `text()` the rendered document. It needs
 the `render_view_form` capability too, and `HTML` or `ASCIIDOC` for a view that is not a
-`QVTS::QueryResult` is refused as `INVALID_ARGUMENT`.
+`QVTSView::QueryResult` is refused as `INVALID_ARGUMENT`.
 
 `DocumentValue` is sealed over `ElementRef`, `ObjectRef` (an object the service
 holds, by id or by path, with the `ElementRef` it is held under), `DocumentVerdict`,

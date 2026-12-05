@@ -10,10 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// Viewpoint conformance (SysML v2 7.24): a concern is a requirement, so whether
-// a viewpoint's framed concerns hold of what a view exposes is a requirement
-// evaluation. The verdict rules are tool-defined — the spec leaves verification
-// verdicts non-normative — and are stated in docs/project/spec-compliance.md.
+// Viewpoint conformance (SysML v2 7.26): a framed concern is a requirement, evaluated of what a
+// view exposes; the verdict rules are tool-defined, in docs/project/spec-compliance.md.
 
 // ErrNotAViewpoint reports a `satisfy` in a view body whose target is no
 // viewpoint, so it asserts no viewpoint conformance.

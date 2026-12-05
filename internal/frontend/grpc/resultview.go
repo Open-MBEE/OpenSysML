@@ -15,7 +15,7 @@ import (
 )
 
 // CapabilityQueryResultView names the as_view fields of RunDocumentQueryRequest and QueryRequest,
-// which write an answer as a QVTS::QueryResult view, and RenderView's header and form for one.
+// which write an answer as a QVTSView::QueryResult view, and RenderView's header and form for one.
 const CapabilityQueryResultView = "query_result_view"
 
 // modelSource prefixes the hash a result view names a model by when its
@@ -179,7 +179,7 @@ func constraintText(c *pb.Constraint) string {
 	return "(" + strings.Join(terms, operator) + ")"
 }
 
-// queryResultDocumentForm is the document form name names, of those a QVTS::QueryResult view is written in.
+// queryResultDocumentForm is the document form name names, of those a QVTSView::QueryResult view is written in.
 func queryResultDocumentForm(name string) (docset.Form, bool) {
 	switch form := docset.Form(name); form {
 	case docset.FormMarkdown, docset.FormHTML, docset.FormAsciiDoc:
@@ -188,7 +188,7 @@ func queryResultDocumentForm(name string) (docset.Form, bool) {
 	return "", false
 }
 
-// queryResultDocument writes a QVTS::QueryResult view's rendering as a document of its header and rows in form.
+// queryResultDocument writes a QVTSView::QueryResult view's rendering as a document of its header and rows in form.
 func queryResultDocument(rendering *view.Rendering, form docset.Form) (string, error) {
 	document, err := docir.QueryResult(rendering)
 	if err != nil {

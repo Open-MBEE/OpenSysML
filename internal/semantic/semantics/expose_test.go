@@ -130,7 +130,7 @@ func TestExposedElementsInheritedFromASpecializedView(t *testing.T) {
 }
 
 // A view usage's exposes satisfy the view conditions of its definition, and of
-// what that definition specializes in turn (SysML v2 7.24.2).
+// what that definition specializes in turn (SysML v2 7.26.2).
 func TestExposedElementsSatisfyInheritedViewConditions(t *testing.T) {
 	m, root := buildModel(t, `
 		metadata def Safety;

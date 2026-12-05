@@ -72,3 +72,23 @@ func TestLibraryIDIsNotTheModelHomonym(t *testing.T) {
 		t.Errorf("GetSymbol(%s, element id) = %+v; want the library's data type", libraryID, library)
 	}
 }
+
+// A model with a syntax error still reads a library element by its normative id: the id
+// names the library's catalog, which the model's own parse does not touch.
+func TestLibraryIDIsReadInAModelWithASyntaxError(t *testing.T) {
+	types := parseForElementProperties(t, elementPropertiesModel).property("EP::Pair::x", "type")
+	if len(types.Values) != 1 || types.Values[0].GetElement().GetQualifiedName() != "ScalarValues::Real" {
+		t.Fatalf("EP::Pair::x.type = %+v", types)
+	}
+	id := types.Values[0].GetElement().Id
+	r := parseForElementPropertiesWithErrors(t, "package P { part a; }\npackage Q { part def {{{\n")
+	for _, lookup := range []pb.LookupKind{pb.LookupKind_LOOKUP_KIND_UNSPECIFIED, pb.LookupKind_LOOKUP_KIND_ELEMENT_ID} {
+		symbol, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: id, Lookup: lookup})
+		if err != nil {
+			t.Fatalf("GetSymbol(%s, %v): %v", id, lookup, err)
+		}
+		if symbol.Error != "" || symbol.Symbol.GetId() != "ScalarValues::Real" {
+			t.Errorf("GetSymbol(%s, %v) = symbol %+v, error %q; want ScalarValues::Real", id, lookup, symbol.Symbol, symbol.Error)
+		}
+	}
+}
