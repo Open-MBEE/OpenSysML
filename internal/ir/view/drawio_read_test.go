@@ -222,3 +222,18 @@ func TestReadDrawioRefusesPagesInflatingPastTheLimitTogether(t *testing.T) {
 		t.Fatalf("err = %v, want the file's inflate limit", err)
 	}
 }
+
+func TestLoadDrawioRefusesAFilePastTheLimit(t *testing.T) {
+	_, err := readDrawio(strings.NewReader("<mxfile/>"), 8)
+	var fileErr *DrawioFileError
+	if !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("err = %v, want the file's size limit", err)
+	}
+	path := filepath.Join(t.TempDir(), "v.drawio")
+	if err := os.WriteFile(path, []byte("<mxfile/>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := LoadDrawio(path); err != nil || string(data) != "<mxfile/>" {
+		t.Fatalf("LoadDrawio = %q, %v", data, err)
+	}
+}

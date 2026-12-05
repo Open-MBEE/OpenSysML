@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -296,6 +297,31 @@ func (s *drawioPageScanner) encode(tok xml.Token) error {
 		return drawioMalformedXML(err)
 	}
 	return nil
+}
+
+// DrawioFileLimit bounds the draw.io file an import reads from disk.
+const DrawioFileLimit = drawioInflateLimit
+
+// LoadDrawio reads the draw.io file at path for ReadDrawio, refusing one past
+// DrawioFileLimit before the rest of it is read.
+func LoadDrawio(path string) ([]byte, error) {
+	f, err := os.Open(path) // #nosec G304 -- the user named the file to import.
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	return readDrawio(f, DrawioFileLimit)
+}
+
+func readDrawio(r io.Reader, limit int) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit {
+		return nil, &DrawioFileError{Message: fmt.Sprintf("the file is larger than %d MiB", limit>>20)}
+	}
+	return data, nil
 }
 
 // drawioInflateLimit bounds the XML a compressed page, and a file's compressed

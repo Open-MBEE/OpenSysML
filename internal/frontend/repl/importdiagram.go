@@ -3,7 +3,6 @@ package repl
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	sedit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
@@ -62,7 +61,7 @@ func (s *Session) importDiagram(path string, opts DiagramImportOptions) Verdict 
 	if err := s.guardFiles([]string{expandHome(path)}, false); err != nil {
 		return fail(err)
 	}
-	data, err := os.ReadFile(expandHome(path))
+	data, err := view.LoadDrawio(expandHome(path))
 	if err != nil {
 		return fail(err)
 	}
