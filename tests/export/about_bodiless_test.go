@@ -232,6 +232,59 @@ func TestMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
 	}
 }
 
+// `about t::e` names an effect of the first transition called t alone, so an effect of a later transition
+// saying the same name keeps its id in a body of its own.
+func TestEffectsOfTransitionsSharingANameKeepTheirOwnIDs(t *testing.T) {
+	const src = "package R {\n    action def Act;\n    state def S {\n" +
+		"        metadata : IdentityMetadata::ElementId about t::e { id = \"id-e1\"; }\n        state a;\n        state b;\n" +
+		"        transition t first a do action e : Act then b;\n" +
+		"        transition t first b do action e : Act {\n            @IdentityMetadata::ElementId { id = \"id-e2\"; }\n        } then a;\n    }\n}\n"
+	structural := func(turtle []byte) []byte {
+		return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
+	}
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	stripped := structural(turtle)
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if string(back) != src {
+		t.Errorf("the notation written from the graph is not the source:\n%s\nwant\n%s", back, src)
+	}
+	again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+	}
+	if got := structural(again); string(got) != string(stripped) {
+		t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(string(stripped), string(got)))
+	}
+
+	// The later effect's id declared `about` it in its transition's body is kept as well, in the effect's body.
+	const local = "package R {\n    action def Act;\n    state def S {\n        state a;\n        state b;\n" +
+		"        transition t first a do action e : Act then b {\n            metadata : IdentityMetadata::ElementId about e { id = \"id-e1\"; }\n        }\n" +
+		"        transition t first b do action e : Act then a {\n            metadata : IdentityMetadata::ElementId about e { id = \"id-e2\"; }\n        }\n    }\n}\n"
+	turtle, err = convert.Convert("m.sysml", []byte(local), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err = convert.Convert("m.ttl", structural(turtle), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	again, err = convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("the notation written back does not convert: %v\n%s", err, back)
+	}
+	for _, id := range []string{"id-e1", "id-e2"} {
+		if !strings.Contains(string(again), "sysml:elementId \""+id+"\" ;") {
+			t.Errorf("the effect's id %s is lost:\n%s", id, back)
+		}
+	}
+}
+
 // An if action has no body of its own for an identity annotation, so one whose name an earlier member
 // says, which `about` cannot reach, is refused rather than written under that member's id.
 func TestIfActionSharingANameWithADeclaredIDIsRefused(t *testing.T) {

@@ -2187,7 +2187,7 @@ func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string,
 	var out []string
 	for _, member := range members {
 		if member.metaclass == mTransition {
-			about, err := d.effectAnnotations(member)
+			about, err := d.effectAnnotations(member, siblings)
 			if err != nil {
 				return nil, err
 			}
@@ -2248,10 +2248,11 @@ func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
 }
 
 // effectAnnotations writes `about` it the identity of each effect of a named transition whose id the
-// graph says was declared so, by the name the transition gives it.
-func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
+// graph says was declared so, by the name the transition gives it; a name an earlier sibling says is that
+// sibling's, and the effects of such a transition state their identity themselves.
+func (d *decoder) effectAnnotations(transition *element, siblings []*element) ([]string, error) {
 	owner, ok := d.aboutName(transition)
-	if !ok {
+	if !ok || d.nameSaidEarlier(transition, siblings) {
 		return nil, nil
 	}
 	effect, _, _, _, err := d.transitionMembers(transition)
