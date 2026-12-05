@@ -18,6 +18,11 @@ package test {
 	calc def BothByName :> Other, Required { in z :>> x, y default = 8; }
 	calc def BothByClause :> Other, Required { in :>> x, y default = 7; }
 
+	calc def First { in x : Integer[1]; }
+	calc def Next { in y : Integer[1]; }
+	calc def Joined :> First, Next { in z :>> x, y default = 1; }
+	calc def Reused :> Joined { in :>> z; in y : Integer[1]; return r : Integer = z * 10 + y; }
+
 	part def Direct {
 		calc c : M;
 		attribute cx : Integer = c.x;
@@ -41,6 +46,8 @@ package test {
 		attribute bothByName : Integer = BothByName();
 		attribute bothByClause : Integer = BothByClause();
 		attribute bothByClauseArgument : Integer = BothByClause(2);
+		attribute reused : Integer = Reused(2, 3);
+		attribute reusedByName : Integer = Reused(y = 3);
 		calc e : Second { in : Integer = 4; }
 		attribute er : Integer = e.result;
 	}

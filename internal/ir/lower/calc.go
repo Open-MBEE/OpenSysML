@@ -471,6 +471,10 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				Sym: sym, IsActor: actor,
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
+			// A name an input gave up when it was redeclared under another is free again.
+			if at, stale := index[name]; stale && params[at].Name != name {
+				delete(index, name)
+			}
 			if at, seen := redeclaredIndex(index, sym, name, env); seen {
 				// One input redefining inputs of several generals stands for them all.
 				var redeclared []program.CalcMember

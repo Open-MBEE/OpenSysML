@@ -22,6 +22,8 @@
     "bothByName": {"type": "Integer", "value": 9},
     "bothByClause": {"type": "Integer", "value": 8},
     "bothByClauseArgument": {"type": "Integer", "value": 3},
+    "reused": {"type": "Integer", "value": 23},
+    "reusedByName": {"type": "Integer", "value": 13},
     "er": {"type": "Integer", "value": 47}
   }
 }
