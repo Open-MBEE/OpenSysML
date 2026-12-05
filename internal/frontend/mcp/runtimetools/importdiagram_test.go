@@ -178,3 +178,54 @@ func TestRenderModelViewDrawsAPictureUnderARootNamedByALink(t *testing.T) {
 		t.Fatalf("the export draws no picture of a file under the root:\n%s", view.GetText())
 	}
 }
+
+// refusedPicture renders the plant's view from text named name, its picture at location, and
+// fails unless the export draws none and says the file is refused.
+func refusedPicture(t *testing.T, h *harness, name, location string) {
+	t.Helper()
+	pictured := strings.Replace(picturedPlant, `"site.png"`, strconv.Quote(filepath.ToSlash(location)), 1)
+	sources := []map[string]any{{"path": name, "text": strings.Replace(plantModel, "expose Plant::Loop;", pictured, 1)}}
+	var view pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"sources": sources, "view": "PlantViews::loopView", "form": "drawio"}, &view)
+	if strings.Contains(view.GetText(), "image=") || !strings.Contains(view.GetText(), "the file is one this rendering may not read") {
+		t.Fatalf("the export reads %s, outside the root:\n%s", location, view.GetText())
+	}
+}
+
+// A ".." after a link under the root leaves the link's target, not the root: the file judged is
+// the one the operating system opens, whether or not it exists.
+func TestRenderModelViewReadsNoPictureADotDotAfterALinkReaches(t *testing.T) {
+	h := attach(t, newService(t))
+	outside := t.TempDir()
+	if err := os.Mkdir(filepath.Join(outside, "deep"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "deep"), filepath.Join(h.root, "link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	writePNG(t, filepath.Join(outside, "site.png"))
+	// The text is named at the top of the file system, so its own directory holds every file.
+	name := filepath.Join(filepath.VolumeName(h.root)+string(filepath.Separator), "plant.sysml")
+	sep := string(filepath.Separator)
+	refusedPicture(t, h, name, h.root+sep+"link"+sep+".."+sep+"site.png")
+	refusedPicture(t, h, name, h.root+sep+"link"+sep+".."+sep+"absent.png")
+}
+
+// The workspace is the directory the root named when the server started: a link retargeted
+// since leads out of it.
+func TestRenderModelViewReadsNoPictureWhereARootLinkWasRetargeted(t *testing.T) {
+	real, elsewhere := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "workspace")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	h := attachAt(t, newService(t), link)
+	writePNG(t, filepath.Join(elsewhere, "site.png"))
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(elsewhere, link); err != nil {
+		t.Fatal(err)
+	}
+	refusedPicture(t, h, filepath.Join(link, "plant.sysml"), "site.png")
+}
