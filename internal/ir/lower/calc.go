@@ -458,7 +458,8 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 			}
 			sym := memberSymbol(declScope(link), usage)
 			name, _ := ast.EffectiveName(usage)
-			if name == "" {
+			unnamed := name == ""
+			if unnamed {
 				// An unnamed input answers to the name of the parameter its position redefines.
 				name = env.Semantics.EffectiveNameOf(sym)
 			}
@@ -471,16 +472,27 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
 			if at, seen := redeclaredIndex(index, sym, name, env); seen {
-				// A redeclaration binding no value keeps the inherited default,
-				// which is written in the scope of the calc that stated it.
-				if param.Default == 0 {
-					param.Default = params[at].Default
-					param.Owner = params[at].Owner
+				// One input redefining inputs of several generals stands for them all.
+				var redeclared []program.CalcMember
+				merged := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
+				slices.Sort(merged)
+				at = merged[0]
+				for _, other := range merged {
+					// A redeclaration binding no value keeps the inherited default,
+					// which is written in the scope of the calc that stated it.
+					if param.Default == 0 {
+						param.Default = params[other].Default
+						param.Owner = params[other].Owner
+					}
+					redeclared = append(redeclared, params[other].Declarations...)
+					*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
 				}
-				param.Declarations = declarationsOf(params[at].Declarations, link, sym, name)
-				*aliases = program.AliasRedefined(*aliases, params[at].Name, name)
+				param.Declarations = declarationsOf(redeclared, link, sym, name)
 				params[at] = param
 				index[name] = at
+				for i := len(merged) - 1; i > 0; i-- {
+					params = dropParameter(params, index, merged[i], at)
+				}
 				continue
 			}
 			index[param.Name] = len(params)
@@ -552,6 +564,38 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 		}
 	}
 	return 0, false
+}
+
+// alsoRedeclared lists the flattened inputs sym redefines besides the one at at:
+// by clause, or for an unnamed input by its position.
+func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, unnamed bool, env CalcEnv) []int {
+	redefined := env.Semantics.RedefinedFeatures(sym)
+	if unnamed {
+		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
+	}
+	var out []int
+	for _, feature := range redefined {
+		other, seen := index[feature.Name]
+		if !seen || other == at || slices.Contains(out, other) {
+			continue
+		}
+		out = append(out, other)
+	}
+	return out
+}
+
+// dropParameter removes the input at gone, which the one at into now stands for:
+// the names it was indexed by lead to into, and the later inputs move up.
+func dropParameter(params []program.CalcParam, index map[string]int, gone, into int) []program.CalcParam {
+	for name, i := range index {
+		switch {
+		case i == gone:
+			index[name] = into
+		case i > gone:
+			index[name] = i - 1
+		}
+	}
+	return slices.Delete(params, gone, gone+1)
 }
 
 // linkSubject is the subject a link of a specialization chain declares, with the member declaring it.

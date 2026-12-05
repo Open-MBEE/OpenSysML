@@ -16,6 +16,12 @@
     "deeper": {"type": "Integer", "value": 5},
     "mixed": {"type": "Integer", "value": 37},
     "positional": {"type": "Integer", "value": 3},
+    "both": {"type": "Integer", "value": 10},
+    "bothArgument": {"type": "Integer", "value": 4},
+    "bothInOrder": {"type": "Integer", "value": 9},
+    "bothByName": {"type": "Integer", "value": 9},
+    "bothByClause": {"type": "Integer", "value": 8},
+    "bothByClauseArgument": {"type": "Integer", "value": 3},
     "er": {"type": "Integer", "value": 47}
   }
 }

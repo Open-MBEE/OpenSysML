@@ -12,6 +12,11 @@ package test {
 	calc def Mixed :> Pair { in :>> a default = 3; in : Integer default = 7; }
 	calc def Required { in x : Integer; return result : Integer = x; }
 	calc def Supplied :> Required { in : Integer default = 9; }
+	calc def Other { in y : Integer[1]; return result : Integer = y + 1; }
+	calc def Both :> Other, Required { in : Integer default = 9; }
+	calc def BothInOrder :> Required, Other { in : Integer default = 9; }
+	calc def BothByName :> Other, Required { in z :>> x, y default = 8; }
+	calc def BothByClause :> Other, Required { in :>> x, y default = 7; }
 
 	part def Direct {
 		calc c : M;
@@ -30,6 +35,12 @@ package test {
 		attribute deeper : Integer = Deeper();
 		attribute mixed : Integer = Mixed();
 		attribute positional : Integer = M(3);
+		attribute both : Integer = Both();
+		attribute bothArgument : Integer = Both(3);
+		attribute bothInOrder : Integer = BothInOrder();
+		attribute bothByName : Integer = BothByName();
+		attribute bothByClause : Integer = BothByClause();
+		attribute bothByClauseArgument : Integer = BothByClause(2);
 		calc e : Second { in : Integer = 4; }
 		attribute er : Integer = e.result;
 	}
