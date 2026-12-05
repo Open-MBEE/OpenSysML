@@ -145,7 +145,7 @@ from opensysml.errors import (
     from_rpc_error,
     translate_rpc_errors,
 )
-from opensysml.element_properties import element_properties_of
+from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
 from opensysml.sources import source_documents
 from opensysml.values import (
@@ -2488,7 +2488,7 @@ class Connection:
     def get_symbol(
         self, model_hash, symbol_id=None, include_library_members=False, resolve_name=False, *, name=None, id=None,
         member_of="",
-        properties=(), include_implied=False, all_supertypes=False,
+        properties=(), include_implied=False, all_supertypes=False, excluded_documents=None,
     ):
         """Fetch a symbol of a cached model by qualified name or by element id.
 
@@ -2534,6 +2534,9 @@ class Connection:
                 its implied relationships included.
             all_supertypes (bool): Fill ``SymbolInfo.all_supertypes`` with every
                 direct and indirect supertype.
+            excluded_documents: A list the documents ``properties`` were derived
+                without are appended to, as
+                :class:`~opensysml.element_properties.ExcludedDocument`
 
         Raises:
             ValueError: Unless exactly one of ``symbol_id``, ``name`` and ``id`` is given
@@ -2575,7 +2578,11 @@ class Connection:
             request.resolve_name = self.server_info().has(CAPABILITY_SYMBOL_NAME_RESOLUTION)
         with translate_rpc_errors():
             response = self._stub.GetSymbol(request)
-        
+        if excluded_documents is not None:
+            excluded_documents.extend(
+                ExcludedDocument(document=d.document, error=d.error) for d in response.excluded_documents
+            )
+
         if response.error:
             # Symbol not found or other error
             return None

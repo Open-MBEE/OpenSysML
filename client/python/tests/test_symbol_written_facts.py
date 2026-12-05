@@ -104,3 +104,13 @@ class TestDerivedReadRequests:
 
         with pytest.raises(MissingCapabilityError):
             connection.get_symbol("h", id="P::A", properties=["owner"], include_implied=True)
+
+    def test_reports_the_documents_the_properties_were_derived_without(self, connect):
+        connection, stub = connect({CAPABILITY_SYMBOL_DERIVED_READS})
+        stub.GetSymbol.return_value = sysml_pb2.SymbolResponse(
+            symbol=sysml_pb2.SymbolInfo(id="P::A"),
+            excluded_documents=[sysml_pb2.ExcludedDocument(document="b.sysml", error="unreadable")],
+        )
+        excluded = []
+        connection.get_symbol("h", name="P::A", properties=["ownedMember"], excluded_documents=excluded)
+        assert [(d.document, d.error) for d in excluded] == [("b.sysml", "unreadable")]

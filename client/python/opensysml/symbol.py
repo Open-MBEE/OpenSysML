@@ -58,7 +58,7 @@ class SymbolSource(Protocol):
         self, model_hash: str, symbol_id: Optional[str] = None, include_library_members: bool = False,
         resolve_name: bool = False, *, name: Optional[str] = None, id: Optional[str] = None,
         member_of: str = "", properties: Iterable[str] = (), include_implied: bool = False,
-        all_supertypes: bool = False,
+        all_supertypes: bool = False, excluded_documents: Optional[list] = None,
     ) -> Any:
         """The ``SymbolInfo`` for a qualified ``name`` or a reported ``id``, or None
         when the model has no such symbol."""
@@ -101,7 +101,8 @@ class Symbol:
     """
     
     def __init__(self, pb_symbol: "sysml_pb2.SymbolInfo", client: Optional[SymbolSource],
-                 model_hash: str, inherited_from: Optional[str] = None):
+                 model_hash: str, inherited_from: Optional[str] = None,
+                 excluded_documents: Iterable = ()):
         """Initialize Symbol from SymbolInfo protobuf.
         
         Args:
@@ -115,6 +116,8 @@ class Symbol:
         self._client = client
         self._model_hash = model_hash
         self._inherited_from = inherited_from
+        #: The documents ``derived_properties`` were derived without, each with why.
+        self.excluded_documents = list(excluded_documents)
         self._members_cache: Dict[bool, Members] = {}
         self._own_cache: Optional[Members] = None
         self._walked_cache: Optional[Members] = None

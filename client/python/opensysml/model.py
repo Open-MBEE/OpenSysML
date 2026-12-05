@@ -819,8 +819,12 @@ class Model:
                 without ``symbol_derived_reads``
         """
         derived = {}
+        excluded = []
         if properties or all_supertypes:
-            derived = {"properties": properties, "include_implied": include_implied, "all_supertypes": all_supertypes}
+            derived = {
+                "properties": properties, "include_implied": include_implied, "all_supertypes": all_supertypes,
+                "excluded_documents": excluded,
+            }
         if fqn is not None and name is None and id is None:
             for root in self.roots:
                 if root.id == fqn and not derived:
@@ -830,7 +834,7 @@ class Model:
             info = self._client.get_symbol(self._hash, fqn, name=name, id=id, **derived)
         if info is None:
             return None
-        return Symbol(info, self._client, self._hash)
+        return Symbol(info, self._client, self._hash, excluded_documents=excluded)
 
     def _symbol_by_id(self, fqn):
         """The symbol whose id is ``fqn``, fetched in one call, or None.

@@ -330,6 +330,8 @@ Derived reads are made only when asked for:
 `Symbol.derived_properties`, decoded as `element_properties` decodes them, and
 `Symbol.all_supertypes`. They need `symbol_derived_reads`; a service without it is refused
 rather than answered without them.
+`Symbol.excluded_documents` lists the documents those properties were derived without, each
+with why, as `ElementProperties.excluded_documents` does.
 
 ::: opensysml.Symbol
     options:
