@@ -1206,6 +1206,13 @@ pub struct GetElementPropertiesRequest {
     /// capability. An alias named by qualified name answers as its membership.
     #[prost(enumeration="LookupKind", tag="4")]
     pub lookup: i32,
+    /// Read the model with its implied relationships included (KerML 8.3.2.1), as Convert's
+    /// include-implied form writes it: every element states isImpliedIncluded and owns the
+    /// relationships the semantic constraints imply, so a succession's unwritten source end
+    /// has its ReferenceSubsetting. Unset, no element owns an implied relationship. Read with
+    /// the "element_properties_implied" capability.
+    #[prost(bool, tag="5")]
+    pub include_implied: bool,
 }
 /// GetElementPropertiesResponse is one property entry per requested name, in
 /// the request's order, or every property the element carries when none was
@@ -1441,6 +1448,8 @@ pub struct InstantiateResponse {
     pub instance: ::core::option::Option<Instance>,
     #[prost(string, tag="2")]
     pub error: ::prost::alloc::string::String,
+    /// A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+    /// here names the references `instances` leaves out; without one it is whole.
     #[prost(message, repeated, tag="3")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
     /// Every instance reachable from `instance`, including `instance` itself, so a
@@ -3424,7 +3433,7 @@ pub struct ServerInfoResponse {
     ///                   and the response carries the document in `asciidoc`.
     ///    "render_view" - the RenderView RPC renders a declared view or targeted
     ///                   pseudo-view as machine-readable diagram data.
-    ///    "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+    ///    "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
     ///                   QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
     ///    "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
     ///                   action or state machine as canonical graphs:1 JSON.
@@ -3477,7 +3486,7 @@ pub struct QueryRequest {
     /// OSLC Query 3.0 parameter text, mutually exclusive with query.
     #[prost(string, tag="3")]
     pub oslc_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="4")]
     pub as_view: bool,
@@ -4074,7 +4083,7 @@ pub struct RunDocumentQueryRequest {
     /// named query's does. Reported as the "inline_document_query" capability.
     #[prost(string, tag="4")]
     pub inline_query: ::prost::alloc::string::String,
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     #[prost(bool, tag="5")]
     pub as_view: bool,
@@ -4331,12 +4340,12 @@ pub struct RunDocumentQueryResponse {
     pub columns: ::prost::alloc::vec::Vec<DocumentQueryColumn>,
     #[prost(message, repeated, tag="2")]
     pub rows: ::prost::alloc::vec::Vec<DocumentQueryRow>,
-    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
     /// that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
     #[prost(string, tag="3")]
     pub result_view: ::prost::alloc::string::String,
 }
-/// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+/// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
 /// detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct QueryResultView {
@@ -4506,7 +4515,7 @@ pub struct RenderViewRequest {
     #[prost(string, tag="6")]
     pub compartments: ::prost::alloc::string::String,
     /// Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-    /// QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+    /// QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
     #[prost(string, tag="7")]
     pub form: ::prost::alloc::string::String,
     /// Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
@@ -4570,12 +4579,12 @@ pub struct RenderViewResponse {
     /// -render writes at no particular width; empty when the request names no form.
     #[prost(string, tag="13")]
     pub text: ::prost::alloc::string::String,
-    /// A QVTS::QueryResult view's query, source, outcome and provenance, in that
+    /// A QVTSView::QueryResult view's query, source, outcome and provenance, in that
     /// order, above its rows; empty for any other view.
     #[prost(message, repeated, tag="14")]
     pub header: ::prost::alloc::vec::Vec<RenderHeaderField>,
 }
-/// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+/// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct RenderHeaderField {
     #[prost(string, tag="1")]

@@ -803,6 +803,23 @@ func (m *Model) ImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.implicitBases(sym)
 }
 
+// KindBases returns the stdlib definitions sym's kind types it by where no declared chain reaches them.
+func (m *Model) KindBases(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil || declaresConjugation(sym) {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, fqn := range m.kindBaseDefinitionFQNs(sym, m.isKerMLDoc(sym)) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
+			if base != nil && base != sym {
+				out = append(out, base)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // computeImplicitBases derives implicitBases' answer.
 func (m *Model) computeImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	// A conjugated type takes its supertypes from what it conjugates rather than

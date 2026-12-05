@@ -325,11 +325,14 @@ func (a *featureAccess) featuredWithin(feature, t FeaturingType) bool {
 	}
 	// A variable feature, or a chain starting at one, is also featured within its owning type.
 	m := a.m
-	if m.FeatureIsVariable(feature.Type) && m.Conforms(t.Type, m.OwningType(feature.Type)) {
+	specializes := func(owner *symbols.Symbol) bool {
+		return m.specializesByReference(t.Type, owner, map[*symbols.Symbol]bool{})
+	}
+	if m.FeatureIsVariable(feature.Type) && specializes(m.OwningType(feature.Type)) {
 		return true
 	}
 	chaining := m.ChainingFeatures(feature.Type)
-	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && m.Conforms(t.Type, m.OwningType(chaining[0]))
+	return len(chaining) > 0 && m.FeatureIsVariable(chaining[0]) && specializes(m.OwningType(chaining[0]))
 }
 
 // compatible derives Type::isCompatibleWith and its Feature redefinition: t specializes f, or both

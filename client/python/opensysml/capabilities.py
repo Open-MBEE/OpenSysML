@@ -73,7 +73,7 @@ CAPABILITY_DOCUMENT_QUERY = "document_query"
 #: the field with ``UNIMPLEMENTED``.
 CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 
-#: A query's answer as a ``QVTS::QueryResult`` view (``as_view``) and such a view
+#: A query's answer as a ``QVTSView::QueryResult`` view (``as_view``) and such a view
 #: rendered as a document (``form``); without it the service ignores both fields.
 CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
 
@@ -148,6 +148,14 @@ CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 #: their specification names, as the model's API element form spells them.
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.
 CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
+
+#: ``GetElementPropertiesRequest.include_implied`` honoured: the model read with
+#: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
+CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
+
+#: An instance graph cut short reported as ``graph-*`` warnings. Without it a
+#: service says nothing of a cut, so ``Instance.complete`` is ``None``.
+CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
 
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes

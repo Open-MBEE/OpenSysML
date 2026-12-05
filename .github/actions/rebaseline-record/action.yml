@@ -2,7 +2,8 @@ name: Re-record the generated baselines
 description: >-
   Run every recorder over the merged tree, refuse a change outside the generated paths or a movement
   the merge does not explain, and commit the result. The ci:rebaseline workflow runs it once per
-  merge: again when the branch or develop moved under the first.
+  merge: again when the branch or develop moved under the first. The workflow has made scripts/ and
+  .github/actions develop's; the branch's are put back for the commit, after the last script is run.
 
 inputs:
   base:
@@ -56,6 +57,22 @@ runs:
       shell: bash
       run: make docs-counts
 
+    # A record neither side moved that the fresh run moves is not the merge's doing.
+    - name: Every movement is explained by the merge
+      id: movement
+      shell: bash
+      run: |
+        set -o pipefail
+        printf '%s\n' "$GENERATED_PATHS" | sed '/^$/d' | xargs python3 scripts/rebaseline-movement.py \
+          --base "${{ inputs.base }}" --ours "${{ inputs.ours }}" \
+          --theirs "${{ inputs.theirs }}" --merged "${{ inputs.merged }}" \
+          --summary build/rebaseline-summary.md
+
+    # Nothing below runs a script of the tree, and what is committed holds the branch's own.
+    - name: Put the branch's scripts and actions back
+      shell: bash
+      run: '"$RUNNER_TEMP/rebaseline-scripts.sh" branch "${{ inputs.theirs }}"'
+
     # Only the generated paths and the pages carrying a generated block may change;
     # the training expectation is asserted, never re-recorded.
     - name: Only generated paths changed
@@ -83,17 +100,6 @@ runs:
           printf 'the recorders changed files outside the generated paths:\n%s' "$other" >&2
           exit 1
         fi
-
-    # A record neither side moved that the fresh run moves is not the merge's doing.
-    - name: Every movement is explained by the merge
-      id: movement
-      shell: bash
-      run: |
-        set -o pipefail
-        printf '%s\n' "$GENERATED_PATHS" | sed '/^$/d' | xargs python3 scripts/rebaseline-movement.py \
-          --base "${{ inputs.base }}" --ours "${{ inputs.ours }}" \
-          --theirs "${{ inputs.theirs }}" --merged "${{ inputs.merged }}" \
-          --summary build/rebaseline-summary.md
 
     - name: Commit the re-recorded baselines
       shell: bash

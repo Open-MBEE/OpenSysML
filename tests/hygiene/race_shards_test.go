@@ -22,6 +22,7 @@ const (
 	raceCorpusDir  = "../../tests/corpus"
 	raceModelDir   = "../../tests/model"
 	raceTranslate  = "../../internal/translate/export"
+	raceCLIDir     = "../../cmd/sysml"
 )
 
 var (
@@ -99,13 +100,10 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	if !slices.Equal(race, slices.Sorted(slices.Values(shards))) {
 		t.Errorf("race job nodes %q and the sweep job run shards %v, scripts/race-shard.sh %v", raceNodes, race, shards)
 	}
-	// The coverage job has no corpus shards of the runtime: without -race the package runs
-	// whole in its runtime shard.
-	wantCoverage := slices.DeleteFunc(slices.Clone(shards), func(s string) bool {
-		return s == "runtime-corpus" || s == "runtime-exploration"
-	})
+	// The coverage job runs one node per race shard, then its own splits of the runtime and cli shards.
+	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration")
 	if !slices.Equal(coverage, wantCoverage) {
-		t.Errorf("coverage job shards %v, want the race shards but the runtime's corpus shards %v", coverage, wantCoverage)
+		t.Errorf("coverage job shards %v, want the race shards and coverage's own two %v", coverage, wantCoverage)
 	}
 	makeCoverage := strings.Fields(firstSubmatch(t, makefileCoverage, makefile, "Makefile COVERAGE_SHARDS"))
 	if !slices.Equal(coverage, makeCoverage) {
@@ -296,6 +294,53 @@ func TestGraphPatternPartitionsTheModelTests(t *testing.T) {
 // are internal/translate/export split the same way by RACE_TRANSLATE_STRUCTURE.
 func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
+}
+
+// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness and cli-exploration are a race shard's packages
+// run with -run over a pattern its shard skips, which must leave tests on each side and none to a second by-name shard.
+func TestCoverageOwnShardsPartitionTheirRaceShards(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	runtimeCorpus := regexp.MustCompile(strings.ReplaceAll(firstSubmatch(t, makefileCorpus, makefile, "Makefile RACE_RUNTIME_CORPUS"), "$$", "$"))
+	for _, own := range []struct {
+		shard, of, variable, skip, dir string
+		others                         *regexp.Regexp
+	}{
+		{"runtime-robustness", "runtime", "COVERAGE_RUNTIME_ROBUSTNESS", "$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)", raceRuntimeDir, runtimeCorpus},
+		{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "$(COVERAGE_CLI_EXPLORATION)", raceCLIDir, nil},
+	} {
+		for _, want := range []string{
+			"\nCOVERAGE_SELECT_" + own.of + " = -skip '" + own.skip + "'\n",
+			"\nCOVERAGE_SELECT_" + own.shard + " = -run '$(" + own.variable + ")'\n",
+			"\nCOVERAGE_SHARD_PACKAGES_" + own.shard + " := " + own.of + "\n",
+		} {
+			if !strings.Contains(makefile, want) {
+				t.Errorf("Makefile: no %q", strings.TrimSpace(want))
+			}
+		}
+		definition := regexp.MustCompile(`(?m)^` + own.variable + ` := (.+)$`)
+		pattern := firstSubmatch(t, definition, makefile, "Makefile "+own.variable)
+		if !strings.HasPrefix(pattern, "^Test") {
+			t.Fatalf("%s %q is not anchored at a test name's start", own.variable, pattern)
+		}
+		selected, err := regexp.Compile(pattern)
+		if err != nil {
+			t.Fatalf("%s %q: %v", own.variable, pattern, err)
+		}
+		tests := topLevelTests(t, own.dir)
+		matched := 0
+		for _, name := range tests {
+			if !selected.MatchString(name) {
+				continue
+			}
+			matched++
+			if own.others != nil && own.others.MatchString(name) {
+				t.Errorf("%s falls to %s and to another by-name shard of %s", name, own.shard, own.of)
+			}
+		}
+		if matched == 0 || matched == len(tests) {
+			t.Errorf("%s matches %d of %s's %d tests, so one of the two shards runs none", own.variable, matched, own.dir, len(tests))
+		}
+	}
 }
 
 // corpusPatternPartitions checks one by-test-name split: the Makefile variable and the

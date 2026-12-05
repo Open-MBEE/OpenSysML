@@ -114,7 +114,8 @@ func (c *client) ImportData(ctx context.Context, model *Model, imports []DataImp
 	return out, nil
 }
 
-// CompareOption shapes a CompareResults call.
+// CompareOption shapes a CompareResults call. Options run in order over the request sent, after ModelHash and
+// Results are set, so one written outside this package can overwrite them and compare another model or results.
 type CompareOption func(*pb.CompareResultsRequest)
 
 // CompareActions names the configurations compared, by qualified or simple name.

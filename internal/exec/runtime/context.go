@@ -268,6 +268,9 @@ type Context struct {
 
 	// probes is the number of probes under way; see beginProbe.
 	probes int
+	// identityScans counts the walks over every held identity made to release
+	// the ones a probe took (see holdsIdentityFrom); a probe that took none makes no walk.
+	identityScans int
 	// statementOrderSweep resolves statement-order choices locally while a probe
 	// enumerates the orders it can observe.
 	statementOrderSweep       *statementOrderSweep
@@ -424,6 +427,12 @@ type Context struct {
 	// namespaceChainReads holds the classes whose chain ends are being evaluated:
 	// such a read of a member of the same class is a cyclic dependency.
 	namespaceChainReads map[*namespaceClass]bool
+	// heldConstruction is the constructor value a namespace usage or a feature is taking,
+	// innermost first: the object it makes starts once it is held, not as it is made.
+	heldConstruction *heldConstruction
+	// heldStarts is the objects made while a package's reference takes its value, innermost
+	// first: they start once the reference holds them, so their sends are routed through it.
+	heldStarts *heldStarts
 	// namespaceCollecting holds the namespace usages whose subsetting usages are
 	// being read, so two subsetting each other are reported as a cycle.
 	namespaceCollecting map[*symbols.Symbol]bool
@@ -789,6 +798,7 @@ func (s *idSequence) release(ctx *Context, id int64) {
 // holdsIdentityFrom reports whether an object, or a connector one set aside,
 // holds an identity at or past id.
 func (ctx *Context) holdsIdentityFrom(id int64) bool {
+	ctx.identityScans++
 	for _, r := range ctx.required {
 		if r.first+r.count > id {
 			if _, live := ctx.requiredOf(r.first); live {
@@ -1442,11 +1452,12 @@ func (ctx *Context) checkConstraintOn(sym *symbols.Symbol, scope *symbols.Scope,
 	// Evaluate every condition the constraint states, inherited ones included.
 	conds := ctx.conditionsOf(sym, members)
 	verdict, err := ctx.judgeVerdict(conditionCheck{
-		sym:      sym,
-		kind:     "constraint",
-		what:     "assertion",
-		self:     subject.instance,
-		bindings: mapFrame(bindings),
+		sym:  sym,
+		kind: "constraint",
+		what: "assertion",
+		self: subject.instance,
+		// The check is the constraint's evaluation, which a predicate declared in its body reads.
+		bindings: ownedFrame(ctx.predicateShapeOf(sym), bindings),
 		negated:  NegatedDecl(sym),
 	}, conds)
 	return ctx.checkResultOf(verdict.holds, subject), err

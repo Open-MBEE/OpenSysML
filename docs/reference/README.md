@@ -6,13 +6,15 @@ reading order.
 
 - **[CLI](cli.md)** — every flag of `sysml`, the modes, and the exit status
 - **[REPL commands](repl-commands.md)** — every `%` command and its arguments
-- **[LSP extensions](lsp.md)** — the custom render requests `sysml-lsp` serves to a diagram client
+- **[Language server](lsp.md)** — the custom render requests `sysml-lsp` serves to a diagram client
+- **[MCP server](sysml-mcp.md)** — `sysml-mcp`, the Model Context Protocol server that gives a
+  coding agent the OpenSysML tools
 - **[Jupyter kernel](jupyter-kernel.md)** — `sysml-jupyter-kernel`, its kernelspec, what it reports
   and renders, and how the package installs it
 - **[Airflow provider](airflow-provider.md)** — `airflow-provider-opensysml`: model assets,
   analysis and verification operators, requirement sensors and gates, and DAGs generated from an
   `action def`, all over the `sysml-grpc` service
-- **[Diagnostics: lints](diagnostics.md)** — the codes of the advisory lints, what each reports and
+- **[Diagnostics](diagnostics.md)** — the codes of the advisory lints, what each reports and
   how each surface switches one off
 - **[Environment variables](environment.md)** — the resource limits for a single run, and paths
 - **[External engines](external-engines.md)** — the `OPENSYSML_ENGINES` manifest entry, the
@@ -20,6 +22,8 @@ reading order.
   `graphs:1` model forms, what stands of an engine's answer and how each failure is reported
 - **[Client libraries](clients.md)** — the seven ways to reach the engine from a program, what each
   covers, and how to choose between them
+- **[Client feature parity](client-parity.md)** — per client, the request options and
+  cross-cutting features each wrapper covers, and the test behind each cell
 - **[Go packages](api.md)** — `client/opensysml` and the packages behind it, type by type
 - **[Python API](python-api.md)** — `opensysml`, its generated typed classes and latency
 - **[Node API](node-api.md)** — `@openmbee/opensysml`, its two entry points and its typed unions
@@ -41,5 +45,7 @@ reading order.
   the API element array
 - **[OSLC Query text](oslc-query.md)** — element-identification query syntax and semantics
 - **[Grammar](grammar/README.md)** — how each grammar production maps to the parser
+- **[Grammar conformance audit](grammar/conformance-audit.md)** — the reserved-word and
+  state/action notation findings against the OMG grammars
 - **[WebAssembly builds](wasm.md)** — the two targets, how to build and run them, what works,
   and what a WebAssembly host refuses with

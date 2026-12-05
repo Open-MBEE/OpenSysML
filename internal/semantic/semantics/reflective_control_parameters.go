@@ -496,6 +496,20 @@ func (m *Model) NamedByNodeParameterRole(sym *symbols.Symbol) bool {
 	return accept != nil || m.nodeParameterOwner(sym) != nil
 }
 
+// NodeParameterNamed is the parameter owner's notation states that takes name from the one it
+// redefines; nil when owner states none under it.
+func (m *Model) NodeParameterNamed(owner *symbols.Symbol, name string) *symbols.Symbol {
+	if m == nil || owner == nil {
+		return nil
+	}
+	for _, parameter := range m.nodeParameters(owner) {
+		if parameter != nil && !parameter.Named() && m.nodeParameterName(owner, parameter) == name {
+			return parameter
+		}
+	}
+	return nil
+}
+
 // NodeParameterOwner is the send or control action whose notation states the parameter sym, an element
 // no scope declares; nil for any other symbol.
 func (m *Model) NodeParameterOwner(sym *symbols.Symbol) *symbols.Symbol {

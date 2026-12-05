@@ -122,6 +122,10 @@ type CachedModel struct {
 	// GetElementProperties, built on first use.
 	elementReaderOnce  sync.Once
 	elementReaderValue *elementReader
+	// impliedElementReaderValue is the same over the model with its implied relationships
+	// included, for a request stating include_implied.
+	impliedElementReaderOnce  sync.Once
+	impliedElementReaderValue *elementReader
 	// propertyTable is the reflective property table the query translator
 	// reads, built once per model.
 	queryTableOnce sync.Once
@@ -245,6 +249,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+		m.symCtx.LibraryName = elementform.LibraryName
 	})
 	return m.symCtx
 }
@@ -329,6 +334,13 @@ func (m *CachedModel) LookupElementID(id string) []*symbols.Symbol {
 	sc := m.SymbolContext()
 	defer sc.Lock()()
 	return sc.LookupID(id)
+}
+
+// UnrecordedID is symbolfacts.Context.UnrecordedID under the symbol context's lock.
+func (m *CachedModel) UnrecordedID(id string) error {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return sc.UnrecordedID(id)
 }
 
 // ResolveName reads a string stated without a lookup kind as a qualified name from the root

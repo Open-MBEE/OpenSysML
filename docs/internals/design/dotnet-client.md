@@ -75,19 +75,30 @@ the pin pull request each tag opens adds them on `develop`.
 
 ## Publishing
 
-Nothing publishes the client: a release is the checkout of the core `v<version>` tag, whose
-`Version` must be the tag's and whose public API `promote-api` has moved into
-`PublicAPI.Shipped.txt`. Publishing to NuGet would take:
+The core `v<version>` tag publishes to nuget.org, through `release-nuget.yml` and
+`client/dotnet/scripts/pack-nuget.py`
+([Releasing the .NET client to NuGet](../../project/releasing.md#releasing-the-net-client-to-nuget)):
 
-- **Packages.** `OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` as packages, and the
-  generator as a .NET tool.
-- **Versions.** The core version in its SemVer spelling, as now, with a prerelease suffix while
-  the assemblies are experimental.
-- **A job on the tag.** It would pack and push with an API key held by the release context, and
-  publish symbols (`.snupkg`) with Source Link over the deterministic build the client already has.
-- **Package metadata.** The license, README and project URL.
-
-None of it is needed to use the client from a checkout, so it waits for the API to be declared stable.
+- **Packages.** `OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` as libraries with symbols
+  (`.snupkg`) and Source Link over the deterministic build, and the generator as a .NET tool.
+- **Versions.** The core version in its SemVer spelling, with no prerelease suffix of its own:
+  `[Experimental("OSML0001")]` already makes a consumer opt in, and a suffix would hide every
+  release from a default `dotnet add package`.
+- **No stored key.** nuget.org trusted publishing exchanges the workflow's OIDC token for a key
+  that lives an hour.
+- **The service binary.** One package per released platform holds `sysml-grpc` under
+  `runtimes/<rid>/native/`, which NuGet copies beside the application, and
+  `OpenMBEE.OpenSysML.Service` depends on all five, the split the npm packages use. The client
+  does not depend on them: each is about 20 MB, and a consumer who names a service or accepts the
+  download should not carry one.
+- **Trust in a packaged binary.** A file beside the application is evidence of nothing, so the
+  resolver starts it only when its digest is the one the client pins for its own release: the
+  rule a download is held to, with the package replacing only the transport. The packed client
+  therefore has to pin its own release, which the tag's checkout cannot (its digests do not exist
+  yet), so the pack stamps the table from the release's signed manifest, as the other packaged
+  clients are stamped. A packaged binary of another version is passed over, not started.
+- **Z3.** Not packaged. `Microsoft.Z3` on nuget.org is the solver's library for two platforms,
+  not the `z3` executable the service starts, so the solver stays on `PATH`.
 
 ## Testing
 
