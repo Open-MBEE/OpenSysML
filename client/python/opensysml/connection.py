@@ -17,17 +17,20 @@ from opensysml.action_run import ActionOutputs
 from opensysml.binary import ensure_binary, resolve_latest_version
 from opensysml.capabilities import (
     CAPABILITY_ELEMENT_PROPERTIES,
+    CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
     CAPABILITY_QUERY_RESULT_VIEW,
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
     CAPABILITY_CONVERT_COMPACT,
     CAPABILITY_CONVERT_INHERITED_MEMBERS,
+    CAPABILITY_CONVERT_PROJECTION,
     CAPABILITY_CONVERT_LIBRARY_STUBS,
     CAPABILITY_OSLC_QUERY,
     CAPABILITY_APPLY_EDITS,
     CAPABILITY_AUTHORING,
     CAPABILITY_CONNECTION_AUTHORING,
     CAPABILITY_MEMBER_MODIFIERS,
+    CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
@@ -47,6 +50,7 @@ from opensysml.capabilities import (
     CAPABILITY_INLINE_LANGUAGE,
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
+    CAPABILITY_PARSE_SOURCES_KEEP,
     CAPABILITY_STRICT_CONFORMANCE,
     CAPABILITY_COMPLEX_VALUES,
     CAPABILITY_CONVERT,
@@ -101,6 +105,7 @@ from opensysml.conversion import (
     ExperimentalFeatureWarning,
     MIGRATED_NOT_CONVERTED,
     Migration,
+    Projection,
     is_experimental,
     is_v1,
     migration_report_of,
@@ -1470,7 +1475,7 @@ class Connection:
         return model
 
     def parse_sources(self, documents, strict=False, strict_conformance=False,
-                      base_model_hash=''):
+                      base_model_hash='', keep=None):
         """Parse several documents together as one model.
 
         An import from one document into another resolves, and each
@@ -1503,6 +1508,11 @@ class Connection:
                 service cannot compare, such as for a set it has not seen
                 before; a base it no longer holds is not an error. Needs the
                 ``parse_sources_affected`` capability.
+            keep (bool, optional): Whether the service keeps the parsed model
+                in its cache; ``None``, the default, keeps it. ``False`` answers
+                a transient model, such as a derived union read for its results,
+                without evicting or promoting a model the caller holds. Stating
+                either value needs the ``parse_sources_keep`` capability.
 
         Returns:
             Model: The model of all the documents, with one root per document
@@ -1515,7 +1525,7 @@ class Connection:
                 of none of the accepted forms
             MissingCapabilityError: If the service predates ``parse_sources``,
                 or ``strict_conformance``/``inline_language``/
-                ``parse_sources_affected`` when asked for
+                ``parse_sources_affected``/``parse_sources_keep`` when asked for
             ModelFileNotFoundError: If the service cannot read a file
             InvalidRequestError: If the service refuses the documents
             ModelError: If the service could not parse the documents as a
@@ -1562,6 +1572,14 @@ class Connection:
             strict_conformance=strict_conformance,
             base_model_hash=base_model_hash,
         )
+        if keep is not None:
+            require(
+                info,
+                CAPABILITY_PARSE_SOURCES_KEEP,
+                upgrade_remedy(CAPABILITY_PARSE_SOURCES_KEEP),
+            )
+            capabilities.append(CAPABILITY_PARSE_SOURCES_KEEP)
+            request.keep = bool(keep)
         with translate_rpc_errors(
             not_found=ModelFileNotFoundError,
             unimplemented=self._capability_refusal(capabilities),
@@ -1585,7 +1603,7 @@ class Connection:
                 from_format='', tolerate_syntax_errors=False, id_form='',
                 include_library_stubs=False, compact=False, omit_derived=False,
                 keep_derived=(), include_check_diagnostics=False,
-                inherited_members=False):
+                inherited_members=False, projection=None):
         """Write a model out in another of the formats OpenSysML writes.
 
         The source is a loaded model, named by its hash, or one named the way
@@ -1639,6 +1657,10 @@ class Connection:
                 model with errors is told apart from one of a clean model.
                 Notation sources only. Needs the ``convert_check_diagnostics``
                 capability.
+            projection (Projection, optional): For api-json, write only the
+                elements named by qualified name, metaclass or annotation
+                type; what is written is byte-identical to the whole corpus.
+                Needs the ``convert_projection`` capability.
 
         A SysML v1 model — ``from_format`` of 'xmi', 'uml' or 'mdzip', or a
         file_path with that extension — is refused: it is migrated, not
@@ -1720,6 +1742,12 @@ class Connection:
                 CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
                 upgrade_remedy(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS),
             )
+        if projection is not None and not projection.is_empty():
+            require(
+                self.server_info(),
+                CAPABILITY_CONVERT_PROJECTION,
+                upgrade_remedy(CAPABILITY_CONVERT_PROJECTION),
+            )
 
         request = sysml_pb2.ConvertRequest(
             to_format=to_format,
@@ -1733,6 +1761,10 @@ class Connection:
             keep_derived=keep_derived,
             include_check_diagnostics=include_check_diagnostics,
         )
+        if projection is not None:
+            request.projection.qualified_names.extend(projection.qualified_names)
+            request.projection.metaclasses.extend(projection.metaclasses)
+            request.projection.annotation_types.extend(projection.annotation_types)
         if file_path is not None:
             request.file_path = file_path
         elif content is not None:
@@ -1975,7 +2007,7 @@ class Connection:
                 place of the standard's Query; not combined with the others.
                 An empty string is no OSLC at all, so the structured query
                 (empty, answering every element) is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a query that ends in a
                 path error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2025,7 +2057,8 @@ class Connection:
             response = self._stub.Query(request)
         return elements_of(response)
 
-    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None):
+    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None,
+                               include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         See :mod:`opensysml.element_properties`. The answer is what the model's
@@ -2064,8 +2097,15 @@ class Connection:
             CAPABILITY_ELEMENT_PROPERTIES,
             upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES),
         )
+        if include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         request = sysml_pb2.GetElementPropertiesRequest(
-            model_hash=model_hash, element_id=asked, properties=list(properties)
+            model_hash=model_hash, element_id=asked, properties=list(properties),
+            include_implied=bool(include_implied),
         )
         if element is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)
@@ -2104,7 +2144,7 @@ class Connection:
                 "PartUsage"), ("name", "mass"))`` — with the
                 ``DocumentQueries`` library in scope and the model's own names
                 reachable; needs the ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a query that ends in a path or model
                 error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2578,7 +2618,9 @@ class Connection:
             model_hash (str): Hash from ParseFile response
             
         Returns:
-            Instance object
+            Instance object. Its ``diagnostics`` are the warnings the service
+            answered with, and ``complete`` is False when the graph was cut
+            short and a feature value names an object the graph does not hold.
             
         Raises:
             ExecutionError: If instantiation fails
@@ -2601,7 +2643,11 @@ class Connection:
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
 
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the
@@ -3167,7 +3213,8 @@ class Connection:
         constraint, each requirement and each satisfaction assertion whose
         subject lies in the object's tree is evaluated against the object
         carrying it — a wheel's constraint against each wheel, not against the
-        car.
+        car. The objects a ``ref`` usage is bound to are checked too, each
+        once under the first path that reaches it.
 
         Args:
             symbol_id (str): FQN of the part definition or usage an object of

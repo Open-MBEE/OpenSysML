@@ -21,6 +21,7 @@ type ParseInput struct {
 	Sources           []Source `json:"sources,omitempty" jsonschema:"documents given inline, parsed with paths as one model"`
 	StrictConformance bool     `json:"strictConformance,omitempty" jsonschema:"judge the documents as conforming SysML v2: notation no pinned production admits is an error rather than a warning"`
 	BaseModelHash     string   `json:"baseModelHash,omitempty" jsonschema:"the modelHash of an earlier parse of these documents; the answer's affected then lists the documents whose results may differ from it"`
+	Keep              *bool    `json:"keep,omitempty" jsonschema:"false answers a transient model of several documents without keeping it in the service's cache, so it cannot evict a model the caller holds; needs parse_sources_keep, and a parse of one document refuses it"`
 }
 
 // SymbolInput names one element of a model.
@@ -36,9 +37,10 @@ type SymbolInput struct {
 // ElementPropertiesInput names an element and the metamodel properties to read.
 type ElementPropertiesInput struct {
 	ModelInput
-	ElementID  string   `json:"elementId" jsonschema:"the element: a qualified name (Demo::Vehicle::mass), the positional id of an unnamed member (Demo::Vehicle::@2), or the id an earlier answer's element value carried, a standard-library element's included"`
-	Properties []string `json:"properties,omitempty" jsonschema:"the properties to read by their KerML/SysML specification names, as inheritedFeature, connectorEnd, isComposite; empty reads every property the element carries"`
-	Lookup     string   `json:"lookup,omitempty" jsonschema:"what elementId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id"`
+	ElementID      string   `json:"elementId" jsonschema:"the element: a qualified name (Demo::Vehicle::mass), the positional id of an unnamed member (Demo::Vehicle::@2), or the id an earlier answer's element value carried, a standard-library element's included"`
+	Properties     []string `json:"properties,omitempty" jsonschema:"the properties to read by their KerML/SysML specification names, as inheritedFeature, connectorEnd, isComposite; empty reads every property the element carries"`
+	Lookup         string   `json:"lookup,omitempty" jsonschema:"what elementId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id"`
+	IncludeImplied bool     `json:"includeImplied,omitempty" jsonschema:"read the model with its implied relationships included (KerML isImpliedIncluded), so an element owns the relationships the semantic constraints imply, such as the reference of a succession's unwritten source end; false leaves every one out"`
 }
 
 // lookupKind reads a tool's lookup argument, spelled as protojson spells LookupKind.
@@ -60,13 +62,15 @@ func (g *group) registerParse(s *mcp.Server) {
 			"every diagnostic (the ParseSources RPC). Parsing is content-addressed: the same documents give the same modelHash, and the " +
 			"hash is what every other runtime tool takes as modelHash, so parse once and pass the hash, or give those tools the same " +
 			"paths/sources and they parse implicitly. A model is only readable when no diagnostic has severity error. The result is the " +
-			"ParseSourcesResponse as protojson writes it; the text lists each root and the diagnostics as the CLI prints them.",
+			"ParseSourcesResponse as protojson writes it; the text lists each root and the diagnostics as the CLI prints them. " +
+			"With keep:false the answer for several documents is transient and leaves the service's cached models untouched; " +
+			"a model of one document is always kept, so keep is refused for one.",
 		Annotations: toolkit.ReadOnly("Parse model"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ParseInput) (*mcp.CallToolResult, Result, error) {
 		if len(in.Paths)+len(in.Sources) == 0 {
 			return nil, nil, argumentError("paths and/or sources must name at least one document")
 		}
-		resp, err := g.parse(ctx, ModelInput{Paths: in.Paths, Sources: in.Sources, StrictConformance: in.StrictConformance}, in.BaseModelHash)
+		resp, err := g.parse(ctx, ModelInput{Paths: in.Paths, Sources: in.Sources, StrictConformance: in.StrictConformance}, in.BaseModelHash, in.Keep)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -123,7 +127,9 @@ func (g *group) registerParse(s *mcp.Server) {
 			"the positional id of an unnamed member (Owner::@2) or by the id an earlier answer's element value carried, which walks the " +
 			"model and into the standard library; empty properties reads every property the element carries. A property the metaclass " +
 			"does not declare, or OpenSysML does not derive for the element, answers `unsupported` with the reason. An unknown element " +
-			"answers with `error` set rather than failing. A document with a syntax error, or one declaring a name an earlier document declares, " +
+			"answers with `error` set rather than failing. " +
+			"includeImplied reads the model with its implied relationships included (KerML isImpliedIncluded), as convert's include-implied form writes it. " +
+			"A document with a syntax error, or one declaring a name an earlier document declares, " +
 			"is left out and listed in `excludedDocuments`; only its own elements answer its error. The result is the GetElementPropertiesResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Read element properties"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ElementPropertiesInput) (*mcp.CallToolResult, Result, error) {
@@ -137,6 +143,7 @@ func (g *group) registerParse(s *mcp.Server) {
 		}
 		resp, err := g.svc.GetElementProperties(ctx, &pb.GetElementPropertiesRequest{
 			ModelHash: m.hash, ElementId: in.ElementID, Properties: in.Properties, Lookup: lookup,
+			IncludeImplied: in.IncludeImplied,
 		})
 		if err != nil {
 			return nil, nil, toolError(err)

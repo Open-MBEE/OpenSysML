@@ -202,6 +202,28 @@ func (inst *Instance) ExhibitedStates() []*ObjectBehavior {
 	return machines
 }
 
+// Symbols lists the declarations through which this behavior is addressed:
+// its binding member, the chain's names and the kinds it conforms to.
+func (b *ObjectBehavior) Symbols() []*symbols.Symbol {
+	if b == nil {
+		return nil
+	}
+	out := make([]*symbols.Symbol, 0, 2+len(b.bindings)+len(b.kinds))
+	add := func(sym *symbols.Symbol) {
+		if sym != nil {
+			out = append(out, sym)
+		}
+	}
+	add(b.member)
+	for _, sym := range b.bindings {
+		add(sym)
+	}
+	for _, sym := range b.kinds {
+		add(sym)
+	}
+	return out
+}
+
 // ExhibitedStatesOf returns the machines the object exhibits under sym's declaration:
 // the one sym itself binds, or else every one reaching sym through its bindings
 // (the usage it names, or the definition holding its body) or typed by it, since
@@ -327,12 +349,40 @@ func (ctx *Context) startClassifierBehaviorsOf(objects []*Instance, mark int) er
 	if ctx.declarative {
 		return nil
 	}
+	if ctx.heldStarts != nil {
+		ctx.heldStarts.objects = append(ctx.heldStarts.objects, objects...)
+		return nil
+	}
 	attached := len(ctx.objectBehaviors)
 	if err := ctx.startBehaviorsOfAll(objects); err != nil {
 		ctx.abandonCreationSince(mark, attached)
 		return err
 	}
 	return nil
+}
+
+// heldStarts is the objects whose start waits for a package's reference to take its value.
+type heldStarts struct {
+	objects []*Instance
+	outer   *heldStarts
+}
+
+// holdStarts keeps the objects made from here on unstarted until release, which starts
+// those still live: a reference read first holds its objects before any of them sends.
+func (ctx *Context) holdStarts(sym *symbols.Symbol) (release func() error) {
+	if !isReferenceUsage(sym) {
+		return func() error { return nil }
+	}
+	held := &heldStarts{outer: ctx.heldStarts}
+	ctx.heldStarts = held
+	return func() error {
+		ctx.heldStarts = held.outer
+		live := slices.DeleteFunc(held.objects, func(inst *Instance) bool { return ctx.instances[inst.ID] != inst })
+		if len(live) == 0 {
+			return nil
+		}
+		return ctx.startClassifierBehaviorsOf(live, len(ctx.created))
+	}
 }
 
 // abandonCreationSince undoes a creation that failed: neither the objects it
@@ -457,10 +507,7 @@ func (ctx *Context) forgetVariantsNaming(abandoned map[int64]bool) {
 			continue
 		}
 		delete(ctx.variantObjects, key)
-		if key.variation == nil {
-			continue
-		}
-		selection := variantSelection{owner: key.owner, variation: key.variation.Name}
+		selection := variantSelection{owner: key.owner, variation: ctx.model.semantics.VariationPointOwning(key.variant)}
 		if ctx.selectedVariants[selection] == key.variant.Name {
 			delete(ctx.selectedVariants, selection)
 		}
@@ -1082,6 +1129,7 @@ func (ctx *Context) failBehavior(b *ObjectBehavior, err error) {
 // the performance's occurrence began — unless it failed before beginning — and
 // the work it left paused, all through the journal so a restore undoes them.
 func (ctx *Context) endFailedPerformance(b *ObjectBehavior, err error) {
+	ctx.reachBehavior(b)
 	ctx.failBehavior(b, err)
 	var occurrence *Instance
 	switch {
@@ -1150,6 +1198,7 @@ func (ctx *Context) drainObjectBehaviorsUntil(progress *dueProgress, halted func
 }
 
 func (ctx *Context) runAttachedBehavior(behavior *ObjectBehavior, progress *dueProgress) error {
+	ctx.reachBehavior(behavior)
 	if behavior.deferred != nil {
 		if err := ctx.releaseDeferredBehavior(behavior); err != nil {
 			return ctx.handleBehaviorRunError(behavior, err)

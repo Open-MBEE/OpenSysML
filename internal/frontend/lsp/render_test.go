@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -170,10 +172,10 @@ func initializedServer(t *testing.T, experimental map[string]any) *Server {
 // handler chain, and returns the raw result the client would receive.
 func call(t *testing.T, s *Server, method string, params any) (json.RawMessage, error) {
 	t.Helper()
-	d := newDispatcher(t, s.renderHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+	d := newDispatcher(t, s.debugHandler(s.renderHandler(s.relatedHandler(s.importDiagramHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
 		t.Errorf("%s was not handled: it fell through to the next handler", req.Method())
 		return nil, jsonrpc2.ErrMethodNotFound
-	})))
+	}))))))
 	return d.call(context.Background(), method, params)
 }
 
@@ -1507,6 +1509,8 @@ func TestRenderDrawsVerdictsWhenAsked(t *testing.T) {
 	}
 }
 
+// assertEngineRenderMatchesLSP holds the engine to the LSP rendering less its element ids, which
+// the engine, linking no converter, reports none of.
 func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderResult, ports string, show []string) {
 	t.Helper()
 	eng, err := engine.New()
@@ -1546,6 +1550,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 		converted := engine.JRenderNode{
 			ID: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Parent: node.Parent, Inherited: node.Inherited,
+			Shape: node.Shape,
 		}
 		if node.X != nil && node.Y != nil {
 			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed}

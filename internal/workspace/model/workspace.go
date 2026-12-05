@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -64,6 +65,11 @@ type Workspace struct {
 	resolver *resolve.Resolver
 	model    *semantics.Model
 	gathers  *passes.Gathers
+	// elementIDs is the table renderings read element ids from, opened at elementIDsGen;
+	// elementIDsKnown tells an opened table that is nil from one not opened yet.
+	elementIDs      view.ElementIDs
+	elementIDsGen   uint64
+	elementIDsKnown bool
 	// regatherPending queues the documents whose gathers an invalidate dropped,
 	// replayed on the next read; settling bars a settle re-entering itself.
 	regatherPending map[string]bool
@@ -286,22 +292,16 @@ func (w *Workspace) ConformanceMode() diag.ConformanceMode {
 // changing its setting, a REPL user asking the strict question — and drops the
 // cached diagnostics, which answered the other question. A document held as
 // its interface record stores the diagnostics of the mode it was recorded
-// under and cannot answer another without its tree: while the workspace holds
-// one, the mode stays and a symbols.NeedsHydration naming it is returned.
-func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) error {
+// under, so each is hydrated first: its tree answers the new mode.
+func (w *Workspace) SetConformanceMode(mode diag.ConformanceMode) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.analysis.Conformance == mode {
-		return nil
+		return
 	}
-	for _, name := range slices.Sorted(maps.Keys(w.docs)) {
-		if w.docs[name].Recorded() {
-			return &symbols.NeedsHydration{Doc: name, Question: "diagnostics under conformance mode " + mode.String()}
-		}
-	}
+	w.hydrateAllLocked()
 	w.analysis.Conformance = mode
 	w.invalidateAllLocked()
-	return nil
 }
 
 // DisabledLints reports the codes of the lints this workspace leaves out of its
@@ -415,6 +415,58 @@ func (w *Workspace) setOpenBufferLocked(name string, content []byte, version int
 // Update replaces the open buffer content for name and reindexes.
 func (w *Workspace) Update(name string, content []byte, version int) {
 	w.setOpenBuffer(name, content, version)
+}
+
+// Parsed is one document OpenParsedAll installs: a tree parsed elsewhere over
+// Content, of Kind. A nil Root has the text parsed instead.
+type Parsed struct {
+	Name          string
+	Content       []byte
+	Version       int
+	Kind          source.Kind
+	Root          *ast.RootNamespace
+	ParseDiags    []parser.Diagnostic
+	ParseWarnings []parser.Diagnostic
+}
+
+// OpenParsed installs a tree parsed elsewhere as an open buffer over content,
+// without parsing it again; the caller supplies the tree of these bytes and kind.
+func (w *Workspace) OpenParsed(name string, content []byte, version int, kind source.Kind,
+	root *ast.RootNamespace, parseDiags, parseWarnings []parser.Diagnostic) {
+	w.OpenParsedAll([]Parsed{{Name: name, Content: content, Version: version, Kind: kind,
+		Root: root, ParseDiags: parseDiags, ParseWarnings: parseWarnings}})
+}
+
+// OpenParsedAll is OpenParsed over the documents as one batch: added to the index
+// in order, wildcard imports expanded once. Same result as opening them one by one.
+func (w *Workspace) OpenParsedAll(parsed []Parsed) {
+	if len(parsed) == 0 {
+		return
+	}
+	docs, kinds := make([]*Document, len(parsed)), make([]source.Kind, len(parsed))
+	for i, in := range parsed {
+		root, parseDiags, parseWarnings, kind := in.Root, in.ParseDiags, in.ParseWarnings, in.Kind
+		if root == nil {
+			// No tree to install: parse the text rather than index an empty scope.
+			sf := newDocumentSource(in.Name, in.Content, kind)
+			p := parser.New(sf)
+			root, parseDiags, parseWarnings, kind = p.ParseFile(), p.Diagnostics, p.Warnings, sf.Kind()
+		}
+		docs[i], kinds[i] = newParsedDocument(in.Name, in.Content, in.Version, kind, root, parseDiags, parseWarnings), kind
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	names := make([]string, len(docs))
+	for i, doc := range docs {
+		names[i] = doc.Name
+		w.open[doc.Name] = true
+		w.kinds[doc.Name] = kinds[i]
+		w.docs[doc.Name] = doc
+		w.changes[doc.Name]++
+		w.installLocked(doc)
+	}
+	w.index.ExpandWildcardImports()
+	w.invalidateLocked(names...)
 }
 
 // SetOnDisk records a copy of the bytes a file holds on disk. If the document is
@@ -694,14 +746,20 @@ func (w *Workspace) diagnosticsLocked(name string, doc *Document) []diag.Diagnos
 	if doc.Recorded() {
 		return doc.recorded.diagnostics
 	}
-	w.settleGathersLocked()
-	if cached, ok := w.diagCache[name]; ok {
-		return cached
+	for {
+		w.settleGathersLocked()
+		if cached, ok := w.diagCache[name]; ok {
+			return cached
+		}
+		diags, _, trees := w.analyze(name, doc, nil)
+		// What the analysis read of a record's missing tree is short: analyze over the trees.
+		if trees && w.hydrateAllLocked() {
+			continue
+		}
+		w.diagCache[name] = diags
+		w.stampLocked(name)
+		return diags
 	}
-	diags, _ := w.analyze(name, doc, nil)
-	w.diagCache[name] = diags
-	w.stampLocked(name)
-	return diags
 }
 
 // stampLocked gives name's fresh analysis a number of its own. Caller holds the write lock.
@@ -729,12 +787,13 @@ func (w *Workspace) AnalysisStamp(name string) uint64 {
 // batch, else in a context of its own, reading the index, the analysis options
 // and the batch only, so documents can be analyzed at once; the reads returned
 // are that context's (the shared one's are the resolver's, see ReadsOf).
-func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) ([]diag.Diagnostic, *resolve.Reads) {
+func (w *Workspace) analyze(name string, doc *Document, batch *passes.Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	parseDiags := parser.AsDiagnostics(doc.ParseDiagnostics, doc.ParseWarnings)
 	if batch != nil {
 		return passes.AnalyzeInBatch(name, doc.Kind(), doc.AST, parseDiags, w.index, w.analysis, batch)
 	}
-	return passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked()), nil
+	diags, trees = passes.AnalyzeShared(name, doc.Kind(), doc.AST, parseDiags, w.analysis, w.sharedLocked())
+	return diags, nil, trees
 }
 
 // LookupQualified resolves a fully-qualified name against the global index under
@@ -789,8 +848,9 @@ func (w *Workspace) TopLevelSymbols(doc string) []*symbols.Symbol {
 // scope — the members of a usage's type included, since typing is a
 // generalization edge — so that completion after `v.` offers what `v` has.
 // Segments after the first are looked up as members of the previous one; an
-// unresolved segment yields no members.
-func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbols.Symbol {
+// unresolved segment yields no members. A chained path (`v.`) offers each feature as the chain
+// reads it and none the chain refuses.
+func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string, chained bool) []*symbols.Symbol {
 	if scope == nil || len(path) == 0 {
 		return nil
 	}
@@ -803,7 +863,11 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 			return
 		}
 		for _, seg := range path[1:] {
-			if sym, ok = sem.LookupMember(sym, seg); !ok || sym == nil {
+			next, ok := sem.LookupMember(sym, seg)
+			if !ok && chained {
+				next, ok = resolver.ChainMember(sym, seg)
+			}
+			if sym = next; !ok || sym == nil {
 				return
 			}
 		}
@@ -811,6 +875,178 @@ func (w *Workspace) MembersOnPath(scope *symbols.Scope, path []string) []*symbol
 			sym = target
 		}
 		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+		if chained {
+			out = chainReadMembers(resolver, sem, sym, out)
+		}
+	})
+	return out
+}
+
+// chainReadMembers replaces the features among members, and those sym's generals hold, by what a
+// chain reads off sym under each one's name, dropping a name the chain does not resolve.
+func chainReadMembers(resolver *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
+	// A member sym's namespace holds stays unless a general declares it and the chain refuses its name.
+	inherited := map[*symbols.Symbol]bool{}
+	var out []*symbols.Symbol
+	judged := map[string]bool{}
+	for _, general := range resolver.GeneralsClosure(sym) {
+		for _, candidate := range sem.MembersOf(general) {
+			if !candidate.IsFeature() {
+				continue
+			}
+			inherited[candidate] = true
+			name := symbols.MemberName(candidate)
+			if judged[name] {
+				continue
+			}
+			judged[name] = true
+			if read, ok := resolver.ChainMember(sym, name); ok && read != nil && !slices.Contains(out, read) {
+				out = append(out, read)
+			}
+		}
+	}
+	for _, member := range members {
+		if !inherited[member] && !slices.Contains(out, member) {
+			out = append(out, member)
+		}
+	}
+	return out
+}
+
+// MembersOf returns the members visible on sym as seen from scope, inherited ones included.
+func (w *Workspace) MembersOf(scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
+	if scope == nil || sym == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		out = w.memberSymbolsLocked(resolver, sem, scope, sym)
+	})
+	return out
+}
+
+// AliasTarget returns the element sym names when it is an alias, else sym.
+func (w *Workspace) AliasTarget(sym *symbols.Symbol) *symbols.Symbol {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return sym
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	out := sym
+	w.queryLocked(sym.DocName, func(resolver *resolve.Resolver, _ *semantics.Model) {
+		if target, ok := resolver.ResolveAliasTarget(sym); ok && target != nil {
+			out = target
+		}
+	})
+	return out
+}
+
+// ImportedInto returns the elements the imports written in scope bring into it, each under its name.
+func (w *Workspace) ImportedInto(scope *symbols.Scope) []*symbols.Symbol {
+	if scope == nil || len(scope.Imports()) == 0 {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, _ *semantics.Model) {
+		for _, imp := range scope.Imports() {
+			out = append(out, resolver.ImportedElements(scope, imp)...)
+		}
+	})
+	return out
+}
+
+// SpecializableBy keeps of features, each visible from scope, those declaring (nil when it declares
+// no name) may subset or, redefining, redefine in owner with no error; what is no feature is kept.
+// Chained, the features end a feature chain, by which a subsetting reaches what declaring does not access itself;
+// the target declaring writes at the offset at is the one being replaced.
+func (w *Workspace) SpecializableBy(scope *symbols.Scope, owner, declaring *symbols.Symbol, redefining, chained, qualified bool, at int, features []*symbols.Symbol) []*symbols.Symbol {
+	if scope == nil {
+		return features
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		targets := passes.NewUsageTargets(sem, w.index, resolver, declaring, at)
+		for _, named := range features {
+			// An alias is judged as the element it names.
+			feature := named
+			if target, ok := resolver.ResolveAliasTarget(named); ok && target != named {
+				feature = target
+				if !target.IsFeature() && target.Kind != symbols.SymbolPackage && target.Kind != symbols.SymbolNamespace {
+					continue
+				}
+			}
+			// A redefinition names a member of its owner's supertypes, which no chain from the owner's own feature reaches.
+			if feature.IsFeature() && chained && redefining {
+				continue
+			}
+			// A feature the usage cannot access, or a constant one a varying usage names, is refused (KerML 8.3.3.3.9, 8.3.3.3.10).
+			if feature.IsFeature() && declaring != nil && feature != declaring &&
+				(!chained && !sem.CanAccess(declaring, feature) || !sem.KeepsConstancyNaming(declaring, feature, targets.Unwritten())) {
+				continue
+			}
+			if feature.IsFeature() && (!targets.Takes(feature, redefining) || redefining &&
+				(!sem.RestatesDirection(owner, declaring, feature) || passes.EndRedefinedByNone(sem, owner, declaring, feature) ||
+					declaring != nil && (sem.OwningType(feature) == sem.OwningType(declaring) ||
+						!sem.RedefinitionFeaturingTypesDiffer(declaring, feature)))) {
+				continue
+			}
+			// Strict conformance has a redefinition name a member of its declaring type.
+			if feature.IsFeature() && redefining && !chained &&
+				passes.RedefinitionResolvesToNothing(sem, resolver, redefinitionOwner(sem, owner, declaring), declaring, feature, named.Name, qualified) {
+				continue
+			}
+			out = append(out, named)
+		}
+	})
+	return out
+}
+
+// redefinitionOwner is the type that declares declaring, owner when it is not declared yet.
+func redefinitionOwner(sem *semantics.Model, owner, declaring *symbols.Symbol) *symbols.Symbol {
+	if declaring == nil {
+		return owner
+	}
+	if typ := sem.OwningType(declaring); typ != nil {
+		return typ
+	}
+	if declaring.OwnerScope != nil && declaring.OwnerScope.Owner() != nil {
+		return declaring.OwnerScope.Owner()
+	}
+	return owner
+}
+
+// MembersOfSpecializable returns what declaring, being written in sym, may name from scope as what it
+// redefines (a member of one of sym's supertypes, KerML 8.3.3.3.6) or else subsets (one sym has, declaring apart).
+func (w *Workspace) MembersOfSpecializable(scope *symbols.Scope, sym, declaring *symbols.Symbol, redefining bool) []*symbols.Symbol {
+	if scope == nil || sym == nil {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []*symbols.Symbol
+	w.queryLocked(symbols.DocNameOf(scope), func(resolver *resolve.Resolver, sem *semantics.Model) {
+		if !redefining {
+			out = w.withIndexedMembersLocked(resolver, scope, sym, sem.MembersOfSubsettable(sym, declaring))
+			return
+		}
+		generals := sem.DirectSupertypes(sym)
+		// The feature sym references passes its features on as a supertype does (KerML 8.3.3.3.9).
+		if ref := sem.ReferencedFeature(sym); ref != nil {
+			generals = append(slices.Clip(generals), ref)
+		}
+		for _, general := range generals {
+			for _, member := range w.memberSymbolsLocked(resolver, sem, scope, general) {
+				if sem.RedefinableIn(sym, declaring, member) {
+					out = append(out, member)
+				}
+			}
+		}
 	})
 	return out
 }
@@ -841,7 +1077,12 @@ func symbolShortName(sym *symbols.Symbol) string {
 // Callers hold the read lock.
 func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semantics.Model,
 	scope *symbols.Scope, sym *symbols.Symbol) []*symbols.Symbol {
-	members := slices.Clone(sem.MembersOf(sym))
+	return w.withIndexedMembersLocked(resolver, scope, sym, slices.Clone(sem.MembersOf(sym)))
+}
+
+// withIndexedMembersLocked adds to members what sym has that its scope does not hold.
+func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *symbols.Scope,
+	sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
 	// A cached library symbol has no scope, and a package's own scope does not
 	// hold what its imports brought in; both are reachable through the index,
 	// as seen from the namespace the completion is requested in so that another
@@ -850,23 +1091,84 @@ func (w *Workspace) memberSymbolsLocked(resolver *resolve.Resolver, sem *semanti
 	if fqn := w.index.GetFQN(sym); fqn != "" {
 		from := resolver.ReferringNamespaceFQN(scope)
 		children := w.index.LookupDirectChildrenFrom(fqn, from)
-		members = append(members, resolver.AdmittedChildrenOf(scope, fqn, children)...)
+		for _, child := range resolver.AdmittedChildrenOf(scope, fqn, children) {
+			for _, read := range w.readBelow(resolver, scope, sym, child) {
+				if !slices.Contains(members, read) {
+					members = append(members, read)
+				}
+			}
+		}
+		// Where a filter decides an import's target the index registers no child,
+		// and name lookup tells what each name it may bring is read as.
+		for _, left := range resolver.LeftToLookupIn(scope, sym) {
+			if !slices.Contains(members, left) {
+				members = append(members, left)
+			}
+		}
 	}
 	// A feature `featured by` a type sym conforms to, visible in scope through an
 	// import (StateActivity::isActive), is read as sym's member, so it is offered.
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
 }
 
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
+// sym a model namespace of the library's name with members of its own under that name, then those.
+func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
+	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
+		return []*symbols.Symbol{child}
+	}
+	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
+		return read
+	}
+	return []*symbols.Symbol{child}
+}
+
 // semanticsLocked is the workspace's resolver with its model and argument typer, made
 // on first use and kept for its life; it tracks per document what each entry read.
 func (w *Workspace) semanticsLocked() (*resolve.Resolver, *semantics.Model) {
+	w.ensureSemanticsLocked()
+	w.settleGathersLocked()
+	return w.resolver, w.model
+}
+
+// ensureSemanticsLocked makes the resolver and gathers a workspace owns on
+// first semantic use, without settling gathers. Caller holds the write lock.
+func (w *Workspace) ensureSemanticsLocked() *resolve.Resolver {
 	if w.resolver == nil {
 		resolver, sem := w.resolverOver(w.index)
 		resolver.Track()
 		w.resolver, w.model, w.gathers = resolver, sem, passes.NewGathers()
 	}
-	w.settleGathersLocked()
-	return w.resolver, w.model
+	return w.resolver
+}
+
+// RestoreSharedFacts rebuilds the audit unions and model gathers a recorded
+// analysis read, so a regather can invalidate readers of a fact that moved.
+func (w *Workspace) RestoreSharedFacts(names []string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ctx := w.contextLocked()
+	for _, name := range names {
+		passes.Contributors(ctx, name)
+	}
+}
+
+// RestoreAnalyzed installs a recorded analysis over the document's current tree:
+// no passes run, and later index changes drop it by what the passes read.
+func (w *Workspace) RestoreAnalyzed(name string, diagnostics []diag.Diagnostic, reads *resolve.Reads) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	doc := w.docs[name]
+	if doc == nil || doc.Recorded() || len(doc.ParseDiagnostics) > 0 || reads == nil {
+		return false
+	}
+	w.diagCache[name] = diagnostics
+	if resolver := w.ensureSemanticsLocked(); !resolver.RestoreReads(name, *reads) {
+		delete(w.diagCache, name)
+		return false
+	}
+	w.stampLocked(name)
+	return true
 }
 
 // sharedLocked is the workspace's semantic state as a pass context shares it.

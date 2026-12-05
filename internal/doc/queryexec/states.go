@@ -41,6 +41,9 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 	}
 	var result sequence
 	for _, row := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		inst, label, _ := row.Object()
 		machines := stateMachinesOf(inst)
 		if len(machines) == 0 {
@@ -55,8 +58,8 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 		}
 		for _, machine := range machines {
 			for _, leaf := range machine.State.ActiveStates() {
-				if !e.consumeVisit() {
-					return sequence{}, e.budgetError(expression)
+				if err := e.spend(expression); err != nil {
+					return sequence{}, err
 				}
 				result.values = append(result.values, StateValue(activeState(inst, label, machine, leaf)))
 			}
@@ -113,6 +116,68 @@ func (e *executor) evaluateInState(expression queryplan.Expression) (sequence, e
 		}
 	}
 	return result, nil
+}
+
+// stateActivityIndex answers isActive for every state from one walk of the
+// session, charged once and shared by every executor of one execution.
+type stateActivityIndex struct {
+	built  bool
+	active map[symbols.ElementKey]bool
+	// err is the failed scan, retained so no read can treat a partial walk as
+	// a complete one.
+	err error
+}
+
+// build walks the session on first read and publishes the index only once the
+// whole walk succeeded; a partial scan is never served as complete data.
+func (idx *stateActivityIndex) build(e *executor, expression queryplan.Expression) error {
+	if idx == nil {
+		return nil
+	}
+	if idx.err != nil {
+		return idx.err
+	}
+	if idx.built {
+		return nil
+	}
+	active := make(map[symbols.ElementKey]bool)
+	if e.context.Runtime != nil {
+		err := e.eachSessionObject(expression, func(row Value) {
+			inst, _, _ := row.Object()
+			if _, gone := e.context.Runtime.Destroyed(inst); gone {
+				return
+			}
+			for _, machine := range stateMachinesOf(inst) {
+				for key, isActive := range machine.State.ActiveSymbols() {
+					if isActive {
+						active[key] = true
+					}
+				}
+			}
+		})
+		if err != nil {
+			idx.err = err
+			return err
+		}
+	}
+	idx.active = active
+	idx.built = true
+	return nil
+}
+
+// stateActivityValues answers isActive for a state usage from the session's
+// machines; it is absent on rows that are not state usages.
+func (e *executor) stateActivityValues(sym *symbols.Symbol) ([]Value, bool, error) {
+	if sym == nil || sym.Kind != symbols.SymbolStateUsage {
+		return nil, false, nil
+	}
+	if e.stateActivity == nil {
+		e.stateActivity = &stateActivityIndex{}
+	}
+	if err := e.stateActivity.build(e, queryplan.Expression{}); err != nil {
+		return nil, false, err
+	}
+	return []Value{BooleanValue(e.stateActivity.active[symbols.KeyOf(sym)])}, true, nil
 }
 
 // objectArgument evaluates an argument whose rows must denote session objects:
@@ -264,20 +329,7 @@ func stateSymbol(graph *lower.StateGraph, id program.StateID) *symbols.Symbol {
 	if state == nil {
 		return nil
 	}
-	decl := graph.DeclOf(state)
-	scope := graph.StateScopes[state]
-	if scope == nil {
-		return nil
-	}
-	if owner := scope.Owner(); owner != nil && owner.Decl == decl {
-		return owner
-	}
-	for s := scope; s != nil; s = s.Parent() {
-		if sym := s.MemberDeclaring(decl); sym != nil {
-			return sym
-		}
-	}
-	return nil
+	return graph.StateSymbol(state)
 }
 
 // stateNamed reports whether name denotes leaf or a state enclosing it, by
@@ -326,8 +378,24 @@ func (e *executor) rowKindError(expression queryplan.Expression, name string, ki
 // statePropertyValues reads a property of a state row: the row's own
 // properties first, then the metadata of the state as declared.
 func (e *executor) statePropertyValues(row Value, property string) ([]Value, bool, error) {
+	values, present, _, err := e.statePropertyValuesWithSource(row, property)
+	return values, present, err
+}
+
+// statePropertyValuesWithSource keeps the source of a delegated read: the
+// terminal property may be a built-in the declaration does not shadow.
+func (e *executor) statePropertyValuesWithSource(row Value, property string) ([]Value, bool, []valueSource, error) {
+	return e.statePropertyValuesWithSourceMode(row, property, false)
+}
+
+// statePropertyValuesWithSourceMode carries the evidence flag into the
+// declaration's read so evidence cannot run the isActive activity scan.
+func (e *executor) statePropertyValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
 	state, _ := row.State()
 	origin := row.Origin()
+	serve := func(values []Value) ([]Value, bool, []valueSource, error) {
+		return values, true, sourcesOf(len(values), sourceModel), nil
+	}
 	text := func(values ...string) []Value {
 		out := make([]Value, 0, len(values))
 		for _, value := range values {
@@ -337,27 +405,28 @@ func (e *executor) statePropertyValues(row Value, property string) ([]Value, boo
 	}
 	switch property {
 	case propertyObject:
-		return []Value{valueAt(ObjectValue(state.object, state.label), origin)}, true, nil
+		return serve([]Value{valueAt(ObjectValue(state.object, state.label), origin)})
 	case propertyPath:
-		return text(state.label), true, nil
+		return serve(text(state.label))
 	case propertyMachine:
-		return text(state.machine), true, nil
+		return serve(text(state.machine))
 	case query.PropertyName:
-		return text(state.name), true, nil
+		return serve(text(state.name))
 	case propertyStatePath:
-		return text(state.path), true, nil
+		return serve(text(state.path))
 	case propertyState:
 		if state.symbol == nil {
-			return nil, true, nil
+			return serve(nil)
 		}
-		return []Value{valueAt(ElementValue(state.symbol), origin)}, true, nil
+		return serve([]Value{valueAt(ElementValue(state.symbol), origin)})
 	case propertyRegion:
-		return text(state.region), true, nil
+		return serve(text(state.region))
 	case propertyEnclosing:
-		return text(state.enclosing...), true, nil
+		return serve(text(state.enclosing...))
 	}
 	if state.symbol == nil {
-		return nil, false, nil
+		return nil, false, nil, nil
 	}
-	return e.propertyValues(ElementValue(state.symbol), property)
+	values, reach, sources, err := e.propertyReachWithSourceMode(ElementValue(state.symbol), property, evidence)
+	return values, reach != pathAbsent, sources, err
 }

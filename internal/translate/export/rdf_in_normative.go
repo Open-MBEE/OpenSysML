@@ -140,6 +140,10 @@ func (d *decoder) normativeImplied(el, parent *element) (bool, error) {
 			return false, nil
 		}
 		return d.impliedRelationship(el, parent)
+	case el.metaclass == mFeatureChaining:
+		// A link of the chain its owner's `chains` clause states; one with no clause to
+		// restate is not written.
+		return parent != nil && d.graph.HasProperty(rdf.IRI(parent.iri), rdf.SysML+relationshipProperty[ast.RelChains]), nil
 	case el.metaclass == mPortConjugation:
 		if parent == nil || parent.metaclass != mConjugatedPortDefinition {
 			return false, nil
@@ -431,10 +435,22 @@ func (d *decoder) verifyCovered(owner *element) error {
 		missing = append(missing, value)
 	}
 	sort.Strings(missing)
+	for i, value := range missing {
+		missing[i] = d.statedLabel(value)
+	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the collapsed properties of <%s>", owner.iri),
-		Note: fmt.Sprintf("they state <%s>, which no materialized relationship element carries, so writing them would assert a relationship the elements deny", strings.Join(missing, ">, <")),
+		Note: fmt.Sprintf("they state %s, which no materialized relationship element carries, so writing them would assert a relationship the elements deny", strings.Join(missing, ", ")),
 	}
+}
+
+// statedLabel names a stated target in a refusal: by its qualified name when it declares a
+// name, else by its IRI.
+func (d *decoder) statedLabel(iri string) string {
+	if el := d.byIRI[iri]; el != nil && el.qname != "" && len(d.declaredNamesOf(iri)) > 0 {
+		return el.qname
+	}
+	return "<" + iri + ">"
 }
 
 // verifyAnnotations is the converse half for an annotating element's Annotations: each

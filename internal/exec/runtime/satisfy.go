@@ -122,10 +122,22 @@ func (a *SatisfyAssertion) Text() string {
 		if a.SubjectChain != nil {
 			b.WriteString(writtenChainText(a.SubjectChain))
 		} else {
-			b.WriteString(source.QualifiedNameText(a.SubjectRef))
+			b.WriteString(a.subjectText())
 		}
 	}
 	return b.String()
+}
+
+// subjectText writes the subject's reference as the notation does. A reference
+// that is the subject's qualified name is written from its names, so one
+// holding `::` is quoted whole rather than read as a path.
+func (a *SatisfyAssertion) subjectText() string {
+	if a.Subject != nil {
+		if names := symbols.NameChain(a.Subject); strings.Join(names, "::") == a.SubjectRef {
+			return source.QualifiedNameOf(names)
+		}
+	}
+	return source.QualifiedNameText(a.SubjectRef)
 }
 
 // writtenChainText writes a feature chain as the notation does: each member quoted on
@@ -468,7 +480,7 @@ func (ctx *Context) removeOverlay(from, to journalMark, overlaid []overlaidFeatu
 	}
 	ctx.journals--
 	if ctx.journals == 0 {
-		ctx.journalWrites, ctx.journalUndos = ctx.journalWrites[:from.writes], ctx.journalUndos[:from.undos]
+		ctx.journalWrites, ctx.journalUndos = dropFrom(ctx.journalWrites, from.writes), dropFrom(ctx.journalUndos, from.undos)
 	}
 	return first
 }

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"slices"
@@ -76,6 +77,29 @@ func (b TraversalBounds) within(depth, objects int) bool {
 	return (b.Depth <= 0 || depth <= b.Depth) && (b.Objects <= 0 || objects < b.Objects)
 }
 
+// CutoffReason is why a traversal did not reach an object a reached one holds.
+type CutoffReason int
+
+const (
+	// CutObjects is the object bound: the traversal already held bounds.Objects.
+	CutObjects CutoffReason = iota + 1
+	// CutDepth is the depth bound: the holder is bounds.Depth steps from the root.
+	CutDepth
+	// CutRecursiveType is the recursive-type stop: an object on the path from
+	// the root already has the held object's type. No bound lifts it.
+	CutRecursiveType
+)
+
+// Cutoff is one object the traversal did not reach, with the first reference
+// to it the traversal passed: Reach is how it would have been reached.
+type Cutoff struct {
+	Reason CutoffReason
+	// ID is the object's identity. Reach.Object is nil for one not made yet:
+	// reporting a member a large collection holds lazily does not make it.
+	ID    int64
+	Reach Reach
+}
+
 // Reached is what Traverse reached.
 type Reached struct {
 	// Reaches are the objects reached, the root first, each once in the order
@@ -83,6 +107,9 @@ type Reached struct {
 	Reaches []Reach
 	// Truncated reports that the object bound cut the traversal short.
 	Truncated bool
+	// Cutoffs are the held objects not reached, each once by the first reference
+	// to it, those at the depth bound last. Empty when Reaches is the whole graph.
+	Cutoffs []Cutoff
 }
 
 // Traverse walks the objects reachable from root through their feature values
@@ -98,7 +125,18 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 	seen := make(map[int64]bool)
 	onPath := make(map[*Instance]bool)
 	typesOnPath := make(map[*symbols.Symbol]bool)
+	var passed []Cutoff
+	var atDepth []Reach
 
+	held := func(reach Reach, step PathStep) Reach {
+		return Reach{
+			Object:  step.Object,
+			Holder:  reach.Object,
+			Feature: step.Feature,
+			Index:   step.Index,
+			Steps:   append(slices.Clip(reach.Steps), step),
+		}
+	}
 	var walk func(reach Reach)
 	walk = func(reach Reach) {
 		cur := reach.Object
@@ -108,12 +146,14 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		if !bounds.within(reach.Depth(), len(t.Reaches)) {
 			if bounds.Objects > 0 && len(t.Reaches) >= bounds.Objects {
 				t.Truncated = true
+				passed = append(passed, Cutoff{Reason: CutObjects, ID: cur.ID, Reach: reach})
 			}
 			return
 		}
 		seen[cur.ID] = true
 		t.Reaches = append(t.Reaches, reach)
 		if bounds.Depth > 0 && reach.Depth() >= bounds.Depth {
+			atDepth = append(atDepth, reach)
 			return
 		}
 		onPath[cur] = true
@@ -124,18 +164,32 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 		}()
 		for _, step := range ctx.heldSteps(cur) {
 			if typesOnPath[step.Object.Type] {
+				passed = append(passed, Cutoff{Reason: CutRecursiveType, ID: step.Object.ID, Reach: held(reach, step)})
 				continue
 			}
-			walk(Reach{
-				Object:  step.Object,
-				Holder:  cur,
-				Feature: step.Feature,
-				Index:   step.Index,
-				Steps:   append(slices.Clip(reach.Steps), step),
-			})
+			walk(held(reach, step))
 		}
 	}
 	walk(Reach{Object: root})
+
+	// Read after the walk, in the order a serializer reads Reaches, and by
+	// identity alone: what the bound left out is named, not made.
+	for _, reach := range atDepth {
+		for _, hv := range ctx.heldValues(reach.Object) {
+			for _, id := range ctx.heldIDs(hv.value) {
+				step := hv.step
+				step.Object = ctx.instances[id]
+				passed = append(passed, Cutoff{Reason: CutDepth, ID: id, Reach: held(reach, step)})
+			}
+		}
+	}
+	for _, cut := range passed {
+		if seen[cut.ID] {
+			continue // reached by another path, or already reported
+		}
+		seen[cut.ID] = true
+		t.Cutoffs = append(t.Cutoffs, cut)
+	}
 	return t
 }
 
@@ -144,6 +198,32 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 type PathBounds struct {
 	Depth int
 	Paths int
+	// Context stops the search once it is done, looked at once every
+	// pathStopStride objects: Paths.Err is then its error. Nil never stops it.
+	Context context.Context
+}
+
+// pathStopStride is how many objects a path search visits between two looks
+// at its context.
+const pathStopStride = 256
+
+// pathStop is the context of one path search, with the objects it has visited.
+type pathStop struct {
+	ctx   context.Context
+	steps int
+	err   error
+}
+
+// step counts one object visited and reports whether the search is stopped.
+func (s *pathStop) step() bool {
+	if s.err != nil || s.ctx == nil {
+		return s.err != nil
+	}
+	s.steps++
+	if s.steps%pathStopStride == 1 {
+		s.err = s.ctx.Err()
+	}
+	return s.err != nil
 }
 
 // Paths is what PathsTo found.
@@ -155,6 +235,9 @@ type Paths struct {
 	// target than bounds.Paths, or a path cut at bounds.Depth ended at an object
 	// from which the target is reachable, so a deeper path may.
 	Truncated bool
+	// Err is the error of the context that stopped the search; the paths
+	// found until then are not the whole answer.
+	Err error
 }
 
 // PathsTo lists every root-relative path that reaches target from root: every
@@ -172,13 +255,21 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 	}
 	onPath := make(map[int64]bool)
 	typesOnPath := make(map[*symbols.Symbol]bool)
+	stop := &pathStop{ctx: bounds.Context}
 	var known *reachability
 	if bounds.Depth > 0 {
-		known = ctx.holdersReaching(root, target)
+		known = ctx.holdersReaching(root, target, stop)
+		if stop.err != nil {
+			p.Err = stop.err
+			return p
+		}
 	}
 
 	var search func(cur *Instance, steps []PathStep)
 	search = func(cur *Instance, steps []PathStep) {
+		if stop.step() {
+			return
+		}
 		if cur.ID == target.ID {
 			if bounds.Paths > 0 && len(p.Steps) >= bounds.Paths {
 				p.Truncated = true
@@ -207,6 +298,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 		}
 	}
 	search(root, nil)
+	p.Err = stop.err
 	return p
 }
 
@@ -214,6 +306,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 // about which objects lead to a target; it walks further only when asked.
 type reachability struct {
 	ctx        *Context
+	stop       *pathStop // ends the walk once its context is done
 	target     *Instance
 	holders    map[int64][]int64     // the objects holding each object the walk saw
 	held       map[int64][]*Instance // what each object the walk looked into holds
@@ -225,9 +318,10 @@ type reachability struct {
 
 // holdersReaching walks root's graph once, as Traverse does, and records which
 // objects lead to target and which it was kept out of.
-func (ctx *Context) holdersReaching(root, target *Instance) *reachability {
+func (ctx *Context) holdersReaching(root, target *Instance, stop *pathStop) *reachability {
 	r := &reachability{
 		ctx:        ctx,
+		stop:       stop,
 		target:     target,
 		holders:    make(map[int64][]int64),
 		held:       make(map[int64][]*Instance),
@@ -242,6 +336,9 @@ func (ctx *Context) holdersReaching(root, target *Instance) *reachability {
 
 // walk looks into cur and, under the type guard, into what it holds.
 func (r *reachability) walk(cur *Instance, typesOnPath map[*symbols.Symbol]bool) {
+	if r.stop.step() {
+		return
+	}
 	typesOnPath[cur.Type] = true
 	defer delete(typesOnPath, cur.Type)
 	for _, step := range r.ctx.heldSteps(cur) {
@@ -395,7 +492,27 @@ func (r *reachability) unexploredBelow(cur *Instance) []*Instance {
 // own name only, not the name of a feature it redefines, which keys the same
 // value.
 func (ctx *Context) heldSteps(inst *Instance) []PathStep {
-	var declared, library []PathStep
+	var steps []PathStep
+	for _, hv := range ctx.heldValues(inst) {
+		for _, obj := range ctx.heldObjects(hv.value) {
+			step := hv.step
+			step.Object = obj
+			steps = append(steps, step)
+		}
+	}
+	return steps
+}
+
+// heldValue is one value a feature of an object holds, with the step that
+// reads it less the object it reaches.
+type heldValue struct {
+	step  PathStep
+	value Value
+}
+
+// heldValues are the values inst's features hold, in heldSteps' order.
+func (ctx *Context) heldValues(inst *Instance) []heldValue {
+	var declared, library []heldValue
 	idx := ctx.model.resolver.Index()
 	for _, name := range slices.Sorted(maps.Keys(inst.FeatureValues)) {
 		fv, err := inst.GetFeatureValue(ctx, name)
@@ -406,34 +523,55 @@ func (ctx *Context) heldSteps(inst *Instance) []PathStep {
 		if fv.Feature.Symbol != nil && idx.IsLibraryDocument(fv.Feature.Symbol.DocName) {
 			step.Library = true
 		}
-		var steps []PathStep
+		var values []heldValue
 		if fv.Feature.Scalar() {
 			if !fv.Materialized {
 				continue
 			}
-			for _, obj := range ctx.heldObjects(fv.Value) {
-				step.Object = obj
-				steps = append(steps, step)
-			}
+			values = append(values, heldValue{step: step, value: fv.Value})
 		} else {
 			elements, err := ctx.valueElements(fv.Values)
 			if err != nil {
 				continue
 			}
 			for i, elem := range elements {
-				for _, obj := range ctx.heldObjects(elem) {
-					step.Index, step.Object = i+1, obj
-					steps = append(steps, step)
-				}
+				step.Index = i + 1
+				values = append(values, heldValue{step: step, value: elem})
 			}
 		}
 		if step.Library {
-			library = append(library, steps...)
+			library = append(library, values...)
 		} else {
-			declared = append(declared, steps...)
+			declared = append(declared, values...)
 		}
 	}
 	return append(declared, library...)
+}
+
+// heldIDs are the identities of the objects heldObjects would give for val,
+// read without making a required member that is not made yet.
+func (ctx *Context) heldIDs(val Value) []int64 {
+	if ctx.HoldsNoValue(val) {
+		return nil
+	}
+	if id, ok := val.Object(); ok {
+		if _, made := ctx.instances[id]; made {
+			return []int64{id}
+		}
+		if _, reserved := ctx.requiredOf(id); reserved {
+			return []int64{id}
+		}
+		return nil
+	}
+	elements, err := ctx.valueElements(val)
+	if err != nil {
+		return nil
+	}
+	var ids []int64
+	for _, elem := range elements {
+		ids = append(ids, ctx.heldIDs(elem)...)
+	}
+	return ids
 }
 
 // valueElements are the elements of a collection value, a sequence's as held.

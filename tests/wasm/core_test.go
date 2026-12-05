@@ -22,8 +22,10 @@ import (
 )
 
 // coreGzipBudget bounds the gzipped js sysml-core the gate links (-trimpath, stripped, the library snapshot embedded, as
-// every Makefile build target does): 7,487,903 bytes under go1.27.4 on 2026-11-16 at develop f67172df95, up from 7,463,049 on 2026-11-15.
-const coreGzipBudget = 7600000
+// every Makefile build target does): 7,893,547 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, up from 7,512,867 on 2026-11-29 at 04dafbd118.
+// Reset on 2026-12-04 to the size measured at develop b6779877a8 plus 100,000 bytes: 8,169,737 gzipped, so coreGzipBudget = 8,269,737; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 100 KB, and re-pinned at each release.
+const coreGzipBudget = 8269737
 
 const cleanCoreModel = `
 package Demo {
@@ -461,6 +463,7 @@ func TestCoreDependencies(t *testing.T) {
 		module + "/internal/frontend/jsonrpc",
 		module + "/internal/frontend/syntax",
 		module + "/internal/frontend/symbolfacts",
+		module + "/internal/frontend/symbolfacts/elementform",
 		module + "/internal/semantic/naming",
 	}
 	checkWasmDependencies(t, "./cmd/sysml-core", required, func(dependency string) bool {
@@ -468,15 +471,20 @@ func TestCoreDependencies(t *testing.T) {
 	})
 }
 
-func checkWasmDependencies(t *testing.T, command string, required []string, forbidden func(dependency string) bool) {
+func checkWasmDependencies(t *testing.T, command string, required []string, forbidden func(dependency string) bool, tags ...string) {
 	t.Helper()
 	for _, target := range wasmTargets {
 		t.Run(target.name, func(t *testing.T) {
-			output, err := goFor(target, "list", "-deps", command)
+			args := []string{"-deps"}
+			if len(tags) > 0 {
+				args = append(args, "-tags", strings.Join(tags, ","))
+			}
+			args = append(args, command)
+			output, err := goFor(target, "list", args...)
 			if err != nil {
 				t.Fatalf("go list -deps for %s: %v\n%s", command, err, output)
 			}
-			t.Logf("%s deps of %s:\n%s", target.name, command, output)
+			t.Logf("%s deps of %s (tags %q):\n%s", target.name, command, strings.Join(tags, ","), output)
 			deps := make(map[string]bool)
 			for _, dependency := range strings.Fields(string(output)) {
 				deps[dependency] = true
@@ -511,6 +519,9 @@ func forbiddenCoreDependency(module, dependency string) bool {
 			return true
 		}
 	}
+	// The exporter mints the element ids GetSymbol answers with; no other conversion is linked.
 	translate := module + "/internal/translate/"
-	return strings.HasPrefix(dependency, translate) && dependency != module+"/internal/translate/rdf"
+	return strings.HasPrefix(dependency, translate) &&
+		dependency != module+"/internal/translate/export" &&
+		dependency != module+"/internal/translate/rdf" && dependency != module+"/internal/translate/rdf/ontology"
 }

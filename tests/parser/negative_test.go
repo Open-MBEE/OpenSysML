@@ -273,6 +273,24 @@ func TestNegative(t *testing.T) {
 		{"end_unclosed_multiplicity", "connection def C { end [1 part bead : T; }"},
 		{"connector_end_no_reference_target", "part p { connection : C connect bead references to rim; }"},
 		{"flow_source_without_target", "part def C { item Fuel; part a; flow f of Fuel from a; }"},
+		// A declared payload states what it is after its name, and a specialization names its
+		// target (SysML.xtext Payload, PayloadFeatureSpecializationPart).
+		{"flow_payload_short_name_alone", "part def C { part a; part b; flow f of <p>; }"},
+		{"flow_payload_redefinition_without_target", "part def C { part a; part b; flow f of :>> ; }"},
+		{"flow_payload_multiplicity_without_specialization", "part def C { part a; part b; flow f of [1] :>> ; }"},
+		{"flow_payload_multiplicity_with_value_only", "part def C { part a; part b; flow f of p [1] = a from a to b; }"},
+		{"flow_payload_flag_with_value_only", "part def C { part a; part b; flow f of <s> ordered default a from a to b; }"},
+		{"flow_payload_featuring_clause", "part def C { part a; part b; flow f of p defined by A featured by C from a to b; }"},
+		{"flow_payload_typing_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : from from a to b; }"},
+		{"flow_payload_typing_list_reads_from", "item def 'from'; part def C { part a; part b; flow f of p : A, from from a to b; }"},
+		{"flow_payload_typing_reads_to", "item def 'to'; part def C { part a; part b; flow f of p : to from a to b; }"},
+		// A payload stating only its type does not take the reserved `from` or `to` as that type.
+		{"flow_payload_type_reads_from", "item def 'from'; part def C { part a; part b; flow f of from from a to b; }"},
+		{"flow_payload_type_reads_to", "item def 'to'; part def C { part a; part b; flow f of to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_to", "item def 'to'; part def C { part a; part b; flow f of [1] to from a to b; }"},
+		{"flow_payload_type_after_multiplicity_reads_from", "item def 'from'; part def C { part a; part b; flow f of [1] from from a to b; }"},
+		{"message_payload_type_reads_to", "item def 'to'; part def C { part a; part b; message m of to from a to b; }"},
+		{"message_payload_type_reads_from", "item def 'from'; part def C { part a; part b; message m of from from a to b; }"},
 		{"nary_connect_unclosed", "part def C { part a; part b; connection conn connect (a, b; }"},
 		{"nary_connect_trailing_comma", "part def C { part a; part b; connection conn connect (a, b, ); }"},
 		{"nary_connect_empty", "part def C { connection conn connect (); }"},
@@ -446,6 +464,11 @@ func TestNegative(t *testing.T) {
 		// an empty member.
 		{"transition_effect_perform_two_semicolons", "state def S { state a; state b; transition first a do perform Bump then b ;; }"},
 		{"transition_effect_assign_two_semicolons", "state def S { attribute x; state a; state b; transition first a do assign x := 1 then b ;; }"},
+		// An effect assignment's body ends the assignment, not the transition, which
+		// still needs its `then` target and its own terminator.
+		{"transition_effect_assign_body_no_target", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } }"},
+		{"transition_effect_assign_body_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { } then b }"},
+		{"transition_effect_assign_body_unclosed", "state def S { attribute x; state a; state b; transition first a do assign x := 1 { then b; }"},
 		{"transition_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do assign x := 1 then b }"},
 		{"transition_braced_effect_no_semicolon", "state def S { attribute x; state a; state b; transition first a do { assign x := 1; } then b }"},
 		// A braced state behavior block is one anonymous action's body, so it

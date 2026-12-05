@@ -100,12 +100,14 @@ type Session struct {
 	state sync.Mutex
 	// usageAnswered is whether the running command answered with its usage.
 	usageAnswered bool
-	// resultViews makes each document query write its answer as a QVTS::QueryResult view.
+	// resultViews makes each document query write its answer as a QVTSView::QueryResult view.
 	resultViews bool
 	// resultViewNames holds the view names SetResultViews has written, nil when a command asks per query.
 	resultViewNames map[string]bool
 	// elementIDs is the reader the session's queries share (elementIDReader).
 	elementIDs sessionElementIDs
+	// renderedIDs caches the table renderings read element ids from.
+	renderedIDs sessionRenderedIDs
 
 	// interrupt is raised by Interrupt to stop the command under way; every
 	// runtime context the session builds watches it. command holds the context
@@ -1477,8 +1479,10 @@ func supersededBy(gone []string, fqn string) (string, bool) {
 	if fqn == "" {
 		return "", false
 	}
+	// Names are compared whole, so `'a::b'` going does not take the path `a::b`.
+	names := heldSegments(fqn)
 	for _, g := range gone {
-		if fqn == g || strings.HasPrefix(fqn, g+"::") {
+		if under := heldSegments(g); len(under) <= len(names) && slices.Equal(names[:len(under)], under) {
 			return g, true
 		}
 	}

@@ -3,7 +3,8 @@ description: >-
   Download the pinned OMG corpora and reference models the test suite is gated over,
   each behind a cache keyed on its download script and pin, so a change to the pinned
   tag or the layout invalidates the cache. A restored cache is verified rather than
-  trusted. Every job that sets an OPENSYSML_REQUIRE_* variable runs this first.
+  trusted: each pilot subtree against the manifest digest scripts/pilot-manifests.sha256
+  pins, so a partial or altered one is downloaded again. Every job that sets an OPENSYSML_REQUIRE_* variable runs this first.
 
 inputs:
   reference-fmus:
@@ -12,15 +13,29 @@ inputs:
       (tests/fmi) drives through the Python runner.
     required: false
     default: 'false'
+  save:
+    description: >-
+      Save a cache entry that was absent. 'false' only restores, for a job that runs
+      a pull request's code in the default branch's cache scope.
+    required: false
+    default: 'true'
 
 runs:
   using: composite
   steps:
     - name: Cache the OMG training corpus
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: examples/sysml-v2-training
-        key: training-corpus-${{ hashFiles('scripts/download-training-examples.sh', 'scripts/pilot-pin.sh') }}
+        key: training-corpus-${{ hashFiles('scripts/download-training-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
+
+    - name: Restore the OMG training corpus
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: examples/sysml-v2-training
+        key: training-corpus-${{ hashFiles('scripts/download-training-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the OMG training corpus
       shell: bash
@@ -39,10 +54,18 @@ runs:
     # Same keying as the training corpus: the download script plus the shared
     # pilot pin.
     - name: Cache the OMG pilot corpora
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: examples/pilot-corpora
-        key: pilot-corpora-${{ hashFiles('scripts/download-pilot-corpora.sh', 'scripts/pilot-pin.sh') }}
+        key: pilot-corpora-${{ hashFiles('scripts/download-pilot-corpora.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
+
+    - name: Restore the OMG pilot corpora
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: examples/pilot-corpora
+        key: pilot-corpora-${{ hashFiles('scripts/download-pilot-corpora.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the OMG pilot corpora
       shell: bash
@@ -64,15 +87,24 @@ runs:
     # the PDFs are cached, the extraction reruns from them (it is the tree's
     # own tool), and the result is verified rather than trusted.
     - name: Cache the OMG specification documents
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/spec-docs/pdf
-        key: spec-docs-${{ hashFiles('scripts/download-spec-examples.sh', 'scripts/pilot-pin.sh') }}
+        key: spec-docs-${{ hashFiles('scripts/download-spec-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
+
+    - name: Restore the OMG specification documents
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/spec-docs/pdf
+        key: spec-docs-${{ hashFiles('scripts/download-spec-examples.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Install poppler-utils
       uses: ./.github/actions/apt-install
       with:
         packages: --no-install-recommends poppler-utils
+        save: ${{ inputs.save }}
 
     - name: Extract the OMG specification examples
       shell: bash
@@ -92,7 +124,15 @@ runs:
 
     # The PSSM suite is one pinned file; keyed on its download script and pin.
     - name: Cache the OMG PSSM test suite
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/pssm
+        key: pssm-suite-${{ hashFiles('scripts/download-pssm-suite.sh', 'scripts/pssm-pin.sh') }}
+
+    - name: Restore the OMG PSSM test suite
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/pssm
         key: pssm-suite-${{ hashFiles('scripts/download-pssm-suite.sh', 'scripts/pssm-pin.sh') }}
@@ -104,7 +144,15 @@ runs:
     # The SysML v1 to v2 transformation model is one pinned file; keyed on its
     # download script and pin.
     - name: Cache the SysML v1 to v2 transformation model
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/sysml-v1tov2
+        key: sysml-v1tov2-${{ hashFiles('scripts/download-sysml-v1tov2.sh', 'scripts/sysml-v1tov2-pin.sh') }}
+
+    - name: Restore the SysML v1 to v2 transformation model
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/sysml-v1tov2
         key: sysml-v1tov2-${{ hashFiles('scripts/download-sysml-v1tov2.sh', 'scripts/sysml-v1tov2-pin.sh') }}
@@ -118,14 +166,24 @@ runs:
     # committed expected-record (docs/project/fuml-referee.md).
     - name: Provision the fUML reference-implementation suite
       uses: ./.github/actions/fuml-suite
+      with:
+        save: ${{ inputs.save }}
 
     # The pilot's XMI of the standard library, one subtree of the release
     # repository; keyed on its download script and the shared pilot pin.
     - name: Cache the pilot library XMI
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/pilot-library-xmi
-        key: pilot-library-xmi-${{ hashFiles('scripts/download-pilot-library-xmi.sh', 'scripts/pilot-pin.sh') }}
+        key: pilot-library-xmi-${{ hashFiles('scripts/download-pilot-library-xmi.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
+
+    - name: Restore the pilot library XMI
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/pilot-library-xmi
+        key: pilot-library-xmi-${{ hashFiles('scripts/download-pilot-library-xmi.sh', 'scripts/pilot-pin.sh', 'scripts/pilot-manifests.sha256') }}
 
     - name: Download the pilot library XMI
       shell: bash
@@ -134,7 +192,15 @@ runs:
     # The normative SysML.json the api-json schema gate measures against; the
     # script pins its digest, so the script is the whole key.
     - name: Cache the OMG JSON schema
+      if: inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/omg-json-schema
+        key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh') }}
+
+    - name: Restore the OMG JSON schema
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/omg-json-schema
         key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh') }}
@@ -155,8 +221,15 @@ runs:
     # The Modelica Reference-FMUs, checksummed; keyed on the download script
     # and its pin. A restored cache is verified by the script's own check.
     - name: Cache the Reference-FMUs
-      if: inputs.reference-fmus == 'true'
+      if: inputs.reference-fmus == 'true' && inputs.save == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: examples/reference-fmus
+        key: reference-fmus-${{ hashFiles('scripts/download-reference-fmus.sh', 'scripts/reference-fmus-pin.sh') }}
+
+    - name: Restore the Reference-FMUs
+      if: inputs.reference-fmus == 'true' && inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: examples/reference-fmus
         key: reference-fmus-${{ hashFiles('scripts/download-reference-fmus.sh', 'scripts/reference-fmus-pin.sh') }}

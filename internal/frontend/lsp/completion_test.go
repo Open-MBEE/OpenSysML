@@ -103,6 +103,12 @@ func completionAt(t *testing.T, src, marker string) map[string]protocol.Completi
 // Markdown in completion item documentation.
 func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string]protocol.CompletionItem {
 	t.Helper()
+	return completionInFile(t, "/tmp/completion.sysml", src, marker, markdown)
+}
+
+// completionInFile is completionAtFor for a document of the given path, whose extension picks the language.
+func completionInFile(t *testing.T, path, src, marker string, markdown bool) map[string]protocol.CompletionItem {
+	t.Helper()
 	cut := strings.Index(src, marker)
 	if cut < 0 {
 		t.Fatalf("marker %q not found in source", marker)
@@ -112,7 +118,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 	if markdown {
 		initMarkdownCompletion(t, s)
 	}
-	name := uri.File("/tmp/completion.sysml").FsPath()
+	name := uri.File(path).FsPath()
 	ws.Open(name, []byte(src), 1)
 
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
@@ -570,10 +576,10 @@ func TestCompletionDetailWritesTheAbstractKeyword(t *testing.T) {
 	}
 }
 
-// A redefined feature is not inherited under its name (KerML §7.3.4.5), so after
-// `u.` the subject is offered as the role the case declares, not as the library's
-// `subj`.
-func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
+// After `u.` the subject is offered as the role the case declares and as the library's
+// `subj`, which the chain still reads through the library usage `u` subsets; the pilot
+// accepts both `u.s` and `u.subj`.
+func TestCompletionOnDotOffersARoleUnderBothItsNames(t *testing.T) {
 	src := `package P {
 	use case def U {
 		subject s : ScalarValues::Integer;
@@ -588,8 +594,8 @@ func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
 	if _, ok := items["s"]; !ok {
 		t.Errorf("completion after 'u.' missing the declared subject 's'; got %v", labelsOf(items))
 	}
-	if _, ok := items["subj"]; ok {
-		t.Error("completion after 'u.' offered 'subj', which the subject 's' redefines")
+	if _, ok := items["subj"]; !ok {
+		t.Errorf("completion after 'u.' missing 'subj', which the chain u.subj reads; got %v", labelsOf(items))
 	}
 }
 
@@ -608,5 +614,175 @@ func TestCompletionDocumentsAStandardLibraryCandidate(t *testing.T) {
 	}
 	if !strings.Contains(doc.Value, "Anything is the top level generalized type in the language.") || strings.Contains(doc.Value, "Base package") {
 		t.Errorf("Anything documentation = %q, want its own doc only", doc.Value)
+	}
+}
+
+// Where a filter decides which namespace a wildcard import's target names, the
+// index registers nothing under the importer for name lookup to read, so completion
+// asks name lookup for the names the import may bring: it offers the one the
+// import does bring, and not the one of the namespace the filter rejects.
+func TestCompletionOffersWhatAnImportBelowAFilteredNameBrings(t *testing.T) {
+	src := "package Meta { metadata def Mark; }\n" +
+		"package R { package X { part def Rejected; } }\n" +
+		"package P {\n\tpackage X { part def Brought; }\n" +
+		"\tpackage K {\n\t\tprivate import R::X;\n\t\tfilter @Meta::Mark;\n" +
+		"\t\tpackage N { public import X::*; }\n\t}\n" +
+		"\tpart p : K::N::\n}\n"
+	items := completionAt(t, src, "part p : K::N::")
+	if _, ok := items["Brought"]; !ok {
+		t.Errorf("completion missing 'Brought', which N's import brings; got %v", labelsOf(items))
+	}
+	if _, ok := items["Rejected"]; ok {
+		t.Error("completion offered 'Rejected', a member of the namespace K's filter rejects")
+	}
+}
+
+// The index registers nothing a recursive import brings, so completion asks name
+// lookup for the names of what the imports bring below a namespace one reaches: it
+// offers a member nested below the imported namespace, and not a name two imports
+// bring different elements under.
+func TestCompletionOffersWhatARecursiveImportBrings(t *testing.T) {
+	src := "package A { part def Twice; part def Only; }\n" +
+		"package X { part def Twice; package Inner { part def Nested; } }\n" +
+		"package App { public import A::*; public import X::**; }\n" +
+		"package Far { public import App::*; }\n" +
+		"package P {\n\tpart p : App::\n\tpart q : Far::\n}\n"
+	for _, at := range []string{"part p : App::", "part q : Far::"} {
+		items := completionAt(t, src, at)
+		for _, name := range []string{"Only", "Inner", "Nested"} {
+			if _, ok := items[name]; !ok {
+				t.Errorf("%s: completion missing %q, which the imports bring; got %v", at, name, labelsOf(items))
+			}
+		}
+		if _, ok := items["Twice"]; ok {
+			t.Errorf("%s: completion offered 'Twice', which A and X each declare", at)
+		}
+	}
+}
+
+func TestCompletionOffersWhatANamedImportOfARecursivelyImportedMemberBrings(t *testing.T) {
+	src := "package X { part def Top; package Inner { part def Nested; } }\n" +
+		"package M { public import X::**; }\n" +
+		"package A { part def Only; }\n" +
+		"package Both { public import M::Nested; public import A::*; }\n" +
+		"package P {\n\tpart p : Both::\n}\n"
+	items := completionAt(t, src, "part p : Both::")
+	for _, name := range []string{"Only", "Nested"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q, which the imports bring; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["Top"]; ok {
+		t.Errorf("completion offered 'Top', which no import of Both brings")
+	}
+}
+
+// Below a model package of a library package's name, completion offers what a name
+// reads as there: the element the model imports, not the library's member of the name.
+func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
+	src := "package Other { part def Real { attribute mine = 1; } }\n" +
+		"package ScalarValues { public import Other::Real; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	item, ok := items["Real"]
+	if !ok {
+		t.Fatalf("completion missing 'Real'; got %v", labelsOf(items))
+	}
+	if detail := optString(item.Detail); detail != "part def" {
+		t.Errorf("completion offers Real as a %q, want the part def the model imports", detail)
+	}
+	if _, ok := items["Integer"]; !ok {
+		t.Errorf("completion missing 'Integer', which the library declares alone; got %v", labelsOf(items))
+	}
+}
+
+// Below such a model package, completion offers an alias under the alias's name and not its
+// target's, which the package has no member under, and a request keeps nothing in the resolver.
+func TestCompletionBelowAModelPackageOfALibraryNameOffersAnAliasAsItself(t *testing.T) {
+	src := "package Other { part def Custom; }\n" +
+		"package ScalarValues { alias Real for Other::Custom; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	if item, ok := items["Real"]; !ok || optString(item.Detail) != "alias" {
+		t.Errorf("completion offers Real as %q (offered: %t), want the alias; got %v", optString(item.Detail), ok, labelsOf(items))
+	}
+	if _, ok := items["Custom"]; ok {
+		t.Errorf("completion offers 'Custom', which ScalarValues::Custom does not resolve to; got %v", labelsOf(items))
+	}
+}
+
+// A quoted name that spells `::` is offered whole, and under its short name: the part
+// after its last `::` is no name of it.
+func TestCompletionOffersAQuotedNameSpellingASeparatorWhole(t *testing.T) {
+	src := "package Lib { part def <Spare> 'pkg::T'; }\n" +
+		"package Far { public import Lib::*; }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for _, name := range []string{"pkg::T", "Spare"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["T"]; ok {
+		t.Errorf("completion offers 'T', which Far::T does not resolve to; got %v", labelsOf(items))
+	}
+}
+
+// A name that is no basic name is inserted quoted, so what is completed reads as that
+// one name: `Far::pkg::T` would name the T of a pkg, and `a b` is no name at all.
+func TestCompletionInsertsANameNeedingQuotesQuoted(t *testing.T) {
+	src := "package Lib { part def <Spare> 'pkg::T'; part def 'a b'; part def Plain; part def <'s n'> Short; }\n" +
+		"package Far { public import Lib::*; alias 'an alias' for Lib::Plain; package pkg { part def T; } }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for label, want := range map[string]string{
+		"pkg::T": "'pkg::T'", "a b": "'a b'", "s n": "'s n'", "an alias": "'an alias'",
+		"Plain": "", "Spare": "", "Short": "", "pkg": "",
+	} {
+		item, ok := items[label]
+		if !ok {
+			t.Errorf("completion missing %q; got %v", label, labelsOf(items))
+			continue
+		}
+		if got, _ := item.InsertText.Get(); got != want {
+			t.Errorf("%q inserts %q, want %q", label, got, want)
+		}
+	}
+}
+
+// A name spelling a keyword is another word than the keyword: `'part'` is offered
+// quoted beside `part`, which stays offered.
+func TestCompletionOffersAKeywordBesideANameSpellingIt(t *testing.T) {
+	src := "package P {\n\tpart def 'part';\n\tpart def Plain;\n\t\n}\n"
+	cut := strings.Index(src, "\t\n") + 1
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	name := uri.File("/tmp/completion.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+			Position:     offsetToPosition([]byte(src), cut),
+		},
+	})
+	if err != nil || list == nil {
+		t.Fatalf("Completion = %v, %v", list, err)
+	}
+	var keyword, named int
+	for _, item := range list.Items {
+		if item.Label != "part" {
+			continue
+		}
+		switch inserted, _ := item.InsertText.Get(); {
+		case item.Kind == protocol.CompletionItemKindKeyword && inserted == "":
+			keyword++
+		case inserted == "'part'":
+			named++
+		default:
+			t.Errorf("part is offered as %v inserting %q", item.Kind, inserted)
+		}
+	}
+	if keyword != 1 || named != 1 {
+		t.Errorf("part is offered %d times as the keyword and %d as the name, want once each", keyword, named)
 	}
 }

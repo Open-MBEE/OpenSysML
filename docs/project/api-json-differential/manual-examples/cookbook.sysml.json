@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 38330,
-      "presentDifferent": 2844,
+      "presentEqual": 38333,
+      "presentDifferent": 2841,
       "oursMissing": 5060,
       "pilotMissing": 1182,
       "absentBoth": 39854,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 1
     },
     "unkeyedReferences": 3702,
-    "extensionProperties": 3817,
+    "extensionProperties": 3822,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -443,7 +443,7 @@
     "AttributeUsage.ownedFeatureMembership": [0,0,0,0,6,0,0],
     "AttributeUsage.ownedImport": [0,0,0,0,6,0,0],
     "AttributeUsage.ownedIntersecting": [0,0,0,0,6,0,0],
-    "AttributeUsage.ownedMember": [5,1,0,0,0,0,0],
+    "AttributeUsage.ownedMember": [6,0,0,0,0,0,0],
     "AttributeUsage.ownedMembership": [6,0,0,0,0,0,0],
     "AttributeUsage.ownedRedefinition": [3,0,0,0,3,0,0],
     "AttributeUsage.ownedRelationship": [6,0,0,0,0,0,0],
@@ -752,7 +752,7 @@
     "ConnectionUsage.textualRepresentation": [0,0,0,0,5,0,0],
     "ConnectionUsage.type": [0,1,4,0,0,0,0],
     "ConnectionUsage.unioningType": [0,0,0,0,5,0,0],
-    "ConnectionUsage.usage": [3,2,0,0,0,0,0],
+    "ConnectionUsage.usage": [5,0,0,0,0,0,0],
     "ConnectionUsage.variant": [0,0,0,0,5,0,0],
     "ConnectionUsage.variantMembership": [0,0,0,0,5,0,0],
     "Dependency.aliasIds": [0,0,0,0,1,0,0],

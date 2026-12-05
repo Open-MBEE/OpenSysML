@@ -324,6 +324,9 @@ func (e *ActionExecutor) stepSubflowSweep(perf *actionFrame) (err error) {
 		var did bool
 		did, err = e.stepTokenNoting(i, &order)
 		schedule.Acted(id, did)
+		if err == nil && did {
+			err = e.movedViolation()
+		}
 		if err != nil {
 			break
 		}
@@ -388,6 +391,9 @@ func (e *ActionExecutor) drawOneMove(perf *actionFrame) (acted, performed bool, 
 		schedule.Acted(id, did)
 		if did {
 			acted, performed = true, e.performs(t.frame, t.Node())
+		}
+		if err == nil && did {
+			err = e.movedViolation()
 		}
 		if err != nil || did {
 			break

@@ -256,6 +256,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	}
 	w.nodes[sym] = append(w.nodes[sym], node)
 	w.sites = append(w.sites, drawnSite{sym: sym, at: edgeEnd{node: node}})
+	defer w.out.under(sym)()
 	w.pinPorts(node, sym)
 	w.pinParameters(node, sym)
 	r.notesOf(w.view, sym, node.ID, w.out)
@@ -271,7 +272,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	skipped := false
 	foldsBefore := w.out.foldedOccurrences
 	for _, member := range w.walkMembers(sym) {
-		if _, pinned := w.pins[node][member]; pinned || recursive != nil && member.Owner() != sym {
+		if _, pinned := w.pins[node][member]; pinned || recursive != nil && !declares(sym, member) {
 			continue
 		}
 		if folded && !pinnedAt(sym, member) {
@@ -280,7 +281,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			}
 			continue
 		}
-		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(sym, member) {
+		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(w.out.ownersTo(sym), member) {
 			skipped = true
 			continue
 		}
@@ -296,7 +297,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			// an `include u;` is drawn by the connection to the case it names
 		case w.drawsFeature(member):
 			child := w.featureNode(member, sym, path, depth+1, false)
-			child.Inherited = member.Owner() != sym
+			child.Inherited = !declares(sym, member)
 			w.parent[child] = node
 			node.Children = append(node.Children, child)
 		}
@@ -330,7 +331,7 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(port) {
 			continue
 		}
-		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, localName(port), w.out))
+		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
 }
 
@@ -354,7 +355,7 @@ func (w *featureWalk) pinParameters(node *Node, sym *symbols.Symbol) {
 		if !w.admitted(parameter) {
 			continue
 		}
-		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, localName(parameter), w.out))
+		w.pin(node, sym, parameter, pinDirection(parameter), false, w.r.memberGeometryOf(w.view, sym, parameter.Name, w.out))
 	}
 }
 
@@ -364,7 +365,7 @@ func (w *featureWalk) pin(node *Node, owner, sym *symbols.Symbol, direction Port
 	id := portID(node.ID, len(node.Ports))
 	node.Ports = append(node.Ports, Port{ID: id, Name: localName(sym), NameSynthesized: w.r.model.NameSynthesized(sym),
 		Type: w.r.headType(sym), Direction: direction, Parameter: parameter, Origin: symbolOrigin(sym), Geometry: geometry,
-		Inherited: sym.Owner() != owner})
+		Inherited: !declares(owner, sym)})
 	if w.pins[node] == nil {
 		w.pins[node] = map[*symbols.Symbol]string{}
 	}
@@ -469,7 +470,7 @@ func (r *Renderer) typedPorts(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	var out []*symbols.Symbol
 	for _, member := range r.model.MembersOf(sym) {
-		if member.Kind != symbols.SymbolPortUsage || owned[member] || member.Owner() == sym ||
+		if member.Kind != symbols.SymbolPortUsage || owned[member] || declares(sym, member) ||
 			!r.contentKind(member) || r.libraryDeclared(member) {
 			continue
 		}
@@ -490,7 +491,7 @@ func (r *Renderer) typedParameters(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	var out []*symbols.Symbol
 	for _, member := range r.model.MembersOf(sym) {
-		if !isParameterKind(member) || pinDirection(member) == PortUndirected || owned[member] || member.Owner() == sym ||
+		if !isParameterKind(member) || pinDirection(member) == PortUndirected || owned[member] || declares(sym, member) ||
 			!r.contentKind(member) || r.libraryDeclared(member) {
 			continue
 		}
@@ -525,7 +526,7 @@ func (w *featureWalk) nestedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	var out []*symbols.Symbol
 	for _, member := range w.walkMembers(sym) {
-		if member.Kind == symbols.SymbolPortUsage && member.Owner() != sym {
+		if member.Kind == symbols.SymbolPortUsage && !declares(sym, member) {
 			continue
 		}
 		if w.drawsFeature(member) && !isReferencedIncludedCase(member) {
@@ -535,7 +536,7 @@ func (w *featureWalk) nestedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 	out = append(out, w.r.typedParameters(sym)...)
 	// A def parameter an own parameter redefines, by clause or by position, is that parameter's pin.
 	for _, member := range w.walkMembers(sym) {
-		if member.Owner() != sym || !isParameterKind(member) {
+		if !declares(sym, member) || !isParameterKind(member) {
 			continue
 		}
 		for _, base := range w.r.model.MaskingRedefinedFeatures(member) {
@@ -582,7 +583,7 @@ func (w *featureWalk) connectionEdges(connector *symbols.Symbol, within *Node) {
 	style := r.edgeDress(w.view, connector, resolved[0].node.ID, resolved[1].node.ID, out)
 	noteEnd := len(out.Notes)
 	if kind == EdgeConnection && nary(len(resolved)) {
-		w.naryConnection(connector, within, ends, resolved, r.unsteeredRoute(w.view, connector, out), style)
+		w.naryConnection(connector, within, ends, resolved, r.dotRoute(w.view, connector, out), style)
 		// The connection's notes, anchored on its first two ends by edgeDress, sit at the dot.
 		for i := notes; i < len(out.Notes); i++ {
 			out.Notes[i].Anchor, out.Notes[i].EdgeFrom, out.Notes[i].EdgeTo = w.nodes[connector][len(w.nodes[connector])-1].ID, "", ""
@@ -913,7 +914,7 @@ func flowPayload(sym *symbols.Symbol) string {
 		return ""
 	}
 	usage, _ := sym.Decl.(*ast.Usage)
-	return qualifiedText(usage.FlowEnds.Payload)
+	return payloadName(usage.FlowEnds)
 }
 
 // isBindingUsage reports whether a symbol is a binding equating two features,

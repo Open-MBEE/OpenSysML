@@ -37,7 +37,7 @@ New grammar features require a **four-layer test contract**:
 **Purpose:** Ensure standard library continues to parse cleanly
 
 - **Test:** `TestStdlibConformance` (internal/workspace/libs/)
-- **Coverage:** 113/113 bundled library files — the 94 official SysML v2 standard library files and nineteen non-normative OpenSysML extensions
+- **Coverage:** 116/116 bundled library files — the 94 official SysML v2 standard library files and twenty-two non-normative OpenSysML extensions
 - **Acceptance:** All stdlib files parse without errors
 - **Allowlist:** `testdata/stdlib_known_failures.txt` (currently empty)
 - **Documented figures:** `TestDocumentationStatesTheBundledLibraryCount` (tests/hygiene/) holds each sentence stating this count, and each list naming the extensions, to the files under `internal/workspace/libs/stdlib/`; `TestDocumentationStatesTheGoFloor` holds each stated minimum Go version to `go.mod`
@@ -199,7 +199,7 @@ go test -v -run TestRuntimeRobustness -timeout 60s ./internal/exec/runtime
   builds everything through a `go build -overlay` embedding it, so the gzipped size budgets
   in `tests/wasm/*_test.go` bound the with-snapshot artifact every Makefile build target and
   `make build-release-wasm` produce, whether or not the tree holds
-  `internal/workspace/libs/stdlib.snapshot` (a build without it is about 1.6 MB smaller gzipped)
+  `internal/workspace/libs/stdlib.snapshot.gz` (a WebAssembly build without it is about 1.2 MB smaller gzipped)
 
 **Run all tests:**
 ```bash

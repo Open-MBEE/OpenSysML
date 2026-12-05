@@ -1030,6 +1030,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`redefinition-no-inherited`](#redefinition-no-inherited) | error | `:>>` naming a feature the owner does not inherit |
 | [`redefinition-not-end`](#redefinition-not-end) | error | a non-end feature of an association or connector redefining an end feature |
 | [`redefinition-package-level`](#redefinition-package-level) | error | a redefinition of a package-level feature |
+| [`redefinition-resolves-to-nothing`](#redefinition-resolves-to-nothing) | error | a strict-conformance `:>>` naming no member of the declaring type |
 | [`redefinition-same-featuring`](#redefinition-same-featuring) | error | a redefinition between features of one featuring type |
 | [`redefinition-through-reference`](#redefinition-through-reference) | error | a chain redefinition stepping through a feature that owns no object |
 | [`reference-subsetting-at-most-one`](#reference-subsetting-at-most-one) | error | a feature with more than one reference subsetting |
@@ -1040,7 +1041,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`send-receiver-not-occurrence`](#send-receiver-not-occurrence) | warning | a send whose receiver is no occurrence |
 | [`send-sender-not-occurrence`](#send-sender-not-occurrence) | warning | a send whose sender is no occurrence |
 | [`send-to-port`](#send-to-port) | warning | `send ... to <port>`, where `via` is meant |
-| [`specialization-cycle`](#specialization-cycle) | error | a type that specializes itself, directly or through others |
+| [`specialization-cycle`](#specialization-cycle) | warning | a type that specializes itself, directly or through others |
 | [`subject-parameter-position`](#subject-parameter-position) | error | a subject that is not the first parameter |
 | [`subsetting-constancy-conformance`](#subsetting-constancy-conformance) | error | a variable feature subsetting or redefining a constant one |
 | [`subsetting-featuring-types`](#subsetting-featuring-types) | error | a subsetted feature that is not accessible from the subsetting one |
@@ -1710,6 +1711,12 @@ A feature owned directly by a package has no featuring type, so nothing can rede
 
 Specification: KerML 1.0 validateRedefinitionFeaturingTypes
 
+#### `redefinition-resolves-to-nothing`
+
+**error** · Constraints · a strict-conformance `:>>` naming no member of the declaring type
+
+OpenSysML's strict-conformance export-integrity check: a redefinition replaces a feature the declaring type owns or inherits, but the name resolves only through an import or the enclosing namespace, so the redefinition would export a `redefines` handle with no target. Redefine a member the type declares or inherits, or drop the redefinition. The default mode keeps the looser name lookup.
+
 #### `redefinition-same-featuring`
 
 **error** · Constraints · a redefinition between features of one featuring type
@@ -1792,11 +1799,11 @@ Specification: SysML v2 validateSendActionUsageReceiver
 
 #### `specialization-cycle`
 
-**error** · Constraints · a type that specializes itself, directly or through others
+**warning** · Constraints · a type that specializes itself, directly or through others
 
-Specialization is acyclic: following `:>` from this type leads back to it. Break the cycle by dropping one specialization.
+Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. Drop one specialization unless the types are meant to have the same extent.
 
-Specification: KerML 1.0 §8.3.3.1 (specialization is a partial order)
+Specification: KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)
 
 #### `subject-parameter-position`
 
@@ -1972,7 +1979,7 @@ Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 
@@ -2004,12 +2011,26 @@ A transition's `accept when <name>` or `when <name>` trigger names something no 
 
 | Code | Severity | Summary |
 |------|----------|---------|
+| [`hdbk1009-expectation-not-traced`](#hdbk1009-expectation-not-traced) | warning | a stakeholder expectation statement, need, goal or objective with no trace |
+| [`hdbk1009-measure-not-refining`](#hdbk1009-measure-not-refining) | warning | a measure of effectiveness refining no objective, or a measure of performance refining no requirement |
+| [`hdbk1009-objective-not-validated`](#hdbk1009-objective-not-validated) | warning | an objective no validation requirement satisfies, or a validation requirement satisfying no objective |
+| [`hdbk1009-requirement-not-derived`](#hdbk1009-requirement-not-derived) | warning | a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it |
+| [`hdbk1009-requirement-not-verified`](#hdbk1009-requirement-not-verified) | warning | a technical requirement no verification verifies |
+| [`hdbk1009-vv-requirement-missing-method`](#hdbk1009-vv-requirement-missing-method) | warning | a verification or validation requirement stating no method |
+| [`hdbk1009-vv-requirement-not-refined`](#hdbk1009-vv-requirement-not-refined) | warning | a verification or validation requirement no V&V case refines |
 | [`mosa-boundary-not-designated`](#mosa-boundary-not-designated) | warning | a connection between major components that is no modular system interface |
 | [`mosa-component-no-data-rights`](#mosa-component-no-data-rights) | warning | a major system component recording no data rights |
 | [`mosa-interface-no-control`](#mosa-interface-no-control) | warning | a modular system interface naming no interface control authority |
 | [`mosa-interface-no-standard`](#mosa-interface-no-standard) | warning | a modular system interface conforming to no standard |
 | [`mosa-interface-not-traced`](#mosa-interface-not-traced) | warning | a modular system interface satisfying no requirement |
 | [`mosa-proprietary-no-rationale`](#mosa-proprietary-no-rationale) | warning | an element marked `@Proprietary` with no rationale |
+| [`nasastd7009-assessment-missing-factor`](#nasastd7009-assessment-missing-factor) | warning | an M&S capability or results assessment recording no level for one of its factors |
+| [`nasastd7009-criticality-rating-differs-from-matrix`](#nasastd7009-criticality-rating-differs-from-matrix) | warning | a criticality rating that differs from Figure 1 with no method recorded |
+| [`nasastd7009-matrix-missing-requirement`](#nasastd7009-matrix-missing-requirement) | warning | a Requirements Identification Matrix with no entry for a requirement |
+| [`nasastd7009-report-missing-content`](#nasastd7009-report-missing-content) | warning | a report of M&S results omitting something section 4.3.8 has it include |
+| [`nasastd7009-report-missing-warning`](#nasastd7009-report-missing-warning) | warning | a report of M&S results with a factor assessed below its threshold and no warning of it |
+| [`nasastd7009-requirement-entry-incomplete`](#nasastd7009-requirement-entry-incomplete) | warning | a matrix entry not applicable with no comments, or applicable with no record location |
+| [`nasastd7009-warning-missing-impact`](#nasastd7009-warning-missing-impact) | warning | a warning of a report of M&S results stating no impact |
 | [`npr7123-compliance-matrix-missing-requirement`](#npr7123-compliance-matrix-missing-requirement) | warning | a compliance matrix whose document has no compliance entry for an active SE requirement |
 | [`npr7123-compliance-missing-justification`](#npr7123-compliance-missing-justification) | warning | a compliance entry marked tailored or not applicable with no justification |
 | [`npr7123-review-missing-entrance-or-success-criteria`](#npr7123-review-missing-entrance-or-success-criteria) | warning | a life-cycle review stating no entrance criteria or no success criteria |
@@ -2025,6 +2046,62 @@ A transition's `accept when <name>` or `when <name>` trigger names something no 
 | [`oosem-requirement-not-satisfied`](#oosem-requirement-not-satisfied) | warning | a requirement nothing satisfies |
 | [`oosem-use-case-subject`](#oosem-use-case-subject) | warning | a use case whose subject is untyped |
 | [`self-check-rule`](#self-check-rule) | error | a model's own rule failing for one of its elements |
+
+#### `hdbk1009-expectation-not-traced`
+
+**warning** · Method rules · a stakeholder expectation statement, need, goal or objective with no trace
+
+Figure 7-1 of NASA-HDBK-1009A traces each stakeholder expectation statement to its stakeholders and each need, goal and objective to the expectation statements. The rule fires once the model declares stakeholders or expectation statements. Add a `dependency` from the element to the stakeholder or expectation statement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-measure-not-refining`
+
+**warning** · Method rules · a measure of effectiveness refining no objective, or a measure of performance refining no requirement
+
+Figure 7-1 of NASA-HDBK-1009A has measures of effectiveness refine the objectives and measures of performance refine the system/subsystem requirements. The rule fires once the model declares the refined level. Add a `#refinement dependency` from the measure to what it refines.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-objective-not-validated`
+
+**warning** · Method rules · an objective no validation requirement satisfies, or a validation requirement satisfying no objective
+
+Figure 7-2 of NASA-HDBK-1009A has the validation requirements satisfy the objectives. The rule fires once the model declares both. State `satisfy <objective> by <validation requirement>;`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-derived`
+
+**warning** · Method rules · a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it
+
+Figure 7-1 of NASA-HDBK-1009A derives goals from needs, objectives from goals, system requirements from objectives, subsystem and component requirements from system or subsystem requirements, and measures of performance from measures of effectiveness. The rule fires once the model declares the level above. Subsystem requirements with no system requirement above them answer to each other: among several, one that neither derives from another nor is another's origin is reported. Add a `#derivation connection` with the element at a `#derive` end and its origin at an `#original` end.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-verified`
+
+**warning** · Method rules · a technical requirement no verification verifies
+
+Figure 7-2 of NASA-HDBK-1009A has the verification requirements verify the requirements; in SysML v2 the `verify` is stated in the objective of a verification case. The rule fires once the model declares verification requirements. Name the requirement in a `verify` in the objective of a V&V case.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-missing-method`
+
+**warning** · Method rules · a verification or validation requirement stating no method
+
+The verification and validation matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each verification and validation requirement. Give the requirement a `verifyMethod`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-not-refined`
+
+**warning** · Method rules · a verification or validation requirement no V&V case refines
+
+Figure 7-2 of NASA-HDBK-1009A has each V&V case refine a verification or validation requirement. The rule fires once the model declares V&V cases. Add a `#refinement dependency` from the V&V case to the requirement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
 
 #### `mosa-boundary-not-designated`
 
@@ -2073,6 +2150,62 @@ Specification: MOSA extension library
 MOSA expects the justification for each proprietary element to be recorded with it. Give the annotation a `rationale`.
 
 Specification: MOSA extension library
+
+#### `nasastd7009-assessment-missing-factor`
+
+**warning** · Method rules · an M&S capability or results assessment recording no level for one of its factors
+
+NASA-STD-7009B [M&S 48] has the assessed M&S capability recorded according to each of the five factors of Appendix E.3, and [M&S 31] the assessed M&S results according to each of the six factors of Appendix E.4, so an `MSCapabilityAssessment` or `MSResultsAssessment` usage is expected to nest one factor assessment per factor stating its `level`. Nest the missing factors (`#capabilityFactor item pedigree { :>> factor = CapabilityFactor::msDataPedigree; :>> level = FactorLevel::level2; }`).
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-criticality-rating-differs-from-matrix`
+
+**warning** · Method rules · a criticality rating that differs from Figure 1 with no method recorded
+
+NASA-STD-7009B section 4.1.1.2 has the method of the criticality assessment [M&S 6] recorded, Appendix D as is or modified or another method, so a `@CriticalityAssessment` whose `rating` is not the cell of the Appendix D matrix (Figure 1) for its `consequence` and `influence` is expected to state its `method`. Correct the `rating` or record the `method` the project uses.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-matrix-missing-requirement`
+
+**warning** · Method rules · a Requirements Identification Matrix with no entry for a requirement
+
+Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` among the descendants of `root`, `depth` levels down, that its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows or one of them defaults `root` or `depth` to a query only the executor evaluates. Add the missing entries below that root, marking each applicable or not.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-report-missing-content`
+
+**warning** · Method rules · a report of M&S results omitting something section 4.3.8 has it include
+
+NASA-STD-7009B section 4.3.8 has a report of M&S results to decision makers include the outcome of the M&S capability assessment [M&S 50] and of the M&S results assessment [M&S 35], an estimate of results uncertainty or the statement that none is available [M&S 33] with the processes that obtained it [M&S 34], the qualifications of the developers, users, operators or analysts [M&S 37], and the assessment of, and rationale for, acceptance of the risks [M&S 39]. Nest or subset the two assessments under the `MSResultsReport` usage and state its `uncertaintyEstimate`, `uncertaintyProcess`, `qualifications` and `riskAcceptance`.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-report-missing-warning`
+
+**warning** · Method rules · a report of M&S results with a factor assessed below its threshold and no warning of it
+
+NASA-STD-7009B [M&S 32] a has unachieved acceptance criteria reported to decision makers with an explicit warning, and [M&S 43] e makes the M&S assessment level thresholds acceptance criteria, so a report holding a factor assessed below its `threshold` is expected to nest a `ResultsWarning` of kind `unachievedAcceptanceCriteria`. Add the warning with its `impact`; the Standard sets no threshold of its own.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-requirement-entry-incomplete`
+
+**warning** · Method rules · a matrix entry not applicable with no comments, or applicable with no record location
+
+Appendix A of NASA-STD-7009B has the Comments column of the Requirements Identification Matrix explain or justify a requirement that is not applicable, and section 4.3.8.8 adds that the location of applicable/required records is also necessary for compliance. Give the `@Applicability` annotation its `comments` when not applicable, and a requirement's entry its `recordLocation` when applicable.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-warning-missing-impact`
+
+**warning** · Method rules · a warning of a report of M&S results stating no impact
+
+NASA-STD-7009B [M&S 32] has each warning reported to decision makers accompanied by at least a qualitative estimate of the impact of the occurrence. Give the `ResultsWarning` an `impact`.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
 
 #### `npr7123-compliance-matrix-missing-requirement`
 
@@ -2243,6 +2376,9 @@ Two documents the workspace loads declare the same `library package`: two copies
 | [`action-step-order-open`](#action-step-order-open) | warning | a succession that does not order a step's repetitions |
 | [`action-step-order-unsatisfiable`](#action-step-order-unsatisfiable) | warning | succession multiplicities that exclude the step's count |
 | [`choice-point`](#choice-point) | warning | a run that chose among several enabled transitions or successions |
+| [`graph-depth-bound`](#graph-depth-bound) | warning | an instance graph cut at its depth bound |
+| [`graph-object-bound`](#graph-object-bound) | warning | an instance graph cut short at its object bound |
+| [`graph-recursive-type`](#graph-recursive-type) | warning | an instance graph stopped where a type contains its own kind |
 | [`guard-unevaluable`](#guard-unevaluable) | warning | a guard the run could not evaluate |
 | [`random-draw`](#random-draw) | warning | a run that drew a random value |
 | [`runtime.materialize`](#runtimematerialize) | error | a feature value the run could not materialize |
@@ -2285,6 +2421,24 @@ The multiplicities written on the successions into and out of a repeated step ad
 **warning** · Runtime · a run that chose among several enabled transitions or successions
 
 Several transitions or successions were enabled at once and the model does not say which to take; the run took the one the message names. Add guards that make the choice, or accept the recorded choice.
+
+#### `graph-depth-bound`
+
+**warning** · Runtime · an instance graph cut at its depth bound
+
+The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.
+
+#### `graph-object-bound`
+
+**warning** · Runtime · an instance graph cut short at its object bound
+
+The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.
+
+#### `graph-recursive-type`
+
+**warning** · Runtime · an instance graph stopped where a type contains its own kind
+
+A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. No bound lifts this stop; read on from the reference (`%features <object>.<path>`).
 
 #### `guard-unevaluable`
 

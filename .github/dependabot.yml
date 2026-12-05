@@ -54,6 +54,9 @@ updates:
       - dependency-name: "@types/vscode"
       # editors/syson/frontend pins React 18; @testing-library/react 12.1.5 narrowed its peer range to react <18, so npm ci fails until the React-18 major is taken by hand.
       - dependency-name: "@testing-library/react"
+      # editors/vscode's edge router is written against libavoid-js 0.4: 0.5 regroups the enums, has the router own shapes and connectors, and generates JavaScript at load, which the webview's content security policy refuses. Patches still arrive; the minor is taken by hand with the adapter.
+      - dependency-name: "libavoid-js"
+        update-types: ["version-update:semver-minor"]
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 

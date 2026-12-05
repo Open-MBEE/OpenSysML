@@ -3,6 +3,7 @@ package export
 import (
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -232,6 +233,17 @@ func chainFeatureIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[stri
 	return ok, err
 }
 
+// declaredMember reports whether a type or namespace owns subject as a member it declares,
+// which an unnamed `feature chains a.b;` is and the chain a relationship or expression owns is not.
+func declaredMember(graph *rdf.Graph, meta func(rdf.Term) string, subject rdf.Term) bool {
+	membership := firstIRI(graph, subject, pOwningMembership, pOwningRelationship)
+	if m := meta(membership); m != mOwningMembership && m != mFeatureMembership {
+		return false
+	}
+	owner := meta(firstIRI(graph, membership, pMembershipOwningNamespace, pOwningRelatedElement, pOwner))
+	return owner != "" && !expressionMetaclasses[owner]
+}
+
 // chainTextIn writes the chain `a.b.c` an unnamed Feature's FeatureChainings
 // spell, as notation: each segment its declared name or, through unresolved,
 // the name the writer could not resolve to an element of the document.
@@ -239,9 +251,14 @@ func chainTextIn(graph *rdf.Graph, meta func(rdf.Term) string, index map[string]
 	if meta(subject) == "" || !ontology.IsAncestorOrSelf(meta(subject), mFeature) {
 		return "", false, nil
 	}
-	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named {
+	if _, named := graph.Lexical(subject, rdf.SysML+pDeclaredName); named || declaredMember(graph, meta, subject) {
 		return "", false, nil
 	}
+	return chainLinksText(graph, meta, index, unresolved, subject)
+}
+
+// chainLinksText writes the chain `a.b.c` the FeatureChainings subject owns spell.
+func chainLinksText(graph *rdf.Graph, meta func(rdf.Term) string, index map[string][]rdf.Term, unresolved map[string]string, subject rdf.Term) (string, bool, error) {
 	features, err := chainLinksOf(graph, meta, index, subject)
 	if err != nil {
 		return "", false, err
@@ -276,7 +293,7 @@ func lastSegmentText(qname string) string {
 
 // deriveNormativeGraph normalizes the owned graph in place, removing stated
 // defaults and deriving the collapsed properties this mapping reads.
-func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, error) {
+func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*rdf.Graph, map[string]bool, error) {
 	meta := func(t rdf.Term) string { return rdf.LocalName(metaclasses[t]) }
 	chainIndex := chainOwnerIndex(graph, meta)
 	// An external writer's element form has its stated defaults dropped and its
@@ -284,10 +301,17 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	elementForm := externalElementForm(graph)
 	graph, err := dropStatedDefaults(graph, meta, elementForm, chainIndex)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	// A name the element form restates for the unnamed is dropped above, so it is not stated.
+	statedNames := map[string]bool{}
+	for _, subject := range graph.Subjects() {
+		if hasAddress(graph, subject) {
+			statedNames[subject.Value] = true
+		}
 	}
 	if !elementForm {
-		return graph, nil
+		return graph, statedNames, nil
 	}
 	portDefinitions := newPortDefinitionIndex(graph, meta, graph.Subjects())
 	n := &normalizer{
@@ -310,10 +334,13 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.collapseRelationships()
 	n.collapseLiteralRelationships()
 	if err := n.deriveChainingFeatures(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := n.deriveReferents(); err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	if err := n.deriveChainsClauses(); err != nil {
+		return nil, nil, err
 	}
 	n.deriveMultiplicities()
 	n.deriveSuccessionEnds()
@@ -322,9 +349,11 @@ func deriveNormativeGraph(graph *rdf.Graph, metaclasses map[rdf.Term]string) (*r
 	n.deriveSatisfySubjects()
 	n.deriveQualifiedNames()
 	deriveTransitionHeads(graph, meta)
+	deriveAssignmentOperands(graph, meta)
 	n.derivePerformExpressions()
+	n.deriveTerminateTargets()
 	n.markImplicitKinds()
-	return graph, nil
+	return graph, statedNames, nil
 }
 
 // normalizer carries the element-form graph through the derivation passes
@@ -612,6 +641,32 @@ func (n *normalizer) deriveChainingFeatures() error {
 	return nil
 }
 
+// deriveChainsClauses states the `chains a.b` clause of a declared feature from the
+// FeatureChainings it owns, which are all the element form states the clause by.
+func (n *normalizer) deriveChainsClauses() error {
+	graph := n.graph
+	unresolvedID, _ := unresolvedNames(graph, n.meta)
+	for _, subject := range graph.Subjects() {
+		if n.memberOwner[subject.Value] == (rdf.Term{}) || n.nodeMember[subject.Value] ||
+			graph.HasProperty(subject, rdf.SysML+relationshipProperty[ast.RelChains]) {
+			continue
+		}
+		if isChain, err := n.chainFeature(subject); err != nil {
+			return err
+		} else if isChain {
+			continue
+		}
+		text, ok, err := chainLinksText(graph, n.meta, n.chainIndex, unresolvedID, subject)
+		if err != nil {
+			return err
+		}
+		if ok {
+			graph.Add(subject, rdf.SysMLTerm(relationshipProperty[ast.RelChains]), rdf.TypedLiteral(text, rdf.OpenSysML+dtExpression))
+		}
+	}
+	return nil
+}
+
 // deriveReferents states the collapsed property our decoder reads from the
 // Membership relating an expression to its referent; a chain the expression
 // reaches is a Feature of FeatureChainings, read as the chain's text.
@@ -724,7 +779,8 @@ func (n *normalizer) deriveSuccessionEnds() {
 	graph := n.graph
 	for _, subject := range graph.Subjects() {
 		m := n.meta(subject)
-		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") {
+		// A succession flow's ends are its flow ends, which the flow form writes.
+		if m == "" || !ontology.IsAncestorOrSelf(m, "Succession") || flowMetaclasses[m] {
 			continue
 		}
 		owner := n.memberOwner[subject.Value]
@@ -938,6 +994,10 @@ func (n *normalizer) markBodies() {
 		if m == "SatisfyRequirementUsage" {
 			continue
 		}
+		// An assignment's parameters and target are its head's operands, not a body.
+		if m == mAssignment && n.onlyAssignmentOperands(subject) {
+			continue
+		}
 		// A relationship's members that are metadata usages are its `#`
 		// prefixes, not a body, so owning only those braces nothing.
 		if isRelationship(m) && n.onlyMetadataMembers(subject) {
@@ -1122,7 +1182,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		index := 0
 		for i, sibling := range siblings {
 			if sibling == subject {
-				index = i
+				index = n.bodyPosition(siblings, i)
 				break
 			}
 		}
@@ -1139,7 +1199,7 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 		}
 		for _, earlier := range siblings[:i] {
 			if prior := n.nameOf(earlier); prior != "" && prior == q {
-				q = naming.Positional(base, i)
+				q = naming.Positional(base, n.bodyPosition(siblings, i))
 				break
 			}
 		}
@@ -1147,6 +1207,32 @@ func (n *normalizer) nameOf(subject rdf.Term) string {
 	}
 	qname[subject.Value] = q
 	return q
+}
+
+// headMember reports a member its owner's head writes, which takes no place among the body members:
+// a connector's unnamed end, and the payload feature of a flow's `of` clause.
+func (n *normalizer) headMember(member rdf.Term) bool {
+	membership := n.meta(n.memberMembership[member.Value])
+	if membership == mEndFeatureMembership {
+		return !n.graph.HasProperty(member, rdf.SysML+pDeclaredName)
+	}
+	return membership == mFeatureMembership && n.meta(member) == mPayloadFeature &&
+		flowMetaclasses[n.meta(n.memberOwner[member.Value])]
+}
+
+// bodyPosition is the place naming.Table gives siblings[i]: a body member's among the body members,
+// a flow's payload after them all, and an unnamed end's the place it is listed at.
+func (n *normalizer) bodyPosition(siblings []rdf.Term, i int) int {
+	if n.headMember(siblings[i]) && n.meta(siblings[i]) != mPayloadFeature {
+		return i
+	}
+	position := 0
+	for j, sibling := range siblings {
+		if !n.headMember(sibling) && (j < i || n.meta(siblings[i]) == mPayloadFeature) {
+			position++
+		}
+	}
+	return position
 }
 
 // stateQualifiedNames writes nameOf onto every element it names.
@@ -1193,12 +1279,29 @@ func (n *normalizer) derivePerformExpressions() {
 			continue
 		}
 		for _, target := range graph.Objects(subject, rdf.SysML+"type") {
+			// A type the graph holds is spelled from the typing, as the mapping's own graph has it.
 			if !target.IsIRI() {
 				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+			}
+		}
+	}
+}
+
+// deriveTerminateTargets writes the expression a terminate action owns through a plain
+// membership back as the occurrence its `terminate` names.
+func (n *normalizer) deriveTerminateTargets() {
+	graph := n.graph
+	for _, subject := range graph.Subjects() {
+		if n.meta(subject) != mTerminate || graph.HasProperty(subject, rdf.OpenSysML+xExpression) {
+			continue
+		}
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			if n.meta(membership) != mOwningMembership {
 				continue
 			}
-			if name, ok := n.qname[target.Value]; ok && name != "" {
-				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), rdf.String(name))
+			if target := firstIRI(graph, membership, pOwnedMemberElement, pMemberElement); expressionMetaclasses[n.meta(target)] {
+				graph.Add(subject, rdf.OpenSysMLTerm(xExpression), target)
+				break
 			}
 		}
 	}
@@ -1233,6 +1336,59 @@ func (n *normalizer) markImplicitKinds() {
 		}
 		if !graph.HasProperty(subject, rdf.OpenSysML+xDeclaredKeyword) {
 			graph.Add(subject, rdf.OpenSysMLTerm(xImplicitKind), rdf.Bool(true))
+		}
+	}
+}
+
+// onlyAssignmentOperands reports whether an assignment owns nothing but the parameters and the
+// target expression its head writes.
+func (n *normalizer) onlyAssignmentOperands(subject rdf.Term) bool {
+	for _, membership := range n.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		member := firstIRI(n.graph, membership, pOwnedRelatedElement, pMemberElement)
+		switch m := n.meta(membership); {
+		case assignmentParameter(mAssignment, m, n.meta(member)):
+		case m == mOwningMembership && ontology.IsAncestorOrSelf(n.meta(member), mExpression):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// deriveAssignmentOperands links an AssignmentActionUsage stating neither operand to the two its
+// members hold: the expression it owns for the target, and the value of its value parameter.
+func deriveAssignmentOperands(graph *rdf.Graph, meta func(rdf.Term) string) {
+	for _, subject := range graph.Subjects() {
+		if meta(subject) != mAssignment || graph.HasProperty(subject, rdf.OpenSysML+xTarget) ||
+			graph.HasProperty(subject, rdf.OpenSysML+xAssignedValue) {
+			continue
+		}
+		var targets, values []rdf.Term
+		for _, membership := range graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+			member := firstIRI(graph, membership, pOwnedRelatedElement, pMemberElement)
+			switch meta(membership) {
+			case mOwningMembership:
+				if ontology.IsAncestorOrSelf(meta(member), mExpression) {
+					targets = append(targets, member)
+				}
+			case mParameterMembership:
+				// A named parameter is one the body declares, not an operand of the head.
+				if graph.HasProperty(member, rdf.SysML+pDeclaredName) {
+					continue
+				}
+				for _, owned := range graph.Objects(member, rdf.SysML+pOwnedRelationship) {
+					if value := firstIRI(graph, owned, pValue, pOwnedRelatedElement); meta(owned) == mFeatureValue && value.Value != "" {
+						values = append(values, value)
+					}
+				}
+			}
+		}
+		// Anything but one of each is no assignment this mapping wrote: the decoder refuses it.
+		if len(targets) == 1 && len(values) == 1 {
+			// The assignment form (SysML.xtext AssignmentNode) spells the keyword.
+			graph.Add(subject, rdf.OpenSysMLTerm(xDeclaredKeyword), rdf.String("assign"))
+			graph.Add(subject, rdf.OpenSysMLTerm(xTarget), targets[0])
+			graph.Add(subject, rdf.OpenSysMLTerm(xAssignedValue), values[0])
 		}
 	}
 }
@@ -1465,6 +1621,10 @@ type defaultDropper struct {
 	nodeOwned          map[string]bool
 	membershipSubjects map[string]bool
 	backed             map[string]map[string]bool
+	featured           map[string]map[string]bool
+	chainIndex         map[string][]rdf.Term
+	featureOwner       map[string]rdf.Term
+	featureOwningType  map[string]rdf.Term
 	unresolvedRef      map[string]string
 	unresolvedID       map[string]string
 	unresolvedTR       map[string]bool
@@ -1481,13 +1641,19 @@ func newDefaultDropper(graph *rdf.Graph, meta func(rdf.Term) string, chainIndex 
 		return nil, err
 	}
 	unresolvedRef := unresolvedRefsIn(graph, meta)
+	backed, featured := backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects()))
+	featureOwner, featureOwningType := featureOwnersIn(graph, meta)
 	return &defaultDropper{
 		graph:              graph,
 		meta:               meta,
 		membershipOwned:    membershipOwnedIn(graph, meta),
 		nodeOwned:          nodeOwnedIn(graph, meta),
 		membershipSubjects: membershipSubjectsIn(graph, meta),
-		backed:             backedIn(graph, meta, newPortDefinitionIndex(graph, meta, graph.Subjects())),
+		backed:             backed,
+		featured:           featured,
+		chainIndex:         chainIndex,
+		featureOwner:       featureOwner,
+		featureOwningType:  featureOwningType,
 		unresolvedRef:      unresolvedRef,
 		unresolvedID:       unresolvedID,
 		unresolvedTR:       unresolvedTR,
@@ -1611,7 +1777,11 @@ func (d *defaultDropper) dropsRestatedEnd(subject rdf.Term, local string, object
 // declared relationship backs.
 func (d *defaultDropper) dropsDerivedEdge(subject rdf.Term, local string, object rdf.Term) bool {
 	switch local {
-	case "type", "specializes", "subsets", "redefines", "references", "featuringType":
+	case "featuringType":
+		// A featuring type no TypeFeaturing declares is a statement unless the graph derives it.
+		return d.meta(subject) != mTypeFeaturing && !d.featured[subject.Value][object.Value] &&
+			d.impliedIncluded(subject) && d.derivesFeaturingType(subject, object)
+	case "type", "specializes", "subsets", "redefines", "references":
 		return !relationshipLike(d.meta(subject)) && !d.backed[subject.Value][object.Value] && d.impliedIncluded(subject)
 	case pArgument:
 		// The argument list is derived from the parameters the expression
@@ -1633,6 +1803,9 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		// only while none is dropped; the derived list is dropped whole instead.
 		return object, false
 	}
+	if json && local == "featuringType" {
+		return d.statedFeaturingTypes(triple.Subject, object)
+	}
 	if referenceNameProps[local] && object.Datatype() != rdf.OpenSysML+dtExpression && !json {
 		object = rdf.String(canonicalName(object.Value))
 	}
@@ -1645,6 +1818,138 @@ func (d *defaultDropper) literalObject(triple rdf.Triple, object rdf.Term) (rdf.
 		}
 	}
 	return object, !d.dropsLiteral(triple.Subject, local, object)
+}
+
+// derivesFeaturingType reports a featuring type the feature has without stating it (KerML
+// 8.3.3.3.4): its owning type, one its owner or its first chaining feature is featured by, or
+// the one default of a connector.
+func (d *defaultDropper) derivesFeaturingType(subject, object rdf.Term) bool {
+	graph := d.graph
+	if d.ownedBy(subject, object) {
+		return true
+	}
+	featuredBy := func(feature rdf.Term) bool {
+		return d.featured[feature.Value][object.Value] ||
+			slices.Contains(graph.Objects(feature, rdf.SysML+"featuringType"), object)
+	}
+	sources := d.ownersOf(subject)
+	if links, err := chainLinksOf(graph, d.meta, d.chainIndex, subject); err == nil && len(links) > 0 {
+		sources = append(sources, links[0])
+	}
+	return slices.ContainsFunc(sources, featuredBy) || d.connectorDefault(subject, object)
+}
+
+// connectorDefault reports the one featuring type a connector has by default: no type owns it,
+// no clause features it, it states no other, and it is the one type its ends share.
+func (d *defaultDropper) connectorDefault(subject, object rdf.Term) bool {
+	if len(d.featured[subject.Value]) != 0 || len(d.owningTypesOf(subject)) != 0 ||
+		len(d.graph.Objects(subject, rdf.SysML+"featuringType")) != 1 {
+		return false
+	}
+	related := d.graph.Objects(subject, rdf.SysML+pRelatedFeature)
+	if len(related) == 0 {
+		return false
+	}
+	shared := d.typesFeaturing(related[0])
+	for _, feature := range related[1:] {
+		of := d.typesFeaturing(feature)
+		for t := range shared {
+			if !of[t] {
+				delete(shared, t)
+			}
+		}
+	}
+	return len(shared) == 1 && shared[object.Value]
+}
+
+// typesFeaturing is every type a feature is featured by: its owning type, the ones it states
+// and the ones its TypeFeaturings declare.
+func (d *defaultDropper) typesFeaturing(feature rdf.Term) map[string]bool {
+	types := map[string]bool{}
+	for _, t := range append(d.owningTypesOf(feature), d.graph.Objects(feature, rdf.SysML+"featuringType")...) {
+		types[t.Value] = true
+	}
+	for t := range d.featured[feature.Value] {
+		types[t] = true
+	}
+	return types
+}
+
+// ownersOf is what owns a feature: its stated owner and the owner of its owning membership.
+func (d *defaultDropper) ownersOf(feature rdf.Term) []rdf.Term {
+	owners := d.graph.Objects(feature, rdf.SysML+pOwner)
+	if owner, ok := d.featureOwner[feature.Value]; ok {
+		owners = append(owners, owner)
+	}
+	return owners
+}
+
+// owningTypesOf is the type that owns a feature through a FeatureMembership: the owning type
+// it states, and the owner of its membership where that is a FeatureMembership.
+func (d *defaultDropper) owningTypesOf(feature rdf.Term) []rdf.Term {
+	types := d.graph.Objects(feature, rdf.SysML+pOwningType)
+	if owner, ok := d.featureOwningType[feature.Value]; ok {
+		types = append(types, owner)
+	}
+	return types
+}
+
+// ownedBy reports whether a type is a feature's owning type; a `member` feature has none.
+func (d *defaultDropper) ownedBy(feature, t rdf.Term) bool {
+	return slices.Contains(d.owningTypesOf(feature), t)
+}
+
+// featureOwnersIn is member -> owner for every owning membership, read from the ends a sparse
+// graph states as indexMemberships reads them, and the same for the FeatureMemberships alone.
+func featureOwnersIn(graph *rdf.Graph, meta func(rdf.Term) string) (owners, owningTypes map[string]rdf.Term) {
+	owners, owningTypes = map[string]rdf.Term{}, map[string]rdf.Term{}
+	for _, subject := range graph.Subjects() {
+		m := meta(subject)
+		if !owningMembershipLike(m) {
+			continue
+		}
+		owner := firstIRI(graph, subject, pMembershipOwningNamespace, pOwningRelatedElement, pOwner)
+		member := firstIRI(graph, subject, pMemberElement, pOwnedMemberElement, pOwnedMemberFeature,
+			pOwnedVariantUsage, pOwnedResultExpression, pOwnedMemberParameter, pOwnedRelatedElement)
+		if owner.Value == "" || member.Value == "" {
+			continue
+		}
+		owners[member.Value] = owner
+		if ontology.IsAncestorOrSelf(m, "FeatureMembership") {
+			owningTypes[member.Value] = owner
+		}
+	}
+	return owners, owningTypes
+}
+
+// statedFeaturingTypes is a featuringType list less the derived members its typed triples are
+// dropped for, in the order it states, and whether any member is left to state.
+func (d *defaultDropper) statedFeaturingTypes(subject rdf.Term, list rdf.Term) (rdf.Term, bool) {
+	derived := map[string]bool{}
+	for _, object := range d.graph.Objects(subject, rdf.SysML+"featuringType") {
+		if !d.dropsDerivedEdge(subject, "featuringType", object) {
+			continue
+		}
+		if spelled, err := rdf.ValueJSON(subject, object); err == nil {
+			derived[spelled] = true
+		}
+	}
+	members, err := rdf.ParseCollectionJSON(list.Value)
+	if len(derived) == 0 || err != nil {
+		// Nothing is dropped, or the list is malformed and is refused where it is reconciled.
+		return list, true
+	}
+	var stated []string
+	for _, member := range members {
+		spelled, err := member.JSON()
+		if err != nil {
+			return list, true
+		}
+		if !derived[spelled] {
+			stated = append(stated, spelled)
+		}
+	}
+	return rdf.String("[" + strings.Join(stated, ",") + "]"), len(stated) > 0
 }
 
 // dropsLiteral reports a literal that states a default or a derivable value.
@@ -1745,9 +2050,9 @@ func membershipSubjectsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[stri
 // restates each as a derived property on its owner; only an edge a minted
 // relationship element carries is a statement. A derived edge unbacked by one
 // is dropped — the toolkit marks the elements it derives these for with
-// isImpliedIncluded.
-func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) map[string]map[string]bool {
-	backed := map[string]map[string]bool{}
+// isImpliedIncluded. featured is the same for the TypeFeaturings alone.
+func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions portDefinitionIndex) (backed, featured map[string]map[string]bool) {
+	backed, featured = map[string]map[string]bool{}, map[string]map[string]bool{}
 	for _, subject := range graph.Subjects() {
 		m := meta(subject)
 		if m == "" || !relationshipLike(m) {
@@ -1772,10 +2077,16 @@ func backedIn(graph *rdf.Graph, meta func(rdf.Term) string, portDefinitions port
 					backed[owner.Value] = map[string]bool{}
 				}
 				backed[owner.Value][object.Value] = true
+				if m == mTypeFeaturing {
+					if featured[owner.Value] == nil {
+						featured[owner.Value] = map[string]bool{}
+					}
+					featured[owner.Value][object.Value] = true
+				}
 			}
 		}
 	}
-	return backed
+	return backed, featured
 }
 
 // unresolvedRefsIn is member -> name for every memberElement the compact form
@@ -1789,7 +2100,7 @@ func unresolvedRefsIn(graph *rdf.Graph, meta func(rdf.Term) string) map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		owner := firstIRI(graph, subject, "representedElement", "annotatedElement", pOwner)
@@ -1895,7 +2206,7 @@ func unresolvedNames(graph *rdf.Graph, meta func(rdf.Term) string) (map[string]s
 		}
 		language, _ := graph.Lexical(subject, rdf.SysML+"language")
 		body, hasBody := graph.Lexical(subject, rdf.SysML+"body")
-		if language != "x-sysmlv2-unresolved-reference" || !hasBody {
+		if language != unresolvedReferenceLanguage || !hasBody {
 			continue
 		}
 		unresolvedID[identity.UnresolvedElementID(body)] = canonicalName(body)

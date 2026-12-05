@@ -67,11 +67,11 @@
     "@sigstore/bundle": "4.0.0",
     "@sigstore/protobuf-specs": "0.5.2",
     "@sigstore/tuf": "5.0.1",
-    "@sigstore/verify": "4.1.3"
+    "@sigstore/verify": "4.1.4"
   },
   "overrides": {
-    "minimatch": "11.0.1",
-    "glob": "^14.0.3"
+    "minimatch": "11.0.8",
+    "glob": "14.0.6"
   },
   "peerDependencies": {
     "@openmbee/opensysml-wasm": "0.13.0"
@@ -84,10 +84,10 @@
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "2.17.0",
     "@types/make-fetch-happen": "^10.0.4",
-    "@types/node": "22.20.5",
+    "@types/node": "22.20.7",
     "c8": "12.0.0",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.73.0"
+    "typescript-eslint": "8.74.0"
   }
 }

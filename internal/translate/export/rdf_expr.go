@@ -600,6 +600,10 @@ func (e *encoder) bodyParameter(subject, base rdf.Term, owner string, body *ast.
 	if err := e.expression(node, e.sysml(pValue), pValue, owner, param.Value); err != nil {
 		return err
 	}
+	if param.HasBody && len(param.Members) == 0 {
+		// Members state a body; an empty one is stated, so `in k {}` is written back as it was.
+		e.graph.Add(node, e.sysx(xHasBody), rdf.Bool(true))
+	}
 	return e.bodyDeclarations(node, node, owner, nil, nil, param.Members)
 }
 
@@ -849,7 +853,7 @@ func (e *encoder) receiverChainFunction(links []*ast.QualifiedName) *symbols.Sym
 	if !ok || final == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl, kermlSymbol(final)), "Function") {
 		return final
 	}
 	if functions := e.ids.model.FunctionTypes(final); len(functions) == 1 {
@@ -919,7 +923,7 @@ func (e *encoder) typingFunctions(sym *symbols.Symbol, term rdf.Term) []rdf.Term
 	if sym == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl, kermlSymbol(sym)), "Function") {
 		return []rdf.Term{term}
 	}
 	if e.ids.model == nil {
@@ -1106,7 +1110,7 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 	if !subject.IsIRI() || d.isNote(subject) {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(d.graph, subject) {
+	if mappingExpressionBodyMemberSubject(d.graph, subject) || d.bodyMemberRelationship(subject) {
 		d.expressionNodes[subject.Value] = false
 		return false
 	}
@@ -1124,6 +1128,16 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 		d.nodeRelationship(subject)
 	d.expressionNodes[subject.Value] = known
 	return known
+}
+
+// bodyMemberRelationship reports whether subject is a relationship element an expression body's
+// member owns, which is checked against the member's collapsed properties as any member's is.
+func (d *decoder) bodyMemberRelationship(subject rdf.Term) bool {
+	if !impliedRelationshipMetaclasses[d.metaclass(subject)] {
+		return false
+	}
+	owner := firstIRI(d.graph, subject, pOwningRelatedElement)
+	return owner.IsIRI() && mappingExpressionBodyMemberSubject(d.graph, owner)
 }
 
 // declaredMembership reports whether a Membership is owned by a declared
@@ -1243,6 +1257,33 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// statementPart reports whether a node is structure a statement's head writes: a flow's end, a
+// parameter an assignment owns, or a feature nested in either.
+func (d *decoder) statementPart(node rdf.Term) bool {
+	// An assignment's target parameter nests its feature and the feature accessed: three levels at most.
+	for range 3 {
+		if d.metaclass(node) == mFlowEnd {
+			return true
+		}
+		if d.metaclass(node) != mReferenceUsage {
+			return false
+		}
+		_, owner := d.ownership(node)
+		if d.metaclass(owner) == mAssignment {
+			return true
+		}
+		node = owner
+	}
+	return false
+}
+
+// ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
+// connector states as its connectorEnd: a structural edge the head reads, never an expression.
+func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
+	return triple.Object.IsIRI() && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+		slices.Contains(d.graph.Objects(triple.Subject, rdf.SysML+pConnectorEnd), triple.Object)
+}
+
 // resolveExpression renders one triple's expression-valued property as notation
 // on the element it belongs to.
 func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.Term, valueTargets map[string]string, directValues map[string]rdf.Term) error {
@@ -1265,11 +1306,23 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if d.derivedConnectorFeature(triple) {
 		return nil
 	}
+	if d.ownedConnectorEnd(triple) {
+		return nil
+	}
 	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
 		// A `for` loop's variable is the feature its head declares, not an expression.
 		return nil
 	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
+		return nil
+	}
 	if !d.isExpressionNode(triple.Object) {
+		return nil
+	}
+	if d.statementPart(triple.Object) {
+		// An assignment's parameter and a flow's end are the statement's structure, which the
+		// lists deriving them restate: no property holding one is an expression to render.
 		return nil
 	}
 	isChain, err := d.chainFeatureTerm(triple.Object)
@@ -1967,6 +2020,9 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 		return "", err
 	}
 	if len(members) == 0 {
+		if d.boolOf(el, rdf.OpenSysML+xHasBody) {
+			return head + " {}", nil
+		}
 		return head + ";", nil
 	}
 	return head + " { " + strings.Join(members, " ") + " }", nil
@@ -1975,7 +2031,8 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 // expressionElement stands for an expression node written inside element in:
 // the node's own properties, read where in's references are.
 func (d *decoder) expressionElement(node rdf.Term, in *element) *element {
-	return &element{iri: node.Value, qname: in.qname, scope: in.scope, expressions: map[string]string{}}
+	// What the element form of an expression body's member declares is written by the expression.
+	return &element{iri: node.Value, qname: in.qname, scope: in.scope, inExpression: in.inExpression, expressions: map[string]string{}}
 }
 
 func typeDescription(metaclass string) string {
@@ -2201,9 +2258,9 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" {
-		// `xs->forAll {…}`, `xs->reduce '+'`, `F {…}`: the one operand written
-		// without parentheses is private, unlike an argument list's.
+	if hasFunction && hasReceiver && len(terms) == 1 && terms[0].private && terms[0].name == "" {
+		// `xs->forAll {…}`, `xs->reduce '+'`: the one operand written without parentheses is private. With no receiver
+		// `F({…})` is written: braces after a name are its declaration's body, not the name's.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {

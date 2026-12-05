@@ -30,6 +30,9 @@ type libraryIndex struct {
 	// the element form of each of its documents a reader asked for.
 	source libs.Source
 	forms  sync.Map // document name -> *libraryDocumentForm
+	// elements is the generated index of the ids the catalogs derive none of; nil for
+	// a library the index was not generated from, whose ids it leaves unnamed.
+	elements func() *libraryElementIndex
 }
 
 // stubMetaclass is libraryStubMetaclass for sym under the index's lock.
@@ -66,12 +69,24 @@ var (
 func sharedLibraryIndex() *libraryIndex {
 	sharedLibraryIndexOnce.Do(func() {
 		base, source := libs.SharedLibrary()
-		resolver := resolve.New(base)
-		model := semantics.NewModel(resolver)
-		catalog := identity.LibraryCatalogWithOpenSysML(base)
-		sharedLibraryIndexV = &libraryIndex{model: model, resolver: resolver, catalog: catalog, anonymous: identity.AnonymousMemberIndex(model, catalog), source: source}
+		sharedLibraryIndexV = newLibraryIndex(base, source, bundledLibraryElementIndex)
 	})
 	return sharedLibraryIndexV
+}
+
+// newLibraryIndex reads the frozen library base holds, whose text source serves, with
+// the element index generated for it: one generated from other files names none of its ids.
+func newLibraryIndex(base *symbols.Index, source libs.Source, generated []byte) *libraryIndex {
+	resolver := resolve.New(base)
+	model := semantics.NewModel(resolver)
+	catalog := identity.LibraryCatalogWithOpenSysML(base)
+	return &libraryIndex{
+		model: model, resolver: resolver, catalog: catalog, anonymous: identity.AnonymousMemberIndex(model, catalog), source: source,
+		elements: sync.OnceValue(func() *libraryElementIndex {
+			index, _ := decodeLibraryElementIndex(generated, source)
+			return index
+		}),
+	}
 }
 
 // addReferencedLibraryStubs states, for every library element the graph or a
@@ -212,6 +227,31 @@ func addLibraryStub(graph *rdf.Graph, index *libraryIndex, subject rdf.Term, id 
 	return false
 }
 
+// bundledLibraryID reports whether the bundled standard library gives subject's id to an
+// element or membership, so that a bare reference to it reads back without its stub.
+func bundledLibraryID(subject rdf.Term) bool {
+	id, ok := rdf.SubjectID(subject)
+	if !ok {
+		return false
+	}
+	index := sharedLibraryIndex()
+	if library, ok := index.catalog.Element(id); ok && library.Symbol != nil {
+		return true
+	}
+	if library, ok := index.catalog.OwningMembership(id); ok && library.Symbol != nil {
+		return true
+	}
+	if alias, ok := index.anonymous.AliasMembership(id); ok {
+		_, ok := index.aliasTarget(alias)
+		return ok
+	}
+	if _, ok := index.anonymous.Element(id); ok {
+		return true
+	}
+	_, ok = index.anonymous.OwningMembership(id)
+	return ok
+}
+
 func addNamedLibraryStub(graph *rdf.Graph, subject rdf.Term, library *identity.LibraryElement, metaclass string) {
 	if graph.HasProperty(subject, rdf.SysML+pElementID) {
 		return
@@ -261,7 +301,7 @@ func libraryStubMetaclass(model *semantics.Model, sym *symbols.Symbol) string {
 	if metaclass := model.MetaclassOf(sym); metaclass != nil && metaclass.Named() {
 		return metaclass.Name
 	}
-	return declaredMetaclass(sym.Decl)
+	return declaredMetaclass(sym.Decl, kermlSymbol(sym))
 }
 
 // apiJSONCompletedReferenceIDs are the ids the completed derived properties of

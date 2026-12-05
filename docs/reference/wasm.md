@@ -5,12 +5,13 @@ for, how to build and run them, what works in them, and what a WebAssembly host 
 with the message each limitation answers with, so a refusal is never mistaken for a defect.
 
 Stable releases ship `sysml-wasm.wasm` and `sysml-prod.wasm.gz` (the gzip-compressed
-browser build of the `sysml` REPL) with their matching `wasm_exec.js`, list all three
-in the signed `SHA256SUMS.txt`, and cover them with SLSA provenance.
-Nightly snapshots list the same assets in their cosign-signed checksum
-manifest; like every nightly asset, they have no SLSA provenance. The npm
-package `@openmbee/opensysml-wasm` carries all three assets. Other WebAssembly builds
-remain available from source for hosts that run modules rather than executables.
+browser build of the `sysml` REPL) with their matching `wasm_exec.js`, their Brotli forms
+`sysml-wasm.wasm.br` and `sysml-prod.wasm.br`, and list all of them in the signed
+`SHA256SUMS.txt`; the release's SLSA provenance covers the assets it publishes. Nightly
+snapshots list the same assets in their cosign-signed checksum manifest; like every nightly
+asset, they have no SLSA provenance. The npm package `@openmbee/opensysml-wasm` carries all
+five assets. Other WebAssembly builds remain available from source for hosts that run modules
+rather than executables.
 
 ## Building
 
@@ -27,7 +28,13 @@ information a native build carries:
 bin/wasm/wasip1/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/{sysml,sysml-lsp,sysml-grpc,sysml-engine,sysml-syntax,sysml-core,sysml-wasm}.wasm
 bin/wasm/js/wasm_exec.js      # the runtime a browser page includes
+bin/wasm/{js,wasip1}/sysml-lsp.wasm.br   # the lean language server, Brotli-compressed
 ```
+
+`build-wasm` writes the language server's Brotli form beside its module; `build-release-wasm`
+and `docs-engine-assets` write Brotli forms of the modules they ship. A server that serves
+`Content-Encoding: br` should prefer them, because Brotli is about a quarter smaller than gzip
+for these modules.
 
 `wasm_exec.js` is the library, not a runner: a page loads it with a `<script>` tag, and Node
 runs these modules with `$(go env GOROOT)/lib/wasm/wasm_exec_node.js`, which loads its own copy
@@ -142,8 +149,10 @@ It also serves `RenderView`, returning drawing data for a declared view or a tar
 pseudo-view, as the protojson of the `RenderViewResponse`
 [`sysml-grpc` answers the RPC with](wire-contract.md#renderview): the same `nodes`, `edges`,
 `rows`, `notes`, `canvas`, `notices` and `shown`, each node's placement under `geometry` and
-its colours under `style`, and each node, edge and row's declaration under `origin`. A typed
-client decodes either transport's answer alike. A request names the cached model and a
+its colours under `style`, and each node, edge and row's declaration under `origin`. The one
+field the engine leaves out is `elementId` on a node, port or edge: the service reads it from
+the converter's element ids, and neither `sysml-engine` nor `sysml-wasm` links the converter.
+A typed client decodes either transport's answer alike. A request names the cached model and a
 declared view's qualified name or the target of a pseudo-view:
 
 ```json
@@ -278,6 +287,8 @@ diagnostics and shared symbol facts.
 - `GetDiagnostics` returns the parser and validation diagnostics for a cached model.
 - `GetSymbol` returns the symbol's type, multiplicity, specialization and attribute facts, and
   the ids of its children, an unnamed member by its position (`Owner::@N`) as the service names it.
+  A member no scope declares (a transition's link parameter, trigger, guard, succession and
+  `transitionLink`) is listed under the element form's `@id`, which the core links the exporter to mint.
   `lookup` states whether `symbolId` is a qualified name (`LOOKUP_KIND_QUALIFIED_NAME`) or an
   element id (`LOOKUP_KIND_ELEMENT_ID`), each read only as that kind; without it the string is
   read name first, as the service's
@@ -335,7 +346,7 @@ The module retains the 16 most recently used models; an evicted hash is evicted 
 `undetermined_value`, `performer`, `big_int_values`, `render_view`, `state_trace`,
 `action_trace`, `render_document`, `render_document_html`, `render_document_asciidoc`,
 `render_document_file_name`, `render_view_form`, `symbol_annotating_metadata`,
-`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`.
+`symbol_lookup_kind`, `symbol_member_direction`, `coordinate_frame_values`, `render_node_shape`.
 
 The `js` build installs one synchronous host surface, `globalThis.sysmlWasm`, with
 `version` and `call(method, paramsJSON)`. The call returns a JSON-RPC envelope string.
@@ -343,8 +354,10 @@ Passing `-stdio` selects the sequential, `Content-Length`-framed JSON-RPC pipe i
 native and `wasip1` builds always use that pipe. Every other method answers Unimplemented
 with `<Method> is not served by sysml-wasm: it is served by sysml-grpc`.
 
-Measured on a `go1.25.11` `js/wasm` build with `-s -w -trimpath`: 35,311,967 raw bytes,
-8,722,361 bytes gzipped with gzip `-9`, and 6,087,934 bytes with Brotli `-q 11`.
+It is built without inlining in the module's own packages (`COMBINED_WASM_GCFLAGS` in the
+Makefile) to keep the download small. Measured on a `go1.27.4` `js/wasm` build with
+`-s -w -trimpath`: 47,230,036 raw bytes, 10,753,735 bytes gzipped with gzip `-9` (12,416,862
+with inlining), and about 7.9 MB with Brotli.
 
 The documentation homepage runs on this module. `make docs-engine-assets` builds it from
 the tree into `docs/assets/sysml-wasm.wasm.gz` (and the REPL's `sysml-repl.wasm.gz`), and
@@ -357,6 +370,33 @@ release carrying `render_view` and `state_trace` is published, pointing the site
 one-line change — with `data-osml-wasm-exec` pointed at the `wasm_exec.js` of the same
 package, since a module runs only under the `wasm_exec.js` of the Go toolchain that built it.
 
+## The language server
+
+`sysml-lsp` runs at `-stdio` on both targets. The WebAssembly module is the **lean core**: it
+serves every standard LSP method and `opensysml/relatedElements`, and leaves the diagram,
+document, debug, model-edit and import-diagram extensions to the native binary. A client that
+needs those on a page uses the combined `sysml-wasm` module, which already serves
+`RenderView`, `RenderDocument`, `ExecuteAction` and `ExecuteState`.
+
+The lean module is compiled with `-tags sysml_lsp_core`, writes LSP messages through the
+protocol library's reflection encoder instead of its generated append encoders, and compiles
+every package without inlining. The PDF backend, repository-sync package, Graphviz process
+launcher and execution/document stack are not linked, and the WebAssembly build inflates the
+gzipped library snapshot once at startup. The native `sysml-lsp` keeps the full feature set,
+the generated encoders and the plain snapshot.
+
+Build the full WebAssembly module instead with an empty tag override:
+
+```bash
+make build-wasm-js LSP_WASM_TAGS=   # the full WebAssembly language server
+```
+
+Measured on a `go1.27.4` `js/wasm` build of this tree with `-s -w -trimpath`: the lean core is
+36,024,203 raw bytes, 7,570,303 bytes gzipped with gzip `-9`, and 5,598,699 bytes with Brotli
+`-q 11`; the full module built without the tag is 55,290,671 raw, 11,313,629 gzipped and
+8,231,569 Brotli. The wasm gate embeds the library snapshot it generates for the run and
+measures 36,024,195 raw / 7,639,241 gzipped for the lean core.
+
 ## What works
 
 Everything that is the language implementation rather than the host around it:
@@ -364,7 +404,8 @@ Everything that is the language implementation rather than the host around it:
 - `-validate`, `-e`/`-eval`, `-query`, `-convert`, `-render` and every document form but PDF,
   `-engines`, and the rest of [the CLI](cli.md);
 - the [prompt](../guide/04-repl.md), reading a line at a time from whatever the host wires up;
-- `sysml-lsp -stdio`, the whole language server protocol over standard input and output;
+- `sysml-lsp -stdio`, the standard language server protocol and `opensysml/relatedElements`
+  (the native binary adds the diagram, document, debug, model-edit and import-diagram methods);
 - `sysml-grpc -transport stdio`, the service over the same framing, with its JSON-RPC bodies.
 
 ## What does not

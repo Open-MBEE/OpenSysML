@@ -32,7 +32,7 @@ import org.openmbee.mdk.magic.source.V1MdzipSource;
 import org.openmbee.mdk.magic.source.V2TextualSource;
 import org.openmbee.opensysml.ConnectionOptions;
 
-/** Drives "Run query" answers written as QVTS::QueryResult views, and document rendering, through the real service. */
+/** Drives "Run query" answers written as QVTSView::QueryResult views, and document rendering, through the real service. */
 class ResultViewEndToEndTest {
   private static Engine engine;
 
@@ -235,7 +235,7 @@ class ResultViewEndToEndTest {
 
     IllegalArgumentException neither = assertThrows(IllegalArgumentException.class,
         () -> engine.render(source, "Lander::lander", directory, () -> false));
-    assertEquals("Lander::lander is neither a DocumentQueries::Document nor a QVTS::QueryResult view", neither.getMessage());
+    assertEquals("Lander::lander is neither a DocumentQueries::Document nor a QVTSView::QueryResult view", neither.getMessage());
     assertTrue(engine.render(source, "QVTSDemo::MassReport", directory, () -> true).isEmpty(), "a cancelled rendering writes nothing");
   }
 

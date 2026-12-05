@@ -2,14 +2,18 @@ package markup
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/docplan/markup/markuptest"
 )
@@ -296,7 +300,7 @@ func TestAsciiDocUnreadableAnswer(t *testing.T) {
 // an unsupported language.
 func TestAsciiDocMissingConverter(t *testing.T) {
 	t.Setenv(AsciiDocEnv, filepath.Join(t.TempDir(), "no-such-converter"))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing {
 		t.Fatalf("error = %v, want the converter missing", err)
@@ -315,7 +319,7 @@ func TestAsciiDocMissingConverter(t *testing.T) {
 func TestAsciiDocMissingDefaultConverterNamesPath(t *testing.T) {
 	t.Setenv(AsciiDocEnv, "")
 	t.Setenv("PATH", t.TempDir())
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || !tool.Missing || tool.Named || tool.Tool != asciiDocTool {
 		t.Fatalf("error = %v, want the default converter %s missing", err, asciiDocTool)
@@ -359,8 +363,7 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("no sh to run the fake converter")
 	}
-	path := filepath.Join(t.TempDir(), "asciidoctor-json")
-	script := "#!/bin/sh\ncat >/dev/null\n"
+	script := "cat >/dev/null\n"
 	if stderr != "" {
 		script += "printf '%s\\n' " + shellQuote(stderr) + " >&2\n"
 	}
@@ -368,7 +371,14 @@ func fakeConverter(t *testing.T, stdout, stderr string, code int) string {
 		script += "printf '%s' " + shellQuote(stdout) + "\n"
 	}
 	script += "exit " + string(rune('0'+code)) + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil { // #nosec G306 -- an executable test double
+	return scriptConverter(t, script)
+}
+
+// scriptConverter is a converter that runs the shell script given.
+func scriptConverter(t *testing.T, script string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "asciidoctor-json")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script), 0o700); err != nil { // #nosec G306 -- an executable test double
 		t.Fatal(err)
 	}
 	return path
@@ -381,7 +391,7 @@ func shellQuote(s string) string {
 // A converter that exits non-zero fails the parse with its message.
 func TestAsciiDocConverterFailure(t *testing.T) {
 	t.Setenv(AsciiDocEnv, fakeConverter(t, "", "asciidoctor: FAILED: unterminated block", 1))
-	_, err := AsciiDoc{}.Parse("a\n")
+	_, err := AsciiDoc{}.Parse(context.Background(), "a\n")
 	var tool *ToolError
 	if !errors.As(err, &tool) || tool.Missing || !strings.Contains(tool.Error(), "unterminated block") {
 		t.Fatalf("error = %v, want the converter failing with its message", err)
@@ -400,7 +410,7 @@ func TestAsciiDocParsesThroughTheConverter(t *testing.T) {
 	if !ok {
 		t.Fatal("no AsciiDoc parser")
 	}
-	got, err := p.Parse(body)
+	got, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +428,7 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 		t.Fatalf("no recorded bodies: %v", err)
 	}
 	for _, name := range bodies {
-		output, err := runAsciiDoc(readFixture(t, name))
+		output, err := runAsciiDoc(context.Background(), readFixture(t, name))
 		var tool *ToolError
 		if errors.As(err, &tool) && tool.Missing {
 			if required := os.Getenv(toolchainRequiredEnv); required != "" {
@@ -434,7 +444,268 @@ func TestAsciiDocInstalledConverterMatchesTheFixture(t *testing.T) {
 			t.Errorf("the installed converter answers\n%s\nwhere %s records\n%s", output, recorded, want)
 		}
 	}
-	if _, err := (AsciiDoc{}).Parse("= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
+	if _, err := (AsciiDoc{}).Parse(context.Background(), "= Title\n\nbody\n"); err == nil || !strings.Contains(err.Error(), "document header") {
 		t.Errorf("a document header parsed: %v", err)
+	}
+}
+
+// A macro's label repeating the next macro's target is not where that target
+// is written: each reference run spans its own target.
+func TestAsciiDocTargetIsNotFoundInAnEarlierLabel(t *testing.T) {
+	body := "sysml:ref[Optics::mirror, Optics::mount] sysml:ref[Optics::mount]\n"
+	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+		`{"kind":"ref","target":"Optics::mirror","text":"Optics::mount"},` +
+		`{"kind":"text","style":"plain","text":" "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""}]}]}`
+	blocks, err := decodeAsciiDoc(body, []byte(answer))
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+	}
+	var starts []int
+	for _, run := range blocks[0].Runs {
+		if run.Kind == RunRef {
+			starts = append(starts, run.Span.Start)
+		}
+	}
+	want := []int{strings.Index(body, "Optics::mirror"), strings.LastIndex(body, "Optics::mount")}
+	if !slices.Equal(starts, want) {
+		t.Errorf("the targets are placed at %v, want %v", starts, want)
+	}
+}
+
+// A bare URL after an opening bracket does not take the bracket closing a later
+// macro for its own: each macro's target is found where it is written.
+func TestAsciiDocTargetIsFoundAfterABracketedURL(t *testing.T) {
+	body := "See [https://example.org and sysml:ref[Optics::mount] or sysml:ref[Optics::mount]\n"
+	answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+		`{"kind":"text","style":"plain","text":"See ["},` +
+		`{"kind":"link","target":"https://example.org","text":"https://example.org"},` +
+		`{"kind":"text","style":"plain","text":" and "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""},` +
+		`{"kind":"text","style":"plain","text":" or "},` +
+		`{"kind":"ref","target":"Optics::mount","text":""}]}]}`
+	blocks, err := decodeAsciiDoc(body, []byte(answer))
+	if err != nil || len(blocks) != 1 {
+		t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+	}
+	var starts []int
+	for _, run := range blocks[0].Runs {
+		if run.Kind == RunRef {
+			starts = append(starts, run.Written.Start)
+		}
+	}
+	want := []int{strings.Index(body, "Optics::mount"), strings.LastIndex(body, "Optics::mount")}
+	if !slices.Equal(starts, want) {
+		t.Errorf("the targets are placed at %v, want %v", starts, want)
+	}
+}
+
+// TestAsciiDocTargetIsReadAsWritten pins that a model link's target is the body's spelling:
+// the converter answers `&gt;` both for a `>` and for a reference the body writes itself.
+func TestAsciiDocTargetIsReadAsWritten(t *testing.T) {
+	for _, written := range []string{"Demo::'a>b&c'", "Demo::'a&gt;b&amp;c'", "Demo::'a&gt;b&c'", "Demo::'a>b&amp;c'"} {
+		body := "See <<" + written + ",m>> now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See "},` +
+			`{"kind":"xref","target":"Demo::'a&gt;b&amp;c'","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+		}
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunText {
+				continue
+			}
+			if run.Destination != written || body[run.Written.Start:run.Written.Stop] != written {
+				t.Errorf("target %q written at %v, want %q where the body writes it", run.Destination, run.Written, written)
+			}
+		}
+	}
+}
+
+// TestAsciiDocTargetIsFoundAtItsLinkAfterTheSameNameInText pins that a target is placed
+// at its link, not at text before it the converter's substitution kept locate from passing.
+func TestAsciiDocTargetIsFoundAtItsLinkAfterTheSameNameInText(t *testing.T) {
+	for _, link := range []string{"<<pkg::'a&gt;b'>>", "<<pkg::'a&gt;b',m>>", "xref:pkg::'a&gt;b'[m]", "sysml:ref[pkg::'a&gt;b']", `sysml:ref["pkg::'a&gt;b'"]`} {
+		kind := "xref"
+		if strings.HasPrefix(link, "sysml:") {
+			kind = "ref"
+		}
+		body := "See pkg::'a>b' " + link + " now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See pkg::'a&gt;b' "},` +
+			`{"kind":"` + kind + `","target":"pkg::'a&gt;b'","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+		}
+		for _, run := range blocks[0].Runs {
+			if run.Kind != RunRef {
+				continue
+			}
+			if want := "pkg::'a&gt;b'"; run.Destination != want || run.Written.Start < strings.Index(body, link) || body[run.Written.Start:run.Written.Stop] != want {
+				t.Errorf("%s: target %q written at %v, want %q in the link", link, run.Destination, run.Written, want)
+			}
+		}
+	}
+}
+
+// TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText pins that a target is placed at
+// its link when text before it writes the same name in a word a substitution rewrote.
+func TestAsciiDocTargetIsFoundAtItsLinkAfterSubstitutedText(t *testing.T) {
+	for _, link := range []string{"<<pkg::mount>>", "<<pkg::mount,m>>", "xref:pkg::mount[m]", "sysml:ref[pkg::mount]", `sysml:ref["pkg::mount"]`} {
+		kind := "xref"
+		if strings.HasPrefix(link, "sysml:") {
+			kind = "ref"
+		}
+		body := "See pkg::mount... " + link + " now\n"
+		answer := `{"blocks":[{"kind":"paragraph","line":1,"runs":[` +
+			`{"kind":"text","style":"plain","text":"See pkg::mount…\u200b "},` +
+			`{"kind":"` + kind + `","target":"pkg::mount","text":"m"},` +
+			`{"kind":"text","style":"plain","text":" now"}]}]}`
+		blocks, err := decodeAsciiDoc(body, []byte(answer))
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("decodeAsciiDoc = %v, %v", blocks, err)
+		}
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunRef && (run.Written.Start < strings.Index(body, link) || body[run.Written.Start:run.Written.Stop] != "pkg::mount") {
+				t.Errorf("%s: target written at %v, want it in the link", link, run.Written)
+			}
+		}
+	}
+}
+
+// TestAsciiDocInstalledConverterPlacesALinkBesideProse runs each link form beside prose the
+// converter substitutes in or that spells the target: the link is placed at its own target.
+func TestAsciiDocInstalledConverterPlacesALinkBesideProse(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	forms := []string{"sysml:ref[%s]", "sysml:ref[%s,the mount]", `sysml:ref["%s"]`, "sysml:ref[ %s]", "sysml:value[%s]", "<<%s>>", "<<%s,the mount>>", "xref:%s[the mount]",
+		"sysml:ref[target=%s]", `sysml:ref[target="%s"]`, "sysml:ref[label=x,target=%s]", "sysml:ref[ target = %s ]", "sysml:ref[\t%s\t]",
+		"sysml:value[target=%s]", "sysml:value[\t%s\t]", "xref:%s#[the mount]", "<<%s#>>", "<<%s#,the mount>>", "xref:#%s[the mount]", "<<#%s>>", "<<#%s,the mount>>",
+		// Text that reads as the link and is none, before it: a comment line, a character reference, an escape.
+		"this\n// sysml:ref[%[1]s]\nand sysml:ref[%[1]s]", "this\n// <<%[1]s>>\nand <<%[1]s>>", "&#115;ysml:ref[%[1]s] and sysml:ref[%[1]s]", "sysml:ref&#91;%[1]s] and sysml:ref[%[1]s]",
+		"https://x.org/ref[target=%[1]s] and sysml:ref[target=%[1]s]", "https://x.org/value[%[1]s] and sysml:value[%[1]s]", "link:ref[%[1]s] and sysml:ref[%[1]s]",
+		"https://x.org/xref:%[1]s[it] and xref:%[1]s[it]", "link:xref:%[1]s[it] and xref:%[1]s[it]", "mailto:xref:%[1]s[it] and xref:%[1]s[it]",
+		"https://x.org/a[it]<<%[1]s>>", "link:x[it]xref:%[1]s[it]", "mailto:x@y.org[it]<<%[1]s,it>>", "https://x.org/a]<<%[1]s>>", "https://x.org/a[it]sysml:ref[%[1]s]",
+		`pass:[sysml:ref[%[1]s\]] and sysml:ref[%[1]s]`, "++sysml:ref[%[1]s]++ and sysml:ref[%[1]s]", "$$sysml:ref[%[1]s]$$ and sysml:ref[%[1]s]",
+		`\sysml:ref[%[1]s] and sysml:ref[%[1]s]`,
+	}
+	prose := []string{
+		"(C)", "(R)", "(TM)", "a -- b", "wait...", "a -> b", "a => b", "a <- b", "a <= b", `"quoted"`, "'single'", "it's",
+		"{nbsp}", "{empty}", "{sp}mount", "&copy;", "&#169;", "a &gt; b & c < d", "pkg::mount", "mount", "m", "©", "pkg::'a&gt;b'",
+		"pkg::'a>b'", "'(C)'", "'...'", "*bold* _em_ `mono`", "+sysml:ref[pkg::mount]+", "+<<pkg::mount>>+", "sysml xref ref value",
+	}
+	// The converter reads the first names as written in every form; it may substitute in the rest.
+	const written = 11
+	names := []string{"mount", "m", "s", "x", "e", "lue", "sysml", "'©'", "'…'", "'a b'", "'a→b'", "'a>b'", "'a&gt;b'", "'a&b'", "'(C)'", "'...'", "'a--b'", "'a->b'", "'it''s'"}
+	placed, unread := 0, 0
+	for _, form := range forms {
+		for _, words := range prose {
+			// One paragraph a case, so that a conversion reads them all.
+			var body strings.Builder
+			var at []int
+			var cases [][2]string
+			var musts []bool
+			for n, name := range names {
+				// A blank ends a web link's target, and the reference in it is then one of its own.
+				if strings.Contains(name, " ") && strings.Contains(form, "xref:%[1]s[it] and") {
+					continue
+				}
+				target := "pkg::" + name
+				link := fmt.Sprintf(form, target)
+				for _, sides := range [][2]string{{words + " ", " now"}, {"See ", " " + words}, {words + " ", " " + words}} {
+					at = append(at, body.Len()+len(sides[0])+strings.LastIndex(link, target))
+					cases = append(cases, [2]string{sides[0] + link + sides[1], target})
+					musts = append(musts, n < written)
+					body.WriteString(sides[0] + link + sides[1] + "\n\n")
+				}
+			}
+			blocks, err := AsciiDoc{}.Parse(context.Background(), body.String())
+			if err != nil || len(blocks) != len(cases) {
+				unread++
+				t.Logf("%s beside %q is not read: %d blocks, %v", form, words, len(blocks), err)
+				continue
+			}
+			for i, block := range blocks {
+				must := musts[i]
+				var links []Run
+				for _, run := range block.Runs {
+					if run.Kind == RunRef || run.Kind == RunValue {
+						links = append(links, run)
+					}
+				}
+				if len(links) != 1 {
+					if must {
+						t.Errorf("%q reads %d links", cases[i][0], len(links))
+					}
+					continue
+				}
+				switch run, target := links[0], cases[i][1]; {
+				case run.Written == Span{} && !must:
+				case run.Written.Start != at[i] || body.String()[run.Written.Start:run.Written.Stop] != target || run.Destination != target:
+					t.Errorf("%q places %q at %v, want %q at %d", cases[i][0], run.Destination, run.Written, target, at[i])
+				default:
+					placed++
+				}
+			}
+		}
+	}
+	t.Logf("%d links placed, %d tables not read", placed, unread)
+}
+
+// TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink writes two references to one name against
+// the bracket closing a web link, one spelled with a character reference: each is placed where it is written.
+func TestAsciiDocInstalledConverterPlacesALinkAgainstAWebLink(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	for body, targets := range map[string][]string{
+		"See https://x.org/a[it]<<pkg::'a&gt;b'>> and <<pkg::'a>b'>> now.\n":                      {"pkg::'a&gt;b'", "pkg::'a>b'"},
+		"See link:x[it]xref:pkg::'a&gt;b'[it] and xref:pkg::'a>b'[it] now.\n":                     {"pkg::'a&gt;b'", "pkg::'a>b'"},
+		"See mailto:x@y.org[it]<<pkg::'a>b',it>> and https://x.org/a[it]<<pkg::'a&gt;b'>> now.\n": {"pkg::'a>b'", "pkg::'a&gt;b'"},
+	} {
+		blocks, err := AsciiDoc{}.Parse(context.Background(), body)
+		if err != nil || len(blocks) != 1 {
+			t.Fatalf("%q: %d blocks, %v", body, len(blocks), err)
+		}
+		var written, want []string
+		for _, run := range blocks[0].Runs {
+			if run.Kind == RunRef {
+				written = append(written, fmt.Sprintf("%d:%s", run.Written.Start, body[run.Written.Start:run.Written.Stop]))
+			}
+		}
+		for _, target := range targets {
+			want = append(want, fmt.Sprintf("%d:%s", strings.Index(body, target), target))
+		}
+		if !slices.Equal(written, want) {
+			t.Errorf("%q: links written at %v, want %v", body, written, want)
+		}
+	}
+}
+
+// TestAsciiDocInstalledConverterRefusesAMacroInsideATarget runs a cross reference a web
+// link's target cuts short: the converter answers that it reads no such body, at once.
+func TestAsciiDocInstalledConverterRefusesAMacroInsideATarget(t *testing.T) {
+	if _, err := runAsciiDoc(context.Background(), "body\n"); err != nil {
+		if required := os.Getenv(toolchainRequiredEnv); required != "" {
+			t.Fatalf("%s=%s but %v", toolchainRequiredEnv, required, err)
+		}
+		t.Skipf("AsciiDoc converter not installed: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	_, err := runAsciiDoc(ctx, "See https://x.org/xref:a b[it] and xref:c[it] now.\n")
+	if err == nil || !strings.Contains(err.Error(), "an inline macro inside the target of another is not supported") {
+		t.Fatalf("runAsciiDoc = %v, want the converter's refusal of the nested macro", err)
 	}
 }

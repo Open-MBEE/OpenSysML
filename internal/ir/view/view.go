@@ -158,7 +158,7 @@ type Renderer struct {
 	// depth, when set, overrides the depth every view states (SetDepth).
 	depth int
 	// filters caches each view's filter conditions for its walks.
-	filters map[*symbols.Symbol][]symbols.ElementFilter
+	filters map[*symbols.Symbol]walkFilter
 	// queryMembers reuses effective members across drawn-set queries of one model.
 	queryMembers           map[*symbols.Symbol][]*symbols.Symbol
 	queryGraph             *treeQueryGraph
@@ -170,6 +170,8 @@ type Renderer struct {
 	included []*symbols.Symbol
 	// performers caches, by performed action, the elements performing it.
 	performers map[symbols.ElementKey][]*symbols.Symbol
+	// ids is the table element ids are read from, nil for a rendering that carries none.
+	ids ElementIDs
 	// laneHolders caches, by performer, the actions whose nodes it performs.
 	laneHolders map[symbols.ElementKey]map[symbols.ElementKey]bool
 }
@@ -350,6 +352,9 @@ func (k EdgeKind) String() string {
 type Node struct {
 	// ID identifies the node within its rendering, and is what an edge names.
 	ID string
+	// ElementID is the declared element's durable id (identityOf), stable across renderings.
+	// Unlike ID it is not local to this rendering; empty when none is declared.
+	ElementID string
 	// Kind is what the notation calls the element — "part def", "state",
 	// "fork" — never a Go type name.
 	Kind string
@@ -388,6 +393,9 @@ type Node struct {
 	// the notation prefixes its name with `^`, and a folding that hides it hides nothing
 	// of the owner's. A redefining usage the owner declares is its own, not inherited.
 	Inherited bool
+	// InheritedBy is the owner an inherited node is drawn as a member of — a case's role,
+	// a state or step of a general's body: a Layout about its name there places it.
+	InheritedBy Origin
 	// Parallel marks a state whose substates run in parallel (`state s parallel { … }`):
 	// the notation writes «parallel» after the name in its name compartment.
 	Parallel bool
@@ -432,6 +440,8 @@ type Node struct {
 	Verdict string
 	// verdictStyled marks a Style taken from the Verdict, not from the model.
 	verdictStyled bool
+	// step marks a node of a behavior's flow, which the nodes its edges reach place when it has no name.
+	step bool
 }
 
 // Port is a feature drawn on a node's border: an input or output pin of an
@@ -440,6 +450,9 @@ type Node struct {
 type Port struct {
 	// ID identifies the port within its rendering, and is what an edge names.
 	ID string
+	// ElementID is the declared feature's EffectiveID; empty when none declares it.
+	// It is distinct from the port's render-local ID.
+	ElementID string
 	// Name is the pin's name, as the notation writes it.
 	Name string
 	// NameSynthesized marks a name the model did not give, which a form
@@ -515,6 +528,9 @@ func (p Port) label() string {
 
 // Edge joins two nodes of a rendering.
 type Edge struct {
+	// ElementID is the declared connection's EffectiveID; empty when none declares it.
+	// It names the declaration, not the edge within this rendering.
+	ElementID string
 	// From and To are node IDs.
 	From string
 	To   string
@@ -538,6 +554,9 @@ type Edge struct {
 	// Origin is where the connection, transition, succession or flow was
 	// declared, the zero Origin for one with no locatable declaration.
 	Origin Origin
+	// InheritedBy is the owner the edge of an inherited member is drawn for — a case's
+	// role: a Route naming the member as that owner's steers it.
+	InheritedBy Origin
 	// Route is the waypoints the edge follows, from the Route annotation of the
 	// element it was declared as; empty leaves the routing to the writer.
 	Route []Point
@@ -549,11 +568,17 @@ type Edge struct {
 	openFrom, openTo bool
 	// row is the compartment row a folded membership edge leaves, greyed once the edge is drawn.
 	row string
+	// libraryMember marks the membership of a usage the standard library declares.
+	libraryMember bool
 }
 
 // Rendering is what a view or run renders to. It is a value, not a live view of
 // the model: nothing in it points back into the AST.
 type Rendering struct {
+	// owners are the elements whose nodes the walk is drawing in, outermost first.
+	owners []*symbols.Symbol
+	// owned are the declarations of the elements drawn as members of the node they nest in.
+	owned map[ast.Node]bool
 	// View is the rendered view, by qualified name as the notation writes it.
 	View string
 	// Kind is the rendering produced.
@@ -580,7 +605,7 @@ type Rendering struct {
 	// recorded them.
 	Lanes []Lane
 	// Header is what a query-result rendering states about its run, in the
-	// order the QVTS library declares the attributes; nil for every other view.
+	// order the QVTSView library declares the attributes; nil for every other view.
 	Header []HeaderField
 	// RowOrigins is where each row's element was declared, one entry per row.
 	RowOrigins []Origin
@@ -609,6 +634,9 @@ type Rendering struct {
 	// Included is where each element drawn by SetIncluded rather than by the
 	// view was declared, in the order the renderer was given them.
 	Included []Origin
+	// IncludedPastFilters is where each included element the view's filter conditions
+	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
+	IncludedPastFilters []Origin
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -706,6 +734,13 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	}
 	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
+	if filters := r.walkFilters(view); !filters.none() {
+		for _, sym := range r.included {
+			if sym != nil && !r.passes(filters, sym) {
+				out.IncludedPastFilters = append(out.IncludedPastFilters, symbolOrigin(sym))
+			}
+		}
+	}
 	switch kind {
 	case KindTree:
 		r.renderTree(view, exposed, out)
@@ -752,6 +787,7 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	case KindTable, KindMatrix, KindSequence:
 		r.undrawnPicturesOf(view, out)
 	}
+	r.resolveElementIDs(out)
 	return out, nil
 }
 
@@ -799,6 +835,7 @@ func (r *Renderer) renderExposed(exposed []*symbols.Symbol, kind Kind, stated st
 	if out.Empty() && out.emptyReason == "" {
 		out.emptyReason = exposedReason(exposed, out)
 	}
+	r.resolveElementIDs(out)
 	return out, nil
 }
 
@@ -1247,6 +1284,16 @@ func referenceText(node ast.Node) string {
 // target, an accepted signal, a `via` port) as the notation does.
 func notationName(fqn string) string {
 	return source.QualifiedNameText(fqn)
+}
+
+// payloadName is the name a flow's payload goes by: the one its `of` clause writes, else the one a
+// payload declared without a name takes from the feature it redefines (`of :>> payload : T`).
+func payloadName(ends *ast.FlowEnds) string {
+	if name := qualifiedText(ends.Payload); name != "" {
+		return name
+	}
+	name, _ := ast.EffectiveName(ends.PayloadDecl)
+	return name
 }
 
 // qualifiedText renders a name reference as it was written, dotted chains

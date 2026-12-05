@@ -45,7 +45,17 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	if ids := cached.renderElementIDs(); ids != nil {
+		renderer.SetElementIDs(ids)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rendering, err := view.RenderNamed(renderer, req.View, cached.LookupDeclared)
+	// A caller gone during the rendering gets no answer, and nothing is written for it.
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		var selectionErr *view.SelectionError
 		if errors.As(err, &selectionErr) && selectionErr.Kind == view.SelectionNotFound {
@@ -54,14 +64,26 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	response := renderViewData(cached, rendering.DataWith(options))
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if !s.capabilities.has(CapabilityQueryResultView) {
 		response.Header = nil
+	}
+	if !s.capabilities.has(CapabilityRenderNodeShape) {
+		for _, node := range response.Nodes {
+			node.Shape = ""
+		}
 	}
 	if documentAsked && len(rendering.Header) > 0 {
 		if err := s.requireCapability(CapabilityQueryResultView); err != nil {
 			return nil, err
 		}
-		if response.Text, err = queryResultDocument(rendering, document); err != nil {
+		response.Text, err = queryResultDocument(rendering, document)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
+		}
+		if err != nil {
 			return nil, documentStatus(err)
 		}
 		return response, nil
@@ -84,6 +106,9 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		}))
 	}
 	written, err := rendering.WriteViewWith(form, options)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
@@ -156,14 +181,14 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 	}
 	for _, node := range data.Nodes {
 		item := &pb.RenderNode{
-			Id: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
+			Id: node.ID, ElementId: node.ElementID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Text: node.Text, StandIn: node.StandIn,
 			Parent: node.Parent, Compartment: node.Compartment, Origin: origins.span(node.Origin), Inherited: node.Inherited,
-			Arrow: node.Arrow, Parallel: node.Parallel,
+			Arrow: node.Arrow, Parallel: node.Parallel, Shape: string(node.Shape),
 		}
 		for _, port := range node.Ports {
 			item.Ports = append(item.Ports, &pb.RenderPort{
-				Id: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+				Id: port.ID, ElementId: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
 			})
 		}
 		if node.Geometry != nil {
@@ -180,7 +205,7 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 	for _, edge := range data.Edges {
 		item := &pb.RenderEdge{
 			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
-			Label: edge.Text(), Name: edge.Name, Kind: edge.Kind.String(), Origin: origins.span(edge.Origin),
+			Label: edge.Text(), Name: edge.Name, Kind: edge.Kind.String(), Origin: origins.span(edge.Origin), ElementId: edge.ElementID,
 		}
 		for _, point := range edge.Route {
 			item.Route = append(item.Route, &pb.RenderPoint{X: point.X, Y: point.Y})

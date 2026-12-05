@@ -450,7 +450,13 @@ done is refused with `CodeCanceled` or `CodeDeadlineExceeded`; a context that
 ends while a call is running withholds the answer the same way. What the engine
 does with the work depends on the call: a parse (`ParseSource`, `ParseFile`,
 `ParseDocuments`) and a conversion of a model of several documents stop at their
-next document or analysis pass and cache nothing, the runs, sweeps, checks and
+next document or analysis pass and cache nothing, a query (`Query`,
+`RunDocumentQuery`, the queries of `RenderDocument`) stops within a few hundred
+elements or rows, a render (`RenderView`, `RenderDocument`, `ExportGraphs`)
+stops between its phases, a
+migration (`Migrate`) stops between its phases, `Instantiate` stops at the next
+object it would make and keeps none, `InstancePaths` stops within a few hundred
+objects, `ElementProperties` stops before or after reading, the runs, sweeps, checks and
 explorations stop between runs, and any other call — like a service answering a
 caller who stopped listening — still runs to its end. For those a deadline
 bounds how long a caller waits, not how long the engine works.
@@ -592,6 +598,16 @@ compatible:
   `ExperimentalNotice`.
 
 The `Client` interface is sealed, so adding a method is not a breaking change.
+
+Four option types are functions over the generated request the call sends: `DiagnosticsOption`,
+`SymbolOption`, `EngineOption` and `CompareOption`. The client fills in the request first
+(`ModelHash` from the model; for `LookupSymbol` also `SymbolId` and `ResolveName`; for
+`CompareResults` also `Results`) and then runs the options in the order given. The options this
+package provides leave those fields alone, except `ByReportedID`, which clears `ResolveName`
+(`LookupSymbol` settles `ResolveName` again afterwards from a stated lookup kind and the service's
+capabilities). An option of your own receives the same request, so it can overwrite them and have
+the call answer for another model or symbol. The other option types set fields of a private struct
+and cannot.
 
 One thing is deliberately absent: generated model-ergonomics types (a Go struct
 per SysML definition). Models are read through `Symbol`, `Instance` and

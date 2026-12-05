@@ -14,6 +14,7 @@
 package migrate
 
 import (
+	"context"
 	"fmt"
 	"math/big"
 	"net/url"
@@ -93,6 +94,17 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+	// Context stops MigrateOptions between its phases once it is done: the
+	// migration then fails with the context's own error. Nil never stops it.
+	Context context.Context
+}
+
+// gone is the error of a done context, nil while it is live or absent.
+func (o Options) gone() error {
+	if o.Context == nil {
+		return nil
+	}
+	return o.Context.Err()
 }
 
 // Migrate reads a SysML v1 model as UML XMI, or a zip archive (such as a
@@ -109,15 +121,25 @@ func MigrateOptions(name string, data []byte, opts Options) (*Result, error) {
 	if _, err := imageBaseURL(opts.ImageBaseURL); err != nil {
 		return nil, err
 	}
+	if err := opts.gone(); err != nil {
+		return nil, err
+	}
 	model, err := sysmlv1.Parse(data)
 	if err != nil {
+		return nil, err
+	}
+	if err := opts.gone(); err != nil {
 		return nil, err
 	}
 	if opts.Layout != nil && len(opts.Layout.Diagrams) > 0 && layoutJoins(model, opts.Layout) == 0 {
 		return nil, fmt.Errorf("%s: none of its %d diagram records matches a diagram of %s; the layout file was exported from a different project",
 			opts.LayoutSource, len(opts.Layout.Diagrams), name)
 	}
-	return FromModelOptions(name, model, opts), nil
+	result := FromModelOptions(name, model, opts)
+	if err := opts.gone(); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // imageBaseURL parses the server a relative <img src> resolves against; it
@@ -879,8 +901,6 @@ func (m *migration) prepare() {
 	}
 	m.indexSnapshots(configs)
 	m.placeActors(links)
-	m.planAssociations(associations, links)
-	m.planConnections(joined)
 	for _, e := range reachers {
 		m.exposeReached(e)
 	}
@@ -902,6 +922,9 @@ func (m *migration) prepare() {
 			delete(m.contexts, b)
 		}
 	}
+	// After the usages are decided: no connection end is typed by a behavior written as one.
+	m.planAssociations(associations, links)
+	m.planConnections(joined)
 	for _, d := range m.allocations {
 		m.placeAllocation(d)
 	}
@@ -2423,6 +2446,9 @@ func (m *migration) nameEnds(e *sysmlv1.Element) {
 func (m *migration) associationEnd(e, end *sysmlv1.Element) {
 	t := m.model.Ref(end, "type")
 	typ, tnote := m.typeRef(t, e)
+	if t != nil && m.nestedAction(t) {
+		typ, tnote = "", "type "+qualifiedName(t)+" is written as an action usage inside its owner, which no end outside it can be typed by or subset, and is not written"
+	}
 	endName := m.endNames[end]
 	decl := "end"
 	opp, crossNote := m.crossedProperty(e, end, typ)
@@ -2845,8 +2871,23 @@ func (m *migration) portPayload(p *sysmlv1.Element, kw, typ string, t *sysmlv1.E
 		return "occurrence"
 	case tc == catPartDef, tc == catItemDef:
 		return "item"
+	case tc == catActor:
+		// An actor is written as a part usage, which a port's own kind does not take.
+		return "part"
 	}
 	return ""
+}
+
+// holdsPayload reports whether port p is written holding its type as one directed
+// feature of its own name, so a path through the port reaches the type's features there.
+func (m *migration) holdsPayload(p *sysmlv1.Element) bool {
+	t := m.model.Ref(p, "type")
+	if p.Type != "Port" || t == nil {
+		return false
+	}
+	kw, _, _ := m.featureKeyword(p, m.classifyParent(p))
+	typ, _ := m.typeRef(t, p.Parent)
+	return m.portPayload(p, kw, typ, t) != ""
 }
 
 // featureRedefinitions writes the redefinition and subsetting targets into b,
@@ -2862,10 +2903,23 @@ func (m *migration) featureRedefinitions(b *strings.Builder, p *sysmlv1.Element,
 				note = joinNotes(note, role+" "+describe(r)+" is not written: it has no v2 declaration in the document")
 				continue
 			}
+			if role == "redefinedProperty" && r.Parent == p.Parent {
+				// v2 redefines only a feature of another type: the owner declares this one itself.
+				note = joinNotes(note, "the redefinition of "+redefinedOwn(p, r)+" is not written: "+describe(p.Parent)+" declares it itself, and a feature redefines only an inherited one")
+				continue
+			}
 			b.WriteString(op + m.featureRef(r))
 		}
 	}
 	return note
+}
+
+// redefinedOwn names the feature r of p's own owner that p redefines: itself, or a sibling.
+func redefinedOwn(p, r *sysmlv1.Element) string {
+	if r == p {
+		return "itself"
+	}
+	return describe(r)
 }
 
 // featureDefault writes a feature's default value into b, or keeps it as a
@@ -2956,10 +3010,10 @@ func (m *migration) portPayloadLine(p *sysmlv1.Element, payload, typ string, t *
 		// An undirected item in a port must still not be composite.
 		payload = "ref item"
 	}
-	if payload == "occurrence" {
-		payload = "ref occurrence"
+	if payload == "occurrence" || payload == "part" {
+		payload = "ref " + payload
 	}
-	return dir + payload + " " + writeName(m.nameFor(p)) + " : " + typ + ";",
+	return dir + payload + " " + writeName(m.nameFor(p)) + m.typing(t) + typ + ";",
 		"a port typed by a " + t.Type + " is written as a port holding one directed " + payload
 }
 
@@ -3161,6 +3215,12 @@ func declaresNamespace(e *sysmlv1.Element) bool {
 // as its owner's entry, do, exit or effect action, which nothing can type by.
 func inlinedBehavior(e *sysmlv1.Element) bool {
 	return isBehavior(e) && e.Parent != nil && (e.Parent.Type == "State" || e.Parent.Type == "Transition")
+}
+
+// nestedAction reports whether t is written as an action usage in its owner's body rather
+// than a definition: a behavior or operation its block performs, or a state's own behavior.
+func (m *migration) nestedAction(t *sysmlv1.Element) bool {
+	return m.asUsage[t] || inlinedBehavior(t)
 }
 
 // inlineWritten reports whether e is an inlined behavior written as a named action of a
@@ -3444,6 +3504,10 @@ func (m *migration) connectorForm(c *sysmlv1.Element, segs [][]*sysmlv1.Element)
 		for j, s := range end {
 			if parts[j] = strings.Join(m.adjunctChain(s), "."); parts[j] == "" {
 				parts[j] = writeName(m.nameFor(s))
+			}
+			if j < len(end)-1 && m.holdsPayload(s) {
+				// The features of the port's type are those of the payload the port holds.
+				parts[j] += "." + writeName(m.nameFor(s))
 			}
 		}
 		paths[i] = strings.Join(parts, ".")
@@ -4069,9 +4133,14 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 	placed := len(pl.targets)
 	for i, p := range pairs {
 		name := m.nameOf(d)
-		if name != "" {
-			name = m.reserveNameFor(d, m.scope, name)
-			if i+placed > 0 {
+		if c := m.pairConn(d, p.client, p.supplier); c != nil && name != "" && !has(d, "DeriveReqt", "Allocate") {
+			// The pair is written as its connection alone, named when it was planned.
+			if c.name != name {
+				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, c.name))
+			}
+		} else if name != "" {
+			name = m.reservePairName(d, name)
+			if i+placed > 0 || (name != m.nameOf(d) && len(m.connsOf(d)) > 0) {
 				pl.notes = append(pl.notes, fmt.Sprintf("pair %d is named %s so the pairs stay distinct", i+placed+1, name))
 			}
 		}
@@ -4089,6 +4158,72 @@ func (m *migration) dependency(d *sysmlv1.Element) {
 		m.nodeEnds[d] = pl
 	} else {
 		m.relationship(d, pl)
+	}
+}
+
+// reservePairName reserves for a pair of d the name, or name with a numeric suffix, that
+// neither is taken in the scope nor hides there what a reference may name.
+func (m *migration) reservePairName(d *sysmlv1.Element, name string) string {
+	seen := m.namesSeenFrom(m.scope)
+	base := name
+	for i := 2; m.nameTakenBut(d, m.scope, name) || seen[name] || m.referredPast(m.scope, name); i++ {
+		name = fmt.Sprintf("%s %d", base, i)
+	}
+	m.takeFor(d, m.scope, name)
+	return name
+}
+
+// namesSeenFrom is the names a reference written in scope's body or below it may resolve
+// outside scope's own members, which a new member of scope so named would hide: the members
+// of the enclosing scopes and what they, scope and the namespaces nested in it import.
+func (m *migration) namesSeenFrom(scope *sysmlv1.Element) map[string]bool {
+	seen := map[string]bool{}
+	for _, r := range m.model.Roots {
+		if !m.isLibrary(r) {
+			seen[m.nameOf(r)] = true
+		}
+	}
+	for _, s := range scopeChain(scope) {
+		if s != scope {
+			for _, c := range s.Children {
+				seen[m.nameOf(c)] = true
+			}
+			for n := range m.taken[s] {
+				seen[n] = true
+			}
+		}
+		m.importedNames(s, seen)
+	}
+	if scope != nil {
+		var walk func(*sysmlv1.Element)
+		walk = func(e *sysmlv1.Element) {
+			for _, c := range e.Children {
+				m.importedNames(c, seen)
+				walk(c)
+			}
+		}
+		walk(scope)
+	}
+	delete(seen, "")
+	return seen
+}
+
+// importedNames adds to seen the names ns imports: the written members of the packages
+// it imports and the elements it imports, under their aliases.
+func (m *migration) importedNames(ns *sysmlv1.Element, seen map[string]bool) {
+	for _, p := range m.importedPackages(ns) {
+		for _, c := range p.Children {
+			if m.written(c) {
+				seen[m.nameOf(c)] = true
+			}
+		}
+	}
+	for _, imp := range ns.Owned("elementImport") {
+		if alias := imp.Attrs["alias"]; alias != "" {
+			seen[alias] = true
+		} else if t := m.model.Ref(imp, "importedElement"); t != nil && !t.IsProxy() && m.written(t) {
+			seen[m.writtenName(t)] = true
+		}
 	}
 }
 

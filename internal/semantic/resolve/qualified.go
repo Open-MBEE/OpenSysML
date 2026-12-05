@@ -2,6 +2,7 @@ package resolve
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -49,8 +50,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 		cur = r.lookupInRoot(scope, first)
 	} else {
 		// Use import-aware lookup for first segment of multi-part names
-		res := r.walkUnqualifiedHiding(scope, first, hide.forLeadingSegment())
-		cur = res.sym
+		cur = r.leadingSegment(scope, qn, hide)
 	}
 	if cur == nil {
 		cur = r.lookupGlobalTop(scope, first)
@@ -62,6 +62,25 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 	cur = r.resolvedPart(qn, 0, cur)
 
 	return r.walkQualifiedTail(scope, qn, cur, 1, hide)
+}
+
+// leadingSegment resolves the first segment of qn, a name of several segments,
+// from scope; that of an import's own target is memoized (importLeads).
+func (r *Resolver) leadingSegment(scope *symbols.Scope, qn *ast.QualifiedName, hide *refFilter) *symbols.Symbol {
+	imp := r.leadOf
+	// An import's target is read with nothing hidden but what it names itself.
+	plain := hide == nil || *hide == refFilter{namingTarget: qn}
+	remember := imp != nil && imp.Imported == qn && plain && r.inCondition == 0
+	if lead, done := r.importLeads[imp]; done && remember {
+		r.Depend(lead.DocName)
+		return lead
+	}
+	res := r.walkUnqualifiedHiding(scope, qn.Parts[0].Text, hide.forLeadingSegment())
+	if res.sym != nil && remember && !r.leadPassed {
+		journalNew(r, r.importLeads, imp, imp)
+		r.importLeads[imp] = res.sym
+	}
+	return res.sym
 }
 
 // walkQualifiedTail resolves qn's segments from start beneath cur, each hiding
@@ -138,7 +157,7 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 	memberFQN := r.registeredFQN(cur) + "::" + name
 	if len(all) == 0 && r.idx != nil {
 		origin := r.memberLookupOrigin(cur, from)
-		found := r.idx.LookupQualifiedFrom(memberFQN, origin)
+		found := spelled(r.idx.LookupQualifiedFrom(memberFQN, origin), name)
 		if !global {
 			found = notConflatedWith(cur, found)
 		}
@@ -179,7 +198,33 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 			}
 		}
 	}
+
+	// A member another general still passes on, past a redefinition on one path, is named as a
+	// chain reads it, where no other route names one.
+	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
+		// A parameter an action node's notation states is the member, in place of the one it redefines.
+		if stated, ok := r.model.(interface {
+			NodeParameterNamed(*symbols.Symbol, string) *symbols.Symbol
+		}); ok {
+			if parameter := stated.NodeParameterNamed(cur, name); parameter != nil {
+				return hide.without([]*symbols.Symbol{parameter})
+			}
+		}
+		if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
+			r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
+			all = []*symbols.Symbol{sym}
+		}
+	}
 	return all
+}
+
+// spelled keeps the index entries name, one segment, may name (symbols.Spells).
+func spelled(cands []*symbols.Symbol, name string) []*symbols.Symbol {
+	misread := func(sym *symbols.Symbol) bool { return sym != nil && !symbols.Spells(sym, name) }
+	if !slices.ContainsFunc(cands, misread) {
+		return cands
+	}
+	return slices.DeleteFunc(slices.Clone(cands), misread)
 }
 
 // notConflatedWith drops candidates owned by another namespace that merely

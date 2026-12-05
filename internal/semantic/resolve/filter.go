@@ -2,7 +2,6 @@ package resolve
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -79,9 +78,8 @@ func (r *Resolver) namespaceFilters(scope *symbols.Scope) []symbols.ElementFilte
 	return filters
 }
 
-// inheritedViewConditions are the `filter` members of the views the view owning
-// scope specializes or is typed by: what a view exposes has to satisfy the
-// conditions of its definition too (SysML v2 7.24.2).
+// inheritedViewConditions are the `filter` members of the views the view owning scope
+// specializes or is typed by, which what it exposes has to satisfy too (SysML v2 7.26.2).
 func (r *Resolver) inheritedViewConditions(scope *symbols.Scope) []symbols.ElementFilter {
 	if scope == nil || !isViewSymbol(scope.Owner()) {
 		return nil
@@ -235,7 +233,7 @@ func (r *Resolver) AdmittedChildrenOf(scope *symbols.Scope, fqn string, children
 	// 7.2.5.4), though the index still holds the name under it.
 	var hiding []*symbols.Scope
 	if r.idx != nil {
-		for _, ns := range symbols.PreferDeclared(r.idx.LookupQualified(fqn)) {
+		for _, ns := range symbols.PreferDeclared(r.idx.LookupQualifiedFrom(fqn, "")) {
 			if ns != nil && ns.Scope != nil {
 				hiding = append(hiding, ns.Scope)
 			}
@@ -262,6 +260,68 @@ func (r *Resolver) AdmittedChildrenOf(scope *symbols.Scope, fqn string, children
 		}
 	}
 	return kept
+}
+
+// LeftToLookupIn returns what a lookup made in scope reads under the names of the
+// namespace ns the index left to name lookup, for an enumeration of ns to offer
+// beside the children the index registers.
+func (r *Resolver) LeftToLookupIn(scope *symbols.Scope, ns *symbols.Symbol) []*symbols.Symbol {
+	if r.idx == nil || ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, name := range r.namesLeftToLookup(ns) {
+		for _, sym := range r.MembersNamedIn(scope, ns, name) {
+			out = appendSymbol(out, sym)
+		}
+	}
+	return out
+}
+
+// MembersNamedIn returns the members of the namespace ns a lookup made in scope reads
+// under name, an alias as itself; it records and reports nothing.
+func (r *Resolver) MembersNamedIn(scope *symbols.Scope, ns *symbols.Symbol, name string) []*symbols.Symbol {
+	if ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	r.aside(func() { out = r.membersNamed(scope, ns, name, false, nil) })
+	return out
+}
+
+// namesLeftToLookup lists the names below ns only name lookup reads: the index's candidates, those a named import
+// of ns brings, and those any import brings where a recursive, inheriting or named import reaches ns.
+func (r *Resolver) namesLeftToLookup(ns *symbols.Symbol) []string {
+	fqn := r.idx.GetFQN(ns)
+	names := r.idx.NamesLeftToLookup(fqn)
+	if ns.Scope == nil {
+		return names
+	}
+	reached := r.idx.ReachesRecursiveImport(fqn) || r.idx.ReachesInheritedTarget(fqn) || r.idx.ImportsNamedImporter(fqn)
+	for _, imp := range ns.Scope.Imports() {
+		if !reached && imp.Kind != ast.ImportMembership {
+			continue
+		}
+		r.aside(func() {
+			for _, sym := range r.importedMembersInto(ns.Scope, ns.Scope, imp, false) {
+				if name := localNameOf(sym); name != "" && !slices.Contains(names, name) {
+					names = append(names, name)
+				}
+			}
+		})
+	}
+	return names
+}
+
+// LeftToLookup returns what a qualified reference from outside the namespace ns reads
+// under name there, for a reader of the index alone where the index left it to this.
+func (r *Resolver) LeftToLookup(ns *symbols.Symbol, name string) []*symbols.Symbol {
+	if r.idx == nil || ns == nil {
+		return nil
+	}
+	var out []*symbols.Symbol
+	r.aside(func() { out = r.membersNamed(nil, ns, name, false, nil) })
+	return out
 }
 
 // AdmittedTopLevel keeps the root-level names a lookup made in doc reaches, so
@@ -371,6 +431,8 @@ func (r *Resolver) importedMembersAdmitting(into, scope *symbols.Scope, imp *ast
 		}
 	}()
 	cut := r.enumCut
+	undecided := r.collisionCut
+	r.collisionCut = false
 	mark := r.markRoute()
 	var members []*symbols.Symbol
 	reads := r.capturing(func() {
@@ -378,9 +440,12 @@ func (r *Resolver) importedMembersAdmitting(into, scope *symbols.Scope, imp *ast
 			members = r.enumerateImported(scope, imp, includeUnnamed, admission)
 		})
 	})
-	// An answer cut at a namespace the route excludes is that route's alone.
+	// An answer cut at a namespace the route excludes is that route's alone, as is
+	// one read past a namespace whose hidden imports were still being computed.
 	route := r.routeDepsSince(mark, scope)
-	if r.enumCut == cut && len(route.cut) == 0 && len(r.resolvingImports) == 0 && r.inCondition == 0 && r.settled() {
+	decided := !r.collisionCut
+	r.collisionCut = undecided || r.collisionCut
+	if decided && r.enumCut == cut && len(route.cut) == 0 && len(r.resolvingImports) == 0 && r.inCondition == 0 && r.settled() {
 		journalNew(r, r.enumResults, key, imp)
 		r.enumResults[key] = keptMembers{members: members, reads: reads, route: route}
 	}
@@ -392,6 +457,10 @@ func (r *Resolver) enumerateImported(scope *symbols.Scope, imp *ast.Import, incl
 	target, ok := r.resolveImportTarget(scope, imp)
 	if !ok || target == nil {
 		return nil
+	}
+	// What an alias whose target is not yet known brings answers this read only.
+	if r.aliasPending(target) {
+		r.enumCut++
 	}
 	admit := admission()
 	out := newElementList()
@@ -440,7 +509,7 @@ func (r *Resolver) namespaceChildren(target *symbols.Symbol, imp *ast.Import, in
 	// whose reachable members are all its own has no collisions to compute.
 	imported := r.declaredChildren(target, imp, includeUnnamed, children)
 	if r.idx == nil {
-		return r.withoutHiddenMembers(target.Scope, children.elems, imported)
+		return r.withoutHiddenMembers(target.Scope, r.withoutOwnedNames(target.Scope, children.elems, imported), imported)
 	}
 	prefix := r.indexedNameOf(target)
 	from := importOrigin(imp, prefix)
@@ -458,7 +527,27 @@ func (r *Resolver) namespaceChildren(target *symbols.Symbol, imp *ast.Import, in
 		}
 		children.add(sym)
 	}
-	return r.withoutHiddenMembers(target.Scope, children.elems, imported)
+	return r.withoutHiddenMembers(target.Scope, r.withoutOwnedNames(target.Scope, children.elems, imported), imported)
+}
+
+// withoutOwnedNames drops from syms, the members of scope's namespace, what an import
+// brought under a name a member the namespace owns bears: that member hides it (KerML 7.2.5.4).
+func (r *Resolver) withoutOwnedNames(scope *symbols.Scope, syms []*symbols.Symbol, imported bool) []*symbols.Symbol {
+	if scope == nil || !imported {
+		return syms
+	}
+	owned := r.ownedNames(scope)
+	if len(owned) == 0 {
+		return syms
+	}
+	out := syms[:0:0]
+	for _, sym := range syms {
+		names, n := r.memberNames(sym)
+		if sym.OwnerScope == scope || !slices.ContainsFunc(names[:n], func(name string) bool { return slices.Contains(owned, name) }) {
+			out = append(out, sym)
+		}
+	}
+	return out
 }
 
 // declaredChildren adds the members target declares that imp takes and what its imports bring in —
@@ -516,6 +605,8 @@ func (r *Resolver) edgeMembers(scope *symbols.Scope, childImp *ast.Import, inclu
 		return kept.members
 	}
 	cut := r.enumCut
+	undecided := r.collisionCut
+	r.collisionCut = false
 	mark := r.markRoute()
 	var members []*symbols.Symbol
 	r.importStack[childImp] = true
@@ -524,8 +615,11 @@ func (r *Resolver) edgeMembers(scope *symbols.Scope, childImp *ast.Import, inclu
 	})
 	delete(r.importStack, childImp)
 	route := r.routeDepsSince(mark, scope)
-	// An answer cut at an import in progress is this read's alone.
-	if r.enumCut != cut {
+	decided := !r.collisionCut
+	r.collisionCut = undecided || r.collisionCut
+	// An answer cut at an import in progress, or read past a namespace whose hidden
+	// imports were still being computed, is this read's alone.
+	if r.enumCut != cut || !decided {
 		return members
 	}
 	r.enumMembers[edge] = append(r.enumMembers[edge], keptMembers{members: members, route: route})
@@ -615,37 +709,45 @@ func (r *Resolver) ownsMember(target, sym *symbols.Symbol) bool {
 // ViewExposureConditions returns the view's own and inherited filters and the
 // filter clauses on each expose those views state.
 func (r *Resolver) ViewExposureConditions(view *symbols.Symbol) []symbols.ElementFilter {
-	if view == nil || !isViewSymbol(view) {
-		return nil
-	}
-	conditions := append([]symbols.ElementFilter{}, r.viewOwnConditions(view)...)
-	conditions = appendConditions(conditions, r.inheritedViewConditions(view.Scope))
-	provider, ok := r.model.(supertypeProvider)
-	if !ok {
-		for _, imp := range exposesInView(view.Decl) {
-			conditions = appendExposeFilter(conditions, view.Scope, imp)
+	conditions, exposes := r.ViewExposureFilters(view)
+	for _, filter := range exposes {
+		if !statesCondition(conditions, filter) {
+			conditions = append(conditions, filter)
 		}
-		return conditions
-	}
-	seen := map[*symbols.Symbol]bool{view: true}
-	queue := provider.DirectSupertypes(view)
-	for len(queue) != 0 {
-		super := queue[0]
-		queue = queue[1:]
-		if super == nil || seen[super] || !isViewSymbol(super) {
-			continue
-		}
-		seen[super] = true
-		conditions = appendConditions(conditions, r.viewOwnConditions(super))
-		for _, imp := range exposesInView(super.Decl) {
-			conditions = appendExposeFilter(conditions, super.Scope, imp)
-		}
-		queue = append(queue, provider.DirectSupertypes(super)...)
-	}
-	for _, imp := range exposesInView(view.Decl) {
-		conditions = appendExposeFilter(conditions, view.Scope, imp)
 	}
 	return conditions
+}
+
+// ViewExposureFilters returns the filters of the view's and its supertypes'
+// bodies, and apart from them the filter clause of each of their exposes.
+func (r *Resolver) ViewExposureFilters(view *symbols.Symbol) (conditions, exposes []symbols.ElementFilter) {
+	if view == nil || !isViewSymbol(view) {
+		return nil, nil
+	}
+	conditions = append([]symbols.ElementFilter{}, r.viewOwnConditions(view)...)
+	conditions = appendConditions(conditions, r.inheritedViewConditions(view.Scope))
+	expose := func(of *symbols.Symbol) {
+		for _, imp := range exposesInView(of.Decl) {
+			exposes = appendExposeFilter(exposes, of.Scope, imp)
+		}
+	}
+	if provider, ok := r.model.(supertypeProvider); ok {
+		seen := map[*symbols.Symbol]bool{view: true}
+		queue := provider.DirectSupertypes(view)
+		for len(queue) != 0 {
+			super := queue[0]
+			queue = queue[1:]
+			if super == nil || seen[super] || !isViewSymbol(super) {
+				continue
+			}
+			seen[super] = true
+			conditions = appendConditions(conditions, r.viewOwnConditions(super))
+			expose(super)
+			queue = append(queue, provider.DirectSupertypes(super)...)
+		}
+	}
+	expose(view)
+	return conditions, exposes
 }
 
 func appendExposeFilter(conditions []symbols.ElementFilter, scope *symbols.Scope, imp *ast.Import) []symbols.ElementFilter {
@@ -701,10 +803,7 @@ func (l *elementList) add(sym *symbols.Symbol) {
 
 // localNameOf is the last segment of sym's name, i.e. the name it is a member under.
 func localNameOf(sym *symbols.Symbol) string {
-	if i := strings.LastIndex(sym.Name, "::"); i >= 0 {
-		return sym.Name[i+len("::"):]
-	}
-	return sym.Name
+	return symbols.MemberName(sym)
 }
 
 // admits reports whether cand satisfies every one of filters. A condition the

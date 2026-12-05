@@ -46,6 +46,7 @@ func (LayoutPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []
 		docRoot:  rootScope,
 		fqn:      func(sym *symbols.Symbol) string { return ctx.Index.GetFQN(sym) },
 		drawn:    map[ast.Node]*view.Drawn{},
+		trees:    ctx.RequireTrees,
 	}
 	// An `about` annotation stated in this document may annotate an element of
 	// another, so the annotated elements of the whole workspace are visited too.
@@ -72,6 +73,8 @@ type layoutChecker struct {
 	diags    []diag.Diagnostic
 	// drawn is what each view's rendering draws, by the view's declaration.
 	drawn map[ast.Node]*view.Drawn
+	// trees notes that the renderer was asked what it draws, which reads the elements' trees.
+	trees func()
 }
 
 // inDoc reports whether a scope lies in the document under validation, so each
@@ -171,10 +174,20 @@ type viewKey struct {
 	general ast.Node
 }
 
-// memberOwner is the namespace a Layout positions sym as a member of, nil for
-// an annotation of another kind or one naming no owner.
+// memberOwner is the namespace a Layout positions sym as a member of, or a Route steers or a
+// Style colours it as one where the view draws it per owner; nil for another kind or no owner.
 func (c *layoutChecker) memberOwner(site *semantics.LayoutSite, sym *symbols.Symbol) *symbols.Symbol {
-	if site.TypeFQN != semantics.LayoutFQN {
+	switch site.TypeFQN {
+	case semantics.LayoutFQN:
+	case semantics.StyleFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.NodePerOwner(sym) && !drawn.EdgePerOwner(sym) {
+			return nil
+		}
+	case semantics.RouteFQN:
+		if drawn, ok := c.drawnIn(site.View); !ok || !drawn.EdgePerOwner(sym) {
+			return nil
+		}
+	default:
 		return nil
 	}
 	return c.model.MemberLayoutOwner(site, sym)
@@ -203,6 +216,7 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 		role = "an edge"
 	}
 	if site.View == nil {
+		c.trees()
 		node, edge := c.renderer.DrawsAnywhere(sym)
 		if !(wantNode && node) && !(wantEdge && edge) {
 			c.warnf(site.Node.Span(), layoutUnplacedCode,
@@ -218,11 +232,11 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 	if !ok {
 		return
 	}
-	node := drawn.Node(sym)
+	node, edge := drawn.Node(sym), drawn.Edge(sym)
 	if owner := c.memberOwner(site, sym); owner != nil {
-		node = drawn.MemberNode(owner, sym)
+		node, edge = drawn.MemberNode(owner, sym), drawn.MemberEdge(owner, sym)
 	}
-	if !(wantNode && node) && !(wantEdge && drawn.Edge(sym)) {
+	if !(wantNode && node) && !(wantEdge && edge) {
 		c.warnf(site.Node.Span(), layoutUnplacedCode,
 			"%s %s, which the %s rendering of %s does not draw as %s",
 			verb, c.describe(sym), kind, c.describe(site.View), role)
@@ -233,6 +247,7 @@ func (c *layoutChecker) checkPlaced(site *semantics.LayoutSite, sym *symbols.Sym
 // applies to draws no edge from the element to that general.
 func (c *layoutChecker) checkSpecializationPlaced(site *semantics.LayoutSite, sym *symbols.Symbol) {
 	if site.View == nil {
+		c.trees()
 		if !c.renderer.DrawsSpecializationAnywhere(sym, site.General) {
 			c.warnf(site.Node.Span(), layoutUnplacedCode,
 				"Route steers the edge from %s to %s, which no rendering draws", c.describe(sym), c.describe(site.General))
@@ -260,6 +275,7 @@ func (c *layoutChecker) drawnIn(v *symbols.Symbol) (*view.Drawn, bool) {
 	if drawn, ok := c.drawn[v.Decl]; ok {
 		return drawn, drawn != nil
 	}
+	c.trees()
 	drawn, err := c.renderer.DrawnIn(v)
 	if err != nil {
 		drawn = nil

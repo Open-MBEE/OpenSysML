@@ -107,8 +107,8 @@ func (m *Model) statementOwner(sym *symbols.Symbol) *symbols.Symbol {
 		return owner
 	}
 	owner := m.statementScopeOwner(sym.OwnerScope)
-	if IsLoopVariable(sym) {
-		// The loop owns its variable itself; its body owns the scope's other members.
+	if IsLoopVariable(sym) || sym.IsPrefixMetadata() {
+		// The loop owns its variable and its user keywords itself; its body owns the scope's other members.
 		return owner
 	}
 	return m.loopBodyOr(owner)
@@ -299,6 +299,9 @@ func (m *Model) statementOperands(sym *symbols.Symbol) []*symbols.Symbol {
 		// `action a assign x := y;` is the assignment: its operands are the
 		// usage's own.
 		decl = statement
+	} else if usage, ok := decl.(*ast.Usage); ok && usage.IsTerminate && usage.Terminates != nil {
+		// `action stop terminate process;` states its occurrence where the statement does.
+		decl = usage.Terminates
 	}
 	switch d := decl.(type) {
 	case *ast.IfActionNode:

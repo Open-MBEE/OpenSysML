@@ -130,6 +130,8 @@ type normativeRelationship struct {
 type declarationHead struct {
 	anchor int
 	items  []headItem
+	// chainings are the FeatureChainings each `chains` clause states, clause by clause.
+	chainings [][]rdf.Term
 }
 
 // headItem is one head clause: a specialization clause by its kind and the
@@ -185,9 +187,15 @@ func (e *encoder) materializeRelationships(subject rdf.Term) {
 	}
 	head := e.heads[subject]
 	if head != nil {
+		chained := 0
 		for _, item := range head.spelled() {
 			if item.multiplicity {
 				block = append(block, item.element)
+				continue
+			}
+			if item.kind == ast.RelChains && chained < len(head.chainings) {
+				block = append(block, head.chainings[chained]...)
+				chained++
 				continue
 			}
 			if at, ok := pendingAt(item, position); ok {
@@ -612,18 +620,35 @@ func (e *encoder) hasFeatureChaining(subject rdf.Term) bool {
 // featureChainings relates a chain feature to its ordered links: one
 // FeatureChaining per link, beside the derived chainingFeature list.
 func (e *encoder) featureChainings(chain rdf.Term, links []rdf.Term) {
+	e.chainings(chain, links, func(position string) rdf.Term {
+		return e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position)
+	})
+}
+
+// declaredChainings is featureChainings for a declared feature's `chains` clauses, whose
+// FeatureChainings are elements it owns as it owns its other relationships.
+func (e *encoder) declaredChainings(feature rdf.Term, links []rdf.Term) []rdf.Term {
+	return e.chainings(feature, links, func(position string) rdf.Term {
+		suffix := rdf.ExpressionNodeID("", position)
+		return e.ids.minted(rdf.RelationshipIRI(feature, suffix), feature, suffix)
+	})
+}
+
+func (e *encoder) chainings(chain rdf.Term, links []rdf.Term, mint func(position string) rdf.Term) []rdf.Term {
 	spec := normativeRelationship{
 		metaclass:  mFeatureChaining,
 		sourceEnds: []string{"featureChained", pSource, pOwningRelatedElement},
 		targetEnds: []string{pChainingFeature, pTarget},
 		ownedProps: []string{"ownedFeatureChaining", pOwnedRelationship},
 	}
+	relations := make([]rdf.Term, 0, len(links))
 	for i, link := range links {
-		position := fmt.Sprintf("fc%d", i)
-		e.emitRelationshipAt(chain, link, spec,
-			e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position))
+		relation := mint(fmt.Sprintf("fc%d", i))
+		e.emitRelationshipAt(chain, link, spec, relation)
 		e.graph.Add(chain, e.sysml(pChainingFeature), link)
+		relations = append(relations, relation)
 	}
+	return relations
 }
 
 // conjugateSegment addresses an unnamed implied conjugate under its owner.
@@ -688,7 +713,7 @@ func (e *encoder) conjugatedPortDefinition(subject rdf.Term, fqn string, n *ast.
 // has, since a satisfy's `by` is the subject it evaluates the requirement for.
 func (e *encoder) subjectParameter(subject rdf.Term, owner string, ownerSym *symbols.Symbol, rel *ast.Relationship) error {
 	target := rel.Target
-	usage := e.ids.minted(rdf.RelationshipIRI(subject, "_subject"), subject, "_subject")
+	usage := e.ids.minted(rdf.RelationshipIRI(subject, rdf.SubjectParameterSuffix), subject, rdf.SubjectParameterSuffix)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(usage), usage, rdf.OwningMembershipSuffix)
 	for _, c := range []struct{ iri, standsFor string }{
 		{usage.Value, "the subject parameter of " + rdf.LocalName(subject.Value)},

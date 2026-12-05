@@ -133,6 +133,7 @@ const (
 	xDeclaredKeyword = "declaredKeyword"
 	xDeclaredPrefix  = "declaredPrefix"
 	xImplicitKind    = "isKindImplicit"
+	xDeclaredPayload = "isPayloadDeclared"
 	// xImplicitRedefinition flags a metadata body's `name = …` member: the
 	// name is no declared name but the target of an owned Redefinition
 	// (SysML.xtext MetadataBodyUsage).
@@ -249,6 +250,8 @@ type boolProperty struct {
 type UnsupportedError struct {
 	What string
 	Note string
+	// unparsed marks the refusal of notation that does not parse in the grammar it was read in.
+	unparsed bool
 }
 
 func (e *UnsupportedError) Error() string {
@@ -268,7 +271,17 @@ func ToRDF(file *source.SourceFile, root *ast.RootNamespace) (*rdf.Graph, error)
 
 // ToRDFWith is ToRDF with the id form the caller asks for.
 func ToRDFWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	e, err := encodeDocument(file, root, "", form)
+	return toRDF(file, root, form, false)
+}
+
+// ToRDFIncludingImplied is ToRDFWith of the model with its implied relationships included (KerML 8.3.2.1):
+// each is an element stating isImplied, and every element states isImpliedIncluded.
+func ToRDFIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
+	return toRDF(file, root, form, true)
+}
+
+func toRDF(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +292,16 @@ func ToRDFWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*
 // ElementGraphWith is ToRDFWith for a graph only the element form is written from: it
 // leaves the library members only a completed property references to that writer.
 func ElementGraphWith(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
-	e, err := encodeDocument(file, root, "", form)
+	return elementGraph(file, root, form, false)
+}
+
+// ElementGraphIncludingImplied is ElementGraphWith of the model with its implied relationships included.
+func ElementGraphIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, form IDForm) (*rdf.Graph, error) {
+	return elementGraph(file, root, form, true)
+}
+
+func elementGraph(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, error) {
+	e, err := encodeDocument(file, root, "", form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -351,14 +373,29 @@ func (m *modelEncoders) declaringEncoder(node ast.Node) *encoder {
 // the documents apart. A Referenced document's elements are left out; its
 // declarations' ids are still checked against those the written documents mint.
 func ModelToRDFWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	out, _, _, err := modelToRDF(documents, form)
+	out, _, _, err := modelToRDF(documents, form, false)
+	return out, err
+}
+
+// ModelToRDFIncludingImplied is ModelToRDFWith of the model with its implied relationships included.
+func ModelToRDFIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
+	out, _, _, err := modelToRDF(documents, form, true)
 	return out, err
 }
 
 // ModelElementGraphWith is ModelToRDFWith for a graph only the element form is written
 // from: it leaves the library members only a completed property references to that writer.
 func ModelElementGraphWith(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
-	_, encoders, err := modelEncodersOf(documents, form)
+	return modelElementGraph(documents, form, false)
+}
+
+// ModelElementGraphIncludingImplied is ModelElementGraphWith of the model with its implied relationships included.
+func ModelElementGraphIncludingImplied(documents []ModelDocument, form IDForm) (*rdf.Graph, error) {
+	return modelElementGraph(documents, form, true)
+}
+
+func modelElementGraph(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, error) {
+	_, encoders, err := modelEncodersIncluding(documents, form, implied)
 	if err != nil {
 		return nil, err
 	}
@@ -377,8 +414,8 @@ func addLinkedLibraryStubs(_ context.Context, graph *rdf.Graph) error {
 // modelToRDF is ModelToRDFWith, also returning the resolver the model was
 // analyzed with and each document's encoder, whose identity tables are the
 // ones the graph's ids were minted from.
-func modelToRDF(documents []ModelDocument, form IDForm) (*rdf.Graph, *resolve.Resolver, []*encoder, error) {
-	res, encoders, err := modelEncodersOf(documents, form)
+func modelToRDF(documents []ModelDocument, form IDForm, implied bool) (*rdf.Graph, *resolve.Resolver, []*encoder, error) {
+	res, encoders, err := modelEncodersIncluding(documents, form, implied)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -431,16 +468,27 @@ func encodeModelDocuments(ctx context.Context, documents []ModelDocument, encode
 // modelEncodersOf analyzes the model and makes each document's encoder with
 // its identity tables settled: what every id is minted from, before any writing.
 func modelEncodersOf(documents []ModelDocument, form IDForm) (*resolve.Resolver, []*encoder, error) {
+	return modelEncodersIncluding(documents, form, false)
+}
+
+// modelEncodersIncluding is modelEncodersOf, the model including its implied relationships when implied.
+func modelEncodersIncluding(documents []ModelDocument, form IDForm, implied bool) (*resolve.Resolver, []*encoder, error) {
 	res, model := analyzeModel(documents)
-	return modelEncodersOver(documents, form, res, model)
+	res, encoders, err := modelEncodersOver(documents, form, res, model)
+	if err == nil && implied {
+		includeImplied(res, model, encoders)
+	}
+	return res, encoders, err
 }
 
 func modelEncodersOver(documents []ModelDocument, form IDForm, res *resolve.Resolver, model *semantics.Model) (*resolve.Resolver, []*encoder, error) {
 	shared := &modelEncoders{declaring: map[ast.Node]*encoder{}}
 	encoders := make([]*encoder, len(documents))
 	scopes := map[string]bool{}
+	// One library catalog for the model: each document's identity reads the same index.
+	catalog := identity.SharedLibraryCatalog(res.Index())
 	for i, doc := range documents {
-		e, err := newEncoderOver(doc.File, doc.Root, form, res, model)
+		e, err := newEncoderOver(doc.File, doc.Root, form, res, model, catalog)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", doc.File.Name(), err)
 		}
@@ -554,13 +602,16 @@ func (e *encoder) declaredSubjects() []mintedSubject {
 
 // encodeDocument converts a parsed document, returning the encoder that holds
 // the graph and where in file each element was written; library is as for analyzeDocument.
-func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
+func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm, implied bool) (*encoder, error) {
 	if file == nil || root == nil {
 		return nil, &UnsupportedError{What: "an empty document", Note: "nothing to convert"}
 	}
 	e, err := newEncoder(file, root, library, form)
 	if err != nil {
 		return nil, err
+	}
+	if implied {
+		includeImplied(e.res, e.ids.model, []*encoder{e})
 	}
 	if err := e.encodeDocument(root); err != nil {
 		return nil, err
@@ -597,6 +648,7 @@ func (e *encoder) encodeDocument(root *ast.RootNamespace) error {
 	}
 	e.importedMemberships()
 	e.materializeNormative()
+	e.writeImplied()
 	if e.idErr != nil {
 		return e.idErr
 	}
@@ -646,14 +698,14 @@ func (e *encoder) sourceText() {
 // records each member's qualified name, so references can be told from names.
 func newEncoder(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
 	res, model := analyzeDocument(file, root, library)
-	return newEncoderOver(file, root, form, res, model)
+	return newEncoderOver(file, root, form, res, model, identity.SharedLibraryCatalog(res.Index()))
 }
 
 // newEncoderOver is newEncoder over an analysis already made: one document's,
 // or a whole model's (analyzeModel).
-func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model) (*encoder, error) {
-	table := identity.Build(model, res, res.Index().DocumentRoot(file.Name()))
-	ids, err := documentIdentity(table, model, res, form)
+func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDForm, res *resolve.Resolver, model *semantics.Model, catalog func() *identity.Catalog) (*encoder, error) {
+	table := identity.BuildOver(catalog, model, res, res.Index().DocumentRoot(file.Name()))
+	ids, err := documentIdentity(table, catalog, model, res, form)
 	if err != nil {
 		return nil, err
 	}
@@ -702,6 +754,8 @@ func newEncoderOver(file *source.SourceFile, root *ast.RootNamespace, form IDFor
 }
 
 type encoder struct {
+	// implied is set when the conversion includes the model's implied relationships (writeImplied).
+	implied *impliedInclusion
 	// sysmlTerms are the SysML vocabulary terms the document's triples have used, by name.
 	sysmlTerms map[string]rdf.Term
 	// libraryRefs are the standard library elements the document links to, by
@@ -930,6 +984,7 @@ func (e *encoder) importedMembership(name *ast.QualifiedName) rdf.Term {
 // owning membership where the norm fixes one.
 type libraryRef struct {
 	node                ast.Node
+	kerml               bool
 	fqn                 string
 	subject, membership rdf.Term
 }
@@ -974,7 +1029,7 @@ func (e *encoder) nameLibraryRef(ref libraryRef, named map[string]bool) bool {
 		return done
 	}
 	named[ref.subject.Value] = false
-	metaclass := declaredMetaclass(ref.node)
+	metaclass := declaredMetaclass(ref.node, ref.kerml)
 	switch n := ref.node.(type) {
 	case *ast.Package:
 		// `standard library package` (KerML 1.0 § 8.3.4.13.3 LibraryPackage).
@@ -1041,7 +1096,8 @@ const owningMembershipClaim = "'s owning membership"
 
 // claimLibrary reserves the IRIs of a library element the document links to,
 // and of its owning membership, so no element declared here lands on them.
-func (e *encoder) claimLibrary(node ast.Node, fqn string) {
+func (e *encoder) claimLibrary(sym *symbols.Symbol, fqn string) {
+	node := sym.Decl
 	subject := e.ids.subjectForNode(node, fqn)
 	claims := []struct{ iri, standsFor string }{{subject.Value, fqn}}
 	if e.ids.normativeMembership(node) {
@@ -1052,7 +1108,7 @@ func (e *encoder) claimLibrary(node ast.Node, fqn string) {
 	if e.libraryRefs == nil {
 		e.libraryRefs = map[string]libraryRef{}
 	}
-	ref := libraryRef{node: node, fqn: fqn, subject: subject}
+	ref := libraryRef{node: node, kerml: kermlSymbol(sym), fqn: fqn, subject: subject}
 	if e.ids.normativeMembership(node) {
 		ref.membership = e.ids.owningMembershipOf(node, subject)
 	}
@@ -1128,6 +1184,12 @@ func (e *encoder) provenance(subject rdf.Term, node ast.Node) {
 
 // encode walks the members of one namespace, emitting the triples for each.
 func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) error {
+	return e.encodeAt(members, 0, owner, ownerTerm)
+}
+
+// encodeAt is encode with the member indexes continuing an earlier member
+// group's: a send's body members index after its argument parameters.
+func (e *encoder) encodeAt(members []ast.Node, indexOffset int, owner string, ownerTerm rdf.Term) error {
 	kept := e.names.Kept(members)
 	spans := make([]source.Span, len(kept))
 	for i, member := range kept {
@@ -1159,7 +1221,7 @@ func (e *encoder) encode(members []ast.Node, owner string, ownerTerm rdf.Term) e
 		}
 		e.noteBodies[ownerTerm] = body
 	}
-	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, 0)
+	return e.encodeMembers(kept, regions, noteRegions, inline, owner, ownerTerm, indexOffset)
 }
 
 // encodeInline walks members whose lines interleave with their owner's own
@@ -1560,7 +1622,7 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 
 	case *ast.Usage:
 		inBody := !local && e.metadataBodies[owner]
-		metaclass, ok := usageMetaclassOf(n, inBody)
+		metaclass, ok := usageMetaclassOf(n, inBody, e.file.Kind() == source.KindKerML)
 		if e.performed[n] {
 			metaclass = mPerform
 		}
@@ -1576,6 +1638,9 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			// A flow owns its payload through a FeatureMembership
 			// (SysML-textual-bnf FlowPayloadFeatureMember, :845-846).
 			metaclass, ok = mPayloadFeature, true
+			if !n.Ident.Declared() && e.declaredPayload(n) {
+				e.graph.Add(subject, e.sysx(xDeclaredPayload), rdf.Bool(true))
+			}
 			h.membershipClass = mFeatureMembership
 			h.membershipExtra = func(membership rdf.Term) {
 				e.graph.Add(membership, e.sysml(pOwnedMemberFeature), subject)
@@ -1725,8 +1790,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 		if err := e.prefixes(subject, fqn, n.Prefixes, e.names.PrefixIndex(n)); err != nil {
 			return err
 		}
-		if trigger || n.IsAccept {
-			// An accept's parameters are its inputs (SysML.xtext PayloadParameterMember, NodeParameterMember).
+		if n.IsAccept || e.triggerParams[n] == pPayloadParameter {
+			// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+			e.graph.Add(subject, e.sysml(pDirection), rdf.String(directionKeyword(ast.DirInOut)))
+		} else if trigger {
+			// An accept's receiver is an input (SysML.xtext NodeParameterMember).
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String("in"))
 		} else if keyword := directionKeyword(n.Direction); keyword != "" {
 			e.graph.Add(subject, e.sysml(pDirection), rdf.String(keyword))
@@ -1799,6 +1867,12 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 			return err
 		}
 		e.graph.Add(subject, e.sysx(xHasBody), rdf.Bool(n.HasBody))
+		if n.Terminates != nil {
+			// `action stop terminate process;` names the occurrence it terminates after its head.
+			if err := e.expression(subject, e.sysx(xExpression), xExpression, within, n.Terminates.Target); err != nil {
+				return err
+			}
+		}
 		if !local && (inBody || n.Kind == ast.UsageMetadata) {
 			e.metadataBodies[fqn] = true
 		}
@@ -2077,7 +2151,11 @@ func (e *encoder) encodeMember(h memberHead, owner string) error {
 	// A behavioral node — a control node, statement, loop, conditional, state or
 	// transition — is mapped by the behavior half of this encoder.
 	if handled, err := e.encodeBehavior(node, head, subject, fqn, within, index); handled {
-		return err
+		if err != nil {
+			return err
+		}
+		// `#M fork f;`, `#M send x;`: an action node owns its user keywords as any member does.
+		return e.prefixes(subject, fqn, ast.ActionNodePrefixes(node), e.names.PrefixIndex(node))
 	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the %s at %s", nodeDescription(node), e.where(node)),
@@ -2500,7 +2578,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		if end == nil {
 			continue
 		}
-		slot := fmt.Sprintf("end%d", i)
+		slot := rdf.ConnectorEndPosition(i)
 		name := ""
 		keyword := ""
 		declared, named := end.DeclaredName()
@@ -2532,7 +2610,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		}
 		feature, element := ast.EndSelection(target)
 		memberName, memberNamed := e.endMemberName(e.ids.declSym[n], i)
-		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: fmt.Sprintf("end%d", i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
+		if _, err := e.connectorEnd(subject, connectorEndSpec{owner: owner, ownerSym: e.ids.declSym[n], slot: rdf.ConnectorEndPosition(i), index: i, memberName: memberName, memberNamed: memberNamed, ends: 2, target: feature, element: element, flow: true}); err != nil {
 			return err
 		}
 	}
@@ -2542,7 +2620,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 // messageEnd emits one end of a `message` (SysML.xtext MessageEventMember) and states a
 // plain-named end as the message's related feature; a chain is not, as no end owns it.
 func (e *encoder) messageEnd(subject rdf.Term, index int, target ast.Node) error {
-	slot := fmt.Sprintf("end%d", index)
+	slot := rdf.ConnectorEndPosition(index)
 	feature := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(feature), feature, rdf.OwningMembershipSuffix)
 	e.graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
@@ -3077,6 +3155,11 @@ func (e *encoder) symbolTerm(target *symbols.Symbol) rdf.Term {
 	}
 	// The member's own identity already claims a library target's qualified
 	// name, which linked refuses to repeat; name its IRI as a reference does.
+	return e.fixedTerm(target)
+}
+
+// fixedTerm is the subject of an element whose id its library's scheme fixes, or the zero term.
+func (e *encoder) fixedTerm(target *symbols.Symbol) rdf.Term {
 	info, ok := identity.Of(e.ids.model, e.res, target)
 	if !ok || !info.Fixed() {
 		return rdf.Term{}
@@ -3264,10 +3347,16 @@ func (e *encoder) wroteKindKeyword(n *ast.Usage) bool {
 // materializeRelationships emits, as ownedRelationship is ordered.
 func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Relationship) {
 	chains := chainTargets(rels)
+	var declared []rdf.Term
+	var clauses []int
 	for _, kind := range relationshipOrder {
 		for _, rel := range rels {
 			if rel == nil || rel.Target == nil || rel.Kind != kind {
 				continue
+			}
+			if kind == ast.RelChains {
+				declared = append(declared, e.chainLinks(rel.Target)...)
+				clauses = append(clauses, len(declared))
 			}
 			// A name is a reference; a feature chain is the chain Feature the
 			// materialized relationship owns, other expressions written text.
@@ -3284,6 +3373,18 @@ func (e *encoder) relationships(subject rdf.Term, owner string, rels []*ast.Rela
 				continue
 			}
 			e.headRelationship(subject, kind, rdf.TypedLiteral(e.text(rel.Target), rdf.OpenSysML+dtExpression), rel)
+		}
+		if kind == ast.RelChains {
+			// A `chains a.b` clause makes the feature itself the chain (KerML 8.3.3.3.6), so
+			// it owns the FeatureChainings the element form states the clause by.
+			chainings := e.declaredChainings(subject, declared)
+			for i, end := range clauses {
+				start := 0
+				if i > 0 {
+					start = clauses[i-1]
+				}
+				e.headOf(subject).chainings = append(e.headOf(subject).chainings, chainings[start:end])
+			}
 		}
 	}
 }
@@ -3369,6 +3470,16 @@ func chainTargets(rels []*ast.Relationship) map[*ast.Relationship]int {
 // headChain mints the chain Feature a head relationship's chain target stands
 // for (`:>> a.b`), which the materialized relationship owns.
 func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
+	slot := fmt.Sprintf("chain%d", k)
+	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
+	e.typed(chain, mFeature)
+	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
+	e.featureChainings(chain, e.chainLinks(target))
+	return chain
+}
+
+// chainLinks are the features a chain target (`a.b`) names, in order.
+func (e *encoder) chainLinks(target ast.Node) []rdf.Term {
 	var links []rdf.Term
 	switch target := target.(type) {
 	case *ast.QualifiedName:
@@ -3378,12 +3489,7 @@ func (e *encoder) headChain(subject rdf.Term, target ast.Node, k int) rdf.Term {
 			links = append(links, e.reference(segment))
 		}
 	}
-	slot := fmt.Sprintf("chain%d", k)
-	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, slot), subject, slot)
-	e.typed(chain, mFeature)
-	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
-	e.featureChainings(chain, links)
-	return chain
+	return links
 }
 
 // relationshipEnd writes one end of a keyword-first relationship, as a link
@@ -3657,7 +3763,7 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 		if fqn, declared = e.ids.libraryElement(sym); !declared {
 			return nil, "", false
 		}
-		e.claimLibrary(sym.Decl, fqn)
+		e.claimLibrary(sym, fqn)
 		return sym.Decl, fqn, true
 	}
 	if name, _ := naming.DeclaredNameAndMembers(sym.Decl); !name.Named && !sym.EffectiveName() {

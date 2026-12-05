@@ -80,7 +80,15 @@ connecting to models.
     options:
       heading_level: 3
 
+::: opensysml.CAPABILITY_CONVERT_PROJECTION
+    options:
+      heading_level: 3
+
 ::: opensysml.CAPABILITY_PARSE_SOURCES_AFFECTED
+    options:
+      heading_level: 3
+
+::: opensysml.CAPABILITY_PARSE_SOURCES_KEEP
     options:
       heading_level: 3
 
@@ -224,7 +232,7 @@ to bound how deep nested elements are drawn. `form="dot"` (or `"text"`, `"mermai
 that form into the result's `text`, as `sysml -render-form` does, under the writer options
 `palette`, `style`, `lines`, `direction`, `link` and `unplaced`; it needs the
 `render_view_form` capability.
-A `QVTS::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
+A `QVTSView::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
 header and rows; `"html"` and `"asciidoc"` need `query_result_view` as well.
 `Model.diagnostics` is what the parse answered under the default lint selection;
 `Model.refresh_diagnostics(disable_lint=(), enable_lint=())` asks the service again,
@@ -514,6 +522,10 @@ Decoded value kinds carried by the service wire format.
 ## opensysml.conversion
 
 Format conversion and migration results, including experimental-feature notices.
+
+::: opensysml.Projection
+    options:
+      heading_level: 3
 
 ::: opensysml.Conversion
     options:
