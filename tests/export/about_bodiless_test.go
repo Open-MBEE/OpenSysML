@@ -292,46 +292,68 @@ func TestSourceTextStandsWhereTheGraphDoesNotSayTheIDIsAboutItsElement(t *testin
 	}
 }
 
-// A member with a body keeps its id in that body whichever way the id was declared, so the graph says nothing of an
-// `about` form for it: the graph of what a graph is written back as says what that graph says, hop after hop.
-func TestMemberWithABodyAndAnAboutIDIsAFixedPoint(t *testing.T) {
-	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel {\n        attribute r;\n    }\n}\n"
-	structural := func(turtle []byte) []byte {
+// An id declared `about` its element is written back `about` it, whatever the element is and whether or not it
+// has a body, so the graph of the notation read back states what the first one did, sysx:declaredIdAbout included.
+func TestIDDeclaredAboutItsElementIsAFixedPoint(t *testing.T) {
+	about := func(name string) string {
+		return "metadata : IdentityMetadata::ElementId about " + name + " { id = \"stable\"; }"
+	}
+	state := func(members string) string {
+		return "state def S {\n        " + members + "\n        " + about("n") + "\n        state a;\n        state b;\n    }"
+	}
+	structural := func(t *testing.T, turtle []byte) []byte {
 		for _, predicate := range []string{"sysx:sourceText", "sysx:sourceTail", "sysx:sourceLine", "sysx:sourceColumn", "sysx:sourceEndLine", "sysx:sourceEndColumn"} {
 			turtle = withoutTriples(t, turtle, predicate)
 		}
 		return turtle
 	}
-	hop := func(name string, turtle []byte) []byte {
-		back, err := convert.Convert(name+".ttl", turtle, convert.FormatTurtle, convert.FormatSysML)
-		if err != nil {
-			t.Fatal(err)
-		}
-		again, err := convert.Convert(name+".sysml", back, convert.FormatSysML, convert.FormatTurtle)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return again
-	}
-	first, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, row := range []struct {
-		name string
-		read func([]byte) []byte
-	}{
-		{"with its source text", func(turtle []byte) []byte { return turtle }},
-		{"from the graph alone", structural},
+	for _, row := range []struct{ name, member string }{
+		{"definition with a member", about("n") + "\n    part def n {\n        attribute r;\n    }"},
+		{"action with a member", "action def A {\n        " + about("n") + "\n        action n : Act {\n            action inner;\n        }\n    }"},
+		{"action with empty braces", "action def A {\n        " + about("n") + "\n        action n : Act {\n        }\n    }"},
+		{"constraint with an expression", "part def Q {\n        " + about("n") + "\n        constraint n {\n            1 < 2\n        }\n    }"},
+		{"decision node", "action def A {\n        " + about("n") + "\n        decide n;\n    }"},
+		{"fork node", "action def A {\n        " + about("n") + "\n        fork n;\n    }"},
+		{"flow with a payload", "part def Q {\n        port a;\n        port b;\n        flow n of W from a to b;\n        " + about("n") + "\n    }"},
+		{"entry action", state("entry action n : Act;")},
+		{"do action", state("do action n : Act;")},
+		{"exit action", state("exit action n : Act;")},
+		{"exit action with a body", state("exit action n : Act {\n            action inner;\n        }")},
+		{"transition's own id", state("transition n first a then b;")},
+		{"unnamed redefinition said by its inherited name", "part def Q :> W {\n        :>> n;\n        " + about("n") + "\n    }"},
 	} {
-		t.Run(row.name, func(t *testing.T) {
-			second := hop("m", row.read(first))
-			if got, want := string(structural(second)), string(structural(first)); got != want {
-				t.Fatalf("the second graph is not the first:\n%s", linesOnlyIn(want, got))
-			}
-			if got, want := string(structural(hop("m", row.read(second)))), string(structural(second)); got != want {
-				t.Errorf("the third graph is not the second:\n%s", linesOnlyIn(want, got))
-			}
-		})
+		src := "package P {\n    action def Act;\n    part def W {\n        attribute n;\n    }\n    " + row.member + "\n}\n"
+		first, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+		if err != nil {
+			t.Fatalf("%s: %v", row.name, err)
+		}
+		for _, read := range []struct {
+			name  string
+			graph func(*testing.T, []byte) []byte
+		}{
+			{"with its source text", func(_ *testing.T, turtle []byte) []byte { return turtle }},
+			{"from the graph alone", structural},
+		} {
+			t.Run(row.name+"/"+read.name, func(t *testing.T) {
+				graph := first
+				for _, hop := range []string{"second", "third"} {
+					back, err := convert.Convert("m.ttl", read.graph(t, graph), convert.FormatTurtle, convert.FormatSysML)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !strings.Contains(string(back), about("n")) || strings.Contains(string(back), "@IdentityMetadata") {
+						t.Fatalf("the id is not written back about its element:\n%s", back)
+					}
+					again, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if got, want := string(structural(t, again)), string(structural(t, graph)); got != want {
+						t.Fatalf("the %s graph is not the one before it:\n%s\nread back as:\n%s", hop, linesOnlyIn(want, got), back)
+					}
+					graph = again
+				}
+			})
+		}
 	}
 }

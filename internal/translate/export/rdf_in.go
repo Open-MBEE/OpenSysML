@@ -53,7 +53,7 @@ type element struct {
 	// declaredID marks an id that came from an explicit ElementId annotation,
 	// which the notation must state again: it may equal the derived id.
 	declaredID bool
-	// declaredAbout marks that annotation as an `about`-form one, which leaves the element without a body.
+	// declaredAbout marks that annotation as an `about`-form one, written beside the element and not in its body.
 	declaredAbout bool
 	// local marks a declaration inside an expression body: no member of a
 	// namespace, so it has no qualified name and its id is its position.
@@ -2066,11 +2066,6 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
 	annotations := d.identityAnnotations(el)
-	if d.aboutWritten[el] {
-		// The body the node is a member of states its identity: a send's own
-		// body would hold the annotation at the position its payload has.
-		annotations = nil
-	}
 	about, err := d.memberNodeAnnotations(children, children)
 	if err != nil {
 		return err
@@ -2155,8 +2150,12 @@ func (a identityAnnotation) about(name string) string {
 }
 
 // identityAnnotations re-materializes the identity the graph states as the
-// annotations the notation declares it with, written in the element's body.
+// annotations the notation declares it with, written in the element's body:
+// none where the body the element is a member of states its identity `about` it.
 func (d *decoder) identityAnnotations(el *element) []string {
+	if d.aboutWritten[el] {
+		return nil
+	}
 	var out []string
 	for _, a := range d.identityOf(el) {
 		out = append(out, a.inline())
@@ -2183,7 +2182,7 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
 // memberNodeAnnotations writes `about` it the identity of each member node taking no body of its own, named assignment or
-// send, and named member declared without one, for the head of the body the siblings are the members of.
+// send, and named member whose id the graph says was declared so, for the head of the body the siblings are the members of.
 func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
@@ -2194,8 +2193,9 @@ func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string,
 			}
 			out = append(out, about...)
 		}
+		member = d.performedBy(member)
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !d.declaredWithoutBody(member) {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !member.declaredAbout {
 			continue
 		}
 		// A name an earlier sibling says is that sibling's: the member states its identity itself, or has no notation.
@@ -2217,15 +2217,13 @@ func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string,
 	return out, nil
 }
 
-// declaredWithoutBody reports whether the graph states that a member was declared with no body and its id
-// `about` it, and gives it nothing to write in one; any other id, one minted since included, is declared in a body.
-func (d *decoder) declaredWithoutBody(member *element) bool {
-	stated, ok := d.graph.Lexical(rdf.IRI(member.iri), rdf.OpenSysML+xHasBody)
-	if !ok || stated == "true" || stated == "1" || !member.declaredAbout {
-		return false
+// performedBy is the one action a state's subaction membership owns, which its keyword is written ahead of, and
+// any other member itself.
+func (d *decoder) performedBy(member *element) *element {
+	if member.metaclass == mSubaction && len(member.children) == 1 {
+		return member.children[0]
 	}
-	children, err := d.bodyMembers(member)
-	return err == nil && len(children) == 0
+	return member
 }
 
 // nameSaidEarlier reports whether a sibling ahead of member declares the name an `about` annotation
@@ -2236,6 +2234,7 @@ func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
 		return false
 	}
 	for _, other := range siblings {
+		other = d.performedBy(other)
 		if other == member {
 			return false
 		}
@@ -2248,8 +2247,8 @@ func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
 	return false
 }
 
-// effectAnnotations writes `about` it the identity of each effect of a named transition declared
-// without a body, by the name the transition gives it: the effect's own body would be a new one.
+// effectAnnotations writes `about` it the identity of each effect of a named transition whose id the
+// graph says was declared so, by the name the transition gives it.
 func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
 	owner, ok := d.aboutName(transition)
 	if !ok {
@@ -2262,7 +2261,7 @@ func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
 	var out []string
 	for _, member := range effect {
 		name, named := d.aboutName(member)
-		if !named || !d.effectWithoutBody(member) || d.nameSaidEarlier(member, effect) {
+		if !named || !member.declaredAbout || d.nameSaidEarlier(member, effect) {
 			continue
 		}
 		for _, a := range d.identityOf(member) {
@@ -2271,16 +2270,6 @@ func (d *decoder) effectAnnotations(transition *element) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// effectWithoutBody reports whether an effect was declared with no body; a send or assignment node
-// states one only where it has it.
-func (d *decoder) effectWithoutBody(effect *element) bool {
-	if effect.metaclass != mSend && effect.metaclass != mAssignment {
-		return d.declaredWithoutBody(effect)
-	}
-	children, err := d.bodyMembers(effect)
-	return err == nil && len(children) == 0 && !d.boolOf(effect, rdf.OpenSysML+xHasBody) && effect.declaredAbout
 }
 
 // identityStatedByOwner refuses a node taking no body of its own whose identity no enclosing body states.
@@ -2308,11 +2297,15 @@ func (d *decoder) aboutAnnotations(el *element) (out []string, named bool) {
 	return out, true
 }
 
-// aboutName is the name an `about` annotation says an element by: its name or, failing that, its short name.
+// aboutName is the name an `about` annotation says an element by: its name or, failing that, its short name, or
+// the name it inherits where its id was declared `about` it, which then named it so.
 func (d *decoder) aboutName(el *element) (string, bool) {
 	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
 	if !ok {
 		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok && el.declaredAbout {
+		name, ok = d.nameOf(el, rdf.SysML+pName)
 	}
 	return nameText(name), ok
 }

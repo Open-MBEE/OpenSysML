@@ -215,8 +215,8 @@ One seam on each side:
   because explicitness is not recoverable from the value: an annotated id can equal the
   encoding of the element's current qualified name, and dropping the annotation there
   would turn the next rename back into a delete plus a create. `sysx:declaredIdAbout`
-  marks the id of an element declared without a body whose annotation was an
-  `about`-form one, so the reader can state it that way again.
+  marks an id whose annotation was an `about`-form one, so the reader states it that
+  way again and an element declared without a body keeps none.
 - **Reader** (`internal/translate/export/rdf_in.go`): identity is read from
   `sysml:qualifiedName` today, IRIs being treated as opaque. The reader additionally
   reads `sysml:elementId`; where an element's id is not the encoding of its qualified

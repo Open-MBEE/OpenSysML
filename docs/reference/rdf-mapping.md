@@ -462,21 +462,20 @@ qualified name, which is what its IRIs carry. The notation writer re-materialize
 `@ElementId` annotation wherever the graph marks `sysx:declaredId` true **or**
 the id differs from the encoding of the qualified name, and one `@ProjectRef`
 per root carrying provenance. `sysx:declaredIdAbout` records that the
-annotation was an `about`-form one, stated away from the element, and is
-stated only for an element declared without a body: one with a body is written
-back with the id in that body, so the graph says nothing of the form. A named
-member whose id was declared so, and which the graph states was declared
-without a body (`sysx:hasBody` false), keeps none: its annotation is written
-beside it, at the head of the body it is a member of (`metadata :
-IdentityMetadata::ElementId about n { id = "…"; }`), not in a body of its own; a named transition's
+annotation was an `about`-form one, stated away from the element, whether or
+not the element has a body. A member whose id was declared so is written back
+so: its annotation is written beside it, at the head of the body it is a
+member of (`metadata : IdentityMetadata::ElementId about n { id = "…"; }`), not
+in its own body, so one declared without a body (`sysx:hasBody` false) keeps
+none. That holds for a state's `entry`, `do` or `exit` action, a named
+transition's own id and an unnamed redefinition, which `about` says by the
+name it inherits, as for any other member; a named transition's
 effect is said by the transition's name (`about t::e`), and of members
 sharing a name only the first is said `about`, which names it alone: a later
 one keeps its id in a body of its own, or is refused where it has none. Where
 `sysx:declaredIdAbout` is absent, as in a graph written before the property
 existed or for an id minted since, the annotation is written in the element's
-body. A state's `entry`, `do` or `exit` action, a named transition's own id and
-an unnamed redefinition addressed by its inherited name are written in a body
-whichever way they were declared. Subjects are classified by their `rdf:type`,
+body. Subjects are classified by their `rdf:type`,
 never by parsing the id — a declared id may legitimately end in `_om` or embed
 `_p` without being a membership or expression node. A subject stating several
 classes is read as the one that is a subclass of all the others in the SysML
@@ -752,7 +751,7 @@ The `sysx:` properties:
 | `sysx:resultExpression` | The expression an expression body (`{ in y : Real; y + x }`) ends in, after its parameters. The bare expression a calculation or case body computes is not an extension: it is the Expression its `sysml:ResultExpressionMembership` owns. See [Result expressions](#result-expressions). |
 | `sysx:bodyParameter`, `sysx:bodyMember` | The `in` parameters an expression body declares, each a node carrying its name, type, bounds and value, and the other declarations it makes ahead of its result, each a node typed by its own metaclass and carrying what a member declaration carries. Both share one `sysx:memberIndex` sequence, the order they were written in. |
 | `sysx:declaredId` | The element's id came from an explicit `@IdentityMetadata::ElementId` annotation, see [Element identity](#element-identity). |
-| `sysx:declaredIdAbout` | That annotation was an `about`-form one (`metadata : IdentityMetadata::ElementId about n { … }`), stated only for an element declared without a body, which is then written back without one; absent, the id is declared in the element's body. Provenance, as `sysx:declaredId` is: a repository sync neither diffs nor applies it. See [Element identity](#element-identity). |
+| `sysx:declaredIdAbout` | That annotation was an `about`-form one (`metadata : IdentityMetadata::ElementId about n { … }`), which is written back beside the element and not in its body, so an element declared without a body keeps none; absent, the id is declared in the element's body. Provenance, as `sysx:declaredId` is: a repository sync neither diffs nor applies it. See [Element identity](#element-identity). |
 | `sysx:projectId`, `sysx:branch`, `sysx:org` | The `@IdentityMetadata::ProjectRef` provenance of a scope root, see [Element identity](#element-identity). |
 | `sysx:isRedefinitionImplicit` | A metadata body's bare `name = …` owns a Redefinition of the metadata definition's feature of that name (SysML.xtext `MetadataBodyUsage`): the name is no declared name but the redefinition's target, flagged implicit so the graph writes the bare form back rather than `:>> name` or a declared name. A body name resolving to no feature of the metadata type keeps its `sysml:declaredName` and owns none. |
 | `sysx:isKindImplicit` | The declaration wrote no kind keyword (`in x : Real;`), which takes its kind from its owner. Without it the canonical keyword would come back written out, declaring what the author did not. A kind named in a comment in the head (`in /* attribute */ x : Real;`) is trivia, not a keyword the declaration wrote. |
