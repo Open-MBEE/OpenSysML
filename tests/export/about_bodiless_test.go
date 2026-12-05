@@ -272,3 +272,20 @@ func TestIDNotSaidAboutItsElementIsDeclaredInItsBody(t *testing.T) {
 		t.Errorf("the id was not declared in the element's body:\n%s", back)
 	}
 }
+
+// A graph written before it said an id was declared `about` its element, read with its source text, is
+// written back as that text has it: the id is still `about` the element, which gains no body.
+func TestSourceTextStandsWhereTheGraphDoesNotSayTheIDIsAboutItsElement(t *testing.T) {
+	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel;\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:declaredIdAbout"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(back) != src {
+		t.Errorf("the source text was not written back:\n%s", back)
+	}
+}
