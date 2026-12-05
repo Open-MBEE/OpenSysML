@@ -378,7 +378,7 @@ func TestDrawioImportDeletesNothingAnExportMayHaveOmitted(t *testing.T) {
 	}
 	// An export that drew elements the caller included is not the rendering an import compares against either.
 	including := *rendering
-	including.Included = []view.Origin{{Doc: "model.sysml"}}
+	including.Included = []view.Origin{rendering.Roots[0].Origin}
 	included, err := including.DrawioWith(options)
 	if err != nil {
 		t.Fatal(err)
@@ -708,5 +708,47 @@ func TestDrawioImportDeletesEveryCellOfAFreshExport(t *testing.T) {
 	_, imp = drawioAuthor(t, drawioImporter(t, rendering, options), rendering.View, legacy)
 	if len(imp.Structure) != 0 || !strings.Contains(strings.Join(imp.Notices, "\n"), "nothing is deleted") {
 		t.Errorf("a file with no record plans %v (notices %q)", imp.Structure, imp.Notices)
+	}
+}
+
+func TestDrawioImportDeletesFromAnExportWhoseIncludeDrewNothingMore(t *testing.T) {
+	const source = `package Demo {
+	part def Wheel;
+	part def Vehicle {
+		part wheel : Wheel;
+		part spare : Wheel;
+	}
+	view vehicleView {
+		expose Vehicle;
+	}
+}
+`
+	m := loadContent(t, "model.sysml", source)
+	_, plain, options := drawioModelOf(t, m, "Demo::vehicleView")
+	r, sem := m.resolver()
+	viewSym, err := m.viewNamed(0, "Demo::vehicleView", "", "no view")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wheel := m.declared("Demo::Vehicle::wheel")
+	if len(wheel) != 1 {
+		t.Fatalf("wheel declarations = %d", len(wheel))
+	}
+	// The include names a part the view already draws under its owner: the export draws the cells it would without.
+	renderer := view.NewRenderer(sem, r, nil)
+	renderer.SetIncluded(wheel)
+	including, err := renderer.Render(viewSym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, exported := drawioExport(t, including, options)
+	record := regexp.MustCompile(` render="[^"]*"`)
+	if without, _ := drawioExport(t, plain, options); record.ReplaceAllString(document, "") != record.ReplaceAllString(without, "") {
+		t.Fatalf("the include changed the cells of the export:\n%s\nwithout it:\n%s", document, without)
+	}
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	_, imp := drawioAuthor(t, drawioImporter(t, plain, options), plain.View, drawioDelete(t, document, exported, spare.ID))
+	if len(imp.Structure) != 1 || imp.Structure[0].Target != "Demo::Vehicle::spare" {
+		t.Errorf("structure = %v (notices %q), want the spare deleted", imp.Structure, imp.Notices)
 	}
 }
