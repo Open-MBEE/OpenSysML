@@ -53,7 +53,7 @@ func TestQualifiedNameUnderAModelPackageOfALibraryNameReadsAsItResolves(t *testi
 		t.Fatal(err)
 	}
 	doc := ws.Document("file:///model.sysml")
-	for _, sym := range ws.MembersOnPath(doc.Scope, []string{"ScalarValues"}) {
+	for _, sym := range ws.MembersOnPath(doc.Scope, []string{"ScalarValues"}, false) {
 		if sym.Name == "Integer" {
 			t.Error("completion below ScalarValues offers the library's Integer")
 		}
