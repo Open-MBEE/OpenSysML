@@ -1,7 +1,10 @@
 package export_test
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
 // TestImportFilterBracketsEachOwnTheirMembership pins `[c1][c2]` as a filter package owning one
@@ -43,5 +46,26 @@ func TestImportFilterBracketsEachOwnTheirMembership(t *testing.T) {
 	}
 	if len(filters) != 2 || counts[2] != 1 || counts[1] != 1 {
 		t.Errorf("the filter packages own %v element filter memberships, want two for `[c1][c2]` and one for `[c1 and c2]`", filters)
+	}
+}
+
+// The interchange form states no member index, so the brackets read back in ownedRelationship order.
+func TestImportFilterBracketsReadBackFromInterchange(t *testing.T) {
+	for _, brackets := range []string{"[true]", "[true][not false]", "[not false][true][true and false]"} {
+		t.Run(brackets, func(t *testing.T) {
+			want := "private import M::**" + brackets + ";"
+			src := "package T {\n    package M {\n        part a;\n    }\n    package F {\n        " + want + "\n    }\n}\n"
+			document, err := convert.ConvertWith("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			back, err := convert.Convert("m.json", document, convert.FormatAPIJSON, convert.FormatSysML)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(back), want) {
+				t.Errorf("the notation read back should state %q\n%s", want, back)
+			}
+		})
 	}
 }

@@ -3578,6 +3578,15 @@ func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, []rdf
 		}
 	}
 	ordered := make([]rdf.Term, len(memberships))
+	if !slices.ContainsFunc(memberships, func(membership rdf.Term) bool {
+		return d.graph.HasProperty(membership, rdf.OpenSysML+xMemberIndex)
+	}) {
+		// A graph that states no index (the interchange form) lists them in ownedRelationship order.
+		for i, membership := range memberships {
+			ordered[i] = conditions[membership]
+		}
+		return imports[0], ordered, nil
+	}
 	for _, membership := range memberships {
 		index := intOf(d.graph, membership, rdf.OpenSysML+xMemberIndex)
 		if index < 0 || index >= len(ordered) || ordered[index].Value != "" {
