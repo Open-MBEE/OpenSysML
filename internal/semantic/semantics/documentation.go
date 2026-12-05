@@ -149,3 +149,18 @@ func (m *Model) annotationSymbols(sym *symbols.Symbol, kind symbols.SymbolKind) 
 	})
 	return found
 }
+
+// OwnedAnnotatingElements lists the annotating elements of kind that sym owns and that annotate
+// it, in declaration order: its `doc` and `rep` members, and its comments written without `about`.
+func (m *Model) OwnedAnnotatingElements(sym *symbols.Symbol, kind symbols.SymbolKind) []*symbols.Symbol {
+	if m == nil || sym == nil || sym.Implicit != nil {
+		return nil
+	}
+	var owned []*symbols.Symbol
+	for _, member := range m.annotationSymbols(sym, kind) {
+		if len(m.AnnotatingRelationships(member)) == 0 {
+			owned = append(owned, member)
+		}
+	}
+	return owned
+}

@@ -33,6 +33,12 @@ func (s *Service) filterSymbolInfo(info *pb.SymbolInfo) *pb.SymbolInfo {
 	if !s.capabilities.has(CapabilitySymbolAnnotatingMetadata) {
 		info.AnnotatingMetadataIds = nil
 	}
+	if !s.capabilities.has(CapabilitySymbolWrittenFacts) {
+		info.ShortName, info.OwnerId, info.Metaclass = "", "", ""
+		info.IsIndividual, info.IsComposite, info.IsReference, info.IsEnd = nil, nil, nil, nil
+		info.Value, info.Documentation, info.Comments, info.TextualRepresentations = nil, nil, nil, nil
+		info.AnnotatedElementIds, info.Annotating = nil, false
+	}
 	if !s.capabilities.has(CapabilitySymbolAttributes) {
 		info.Attributes = nil
 		info.WithheldLibraryAttributes = 0

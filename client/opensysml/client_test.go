@@ -376,3 +376,56 @@ func TestLookupSymbolAsMemberOfReportsTheRelativeDirection(t *testing.T) {
 		t.Error("LookupSymbol as a member of an unknown type succeeded")
 	}
 }
+
+const writtenFactsSource = `package P {
+	part def <PD> D {
+		doc /* what D is */
+		attribute mass default 1;
+	}
+	part def Sub :> D;
+	action def A { first start then done; }
+}`
+
+func TestLookupSymbolReportsWrittenFactsAndDerivesOnRequest(t *testing.T) {
+	client := newClient(t)
+	ctx := context.Background()
+	model, err := client.ParseSource(ctx, writtenFactsSource)
+	if err != nil {
+		t.Fatalf("ParseSource: %v", err)
+	}
+	lookup := func(id string, opts ...opensysml.SymbolOption) *opensysml.Symbol {
+		t.Helper()
+		symbol, err := client.LookupSymbol(ctx, model, id, opts...)
+		if err != nil {
+			t.Fatalf("LookupSymbol(%s): %v", id, err)
+		}
+		return symbol
+	}
+	d := lookup("P::D")
+	if d.ShortName != "PD" || d.OwnerID != "P" || d.Metaclass != "PartDefinition" || d.IsIndividual == nil || *d.IsIndividual {
+		t.Errorf("P::D = short name %q, owner %q, metaclass %q, individual %v", d.ShortName, d.OwnerID, d.Metaclass, d.IsIndividual)
+	}
+	if len(d.Documentation) != 1 || d.Documentation[0].Body != "what D is " {
+		t.Errorf("P::D documentation = %+v", d.Documentation)
+	}
+	if d.Properties != nil || d.AllSupertypes != nil {
+		t.Errorf("P::D derives %+v and %+v unasked", d.Properties, d.AllSupertypes)
+	}
+	mass := lookup("P::D::mass")
+	if mass.Value == nil || !mass.Value.IsDefault || mass.Value.ExpressionID == "" || mass.IsComposite == nil || mass.IsEnd == nil || *mass.IsEnd {
+		t.Errorf("P::D::mass = value %+v, composite %v, end %v", mass.Value, mass.IsComposite, mass.IsEnd)
+	}
+	a := lookup("P::A", opensysml.WithProperties("ownedMember"))
+	members := a.Property("ownedMember").Elements()
+	if len(members) != 1 {
+		t.Fatalf("P::A ownedMember = %+v", a.Properties)
+	}
+	succession := lookup(members[0].ID, opensysml.ByElementID(), opensysml.WithProperties("sourceFeature", "targetFeature"))
+	if len(succession.Property("sourceFeature").Elements()) != 1 || len(succession.Property("targetFeature").Elements()) != 1 {
+		t.Errorf("succession properties = %+v", succession.Properties)
+	}
+	sub := lookup("P::Sub", opensysml.WithAllSupertypes())
+	if len(sub.AllSupertypes) < 2 || sub.AllSupertypes[0].ID != "P::D" {
+		t.Errorf("P::Sub all supertypes = %+v", sub.AllSupertypes)
+	}
+}

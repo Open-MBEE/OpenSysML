@@ -180,6 +180,14 @@ const CapabilitySymbolLookupKind = "symbol_lookup_kind"
 // GetSymbolRequest.member_of, reporting a feature's direction relative to that type.
 const CapabilitySymbolMemberDirection = "symbol_member_direction"
 
+// CapabilitySymbolWrittenFacts names the capability of reporting what a declaration writes of itself on
+// SymbolInfo: short name, owner, metaclass, the feature flags, the value part and the owned annotations.
+const CapabilitySymbolWrittenFacts = "symbol_written_facts"
+
+// CapabilitySymbolDerivedReads names the capability of honouring GetSymbolRequest.properties and
+// all_supertypes: derived reads answered on SymbolInfo only when the request names them.
+const CapabilitySymbolDerivedReads = "symbol_derived_reads"
+
 // CapabilityUnsetValue names the capability of reporting a valueless feature of
 // a value type as Value.unset, rather than as the empty object it materializes.
 const CapabilityUnsetValue = "unset_value"
@@ -499,6 +507,8 @@ var capabilities = []string{
 	CapabilityRenderNodeShape,
 	CapabilityElementPropertiesImplied,
 	CapabilityGraphCutoffWarnings,
+	CapabilitySymbolWrittenFacts,
+	CapabilitySymbolDerivedReads,
 }
 
 type capabilityAvailability struct {
@@ -1256,6 +1266,11 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	for _, name := range req.Properties {
+		if strings.TrimSpace(name) == "" {
+			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
 	if len(syms) == 0 {
 		return &pb.SymbolResponse{
@@ -1273,11 +1288,24 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 		opts.MemberOf = owners[0]
 	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
-	return &pb.SymbolResponse{
-		Symbol: s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts),
-	}, nil
+	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
+	resp := &pb.SymbolResponse{Symbol: info}
+	if derived && len(req.Properties) > 0 {
+		reader := cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		info.Properties = reader.symbolProperties(syms[0], req.Properties)
+		resp.ExcludedDocuments = reader.exclusions
+	}
+	return resp, nil
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)

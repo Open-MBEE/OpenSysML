@@ -33,6 +33,7 @@ from opensysml.capabilities import (
     CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+    CAPABILITY_SYMBOL_DERIVED_READS,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
     CAPABILITY_CONSTRAINT_BODY_AUTHORING,
     CAPABILITY_STATE_ACTION_AUTHORING,
@@ -2487,6 +2488,7 @@ class Connection:
     def get_symbol(
         self, model_hash, symbol_id=None, include_library_members=False, resolve_name=False, *, name=None, id=None,
         member_of="",
+        properties=(), include_implied=False, all_supertypes=False,
     ):
         """Fetch a symbol of a cached model by qualified name or by element id.
 
@@ -2524,11 +2526,36 @@ class Connection:
         Returns:
             sysml_pb2.SymbolInfo or None: Symbol protobuf, or None if not found
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol by specification name (``"sourceFeature"``), answered
+                in ``SymbolInfo.properties`` as ``get_element_properties``
+                answers them. None is derived unless named.
+            include_implied (bool): Derive ``properties`` over the model with
+                its implied relationships included.
+            all_supertypes (bool): Fill ``SymbolInfo.all_supertypes`` with every
+                direct and indirect supertype.
+
         Raises:
             ValueError: Unless exactly one of ``symbol_id``, ``name`` and ``id`` is given
             MissingCapabilityError: ``member_of`` is given and the service
-                does not report ``symbol_member_direction``
+                does not report ``symbol_member_direction``; ``properties`` or
+                ``all_supertypes`` is given and it does not report
+                ``symbol_derived_reads``; ``include_implied`` is given with
+                ``properties`` and it does not report ``element_properties_implied``
         """
+        properties = list(properties)
+        if properties or all_supertypes:
+            require(
+                self.server_info(),
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )
+        if properties and include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         asked = _one_lookup("symbol_id", symbol_id, name, id)
         if member_of:
             require(
@@ -2538,7 +2565,8 @@ class Connection:
             )
         request = sysml_pb2.GetSymbolRequest(
             model_hash=model_hash, symbol_id=asked, include_library_members=include_library_members,
-            member_of=member_of,
+            member_of=member_of, properties=properties, include_implied=include_implied,
+            all_supertypes=all_supertypes,
         )
         if symbol_id is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)

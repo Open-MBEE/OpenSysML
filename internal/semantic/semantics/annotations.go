@@ -3244,11 +3244,58 @@ type reflectiveFeatureFlags struct {
 	isReference bool
 }
 
+// featureFlagsRead holds one symbol's feature flags for the span of a ReflectiveFeatureBooleans
+// call, so the features it reads share one derivation.
+type featureFlagsRead struct {
+	sym       *symbols.Symbol
+	derived   bool
+	isFeature bool
+	isUsage   bool
+	flags     reflectiveFeatureFlags
+}
+
+// ReflectiveFeatureBooleans is ReflectiveFeatureValue for several Boolean features of one
+// symbol, deriving its feature flags once; an entry is nil where the feature is not derived.
+func (m *Model) ReflectiveFeatureBooleans(sym *symbols.Symbol, features ...string) []*bool {
+	out := make([]*bool, len(features))
+	if m == nil || sym == nil {
+		return out
+	}
+	outer := m.flagsRead
+	m.flagsRead = &featureFlagsRead{sym: sym}
+	defer func() { m.flagsRead = outer }()
+	for i, feature := range features {
+		if value, ok := m.reflectiveFeatureValue(sym, feature); ok && value.Kind == symbols.FilterValueBool {
+			out[i] = &value.Bool
+		}
+	}
+	return out
+}
+
+// featureFlagsOf is sym's feature flags, whether it is a feature and whether it is a usage.
+func (m *Model) featureFlagsOf(sym *symbols.Symbol) (flags reflectiveFeatureFlags, isFeature, isUsage bool) {
+	read := m.flagsRead
+	if read == nil || read.sym != sym {
+		if !m.isReflectiveFeature(sym) {
+			return flags, false, false
+		}
+		flags, isUsage = m.reflectiveFeatureFlags(sym)
+		return flags, true, isUsage
+	}
+	if !read.derived {
+		read.derived = true
+		if read.isFeature = m.isReflectiveFeature(sym); read.isFeature {
+			read.flags, read.isUsage = m.reflectiveFeatureFlags(sym)
+		}
+	}
+	return read.flags, read.isFeature, read.isUsage
+}
+
 func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (symbols.FilterValue, bool) {
-	if !m.isReflectiveFeature(sym) {
+	flags, isFeature, isUsage := m.featureFlagsOf(sym)
+	if !isFeature {
 		return symbols.FilterValue{}, false
 	}
-	flags, isUsage := m.reflectiveFeatureFlags(sym)
 	switch feature {
 	case "isEnd":
 		_, impliedEnd := symbols.ImpliedConnectorEndIndex(sym)

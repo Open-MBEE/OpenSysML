@@ -65,20 +65,43 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 		return &pb.GetElementPropertiesResponse{Error: reader.idsRefusal.Error()}
 	}
 	sym, ok := s.lookupElement(reader, req)
-	if ok && !reader.model.Index.Library(sym) {
-		if excluded := reader.excluded[sym.DocName]; excluded != nil {
+	return reader.answer(sym, ok, req.ElementId, req.Properties, s.looksUpByName(req))
+}
+
+// answer reads properties of the symbol a lookup of id found (ok), a library element from its document's form.
+func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properties []string, byName bool) *pb.GetElementPropertiesResponse {
+	if ok && !r.model.Index.Library(sym) {
+		if excluded := r.excluded[sym.DocName]; excluded != nil {
 			return &pb.GetElementPropertiesResponse{Error: excluded.Error}
 		}
-		if sym, ok = reader.held(sym); ok && !reader.model.Index.Library(sym) {
-			return reader.read(sym, req.Properties)
+		if sym, ok = r.held(sym); ok && !r.model.Index.Library(sym) {
+			return r.read(sym, properties)
 		}
 	}
-	id := req.ElementId
 	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
 		// An alias's name reads as the element it names; its own id is the Membership's.
-		id = reader.model.Index.GetFQN(sym)
+		id = r.model.Index.GetFQN(sym)
 	}
-	return libraryElementProperties(id, req.Properties, s.looksUpByName(req))
+	return libraryElementProperties(id, properties, byName)
+}
+
+// symbolProperties derives the named properties of sym for GetSymbol: one entry per name, in order,
+// each saying in `unsupported` why the element cannot be read when it cannot.
+func (r *elementReader) symbolProperties(sym *symbols.Symbol, names []string) []*pb.ElementProperty {
+	var resp *pb.GetElementPropertiesResponse
+	if r.idsRefusal != nil {
+		resp = &pb.GetElementPropertiesResponse{Error: r.idsRefusal.Error()}
+	} else {
+		resp = r.answer(sym, true, r.model.SymbolContext().Identity(sym), names, false)
+	}
+	if resp.Error == "" {
+		return resp.Properties
+	}
+	out := make([]*pb.ElementProperty, len(names))
+	for i, name := range names {
+		out[i] = &pb.ElementProperty{Name: name, Unsupported: resp.Error}
+	}
+	return out
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without
