@@ -158,7 +158,7 @@ type Renderer struct {
 	// depth, when set, overrides the depth every view states (SetDepth).
 	depth int
 	// filters caches each view's filter conditions for its walks.
-	filters map[*symbols.Symbol][]symbols.ElementFilter
+	filters map[*symbols.Symbol]walkFilter
 	// queryMembers reuses effective members across drawn-set queries of one model.
 	queryMembers           map[*symbols.Symbol][]*symbols.Symbol
 	queryGraph             *treeQueryGraph
@@ -605,7 +605,7 @@ type Rendering struct {
 	// recorded them.
 	Lanes []Lane
 	// Header is what a query-result rendering states about its run, in the
-	// order the QVTS library declares the attributes; nil for every other view.
+	// order the QVTSView library declares the attributes; nil for every other view.
 	Header []HeaderField
 	// RowOrigins is where each row's element was declared, one entry per row.
 	RowOrigins []Origin
@@ -634,6 +634,9 @@ type Rendering struct {
 	// Included is where each element drawn by SetIncluded rather than by the
 	// view was declared, in the order the renderer was given them.
 	Included []Origin
+	// IncludedPastFilters is where each included element the view's filter conditions
+	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
+	IncludedPastFilters []Origin
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -731,6 +734,13 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	}
 	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
+	if filters := r.walkFilters(view); !filters.none() {
+		for _, sym := range r.included {
+			if sym != nil && !r.passes(filters, sym) {
+				out.IncludedPastFilters = append(out.IncludedPastFilters, symbolOrigin(sym))
+			}
+		}
+	}
 	switch kind {
 	case KindTree:
 		r.renderTree(view, exposed, out)

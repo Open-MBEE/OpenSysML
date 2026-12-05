@@ -1741,12 +1741,13 @@ jobs:
     steps:
       # The SDK image runs as root and carries neither make nor an SSH client for checkout,
       # nor the solver the verdict-notes test asks the service a question with, nor the
-      # Python the gates and the cache lock interop tests run.
+      # Python the gates and the cache lock interop tests run, nor the version parser
+      # check_version.py reads a release tag with.
       - run:
           name: Install build prerequisites
           command: |
             apt-get update
-            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 z3
+            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 python3-packaging z3
             z3 --version
 
       - checkout
