@@ -528,6 +528,8 @@ impl Runner {
                 let response = opensysml::wire::SymbolResponse {
                     symbol: Some(symbol.wire().clone()),
                     error: String::new(),
+                    // Nothing was derived, so no document was left out of a derivation.
+                    excluded_documents: Vec::new(),
                 };
                 Answer::Response(self.wire_json("sysml.SymbolResponse", &response))
             }

@@ -325,6 +325,10 @@ impl Connection {
                     .has(crate::capabilities::CAPABILITY_SYMBOL_NAME_RESOLUTION),
                 lookup: self.lookup_kind(options.lookup),
                 member_of: String::new(),
+                // This client asks for no derived read: no named property and no supertype closure.
+                properties: Vec::new(),
+                include_implied: false,
+                all_supertypes: false,
             },
         )?;
         if !response.error.is_empty() {
