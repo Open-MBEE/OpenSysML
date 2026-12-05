@@ -141,7 +141,58 @@ func TestSymbolReportsWhatTheDeclarationWrites(t *testing.T) {
 
 // What Symbol reports as written is what GetElementProperties derives, for every element a walk of child_ids reaches.
 func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
-	r := parseForElementProperties(t, writtenFactsModel)
+	seen, compared := compareWrittenFacts(t, parseForElementProperties(t, writtenFactsModel), "P")
+	if seen < 40 || compared < 150 {
+		t.Errorf("walk reached %d elements and compared %d facts, want the whole model", seen, compared)
+	}
+}
+
+// A `first x;` marker is the Membership of the member it names (SysML.xtext InitialNodeMember), owned by the
+// body declaring it, here the inherited Actions::Action::start; `first x then y;` is a SuccessionAsUsage.
+func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
+	r := parseForElementProperties(t, `package F1 {
+	action def Descend { first start; action burn; first start then burn; then action coast; }
+}`)
+	if seen, compared := compareWrittenFacts(t, r, "F1"); seen < 6 || compared < 15 {
+		t.Errorf("walk reached %d elements and compared %d facts, want the whole model", seen, compared)
+	}
+	for id, owner := range map[string]string{"F1::Descend::start": "F1::Descend"} {
+		s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id, Properties: []string{"owner", "owningRelatedElement", "memberElement"}})
+		if s.Metaclass != "Membership" || s.OwnerId != owner {
+			t.Errorf("%s: metaclass %q owned by %q, want a Membership owned by %s", id, s.Metaclass, s.OwnerId, owner)
+		}
+		if s.IsIndividual != nil || s.IsComposite != nil || s.IsReference != nil || s.IsEnd != nil {
+			t.Errorf("%s: a Membership reports feature flags: %v", id, s)
+		}
+		if member := s.Properties[2].Values; len(member) != 1 || member[0].GetElement().GetQualifiedName() != "Actions::Action::start" {
+			t.Errorf("%s: memberElement = %v, want Actions::Action::start", id, member)
+		}
+		for _, property := range s.Properties[:2] {
+			if len(property.Values) != 1 || property.Values[0].GetElement().GetQualifiedName() != owner {
+				t.Errorf("%s: %s = %v, want %s", id, property.Name, property.Values, owner)
+			}
+		}
+	}
+	descend := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "F1::Descend"})
+	successions := 0
+	for _, member := range descend.Members {
+		if member.Kind != "successionAsUsage" {
+			continue
+		}
+		successions++
+		if s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: member.Id}); s.Metaclass != "SuccessionAsUsage" || s.OwnerId != "F1::Descend" {
+			t.Errorf("%s: metaclass %q owned by %q, want a SuccessionAsUsage owned by F1::Descend", member.Id, s.Metaclass, s.OwnerId)
+		}
+	}
+	if successions != 2 {
+		t.Errorf("Descend lists %d successions, want 2", successions)
+	}
+}
+
+// compareWrittenFacts walks root's children, checking each Symbol's written facts against the element
+// properties read of the same id; it returns the elements reached and the facts compared.
+func compareWrittenFacts(t *testing.T, r *elementPropertiesReader, root string) (seen, compared int) {
+	t.Helper()
 	names := []string{"owner", "shortName", "isIndividual", "isComposite", "isReference", "isEnd"}
 	flag := func(b *bool) string {
 		if b == nil {
@@ -149,7 +200,6 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 		}
 		return strconv.FormatBool(*b)
 	}
-	seen, compared := 0, 0
 	var walk func(id string)
 	walk = func(id string) {
 		s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, Properties: names})
@@ -169,6 +219,9 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 					t.Errorf("%s: Symbol derives %v, element properties %v", id, s.Properties[i], property)
 				}
 				if property.Unsupported != "" {
+					if written[i] != "" {
+						t.Errorf("%s: Symbol writes %s = %q, which its metaclass %s does not declare", id, property.Name, written[i], resp.Element.Metaclass)
+					}
 					continue
 				}
 				derived := ""
@@ -188,7 +241,7 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 						derived = strconv.FormatBool(value.GetBoolValue())
 					}
 				}
-				if property.Name == "owner" && id == "P" && written[i] == "" {
+				if property.Name == "owner" && id == root && written[i] == "" {
 					// The document's root namespace owns P, an element Symbol does not read.
 					continue
 				}
@@ -202,10 +255,8 @@ func TestSymbolWrittenFactsAgreeWithElementProperties(t *testing.T) {
 			walk(child)
 		}
 	}
-	walk("P")
-	if seen < 40 || compared < 150 {
-		t.Errorf("walk reached %d elements and compared %d facts, want the whole model", seen, compared)
-	}
+	walk(root)
+	return seen, compared
 }
 
 func TestSymbolDerivesOnlyWhatTheRequestNames(t *testing.T) {

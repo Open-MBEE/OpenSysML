@@ -1211,6 +1211,10 @@ func (m *Model) metaclassOf(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.Implicit != nil {
 		return m.implicitRelationshipMetaclass(sym)
 	}
+	// `first x;` is the Membership of the member the body starts at (SysML.xtext InitialNodeMember), no feature.
+	if symbols.IsFirstMarker(sym) {
+		return m.kermlMetaclass("Membership")
+	}
 	// A relationship written keyword-first is classified by its own kind in
 	// either language, since no symbol kind distinguishes its forms.
 	if rel, ok := sym.RelationshipDecl(); ok {
@@ -3326,6 +3330,10 @@ func (m *Model) reflectiveFeatureBoolean(sym *symbols.Symbol, feature string) (s
 }
 
 func (m *Model) isReflectiveFeature(sym *symbols.Symbol) bool {
+	// A `first x;` marker is registered under a usage kind but is a Membership, no feature.
+	if symbols.IsFirstMarker(sym) {
+		return false
+	}
 	return sym.IsFeature() || m.metaclassConforms(sym, "KerML::Core::Feature")
 }
 
