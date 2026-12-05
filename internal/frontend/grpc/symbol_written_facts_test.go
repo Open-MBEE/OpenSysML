@@ -388,3 +388,38 @@ func TestSymbolOwnedAnnotationsAreItsOwn(t *testing.T) {
 		}
 	}
 }
+
+// A relationship a derived read answers, implied ones included, reads again as a symbol under the id it was answered with.
+func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
+	r := parseForElementProperties(t, `package P {
+	action def Shorthand { action a1; action a2; first a1; then a2; }
+}`)
+	implied := *r
+	implied.implied = true
+	read := func(id string, names ...string) *pb.SymbolInfo {
+		return symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id, Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID, IncludeImplied: true, Properties: names})
+	}
+	reopened, impliedOnes := 0, 0
+	for _, succession := range successionsUnder(&implied, "P::Shorthand") {
+		for _, end := range propertyElementIDs(implied.property(succession, "connectorEnd").Values) {
+			for _, id := range propertyElementIDs(read(end, "ownedRelationship").Properties[0].Values) {
+				relationship := read(id, "isImplied")
+				if relationship.Id != id || relationship.OwnerId != end {
+					t.Errorf("%s reopened as %q owned by %q, want itself owned by %s", id, relationship.Id, relationship.OwnerId, end)
+				}
+				reopened++
+				if values := relationship.Properties[0].Values; len(values) == 1 && values[0].GetBoolValue() {
+					impliedOnes++
+				}
+			}
+		}
+	}
+	if reopened == 0 || impliedOnes == 0 {
+		t.Errorf("reopened %d relationships, %d implied; want some of each", reopened, impliedOnes)
+	}
+	// Without a derived read asked for, a relationship id names no symbol, as before.
+	resp, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P__Shorthand___403_pend0_impliedreference0", Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
+	if err != nil || resp.Error == "" {
+		t.Errorf("a relationship id without properties: error %q, %v; want symbol not found", resp.GetError(), err)
+	}
+}

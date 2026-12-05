@@ -1271,7 +1271,24 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
 		}
 	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	var reader *elementReader
+	if derived && len(req.Properties) > 0 {
+		reader = cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
+	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil {
+		// A relationship a property read answered is no member of any scope: the reader holds it by its id.
+		if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+			syms = []*symbols.Symbol{sym}
+		}
+	}
 	if len(syms) == 0 {
 		return &pb.SymbolResponse{
 			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
@@ -1288,19 +1305,15 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 		opts.MemberOf = owners[0]
 	}
-	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
 	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
 	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
 	resp := &pb.SymbolResponse{Symbol: info}
-	if derived && len(req.Properties) > 0 {
-		reader := cached.elementReader()
-		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
-			reader = cached.impliedElementReader()
-		}
-		if err := ctx.Err(); err != nil {
-			return nil, err
+	if reader != nil {
+		if info.Id == "" {
+			// Found by the reader's id alone, which is the one it reads again under.
+			info.Id = req.SymbolId
 		}
 		info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
 		resp.ExcludedDocuments = reader.exclusions

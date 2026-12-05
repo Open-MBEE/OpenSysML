@@ -287,6 +287,9 @@ answers leave out. `allSupertypes` asks for `Type::allSupertypes()` in the symbo
 `symbol_derived_reads` capability advertises both; a service without it answers the symbol with
 nothing derived. An element with no qualified name, such as an unnamed succession, is read by the
 id a derived read or `childIds` reports for it, under `LOOKUP_KIND_ELEMENT_ID`.
+A relationship a derived read answers (a `ReferenceSubsetting`, an implied `Redefinition`) is in
+no scope, so its id reads as a symbol only in a request that names `properties`, with
+`includeImplied` for an implied one; a plain read of it answers `symbol not found`.
 Beside the other typed fields (`typeInfo`, `multiplicity`, `specializations`, `attributes`),
 `metadata` is a string map of facts about the declaration, each present only when it holds:
 
