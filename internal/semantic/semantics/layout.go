@@ -1174,13 +1174,13 @@ func (m *Model) readRealValue(site *LayoutSite, scope *symbols.Scope, value ast.
 	switch v.Kind {
 	case symbols.FilterValueReal, symbols.FilterValueRational, symbols.FilterValueInt:
 		n, _ := FilterNumber(v)
-		real := n.AsReal()
-		if math.IsNaN(real) || math.Abs(real) > LayoutCoordinateLimit {
+		number := n.AsReal()
+		if math.IsNaN(number) || math.Abs(number) > LayoutCoordinateLimit {
 			site.Problems = append(site.Problems, LayoutProblem{Node: value,
 				Message: fmt.Sprintf("%s of %s is past the %d a drawing reaches from the origin", feature, symbols.LastSegment(site.TypeFQN), int(LayoutCoordinateLimit))})
 			return false
 		}
-		*into = real
+		*into = number
 	default:
 		site.Problems = append(site.Problems, LayoutProblem{Node: value,
 			Message: fmt.Sprintf("%s of %s is not a constant number", feature, symbols.LastSegment(site.TypeFQN))})
