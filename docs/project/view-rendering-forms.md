@@ -1658,7 +1658,9 @@ one model write byte-identical files. No draw.io is run to write it, and none is
 
 Every semantic cell — a node, a port, an edge — is wrapped in an `<object>` carrying the
 element's handle beside draw.io's own `label`: `kind`, the node's keyword (`part def`, `state`,
-`initial`, …) or the edge's kind; `view`, the view rendered; `link`, the declaration's
+`initial`, …) or the edge's kind; `view`, the view rendered; `palette`, the palette the cells were
+filled from when one was asked for, so an import diffs the file against that palette's rendering
+and takes none of its fills for a `Style`; `link`, the declaration's
 `file:line` when the element has one; and `fqn`, the declaration's qualified name, on a node, a
 port (for a `start` or `done` the model did not declare, the owner's member a Layout names it as,
 `Machines::VehicleStates::start`), and an edge that is a declaration of its own (a connection, flow, succession, transition,
