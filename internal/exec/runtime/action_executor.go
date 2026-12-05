@@ -39,6 +39,9 @@ type ActionExecutor struct {
 	// declared is the usage whose body action states, when it states another's: its
 	// members value the parameters they redefine. Nil for an action performing its own body.
 	declared *symbols.Symbol
+	// asserted are the constraints the action asserts of its performance, once listed.
+	asserted      []Asserted
+	assertedKnown bool
 	// tool is the ToolExecution annotating performed, whose tool performs the action in
 	// place of its body; nil for an action performed by its body.
 	tool *toolExecution
@@ -101,6 +104,9 @@ type ActionExecutor struct {
 	// moved is set once a token acted — a failed step included — or the body wrote a
 	// feature, and cleared when the start that attached the execution to its object settles.
 	moved bool
+	// failure is the binding conflict a move left or what the run's last step failed
+	// on: the run has failed and stays so.
+	failure error
 	// awaiting is the subflow whose parked tokens a run waits on the clock for,
 	// nil for the action's own.
 	awaiting *actionFrame
@@ -495,11 +501,45 @@ func (e *ActionExecutor) holdVisible(held map[*symbols.Symbol]bool, attr lower.A
 // Returns an error if a deadlock unrelated to accepts is detected (no progress
 // made and nothing is waiting for a message).
 func (e *ActionExecutor) Step() error {
+	if e.state == StateRunning || e.state == StateWaiting || e.state == StateSuspended {
+		if err := assertedViolation(e); err != nil {
+			e.endPausedBodies()
+			return err
+		}
+	}
+	if err := e.step(); err != nil {
+		return e.failedEnding(err)
+	}
+	if err := assertedViolation(e); err != nil {
+		e.endPausedBodies()
+		return e.failedEnding(err)
+	}
+	return nil
+}
+
+// failedEnding keeps err as the run's failure where the step it failed ended the run,
+// which no later step would otherwise judge again.
+func (e *ActionExecutor) failedEnding(err error) error {
+	if e.state.Ended() && e.failure == nil {
+		e.failure = err
+	}
+	return err
+}
+
+// Failure is what the run failed on for good, nil while it has not.
+func (e *ActionExecutor) Failure() error { return e.failure }
+
+// step is Step less the constraints the action asserts, which a check judges as properties.
+func (e *ActionExecutor) step() error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
+	}
+
+	if e.failure != nil {
+		return e.failure
 	}
 
 	if e.state.Ended() {
@@ -853,6 +893,10 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
+	}
+
+	if e.failure != nil {
+		return e.failure
 	}
 
 	if !e.held {
@@ -2580,6 +2624,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		did, err := e.stepTokenNoting(i, order)
 		schedule.Acted(id, did)
 		acted = acted || did
+		if err == nil && did {
+			err = e.movedViolation()
+		}
 		if err != nil {
 			return acted, err
 		}
@@ -2591,6 +2638,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		if i := e.tokenIndex(id); i >= 0 {
 			did, err := e.stepTokenNoting(i, order)
 			acted = acted || did
+			if err == nil && did {
+				err = e.movedViolation()
+			}
 			if err != nil {
 				return acted, err
 			}
@@ -3775,21 +3825,90 @@ func (e *ActionExecutor) Data() map[string]Value {
 	return e.root.data
 }
 
-// Held is a copy of what a performance holds at one moment: the features it
-// holds, and their values looked up under the names the performance keys them by.
+// Held is a copy of what a performance holds at one moment: its features and their
+// values by the names it keys them by, and the attributes of the object it performs on.
 type Held struct {
-	features []lower.Attribute
-	data     map[string]Value
-	aliases  map[string]string
+	features  []lower.Attribute
+	data      map[string]Value
+	aliases   map[string]string
+	performer map[*symbols.Symbol]performerValue
+}
+
+// performerValue is what the performing object holds for one of its attributes.
+type performerValue struct {
+	value Value
+	held  bool
+	// binding is the expression a `=` binding values the attribute by, in scope.
+	binding *lower.ExprEntry
+	scope   *symbols.Scope
+	// connected marks an attribute a binding connector of the object ends at.
+	connected bool
+	// readOnly marks one declared constant or derived, which a write to is refused.
+	readOnly bool
 }
 
 // Held copies what the action's own performance holds now.
 func (e *ActionExecutor) Held() Held {
 	return Held{
-		features: slices.Clone(e.features),
-		data:     maps.Clone(e.root.data),
-		aliases:  maps.Clone(e.root.aliases),
+		features:  slices.Clone(e.features),
+		data:      maps.Clone(e.root.data),
+		aliases:   maps.Clone(e.root.aliases),
+		performer: e.performerHeld(),
 	}
+}
+
+// performerHeld reads each attribute of the performing object as an outcome reports
+// it, a default derived when not yet read; nil without a performing object.
+func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
+	if e.self == nil {
+		return nil
+	}
+	values := e.ctx.attributesHeld(e.self)
+	held := make(map[*symbols.Symbol]performerValue)
+	for name, fv := range e.self.FeatureValues {
+		if of := fv.Feature; of != nil && of.Symbol != nil && of.Symbol.Kind.IsAttributeLike() {
+			value, ok := values[name]
+			pv := performerValue{value: value, held: ok, connected: len(e.ctx.bindingsOf(e.self, name)) > 0,
+				readOnly: e.ctx.model.semantics.FeatureReadOnly(of.Symbol).Kind != semantics.Writable}
+			if of.DefaultValueID != 0 && of.Binds() {
+				pv.binding, pv.scope = e.ctx.ExprEntry(of.DefaultValueID), of.DefaultScope()
+			}
+			held[of.Symbol] = pv
+			// A behavior of a general type names the feature this one redefines.
+			for _, redefined := range e.ctx.model.semantics.AllRedefinedFeatures(of.Symbol) {
+				if _, own := held[redefined]; !own {
+					held[redefined] = pv
+				}
+			}
+		}
+	}
+	return held
+}
+
+// PerformerValue is the value the performing object holds for its attribute sym:
+// owned reports whether sym is one of its attributes, held whether it holds a value.
+func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool) {
+	v, owned := h.performer[sym]
+	return v.value, v.held, owned
+}
+
+// PerformerBinding is the expression binding the performing object's attribute sym
+// (`twice = n * 2`), with the scope it is written in; nil for one holding a value.
+func (h Held) PerformerBinding(sym *symbols.Symbol) (*lower.ExprEntry, *symbols.Scope) {
+	v := h.performer[sym]
+	return v.binding, v.scope
+}
+
+// PerformerConnected reports a binding connector of the performing object ending at
+// its attribute sym (`bind a = b`), which holds the attribute equal to the other end.
+func (h Held) PerformerConnected(sym *symbols.Symbol) bool {
+	return h.performer[sym].connected
+}
+
+// PerformerReadOnly reports the performing object's attribute sym as constant or
+// derived there, so that the run refuses a write to it.
+func (h Held) PerformerReadOnly(sym *symbols.Symbol) bool {
+	return h.performer[sym].readOnly
 }
 
 // Features are the attributes and parameters the performance holds, the graph's

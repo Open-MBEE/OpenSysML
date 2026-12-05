@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // Invocation is what one check searches: the behaviors started on one clock, in
@@ -126,6 +127,19 @@ func (inv *Invocation) Performers() []*Instance {
 		selves[i] = p.self
 	}
 	return selves
+}
+
+// Holds reports whether a requirement or constraint holds in every started behavior,
+// each reading it against what its own performance and performing object hold now.
+func (inv *Invocation) Holds(sym *symbols.Symbol, scope *symbols.Scope) (bool, error) {
+	for _, exec := range inv.asserting() {
+		if holds, err := exec.Holds(sym, scope); err != nil && !errors.Is(err, ErrViolated) {
+			return false, err
+		} else if !holds {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // performer is an object a started behavior performs on, spelled as the surface named it.

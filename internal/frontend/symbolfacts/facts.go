@@ -33,6 +33,9 @@ type Context struct {
 	// ElementForm is the element form's ids, which name the elements the
 	// semantic side tables synthesize; nil when the host converts no form.
 	ElementForm func() ElementForm
+	// LibraryName is the qualified name of the standard-library element whose normative id is
+	// id, which no name can be decoded from; nil when the host links no library catalog.
+	LibraryName func(id string) (name string, ok bool)
 }
 
 // NewContext builds a conversion context over a symbol index.
@@ -242,14 +245,17 @@ func (sc *Context) annotatingMetadataIDs(sym *symbols.Symbol) []string {
 	return ids
 }
 
-// ownedIdentity is the id an owned member is listed under: Identity, else, for
-// an end a connector declares without a name (`connect a to b`), its ElementIdentity.
+// ownedIdentity is the id an owned member is listed under: Identity, else its ElementIdentity for an end a
+// connector declares without a name (`connect a to b`) and for a part a transition owns undeclared.
 func (sc *Context) ownedIdentity(sym *symbols.Symbol) string {
 	if id := sc.Identity(sym); id != "" {
 		return id
 	}
 	if sym.Kind != symbols.SymbolConnectorEnd {
-		return ""
+		if sym.Expr == nil {
+			return ""
+		}
+		return sc.FormID(sym)
 	}
 	if sc.elementForm() == nil {
 		return sc.composedEndID(sym)
@@ -257,15 +263,37 @@ func (sc *Context) ownedIdentity(sym *symbols.Symbol) string {
 	return sc.FormID(sym)
 }
 
-// ownedMembers are the members sym owns in declaration order: its scope's, then
-// any end the semantic model has it own (Model.OwnedConnectorEnds) that the scope does not hold.
+// ownedEnds are the end features sym owns as a connector, the two a succession written without a
+// `succession` keyword mints (`first a then b;`, `then b;`, a transition's) included.
+func (sc *Context) ownedEnds(sym *symbols.Symbol) []*symbols.Symbol {
+	if ends, ok := sc.Semantics.OwnedConnectorEnds(sym); ok {
+		return ends
+	}
+	return sc.Semantics.SuccessionEndMembers(sym)
+}
+
+// ownsUndeclaredMembers reports whether sym's members are elements its scope declares no symbol for: a
+// transition's trigger, guard and succession (SysML v2.1 §8.3.18.9), and what such a part owns in turn.
+func ownsUndeclaredMembers(sym *symbols.Symbol) bool {
+	return sym.Expr != nil && sym.Scope == nil || sym.Expr == nil && sym.Implicit == nil && sym.DeclaresTransition()
+}
+
+// ownedMembers are the members sym owns in declaration order: its scope's, then any end it owns
+// (ownedEnds) that the scope does not hold; a transition's are its ownedMember (ownsUndeclaredMembers).
 func (sc *Context) ownedMembers(sym *symbols.Symbol) []*symbols.Symbol {
-	if sym == nil || sym.Scope == nil {
+	if sym == nil {
+		return nil
+	}
+	// Without an element form the undeclared members have no id to be listed under, so the scope's are.
+	if ownsUndeclaredMembers(sym) && sc.elementForm() != nil {
+		owned, _ := sc.Semantics.ReflectiveElements(sym, "ownedMember")
+		return owned
+	}
+	if sym.Scope == nil {
 		return nil
 	}
 	members := sym.Scope.AllMembers()
-	ends, _ := sc.Semantics.OwnedConnectorEnds(sym)
-	for _, end := range ends {
+	for _, end := range sc.ownedEnds(sym) {
 		if end != nil && !slices.Contains(members, end) {
 			members = append(slices.Clip(members), end)
 		}
@@ -289,9 +317,6 @@ func (sc *Context) collectChildIDs(members []*symbols.Symbol) []string {
 // of a named namespace; a document root and any other symbol remain local.
 func (sc *Context) symbolChildIDs(sym *symbols.Symbol) []string {
 	idx := sc.Index
-	if sym.Scope == nil {
-		return nil
-	}
 	if sym.Name == "" || sym.Kind != symbols.SymbolPackage && sym.Kind != symbols.SymbolNamespace {
 		return sc.collectChildIDs(sc.ownedMembers(sym))
 	}
@@ -402,8 +427,10 @@ func (sc *Context) referenceSpecializations(sym *symbols.Symbol) []*Specializati
 		return []*Specialization{{Kind: "references", Declared: declared}}
 	}
 	out := make([]*Specialization, 0, len(chain))
+	_, minted := symbols.ImpliedConnectorEndIndex(sym)
 	for _, feature := range chain {
-		if declared == "" {
+		// A reference the notation implies (the source of `then b;`) is declared by no text.
+		if declared == "" && !minted {
 			declared = feature.Name
 		}
 		out = append(out, &Specialization{
@@ -438,7 +465,8 @@ func declaredText(rel *ast.Relationship, qn *ast.QualifiedName) string {
 // relationshipTarget resolves the element a relationship in sym's declaration
 // names; a conjugated typing's is the ConjugatedPortDefinition its target implies.
 func (sc *Context) relationshipTarget(sym *symbols.Symbol, rel *ast.Relationship, qn *ast.QualifiedName) *symbols.Symbol {
-	if rel.Kind == ast.RelTyping && rel.Conjugated && sc.Semantics != nil {
+	// A part synthesized off a trigger declares its typing in no scope of its own.
+	if rel.Kind == ast.RelTyping && (rel.Conjugated || sym.OwnerScope == nil) && sc.Semantics != nil {
 		return sc.Semantics.TypingTarget(sym, rel)
 	}
 	return sc.resolveFrom(sym, qn)

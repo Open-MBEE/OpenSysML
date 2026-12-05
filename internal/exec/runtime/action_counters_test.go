@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"unsafe"
@@ -36,6 +37,8 @@ var actionExecutorFieldsOutsideCounters = map[string]string{
 	"keepTraversals":  imageOnly,
 	"inputs":          imageOnly,
 	"performedAt":     neither,
+	"asserted":        neither,
+	"assertedKnown":   neither,
 	"action":          neither,
 	"performed":       neither,
 	"declared":        neither,
@@ -129,6 +132,11 @@ func fill(v reflect.Value) bool {
 		v.SetUint(7)
 	case reflect.String:
 		v.SetString("set")
+	case reflect.Interface:
+		if !reflect.TypeFor[error]().AssignableTo(v.Type()) {
+			return false
+		}
+		v.Set(reflect.ValueOf(errors.New("set")))
 	case reflect.Struct:
 		filled := false
 		for i := range v.NumField() {

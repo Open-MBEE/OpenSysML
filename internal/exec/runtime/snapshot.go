@@ -682,6 +682,7 @@ type actionCounters struct {
 	pauses            int64
 	steps, stepsSpent int64
 	inRun, moved      bool
+	failure           error
 	traversalBase     int
 }
 
@@ -691,7 +692,7 @@ func (e *ActionExecutor) counters() actionCounters {
 		stepCount: e.stepCount, sweep: e.sweep, sweeps: e.sweeps,
 		pausedAt: e.pausedAt, released: e.released, pauses: e.pauses,
 		steps: e.steps, stepsSpent: e.stepsSpent, inRun: e.inRun, moved: e.moved,
-		traversalBase: e.traversalBase,
+		failure: e.failure, traversalBase: e.traversalBase,
 	}
 }
 
@@ -700,7 +701,7 @@ func (c actionCounters) restore(e *ActionExecutor) {
 		c.state, c.nextTokenID, c.nextRepetitionID, c.stepCount, c.sweep, c.sweeps
 	e.pausedAt, e.released, e.pauses = c.pausedAt, c.released, c.pauses
 	e.steps, e.stepsSpent, e.inRun, e.moved = c.steps, c.stepsSpent, c.inRun, c.moved
-	e.traversalBase = c.traversalBase
+	e.failure, e.traversalBase = c.failure, c.traversalBase
 }
 
 // capture is the executor's state between steps; the paused work of its tokens

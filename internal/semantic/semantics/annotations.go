@@ -466,7 +466,7 @@ func (a annotation) featureNames() []string {
 // prefix metadata, the prefix metadata written among its members, and the
 // metadata usages in its body.
 func (m *Model) declaredAnnotations(sym *symbols.Symbol) []annotation {
-	prefixes, members, ok := ast.DeclaredMetadata(sym.Decl)
+	prefixes, members, ok := symbols.DeclaredMetadataOf(sym)
 	if !ok {
 		return nil
 	}
@@ -2136,7 +2136,7 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
 		}
-		if m.impliedChainingFeatures(sym) != nil {
+		if written, _ := m.declaredChain(sym); written > 0 || m.impliedChainingFeatures(sym) != nil {
 			// A held chain owns the implied relationships of a feature beside its chainings.
 			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}
@@ -2728,9 +2728,8 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 	return target, target == nil
 }
 
-// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
-func successionChainedEnds(decl ast.Node) (chained [2]bool) {
-	var names [2]*ast.QualifiedName
+// successionEndNames are the names the succession decl writes for its source and target, nil for one it leaves out.
+func successionEndNames(decl ast.Node) (names [2]*ast.QualifiedName) {
 	switch d := decl.(type) {
 	case *ast.InitialNode:
 		names = [2]*ast.QualifiedName{d.First, d.Successor}
@@ -2739,7 +2738,12 @@ func successionChainedEnds(decl ast.Node) (chained [2]bool) {
 	case *ast.SuccessionEdge:
 		names[1] = d.Target
 	}
-	for i, name := range names {
+	return names
+}
+
+// successionChainedEnds reports which end of the succession decl is written as a feature chain (`first a.b then c.d;`).
+func successionChainedEnds(decl ast.Node) (chained [2]bool) {
+	for i, name := range successionEndNames(decl) {
 		chained[i] = name != nil && slices.ContainsFunc(name.Parts, func(part ast.NameSegment) bool { return part.Chained })
 	}
 	return chained
@@ -2871,6 +2875,14 @@ func (m *Model) membersIncludingAnonymous(sym *symbols.Symbol) []*symbols.Symbol
 	return out
 }
 
+// isTriggerAcceptPayload reports the payload parameter synthesized for a transition's trigger accept,
+// the first of the accept's parameters; its receiver is the second.
+func isTriggerAcceptPayload(sym *symbols.Symbol) bool {
+	owner := sym.Expr.Owner
+	return sym.Expr.Role == symbols.ExpressionPayload && sym.Expr.Index == 0 &&
+		owner != nil && owner.Expr != nil && owner.Expr.Role == symbols.ExpressionTriggerAction
+}
+
 // ReflectiveDirection is the direction sym's feature declaration states
 // (Feature::direction); ok is false where sym declares no feature.
 func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
@@ -2882,7 +2894,12 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		case symbols.ExpressionResult:
 			return ast.DirOut, true
-		case symbols.ExpressionPayload, symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
+		case symbols.ExpressionPayload:
+			if isTriggerAcceptPayload(sym) {
+				return ast.DirInOut, true
+			}
+			return ast.DirIn, true
+		case symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
 			return ast.DirIn, true
 		}
 		return ast.DirNone, true
@@ -2899,7 +2916,7 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 			return ast.DirIn, true
 		}
 		if sym.Facts.Modifiers.Has(symbols.ModAcceptPayload) {
-			return ast.DirIn, true
+			return ast.DirInOut, true
 		}
 		return sym.Facts.Direction, true
 	}
@@ -2910,8 +2927,8 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 		return ast.DirIn, true
 	}
 	if usage, isUsage := sym.Decl.(*ast.Usage); isUsage && usage.IsAccept {
-		// An accept's payload is a parameter member, so an input (KerML 8.3.4.6.4 parameterDirection).
-		return ast.DirIn, true
+		// An accept's payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+		return ast.DirInOut, true
 	}
 	traits, ok := featureTraitsOf(sym)
 	if ok && traits.Direction == ast.DirNone && hasDefaultInputParameterDirection(sym) {

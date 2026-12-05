@@ -11,8 +11,12 @@ import (
 
 // DrawioOperations turns a draw.io import's edits into operations: each annotation in the body of the view that drew
 // its element (the imported one or one nested in it), or inline with inline set or where no qualified name reaches.
+// An inline edit of what the view's body already states rewrites it there.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	ops := make([]Operation, 0, len(imp.Edits))
+	// A node a nested view draws again, or a member drawn under parts inheriting it, has one inline Layout beside its
+	// declaration's and each specializing definition's: the first stated takes it, the view that drew another states that.
+	inlineIn, inlineOf := map[string]string{}, map[string]string{}
 	for _, e := range imp.Edits {
 		viewName := imp.View
 		if e.View != "" {
@@ -20,7 +24,18 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 			viewName = e.View
 		}
 		if inline || e.FQN == "" {
-			viewName = ""
+			member := cmp.Or(e.Declared, e.FQN)
+			first, twice := inlineIn[e.FQN]
+			node, taken := inlineOf[member]
+			if e.Kind == view.DrawioEditLayout && !twice {
+				inlineIn[e.FQN] = viewName
+			}
+			if e.Kind == view.DrawioEditLayout && !taken {
+				inlineOf[member] = e.FQN
+			}
+			if e.Kind != view.DrawioEditLayout || e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN || e.Declared == "" || e.Specialized) {
+				viewName = ""
+			}
 		}
 		// An inline edit of what the view states for itself rewrites the view's own.
 		read := func(op Operation) Operation {
@@ -32,17 +47,21 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 			}
 			return op.ReadFrom(imp.View).DeclaredAs(e.Declared)
 		}
+		// An inline operation names the view it was read from, whose own statement it rewrites.
+		readIn := func(op Operation) Operation {
+			if viewName == "" {
+				return op.MovedIn(imp.View)
+			}
+			return op
+		}
 		var op Operation
 		switch e.Kind {
 		case view.DrawioEditLayout:
-			op = read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...))
-			if viewName == "" {
-				op = op.MovedIn(imp.View)
-			}
+			op = readIn(read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)))
 		case view.DrawioEditRoute:
-			op = read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route)))
+			op = readIn(read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))))
 		case view.DrawioEditStyle:
-			op = read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style)))
+			op = readIn(read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))))
 		case view.DrawioEditCanvas:
 			op = SetCanvas(imp.View, e.Canvas)
 		case view.DrawioEditNote:

@@ -197,9 +197,11 @@ keyword groups above keep their faces. Turn the tokens off with
 
 `TAB` and `indent-region` indent as the server's formatter does: one
 `sysml-indent-offset` (default 4) per open brace, and one more for a line that
-continues the statement above it — a line starting with an infix operator, or
-following one or an open bracket. The text of a multi-line comment is left as
-written. `M-x lsp-format-buffer` (`M-x eglot-format-buffer`) asks the server to
+continues the statement above it — a line starting with an infix operator or a
+clause keyword such as `subsets`, `from` or `and`, or following one or an open
+bracket. The lines continuing a clause whose keyword starts its own line go one
+level deeper again, under that keyword. The text of a multi-line comment is left
+as written. `M-x lsp-format-buffer` (`M-x eglot-format-buffer`) asks the server to
 reformat the whole file with the same rule.
 
 ## Model views

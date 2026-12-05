@@ -21,8 +21,10 @@ domain-mismatch PartUsage lowerBound             # MultiplicityRange_lowerBound:
 domain-mismatch PartUsage upperBound             # MultiplicityRange_upperBound: the multiplicity is written on the usage instead of a MultiplicityRange
 domain-mismatch ReferenceUsage lowerBound        # MultiplicityRange_lowerBound: same collapse on a kindless usage
 domain-mismatch ReferenceUsage upperBound        # MultiplicityRange_upperBound: same collapse on a kindless usage
-domain-mismatch AttributeUsage lowerBound        # MultiplicityRange_lowerBound: same collapse on an attribute (a KerML `feature`)
-domain-mismatch AttributeUsage upperBound        # MultiplicityRange_upperBound: same collapse on an attribute (a KerML `feature`)
+domain-mismatch AttributeUsage lowerBound        # MultiplicityRange_lowerBound: same collapse on an attribute
+domain-mismatch Feature lowerBound               # MultiplicityRange_lowerBound: same collapse on a KerML `feature`
+domain-mismatch AttributeUsage upperBound        # MultiplicityRange_upperBound: same collapse on an attribute
+domain-mismatch Feature upperBound               # MultiplicityRange_upperBound: same collapse on a KerML `feature`
 domain-mismatch ConstraintUsage upperBound       # MultiplicityRange_lowerBound: a bound beside the MultiplicityRange the range already is stays on the usage
 domain-mismatch ConstraintUsage value            # FeatureValue_value: a constraint usage's result value is written on the usage instead of a FeatureValue membership
 domain-mismatch OperatorExpression lowerBound    # MultiplicityRange_lowerBound: a cast's `(as T[m])` multiplicity is written on the operator expression
@@ -73,12 +75,14 @@ unknown-property Class specializes                           # specialization is
 unknown-property PartUsage subsets                           # subsetting is a Subsetting element, not a property
 unknown-property ReferenceUsage subsets                      # subsetting is a Subsetting element, not a property
 unknown-property AttributeUsage subsets                      # subsetting is a Subsetting element, not a property
+unknown-property Feature subsets                             # same, on a KerML `feature`
 unknown-property OccurrenceUsage subsets                     # subsetting is a Subsetting element, not a property
 unknown-property SatisfyRequirementUsage references          # the requirement a `satisfy r` names, standardly its satisfiedRequirement through a ReferenceSubsetting
 unknown-property AnalysisCaseUsage subsets                   # subsetting is a Subsetting element, not a property
 unknown-property Multiplicity subsets                        # a MultiplicitySubset's bounds, collapsed the same way as any other subsetting
 unknown-property PartUsage redefines                         # redefinition is a Redefinition element, not a property
 unknown-property AttributeUsage redefines                    # redefinition is a Redefinition element, not a property
+unknown-property Feature redefines                           # same, on a KerML `feature`
 unknown-property ReferenceUsage redefines                    # redefinition is a Redefinition element, not a property
 unknown-property OccurrenceUsage redefines                   # redefinition is a Redefinition element, not a property
 unknown-property PerformActionUsage redefines                # redefinition is a Redefinition element, not a property
@@ -99,6 +103,6 @@ unknown-property PartUsage isChain                           # notation flag for
 unknown-property PartUsage isVariant                         # Usage::isVariant, which the metamodel's ecore does not declare; the variant is its VariantMembership
 unknown-property EnumerationUsage isVariant                  # Usage::isVariant on an enumerated value, a variant of its enumeration definition; omitted the same way
 unknown-property Connector isAll                              # Type::isSufficient (`connector all from a to b`), written under the notation's own name
-unknown-property AttributeUsage isAll                        # Type::isSufficient (`portion feature all slices`), written under the notation's own name
+unknown-property Feature isAll                               # same, on the KerML `feature` that states it
 literal-for-object-property FeatureChainExpression targetFeature                   # FeatureChainExpression_targetFeature: the `result` of an invocation is no element of the graph and is written as a name
 unknown-class urn:opensysml:sysml:Note -                     # a note of an element's lines (a `//` or `/* */` the grammar admits no Comment for), no Element; see rdf-mapping.md § Notes

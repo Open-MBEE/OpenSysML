@@ -85,6 +85,8 @@ const (
 	CapabilityStateTrace                     = sysmlgrpc.CapabilityStateTrace
 	CapabilityActionTrace                    = sysmlgrpc.CapabilityActionTrace
 	CapabilityElementProperties              = sysmlgrpc.CapabilityElementProperties
+	CapabilityElementPropertiesImplied       = sysmlgrpc.CapabilityElementPropertiesImplied
+	CapabilityGraphCutoffWarnings            = sysmlgrpc.CapabilityGraphCutoffWarnings
 	CapabilityEngines                        = sysmlgrpc.CapabilityEngines
 	CapabilityUndeterminedValue              = sysmlgrpc.CapabilityUndeterminedValue
 	CapabilityCoordinateFrameValues          = sysmlgrpc.CapabilityCoordinateFrameValues
@@ -175,8 +177,8 @@ type Symbol struct {
 	// the direction written on the feature (the derived Feature::direction is
 	// ElementProperties' "direction"), plus "multiplicity", "abstract", ….
 	Metadata map[string]string
-	// ChildIDs are the ids of the element's owned members, each one LookupSymbol
-	// takes: a qualified name, a positional id, or an unnamed connector end's element id.
+	// ChildIDs are the ids of the element's owned members, each one LookupSymbol takes: a qualified
+	// name, a positional id, or the element id of an unnamed end or of a part a transition owns.
 	ChildIDs []string
 	// Attributes of the element, absent without the symbol_attributes
 	// capability.

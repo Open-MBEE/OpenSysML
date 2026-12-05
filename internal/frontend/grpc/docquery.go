@@ -299,6 +299,10 @@ func boundValue(cached *CachedModel, sem *semantics.Model, held *heldObjects, pa
 	case *pb.DocumentValue_ElementId:
 		syms := cached.LookupDeclared(kind.ElementId)
 		if len(syms) == 0 {
+			if err := cached.UnrecordedID(kind.ElementId); err != nil {
+				return queryexec.Value{}, statusErrorf(connect.CodeInvalidArgument,
+					"binding %s names an element by an id it is not reported under: %w", parameter, err)
+			}
 			return queryexec.Value{}, statusErrorf(connect.CodeInvalidArgument,
 				"binding %s names an element the model does not have: %q", parameter, kind.ElementId)
 		}

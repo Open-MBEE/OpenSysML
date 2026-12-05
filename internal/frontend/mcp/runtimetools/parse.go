@@ -37,9 +37,10 @@ type SymbolInput struct {
 // ElementPropertiesInput names an element and the metamodel properties to read.
 type ElementPropertiesInput struct {
 	ModelInput
-	ElementID  string   `json:"elementId" jsonschema:"the element: a qualified name (Demo::Vehicle::mass), the positional id of an unnamed member (Demo::Vehicle::@2), or the id an earlier answer's element value carried, a standard-library element's included"`
-	Properties []string `json:"properties,omitempty" jsonschema:"the properties to read by their KerML/SysML specification names, as inheritedFeature, connectorEnd, isComposite; empty reads every property the element carries"`
-	Lookup     string   `json:"lookup,omitempty" jsonschema:"what elementId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id"`
+	ElementID      string   `json:"elementId" jsonschema:"the element: a qualified name (Demo::Vehicle::mass), the positional id of an unnamed member (Demo::Vehicle::@2), or the id an earlier answer's element value carried, a standard-library element's included"`
+	Properties     []string `json:"properties,omitempty" jsonschema:"the properties to read by their KerML/SysML specification names, as inheritedFeature, connectorEnd, isComposite; empty reads every property the element carries"`
+	Lookup         string   `json:"lookup,omitempty" jsonschema:"what elementId is, stated rather than guessed: LOOKUP_KIND_QUALIFIED_NAME reads it only as a qualified name, LOOKUP_KIND_ELEMENT_ID only as an id an answer reported (a childIds or members entry, a positional id as Owner::@3, an unnamed connector end's id); empty reads a name first, then an id"`
+	IncludeImplied bool     `json:"includeImplied,omitempty" jsonschema:"read the model with its implied relationships included (KerML isImpliedIncluded), so an element owns the relationships the semantic constraints imply, such as the reference of a succession's unwritten source end; false leaves every one out"`
 }
 
 // lookupKind reads a tool's lookup argument, spelled as protojson spells LookupKind.
@@ -126,7 +127,9 @@ func (g *group) registerParse(s *mcp.Server) {
 			"the positional id of an unnamed member (Owner::@2) or by the id an earlier answer's element value carried, which walks the " +
 			"model and into the standard library; empty properties reads every property the element carries. A property the metaclass " +
 			"does not declare, or OpenSysML does not derive for the element, answers `unsupported` with the reason. An unknown element " +
-			"answers with `error` set rather than failing. A document with a syntax error, one the element form cannot write, or one declaring an element an earlier document declares, " +
+			"answers with `error` set rather than failing. " +
+			"includeImplied reads the model with its implied relationships included (KerML isImpliedIncluded), as convert's include-implied form writes it. " +
+			"A document with a syntax error, one the element form cannot write, or one declaring an element an earlier document declares, " +
 			"is left out and listed in `excludedDocuments`; only its own elements answer its error. The result is the GetElementPropertiesResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Read element properties"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ElementPropertiesInput) (*mcp.CallToolResult, Result, error) {
@@ -140,6 +143,7 @@ func (g *group) registerParse(s *mcp.Server) {
 		}
 		resp, err := g.svc.GetElementProperties(ctx, &pb.GetElementPropertiesRequest{
 			ModelHash: m.hash, ElementId: in.ElementID, Properties: in.Properties, Lookup: lookup,
+			IncludeImplied: in.IncludeImplied,
 		})
 		if err != nil {
 			return nil, nil, toolError(err)
