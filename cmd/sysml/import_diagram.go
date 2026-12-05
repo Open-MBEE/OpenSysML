@@ -44,12 +44,15 @@ func runImportDiagram(files []string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", importDiagramPath, err)
 	}
+	if importStructure {
+		imp.Author()
+	}
 	doc := drawioImportDocument(imp, files)
 	result, err := modeledit.ImportDrawio(imp, false, func(ops []modeledit.Operation) (*model.EditResult, error) {
 		return sess.ApplyModelEdit(doc, ops)
 	})
 	reportDrawioImport(imp)
-	if len(imp.Edits) == 0 {
+	if imp.Planned() == 0 {
 		fmt.Fprintf(os.Stderr, "%s: nothing differs from the rendering of %s; nothing to import\n", importDiagramPath, file.View)
 		return nil
 	}
@@ -67,7 +70,7 @@ func runImportDiagram(files []string) error {
 		for _, edited := range result.Documents {
 			fmt.Fprint(os.Stdout, model.UnifiedDiff(edited.Name, edited.Original, edited.Content))
 		}
-		fmt.Fprintf(os.Stderr, "dry run: %d edits planned, nothing written\n", len(imp.Edits))
+		fmt.Fprintf(os.Stderr, "dry run: %d edits planned, nothing written\n", imp.Planned())
 		return nil
 	}
 	if err := commitEditedDocuments(result.Documents); err != nil {
@@ -170,6 +173,9 @@ func stageEdited(target string, content []byte, perm fs.FileMode) (string, error
 
 // reportDrawioImport lists the edits an import plans and what it leaves alone.
 func reportDrawioImport(imp *view.DrawioImport) {
+	for _, s := range imp.Structure {
+		fmt.Fprintln(os.Stdout, s)
+	}
 	for _, e := range imp.Edits {
 		if e.Kind == view.DrawioEditRename {
 			fmt.Fprintf(os.Stdout, "%s %s to %s\n", e.Kind, drawioEditTarget(e), e.NewName)

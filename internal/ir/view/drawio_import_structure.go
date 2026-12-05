@@ -1,0 +1,587 @@
+package view
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+)
+
+// DrawioStructureKind says what a structural edit does to the model.
+type DrawioStructureKind int
+
+const (
+	// DrawioAddMember declares the element a shape drawn in draw.io names.
+	DrawioAddMember DrawioStructureKind = iota
+	// DrawioAddConnection declares the connector-like usage a line drawn in draw.io joins two elements with.
+	DrawioAddConnection
+	// DrawioDelete removes the declaration of an element whose cells the file no longer holds.
+	DrawioDelete
+)
+
+func (k DrawioStructureKind) String() string {
+	switch k {
+	case DrawioAddMember:
+		return "add"
+	case DrawioAddConnection:
+		return "connect"
+	case DrawioDelete:
+		return "delete"
+	}
+	return "structure"
+}
+
+// DrawioStructure is one structural edit of an authoring import: a declaration added for a
+// shape or line the export did not write, or one removed with the cells the file dropped.
+type DrawioStructure struct {
+	Kind DrawioStructureKind
+	// Cell is the file's cell for an addition, the baseline's for a deletion.
+	Cell string
+	// Owner is the namespace an addition is declared in, "" for the document's root.
+	Owner string
+	// MemberKind is the keyword an addition is declared with: `part def`, `connection`, `transition`.
+	MemberKind string
+	// Name is the declared name of an addition, which a line may leave empty.
+	Name string
+	// From and To are a line's ends as its owner's body names them.
+	From, To string
+	// Target is the element a deletion removes, by qualified name; Origin is its declaration.
+	Target string
+	Origin Origin
+
+	// What the layout-only import reports this edit as, withdrawn once it is authored.
+	unknown, deleted, unmatched string
+}
+
+// String describes the edit as a report lists it.
+func (s DrawioStructure) String() string {
+	switch s.Kind {
+	case DrawioAddMember:
+		return fmt.Sprintf("add %s %s to %s", s.MemberKind, s.Name, drawioNamespace(s.Owner))
+	case DrawioAddConnection:
+		name := s.MemberKind
+		if s.Name != "" {
+			name += " " + s.Name
+		}
+		return fmt.Sprintf("add %s from %s to %s in %s", name, s.From, s.To, drawioNamespace(s.Owner))
+	default:
+		return "delete " + s.Target
+	}
+}
+
+func drawioNamespace(owner string) string {
+	return cmp.Or(owner, "the root namespace")
+}
+
+// Author opts the import into model authoring: drawn shapes and lines and deleted cells become
+// Structure edits and leave Unknown, Unmatched and Deleted; what declares nothing is a notice.
+func (imp *DrawioImport) Author() {
+	if imp.Authored {
+		return
+	}
+	imp.Authored = true
+	imp.Structure, imp.structure = imp.structure, nil
+	imp.Notices = append(imp.Notices, imp.structureNotices...)
+	imp.structureNotices = nil
+	gone := map[string]bool{}
+	for _, s := range imp.Structure {
+		if s.unknown != "" {
+			imp.Unknown = slices.DeleteFunc(imp.Unknown, func(c DrawioCell) bool { return c.ID == s.unknown })
+		}
+		if s.unmatched != "" {
+			if i := slices.Index(imp.Unmatched, s.unmatched); i >= 0 {
+				imp.Unmatched = slices.Delete(imp.Unmatched, i, i+1)
+			}
+		}
+		if s.Kind == DrawioDelete {
+			gone[s.Target] = true
+		}
+	}
+	// Every deleted cell is now a deletion, goes with one, or has a notice saying why nothing is deleted.
+	imp.Deleted = nil
+	// Nor is anything stated about what is being deleted.
+	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
+		name := cmp.Or(e.Declared, e.FQN)
+		return name != "" && (gone[name] || drawioWithinAny(name, gone))
+	})
+}
+
+// Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
+func (imp *DrawioImport) Planned() int {
+	return len(imp.Edits) + len(imp.Structure)
+}
+
+func drawioWithinAny(name string, owners map[string]bool) bool {
+	for owner := range owners {
+		if drawioWithin(name, owner) {
+			return true
+		}
+	}
+	return false
+}
+
+// drawioWithin reports whether name is a member, at any depth, of owner.
+func drawioWithin(name, owner string) bool {
+	return owner != "" && len(name) > len(owner)+2 && strings.HasPrefix(name, owner+"::")
+}
+
+// drawioSegments splits a qualified name at the `::` outside its quoted names, each kept as spelled.
+func drawioSegments(name string) []string {
+	var out []string
+	start, quoted := 0, false
+	for i := 0; i < len(name); i++ {
+		switch {
+		case name[i] == '\\' && quoted:
+			i++
+		case name[i] == '\'':
+			quoted = !quoted
+		case !quoted && strings.HasPrefix(name[i:], "::"):
+			out = append(out, name[start:i])
+			start = i + 2
+			i++
+		}
+	}
+	return append(out, name[start:])
+}
+
+// drawioOwnerOf is the namespace a qualified name is declared in, "" for a root's.
+func drawioOwnerOf(name string) string {
+	segments := drawioSegments(name)
+	return strings.Join(segments[:len(segments)-1], "::")
+}
+
+// drawioDeclaredEdges are the lines a declaration of its own states, which deleting the line can remove; the
+// others — a composition, a typing, a specialization — are read off the declaration of one of their ends.
+var drawioDeclaredEdges = map[EdgeKind]bool{
+	EdgeConnection: true, EdgeTransition: true, EdgeSuccession: true, EdgeFlow: true, EdgeBinding: true,
+}
+
+// drawioStructure reads the structural edits an authoring import would make.
+type drawioStructure struct {
+	m *drawioMatcher
+	// added is the qualified name of each shape the file adds, by its cell; kinds the keyword it is declared with.
+	added, kinds map[string]string
+	out          []DrawioStructure
+	notices      []string
+}
+
+// readStructure records what the file drew or deleted as structural edits, held back until the import is authored.
+func (m *drawioMatcher) readStructure() {
+	s := &drawioStructure{m: m, added: map[string]string{}, kinds: map[string]string{}}
+	s.deletions()
+	s.shapes()
+	s.lines()
+	m.out.structure, m.out.structureNotices = s.out, s.notices
+}
+
+func (s *drawioStructure) notice(format string, args ...any) {
+	s.notices = append(s.notices, fmt.Sprintf(format, args...))
+}
+
+// deletions removes the declared lines the file dropped, then the elements none of whose cells it kept;
+// a member of a deleted element goes with it.
+func (s *drawioStructure) deletions() {
+	m := s.m
+	kept := map[string]bool{}
+	for i := range m.file.Cells {
+		if cell := &m.file.Cells[i]; cell.Vertex && cell.FQN != "" {
+			kept[cell.FQN] = true
+		}
+	}
+	var lines, elements []DrawioStructure
+	seen := map[Origin]bool{}
+	names := map[string]bool{}
+	for i := range m.base.Cells {
+		base := &m.base.Cells[i]
+		if m.matched[base.ID] {
+			continue
+		}
+		switch {
+		case base.Edge && base.Kind != "":
+			label := m.edgeLabel(base, m.base)
+			n, err := strconv.Atoi(strings.TrimPrefix(base.ID, "e"))
+			if err != nil || n < 0 || n >= len(m.norm.Edges) {
+				continue
+			}
+			edge := m.norm.Edges[n]
+			if !drawioDeclaredEdges[edge.Kind] {
+				if !s.endDeleted(base) {
+					s.notice("%s was deleted from the file: the line is read off the declaration of one of its ends, which states it, so nothing is deleted", label)
+				}
+				continue
+			}
+			if !edge.Origin.Located() || edge.InheritedBy.Located() {
+				s.notice("%s was deleted from the file: the rendering names no declaration of its own for it here, so nothing is deleted", label)
+				continue
+			}
+			if seen[edge.Origin] {
+				continue
+			}
+			seen[edge.Origin] = true
+			name := m.w.siteName(edge.Origin)
+			if name == "" {
+				s.notice("%s was deleted from the file: its declaration has no name for the model editor to delete it by, so nothing is deleted", label)
+				continue
+			}
+			names[name] = true
+			lines = append(lines, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: name, Origin: edge.Origin, deleted: label})
+		case base.FQN != "" && base.Vertex:
+			if kept[base.FQN] || names[base.FQN] {
+				continue
+			}
+			origin, _ := m.originOf(base.ID)
+			node := m.nodes[base.ID]
+			if !origin.Located() || m.w.siteName(origin) != base.FQN || node != nil && node.InheritedBy.Located() || m.targetName(base, base) != base.FQN {
+				s.notice("%s was deleted from the file: it is drawn here as a member another element inherits or shows, not where it is declared, so nothing is deleted", base.FQN)
+				kept[base.FQN] = true
+				continue
+			}
+			names[base.FQN] = true
+			elements = append(elements, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: base.FQN, Origin: origin, deleted: base.FQN})
+		}
+	}
+	gone := map[string]bool{}
+	for _, e := range elements {
+		gone[e.Target] = true
+	}
+	outer := func(e DrawioStructure) bool { return !drawioWithinAny(e.Target, gone) }
+	sort.SliceStable(elements, func(i, j int) bool { return elements[i].Target < elements[j].Target })
+	for _, group := range [][]DrawioStructure{lines, elements} {
+		for _, e := range group {
+			if outer(e) {
+				s.out = append(s.out, e)
+			}
+		}
+	}
+}
+
+// endDeleted reports whether the file dropped an end of a baseline line too, which alone removes the line.
+func (s *drawioStructure) endDeleted(base *DrawioCell) bool {
+	return !s.m.matched[base.Source] || !s.m.matched[base.Target]
+}
+
+// drawioShape is a shape the file adds, read off its cell.
+type drawioShape struct {
+	cell       *DrawioCell
+	kind, name string
+	unmatched  string
+}
+
+// shapes declares the element each shape the export did not write names: a shape drawn in draw.io labelled
+// `«kind» name` or `kind name`, or a copy of an exported shape retyped to a name of its own.
+func (s *drawioStructure) shapes() {
+	m := s.m
+	paired := map[*DrawioCell]bool{}
+	for _, cell := range m.paired {
+		paired[cell] = true
+	}
+	shapes := map[string]*drawioShape{}
+	var order []string
+	for i := range m.file.Cells {
+		cell := &m.file.Cells[i]
+		if !cell.Vertex || cell.Relative || paired[cell] {
+			continue
+		}
+		if parent := m.file.Cell(cell.Parent); parent != nil && parent.Edge {
+			continue // a label on a line
+		}
+		var shape *drawioShape
+		switch {
+		case cell.Kind == "" && m.base.Cell(cell.ID) == nil:
+			shape = s.drawnShape(cell)
+		case cell.Kind != "" && cell.FQN != "":
+			shape = s.copiedShape(cell)
+		}
+		if shape != nil {
+			shapes[cell.ID] = shape
+			order = append(order, cell.ID)
+		}
+	}
+	var owner func(id string, depth int) (string, int, bool)
+	owner = func(id string, depth int) (string, int, bool) {
+		cell := m.file.Cell(id)
+		for hops := 0; cell != nil && hops < len(m.file.Cells); hops++ {
+			parent := m.file.Cell(cell.Parent)
+			if parent == nil {
+				break
+			}
+			if shape := shapes[parent.ID]; shape != nil {
+				within, d, ok := owner(parent.ID, depth+1)
+				return within + "::" + shape.name, d, ok
+			}
+			if parent.FQN != "" && parent.Vertex && paired[parent] {
+				return parent.FQN, depth, true
+			}
+			cell = parent
+		}
+		within, ok := s.canvasOwner()
+		return within, depth, ok
+	}
+	type placed struct {
+		DrawioStructure
+		depth int
+	}
+	var adds []placed
+	taken := map[string]string{}
+	for _, id := range order {
+		shape := shapes[id]
+		within, depth, ok := owner(id, 0)
+		if !ok {
+			s.notice("cell %s (%s %s): the view draws elements of no one namespace, so the shape names no owner; draw it inside the element that owns it", id, shape.kind, shape.name)
+			continue
+		}
+		fqn := shape.name
+		if within != "" {
+			fqn = within + "::" + shape.name
+		}
+		if other, dup := taken[fqn]; dup {
+			s.notice("cell %s (%s %s): cell %s already adds %s, so this shape adds nothing", id, shape.kind, shape.name, other, fqn)
+			continue
+		}
+		taken[fqn] = id
+		s.added[id], s.kinds[id] = fqn, shape.kind
+		add := DrawioStructure{Kind: DrawioAddMember, Cell: id, Owner: within, MemberKind: shape.kind, Name: shape.name, unmatched: shape.unmatched}
+		if shape.unmatched == "" {
+			add.unknown = id
+		}
+		adds = append(adds, placed{add, depth})
+	}
+	// An owner is declared before what is drawn inside it.
+	sort.SliceStable(adds, func(i, j int) bool { return adds[i].depth < adds[j].depth })
+	for _, add := range adds {
+		s.out = append(s.out, add.DrawioStructure)
+	}
+}
+
+// canvasOwner is the namespace a shape drawn on the canvas is declared in: the one declaring
+// every element the view draws at its top, or the view's own where it draws none.
+func (s *drawioStructure) canvasOwner() (string, bool) {
+	m := s.m
+	owners := map[string]bool{}
+	for i := range m.base.Cells {
+		base := &m.base.Cells[i]
+		if !base.Vertex || base.FQN == "" || m.nodes[base.ID] == nil {
+			continue
+		}
+		if parent := m.base.Cell(m.frameOf(base)); parent != nil && parent.Vertex && parent.FQN != "" {
+			continue
+		}
+		owners[drawioOwnerOf(base.FQN)] = true
+	}
+	switch len(owners) {
+	case 0:
+		return drawioOwnerOf(m.norm.View), true
+	case 1:
+		for owner := range owners {
+			return owner, true
+		}
+	}
+	return "", false
+}
+
+// drawnShape reads a shape drawn in draw.io, nil with a notice when its label declares nothing.
+func (s *drawioStructure) drawnShape(cell *DrawioCell) *drawioShape {
+	text := strings.TrimSpace(drawioText(cmp.Or(cell.Label, cell.Value), cell.Style))
+	if text == "" {
+		return nil // decoration: a frame, a spacer, a picture
+	}
+	kind, name, ok := drawioDeclaration(text)
+	if !ok || kind == "" {
+		s.notice("cell %s (%s): a shape is imported as an element when its label reads `«kind» name` or `kind name`, as `«part def» Engine`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
+		return nil
+	}
+	if problem := lexer.NameProblem(name); problem != "" {
+		s.notice("cell %s: %s %q %s, so the shape is not imported", cell.ID, kind, name, problem)
+		return nil
+	}
+	return &drawioShape{cell: cell, kind: kind, name: name}
+}
+
+// copiedShape reads a copy of an exported shape: an element of the copied
+// kind once its label names one the original does not.
+func (s *drawioStructure) copiedShape(cell *DrawioCell) *drawioShape {
+	text := strings.TrimSpace(drawioLabelText(cell))
+	kind, name, ok := drawioDeclaration(text)
+	if !ok || name == symbols.LastSegment(cell.FQN) {
+		return nil // the copy still names the original: reported as unmatched
+	}
+	if kind == "" {
+		kind = cell.Kind
+	}
+	if problem := lexer.NameProblem(name); problem != "" {
+		s.notice("cell %s: %s %q %s, so the copy is not imported", cell.ID, kind, name, problem)
+		return nil
+	}
+	return &drawioShape{cell: cell, kind: kind, name: name, unmatched: cell.FQN}
+}
+
+// drawioDeclaration reads a label as a declaration heading: `«kind» name`, on one
+// line or two, or `kind name`; a lone name has no kind. ok is false for text carrying more.
+func drawioDeclaration(text string) (kind, name string, ok bool) {
+	text = strings.Join(strings.Fields(text), " ")
+	if rest, found := strings.CutPrefix(text, "«"); found {
+		kind, name, found = strings.Cut(rest, "»")
+		if !found {
+			return "", "", false
+		}
+		kind, name = strings.TrimSpace(kind), strings.TrimSpace(name)
+	} else if i := drawioNameStart(text); i > 0 {
+		kind, name = strings.TrimSpace(text[:i]), text[i:]
+	} else {
+		name = text
+	}
+	if name != "" && lexer.NameProblem(name) == lexer.NotASingleName {
+		return "", "", false
+	}
+	return kind, name, true
+}
+
+// drawioNameStart is where the last word of text starts, a quoted name counting as one word.
+func drawioNameStart(text string) int {
+	if strings.HasSuffix(text, "'") {
+		if i := strings.Index(text, "'"); i < len(text)-1 {
+			return i
+		}
+	}
+	return strings.LastIndex(text, " ") + 1
+}
+
+// lines declares the connection, transition or other connector-like usage each line drawn in draw.io joins
+// two elements with.
+func (s *drawioStructure) lines() {
+	m := s.m
+	for i := range m.file.Cells {
+		cell := &m.file.Cells[i]
+		if !cell.Edge || cell.Kind != "" || m.base.Cell(cell.ID) != nil {
+			continue
+		}
+		text := strings.TrimSpace(drawioText(cmp.Or(cell.Label, cell.Value), cell.Style))
+		if text == "" {
+			text = s.lineLabel(cell)
+		}
+		from, fromKind, okFrom := s.end(cell.Source)
+		to, toKind, okTo := s.end(cell.Target)
+		if !okFrom || !okTo {
+			s.notice("cell %s: a line is imported when both its ends are attached to elements; this one is not imported", cell.ID)
+			continue
+		}
+		kind, name, ok := drawioDeclaration(text)
+		if !ok {
+			s.notice("cell %s (%s): a line is imported when its label is empty or reads `name`, `«kind»` or `«kind» name`; this one is not imported", cell.ID, strconv.Quote(firstLine(text)))
+			continue
+		}
+		if name != "" {
+			if problem := lexer.NameProblem(name); problem != "" {
+				s.notice("cell %s: %q %s, so the line is not imported", cell.ID, name, problem)
+				continue
+			}
+		}
+		if kind == "" {
+			kind = drawioLineKind(fromKind, toKind)
+		}
+		owner := drawioCommonOwner(from, to)
+		if end, isType := s.throughType(owner, from, to); isType {
+			s.notice("cell %s: a line is imported between usages one body can refer to; %s is a definition or package, or is reached through one, so the line is not imported", cell.ID, end)
+			continue
+		}
+		s.out = append(s.out, DrawioStructure{
+			Kind: DrawioAddConnection, Cell: cell.ID, Owner: owner, MemberKind: kind, Name: name,
+			From: drawioReference(from, owner), To: drawioReference(to, owner), unknown: cell.ID,
+		})
+	}
+}
+
+// throughType names the first end that is a definition or package, or that the owner reaches through one:
+// no feature reference written in the owner's body names such an end.
+func (s *drawioStructure) throughType(owner string, ends ...string) (string, bool) {
+	kinds := map[string]string{}
+	for i := range s.m.file.Cells {
+		if cell := &s.m.file.Cells[i]; cell.FQN != "" && cell.Kind != "" {
+			kinds[cell.FQN] = cell.Kind
+		}
+	}
+	for id, fqn := range s.added {
+		kinds[fqn] = s.kinds[id]
+	}
+	depth := 0
+	if owner != "" {
+		depth = len(drawioSegments(owner))
+	}
+	for _, end := range ends {
+		segments := drawioSegments(end)
+		for n := depth + 1; n <= len(segments); n++ {
+			fields := strings.Fields(kinds[strings.Join(segments[:n], "::")])
+			if slices.Contains(fields, "def") || slices.Contains(fields, "package") {
+				return end, true
+			}
+		}
+	}
+	return "", false
+}
+
+// lineLabel is the text of the label draw.io keeps as a child of a line.
+func (s *drawioStructure) lineLabel(line *DrawioCell) string {
+	for i := range s.m.file.Cells {
+		if child := &s.m.file.Cells[i]; child.Parent == line.ID && child.Vertex {
+			if text := strings.TrimSpace(drawioText(cmp.Or(child.Label, child.Value), child.Style)); text != "" {
+				return text
+			}
+		}
+	}
+	return ""
+}
+
+// end names the element a line's end is attached to and its kind.
+func (s *drawioStructure) end(id string) (name, kind string, ok bool) {
+	if fqn, added := s.added[id]; added {
+		return fqn, s.kinds[id], true
+	}
+	cell := s.m.file.Cell(id)
+	if cell == nil || cell.FQN == "" || !cell.Vertex {
+		return "", "", false
+	}
+	return cell.FQN, cell.Kind, true
+}
+
+// drawioLineKind is what a line with no kind of its own declares: a transition
+// between states, a succession between actions, else a connection.
+func drawioLineKind(from, to string) string {
+	both := func(word string) bool {
+		is := func(kind string) bool {
+			fields := strings.Fields(kind)
+			return slices.Contains(fields, word) && !slices.Contains(fields, "def")
+		}
+		return is(from) && is(to)
+	}
+	switch {
+	case both("state"):
+		return "transition"
+	case both("action"):
+		return "succession"
+	}
+	return "connection"
+}
+
+// drawioCommonOwner is the innermost namespace both ends are members of.
+func drawioCommonOwner(from, to string) string {
+	a, b := drawioSegments(from), drawioSegments(to)
+	n := 0
+	for n < len(a)-1 && n < len(b)-1 && a[n] == b[n] {
+		n++
+	}
+	return strings.Join(a[:n], "::")
+}
+
+// drawioReference spells an end as a feature reference from its owner's body.
+func drawioReference(name, owner string) string {
+	segments := drawioSegments(name)
+	if owner != "" {
+		segments = segments[len(drawioSegments(owner)):]
+	}
+	return strings.Join(segments, ".")
+}

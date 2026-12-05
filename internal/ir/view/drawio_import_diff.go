@@ -143,6 +143,14 @@ type DrawioImport struct {
 	Deleted []string
 	// Notices say what else the file changed that has no annotation to land in.
 	Notices []string
+	// Structure are the structural edits of an authoring import, in the order they apply; empty until Author opts in.
+	Structure []DrawioStructure
+	// Authored is whether Author opted the import into model authoring.
+	Authored bool
+
+	// What Author makes of the file's structure.
+	structure        []DrawioStructure
+	structureNotices []string
 }
 
 // ImportDrawio reads an edited draw.io file of this rendering back as edits:
@@ -355,6 +363,7 @@ func (m *drawioMatcher) match() {
 	}
 	m.placeRoots()
 	m.deleted()
+	m.readStructure()
 }
 
 // baselineIndex lists the baseline's named vertices by qualified name and its

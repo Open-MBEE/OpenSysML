@@ -571,3 +571,29 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
   the parent) were considered and rejected for now: absolute coordinates are what every
   targeted format takes, and relative ones would make moving a parent a rewrite of every
   child.
+
+## Authoring the model from draw.io
+
+The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
+reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
+(`structure` on `opensysml/importDiagram` and on the MCP `import_diagram` tool) opts in to
+authoring, through the same model editor every other edit goes through:
+
+| Drawn in draw.io | Model edit |
+|---|---|
+| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| An element none of whose cells the file kept | The declaration is deleted, with its members |
+| A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
+
+A deletion never cascades: an element something else still refers to is kept and the referrer
+named in a notice. So are a kind the owner does not admit, a name already taken, a shape whose
+label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an anonymous line (the editor deletes by name),
+a line the declaration of one of its ends states (a composition, a typing, a specialization) and
+a member drawn where it is inherited rather than declared. The structural edits are applied before
+the annotations and renames of the same import, and `-dry-run` prints them with the unified diff.
+
+The file is compared with the model as it is now, so a cell missing because the element was added
+to the model after the export reads as a deletion: import a file exported from the current model.
+A shape added this way carries no `Layout` yet; the next rendering places it. Re-parenting a shape
+and editing a type or multiplicity in a label are not imported.

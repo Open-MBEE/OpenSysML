@@ -13,7 +13,10 @@ import (
 // its element (the imported one or one nested in it), or inline with inline set or where no qualified name reaches.
 // An inline edit of what the view's body already states rewrites it there.
 func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
-	ops := make([]Operation, 0, len(imp.Edits))
+	ops := make([]Operation, 0, imp.Planned())
+	for _, s := range imp.Structure {
+		ops = append(ops, drawioStructureOperation(s))
+	}
 	// A node a nested view draws again, or a member drawn under parts inheriting it, has one inline Layout beside its
 	// declaration's and each specializing definition's: the first stated takes it, the view that drew another states that.
 	inlineIn, inlineOf := map[string]string{}, map[string]string{}
@@ -81,6 +84,22 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	return ops
 }
 
+// drawioStructureOperation is the operation making one structural edit of an authoring import.
+func drawioStructureOperation(s view.DrawioStructure) Operation {
+	switch s.Kind {
+	case view.DrawioAddMember:
+		return AddMember(s.Owner, s.MemberKind, s.Name)
+	case view.DrawioAddConnection:
+		if s.MemberKind == "transition" {
+			return AddTransition(s.Owner, Transition{Name: s.Name, From: s.From, To: s.To})
+		}
+		return AddConnection(s.Owner, s.MemberKind, s.From, s.To, s.Name)
+	default:
+		// Never a cascade: what still refers to the element refuses its deletion, which is reported.
+		return Delete(s.Target, false).DeclaredIn(s.Origin.Doc)
+	}
+}
+
 // drawnIn names the imported view on the copies no view nested in it drew.
 func drawnIn(copies []view.DrawioCopy, imported string) []view.DrawioCopy {
 	out := slices.Clone(copies)
@@ -101,16 +120,12 @@ func drawioTargeted(e view.DrawioEdit, named, declared Operation) Operation {
 	return declared.DeclaredIn(e.Origin.Doc)
 }
 
-// ImportDrawio applies an import's edits through apply, the editor of the
-// document the view is declared in. A rename the editor refuses — the name is
-// taken, a reference would be captured — is reported in the import's notices
-// and the other edits are applied again, so one refused rename holds none of
-// them back; any other refusal is the caller's. The import's edits are left
-// as what was applied.
+// ImportDrawio applies an import's edits through apply, the editor of the document the view is declared in. A rename
+// or structural edit the editor refuses is reported in the notices and the rest applied again; see importDrawioRefusal.
 func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Operation) (R, error)) (R, error) {
 	for {
 		var none R
-		if len(imp.Edits) == 0 {
+		if imp.Planned() == 0 {
 			return none, nil
 		}
 		result, err := apply(DrawioOperations(imp, inline))
@@ -118,12 +133,29 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 		if !errors.As(err, &refusal) {
 			return result, err
 		}
-		i := refusal.OperationIndex
+		structural := len(imp.Structure)
+		if i := refusal.OperationIndex; i >= 0 && i < structural {
+			imp.Notices = append(imp.Notices, fmt.Sprintf("not imported: %s: %s", imp.Structure[i], refusal.Message))
+			imp.Structure = slices.Delete(imp.Structure, i, i+1)
+			continue
+		}
+		i := refusal.OperationIndex - structural
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {
-			return result, err
+			return result, importDrawioRefusal(refusal, structural)
 		}
 		e := imp.Edits[i]
 		imp.Notices = append(imp.Notices, fmt.Sprintf("%s: not renamed to %q: %s", e.FQN, e.NewName, refusal.Message))
 		imp.Edits = append(imp.Edits[:i:i], imp.Edits[i+1:]...)
 	}
+}
+
+// importDrawioRefusal is a refusal that is the caller's — neither a rename nor a structural edit —
+// with its OperationIndex counted in the import's Edits, as it is for a layout-only import.
+func importDrawioRefusal(refusal *Error, structural int) error {
+	if structural == 0 || refusal.OperationIndex < structural {
+		return refusal
+	}
+	refused := *refusal
+	refused.OperationIndex -= structural
+	return &refused
 }

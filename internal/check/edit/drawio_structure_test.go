@@ -1,0 +1,259 @@
+package edit
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+)
+
+const drawioAuthored = `package Demo {
+	part def Engine;
+	part def Wheel;
+	part def Vehicle {
+		part engine : Engine {
+			port shaft;
+		}
+		part wheel : Wheel {
+			port hub;
+		}
+		part spare : Wheel;
+		connection drive connect engine.shaft to wheel.hub;
+		state def Mode {
+			state off;
+			state on;
+			transition go first off then on;
+		}
+	}
+	view vehicleView {
+		expose Vehicle::**;
+	}
+}
+`
+
+// drawioDropCell removes a cell from an exported document, as deleting it in draw.io does.
+func drawioDropCell(t *testing.T, document, id string) string {
+	t.Helper()
+	re := regexp.MustCompile(`(?s)\s*<object id="` + regexp.QuoteMeta(id) + `".*?</object>`)
+	if !re.MatchString(document) {
+		t.Fatalf("no cell %s in the export", id)
+	}
+	return re.ReplaceAllString(document, "")
+}
+
+// drawioDelete removes a shape and the lines attached to it, as deleting it in draw.io does.
+func drawioDelete(t *testing.T, document string, exported *view.DrawioFile, id string) string {
+	t.Helper()
+	document = drawioDropCell(t, document, id)
+	for i := range exported.Cells {
+		if c := &exported.Cells[i]; c.Edge && (c.Source == id || c.Target == id) {
+			document = drawioDropCell(t, document, c.ID)
+		}
+	}
+	return document
+}
+
+// drawioDraw adds cells to an exported document, as drawing them in draw.io does.
+func drawioDraw(document string, cells ...string) string {
+	return strings.Replace(document, "</root>", strings.Join(cells, "\n")+"\n</root>", 1)
+}
+
+func drawioShapeCell(id, label, parent string) string {
+	return `<mxCell id="` + id + `" value="` + label + `" style="rounded=1;html=1;" vertex="1" parent="` + parent + `"><mxGeometry x="400" y="90" width="80" height="40" as="geometry"/></mxCell>`
+}
+
+func drawioLineCell(id, label, from, to string) string {
+	return `<mxCell id="` + id + `" value="` + label + `" style="html=1;" edge="1" parent="1" source="` + from + `" target="` + to + `"><mxGeometry relative="1" as="geometry"/></mxCell>`
+}
+
+// drawioAuthoredFile is the vehicle view's export with a part, a state, a connection and a transition drawn in
+// and the spare part deleted with the line that joined it to its owner.
+func drawioAuthoredFile(t *testing.T) (Model, *view.DrawioImporter, string) {
+	t.Helper()
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Demo::Vehicle")
+	engine := drawioCellOf(t, exported, "part", "Demo::Vehicle::engine")
+	mode := drawioCellOf(t, exported, "state def", "Demo::Vehicle::Mode")
+	on := drawioCellOf(t, exported, "state", "Demo::Vehicle::Mode::on")
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	edited := drawioDraw(drawioDelete(t, document, exported, spare.ID),
+		drawioShapeCell("u1", "«part» battery", vehicle.ID),
+		drawioShapeCell("u2", "state idle", mode.ID),
+		drawioLineCell("u3", "power", "u1", engine.ID),
+		drawioLineCell("u4", "", on.ID, "u2"),
+	)
+	return m, drawioImporter(t, rendering, options), edited
+}
+
+func TestDrawioImportLeavesStructureAloneByDefault(t *testing.T) {
+	_, importer, edited := drawioAuthoredFile(t)
+	_, imp := drawioImport(t, importer, "Demo::vehicleView", edited)
+	if imp.Authored || len(imp.Structure) != 0 || imp.Planned() != len(imp.Edits) {
+		t.Fatalf("a layout-only import plans structure %v", imp.Structure)
+	}
+	for _, e := range imp.Edits {
+		if e.Kind == view.DrawioEditRename {
+			t.Errorf("unexpected edit %+v", e)
+		}
+	}
+	var unknown []string
+	for _, c := range imp.Unknown {
+		unknown = append(unknown, c.ID)
+	}
+	if !slices.Equal(unknown, []string{"u1", "u2", "u3", "u4"}) {
+		t.Errorf("unknown = %v, want the four drawn cells reported", unknown)
+	}
+	if !slices.Contains(imp.Deleted, "Demo::Vehicle::spare") {
+		t.Errorf("deleted = %v, want the spare reported", imp.Deleted)
+	}
+	for _, op := range DrawioOperations(imp, false) {
+		switch op.Kind {
+		case OpAddMember, OpAddConnection, OpAddTransition, OpDelete:
+			t.Errorf("a layout-only import makes the structural operation %+v", op)
+		}
+	}
+}
+
+func TestDrawioImportAuthorsShapesLinesAndDeletions(t *testing.T) {
+	m, importer, edited := drawioAuthoredFile(t)
+	_, imp := drawioImport(t, importer, "Demo::vehicleView", edited)
+	imp.Author()
+	var planned []string
+	for _, s := range imp.Structure {
+		planned = append(planned, s.String())
+	}
+	want := []string{
+		"delete Demo::Vehicle::spare",
+		"add part battery to Demo::Vehicle",
+		"add state idle to Demo::Vehicle::Mode",
+		"add connection power from battery to engine in Demo::Vehicle",
+		"add transition from on to idle in Demo::Vehicle::Mode",
+	}
+	if !slices.Equal(planned, want) {
+		t.Fatalf("structure = %q, want %q", planned, want)
+	}
+	if len(imp.Unknown)+len(imp.Deleted)+len(imp.Unmatched) != 0 {
+		t.Errorf("authored import still reports unknown %v deleted %v unmatched %v", imp.Unknown, imp.Deleted, imp.Unmatched)
+	}
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v (notices %q)", err, imp.Notices)
+	}
+	content := string(res.Content)
+	for _, line := range []string{"part battery;", "state idle;", "connection power connect battery to engine;", "transition first on then idle;"} {
+		if !strings.Contains(content, line) {
+			t.Errorf("authored model lacks %q:\n%s", line, content)
+		}
+	}
+	if strings.Contains(content, "spare") {
+		t.Errorf("authored model keeps the deleted spare:\n%s", content)
+	}
+	// What was authored is what the view now draws: importing its fresh export changes nothing.
+	_, redrawn, reoptions := drawioModel(t, content, "Demo::vehicleView")
+	document, re := drawioExport(t, redrawn, reoptions)
+	drawioCellOf(t, re, "part", "Demo::Vehicle::battery")
+	drawioCellOf(t, re, "state", "Demo::Vehicle::Mode::idle")
+	_, again := drawioImport(t, drawioImporter(t, redrawn, reoptions), "Demo::vehicleView", document)
+	again.Author()
+	if again.Planned() != 0 {
+		t.Errorf("the re-export imports %v %v", again.Structure, again.Edits)
+	}
+}
+
+func TestDrawioImportAuthorsADeletedLine(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	line := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Edge && c.Kind == "connection" })
+	if line == nil {
+		t.Fatal("the export draws no connection")
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, line.ID))
+	imp.Author()
+	if len(imp.Structure) != 1 || imp.Structure[0].Kind != view.DrawioDelete || imp.Structure[0].Target != "Demo::Vehicle::drive" {
+		t.Fatalf("structure = %+v notices %q, want the connection deleted", imp.Structure, imp.Notices)
+	}
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if content := string(res.Content); strings.Contains(content, "drive") || !strings.Contains(content, "port shaft;") {
+		t.Errorf("model after deleting the line:\n%s", content)
+	}
+	// A line the declaration of one of its ends states is not a declaration to delete.
+	composition := drawioFirst(exported, func(c *view.DrawioCell) bool { return c.Edge && c.Kind == "composition" })
+	_, imp = drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, composition.ID))
+	imp.Author()
+	if len(imp.Structure) != 0 || len(imp.Notices) != 1 || !strings.Contains(imp.Notices[0], "nothing is deleted") {
+		t.Errorf("deleting a composition line: structure %v notices %q", imp.Structure, imp.Notices)
+	}
+}
+
+func TestDrawioImportReportsTheStructureItCannotAuthor(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	vehicle := drawioCellOf(t, exported, "part def", "Demo::Vehicle")
+	on := drawioCellOf(t, exported, "state", "Demo::Vehicle::Mode::on")
+	edited := drawioDraw(drawioDelete(t, document, exported, on.ID),
+		drawioShapeCell("u1", "a remark about the vehicle", vehicle.ID),
+		drawioShapeCell("u2", "«widget» thing", vehicle.ID),
+		drawioShapeCell("u3", "«part» wheel", vehicle.ID),
+		drawioShapeCell("u4", "«part» fine", vehicle.ID),
+		drawioLineCell("u5", "", "u4", ""),
+		drawioLineCell("u6", "", "u4", vehicle.ID),
+	)
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, edited)
+	imp.Author()
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatalf("apply: %v", err)
+	}
+	if len(imp.Structure) != 1 || imp.Structure[0].Name != "fine" {
+		t.Errorf("applied structure = %v, want the one legal shape", imp.Structure)
+	}
+	content := string(res.Content)
+	if !strings.Contains(content, "part fine;") || !strings.Contains(content, "state on;") {
+		t.Errorf("model:\n%s", content)
+	}
+	notices := strings.Join(imp.Notices, "\n")
+	for _, want := range []string{
+		`kind "a remark about the" is not legal`, // free text declares nothing
+		`kind "widget" is not legal`,             // no such keyword
+		`already declares "wheel"`,               // the name is taken
+		"cell u5: a line is imported when",       // a dangling line
+		"cell u6: a line is imported between usages one body can refer to; Demo::Vehicle::fine is a definition or package, or is reached through one", // no feature to connect
+		"delete Demo::Vehicle::Mode::on: ", // the transition still refers to the state
+	} {
+		if !strings.Contains(notices, want) {
+			t.Errorf("notices lack %q:\n%s", want, notices)
+		}
+	}
+}
+
+func TestDrawioImportAuthorsARetypedCopy(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	object := regexp.MustCompile(`(?s)<object id="` + regexp.QuoteMeta(spare.ID) + `".*?</object>`).FindString(document)
+	copied := strings.Replace(object, `id="`+spare.ID+`"`, `id="copy"`, 1)
+	// Pasted and left as it is, the copy names the element already drawn: nothing is added.
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, copied))
+	imp.Author()
+	if len(imp.Structure) != 0 || !slices.Contains(imp.Unmatched, "Demo::Vehicle::spare") {
+		t.Fatalf("an unedited copy: structure %v unmatched %v", imp.Structure, imp.Unmatched)
+	}
+	_, imp = drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(document, strings.Replace(copied, "spare\"", "reserve\"", 1)))
+	imp.Author()
+	if len(imp.Structure) != 1 || imp.Structure[0].String() != "add part reserve to Demo::Vehicle" || len(imp.Unmatched) != 0 {
+		t.Fatalf("a retyped copy: structure %v unmatched %v notices %q", imp.Structure, imp.Unmatched, imp.Notices)
+	}
+	res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(res.Content), "part reserve;") {
+		t.Errorf("model:\n%s", res.Content)
+	}
+}
