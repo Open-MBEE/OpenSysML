@@ -2865,9 +2865,12 @@ no output, and a run that cannot write its output leaves both as they were. A
 later conversion to the same `-o` file that includes no implied relationship
 removes the record the earlier one left beside it and says so, since the record
 would describe an output that is no longer there. It keeps the record where the
-new output still passes `InclusionRecord.VerifyModel`, the check of the written
-model and the included set without the output's bytes: an included Turtle
-output converted to Turtle again is the same model. A file of that name that
+new output still passes `InclusionRecord.VerifyModel`: an included Turtle
+output converted to Turtle again is the same model. The digests of the written
+model and of the relationship set are the identity of what a record describes;
+the digest of the output's bytes, which `Verify` checks as well, is advisory
+until reading a record is settled, so a kept record may state a bytes digest
+the output written again no longer has. A file of that name that
 does not parse as an inclusion record is left alone, and one larger than 64 MiB
 refuses the conversion rather than being read.
 

@@ -482,18 +482,24 @@ func TestConvertThatCannotWriteItsOutputLeavesWhatIsBesideIt(t *testing.T) {
 	}
 }
 
-// An included output written again as the same model keeps its record: only its bytes can differ.
+// An included output written again keeps its record while it is the model the record describes, and
+// loses it once it is another: the model and the relationship set, not the bytes, are what is compared.
 func TestConvertKeepsTheRecordOfAnOutputWrittenAgain(t *testing.T) {
 	binary := buildCLI(t)
 	dir := t.TempDir()
-	input, output := filepath.Join(dir, "a.sysml"), filepath.Join(dir, "out.ttl")
+	output := filepath.Join(dir, "out.ttl")
 	record := output + export.InclusionRecordSuffix
-	if err := os.WriteFile(input, []byte("package A {\n    part def V { attribute m = 1; }\n}\n"), 0o644); err != nil {
-		t.Fatal(err)
+	include := func(name, model, to string) {
+		t.Helper()
+		input := filepath.Join(dir, name)
+		if err := os.WriteFile(input, []byte(model), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(binary, input, "-convert", "ttl", "-include-implied", "-o", to).CombinedOutput(); err != nil {
+			t.Fatalf("%v:\n%s", err, out)
+		}
 	}
-	if out, err := exec.Command(binary, input, "-convert", "ttl", "-include-implied", "-o", output).CombinedOutput(); err != nil {
-		t.Fatalf("%v:\n%s", err, out)
-	}
+	include("a.sysml", "package A {\n    part def V { attribute m = 1; }\n}\n", output)
 	before, err := os.ReadFile(record)
 	if err != nil {
 		t.Fatal(err)
@@ -518,6 +524,20 @@ func TestConvertKeepsTheRecordOfAnOutputWrittenAgain(t *testing.T) {
 	}
 	if err := parsed.VerifyModel(written); err != nil {
 		t.Errorf("the kept record does not describe the output: %v", err)
+	}
+
+	// Another model's included output written over it is not what the record describes.
+	other := filepath.Join(dir, "other.ttl")
+	include("b.sysml", "package B {\n    part def W { attribute n = 2; }\n    part w : W;\n}\n", other)
+	out, err := exec.Command(binary, other, "-convert", "ttl", "-o", output).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	if _, err := os.Stat(record); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the record of an output replaced by another model is still there (%v)", err)
+	}
+	if !strings.Contains(string(out), "removed "+record) {
+		t.Errorf("the conversion does not say it removed the record:\n%s", out)
 	}
 }
 
@@ -546,8 +566,8 @@ func TestConvertRefusesAnOversizedFileWhereItsRecordGoes(t *testing.T) {
 	if !errors.As(err, &exit) || exit.ExitCode() != 2 {
 		t.Fatalf("the conversion ended with %v, want exit status 2:\n%s", err, out)
 	}
-	if !strings.Contains(string(out), "too large to read as the inclusion record") {
-		t.Errorf("the refusal does not name the oversized file:\n%s", out)
+	if !strings.Contains(string(out), large+" is larger than 64 MiB, too large to read as the inclusion record") {
+		t.Errorf("the refusal does not name the file and the cap:\n%s", out)
 	}
 	if _, err := os.Stat(output); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the refused conversion wrote its output (%v)", err)

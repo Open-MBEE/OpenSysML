@@ -760,7 +760,7 @@ func replacedInclusionRecord(to convert.Format) (*export.InclusionRecord, error)
 		return nil, fmt.Errorf("reading %s, which may be the inclusion record of the output %s replaces: %w", path, outputPath, err)
 	}
 	if len(data) > maxInclusionRecordBytes {
-		return nil, fmt.Errorf("%s is larger than %d bytes, too large to read as the inclusion record of the output %s replaces; remove it or write the output elsewhere", path, maxInclusionRecordBytes, outputPath)
+		return nil, fmt.Errorf("%s is larger than %d MiB, too large to read as the inclusion record of the output %s replaces; remove it or write the output elsewhere", path, maxInclusionRecordBytes>>20, outputPath)
 	}
 	record, err := export.ParseInclusionRecord(data)
 	if err != nil {

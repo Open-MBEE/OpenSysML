@@ -276,8 +276,8 @@ func (r *InclusionRecord) Verify(exported []byte) error {
 	return nil
 }
 
-// VerifyModel is Verify without the export's bytes: it holds for the export r was written for however
-// it is serialized again.
+// VerifyModel checks what identifies the export r describes: the digests of the written model and of
+// the implied relationship set. The digest of the export's bytes, which Verify adds, is advisory.
 func (r *InclusionRecord) VerifyModel(exported []byte) error {
 	parts, err := readIncludingExport(exported, r.Format)
 	if err != nil {
