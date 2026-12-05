@@ -643,11 +643,29 @@ func (e *encoder) mintedComposites() {
 	e.graph = rdf.NewGraphOf(out, e.graph.Prefixes)
 }
 
+// declaredAbout states sysx:declaredIdAbout on each element whose id is declared `about` it and which has no body,
+// the one fact the graph is read back by: an element with a body is written with its id in that body, and the
+// graph of that notation states no `about` form.
+func (e *encoder) declaredAbout() {
+	for _, subject := range e.aboutIDs {
+		stated, ok := e.graph.Lexical(subject, rdf.OpenSysML+xHasBody)
+		if !ok {
+			// A send or assignment node states a body only where it has one.
+			metaclass := e.metaclassOf(subject)
+			ok, stated = metaclass == mSend || metaclass == mAssignment, "false"
+		}
+		if ok && stated == "false" {
+			e.graph.Add(subject, e.sysx(xDeclaredIDAbout), rdf.Bool(true))
+		}
+	}
+}
+
 // encodeDocument writes the graph of the document the encoder was made for.
 func (e *encoder) encodeDocument(root *ast.RootNamespace) error {
 	if err := e.encode(root.Members, "", rdf.Term{}); err != nil {
 		return err
 	}
+	e.declaredAbout()
 	e.importedMemberships()
 	e.materializeNormative()
 	e.writeImplied()
@@ -810,6 +828,8 @@ type encoder struct {
 	subjects map[string]string
 	// idErr holds a collision found where no error can propagate directly.
 	idErr error
+	// aboutIDs lists the elements whose id an `about`-form annotation declares.
+	aboutIDs []rdf.Term
 	// regions holds each element's lines, bodies the lines its members tile.
 	regions map[rdf.Term]region
 	bodies  map[rdf.Term]region
@@ -1449,7 +1469,7 @@ func (e *encoder) head(subject rdf.Term, h memberHead) {
 		e.graph.Add(subject, e.sysx(xDeclaredID), rdf.Bool(true))
 	}
 	if e.ids.declaredAboutAt(node) {
-		e.graph.Add(subject, e.sysx(xDeclaredIDAbout), rdf.Bool(true))
+		e.aboutIDs = append(e.aboutIDs, subject)
 	}
 	e.provenance(subject, node)
 	membership := rdf.Term{}

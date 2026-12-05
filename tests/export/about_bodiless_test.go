@@ -289,3 +289,47 @@ func TestSourceTextStandsWhereTheGraphDoesNotSayTheIDIsAboutItsElement(t *testin
 		t.Errorf("the source text was not written back:\n%s", back)
 	}
 }
+
+// A member with a body keeps its id in that body whichever way the id was declared, so the graph says nothing of an
+// `about` form for it: the graph of what a graph is written back as says what that graph says, hop after hop.
+func TestMemberWithABodyAndAnAboutIDIsAFixedPoint(t *testing.T) {
+	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel {\n        attribute r;\n    }\n}\n"
+	structural := func(turtle []byte) []byte {
+		for _, predicate := range []string{"sysx:sourceText", "sysx:sourceTail", "sysx:sourceLine", "sysx:sourceColumn", "sysx:sourceEndLine", "sysx:sourceEndColumn"} {
+			turtle = withoutTriples(t, turtle, predicate)
+		}
+		return turtle
+	}
+	hop := func(name string, turtle []byte) []byte {
+		back, err := convert.Convert(name+".ttl", turtle, convert.FormatTurtle, convert.FormatSysML)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := convert.Convert(name+".sysml", back, convert.FormatSysML, convert.FormatTurtle)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return again
+	}
+	first, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []struct {
+		name string
+		read func([]byte) []byte
+	}{
+		{"with its source text", func(turtle []byte) []byte { return turtle }},
+		{"from the graph alone", structural},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			second := hop("m", row.read(first))
+			if got, want := string(structural(second)), string(structural(first)); got != want {
+				t.Fatalf("the second graph is not the first:\n%s", linesOnlyIn(want, got))
+			}
+			if got, want := string(structural(hop("m", row.read(second)))), string(structural(second)); got != want {
+				t.Errorf("the third graph is not the second:\n%s", linesOnlyIn(want, got))
+			}
+		})
+	}
+}
