@@ -152,7 +152,7 @@ func ImportDrawio[R any](imp *view.DrawioImport, inline bool, apply func([]Opera
 		if i >= 0 && i < len(imp.Edits) && imp.Edits[i].Kind == view.DrawioEditLayout && drawioAuthoredCell(imp, imp.Edits[i].Cell) {
 			// The view does not draw what the file added, so it has nowhere to place it: it is added all the same.
 			imp.Notices = append(imp.Notices, fmt.Sprintf("%s is not placed: %s", imp.Edits[i].FQN, refusal.Message))
-			imp.Edits = append(imp.Edits[:i:i], imp.Edits[i+1:]...)
+			imp.Unplace(i)
 			continue
 		}
 		if i < 0 || i >= len(imp.Edits) || imp.Edits[i].Kind != view.DrawioEditRename {

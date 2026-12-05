@@ -134,8 +134,20 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 			return true
 		})
 	}
-	// Nor is what was not added placed, nor the nodes pinned where they were only because it was.
+	// Nor is what was not added placed.
 	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool { return dropped[e.Cell] })
+	imp.unpin()
+}
+
+// Unplace drops the Layout edit at i, of a shape the import adds and the view has nowhere to place.
+func (imp *DrawioImport) Unplace(i int) {
+	imp.Edits = slices.Delete(imp.Edits, i, i+1)
+	imp.unpin()
+}
+
+// unpin drops the Layouts of the nodes pinned where they were only because a shape that is no longer placed was:
+// with nothing else the file moved or placed, the view stays laid out automatically.
+func (imp *DrawioImport) unpin() {
 	pinned := func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !e.Moved && !e.Layout.Unplaced }
 	if !slices.ContainsFunc(imp.Edits, func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !pinned(e) }) {
 		imp.Edits = slices.DeleteFunc(imp.Edits, pinned)
