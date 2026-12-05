@@ -8,11 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
 // DrawioFile is a draw.io file read back for one view: the page drawn for it,
@@ -594,7 +597,17 @@ func (f *DrawioFile) resolveGeometry() error {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		if err := resolve(f.byID[id], 0); err != nil {
+		cell := f.byID[id]
+		// An element's cell is placed by its box: one with none, or of no extent, places nothing a view can draw.
+		if cell.Vertex && cell.FQN != "" && !cell.Relative {
+			if !cell.HasGeometry {
+				return fmt.Errorf("cell %s: no geometry to place %s by", cell.ID, cell.FQN)
+			}
+			if cell.Geometry.Width <= 0 || cell.Geometry.Height <= 0 {
+				return fmt.Errorf("cell %s: geometry: the width and height of %s must be positive", cell.ID, cell.FQN)
+			}
+		}
+		if err := resolve(cell, 0); err != nil {
 			return err
 		}
 	}
@@ -613,8 +626,11 @@ func drawioBoxOf(attrs map[string]string) (DrawioBox, error) {
 			continue
 		}
 		v, err := strconv.ParseFloat(text, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 			return DrawioBox{}, fmt.Errorf("%s=%q is no number", name, text)
+		}
+		if math.Abs(v) > semantics.LayoutCoordinateLimit {
+			return DrawioBox{}, fmt.Errorf("%s=%q is past the %d a drawing reaches from the origin", name, text, int(semantics.LayoutCoordinateLimit))
 		}
 		*field = v
 	}
