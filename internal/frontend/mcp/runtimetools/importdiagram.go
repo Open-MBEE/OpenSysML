@@ -31,7 +31,7 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 			"or rerouted cell as DiagramLayout metadata and a retyped label as a rename. `edits` list what was applied, " +
 			"`unmatched`, `unknown` and `deleted` the cells left alone, and `notices` why, a refused rename among them; any other " +
 			"refusal answers `error` and changes nothing. The edited text comes back as `content` (one document) or `documents` " +
-			"with the `modelHash` of the imported model, nothing is written to disk. A dry run answers the plan alone. The result " +
+			"with the `modelHash` of the imported model, nothing is written to disk. A dry run answers the edits and the text they amount to, and imports no model. The result " +
 			"is the ImportDiagramResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Import a diagram into a model"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ImportModelDiagramInput) (*mcp.CallToolResult, Result, error) {
