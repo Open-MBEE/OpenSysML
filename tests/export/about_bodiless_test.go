@@ -250,3 +250,25 @@ func TestIfActionSharingANameWithADeclaredIDIsRefused(t *testing.T) {
 		t.Errorf("the if action was not refused: %v\n%s", err, back)
 	}
 }
+
+// A graph that does not say an id was declared `about` its element, as one written before the graph
+// said so or one whose id was minted since, declares the id in the element's body.
+func TestIDNotSaidAboutItsElementIsDeclaredInItsBody(t *testing.T) {
+	const want = "    part def Wheel {\n        @IdentityMetadata::ElementId { id = \"w-1\"; }\n    }\n"
+	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel;\n}\n"
+	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(turtle), "sysx:declaredIdAbout \"true\"^^xsd:boolean") {
+		t.Fatalf("the graph does not say the id was declared about its element:\n%s", turtle)
+	}
+	stripped := withoutTriples(t, withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail"), "sysx:declaredIdAbout")
+	back, err := convert.Convert("m.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(back), want) || strings.Contains(string(back), "about") {
+		t.Errorf("the id was not declared in the element's body:\n%s", back)
+	}
+}

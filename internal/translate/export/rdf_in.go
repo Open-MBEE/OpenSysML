@@ -53,6 +53,8 @@ type element struct {
 	// declaredID marks an id that came from an explicit ElementId annotation,
 	// which the notation must state again: it may equal the derived id.
 	declaredID bool
+	// declaredAbout marks that annotation as an `about`-form one, which leaves the element without a body.
+	declaredAbout bool
 	// local marks a declaration inside an expression body: no member of a
 	// namespace, so it has no qualified name and its id is its position.
 	local bool
@@ -646,7 +648,7 @@ func literalDatatypes(metaclass, predicate string) []string {
 	switch {
 	case isIndexProperty(predicate), IsSourceRangeProperty(predicate):
 		return integerLiterals
-	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
+	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xDeclaredIDAbout, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
 		name == xNoteOwnLine, name == xNoteTail, name == xNoteTrailing:
 		return booleanLiterals
 	case strings.HasPrefix(predicate, rdf.SysML) && (name == pLowerBound || name == pUpperBound):
@@ -955,6 +957,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 		el.elementID = rdf.EncodeElementID(el.qname)
 	}
 	el.declaredID = d.boolOf(el, rdf.OpenSysML+xDeclaredID)
+	el.declaredAbout = d.boolOf(el, rdf.OpenSysML+xDeclaredIDAbout)
 	el.projectID, _ = d.stringOf(el, rdf.OpenSysML+xProjectID)
 	el.branch, _ = d.stringOf(el, rdf.OpenSysML+xBranch)
 	el.org, _ = d.stringOf(el, rdf.OpenSysML+xOrg)
@@ -2214,11 +2217,11 @@ func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string,
 	return out, nil
 }
 
-// declaredWithoutBody reports whether the graph states that a member was declared with no body and gives
-// it nothing to write in one, so an inline identity annotation would be the only reason it had a body.
+// declaredWithoutBody reports whether the graph states that a member was declared with no body and its id
+// `about` it, and gives it nothing to write in one; any other id, one minted since included, is declared in a body.
 func (d *decoder) declaredWithoutBody(member *element) bool {
 	stated, ok := d.graph.Lexical(rdf.IRI(member.iri), rdf.OpenSysML+xHasBody)
-	if !ok || stated == "true" || stated == "1" {
+	if !ok || stated == "true" || stated == "1" || !member.declaredAbout {
 		return false
 	}
 	children, err := d.bodyMembers(member)
@@ -2277,7 +2280,7 @@ func (d *decoder) effectWithoutBody(effect *element) bool {
 		return d.declaredWithoutBody(effect)
 	}
 	children, err := d.bodyMembers(effect)
-	return err == nil && len(children) == 0 && !d.boolOf(effect, rdf.OpenSysML+xHasBody)
+	return err == nil && len(children) == 0 && !d.boolOf(effect, rdf.OpenSysML+xHasBody) && effect.declaredAbout
 }
 
 // identityStatedByOwner refuses a node taking no body of its own whose identity no enclosing body states.
