@@ -176,6 +176,7 @@ CaseUsage::caseDefinition	1	symbol-45
 CaseUsage::definition	1	symbol-37
 CaseUsage::function	1	symbol-25
 CaseUsage::isModelLevelEvaluable	4	symbol-45
+CaseUsage::objectiveRequirement	1	symbol-45
 CaseUsage::occurrenceDefinition	1	symbol-41
 CaseUsage::parameter	3	symbol-27
 CaseUsage::type	1	symbol-19
