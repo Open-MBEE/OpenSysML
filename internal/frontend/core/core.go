@@ -366,12 +366,20 @@ func (c *Core) getSymbol(req *JGetSymbolRequest) ([]byte, error) {
 	}
 	matches := lookup(req.SymbolId)
 	if len(matches) == 0 {
+		if req.Lookup == "LOOKUP_KIND_ELEMENT_ID" {
+			if err := sc.UnrecordedID(req.SymbolId); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
+		}
 		return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.SymbolId)})
 	}
 	opts := symbolfacts.Options{IncludeLibraryMembers: req.IncludeLibraryMembers}
 	if req.MemberOf != "" {
 		owners := sc.LookupID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := sc.UnrecordedID(req.MemberOf); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
 			return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.MemberOf)})
 		}
 		opts.MemberOf = owners[0]

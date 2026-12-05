@@ -73,6 +73,11 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 			return reader.read(sym, req.Properties)
 		}
 	}
+	if !ok && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := reader.model.UnrecordedID(req.ElementId); err != nil {
+			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
+		}
+	}
 	id := req.ElementId
 	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
 		// An alias's name reads as the element it names; its own id is the Membership's.
