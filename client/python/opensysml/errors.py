@@ -655,7 +655,7 @@ _RESULT_VIEW_TYPE = "type.googleapis.com/sysml.QueryResultView"
 
 
 def result_view_of(exc):
-    """The ``QVTS::QueryResult`` view a refused query carries, or ``""``.
+    """The ``QVTSView::QueryResult`` view a refused query carries, or ``""``.
 
     The service attaches it as a ``QueryResultView`` status detail when the
     call asked for the view and the query ended in a path or model error.

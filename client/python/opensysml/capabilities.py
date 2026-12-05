@@ -73,7 +73,7 @@ CAPABILITY_DOCUMENT_QUERY = "document_query"
 #: the field with ``UNIMPLEMENTED``.
 CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 
-#: A query's answer as a ``QVTS::QueryResult`` view (``as_view``) and such a view
+#: A query's answer as a ``QVTSView::QueryResult`` view (``as_view``) and such a view
 #: rendered as a document (``form``); without it the service ignores both fields.
 CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
 

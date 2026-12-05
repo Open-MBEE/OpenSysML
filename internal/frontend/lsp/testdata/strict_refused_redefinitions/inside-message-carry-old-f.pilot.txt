@@ -1,0 +1,10 @@
+m.sysml:3:45: warning: Duplicate of inherited member name 'payload' from Message
+m.sysml:8:9: error: Cannot have more than two ends
+m.sysml:8:44: error: Must reference an occurrence.
+m.sysml:8:44: error: Subsetting/redefining feature must be constant if subsetted/redefined feature is constant
+m.sysml:8:49: error: Must reference an occurrence.
+m.sysml:8:49: error: Subsetting/redefining feature must be constant if subsetted/redefined feature is constant
+m.sysml:8:53: warning: Duplicate of inherited member name 'self' from Action, Item
+m.sysml:8:53: warning: Duplicate of inherited member name 'done' from Action, Item
+m.sysml:8:53: warning: Duplicate of inherited member name 'start' from Action, Item
+exit=1

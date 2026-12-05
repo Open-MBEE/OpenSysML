@@ -437,17 +437,17 @@ func dumpDeclaration(b *strings.Builder, n Node, depth int) bool {
 		return true
 	case *AssignmentActionNode:
 		// Only a written body is dumped: a `;`-ended assignment keeps its one-line form.
-		if !v.HasBody {
+		if !v.HasBody && len(v.Prefixes) == 0 {
 			return false
 		}
-		b.WriteString(`(AssignmentActionNode body=true`)
-		writeChildren(b, depth, v.Members)
+		fmt.Fprintf(b, `(AssignmentActionNode body=%t`, v.HasBody)
+		writeChildren(b, depth, prefixesAnd(v.Prefixes, v.Members))
 		return true
 	case *SendStatement:
 		// The `to`/`via` distinction decides how the message is routed, so a
 		// golden that did not show it would not lock the parse.
 		fmt.Fprintf(b, `(SendStatement via=%t`, v.IsVia)
-		var kids []Node
+		kids := prefixesAnd(v.Prefixes, nil)
 		if v.Message != nil {
 			kids = append(kids, v.Message)
 		}
@@ -679,7 +679,7 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		// kind and variable distinguish the three loop forms, which the node
 		// shape alone does not.
 		fmt.Fprintf(b, `(WhileLoopActionNode kind=%q variable=%q`, v.Kind.String(), v.Variable.Name)
-		kids := []Node{}
+		kids := prefixesAnd(v.Prefixes, nil)
 		for _, rel := range v.VariableRelationships {
 			kids = append(kids, rel)
 		}
@@ -697,7 +697,7 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		return true
 	case *IfActionNode:
 		b.WriteString(`(IfActionNode`)
-		kids := []Node{}
+		kids := prefixesAnd(v.Prefixes, nil)
 		if v.Condition != nil {
 			kids = append(kids, v.Condition)
 		}
@@ -791,8 +791,12 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		return true
 	case *TerminateStatement:
 		b.WriteString(`(TerminateStatement`)
+		kids := prefixesAnd(v.Prefixes, nil)
 		if v.Target != nil {
-			writeChildren(b, depth, []Node{v.Target})
+			kids = append(kids, v.Target)
+		}
+		if len(kids) > 0 {
+			writeChildren(b, depth, kids)
 			return true
 		}
 		b.WriteString(`)`)

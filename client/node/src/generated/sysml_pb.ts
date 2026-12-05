@@ -7719,7 +7719,7 @@ export type ServerInfoResponse = Message<"sysml.ServerInfoResponse"> & {
    *                  and the response carries the document in `asciidoc`.
    *   "render_view" - the RenderView RPC renders a declared view or targeted
    *                  pseudo-view as machine-readable diagram data.
-   *   "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+   *   "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
    *                  QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
    *   "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
    *                  action or state machine as canonical graphs:1 JSON.
@@ -7797,7 +7797,7 @@ export type QueryRequest = Message<"sysml.QueryRequest"> & {
   oslcQuery: string;
 
   /**
-   * Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+   * Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
    * QueryResultView detail. Under the "query_result_view" capability.
    *
    * @generated from field: bool as_view = 4;
@@ -9168,7 +9168,7 @@ export type RunDocumentQueryRequest = Message<"sysml.RunDocumentQueryRequest"> &
   inlineQuery: string;
 
   /**
-   * Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+   * Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
    * QueryResultView detail. Under the "query_result_view" capability.
    *
    * @generated from field: bool as_view = 5;
@@ -9751,7 +9751,7 @@ export type RunDocumentQueryResponse = Message<"sysml.RunDocumentQueryResponse">
   rows: DocumentQueryRow[];
 
   /**
-   * The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+   * The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
    * that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
    *
    * @generated from field: string result_view = 3;
@@ -9767,7 +9767,7 @@ export const RunDocumentQueryResponseSchema: GenMessage<RunDocumentQueryResponse
   messageDesc(file_sysml, 176);
 
 /**
- * QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+ * QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
  * detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
  *
  * @generated from message sysml.QueryResultView
@@ -10173,7 +10173,7 @@ export type RenderViewRequest = Message<"sysml.RenderViewRequest"> & {
 
   /**
    * Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-   * QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+   * QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
    *
    * @generated from field: string form = 7;
    */
@@ -10319,7 +10319,7 @@ export type RenderViewResponse = Message<"sysml.RenderViewResponse"> & {
   text: string;
 
   /**
-   * A QVTS::QueryResult view's query, source, outcome and provenance, in that
+   * A QVTSView::QueryResult view's query, source, outcome and provenance, in that
    * order, above its rows; empty for any other view.
    *
    * @generated from field: repeated sysml.RenderHeaderField header = 14;
@@ -10335,7 +10335,7 @@ export const RenderViewResponseSchema: GenMessage<RenderViewResponse> = /*@__PUR
   messageDesc(file_sysml, 187);
 
 /**
- * RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+ * RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
  *
  * @generated from message sysml.RenderHeaderField
  */

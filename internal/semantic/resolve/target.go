@@ -119,7 +119,7 @@ func (r *Resolver) resolveTarget(scope *symbols.Scope, target ast.Node, hide *re
 		}
 		return r.resolveTarget(scope, t.Operand, hide)
 	case *ast.FeatureChainExpr:
-		owner, ok := r.resolveTarget(scope, t.Operand, hide.forPrefix())
+		owner, ok := r.chainOperand(scope, t.Operand, hide.forPrefix())
 		if !ok || t.Member == nil {
 			return nil, false
 		}
@@ -555,7 +555,7 @@ func (r *Resolver) resolveChainSegment(ref Reference, hide *refFilter) (*symbols
 	if ref.Redefines {
 		owner, ok = r.redefinedChainOperand(ref.Scope, ref.Chain, ref.Referrer)
 	} else {
-		owner, ok = r.resolveTarget(ref.Scope, ref.Chain.Operand, hide)
+		owner, ok = r.chainOperand(ref.Scope, ref.Chain.Operand, hide)
 	}
 	if !ok {
 		return nil, false
@@ -605,6 +605,23 @@ func (r *Resolver) resolveChainedReference(ref Reference) (*symbols.Symbol, bool
 		return r.memberChain(ref.Scope, r.chainedFrom(ref.Scope, previous), ref.QN, chain)
 	}
 	return r.chainSegment(ref.Scope, r.chainedFrom(ref.Scope, previous), ref.QN, chain, nil)
+}
+
+// chainOperand is what a chain's operand names for the segment written after it: the type
+// `new T()` instantiates, as getOperandSymbol reads it, else the operand's own target.
+func (r *Resolver) chainOperand(scope *symbols.Scope, operand ast.Node, hide *refFilter) (*symbols.Symbol, bool) {
+	constructed, instantiated := operand.(*ast.ConstructorExpr)
+	if !instantiated {
+		return r.resolveTarget(scope, operand, hide)
+	}
+	if constructed.Type == nil {
+		return nil, false
+	}
+	typ, ok := r.resolveQualified(scope, constructed.Type, hide)
+	if resolved, aliased := r.ResolveAliasTarget(typ); ok && aliased && resolved != nil {
+		typ = resolved
+	}
+	return typ, ok
 }
 
 // resolveConstructedName resolves ref as a member of the constructed owner it

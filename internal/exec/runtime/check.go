@@ -191,6 +191,9 @@ type CheckReport struct {
 	States   int
 	Moves    int
 	MaxDepth int
+	// Asserted names the constraints the invocation's actions assert of their own
+	// performances, each evaluated at every state beside the properties given.
+	Asserted []string
 	// BoundsHit names the search and statement-order bounds it ran into, and the
 	// executor's budgets by name (ExecutorBounds); none when exhaustive.
 	BoundsHit []string
@@ -425,6 +428,9 @@ func (c *checker) searchFrom(stop context.Context, fresh func() (*Context, error
 		return nil, err
 	}
 	c.inv, c.run = run.inv, run
+	c.asserted = assertedProperties(run.inv)
+	c.watch()
+	c.watchBindings()
 	if c.progress != nil {
 		if run.inv.Horizon != (Horizon{}) {
 			return nil, ErrProgressTimed
@@ -444,13 +450,24 @@ func (c *checker) searchFrom(stop context.Context, fresh func() (*Context, error
 
 // checker is one search in progress.
 type checker struct {
-	ctx      *Context
-	inv      *Invocation
-	run      *invocationRun
-	budget   CheckBudget
-	opts     CheckOptions
-	props    []CheckProperty
-	progress *progressWalk
+	ctx    *Context
+	inv    *Invocation
+	run    *invocationRun
+	budget CheckBudget
+	opts   CheckOptions
+	props  []CheckProperty
+	// asserted are the constraints the invocation's actions assert of themselves.
+	asserted []CheckProperty
+	// watched are the places those constraints read; watchable is set where the
+	// reduction may order by them, nothing else of the invocation asserting.
+	watched   []lower.Place
+	watchable bool
+	// watchedFeatures are the features a held binding had watched, each once.
+	watchedFeatures map[*symbols.Symbol]bool
+	// unordered is set where a flow binds features the search cannot name: no two
+	// moves then commute.
+	unordered bool
+	progress  *progressWalk
 
 	visited map[stateKey]*visitedState
 	// onStack counts the frames on the stack at each state.
@@ -996,7 +1013,7 @@ func (c *checker) named(form canonicalForm, m enabledMove) searchMove {
 	for _, pick := range m.Picks {
 		name = fmt.Sprintf("%s pick %d", name, pick+1)
 	}
-	return searchMove{enabledMove: m, name: name, footprint: c.footprintOf(m)}
+	return searchMove{enabledMove: m, name: name, footprint: c.observed(c.footprintOf(m))}
 }
 
 // reveal adds, right after the move, the moves taking each other alternative of
@@ -1041,7 +1058,7 @@ func (f *checkFrame) expand() {
 // evaluate a failure, the witness naming the property either way. The names
 // found false are remembered on the state, crediting paths reaching it again.
 func (c *checker) properties(depth int, mass float64, violated []string, seen *visitedState) {
-	for _, p := range c.props {
+	for _, p := range slices.Concat(c.asserted, c.props) {
 		holds, err := c.evaluate(p)
 		switch {
 		case err != nil:
@@ -1590,6 +1607,7 @@ func (c *checker) result() *CheckReport {
 		Unenumerated: c.gaps,
 		Coverage:     c.coverage,
 		Scope:        c.scope,
+		Asserted:     propertyNames(c.asserted),
 	}
 	sort.Slice(r.Finals, func(i, j int) bool { return r.Finals[i].identity < r.Finals[j].identity })
 	r.Divergent = divergences(r.Finals)

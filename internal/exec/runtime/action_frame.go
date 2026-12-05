@@ -40,6 +40,8 @@ type performances struct {
 	// flow is the executor holding the tokens these performances run under, which a
 	// terminate drops when it ends one of them.
 	flow *ActionExecutor
+	// asserted are the constraints each action node performed asserts, once listed.
+	asserted map[ast.Node][]Asserted
 	// through are the bindings the performer writes through the performed feature to
 	// pins of the root flow's nodes (`bind run.measure.report = theReport;`).
 	through []throughBinding
@@ -784,6 +786,9 @@ func (e *performances) endPerformance(perf *actionFrame) error {
 	}
 	perf.ended = true
 	if err := checkStreamsReceived(perf); err != nil {
+		return err
+	}
+	if err := e.nodeViolation(perf); err != nil {
 		return err
 	}
 	for _, name := range perf.outputs {
