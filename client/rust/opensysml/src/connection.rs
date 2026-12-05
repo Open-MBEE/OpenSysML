@@ -11,7 +11,8 @@ use prost::Message;
 
 use crate::binary;
 use crate::capabilities::{
-    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_MEMBERS,
+    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_FEATURE_VALUES,
+    CAPABILITY_SYMBOL_DERIVED_READS, CAPABILITY_SYMBOL_MEMBERS,
 };
 use crate::domain::{
     Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model, ParseOptions,
@@ -309,6 +310,12 @@ impl Connection {
                 upgrade_remedy(CAPABILITY_SYMBOL_MEMBERS),
             )?;
         }
+        if !options.properties.is_empty() || options.include_implied || options.all_supertypes {
+            self.capabilities().require(
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )?;
+        }
         let response: wire::SymbolResponse = self.rpc(
             "GetSymbol",
             wire::GetSymbolRequest {
@@ -325,10 +332,9 @@ impl Connection {
                     .has(crate::capabilities::CAPABILITY_SYMBOL_NAME_RESOLUTION),
                 lookup: self.lookup_kind(options.lookup),
                 member_of: String::new(),
-                // This client asks for no derived read: no named property and no supertype closure.
-                properties: Vec::new(),
-                include_implied: false,
-                all_supertypes: false,
+                properties: options.properties.clone(),
+                include_implied: options.include_implied,
+                all_supertypes: options.all_supertypes,
             },
         )?;
         if !response.error.is_empty() {
@@ -337,11 +343,10 @@ impl Connection {
         let symbol = response
             .symbol
             .ok_or_else(|| Error::Decode("symbol response has no symbol".to_owned()))?;
-        Ok(Symbol::new(
-            symbol,
-            self.inner.clone(),
-            model_hash.to_owned(),
-        ))
+        Ok(
+            Symbol::new(symbol, self.inner.clone(), model_hash.to_owned())
+                .with_excluded_documents(response.excluded_documents),
+        )
     }
 
     pub(crate) fn evaluate(

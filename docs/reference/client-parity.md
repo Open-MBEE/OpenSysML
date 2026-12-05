@@ -151,8 +151,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
-| `symbol_written_facts` | bound | bound | not bound | not bound | not bound | not bound | not bound | bound |
-| `symbol_derived_reads` | bound | bound | not bound | not bound | not bound | not bound | not bound | bound |
+| `symbol_written_facts` | bound | bound | not bound | not bound | bound | not bound | not bound | bound |
+| `symbol_derived_reads` | bound | bound | not bound | not bound | bound | not bound | not bound | bound |
 
 
 ## Request options
