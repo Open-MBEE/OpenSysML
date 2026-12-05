@@ -22,6 +22,10 @@ package test {
 	calc def Next { in y : Integer[1]; }
 	calc def Joined :> First, Next { in z :>> x, y default = 1; }
 	calc def Reused :> Joined { in :>> z; in y : Integer[1]; return r : Integer = z * 10 + y; }
+	calc def Preset { in x : Integer[1] default = 3; }
+	calc def Fixed { in y : Integer[1] = 5; }
+	calc def FixedFirst :> Fixed, Preset { in z :>> x, y; return r : Integer = z; }
+	calc def FixedLast :> Preset, Fixed { in z :>> x, y; return r : Integer = z; }
 
 	part def Direct {
 		calc c : M;
@@ -48,6 +52,8 @@ package test {
 		attribute bothByClauseArgument : Integer = BothByClause(2);
 		attribute reused : Integer = Reused(2, 3);
 		attribute reusedByName : Integer = Reused(y = 3);
+		attribute fixedFirst : Integer = FixedFirst();
+		attribute fixedLast : Integer = FixedLast();
 		calc e : Second { in : Integer = 4; }
 		attribute er : Integer = e.result;
 	}

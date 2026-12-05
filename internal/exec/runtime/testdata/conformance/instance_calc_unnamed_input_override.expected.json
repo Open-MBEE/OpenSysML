@@ -24,6 +24,8 @@
     "bothByClauseArgument": {"type": "Integer", "value": 3},
     "reused": {"type": "Integer", "value": 23},
     "reusedByName": {"type": "Integer", "value": 13},
+    "fixedFirst": {"type": "Integer", "value": 5},
+    "fixedLast": {"type": "Integer", "value": 5},
     "er": {"type": "Integer", "value": 47}
   }
 }

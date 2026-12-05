@@ -441,6 +441,8 @@ func paramNames(params []program.CalcParam) []string {
 func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases *map[string]string) []program.CalcParam {
 	var params []program.CalcParam
 	index := make(map[string]int)
+	// fixed holds the defaults written as a binding (`=`), which no redefinition overrides.
+	fixed := make(map[program.ExprID]bool)
 
 	for _, link := range chain {
 		for _, member := range UnwrappedDeclMembers(link.Decl) {
@@ -471,6 +473,9 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				Sym: sym, IsActor: actor,
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
+			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
+				fixed[param.Default] = true
+			}
 			// A name an input gave up when it was redeclared under another is free again.
 			if at, stale := index[name]; stale && params[at].Name != name {
 				delete(index, name)
@@ -481,11 +486,13 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				merged := append([]int{at}, alsoRedeclared(index, sym, at, unnamed, env)...)
 				slices.Sort(merged)
 				at = merged[0]
+				inherits := param.Default == 0
 				for _, other := range merged {
-					// A redeclaration binding no value keeps the inherited default,
-					// which is written in the scope of the calc that stated it.
-					if param.Default == 0 {
-						param.Default = params[other].Default
+					// A redeclaration binding no value keeps the inherited one, written in the
+					// scope of the calc that stated it: a fixed binding before any default.
+					if inherited := params[other].Default; inherits && inherited != 0 &&
+						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
+						param.Default = inherited
 						param.Owner = params[other].Owner
 					}
 					redeclared = append(redeclared, params[other].Declarations...)
