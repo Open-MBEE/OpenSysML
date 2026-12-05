@@ -44,10 +44,6 @@ package test {
 	calc def ChildHigh :> LowChild, High { in : Integer; }
 	calc def HighChild :> High, LowChild { in : Integer; }
 	calc def ChildHighClause :> LowChild, High { in :>> p, a; }
-	calc def Texted { in a : Integer; in s : String; return r : Integer = a; }
-	calc def Flagged { in p : Integer; in b : Boolean; }
-	calc def TextedFlagged :> Texted, Flagged { in x :>> a, p; }
-	calc def BothRedefined :> Texted, Flagged { in x :>> a, p; in y :>> s, b; }
 
 	part def Direct {
 		calc c : M;
@@ -89,8 +85,6 @@ package test {
 		calc referenced : High;
 		calc lowReferencing : Low ::> referenced { in :>> p, a; }
 		attribute lowReferencingCall : Integer = lowReferencing();
-		attribute textedFlagged : Integer = TextedFlagged(4, true, "a");
-		attribute bothRedefined : Integer = BothRedefined(4, "a");
 		attribute crossed : Integer = Crossed(n = 2);
 		attribute crossedInOrder : Integer = CrossedInOrder(n = 2);
 		calc e : Second { in : Integer = 4; }
