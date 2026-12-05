@@ -129,3 +129,52 @@ func TestImportModelDiagramReadsNoPictureOutsideTheRoot(t *testing.T) {
 		}
 	}
 }
+
+// writePNG writes a small picture file.
+func writePNG(t *testing.T, path string) {
+	t.Helper()
+	var data bytes.Buffer
+	if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, 2, 2))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const picturedPlant = "expose Plant::Loop;\n\t\t@DiagramLayout::Picture { location = \"site.png\"; x = 10; y = 20; width = 40; height = 30; }"
+
+// A document given as text under a relative name has its pictures read from the server's
+// working directory, so that is the file the root is asked about, not one of that name under it.
+func TestRenderModelViewReadsNoPictureOfTheWorkingDirectoryOutsideTheRoot(t *testing.T) {
+	h := attach(t, newService(t))
+	outside := t.TempDir()
+	writePNG(t, filepath.Join(outside, "site.png"))
+	writePNG(t, filepath.Join(h.root, "site.png"))
+	t.Chdir(outside)
+	sources := []map[string]any{{"path": "plant.sysml", "text": strings.Replace(plantModel, "expose Plant::Loop;", picturedPlant, 1)}}
+	var view pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"sources": sources, "view": "PlantViews::loopView", "form": "drawio"}, &view)
+	if strings.Contains(view.GetText(), "image=") || !strings.Contains(view.GetText(), "the file is one this rendering may not read") {
+		t.Fatalf("the export reads a picture of the working directory, outside the root:\n%s", view.GetText())
+	}
+}
+
+// A root named through a symlink is the same workspace: a picture beside a model read by path is drawn.
+func TestRenderModelViewDrawsAPictureUnderARootNamedByALink(t *testing.T) {
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "workspace")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	h := attachAt(t, newService(t), link)
+	writePNG(t, filepath.Join(real, "site.png"))
+	if err := os.WriteFile(filepath.Join(real, "plant.sysml"), []byte(strings.Replace(plantModel, "expose Plant::Loop;", picturedPlant, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var view pb.RenderViewResponse
+	h.ok("render_model_view", map[string]any{"paths": []string{"plant.sysml"}, "view": "PlantViews::loopView", "form": "drawio"}, &view)
+	if !strings.Contains(view.GetText(), "image=") {
+		t.Fatalf("the export draws no picture of a file under the root:\n%s", view.GetText())
+	}
+}

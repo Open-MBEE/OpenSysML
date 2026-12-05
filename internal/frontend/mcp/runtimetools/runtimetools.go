@@ -538,7 +538,13 @@ func coordinateFrameText(frame *pb.CoordinateFrame) string {
 // workspace root, whatever a document given as text is named.
 func (g *group) underRoot(ctx context.Context) context.Context {
 	return sysmlgrpc.WithPictureGuard(ctx, func(path string) error {
-		_, err := g.root.Resolve(path)
+		// A relative path is opened from the working directory, so that is the file judged. It is
+		// judged by where its symlinks lead alone: a model read by path is named past the root's own.
+		opened, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		_, err = g.root.Resolve(opened, toolkit.Exempt(g.root.Dir))
 		return err
 	})
 }

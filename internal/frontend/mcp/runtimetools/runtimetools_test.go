@@ -135,7 +135,12 @@ func newService(t *testing.T, unavailable ...string) *sysmlgrpc.Service {
 // workspace root as demo.sysml, and returns the connected client.
 func attach(t *testing.T, svc *sysmlgrpc.Service) *harness {
 	t.Helper()
-	root := t.TempDir()
+	return attachAt(t, svc, t.TempDir())
+}
+
+// attachAt is attach over the workspace root given, an existing directory.
+func attachAt(t *testing.T, svc *sysmlgrpc.Service, root string) *harness {
+	t.Helper()
 	if err := os.WriteFile(filepath.Join(root, "demo.sysml"), []byte(demoModel), 0o600); err != nil {
 		t.Fatal(err)
 	}
