@@ -2044,12 +2044,10 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 	return nil
 }
 
-// looksUpSymbolByName reports whether the request reads its symbol as a name, which no element id answers.
+// looksUpSymbolByName reports whether the request reads its symbol as a qualified name alone, which no element id
+// answers; one stating no kind reads a name first and then an id, with resolve_name or without.
 func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
-	if s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup != pb.LookupKind_LOOKUP_KIND_UNSPECIFIED {
-		return req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
-	}
-	return req.ResolveName && s.capabilities.has(CapabilitySymbolNameResolution)
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

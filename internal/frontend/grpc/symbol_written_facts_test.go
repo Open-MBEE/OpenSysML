@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -484,5 +485,75 @@ func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
 	resp, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P__Shorthand___403_pend0_impliedreference0", Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
 	if err != nil || resp.Error == "" {
 		t.Errorf("a relationship id without properties: error %q, %v; want symbol not found", resp.GetError(), err)
+	}
+}
+
+// A request stating no lookup kind reads its string name first, then as an id, so it reopens every id a
+// derived read answered: relationships written and implied, and the unnamed elements they own.
+func TestSymbolReopensWhatItAnswersWithoutALookupKind(t *testing.T) {
+	const model = `package P {
+	action def Shorthand { action a1; action a2; first a1; then a2; }
+	part def D { attribute m = 1; part d : D [1..2]; }
+}`
+	owned := []string{"ownedRelationship", "ownedElement", "connectorEnd"}
+	for _, service := range []struct {
+		name    string
+		without []string
+	}{
+		{name: "every capability"},
+		{name: "no lookup kind capability", without: []string{CapabilitySymbolLookupKind}},
+	} {
+		r := parseForElementProperties(t, model)
+		if service.without != nil {
+			r.srv = mustNewServiceWithout(t, service.without...)
+			parsed, err := r.srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: model}})
+			if err != nil {
+				t.Fatalf("ParseFile: %v", err)
+			}
+			r.hash = parsed.ModelHash
+		}
+		for _, resolveName := range []bool{true, false} {
+			seen, queue := map[string]bool{"P": true}, []string{"P"}
+			metaclasses := map[string]int{}
+			implied := 0
+			for len(queue) > 0 {
+				id := queue[0]
+				queue = queue[1:]
+				resp, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: id, ResolveName: resolveName,
+					IncludeImplied: true, Properties: owned})
+				if err != nil || resp.Error != "" || resp.Symbol == nil {
+					t.Errorf("%s, resolve_name %v: %s reopened as %q, error %q, %v", service.name, resolveName, id, resp.GetSymbol().GetId(), resp.GetError(), err)
+					continue
+				}
+				metaclasses[resp.Symbol.Metaclass]++
+				if strings.Contains(id, "implied") {
+					implied++
+				}
+				for _, property := range resp.Symbol.Properties {
+					for _, next := range propertyElementIDs(property.Values) {
+						if !seen[next] {
+							seen[next] = true
+							queue = append(queue, next)
+						}
+					}
+				}
+			}
+			for _, metaclass := range []string{"SuccessionAsUsage", "Feature", "MultiplicityRange", "OwningMembership", "FeatureMembership", "FeatureValue", "LiteralInteger"} {
+				if metaclasses[metaclass] == 0 {
+					t.Errorf("%s, resolve_name %v: the walk reopened no %s: %v", service.name, resolveName, metaclass, metaclasses)
+				}
+			}
+			if implied == 0 {
+				t.Errorf("%s, resolve_name %v: the walk reopened no implied relationship", service.name, resolveName)
+			}
+		}
+		// Stated as a qualified name, a relationship id names nothing; a service without the capability
+		// ignores the stated kind and reads the string as it reads one stating none.
+		const relationship = "P__Shorthand___403_pend0_impliedreference0"
+		named, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: relationship,
+			Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, ResolveName: true, IncludeImplied: true, Properties: []string{"isImplied"}})
+		if rejected := named.GetError() != ""; err != nil || rejected != (service.without == nil) {
+			t.Errorf("%s: %s read as a qualified name: error %q, %v", service.name, relationship, named.GetError(), err)
+		}
 	}
 }

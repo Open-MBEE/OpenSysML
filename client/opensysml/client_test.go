@@ -424,6 +424,19 @@ func TestLookupSymbolReportsWrittenFactsAndDerivesOnRequest(t *testing.T) {
 	if len(succession.Property("sourceFeature").Elements()) != 1 || len(succession.Property("targetFeature").Elements()) != 1 {
 		t.Errorf("succession properties = %+v", succession.Properties)
 	}
+	// An id a derived read answered reopens on the default path, which states no lookup kind.
+	reopened := 0
+	for _, end := range lookup(members[0].ID, opensysml.ByElementID(), opensysml.WithProperties("connectorEnd")).Property("connectorEnd").Elements() {
+		for _, relationship := range lookup(end.ID, opensysml.ByElementID(), opensysml.WithProperties("ownedRelationship")).Property("ownedRelationship").Elements() {
+			if again := lookup(relationship.ID, opensysml.WithProperties("isImplied")); again.ID != relationship.ID {
+				t.Errorf("%s reopened as %q", relationship.ID, again.ID)
+			}
+			reopened++
+		}
+	}
+	if reopened == 0 {
+		t.Error("no relationship id was reopened")
+	}
 	sub := lookup("P::Sub", opensysml.WithAllSupertypes())
 	if len(sub.AllSupertypes) < 2 || sub.AllSupertypes[0].ID != "P::D" {
 		t.Errorf("P::Sub all supertypes = %+v", sub.AllSupertypes)
