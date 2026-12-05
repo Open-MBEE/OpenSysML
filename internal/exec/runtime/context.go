@@ -268,6 +268,9 @@ type Context struct {
 
 	// probes is the number of probes under way; see beginProbe.
 	probes int
+	// identityScans counts the walks over every held identity made to release
+	// the ones a probe took (see holdsIdentityFrom); a probe that took none makes no walk.
+	identityScans int
 	// statementOrderSweep resolves statement-order choices locally while a probe
 	// enumerates the orders it can observe.
 	statementOrderSweep       *statementOrderSweep
@@ -795,6 +798,7 @@ func (s *idSequence) release(ctx *Context, id int64) {
 // holdsIdentityFrom reports whether an object, or a connector one set aside,
 // holds an identity at or past id.
 func (ctx *Context) holdsIdentityFrom(id int64) bool {
+	ctx.identityScans++
 	for _, r := range ctx.required {
 		if r.first+r.count > id {
 			if _, live := ctx.requiredOf(r.first); live {
