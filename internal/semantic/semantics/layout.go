@@ -863,8 +863,9 @@ func (m *Model) readLayout(site *LayoutSite, bindings []MetadataBinding) {
 		return
 	}
 	layout.HasSize = hasWidth && hasHeight
-	if (hasWidth && layout.Width <= 0) || (hasHeight && layout.Height <= 0) {
-		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "width and height of Layout must be positive"})
+	// A box of no extent leaves the routers nothing to draw round.
+	if (hasWidth && layout.Width == 0) || (hasHeight && layout.Height == 0) {
+		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "width and height of Layout must not be 0"})
 		return
 	}
 	if hasWidth != hasHeight {
