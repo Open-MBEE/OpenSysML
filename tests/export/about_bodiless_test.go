@@ -20,6 +20,8 @@ func TestBodilessUsageUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 		{"in a while body", "action m while false {\n            action n : Act;\n            " + about + "\n        }", "action n : Act;", "ActionUsage"},
 		{"in a for body", "action m for i in (1, 2) {\n            action n : Act;\n            " + about + "\n        }", "action n : Act;", "ActionUsage"},
 		{"in a definition body", "action n : Act;\n        " + about, "action n : Act;", "ActionUsage"},
+		{"flow with a payload", "part c {\n            port a;\n            port b;\n            flow n of W from a to b;\n            " + about + "\n        }", "flow n of W from a to b;", "FlowUsage"},
+		{"end with a multiplicity", "connection def C {\n            end [1] part n : W;\n            " + about + "\n            end part g : W;\n        }", "end [1] part n : W;", "PartUsage"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n    action def Act;\n" +

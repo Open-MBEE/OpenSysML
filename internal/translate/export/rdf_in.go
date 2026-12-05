@@ -2225,7 +2225,7 @@ func (d *decoder) declaredWithoutBody(member *element) bool {
 		return false
 	}
 	children, err := d.bodyMembers(member)
-	return err == nil && len(children) == 0 && d.ownedCrossFeature(member) == nil && d.flowPayload(member) == nil
+	return err == nil && len(children) == 0
 }
 
 // nameSaidEarlier reports whether a sibling ahead of member declares the name an `about` annotation
