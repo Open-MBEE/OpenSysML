@@ -134,8 +134,12 @@ func (imp *DrawioImport) Refuse(i int, reason string) {
 			return true
 		})
 	}
-	// Nor is what was not added placed.
+	// Nor is what was not added placed, nor the nodes pinned where they were only because it was.
 	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool { return dropped[e.Cell] })
+	pinned := func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !e.Moved && !e.Layout.Unplaced }
+	if !slices.ContainsFunc(imp.Edits, func(e DrawioEdit) bool { return e.Kind == DrawioEditLayout && !pinned(e) }) {
+		imp.Edits = slices.DeleteFunc(imp.Edits, pinned)
+	}
 }
 
 // Planned counts the edits the import applies: the annotations and renames, and the structural edits once authored.
