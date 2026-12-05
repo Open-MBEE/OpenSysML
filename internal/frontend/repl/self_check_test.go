@@ -56,7 +56,7 @@ func TestSelfCheckAppliesValidationLibraryToWorkspaceElements(t *testing.T) {
 		"validateEventOccurrenceUsageIsReference":       2,
 		"validateEnumerationDefinitionIsVariation":      1,
 		"validatePortDefinitionOwnedUsagesNotComposite": 4, // two port definitions and the conjugates they imply
-		"validateAttributeUsageIsReference":             7,
+		"validateAttributeUsageIsReference":             5, // the two `first start;` markers are Memberships, no attribute usages
 	} {
 		got := 0
 		for name, count := range stats.Applications {

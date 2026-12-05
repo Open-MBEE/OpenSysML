@@ -158,8 +158,8 @@ func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
 	}
 	for id, owner := range map[string]string{"F1::Descend::start": "F1::Descend"} {
 		s := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: id, Properties: []string{"owner", "owningRelatedElement", "memberElement"}})
-		if s.Metaclass != "Membership" || s.OwnerId != owner {
-			t.Errorf("%s: metaclass %q owned by %q, want a Membership owned by %s", id, s.Metaclass, s.OwnerId, owner)
+		if s.Kind != "relationship" || s.Metaclass != "Membership" || s.OwnerId != owner {
+			t.Errorf("%s: kind %q, metaclass %q owned by %q, want a relationship that is a Membership owned by %s", id, s.Kind, s.Metaclass, s.OwnerId, owner)
 		}
 		if s.IsIndividual != nil || s.IsComposite != nil || s.IsReference != nil || s.IsEnd != nil {
 			t.Errorf("%s: a Membership reports feature flags: %v", id, s)
@@ -175,7 +175,13 @@ func TestSymbolReadsAStartMarkerAsElementPropertiesDoes(t *testing.T) {
 	}
 	descend := symbolOf(t, r, &pb.GetSymbolRequest{SymbolId: "F1::Descend"})
 	successions := 0
+	if len(descend.Attributes) != 0 {
+		t.Errorf("Descend lists attributes %v, want none: a start marker is no attribute", descend.Attributes)
+	}
 	for _, member := range descend.Members {
+		if member.Id == "F1::Descend::start" && member.Kind != "relationship" {
+			t.Errorf("Descend lists its start marker as %q, want relationship", member.Kind)
+		}
 		if member.Kind != "successionAsUsage" {
 			continue
 		}
