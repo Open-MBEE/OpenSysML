@@ -417,6 +417,12 @@ func TestSymbolReopensTheRelationshipsItsPropertiesAnswer(t *testing.T) {
 	if reopened == 0 || impliedOnes == 0 {
 		t.Errorf("reopened %d relationships, %d implied; want some of each", reopened, impliedOnes)
 	}
+	// Read as a qualified name, a relationship id names nothing, with properties or without.
+	named, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P__Shorthand___403_pend0_impliedreference0",
+		Lookup: pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME, IncludeImplied: true, Properties: []string{"isImplied"}})
+	if err != nil || named.Error == "" {
+		t.Errorf("a relationship id read as a qualified name: error %q, %v; want symbol not found", named.GetError(), err)
+	}
 	// Without a derived read asked for, a relationship id names no symbol, as before.
 	resp, err := r.srv.GetSymbol(context.Background(), &pb.GetSymbolRequest{ModelHash: r.hash, SymbolId: "P__Shorthand___403_pend0_impliedreference0", Lookup: pb.LookupKind_LOOKUP_KIND_ELEMENT_ID})
 	if err != nil || resp.Error == "" {

@@ -1283,7 +1283,7 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 	}
 	syms := s.lookupSymbol(cached, req)
-	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil {
+	if len(syms) == 0 && reader != nil && reader.idsRefusal == nil && !s.looksUpSymbolByName(req) {
 		// A relationship a property read answered is no member of any scope: the reader holds it by its id.
 		if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
 			syms = []*symbols.Symbol{sym}
@@ -2034,6 +2034,14 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 		}
 	}
 	return nil
+}
+
+// looksUpSymbolByName reports whether the request reads its symbol as a name, which no element id answers.
+func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
+	if s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup != pb.LookupKind_LOOKUP_KIND_UNSPECIFIED {
+		return req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+	}
+	return req.ResolveName && s.capabilities.has(CapabilitySymbolNameResolution)
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.
