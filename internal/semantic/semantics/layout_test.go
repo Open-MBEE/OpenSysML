@@ -696,10 +696,10 @@ func TestLayoutFoldOnlyNeedsNoPlace(t *testing.T) {
 // the routers have no room to draw round such a box.
 func TestLayoutOfReportsABoxNoRouterCanDrawRound(t *testing.T) {
 	for body, want := range map[string]string{
-		"x = 1; y = 2; width = 0; height = 37;":   "width and height of Layout must not be 0",
-		"x = 1; y = 2; width = 54; height = 0;":   "width and height of Layout must not be 0",
-		"x = 1e300; y = 2;":                       "x of Layout is past the 10000000 a drawing reaches from the origin",
-		"x = 1; y = -20000000;":                   "y of Layout is past the 10000000 a drawing reaches from the origin",
+		"x = 1; y = 2; width = 0; height = 37;": "width and height of Layout must not be 0",
+		"x = 1; y = 2; width = 54; height = 0;": "width and height of Layout must not be 0",
+		"x = 1e300; y = 2;":                     "x of Layout is past the 10000000 a drawing reaches from the origin",
+		"x = 1; y = -20000000;":                 "y of Layout is past the 10000000 a drawing reaches from the origin",
 	} {
 		m, p := layoutModel(t, `
 			private import DiagramLayout::*;
