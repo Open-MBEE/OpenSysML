@@ -634,7 +634,10 @@ func bareSubactionKind(node ast.Node) string {
 func (e *encoder) markPerformed(members []ast.Node) {
 	for _, member := range members {
 		if node, _ := naming.UnwrapMember(member); node != nil {
-			if usage, ok := node.(*ast.Usage); ok && usage.Kind == ast.UsageAction && acceptPayload(usage) == nil {
+			// An effect written as a node is that node, declared name and all (SysML.xtext
+			// TransitionSendActionUsage, TransitionAssignmentActionUsage), as an accept is.
+			if usage, ok := node.(*ast.Usage); ok && usage.Kind == ast.UsageAction && acceptPayload(usage) == nil &&
+				naming.NodeStatement(usage) == nil {
 				e.performed[usage] = true
 			}
 		}
@@ -3336,7 +3339,7 @@ func (d *decoder) membersText(members []*element, braced bool, depth int, lead .
 	}
 	var b strings.Builder
 	if braced {
-		about, err := d.memberNodeAnnotations(members)
+		about, err := d.memberNodeAnnotations(members, members)
 		if err != nil {
 			return "", err
 		}
