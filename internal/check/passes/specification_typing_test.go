@@ -240,8 +240,15 @@ func TestInferredBodyParameterTypeQuickFixQuotesNames(t *testing.T) {
 // outer body, where that parameter is declared.
 func TestInferredBodyParameterTypeQuickFixReachesOuterBody(t *testing.T) {
 	wantFixedClean(t,
-		`attribute ok = vs->forAll{ in v; flags->exists{ in f : Boolean; v.mass > 1.0 } };`,
-		`attribute ok = vs->forAll{ in v : Vehicle; flags->exists{ in f : Boolean; v.mass > 1.0 } };`)
+		`attribute ok = vs->forAll{ in v; flags->exists{ in f; v.mass > 1.0 } };`,
+		`attribute ok = vs->forAll{ in v : Vehicle; flags->exists{ in f; v.mass > 1.0 } };`)
+}
+
+// A parameter of the nested body that shadows the outer one is the one the read names.
+func TestInferredBodyParameterTypeQuickFixTakesInnermostNamed(t *testing.T) {
+	wantFixedClean(t,
+		`attribute ok = flags->forAll{ in v; vs->exists{ in v; v.mass > 1.0 } };`,
+		`attribute ok = flags->forAll{ in v; vs->exists{ in v : Vehicle; v.mass > 1.0 } };`)
 }
 
 // An error the specification's typing shares stays one on an expression that also relies
@@ -286,12 +293,14 @@ func judgings(t *testing.T, member string) int {
 }
 
 // A document is judged a second time only once an inferred collection type has answered:
-// an operation whose declared types say as much as the inferred ones leaves one judging.
+// an operation whose declared types say as much as the inferred ones leaves one judging,
+// and so does a pass with no error to confirm past a reliance on the inferred typing.
 func TestSpecificationTypingJudgesOnlyInferredAnswers(t *testing.T) {
 	for member, want := range map[string]int{
 		"attribute n : Integer = SequenceFunctions::size(vs);":                 1,
 		"attribute n : Integer = counts#(1);":                                  1,
 		"attribute ok : Boolean = vs->exists{ in v : Vehicle; v.mass > 1.0 };": 1,
+		"attribute m = vs.{ in v; v.mass };":                                   1,
 		"attribute ds : Real[*] = vs.{ in v : Vehicle; v.mass };":              2,
 		"attribute ds : Real[*] = vs->collect{ in v : Vehicle; v.mass };":      2,
 	} {

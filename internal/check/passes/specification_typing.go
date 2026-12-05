@@ -28,8 +28,10 @@ type specificationTyping struct {
 	// agreed are the passes run before the inferred typing answered anything, whose
 	// findings the two typings share.
 	agreed []agreedPass
-	// bodies are the document's body expressions, gathered once for the quick fixes.
+	// bodies and chains are the document's body expressions and feature chains,
+	// gathered once for the quick fixes.
 	bodies []*ast.BodyExpr
+	chains []*ast.FeatureChainExpr
 	scopes map[*ast.BodyExpr]*symbols.Scope
 }
 
@@ -75,6 +77,11 @@ func (s *specificationTyping) reconcile(p Pass, name string, failures []source.S
 	// the errors it shares; what it adds follows from that finding and is dropped.
 	below := spansBelow(s.byLevel, p.Level())
 	confirming := s.failed && p.Level() > s.failedLevel && !elementScoped
+	if confirming && !slices.ContainsFunc(diags, func(d diag.Diagnostic) bool {
+		return d.Severity == diag.SeverityError && around(below, d.Span)
+	}) {
+		return diags
+	}
 	s.spec.SetFailures(append(below, failures...))
 	specified := p.Run(s.spec, name, s.root)
 	s.spec.SetFailures(nil)
@@ -135,38 +142,75 @@ func around(failures []source.Span, span source.Span) bool {
 	})
 }
 
-// declareParameterFixes writes the inferred type on each untyped parameter of the body
-// expressions around span, outermost first.
+// declareParameterFixes writes the inferred type on the untyped body parameter a member
+// read at span goes through, else on each one of the body expressions around span.
 func (s *specificationTyping) declareParameterFixes(span source.Span) []diag.Fix {
+	bodies := s.bodiesAround(span)
+	read := s.readThrough(span)
 	var fixes []diag.Fix
-	for _, body := range s.bodiesAround(span) {
-		scope := s.scopes[body]
-		if scope == nil {
-			continue
+	for i := len(bodies) - 1; i >= 0; i-- {
+		declares := false
+		for _, param := range bodies[i].Params {
+			if read != "" && param.Name != read {
+				continue
+			}
+			declares = true
+			if fix, ok := s.declareFix(bodies[i], param); ok {
+				fixes = append(fixes, fix)
+			}
 		}
-		for _, param := range body.Params {
-			if param.Type != nil || len(param.Relationships) > 0 || param.Name == "" {
-				continue
-			}
-			sym, ok := scope.LookupLocal(param.Name)
-			if !ok {
-				continue
-			}
-			types := s.ctx.Model().BodyParameterElementTypes(sym)
-			if len(types) != 1 {
-				continue
-			}
-			typeName := s.nameFrom(scope, types[0])
-			if typeName == "" {
-				continue
-			}
-			fixes = append(fixes, diag.Fix{
-				Title: fmt.Sprintf("Declare `%s : %s`", source.NameText(param.Name), typeName),
-				Edits: []diag.Edit{diag.Insert(param.Span.Offset+param.Span.Len, " : "+typeName)},
-			})
+		if read != "" && declares {
+			break
 		}
 	}
 	return fixes
+}
+
+// declareFix writes on param of body the one type inferred for it, where it has none.
+func (s *specificationTyping) declareFix(body *ast.BodyExpr, param ast.BodyParam) (diag.Fix, bool) {
+	scope := s.scopes[body]
+	if scope == nil || param.Type != nil || len(param.Relationships) > 0 || param.Name == "" {
+		return diag.Fix{}, false
+	}
+	sym, ok := scope.LookupLocal(param.Name)
+	if !ok {
+		return diag.Fix{}, false
+	}
+	types := s.ctx.Model().BodyParameterElementTypes(sym)
+	if len(types) != 1 {
+		return diag.Fix{}, false
+	}
+	typeName := s.nameFrom(scope, types[0])
+	if typeName == "" {
+		return diag.Fix{}, false
+	}
+	return diag.Fix{
+		Title: fmt.Sprintf("Declare `%s : %s`", source.NameText(param.Name), typeName),
+		Edits: []diag.Edit{diag.Insert(param.Span.Offset+param.Span.Len, " : "+typeName)},
+	}, true
+}
+
+// readThrough is the bare name a feature chain holding span as a member starts from.
+func (s *specificationTyping) readThrough(span source.Span) string {
+	var operand ast.Node
+	for _, chain := range s.chains {
+		if chain.Member != nil && encloses(chain.Member.Span(), span) {
+			operand = chain.Operand
+		}
+	}
+	for {
+		switch n := operand.(type) {
+		case *ast.FeatureChainExpr:
+			operand = n.Operand
+		case *ast.FeatureReference:
+			if n.Name != nil && len(n.Name.Parts) == 1 {
+				return n.Name.Parts[0].Text
+			}
+			return ""
+		default:
+			return ""
+		}
+	}
 }
 
 // bodiesAround are the body expressions around span, outermost first.
@@ -174,8 +218,11 @@ func (s *specificationTyping) bodiesAround(span source.Span) []*ast.BodyExpr {
 	if s.scopes == nil {
 		s.scopes = map[*ast.BodyExpr]*symbols.Scope{}
 		ast.Inspect(s.root, func(n ast.Node) bool {
-			if b, ok := n.(*ast.BodyExpr); ok {
-				s.bodies = append(s.bodies, b)
+			switch n := n.(type) {
+			case *ast.BodyExpr:
+				s.bodies = append(s.bodies, n)
+			case *ast.FeatureChainExpr:
+				s.chains = append(s.chains, n)
 			}
 			return true
 		})
