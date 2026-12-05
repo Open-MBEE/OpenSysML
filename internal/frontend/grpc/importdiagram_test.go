@@ -298,7 +298,7 @@ func TestGRPCRobustnessImportDiagram(t *testing.T) {
 		{"not a draw.io file", &pb.ImportDiagramRequest{ModelHash: hash, Content: "package P;"}, connect.CodeInvalidArgument, ""},
 		{"truncated file", &pb.ImportDiagramRequest{ModelHash: hash, Content: exported[:len(exported)/2]}, connect.CodeInvalidArgument, ""},
 		{"a page the file lacks", &pb.ImportDiagramRequest{ModelHash: hash, Content: exported, View: "PlantViews::other"}, connect.CodeInvalidArgument, "PlantViews::other"},
-		{"a view the model lacks", &pb.ImportDiagramRequest{ModelHash: hash, Content: other}, connect.CodeNotFound, "PlantViews::missing"},
+		{"a view the model lacks", &pb.ImportDiagramRequest{ModelHash: hash, Content: other}, connect.CodeFailedPrecondition, "PlantViews::missing"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

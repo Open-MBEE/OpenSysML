@@ -134,7 +134,8 @@ func importedDiagram(ctx context.Context, cached *CachedModel, file *view.Drawio
 	if err != nil {
 		var selectionErr *view.SelectionError
 		if errors.As(err, &selectionErr) && selectionErr.Kind == view.SelectionNotFound {
-			return nil, statusError(connect.CodeNotFound, err.Error())
+			// Not NOT_FOUND, which is the model gone from the cache: the model is held and lacks the file's view.
+			return nil, statusError(connect.CodeFailedPrecondition, err.Error())
 		}
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
