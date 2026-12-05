@@ -109,9 +109,8 @@ type cachedModel struct {
 	positional map[string]*symbols.Symbol
 }
 
-// lookupElement reads a symbol ID as lookupNamed does and, when no name answers
-// to it, as the positional identity of an unnamed declaration of the model's
-// documents, its owners in either spelling ('My Pkg'::@2 or My Pkg::@2).
+// lookupElement is lookupNamed, then the unnamed declaration of the model's documents a positional
+// identity names, its owners in either spelling ('My Pkg'::@2 or My Pkg::@2).
 func (m *cachedModel) lookupElement(id string) []*symbols.Symbol {
 	if syms := lookupNamed(m.Index, id); len(syms) > 0 || !naming.IsPositionalIdentity(id) {
 		return syms
