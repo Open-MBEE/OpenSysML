@@ -58,7 +58,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		names:     map[string]drawioName{},
 		links:     options.Links,
 		view:      r.View,
-		render:    drawioRenderOptions(r.Depth, options),
+		render:    drawioRenderOptions(r, options),
 		cells:     map[string]bool{},
 		portBoxes: map[string]drawioBox{},
 		fqns:      map[string]bool{},
@@ -236,10 +236,13 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
 }
 
-// drawioRenderOptions records the options that decide which elements an export draws — the depth and what is
+// drawioRenderOptions records the options that decide which elements an export draws — the depth, what is included,
 // shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
-func drawioRenderOptions(depth int, options Options) string {
-	parts := []string{"depth=" + strconv.Itoa(depth)}
+func drawioRenderOptions(r *Rendering, options Options) string {
+	parts := []string{"depth=" + strconv.Itoa(r.Depth)}
+	if included := len(r.Included) + len(r.IncludedPastFilters); included > 0 {
+		parts = append(parts, "include="+strconv.Itoa(included))
+	}
 	for _, option := range []struct{ name, value, byDefault string }{
 		{"ports", string(options.Ports), string(PortsMinimal)},
 		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},

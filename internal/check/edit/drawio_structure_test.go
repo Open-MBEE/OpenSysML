@@ -372,6 +372,16 @@ func TestDrawioImportDeletesNothingAnExportMayHaveOmitted(t *testing.T) {
 			}
 		})
 	}
+	// An export that drew elements the caller included is not the rendering an import compares against either.
+	including := *rendering
+	including.Included = []view.Origin{{Doc: "model.sysml"}}
+	included, err := including.DrawioWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(included, ` render="depth=0 include=1"`) {
+		t.Errorf("an export with an included element does not record it:\n%s", included)
+	}
 	// The record is of the options that decide what is drawn, the caller's depth among them.
 	if !strings.Contains(document, ` render="depth=0"`) {
 		t.Errorf("the export does not record its render options on its cells")
