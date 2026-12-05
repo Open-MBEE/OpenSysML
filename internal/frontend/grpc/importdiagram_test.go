@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -363,5 +364,46 @@ func TestImportDiagramOfAMigratedNegativeHeightTakesAnotherEdit(t *testing.T) {
 	}
 	if !strings.Contains(resp.Content, "width = 80; height = -40; }") {
 		t.Errorf("the pump lost the height the model states:\n%s", resp.Content)
+	}
+}
+
+// diagramCellBox is the x, y, width and height an export states for an element's cell.
+func diagramCellBox(t *testing.T, document, fqn string) [4]float64 {
+	t.Helper()
+	cell := regexp.MustCompile(`(?s)<object id="[^"]*" [^>]*fqn="` + regexp.QuoteMeta(fqn) + `"[^>]*>.*?<mxGeometry x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"`)
+	m := cell.FindStringSubmatch(document)
+	if m == nil {
+		t.Fatalf("no cell of %s in the export:\n%s", fqn, document)
+	}
+	var box [4]float64
+	for i := range box {
+		box[i], _ = strconv.ParseFloat(m[i+1], 64)
+	}
+	return box
+}
+
+// Moving one node of a container the model does not place pins the container and the sibling
+// where the export drew them, so the sibling keeps the place the user saw.
+func TestImportDiagramPinsASiblingWhereTheExportDrewIt(t *testing.T) {
+	srv := mustNewService(t, 10)
+	placed := strings.Replace(diagramModel, "expose Plant::Loop;", "expose Plant::Loop;\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::pump { x = 40; y = 120; width = 80; height = 40; }\n\t\tmetadata DiagramLayout::Layout about Plant::Loop::tank { x = 240; y = 80; width = 80; height = 40; }", 1)
+	hash := mustParse(t, srv, placed)
+	exported := exportDiagram(t, srv, hash, diagramView)
+	loop, pump := diagramCellBox(t, exported, "Plant::Loop"), diagramCellBox(t, exported, "Plant::Loop::pump")
+	resp := importDiagram(t, srv, &pb.ImportDiagramRequest{ModelHash: hash, Content: moveDiagramCell(t, exported, "Plant::Loop::tank")})
+	if resp.Error != "" || !hasDiagramEdit(resp.Edits, "Layout", "Plant::Loop::tank") {
+		t.Fatalf("import = %v, want a Layout about Plant::Loop::tank", resp)
+	}
+	// The sibling's Layout is the page position of its cell: the container's corner and its own.
+	want := fmt.Sprintf("Layout about Plant::Loop::pump { x = %v; y = %v; width = 80; height = 40; }", loop[0]+pump[0], loop[1]+pump[1])
+	if !strings.Contains(resp.Content, want) {
+		t.Errorf("the model lacks %q:\n%s", want, resp.Content)
+	}
+	again := exportDiagram(t, srv, resp.ModelHash, diagramView)
+	if got := diagramCellBox(t, again, "Plant::Loop::pump"); got != pump {
+		t.Errorf("the pump is drawn at %v after the import, want %v as before", got, pump)
+	}
+	if got := diagramCellBox(t, again, "Plant::Loop"); got[0] != loop[0] || got[1] != loop[1] {
+		t.Errorf("the container is drawn at %v after the import, want the corner %v as before", got, loop)
 	}
 }
