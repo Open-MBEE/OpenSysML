@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -111,17 +111,17 @@ func declarationWord(definition bool) string {
 }
 
 // ConventionalName respells name with a definition's upper-case initial or a usage's
-// lower-case one; false when it follows that, needs quotes or is a usage's all in capitals.
+// lower-case one; false when it follows that, needs quotes, is a usage's all in capitals or would be respelled as a keyword.
 func ConventionalName(name string, definition bool) (string, bool) {
-	if !basicName(name) {
+	if !source.IsIdentifier(name) {
 		return "", false
 	}
-	first, size := utf8.DecodeRuneInString(name)
+	first := rune(name[0])
 	if definition {
 		if !unicode.IsLower(first) {
 			return "", false
 		}
-		return string(unicode.ToUpper(first)) + name[size:], true
+		return string(unicode.ToUpper(first)) + name[1:], true
 	}
 	if !unicode.IsUpper(first) {
 		return "", false
@@ -138,18 +138,24 @@ func ConventionalName(name string, definition bool) (string, bool) {
 	if run > 1 && run < len(runes) && unicode.IsLower(runes[run]) {
 		run--
 	}
-	return strings.ToLower(string(runes[:run])) + string(runes[run:]), true
+	conventional := strings.ToLower(string(runes[:run])) + string(runes[run:])
+	if source.IsKeyword(conventional) {
+		return "", false
+	}
+	return conventional, true
 }
 
-// basicName reports whether name is written without quotes: letters, digits
-// and underscores, not starting with a digit.
-func basicName(name string) bool {
-	for i, r := range name {
-		if r != '_' && !unicode.IsLetter(r) && (i == 0 || !unicode.IsDigit(r)) {
-			return false
+// bodyOpening is where the `{` of a memberless body sits in its declaration's
+// text: the last one lexed, a brace written in a note not being one. -1 when none.
+func bodyOpening(text string) int {
+	open := -1
+	lx := lexer.New(source.New("<declaration>", []byte(text)))
+	for tok := lx.Next(); tok.Kind != lexer.EOF; tok = lx.Next() {
+		if tok.Kind == lexer.LBrace {
+			open = tok.Span.Offset
 		}
 	}
-	return name != ""
+	return open
 }
 
 // checkDoc reports a named definition whose body holds no documentation.
@@ -163,7 +169,7 @@ func (c *hygieneLint) checkDoc(d *ast.Definition) {
 		}
 	}
 	subject := "this element"
-	if basicName(d.Ident.Name) {
+	if source.IsIdentifier(d.Ident.Name) {
 		subject = d.Ident.Name
 	}
 	c.report(CodeMissingDoc, d.Ident.NameSpan,
@@ -222,7 +228,7 @@ func (c *hygieneLint) bodyFix(title string, d *ast.Definition, statement string)
 		}
 		edit = diag.InsertLine(first, statement)
 	case d.HasBody && strings.HasSuffix(text, "}"):
-		open := strings.LastIndex(text, "{")
+		open := bodyOpening(text)
 		if open < 0 || strings.TrimSpace(text[open+1:len(text)-1]) != "" {
 			// The body holds comments only: the statement goes after them.
 			edit = diag.Insert(span.End()-1, statement+" ")

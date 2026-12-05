@@ -25,6 +25,8 @@ func TestNamingConventionLint(t *testing.T) {
 	part def Engine;
 	part Car : vehicle { part engine : Engine; attribute MAX_SPEED; attribute HTTPPort; }
 	part 'Spare Car' : vehicle;
+	part def 'élan';
+	part To;
 	enum def Color { enum Red; }
 }`, CodeNamingConvention,
 		[]string{"part def vehicle", "starts with an upper-case letter (UpperCamelCase)", "rename it to Vehicle"},
@@ -42,7 +44,10 @@ func TestConventionalName(t *testing.T) {
 		{"vehicle", true, "Vehicle"},
 		{"Vehicle", true, ""},
 		{"_private", true, ""},
-		{"élan", true, "Élan"},
+		{"élan", true, ""},
+		{"To", false, ""},
+		{"Part", false, ""},
+		{"part", true, "Part"},
 		{"Car", false, "car"},
 		{"car", false, ""},
 		{"ECU", false, ""},
@@ -149,6 +154,8 @@ func TestHygieneBodyFixes(t *testing.T) {
 			"part def Vehicle { /* { later } */ }", "part def Vehicle { doc /* TODO: describe Vehicle */ /* { later } */ }"},
 		{"doc after a lone note", CodeMissingDoc,
 			"part def Vehicle {\n\t// later\n}", "part def Vehicle {\n\t// later\ndoc /* TODO: describe Vehicle */ }"},
+		{"doc after a note ending in a brace", CodeMissingDoc,
+			"part def Vehicle {\n\t// later {\n}", "part def Vehicle {\n\t// later {\ndoc /* TODO: describe Vehicle */ }"},
 		{"doc of an unrestricted name", CodeMissingDoc,
 			"part def 'A */ B';", "part def 'A */ B' { doc /* TODO: describe this element */ }"},
 		{"enum value on a semicolon body", CodeEmptyEnum,
