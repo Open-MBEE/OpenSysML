@@ -43,18 +43,23 @@ func convertLibrary(to convert.Format) (int, error) {
 	for _, notice := range convert.Notices(convert.FormatSysML, to) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
-	graph, err := convert.ModelGraph(inputs, opts)
-	if err != nil {
-		return 0, err
-	}
 	if toBranch {
+		graph, err := convert.ModelGraph(inputs, opts)
+		if err != nil {
+			return 0, err
+		}
 		return pushLibrary(graph, to, len(inputs))
 	}
-	err = writeProduced(to, func(out io.Writer) error { return convert.FromGraphTo(out, graph, to, opts) })
-	if err != nil {
+	if err := writeLibrary(inputs, to, opts); err != nil {
 		return 0, err
 	}
 	return exitHolds, nil
+}
+
+// writeLibrary writes the library's whole graph to stdout or the -o file as any conversion's output
+// is written, the record of the implied relationships it includes beside it.
+func writeLibrary(inputs []convert.Input, to convert.Format, opts convert.Options) error {
+	return writeProduced(to, func(out io.Writer) error { return convert.WholeModelTo(out, inputs, to, opts) })
 }
 
 // libraryInputs is the bundled standard library as one model's conversion inputs.

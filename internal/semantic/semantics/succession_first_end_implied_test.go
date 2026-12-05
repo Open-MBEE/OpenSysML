@@ -9,7 +9,7 @@ import (
 
 // A succession's source end written without a reference (`then`, a transition's `first`) refers to the feature
 // before it through an implied ReferenceSubsetting: an owned one once implied relationships are included, as the
-// pilot holds it, and none before (SysML.xtext EmptySourceEndMember, checkConnectorEndReferenceSubsetting).
+// pilot holds it, and none before (SysML.xtext EmptySourceEndMember; SysML 7.17.4 for a `then`).
 func TestSuccessionFirstEndReferenceIsImplied(t *testing.T) {
 	const src = `package P {
 		attribute def Sig;

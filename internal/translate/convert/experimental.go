@@ -40,6 +40,10 @@ func IsExperimental(from, to Format) bool {
 // asked for or read (export.ImpliedOmittedNotice).
 const ImpliedOmittedNotice = export.ImpliedOmittedNotice
 
+// InclusionRecordOmittedNotice says that output including implied relationships went where no record can sit beside it.
+const InclusionRecordOmittedNotice = "the implied relationships are included without their provenance record: " +
+	"the record is written beside a file, so name one with -o to get it"
+
 // Notices lists the experimental notices a conversion between these formats
 // carries, migration first; empty when the conversion is stable.
 func Notices(from, to Format) []string {

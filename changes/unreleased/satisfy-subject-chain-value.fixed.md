@@ -1,0 +1,1 @@
+- The value of a satisfy requirement's subject written as a feature chain (`satisfy r by a.b`) is no longer typed by `ControlFunctions::'.'`: the chain is the subject's value, not an invocation, so the model no longer implies a feature typing of it by that function, and `-include-implied` no longer writes one.
