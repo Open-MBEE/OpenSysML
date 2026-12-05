@@ -24,7 +24,9 @@ func TestEvaluateSubjectPositionalID(t *testing.T) {
 	part { attribute mass = 7; }
 	package 'it\'s' { part { attribute mass = 9; } }
 	package 'Named Like' { part '@1' { attribute mass = 3; } part { attribute mass = 4; } }
-}`}}})
+}
+package A { package B { part '@0' { attribute mass = 5; } } }
+package 'A::B' { part { attribute mass = 6; } }`}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,6 +65,9 @@ func TestEvaluateSubjectPositionalID(t *testing.T) {
 		"HL Requirements::Named Like::@1":       3,
 		"'HL Requirements'::'Named Like'::@1":   3,
 		"'HL Requirements'::'Named Like'::'@1'": 3,
+		// A quoted owner holding `::` is one name, not the path of that spelling.
+		"A::B::@0":   5,
+		"'A::B'::@0": 6,
 	} {
 		resp := evaluate(subject, "mass")
 		if resp.Error != "" || resp.Result == nil || resp.Result.IntValue == nil || *resp.Result.IntValue != want {

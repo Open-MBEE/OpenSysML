@@ -105,6 +105,17 @@ func TestQuotedPositionalIDReadsADeclaredNameFirst(t *testing.T) {
 			t.Errorf("Evaluate(subject %s, mass) = %v error %q, want 3", id, resp.Result, resp.Error)
 		}
 	}
+	// A quoted owner holding `::` is one name, not the path of that spelling.
+	hash = mustParse(t, srv, "package A { package B { part '@0' { attribute mass = 5; } } }\npackage 'A::B' { part { attribute mass = 6; } }")
+	for id, want := range map[string]int64{"A::B::@0": 5, "'A::B'::@0": 6} {
+		resp, err := srv.Evaluate(context.Background(), &pb.EvaluateRequest{ModelHash: hash, Expression: "mass", SubjectSymbolId: id})
+		if err != nil {
+			t.Fatalf("Evaluate(subject %s): %v", id, err)
+		}
+		if resp.Error != "" || resp.Result.GetIntValue() != want {
+			t.Errorf("Evaluate(subject %s, mass) = %v error %q, want %d", id, resp.Result, resp.Error, want)
+		}
+	}
 }
 
 const quotedPositionalQueryModel = `package 'HL Requirements' {

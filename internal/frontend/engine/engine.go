@@ -116,7 +116,7 @@ func (m *cachedModel) lookupElement(id string) []*symbols.Symbol {
 		return syms
 	}
 	// A member declared '@N' answers to @N before the unnamed one, whose owners are spelled either way.
-	if syms := m.Index.LookupQualified(naming.Recorded(id)); len(syms) > 0 {
+	if syms := spelledBy(m.Index.LookupQualified(naming.Recorded(id)), id); len(syms) > 0 {
 		return modelFirst(m.Index, syms)
 	}
 	if m.positional == nil {
@@ -1313,6 +1313,24 @@ func lookupNamed(idx *symbols.Index, id string) []*symbols.Symbol {
 		return modelFirst(idx, idx.LookupQualified(plain))
 	}
 	return nil
+}
+
+// spelledBy keeps the matches whose owners are the segments id writes: the index records a name
+// holding `::` ('A::B') and the path of that spelling (A::B) alike, and id wrote only one of them.
+func spelledBy(matches []*symbols.Symbol, id string) []*symbols.Symbol {
+	written := naming.Segments(id)
+	for i, segment := range written {
+		written[i] = naming.Unquote(segment)
+	}
+	kept := matches[:0:0]
+	for _, sym := range matches {
+		owners := symbols.NameChain(sym)
+		if len(owners) != len(written) && strings.Join(owners, "::") == strings.Join(written, "::") {
+			continue
+		}
+		kept = append(kept, sym)
+	}
+	return kept
 }
 
 // modelFirst reorders matches so the ones the model declares precede the ones
