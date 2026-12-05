@@ -162,10 +162,10 @@ jobs:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.changes.outputs.go_shards) }}
-    # A merge-queue build's shards run on the RunsOn runners in the project's AWS account while the repository variable
-    # QUEUE_RUNNER holds their label tail (e.g. cpu=4/image=ubuntu24-full-x64); QUEUE_RUNNER_LARGE is the tail for the
-    # shards listed in QUEUE_LARGE_SHARDS (a JSON array). Unset, and for every other event, the job stays on ubuntu-24.04.
-    runs-on: ${{ github.event_name == 'merge_group' && vars.QUEUE_RUNNER && format('runs-on={0}-{1}/{2}', github.run_id, strategy.job-index, vars.QUEUE_RUNNER_LARGE && contains(fromJSON(vars.QUEUE_LARGE_SHARDS || '[]'), matrix.shard) && vars.QUEUE_RUNNER_LARGE || vars.QUEUE_RUNNER) || 'ubuntu-24.04' }}
+    # A merge-queue build's shards run on the project's own runners while the repository variable QUEUE_RUNNER holds
+    # their labels as a JSON array (e.g. ["self-hosted","linux","x64","queue"]); QUEUE_RUNNER_LARGE holds the labels for
+    # the shards listed in QUEUE_LARGE_SHARDS (a JSON array). Unset, and for every other event, the job stays on ubuntu-24.04.
+    runs-on: ${{ github.event_name == 'merge_group' && vars.QUEUE_RUNNER && fromJSON(vars.QUEUE_RUNNER_LARGE && contains(fromJSON(vars.QUEUE_LARGE_SHARDS || '[]'), matrix.shard) && vars.QUEUE_RUNNER_LARGE || vars.QUEUE_RUNNER) || 'ubuntu-24.04' }}
     permissions:
       contents: read
     timeout-minutes: 60
