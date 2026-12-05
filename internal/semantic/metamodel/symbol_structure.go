@@ -139,7 +139,10 @@ func (s *SymbolStructure) place(sym *symbols.Symbol) symbolElement {
 	position := len(s.elements)
 	aspect := s.prefix + strconv.Itoa(position)
 	row := symbolElement{sym: sym}
-	switch {
+	switch _, marker := s.model.InitialNodeTarget(sym); {
+	case marker:
+		// A marker naming a member is its Membership whether or not the library declares the metaclass.
+		row.class, row.known = "Membership", true
 	case isSubjectDeclaration(sym):
 		row.class, row.known = "ReferenceUsage", true
 	default:
