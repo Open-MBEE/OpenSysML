@@ -1,6 +1,7 @@
 package metamodel
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -138,9 +139,7 @@ func (s *SymbolStructure) place(sym *symbols.Symbol) symbolElement {
 	position := len(s.elements)
 	aspect := s.prefix + strconv.Itoa(position)
 	row := symbolElement{sym: sym}
-	switch _, marker := s.model.InitialNodeTarget(sym); {
-	case marker:
-		row.class, row.known = "Membership", true
+	switch {
 	case isSubjectDeclaration(sym):
 		row.class, row.known = "ReferenceUsage", true
 	default:
@@ -233,23 +232,15 @@ func (s *SymbolStructure) markerRelated(sym *symbols.Symbol, property string) ([
 	if !marker {
 		return nil, false
 	}
-	owner := s.model.OwningRelationship(sym)
-	if owner != nil && owner.Implicit != nil {
-		owner = owner.Implicit.Owner
-	}
+	// The namespace declaring the marker owns its Membership (KerML 8.3.2.4.2 membershipOwningNamespace).
+	owners, _ := s.model.ReflectiveElements(sym, "owner")
 	switch property {
 	case "memberElement", "target":
 		return []*symbols.Symbol{target}, true
 	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner", "owningNamespace":
-		if owner == nil {
-			return nil, true
-		}
-		return []*symbols.Symbol{owner}, true
+		return owners, true
 	case "relatedElement":
-		if owner == nil {
-			return []*symbols.Symbol{target}, true
-		}
-		return []*symbols.Symbol{owner, target}, true
+		return append(slices.Clone(owners), target), true
 	case "ownedRelatedElement", "ownedRelationship", "ownedElement", "owningRelationship", "owningMembership":
 		return nil, true
 	}

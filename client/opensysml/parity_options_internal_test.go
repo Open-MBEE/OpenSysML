@@ -211,3 +211,20 @@ func TestImpliedElementPropertiesAreNotAskedWithoutTheCapability(t *testing.T) {
 	_, err := c.ElementPropertiesIncludingImplied(context.Background(), &Model{Hash: "h"}, "P::Machine::t", "succession")
 	wantMissingCapability(t, "ElementProperties", err, CapabilityElementPropertiesImplied)
 }
+
+// A derived read is refused the same way without symbol_derived_reads, since a
+// service without it would answer the symbol with nothing derived.
+func TestADerivedReadIsNotAskedWithoutTheCapability(t *testing.T) {
+	ctx := context.Background()
+	for name, opt := range map[string]SymbolOption{
+		"properties":     WithProperties("sourceFeature"),
+		"all supertypes": WithAllSupertypes(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			old := &oldCaller{t: t, capabilities: []string{CapabilitySymbolMembers, CapabilityElementProperties}}
+			c := &client{caller: old}
+			_, err := c.LookupSymbol(ctx, &Model{Hash: "h"}, "P::A", opt)
+			wantMissingCapability(t, "LookupSymbol", err, CapabilitySymbolDerivedReads)
+		})
+	}
+}
