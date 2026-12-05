@@ -1208,7 +1208,7 @@ pub struct SymbolOptions {
     /// plain lookup cheap. Needs the `symbol_derived_reads` capability.
     pub properties: Vec<String>,
     /// Include the relationships the metamodel implies in the derived properties. Needs the
-    /// `symbol_derived_reads` capability.
+    /// `symbol_derived_reads` capability and, with `properties` named, `element_properties_implied`.
     pub include_implied: bool,
     /// Report every direct and indirect supertype in [`Symbol::all_supertypes`]. Needs the
     /// `symbol_derived_reads` capability.

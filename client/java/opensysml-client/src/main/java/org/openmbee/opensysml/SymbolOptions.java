@@ -129,7 +129,8 @@ public record SymbolOptions(
   }
 
   /**
-   * The same lookup, deriving its properties with or without the implied relationships.
+   * The same lookup, deriving its properties with or without the implied relationships. With
+   * properties named, including them needs {@link Capabilities#ELEMENT_PROPERTIES_IMPLIED}.
    *
    * @param implied whether to include the implied relationships
    * @return the options

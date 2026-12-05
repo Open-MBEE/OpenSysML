@@ -143,6 +143,11 @@ public sealed partial class Model
             Connection.Capabilities.Require(Capabilities.SymbolDerivedReads);
         }
 
+        if (options.Properties.Count > 0 && options.IncludeImplied)
+        {
+            Connection.Capabilities.Require(Capabilities.ElementPropertiesImplied);
+        }
+
         var request = new Wire.GetSymbolRequest
         {
             ModelHash = Hash,

@@ -2482,6 +2482,9 @@ public final class Model {
     if (options.derives()) {
       connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
     }
+    if (!options.properties().isEmpty() && options.includeImplied()) {
+      connection.capabilities().require(Capabilities.ELEMENT_PROPERTIES_IMPLIED);
+    }
     return connection.call(
         "GetSymbol",
         GetSymbolRequest.newBuilder()

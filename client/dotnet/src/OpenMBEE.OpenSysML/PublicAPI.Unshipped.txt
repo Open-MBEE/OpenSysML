@@ -3548,6 +3548,7 @@
 [OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.ShortName.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.TextualRepresentations.get -> OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Annotation!>
 [OSML0001]OpenMBEE.OpenSysML.SymbolWrittenFacts.Value.get -> OpenMBEE.OpenSysML.DeclaredValue?
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ElementPropertiesImplied = "element_properties_implied" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolDerivedReads = "symbol_derived_reads" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolWrittenFacts = "symbol_written_facts" -> string!
 [OSML0001]override OpenMBEE.OpenSysML.Annotation.Equals(object? obj) -> bool

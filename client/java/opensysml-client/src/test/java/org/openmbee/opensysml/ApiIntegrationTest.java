@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
@@ -2616,8 +2617,8 @@ class ApiIntegrationTest {
     assertEquals(StatusCode.NOT_FOUND, missing.status());
   }
 
-  @Test
-  void theNewReadsAreRefusedBeforeAskingAServiceWithoutTheirCapabilities() throws Exception {
+  /** A service answering {@code GetServerInfo} with {@code capabilities} and failing all else. */
+  private static HttpServer serverReporting(String... capabilities) throws IOException {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     server.createContext(
         "/",
@@ -2629,6 +2630,7 @@ class ApiIntegrationTest {
           byte[] body =
               org.openmbee.opensysml.proto.ServerInfoResponse.newBuilder()
                   .setVersion("test")
+                  .addAllCapabilities(List.of(capabilities))
                   .build()
                   .toByteArray();
           exchange.getResponseHeaders().add("Content-Type", "application/proto");
@@ -2637,6 +2639,42 @@ class ApiIntegrationTest {
             output.write(body);
           }
         });
+    return server;
+  }
+
+  @Test
+  void impliedPropertiesOnASymbolAreRefusedWithoutTheImpliedCapability() throws Exception {
+    HttpServer server = serverReporting(Capabilities.SYMBOL_DERIVED_READS);
+    server.start();
+    try (Connection connection =
+        Connection.open(
+            ConnectionOptions.builder()
+                .service("127.0.0.1", server.getAddress().getPort())
+                .build())) {
+      Model model = new Model(connection, "hash", List.of(), List.of());
+      SymbolOptions implied =
+          SymbolOptions.defaults().withProperties(List.of("owner")).withImplied(true);
+      assertEquals(
+          Capabilities.ELEMENT_PROPERTIES_IMPLIED,
+          assertThrows(CapabilityException.class, () -> model.symbol("Demo::m", implied))
+              .capability());
+      for (SymbolOptions written :
+          List.of(
+              SymbolOptions.defaults().withProperties(List.of("owner")),
+              SymbolOptions.defaults().withImplied(true).withAllSupertypes(true))) {
+        // The request passes the capability gate and reaches the service, which answers nothing.
+        assertFalse(
+            assertThrows(OpenSysMLException.class, () -> model.symbol("Demo::m", written))
+                instanceof CapabilityException);
+      }
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void theNewReadsAreRefusedBeforeAskingAServiceWithoutTheirCapabilities() throws Exception {
+    HttpServer server = serverReporting();
     server.start();
     try (Connection older =
         Connection.open(

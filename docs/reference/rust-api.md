@@ -139,7 +139,8 @@ also reads what the declaration writes: `short_name()`, `owner_id()`, `metaclass
 `is_individual()`, `is_composite()`, `is_reference()`, `is_end()` (`None` where the metaclass has
 no such feature), `declared_value()`, `documentation()`, `comments()`, `textual_representations()`,
 `annotated_element_ids()` and `annotating()`. `SymbolOptions::properties`, `include_implied` and
-`all_supertypes` (`symbol_derived_reads`) derive the named metamodel properties on the symbol,
+`all_supertypes` (`symbol_derived_reads`; `include_implied` with `properties` also needs
+`element_properties_implied`) derive the named metamodel properties on the symbol,
 read with `properties()`, `property(name)`, `all_supertypes()` and `excluded_documents()`;
 nothing is derived unless asked. `Instance` exposes
 `Instance` exposes

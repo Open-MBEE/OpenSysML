@@ -419,6 +419,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string SymbolDerivedReads = "symbol_derived_reads";
 
     /// <summary>
+    /// Names the capability of honouring include_implied: the named properties are derived over the model with its implied
+    /// relationships included. Without it they are derived over the written relationships only.
+    /// </summary>
+    public const string ElementPropertiesImplied = "element_properties_implied";
+
+    /// <summary>
     /// Names the capability of honouring the <c>lookup</c> of GetSymbolRequest and GetElementPropertiesRequest, which states
     /// whether the string is a qualified name or an element id. Without it the field is ignored and the string is read as either.
     /// </summary>

@@ -41,7 +41,8 @@ public sealed class SymbolOptions
 
     /// <summary>
     /// Whether the derived <see cref="Properties"/> include the relationships the metamodel implies beside the written ones.
-    /// It needs the <see cref="Capabilities.SymbolDerivedReads"/> capability.
+    /// It needs the <see cref="Capabilities.SymbolDerivedReads"/> capability and, with <see cref="Properties"/> named, the
+    /// <see cref="Capabilities.ElementPropertiesImplied"/> one.
     /// </summary>
     public bool IncludeImplied { get; init; }
 
