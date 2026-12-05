@@ -3551,11 +3551,11 @@ func (d *decoder) isFilterPackageNode(subject rdf.Term) bool {
 	return false
 }
 
-// filterPackageParts is the import a filter package owns and the condition of
-// its ElementFilterMembership, refusing a package that is not one of each,
-// which is all `import X::*[c]` can write.
-func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, rdf.Term, error) {
-	var imports, conditions []rdf.Term
+// filterPackageParts is the import a filter package owns and its filter conditions in the
+// order written, refusing a package without exactly one import and a condition.
+func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, []rdf.Term, error) {
+	var imports, memberships []rdf.Term
+	conditions := map[rdf.Term]rdf.Term{}
 	for _, rel := range d.graph.Objects(pkg, rdf.SysML+pOwnedRelationship) {
 		switch metaclass := d.metaclass(rel); {
 		case ontology.IsAncestorOrSelf(metaclass, mImport):
@@ -3564,38 +3564,61 @@ func (d *decoder) filterPackageParts(el *element, pkg rdf.Term) (rdf.Term, rdf.T
 			condition, ok := d.graph.Object(rel, rdf.SysML+pCondition)
 			if !ok {
 				if condition, ok = d.graph.Object(rel, rdf.SysML+pMemberElement); !ok {
-					return rdf.Term{}, rdf.Term{}, d.missing(&element{iri: rel.Value}, sysmlPrefix+pCondition, "an element filter states the condition it filters by")
+					return rdf.Term{}, nil, d.missing(&element{iri: rel.Value}, sysmlPrefix+pCondition, "an element filter states the condition it filters by")
 				}
 			}
-			conditions = append(conditions, condition)
+			memberships = append(memberships, rel)
+			conditions[rel] = condition
 		}
 	}
-	if len(imports) != 1 || len(conditions) != 1 {
-		return rdf.Term{}, rdf.Term{}, &UnsupportedError{
+	if len(imports) != 1 || len(memberships) == 0 {
+		return rdf.Term{}, nil, &UnsupportedError{
 			What: fmt.Sprintf("the import <%s>", el.iri),
-			Note: fmt.Sprintf("its filter package owns %d imports and %d element filters, and `import X::*[c]` writes exactly one of each", len(imports), len(conditions)),
+			Note: fmt.Sprintf("its filter package owns %d imports and %d element filters, and `import X::*[c]` writes one import and a filter for each bracket", len(imports), len(memberships)),
 		}
 	}
-	return imports[0], conditions[0], nil
+	ordered := make([]rdf.Term, len(memberships))
+	if !slices.ContainsFunc(memberships, func(membership rdf.Term) bool {
+		return d.graph.HasProperty(membership, rdf.OpenSysML+xMemberIndex)
+	}) {
+		// A graph that states no index (the interchange form) lists them in ownedRelationship order.
+		for i, membership := range memberships {
+			ordered[i] = conditions[membership]
+		}
+		return imports[0], ordered, nil
+	}
+	for _, membership := range memberships {
+		index := intOf(d.graph, membership, rdf.OpenSysML+xMemberIndex)
+		if index < 0 || index >= len(ordered) || ordered[index].Value != "" {
+			return rdf.Term{}, nil, &UnsupportedError{
+				What: fmt.Sprintf("the import <%s>", el.iri),
+				Note: "its filter package's element filters do not state the order they are written in",
+			}
+		}
+		ordered[index] = conditions[membership]
+	}
+	return imports[0], ordered, nil
 }
 
-// importFilter is the filter an import writes in brackets: the condition of
-// its filter package's ElementFilterMembership, agreeing with the collapsed
-// sysx:filter where a graph states one too.
+// importFilter is the filters an import writes in brackets, its filter package's conditions;
+// a lone one agrees with the collapsed sysx:filter where a graph states it too.
 func (d *decoder) importFilter(el *element) (string, error) {
 	collapsed, hasCollapsed := d.stringOf(el, rdf.OpenSysML+xFilter)
 	pkg, ok := d.filterPackageOf(rdf.IRI(el.iri))
 	if !ok {
 		return collapsed, nil
 	}
-	_, condition, err := d.filterPackageParts(el, pkg)
+	_, conditions, err := d.filterPackageParts(el, pkg)
 	if err != nil {
 		return "", err
 	}
-	text, err := d.expressionOperand(condition, el, bindConditional)
-	if err != nil {
-		return "", err
+	texts := make([]string, len(conditions))
+	for i, condition := range conditions {
+		if texts[i], err = d.expressionOperand(condition, el, bindConditional); err != nil {
+			return "", err
+		}
 	}
+	text := strings.Join(texts, "][")
 	if hasCollapsed && collapsed != text {
 		return "", &UnsupportedError{
 			What: fmt.Sprintf("the import <%s>", el.iri),
