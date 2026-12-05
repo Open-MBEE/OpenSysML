@@ -796,7 +796,8 @@ elements the view draws at its top; a line between two elements is declared as a
 `transition` between states, a `succession` between actions, or the kind its label states as
 `«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
 file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
-is deleted without cascading. A structural edit the model editor refuses — an unknown kind, a
+is deleted without cascading — and only when the file's cells record the render options the
+import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a
 taken name, an element something still refers to — and a shape or line that declares nothing are
 listed in `notices`, and the rest is imported.
 

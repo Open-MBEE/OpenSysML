@@ -58,6 +58,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		names:     map[string]drawioName{},
 		links:     options.Links,
 		view:      r.View,
+		render:    drawioRenderOptions(r.Depth, options),
 		cells:     map[string]bool{},
 		portBoxes: map[string]drawioBox{},
 		fqns:      map[string]bool{},
@@ -88,10 +89,12 @@ type drawioWriter struct {
 	// sections counts the body sections being written, whose nodes get no fqn.
 	sections int
 	arranger
-	fills     familyFills
-	used      map[string]map[string]bool
-	links     Links
-	view      string
+	fills familyFills
+	used  map[string]map[string]bool
+	links Links
+	view  string
+	// render is the record of the options that decide which elements the file draws, written on every semantic cell.
+	render    string
 	cells     map[string]bool       // the cell IDs written, the ends an edge may attach to
 	portBoxes map[string]drawioBox  // port cell ID -> its box in canvas coordinates
 	fqns      map[string]bool       // the qualified names written on cells so far
@@ -233,6 +236,30 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
 }
 
+// drawioRenderOptions records the options that decide which elements an export draws — the depth and what is
+// shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
+func drawioRenderOptions(depth int, options Options) string {
+	parts := []string{"depth=" + strconv.Itoa(depth)}
+	for _, option := range []struct{ name, value, byDefault string }{
+		{"ports", string(options.Ports), string(PortsMinimal)},
+		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},
+		{"unplaced", string(options.Unplaced), string(UnplacedOmit)},
+	} {
+		if option.value != "" && option.value != option.byDefault {
+			parts = append(parts, option.name+"="+option.value)
+		}
+	}
+	shown := make([]string, 0, len(options.Show))
+	for element, on := range options.Show {
+		shown = append(shown, string(element)+":"+strconv.FormatBool(on))
+	}
+	if len(shown) > 0 {
+		slices.Sort(shown)
+		parts = append(parts, "show="+strings.Join(shown, ","))
+	}
+	return strings.Join(parts, " ")
+}
+
 // drawioDiagramID is the diagram's stable identifier, the view's name made safe
 // for an XML ID.
 func drawioDiagramID(view string) string {
@@ -339,6 +366,7 @@ func (w *drawioWriter) openObject(o drawioObject) {
 	}
 	w.attr("kind", o.kind)
 	w.attr("view", w.view)
+	w.attr("render", w.render)
 	if o.link != "" {
 		w.attr("link", o.link)
 	}

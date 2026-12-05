@@ -33,14 +33,15 @@ const drawioAuthored = `package Demo {
 }
 `
 
-// drawioDropCell removes a cell from an exported document, as deleting it in draw.io does.
+// drawioDropCell removes a cell and the labels it holds from an exported document, as deleting it in draw.io does.
 func drawioDropCell(t *testing.T, document, id string) string {
 	t.Helper()
 	re := regexp.MustCompile(`(?s)\s*<object id="` + regexp.QuoteMeta(id) + `".*?</object>`)
 	if !re.MatchString(document) {
 		t.Fatalf("no cell %s in the export", id)
 	}
-	return re.ReplaceAllString(document, "")
+	labels := regexp.MustCompile(`(?s)\s*<mxCell id="[^"]*"[^>]* parent="` + regexp.QuoteMeta(id) + `">.*?</mxCell>`)
+	return labels.ReplaceAllString(re.ReplaceAllString(document, ""), "")
 }
 
 // drawioDelete removes a shape and the lines attached to it, as deleting it in draw.io does.
@@ -333,5 +334,94 @@ func TestDrawioImportSurvivesShapesNestedInACycle(t *testing.T) {
 	imp.Author()
 	if len(imp.Structure) != 0 || !strings.Contains(strings.Join(imp.Notices, "\n"), "cell u1 (part a)") {
 		t.Errorf("shapes that hold each other plan %v, notices %q", imp.Structure, imp.Notices)
+	}
+}
+
+func TestDrawioImportDeletesNothingAnExportMayHaveOmitted(t *testing.T) {
+	m, rendering, options := drawioModel(t, drawioAuthored, "Demo::vehicleView")
+	document, exported := drawioExport(t, rendering, options)
+	spare := drawioCellOf(t, exported, "part", "Demo::Vehicle::spare")
+	missing := drawioDelete(t, document, exported, spare.ID)
+	for name, c := range map[string]struct{ document, notice string }{
+		// A file an earlier version wrote, or one whose cells lost the record, names no options.
+		"no record": {strings.ReplaceAll(missing, ` render="depth=0"`, ""), "the file does not record the options it was exported with"},
+		// A file exported with -render-depth 1 never drew what lies deeper.
+		"cut by depth": {strings.ReplaceAll(missing, ` render="depth=0"`, ` render="depth=1"`), `the file was exported with "depth=1" and is imported against the view rendered with "depth=0"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if c.document == missing {
+				t.Fatal("the export records no render options to change")
+			}
+			_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDraw(c.document, drawioShapeCell("u1", "«part» seat", drawioCellOf(t, exported, "part def", "Demo::Vehicle").ID)))
+			imp.Author()
+			if len(imp.Structure) != 1 || imp.Structure[0].Kind != view.DrawioAddMember {
+				t.Fatalf("structure = %v, want the drawn seat alone", imp.Structure)
+			}
+			if !slices.Contains(imp.Deleted, "Demo::Vehicle::spare") {
+				t.Errorf("deleted = %v, want the spare still reported", imp.Deleted)
+			}
+			if notices := strings.Join(imp.Notices, "\n"); !strings.Contains(notices, c.notice) || !strings.Contains(notices, "nothing is deleted") {
+				t.Errorf("notices do not say why nothing is deleted:\n%s", notices)
+			}
+			res, err := ImportDrawio(imp, false, func(ops []Operation) (*Result, error) { return Apply(m, ops) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			if content := string(res.Content); !strings.Contains(content, "part spare : Wheel;") || !strings.Contains(content, "part seat;") {
+				t.Errorf("model:\n%s", content)
+			}
+		})
+	}
+	// The record is of the options that decide what is drawn, the caller's depth among them.
+	if !strings.Contains(document, ` render="depth=0"`) {
+		t.Errorf("the export does not record its render options on its cells")
+	}
+}
+
+const drawioTernary = `package Nary {
+	part def Hub;
+	part def Spoke;
+	connection def Triad {
+		end hub : Hub [1];
+		end left : Spoke [1];
+		end right : Spoke [1];
+	}
+	part def Wheel {
+		part hub : Hub;
+		part leftSpoke : Spoke;
+		part rightSpoke : Spoke;
+		connection spokes : Triad connect (hub ::> hub, left ::> leftSpoke, right ::> rightSpoke);
+	}
+}
+
+package NaryViews {
+	private import Views::*;
+	private import StandardViewDefinitions::*;
+
+	view wheelLinks : InterconnectionView {
+		expose Nary::Wheel;
+	}
+}
+`
+
+func TestDrawioImportKeepsAConnectionOtherLinesStillDraw(t *testing.T) {
+	_, rendering, options := drawioModel(t, drawioTernary, "NaryViews::wheelLinks")
+	document, exported := drawioExport(t, rendering, options)
+	var segments []string
+	for i := range exported.Cells {
+		if c := &exported.Cells[i]; c.Edge && c.Kind == "connection" {
+			segments = append(segments, c.ID)
+		}
+	}
+	if len(segments) != 3 {
+		t.Fatalf("the ternary connection is drawn as %d lines, want 3", len(segments))
+	}
+	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, drawioDropCell(t, document, segments[0]))
+	imp.Author()
+	if len(imp.Structure) != 0 {
+		t.Errorf("deleting one of three segments plans %v", imp.Structure)
+	}
+	if notices := strings.Join(imp.Notices, "\n"); !strings.Contains(notices, "its declaration draws other lines the file kept, so nothing is deleted") {
+		t.Errorf("notices do not say the connection is kept:\n%s", notices)
 	}
 }

@@ -326,3 +326,45 @@ func TestImportDiagramAuthorsTheModelOnlyWhenAsked(t *testing.T) {
 		t.Errorf("-import-structure alone: status %d\n%s", lone.status, lone.output())
 	}
 }
+
+func TestImportDiagramDeletesNothingADepthCutExportLeftOut(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "plant.sysml")
+	if err := os.WriteFile(modelPath, []byte(importDiagramModel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "loop.drawio")
+	if got := runFiles(t, binary, []string{modelPath}, "-render", "Plant::loopView", "-render-form", "drawio", "-render-depth", "1", "-o", file); got.status != exitHolds {
+		t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `render="depth=1"`) {
+		t.Fatalf("the export does not record its depth:\n%s", data)
+	}
+	// The spare is deleted from a file that was not exported the way the import renders the view.
+	spare := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Plant::Loop::spare"`).FindStringSubmatch(string(data))
+	if spare == nil {
+		t.Fatalf("no spare cell in the export:\n%s", data)
+	}
+	edited := regexp.MustCompile(`(?s)\s*<object id="`+spare[1]+`".*?</object>`).ReplaceAllString(string(data), "")
+	edited = regexp.MustCompile(`(?s)\s*<object id="[^"]*"[^>]*>\s*<mxCell [^>]*(source|target)="`+spare[1]+`".*?</object>`).ReplaceAllString(edited, "")
+	if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-dry-run")
+	if got.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", got.status, got.output())
+	}
+	if strings.Contains(got.stdout, "delete ") || strings.Contains(got.stdout, "-\t\tpart spare : Pump;") {
+		t.Errorf("a depth-cut export deletes:\n%s", got.stdout)
+	}
+	for _, want := range []string{`the file was exported with "depth=1"`, "nothing is deleted", "Plant::Loop::spare was deleted from the file; the element stays in the model"} {
+		if !strings.Contains(got.stderr, want) {
+			t.Errorf("stderr is missing %q:\n%s", want, got.stderr)
+		}
+	}
+}

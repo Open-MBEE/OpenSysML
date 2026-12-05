@@ -25,6 +25,9 @@ type DrawioFile struct {
 	// PageWidth and PageHeight are the model's page size; Unit its unit when stated.
 	PageWidth, PageHeight float64
 	Unit                  string
+	// Render is the record of the render options every semantic cell of the page carries; "" when one
+	// carries none or two differ, as in a file an earlier version wrote or one pasted together from two exports.
+	Render string
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
 	byID  map[string]*DrawioCell
@@ -37,9 +40,11 @@ type DrawioCell struct {
 	// FQN, Kind, View, Link and Label are the `<object>` attributes a semantic
 	// cell wraps; all empty on a plain mxCell, whose Value is its text.
 	FQN, Kind, View, Link, Label string
-	Value                        string
-	Vertex, Edge                 bool
-	Collapsed                    bool
+	// Render is the writer's record of the options the cell's export was rendered with; "" where it wrote none.
+	Render       string
+	Value        string
+	Vertex, Edge bool
+	Collapsed    bool
 	// Style is the style string split at its semicolons; a bare word maps to "".
 	Style     map[string]string
 	StyleText string
@@ -355,6 +360,7 @@ func readDrawioModel(model []byte) (*DrawioFile, error) {
 		return nil, err
 	}
 	f.View = f.pageView()
+	f.Render = f.renderOptions()
 	return f, nil
 }
 
@@ -434,6 +440,7 @@ func (r *drawioModelReader) openCell(attrs map[string]string) error {
 	if n := len(r.objects); n > 0 {
 		o := r.objects[n-1]
 		cell.ID, cell.FQN, cell.Kind, cell.View, cell.Link, cell.Label = o["id"], o["fqn"], o["kind"], o["view"], o["link"], o["label"]
+		cell.Render = o["render"]
 		r.objects[n-1] = nil
 	}
 	if cell.ID == "" {
@@ -604,4 +611,20 @@ func attrValue(attrs []xml.Attr, name string) string {
 		}
 	}
 	return ""
+}
+
+// renderOptions is the one record of render options the page's semantic cells agree on.
+func (f *DrawioFile) renderOptions() string {
+	render, any := "", false
+	for i := range f.Cells {
+		cell := &f.Cells[i]
+		if cell.Kind == "" {
+			continue
+		}
+		if any && cell.Render != render {
+			return ""
+		}
+		render, any = cell.Render, true
+	}
+	return render
 }

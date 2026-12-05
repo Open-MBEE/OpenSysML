@@ -1648,7 +1648,7 @@ one model write byte-identical files. No draw.io is run to write it, and none is
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
-        <object id="n0" label="«part def»&#xA;Vehicle" fqn="Vehicles::Vehicle" kind="part def" view="VehicleViews::vehicleView" link="vehicle.sysml:3">
+        <object id="n0" label="«part def»&#xA;Vehicle" fqn="Vehicles::Vehicle" kind="part def" view="VehicleViews::vehicleView" render="depth=0" link="vehicle.sysml:3">
           <mxCell style="swimlane;childLayout=stackLayout;…" vertex="1" parent="1">
             <mxGeometry x="40" y="40" width="160" height="78" as="geometry"/>
           </mxCell>
@@ -1658,7 +1658,9 @@ one model write byte-identical files. No draw.io is run to write it, and none is
 
 Every semantic cell — a node, a port, an edge — is wrapped in an `<object>` carrying the
 element's handle beside draw.io's own `label`: `kind`, the node's keyword (`part def`, `state`,
-`initial`, …) or the edge's kind; `view`, the view rendered; `link`, the declaration's
+`initial`, …) or the edge's kind; `view`, the view rendered; `render`, the options that decided
+which elements the export draws (`depth=0`, and `ports`, `compartments`, `unplaced` and `show`
+when set), which an authoring import needs before it reads a missing cell as a deletion; `link`, the declaration's
 `file:line` when the element has one; and `fqn`, the declaration's qualified name, on a node, a
 port (for a `start` or `done` the model did not declare, the owner's member a Layout names it as,
 `Machines::VehicleStates::start`), and an edge that is a declaration of its own (a connection, flow, succession, transition,

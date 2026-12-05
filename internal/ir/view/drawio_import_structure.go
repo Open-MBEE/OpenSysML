@@ -105,7 +105,9 @@ func (imp *DrawioImport) Author() {
 		}
 	}
 	// Every deleted cell is now a deletion, goes with one, or has a notice saying why nothing is deleted.
-	imp.Deleted = nil
+	if !imp.omitted {
+		imp.Deleted = nil
+	}
 	// Nor is anything stated about what is being deleted.
 	imp.Edits = slices.DeleteFunc(imp.Edits, func(e DrawioEdit) bool {
 		name := cmp.Or(e.Declared, e.FQN)
@@ -196,6 +198,7 @@ type drawioStructure struct {
 	added, kinds map[string]string
 	out          []DrawioStructure
 	notices      []string
+	omitted      bool
 }
 
 // readStructure records what the file drew or deleted as structural edits, held back until the import is authored.
@@ -204,7 +207,7 @@ func (m *drawioMatcher) readStructure() {
 	s.deletions()
 	s.shapes()
 	s.lines()
-	m.out.structure, m.out.structureNotices = s.out, s.notices
+	m.out.structure, m.out.structureNotices, m.out.omitted = s.out, s.notices, s.omitted
 }
 
 func (s *drawioStructure) notice(format string, args ...any) {
@@ -215,6 +218,9 @@ func (s *drawioStructure) notice(format string, args ...any) {
 // a member of a deleted element goes with it.
 func (s *drawioStructure) deletions() {
 	m := s.m
+	if s.exportOmits() {
+		return
+	}
 	kept := map[string]bool{}
 	for i := range m.file.Cells {
 		if cell := &m.file.Cells[i]; cell.Vertex && cell.FQN != "" {
@@ -302,6 +308,26 @@ func (s *drawioStructure) deletions() {
 			}
 		}
 	}
+}
+
+// exportOmits reports, with a notice, that cells are missing from a file not known to have been exported with the
+// options this import renders with: they may be elements that export left out, so none is read as a deletion.
+func (s *drawioStructure) exportOmits() bool {
+	m := s.m
+	if m.file.Render != "" && m.file.Render == m.base.Render {
+		return false
+	}
+	missing := slices.ContainsFunc(m.base.Cells, func(base DrawioCell) bool { return base.Kind != "" && !m.matched[base.ID] })
+	if !missing {
+		return false
+	}
+	s.omitted = true
+	if m.file.Render == "" {
+		s.notice("the file does not record the options it was exported with, so a cell missing from it may be an element the export left out: nothing is deleted; export the view again to delete from draw.io")
+	} else {
+		s.notice("the file was exported with %s and is imported against the view rendered with %s, so a cell missing from it may be an element the export left out: nothing is deleted", strconv.Quote(m.file.Render), strconv.Quote(m.base.Render))
+	}
+	return true
 }
 
 // edge is the rendering's edge a baseline line cell was written for.

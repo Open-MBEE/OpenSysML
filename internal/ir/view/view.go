@@ -612,6 +612,8 @@ type Rendering struct {
 	// Shown is the optional notation elements the view's rendering shows, read
 	// from the rendering the view states; nil is DefaultShown.
 	Shown Shown
+	// Depth is the depth the caller rendered with in place of the view's own, 0 for the view's.
+	Depth int
 	// Canvas is the drawing surface the view states, nil for a view stating
 	// none.
 	Canvas *Canvas
@@ -732,7 +734,7 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	if err != nil {
 		return nil, err
 	}
-	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
+	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), Depth: r.depth, drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
 	if filters := r.walkFilters(view); !filters.none() {
 		for _, sym := range r.included {

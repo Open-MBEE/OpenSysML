@@ -151,6 +151,8 @@ type DrawioImport struct {
 	// What Author makes of the file's structure.
 	structure        []DrawioStructure
 	structureNotices []string
+	// omitted marks a file whose missing cells cannot be told from elements its export left out: they stay reported.
+	omitted bool
 }
 
 // ImportDrawio reads an edited draw.io file of this rendering back as edits:
