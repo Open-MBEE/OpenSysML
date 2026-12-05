@@ -1643,7 +1643,7 @@ removed." `BooleanEvaluation` and `Calculation` both specialize `Evaluation` and
 `AB` and `SelfLink` likewise, so both stay in the union.
 
 **Assessment:** spec clear; the pilot's type leaves out a subsetting the constraint requires.
-Nothing to change. Ruled a declared difference by Software Factory (typing-rule change, December 2026).
+Nothing to change.
 
 ## Inventory A — `spec-compliance.md` rows justified by the pilot or by nothing
 
