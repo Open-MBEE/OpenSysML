@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -146,6 +147,39 @@ func TestSatisfySubjectChainValueInvokesNothing(t *testing.T) {
 	})
 	if !checked {
 		t.Fatal("no satisfy subject chain value was visited")
+	}
+}
+
+// What the result of a FeatureReferenceExpression subsets for its referent is required by the expression's
+// rule, whether the result shares the expression's node (a satisfy subject's chain) or the referent is a library element.
+func TestReferenceExpressionResultSpecializationIsTheExpressionsRule(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "r.sysml", source.KindSysML, `package P {
+	requirement def R;
+	part def A { part b; }
+	part ctx { part a : A; requirement r : R; satisfy r by a.b; }
+	part q { attribute w = Parts::parts; ref u = Occurrences::occurrences; attribute k = Base::dataValues; attribute l = w; }
+}`)
+	m.IncludeImpliedRelationships()
+	const want = "checkFeatureReferenceExpressionResultSpecialization"
+	checked := 0
+	walkWithHeld(m, root, func(sym *symbols.Symbol) {
+		if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionResult || sym.Expr.Owner == nil ||
+			expressionElementMetaclassName(sym.Expr.Owner) != "FeatureReferenceExpression" {
+			return
+		}
+		for _, rel := range m.ImpliedRelationships(sym) {
+			if rel.Implicit.Kind != ast.RelSubsets {
+				continue
+			}
+			checked++
+			c, constrained, ok := m.ImpliedConstraint(rel)
+			if !ok || c.Name != want || c.Specification != KerML || constrained != sym {
+				t.Errorf("result subsetting at %v is required by %s %s, want KerML %s of the result", sym.DeclSpan, c.Specification, c.Name, want)
+			}
+		}
+	})
+	if checked != 5 {
+		t.Fatalf("%d result subsettings were checked, want 5", checked)
 	}
 }
 

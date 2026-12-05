@@ -293,6 +293,10 @@ func (m *Model) ImpliedConstraint(rel *symbols.Symbol) (ImpliedConstraint, *symb
 	if owner.Inclusion != nil {
 		return m.heldRelationshipConstraint(owner, rel)
 	}
+	if name := m.resultSpecializationConstraint(owner, target); name != "" && rel.Implicit.Kind != ast.RelRedefines && rel.Implicit.Kind != ast.RelFeaturedBy {
+		// What a result specializes for its expression is required by the expression's rule, a library element included.
+		return ImpliedConstraint{KerML, name}, owner, true
+	}
 	if c, ok := m.libraryTargetConstraint(owner, target); ok {
 		return c, owner, true
 	}
@@ -357,12 +361,14 @@ func (m *Model) specializationConstraint(sym, general *symbols.Symbol) string {
 		expr := sym.Expr.Owner
 		switch {
 		case sym.Expr.Role == symbols.ExpressionResult && expr != nil:
-			switch name := expressionElementMetaclassName(sym); name {
+			// A result is classified by the expression that owns it, whose node it may not share.
+			metaclass := expressionElementMetaclassName(expr)
+			switch metaclass {
 			case "FeatureReferenceExpression", "IndexExpression", "SelectExpression", "ConstructorExpression":
-				return "check" + name + "ResultSpecialization"
+				return "check" + metaclass + "ResultSpecialization"
 			}
 			switch {
-			case !invocationMetaclasses[expressionElementMetaclassName(sym)]:
+			case !invocationMetaclasses[metaclass]:
 				return ""
 			case len(m.invocationBehaviors(expr)) > 0:
 				return "checkInvocationExpressionBehaviorResultSpecialization"
@@ -387,6 +393,24 @@ func (m *Model) specializationConstraint(sym, general *symbols.Symbol) string {
 			return "checkUsageVariationUsageSpecialization"
 		}
 		return "checkUsageVariationDefinitionSpecialization"
+	}
+	return ""
+}
+
+// resultSpecializationConstraint names the constraint requiring result, the result parameter of an
+// expression, to specialize general as what the expression refers to, instantiates or selects from.
+func (m *Model) resultSpecializationConstraint(result, general *symbols.Symbol) string {
+	if result == nil || result.Expr == nil || result.Expr.Role != symbols.ExpressionResult || result.Expr.Owner == nil {
+		return ""
+	}
+	if general == nil || !slices.Contains(m.expressionElementGenerals(result), general) {
+		return ""
+	}
+	switch metaclass := expressionElementMetaclassName(result.Expr.Owner); metaclass {
+	case "FeatureReferenceExpression", "FeatureChainExpression", "ConstructorExpression", "SelectExpression", "IndexExpression":
+		return "check" + metaclass + "ResultSpecialization"
+	case "InvocationExpression":
+		return "checkInvocationExpressionBehaviorResultSpecialization"
 	}
 	return ""
 }
