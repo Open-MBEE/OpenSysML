@@ -118,6 +118,16 @@ m.withheldLibraryMembers();      // standard-library members counted rather than
 Symbol full = model.symbol("Demo::m", SymbolOptions.defaults().withLibraryMembers(true));
 full.members().stream().filter(Symbol.Member::library).toList();
 
+Symbol.WrittenFacts facts = m.writtenFacts();   // what the declaration writes (symbol_written_facts):
+facts.shortName(); facts.ownerId(); facts.metaclass();   // read without deriving anything
+facts.composite(); facts.reference(); facts.end(); facts.individual();   // empty when the metaclass has none
+facts.value();                   // Optional<DeclaredValue>: isDefault, isInitial, expressionId
+facts.documentation(); facts.comments(); facts.textualRepresentations();   // Symbol.Annotation records
+Symbol derived = model.symbol("Demo::m",         // derived only when named (symbol_derived_reads);
+                                                 // withImplied with properties: element_properties_implied
+    SymbolOptions.defaults().withProperties(List.of("ownedMember")).withImplied(true).withAllSupertypes(true));
+derived.property("ownedMember"); derived.allSupertypes(); derived.excludedDocuments();
+
 ElementProperties read = model.elementProperties("Demo::Pair", "inheritedFeature", "isAbstract");
 read.element();                  // ElementRef: id, qualifiedName, metaclass
 read.get("inheritedFeature").orElseThrow().elements();   // ElementRefs, whose ids the call accepts back

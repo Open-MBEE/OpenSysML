@@ -170,6 +170,7 @@ spaceSlices: [b]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [b]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::succession_chain::Root::b  [static-only pilot=decl]
 suboccurrences: [object of Running::succession_chain::Root::b::w]  [static-only pilot=decl]
 subperformances: [object of Running::succession_chain::Root::b::w]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -439,6 +440,7 @@ spaceSlices: [b]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [b]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [b, object of Running::succession_chain::Root::b, object of Running::succession_chain::Root::b]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::succession_chain::Root::b  [static-only pilot=decl]
 suboccurrences: [object of Running::succession_chain::Root::b::w]  [static-only pilot=decl]
 subperformances: [object of Running::succession_chain::Root::b::w]  [static-only pilot=decl]
 successors: [c, object of Running::succession_chain::Root::c, object of Running::succession_chain::Root::c]  [populated pilot=decl]
@@ -542,5 +544,5 @@ a.timeEnclosedOccurrences->SequenceFunctions::includes(b): constant false  [popu
 ## buckets
 populated: 86
 refused: 10
-static-only: 323
+static-only: 325
 undetermined: 105

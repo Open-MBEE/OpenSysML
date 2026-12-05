@@ -154,6 +154,7 @@ var capabilityDecodes = map[string]*regexp.Regexp{
 	"SymbolAnnotatingMetadata": regexp.MustCompile(`\bsym\.AnnotatingMetadataIds\b`),
 	"SymbolAttributes":         regexp.MustCompile(`\bsym\.Attributes\b`),
 	"TypeFacts":                regexp.MustCompile(`\bsym\.TypeInfo\b`),
+	"SymbolWrittenFacts":       regexp.MustCompile(`\bsym\.OwnerId\b`),
 	"VerdictNotes":             regexp.MustCompile(`\bverdict\.Notes\b`),
 	"UndeterminedValue":        regexp.MustCompile(`\*pb\.Value_Undetermined\b`),
 	"UnsetValue":               regexp.MustCompile(`\*pb\.Value_Unset\b`),

@@ -147,10 +147,12 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `element_properties_implied` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `element_properties_implied` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `symbol_written_facts` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
+| `symbol_derived_reads` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
 
 
 ## Request options

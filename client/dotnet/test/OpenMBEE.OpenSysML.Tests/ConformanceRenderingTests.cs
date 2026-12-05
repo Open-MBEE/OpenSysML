@@ -194,6 +194,32 @@ internal static class CompleteWire
         },
         WithheldLibraryMembers = 12,
         AnnotatingMetadataIds = { "Demo::Vehicle::@0", "Demo::vehicle_fm" },
+        ShortName = "V",
+        OwnerId = "Demo",
+        Metaclass = "PartDefinition",
+        IsIndividual = false,
+        IsComposite = true,
+        IsReference = false,
+        IsEnd = true,
+        Value = new Wire.FeatureValueInfo { IsDefault = true, IsInitial = true, ExpressionId = "Demo::Vehicle::@1" },
+        Documentation = { new Wire.AnnotationInfo { Id = "Demo::Vehicle::@2", Body = "A vehicle.", Locale = "en_US" } },
+        Comments = { new Wire.AnnotationInfo { Id = "Demo::Vehicle::note", Body = "Reviewed.", Locale = "en_GB" } },
+        TextualRepresentations = { new Wire.AnnotationInfo { Id = "Demo::Vehicle::@3", Body = "class Vehicle {}", Language = "java" } },
+        AnnotatedElementIds = { "Demo::Base" },
+        Annotating = true,
+        Properties =
+        {
+            new Wire.ElementProperty
+            {
+                Name = "ownedElement",
+                DefiningClass = "Element",
+                Many = true,
+                Derived = true,
+                Values = { new Wire.ElementPropertyValue { Element = new Wire.ElementRef { Id = "Demo::Vehicle::mass", QualifiedName = "Demo::Vehicle::mass", Metaclass = "AttributeUsage" } } },
+            },
+            new Wire.ElementProperty { Name = "nonesuch", Unsupported = "no such property" },
+        },
+        AllSupertypes = { new Wire.TypeRef { Id = "Demo::Base", Kind = "partDef" }, new Wire.TypeRef { Id = "Parts::Part", Kind = "partDef" } },
     };
 
     /// <summary>An object whose feature holds every fact a feature value has.</summary>
