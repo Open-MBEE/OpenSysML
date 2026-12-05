@@ -1977,7 +1977,9 @@ not `c`. The view then draws, besides what it exposes:
 - for each end, the features the end names and the features containing them, up to the feature the
   connection is declared in. These are drawn only to hold the end: none of their other members is
   drawn, though a port one has from its type stays pinned on its border. A connection declared in
-  a package or a definition has no drawn owner, so each end's outermost feature is a root.
+  a definition is held by that definition, also for an exposed feature a usage inherits from it.
+  A connection declared in a package has no drawn owner, so each end's outermost feature is a
+  root.
 
 An exposed element is still drawn whole, inside the element holding it when one is drawn. The
 view's filter conditions and `depth` apply to what the context adds as they do to the rest, and an
