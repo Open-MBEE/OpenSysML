@@ -54650,7 +54650,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     ///                  and the response carries the document in `asciidoc`.
     ///   "render_view" - the RenderView RPC renders a declared view or targeted
     ///                  pseudo-view as machine-readable diagram data.
-    ///   "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+    ///   "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
     ///                  QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
     ///   "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
     ///                  action or state machine as canonical graphs:1 JSON.
@@ -54948,7 +54948,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int AsViewFieldNumber = 4;
     private bool asView_;
     /// <summary>
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -64342,7 +64342,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int AsViewFieldNumber = 5;
     private bool asView_;
     /// <summary>
-    /// Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+    /// Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
     /// QueryResultView detail. Under the "query_result_view" capability.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -68587,7 +68587,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     public const int ResultViewFieldNumber = 3;
     private string resultView_ = "";
     /// <summary>
-    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+    /// The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
     /// that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -68769,7 +68769,7 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
-  /// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+  /// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
   /// detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
@@ -71706,7 +71706,7 @@ namespace OpenMBEE.OpenSysML.Wire {
     private string form_ = "";
     /// <summary>
     /// Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-    /// QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+    /// QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
     [global::System.CodeDom.Compiler.GeneratedCode("protoc", null)]
@@ -72465,7 +72465,7 @@ namespace OpenMBEE.OpenSysML.Wire {
         = pb::FieldCodec.ForMessage(114, global::OpenMBEE.OpenSysML.Wire.RenderHeaderField.Parser);
     private readonly pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.RenderHeaderField> header_ = new pbc::RepeatedField<global::OpenMBEE.OpenSysML.Wire.RenderHeaderField>();
     /// <summary>
-    /// A QVTS::QueryResult view's query, source, outcome and provenance, in that
+    /// A QVTSView::QueryResult view's query, source, outcome and provenance, in that
     /// order, above its rows; empty for any other view.
     /// </summary>
     [global::System.Diagnostics.DebuggerNonUserCodeAttribute]
@@ -72866,7 +72866,7 @@ namespace OpenMBEE.OpenSysML.Wire {
   }
 
   /// <summary>
-  /// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+  /// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
   /// </summary>
   [global::System.Diagnostics.DebuggerDisplayAttribute("{ToString(),nq}")]
   public sealed partial class RenderHeaderField : pb::IMessage<RenderHeaderField>
