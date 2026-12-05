@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.lsp.dev/protocol"
@@ -177,5 +178,34 @@ func TestUnusedDefinitionFollowsOtherDocuments(t *testing.T) {
 	ws.Close(b)
 	if got := unused(); !slices.Equal(got, []string{"part def Wheel", "part def Spare"}) {
 		t.Fatalf("after the other document closed, unused = %v, want both", got)
+	}
+}
+
+// A usage whose conventional spelling is a keyword, and a name that needs its
+// quotes, have no spelling to rename to: neither is reported or offered a rename.
+func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
+	const src = "package P {\n    part To;\n    part def 'élan';\n    part Car;\n}\n"
+	s, ws := hygieneServer(t, passes.CodeNamingConvention)
+	name := uri.File("/tmp/hygiene_keyword.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	var reported []string
+	for _, d := range ws.Diagnostics(name) {
+		reported = append(reported, d.Message)
+	}
+	if len(reported) != 1 || !strings.Contains(reported[0], "usage Car") {
+		t.Errorf("diagnostics = %q, want only the one on Car", reported)
+	}
+	acts := fixesOf(t, s, name)
+	if len(acts) != 1 || acts[0].Title != "Rename 'Car' to 'car'" {
+		t.Errorf("actions = %+v, want only the rename of Car", acts)
+	}
+	for _, act := range acts {
+		for _, edits := range act.Edit.Changes {
+			for _, edit := range edits {
+				if validateNewName(edit.NewText) != nil {
+					t.Errorf("%s writes %q, which the rename request refuses", act.Title, edit.NewText)
+				}
+			}
+		}
 	}
 }
