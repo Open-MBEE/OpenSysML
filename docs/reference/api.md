@@ -1326,6 +1326,7 @@ rpc RunRuns(RunRunsRequest) returns (RunRunsResponse);
 rpc SelfCheck(SelfCheckRequest) returns (SelfCheckResponse);
 rpc RecordRun(RecordRunRequest) returns (RecordRunResponse);
 rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
+rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
 rpc CompareResults(CompareResultsRequest) returns (CompareResultsResponse);
 rpc CheckBehavior(CheckBehaviorRequest) returns (CheckBehaviorResponse);
 ```
@@ -1641,6 +1642,7 @@ unchanged), is answered in band through `error`. The service advertises this
 method as the `record_run` capability.
 
 **Implementation:** `internal/frontend/grpc/importdata.go` (`Service.ImportData`),
+`internal/frontend/grpc/importdiagram.go` (`Service.ImportDiagram`),
 `internal/frontend/grpc/compare.go` (`Service.CompareResults`).
 
 `ImportData` sets the feature values tabular or JSON data assigns, as
@@ -1663,6 +1665,29 @@ value the feature cannot take, a library element, or an edit that would leave
 the model with new errors is answered in band through `error` with nothing
 changed — on a dry run too, which validates each file's edited model as an
 import does. The service advertises this method as the `import_data` capability.
+
+`ImportDiagram` reads a draw.io file back into the model, as
+`sysml -import-diagram`, the LSP's `opensysml/importDiagram` and the REPL's
+`%import-diagram` do, through the same reader and model editor
+(`view.ReadDrawio`, `Rendering.ImportDrawio`, `edit.ImportDrawio`). `content`
+is the text of a file `RenderView` wrote with `form` `drawio` and a user
+edited in draw.io; the service renders the view the page names again, diffs
+the file against that rendering and applies what differs as one edit: a moved,
+resized, restyled or rerouted cell becomes the view's `DiagramLayout`
+metadata, a retyped label a rename, a note or picture its text or location.
+`view` picks the page of a file with several, `inline` writes each placement
+on its element so it holds in every view, `dry_run` plans without changing the
+model, and `accept_documents` accepts a multi-document model's edited
+documents as `ApplyEdits` does. The answer names the `view`, lists every
+`DiagramEdit` applied (`kind`, `target`, `new_name`, `label`, `cell`), the
+`unmatched`, `unknown` and `deleted` cells it left alone, its `notices`, the
+edited `content` or `documents`, the `model_hash` of the imported model the
+service now holds (unset on a dry run and when nothing differs) and
+`diagnostics`. A rename the model refuses — the name is taken, a reference
+would be captured — is reported in `notices` and holds none of the other
+edits back; any other refusal is answered in band through `error` with
+nothing changed. The service advertises this method as the `import_diagram`
+capability.
 
 `CompareResults` runs the configurations a SysML v1 tool's results index
 names and tables the tool's distributions beside the runs', as

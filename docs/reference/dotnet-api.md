@@ -104,7 +104,7 @@ borrows it. Each method below is one RPC:
 | Conversion | `ConvertAsync`, `ToNotationAsync`, `ToTurtleAsync`, `ToApiJsonAsync`, `SaveAsync` | `Conversion` |
 | Queries and documents | `QueryAsync`, `QueryOslcAsync`, `RunDocumentQueryAsync`, `RunInlineDocumentQueryAsync`, `RenderDocumentAsync`, `RenderViewAsync` | `QueryResult`, `DocumentQueryResult`, `RenderedDocument`, `RenderedView` |
 | Editing | `Edit()`, `ApplyEditsAsync` | an `Editor`; `EditResult` |
-| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `Comparison` |
+| Graphs and data | `ExportGraphsAsync`, `ImportDataAsync`, `ImportDiagramAsync`, `CompareResultsAsync` | `Graphs`, `ImportResult`, `DiagramImportResult`, `Comparison` |
 
 A `Symbol`'s `Members` are its `SymbolMember`s, own then inherited, each naming the type it is
 `InheritedFrom` (`symbol_members`); `SymbolOptions.IncludeLibraryMembers` lists the standard-library
