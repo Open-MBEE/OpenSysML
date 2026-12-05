@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import * as manifest from "../package.json";
 import { AUTO_OPEN_SETTING } from "./autoopen";
+import { DEFAULT_IMPORT_INTO, IMPORT_INTO_SETTING, IMPORT_INTOS } from "./importdiagram";
 import { DEFAULT_OPEN_IN, DEFAULT_ROUTING, DEFAULT_STYLE, OPEN_IN_SETTING, OPEN_INS, ROUTING_SETTING, ROUTINGS, STYLE_SETTING, STYLES } from "./style";
 import { MODEL_LANGUAGES, PANEL_TYPE } from "./target";
 
@@ -124,13 +125,14 @@ test("Move Diagram to New Window is in the panel's title-bar menu and the source
   }
 });
 
-test("the routing and openIn settings offer each choice the panel knows, described, with today's behaviour the default", () => {
+test("the routing, openIn and importInto settings offer each choice the panel knows, described, with today's behaviour the default", () => {
   const { properties } = manifest.contributes.configuration as {
     properties: Record<string, { type: string; default: unknown; enum?: string[]; enumDescriptions?: string[]; markdownDescription?: string }>;
   };
   for (const [key, choices, fallback] of [
     [ROUTING_SETTING, ROUTINGS, DEFAULT_ROUTING],
     [OPEN_IN_SETTING, OPEN_INS, DEFAULT_OPEN_IN],
+    [IMPORT_INTO_SETTING, IMPORT_INTOS, DEFAULT_IMPORT_INTO],
   ] as const) {
     const setting = properties[key];
     assert.ok(setting, `${key} is declared`);

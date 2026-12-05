@@ -183,7 +183,7 @@ package OpenSysMLPipeline {
     #SemanticEngine part def PassRegistry :> Stage {
         attribute :>> goPackage = "internal/check/passes";
         attribute tierCount : Integer = 4;
-        attribute passCount : Integer = 69;
+        attribute passCount : Integer = 70;
         attribute sortsByLevel : Boolean = true;
         attribute skipsDocumentScopedAboveFailure : Boolean = true;
 
@@ -319,6 +319,7 @@ package OpenSysMLPipeline {
         part oosemMethod : ConstraintCheck { attribute :>> goType = "OOSEMMethodPass"; }
         part mosa : ConstraintCheck { attribute :>> goType = "MOSAPass"; }
         part npr7123 : ConstraintCheck { attribute :>> goType = "NPR7123Pass"; }
+        part nasastd7009 : ConstraintCheck { attribute :>> goType = "NASASTD7009Pass"; }
         part hdbk1009 : ConstraintCheck { attribute :>> goType = "HDBK1009Pass"; }
         part npr7150 : ConstraintCheck { attribute :>> goType = "NPR7150Pass"; }
         part nestedRedefinitions : ConstraintCheck { attribute :>> goType = "NestedRedefinitionPass"; }
@@ -382,7 +383,7 @@ package OpenSysMLPipeline {
     // otherwise — also when the build embedded none, as a module-proxy install does.
     #SemanticEngine part def StandardLibrary :> Stage {
         attribute :>> goPackage = "internal/workspace/libs";
-        attribute bundledFileCount : Integer = 114;
+        attribute bundledFileCount : Integer = 116;
         attribute cached : Boolean = true;
         attribute snapshotFile : String = "internal/workspace/libs/stdlib.snapshot";
         attribute snapshotTracked : Boolean = false;
@@ -501,7 +502,7 @@ package OpenSysMLPipeline {
         part evaluationSteps : Budget {
             attribute :>> counts = "expression evaluation steps";
             attribute :>> envVar = "OPENSYSML_MAX_STEPS";
-            attribute :>> defaultBound = 10000000;
+            attribute :>> defaultBound = 650000;
             attribute :>> exhaustion = "evaluation step limit exceeded";
         }
         part actionSteps : Budget {

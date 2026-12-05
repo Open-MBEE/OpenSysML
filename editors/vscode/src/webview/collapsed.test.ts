@@ -63,9 +63,10 @@ for (const view of ["tree", "wiring"] as const) {
       assert.equal([...layout.nodes.values()].some((entry) => entry.node.name === name), false);
     }
 
+    // The tree's edges are all memberships of nested parts and pinned ports, which the nesting draws.
     const edges = [...svg.querySelectorAll<SVGGElement>("g.opensysml-edge")].map((edge) => edge.dataset.edge);
-    assert.deepEqual(edges, result.edges.map((_, index) => String(index)));
-    for (const placed of layout.edges) {
+    assert.deepEqual(edges, view === "tree" ? [] : result.edges.map((_, index) => String(index)));
+    for (const placed of layout.edges.filter((edge) => !edge.hidden)) {
       assert.ok(placed.points.length >= 2, `edge ${placed.edge.from} -> ${placed.edge.to} is routed`);
     }
   });

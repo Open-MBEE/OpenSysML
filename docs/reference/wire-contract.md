@@ -143,7 +143,16 @@ id, under `LOOKUP_KIND_ELEMENT_ID` it is the form's own `@id` or an id `GetSymbo
 a name; the `symbol_lookup_kind` capability advertises the field. With no `lookup`, the legacy
 form, `elementId` is one string for either: the form's own `@id` first,
 then a qualified name, then the positional id of an unnamed member (`Owner::@2`), so here an id
-shadows the declaration spelled like it. `properties` names what to read, and empty reads every property the form carries
+shadows the declaration spelled like it. `includeImplied` reads the model with its implied
+relationships included, as `Convert`'s include-implied form writes it (KerML 1.1 §8.3.2.1): every
+element of the model's own documents then states `isImpliedIncluded` true and owns the relationships the semantic constraints
+imply — the `ownedReferenceSubsetting` of the unwritten source end of a `then` succession or of a
+transition's succession among them (SysML 2.1 §7.17.4, `checkTransitionUsageSuccessionSourceSpecialization`).
+Unset, no element owns an implied relationship and each states `isImpliedIncluded` false: an element
+holds all of them or none, so the two answers are not mixed. A standard-library element is read from
+its own library document's form in either mode, which holds no implied relationship, and states
+`isImpliedIncluded` false. The `element_properties_implied`
+capability advertises the field; a service without it ignores it. `properties` names what to read, and empty reads every property the form carries
 for the element. Each `ElementProperty` carries its `definingClass`, `many` and `derived` from the
 metamodel, its `values` — an `element` (`id`, `qualifiedName`, `metaclass`; the id is accepted back as
 `elementId`, so a client walks the graph), a `stringValue` (an enumeration literal included), a
@@ -212,7 +221,10 @@ element the id was generated for (`symbolId: "Col__V__c_pend0"` answers the pack
 `symbolId: "Owner::@3"` the member declared `'@3'`). An id is a fully qualified name, or the
 positional id an unnamed declaration has in the query API and the export (`Owner::@3` for
 the fourth member of `Owner`, `Owner::@3::wheel` for a named member of it), or an element-form
-`@id`. `childIds` are the
+`@id`. The owners of a positional id may be written as the notation quotes them
+(`'HL Requirements'::@2` for `HL Requirements::@2`), except where the lookup kind states an
+element id, which is read exactly as reported: there, and in a document-query element binding,
+the quoted spelling is refused with an error naming the reported id. `childIds` are the
 members the element itself declares under the same ids, named and unnamed alike (a `bind`, a
 `connect`, a `part : P;`, a `@M { … }` or `#M` annotation), each of which `GetSymbol` resolves;
 a member no id reaches, such as a body-local declaration, is not listed. A connection, interface
@@ -273,6 +285,7 @@ declaration kinds are not merged.
 | `abstract` | `true` | an `abstract` definition or usage, and every variation (a variation is always abstract, SysML v2.1 §7.6.7) |
 | `variation` | `true` | a `variation` definition or usage, and every enumeration definition (SysML v2.1 §8.3: an enumeration is a variation of its values) |
 | `variant` | `true` | a `variant` usage, and every enumerated value of an enumeration definition |
+| `end` | `true` | an end feature (KerML `Feature::isEnd`): an end of a `connect` clause, a body feature declared `end`, an end a succession or a flow owns |
 
 ```console
 $ … /GetSymbol -d '{"modelHash":"…","symbolId":"PLE::EngineChoices"}'
@@ -857,6 +870,9 @@ $ … /Evaluate -d '{"modelHash":"e587…f81e","expression":"F::scaler"}'
   has ended and cannot be reconstructed remotely. It is sent as the unsupported null
   `{"null":"unsupported: function <calcId> closing over a body's bindings"}`, under the `null`
   arm's rule.
+  A calc declared in a behavior body whose own body and defaults name nothing of that
+  behavior (`calc inner :> Unary { in :>> v; return : Real = v * 2.0; }`) closes over
+  nothing, and crosses as the calc it names.
 - The arm is gated by the `function_values` capability (see [Capabilities, and what an absent one does](service-transports.md#capabilities-and-what-an-absent-one-does)).
   A service without it sends every function, at any depth, as
   `{"null":"unsupported: function <calcId>"}` and refuses a request that carries one.
@@ -1347,6 +1363,23 @@ $ … /Instantiate -d '{"modelHash":"5a897a97ae46b32a0ac8c79adaf94d674cdf95d3f75
   object is often a value of several features (a port and the connector end referencing it
   are one object): `reachedBy` is the one path the traversal came by, and `InstancePaths`
   below lists every path.
+- `instances` is the whole graph unless `diagnostics` says otherwise. The traversal stops at
+  1000 instances, eight steps below the root, and at a part whose type an instance on the path
+  to it already has (a `Node` holding a `Node`, which has no last object). What it leaves out
+  stays in its holder's feature value as an `instanceId` that `instances` does not list, and
+  each reason is reported once as a `warning` diagnostic — `code` `graph-object-bound`,
+  `graph-depth-bound` or `graph-recursive-type` — whose message counts the instances left out
+  and names the first eight references to them as a path from the root and the id held there:
+
+  ```json
+  {"severity": "warning", "code": "graph-recursive-type",
+   "message": "graph stops at a recursive type: 1 object not expanded: next -> #2 (a Node within a Node)"}
+  ```
+
+  A response without one of these codes names no id it does not hold, from a service
+  advertising the `graph_cutoff_warnings` capability; one that does not says nothing of a
+  cut, and neither do the `instances` of a verification or analysis response. The request has no
+  field that lifts a bound; the REPL's `%features <object> all json` lifts the first two.
 
 ### `InstancePaths`: every path to one object
 
@@ -2359,7 +2392,7 @@ was asked (a failure classified before the run) carries none of the three.
 ```console
 $ … /VerifyConstraint -d '{"modelHash":"9794…8610","symbolId":"Demo::Vehicle::massLight","subjectSymbolId":"Demo::sedan"}'
 {"verdict":{"kind":"constraint", …, "condition":"mass < 100.0","engine":"run","strength":"witnessed",
-  "bounds":[{"name":"steps","limit":"10000000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
+  "bounds":[{"name":"steps","limit":"650000"},{"name":"elements","limit":"1000000"}]}, "instances":[…]}
 ```
 
 `limit` is an `int64`, so it arrives as a string in JSON, and `reached` is omitted when false

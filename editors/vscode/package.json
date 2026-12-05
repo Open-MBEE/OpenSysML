@@ -211,6 +211,19 @@
           ],
           "markdownDescription": "Whose routes the diagram panel draws its edges along. This is a drawing setting of the panel only: `sysml -render-lines` and the diagram exports keep drawing the stated routes."
         },
+        "opensysml.diagram.importInto": {
+          "type": "string",
+          "default": "view",
+          "enum": [
+            "view",
+            "elements"
+          ],
+          "enumDescriptions": [
+            "Write the annotations in the body of the view the page was exported from, so they apply in that view alone.",
+            "Write the annotations beside the elements, so they apply in every view: inline on a declaration, and in the body of the definition inheriting a member for one drawn there. An element the view's body already annotates is rewritten there."
+          ],
+          "markdownDescription": "Where **SysML: Import layout from draw.io…** writes the `DiagramLayout` metadata it imports."
+        },
         "opensysml.diagram.hideRelations": {
           "type": "array",
           "default": [],
@@ -413,6 +426,6 @@
   "overrides": {
     "@azure/msal-node": "^7.1.0",
     "minimatch": "11.0.8",
-    "glob": "^14.0.3"
+    "glob": "14.0.6"
   }
 }

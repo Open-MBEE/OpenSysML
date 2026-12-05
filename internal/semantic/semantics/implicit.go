@@ -583,6 +583,9 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	return "", false
 }
 
+// TransitionAccepterFQN is the feature the accept a transition's trigger declares subsets (SysML 8.3.17.2).
+const TransitionAccepterFQN = "Actions::TransitionAction::accepter"
+
 // usageBaseFeatureFQN returns the SysML base feature selected by a usage kind,
 // or false when the kind has no feature base or names a definition instead.
 func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
@@ -592,6 +595,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 	if transitionSuccessionPart(sym) {
 		fqn, ok := implicitUsageBases[ast.UsageSuccession]
 		return fqn, ok
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionTriggerAction {
+		// checkAcceptActionUsageTriggerActionSpecialization (SysML 8.3.17.2).
+		return TransitionAccepterFQN, true
 	}
 	switch d := sym.Decl.(type) {
 	case *ast.Usage:
@@ -794,6 +801,23 @@ func (m *Model) ImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 		return nil
 	}
 	return m.implicitBases(sym)
+}
+
+// KindBases returns the stdlib definitions sym's kind types it by where no declared chain reaches them.
+func (m *Model) KindBases(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil || declaresConjugation(sym) {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, fqn := range m.kindBaseDefinitionFQNs(sym, m.isKerMLDoc(sym)) {
+		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+			if base != nil && base != sym {
+				out = append(out, base)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // computeImplicitBases derives implicitBases' answer.

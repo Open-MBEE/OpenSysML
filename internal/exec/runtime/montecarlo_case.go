@@ -527,7 +527,7 @@ func (r *MonteCarloRun) returnResults() error {
 	host := &calcStmtHost{ctx: ctx, shape: run.shape, self: run.self}
 	var enclosing []frame
 	if run.outer != nil {
-		enclosing = run.shape.bodyEnclosing(run.outer.enclosingRun(run.shape))
+		enclosing = ctx.bodyEnclosing(run.shape, run.outer.enclosingRun(run.shape))
 	}
 	engine := newStmtEngineIn(ctx, host, run.env, enclosing)
 	engine.exprs = &run.shape.Exprs

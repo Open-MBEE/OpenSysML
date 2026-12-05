@@ -343,7 +343,7 @@ func (s *Session) renderDocumentHTMLFragment(name string, opts docrender.Markdow
 	})
 }
 
-// queryResultDocument is the document a view typed by QVTS::QueryResult is
+// queryResultDocument is the document a view typed by QVTSView::QueryResult is
 // written as; false for any other element.
 func (s *Session) queryResultDocument(sym *symbols.Symbol) (*docir.Document, bool, error) {
 	if !semantics.IsView(sym) {

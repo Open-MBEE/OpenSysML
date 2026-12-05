@@ -23,16 +23,16 @@
         "digest": "sha256:2ab96c36445009f83900a27716327e68876de7165a45ace4e8440ca07abac0de"
       }
     ],
-    "recorded": "2026-11-14"
+    "recorded": "2026-11-30"
   },
   "totals": {
     "files": 432,
     "filesUnparsed": 0,
     "assertions": 1267,
     "rows": 1329,
-    "agree": 1299,
+    "agree": 1304,
     "wordingOnly": 248,
-    "disagree": 30,
+    "disagree": 25,
     "unlocated": 0,
     "notAdjudicated": 0,
     "missingResources": 0,
@@ -59,9 +59,9 @@
       "assertions": 277,
       "blockAssertions": 0,
       "rows": 277,
-      "agree": 266,
+      "agree": 271,
       "wordingOnly": 0,
-      "disagree": 11,
+      "disagree": 6,
       "unlocated": 0,
       "notAdjudicated": 0,
       "sameLocation": 0,
@@ -139,9 +139,9 @@
         "filesUnparsed": 0,
         "assertions": 955,
         "rows": 969,
-        "agree": 949,
+        "agree": 952,
         "wordingOnly": 243,
-        "disagree": 20,
+        "disagree": 17,
         "unlocated": 0,
         "notAdjudicated": 0,
         "missingResources": 0,
@@ -168,9 +168,9 @@
           "assertions": 201,
           "blockAssertions": 0,
           "rows": 201,
-          "agree": 196,
+          "agree": 199,
           "wordingOnly": 0,
-          "disagree": 5,
+          "disagree": 2,
           "unlocated": 0,
           "notAdjudicated": 0,
           "sameLocation": 0,
@@ -1927,16 +1927,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleInheritance.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 3,
-          "agree": 2,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 17,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 19: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 3
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleProblem2.kerml.xt",
@@ -1972,16 +1963,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_CircleProblem5.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 9,
-          "agree": 8,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 29,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "4 error(s), first: line 36: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 9
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/ShadowingTests_ImportAlias.kerml.xt",
@@ -2383,16 +2365,7 @@
           "path": "src/org/omg/kerml/xpect/tests/testsuite/SimpleImportTests_CircleInheritanceInCircleImport.kerml.xt",
           "setupClass": "org.omg.kerml.xpect.tests.parsing.KerMLParsingTest",
           "expectations": 3,
-          "agree": 2,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 18,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 29: a participates in a specialization cycle"
-            }
-          ]
+          "agree": 3
         },
         {
           "path": "src/org/omg/kerml/xpect/tests/testsuite/SimpleImportTests_ImportPackageAndInheritanceFromContainer.kerml.xt",
@@ -4616,9 +4589,9 @@
         "filesUnparsed": 0,
         "assertions": 312,
         "rows": 360,
-        "agree": 350,
+        "agree": 352,
         "wordingOnly": 5,
-        "disagree": 10,
+        "disagree": 8,
         "unlocated": 0,
         "notAdjudicated": 0,
         "missingResources": 0,
@@ -4645,9 +4618,9 @@
           "assertions": 76,
           "blockAssertions": 0,
           "rows": 76,
-          "agree": 70,
+          "agree": 72,
           "wordingOnly": 0,
-          "disagree": 6,
+          "disagree": 4,
           "unlocated": 0,
           "notAdjudicated": 0,
           "sameLocation": 0,
@@ -4942,16 +4915,7 @@
           "path": "src/org/omg/sysml/xpect/tests/simpletests/PartTest.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.simpletests.SysMLTests",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 29,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "4 error(s), first: line 67: p1 participates in a specialization cycle"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/sysml/xpect/tests/simpletests/RequirementTest.sysml.xt",
@@ -5560,16 +5524,7 @@
           "path": "src/org/omg/sysml/xpect/tests/validation/valid/Redefinition_OwningType_Cyclic_Gen.sysml.xt",
           "setupClass": "org.omg.sysml.xpect.tests.validation.valid.SysMLTests",
           "expectations": 1,
-          "agree": 0,
-          "rows": [
-            {
-              "kind": "noErrors",
-              "line": 25,
-              "verdict": "disagree",
-              "declared": "no error the file does not declare",
-              "ours": "2 error(s), first: line 28: A participates in a specialization cycle"
-            }
-          ]
+          "agree": 1
         },
         {
           "path": "src/org/omg/sysml/xpect/tests/validation/valid/RequirementUsage.sysml.xt",
@@ -5744,9 +5699,9 @@
       "filesUnparsed": 0,
       "assertions": 1267,
       "rows": 1329,
-      "agree": 1299,
+      "agree": 1304,
       "wordingOnly": 248,
-      "disagree": 30,
+      "disagree": 25,
       "unlocated": 0,
       "notAdjudicated": 0,
       "missingResources": 0,
@@ -5773,9 +5728,9 @@
         "assertions": 277,
         "blockAssertions": 0,
         "rows": 277,
-        "agree": 266,
+        "agree": 271,
         "wordingOnly": 0,
-        "disagree": 11,
+        "disagree": 6,
         "unlocated": 0,
         "notAdjudicated": 0,
         "sameLocation": 0,

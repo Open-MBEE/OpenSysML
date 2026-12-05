@@ -381,91 +381,112 @@ func auditLines(before, after string) string {
 	return strings.Join(out, " ")
 }
 
-// auditRun applies one edit to one shape with the node through names, in the usages given: where the
-// node is drawn before and after, what the documents gained and lost ("" when no cell took the change).
-func auditRun(t *testing.T, shape auditShape, e auditEdit, through string, usages int) (before, after []string, wrote string, err error) {
+// auditStart is one shape before any edit: the model, the export of P::v and where the node is
+// drawn. Every edit of the shape starts from it, an edit returning its result and changing none of it.
+type auditStart struct {
+	shape           auditShape
+	src, other      string
+	declared, usage string
+	m               Model
+	document        string
+	ids, before     []string
+	rendering       *view.Rendering
+	options         view.Options
+}
+
+func (s *auditStart) load(t *testing.T, src, other string) Model {
+	t.Helper()
+	if other == "" {
+		return loadContent(t, "model.sysml", src)
+	}
+	return loadEditableWorkspace(t, "model.sysml", src, map[string]string{"l.sysml": other})
+}
+
+// drawn is where m draws leaf in P::v, and in P::w too for a shape whose P::v leaves a usage undrawn.
+func (s *auditStart) drawn(t *testing.T, m Model, leaf string, in []string) []string {
+	t.Helper()
+	if !s.shape.undrawn {
+		return in
+	}
+	_, _, w, _, _ := auditDrawnIn(t, m, "P::w", leaf, "")
+	return append(append(in, "| w"), w...)
+}
+
+func newAuditStart(t *testing.T, shape auditShape, through string, usages int) *auditStart {
 	t.Helper()
 	body, other := shape.model(through, usages)
-	src := usageChainHead + body + "}\n"
-	load := func(src, other string) Model {
-		if other == "" {
-			return loadContent(t, "model.sysml", src)
-		}
-		return loadEditableWorkspace(t, "model.sysml", src, map[string]string{"l.sysml": other})
-	}
-	declared, usage := "P::Tank::"+through, fmt.Sprintf("P::Plant::tank%d::%s", usages, through)
+	s := &auditStart{shape: shape, src: usageChainHead + body + "}\n", other: other}
+	s.declared, s.usage = "P::Tank::"+through, fmt.Sprintf("P::Plant::tank%d::%s", usages, through)
 	if shape.own {
-		declared, usage = "P::Plant::"+through, "P::Plant::"+through
+		s.declared, s.usage = "P::Plant::"+through, "P::Plant::"+through
 	}
-	m := load(src, other)
-	document, ids, before, rendering, options := auditDrawn(t, m, declared, shape.beside)
-	also := func(m Model, leaf string, drawn []string) []string {
-		if !shape.undrawn {
-			return drawn
-		}
-		_, _, in, _, _ := auditDrawnIn(t, m, "P::w", leaf, "")
-		return append(append(drawn, "| w"), in...)
-	}
-	before = also(m, declared, before)
+	s.m = s.load(t, s.src, other)
+	s.document, s.ids, s.before, s.rendering, s.options = auditDrawn(t, s.m, s.declared, shape.beside)
+	s.before = s.drawn(t, s.m, s.declared, s.before)
+	return s
+}
+
+// auditRun applies one edit to the shape: where the node is drawn after and what the documents
+// gained and lost ("" when no cell took the change).
+func auditRun(t *testing.T, s *auditStart, e auditEdit) (after []string, wrote string, err error) {
+	t.Helper()
 	var ops []Operation
 	if e.ops != nil {
-		ops = e.ops(declared, usage)
+		ops = e.ops(s.declared, s.usage)
 	} else {
-		changed := false
-		for i, id := range ids {
-			if (e.all || i == len(ids)-1) && (!e.filled || strings.Contains(before[i], "#")) {
+		document, changed := s.document, false
+		for i, id := range s.ids {
+			if (e.all || i == len(s.ids)-1) && (!e.filled || strings.Contains(s.before[i], "#")) {
 				document, changed = e.change(t, document, id), true
 			}
 		}
 		if !changed {
-			return before, nil, "", nil
+			return nil, "", nil
 		}
-		_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, document)
+		_, imp := drawioImport(t, drawioImporter(t, s.rendering, s.options), s.rendering.View, document)
 		ops = DrawioOperations(imp, e.inline)
 	}
-	res, err := Apply(m, ops)
+	res, err := Apply(s.m, ops)
 	if err != nil {
-		return before, nil, "", err
+		return nil, "", err
 	}
-	otherAfter := other
-	wrote = auditLines(src, string(res.Content))
+	otherAfter := s.other
+	wrote = auditLines(s.src, string(res.Content))
 	for _, o := range res.Others {
-		otherAfter, wrote = string(o.Content), wrote+" [l.sysml] "+auditLines(other, string(o.Content))
+		otherAfter, wrote = string(o.Content), wrote+" [l.sysml] "+auditLines(s.other, string(o.Content))
 	}
-	leaf := declared
+	leaf := s.declared
 	if strings.HasPrefix(e.name, "drawio rename") {
 		leaf += "2"
 	}
-	edited := load(string(res.Content), otherAfter)
-	_, _, after, _, _ = auditDrawn(t, edited, leaf, shape.beside)
-	after = also(edited, leaf, after)
-	return before, after, strings.TrimSpace(wrote), nil
+	edited := s.load(t, string(res.Content), otherAfter)
+	_, _, after, _, _ = auditDrawn(t, edited, leaf, s.shape.beside)
+	return s.drawn(t, edited, leaf, after), strings.TrimSpace(wrote), nil
 }
 
 // TestLayoutAndStyleEditAudit pins, for every edit of a node's Layout, Style and name crossed with every
 // way a model places the node, what is written, what is refused, and where the node is drawn after.
 func TestLayoutAndStyleEditAudit(t *testing.T) {
+	t.Parallel()
 	digests := newAuditDigests(t, "testdata/layout_audit.digest")
 	for level, through := range []string{"valve", "valve::seat", "valve::seat::ring"} {
 		for usages := 1; usages <= 2; usages++ {
 			key := fmt.Sprintf("%d level(s), %d usage(s)", level+1, usages)
 			digests.expect(key)
 			t.Run(key, func(t *testing.T) {
+				t.Parallel()
 				var got strings.Builder
 				for _, shape := range auditShapes() {
 					if shape.own && usages == 2 || shape.undrawn && usages == 1 {
 						continue
 					}
-					header := false
+					start := newAuditStart(t, shape, through, usages)
+					fmt.Fprintf(&got, "\n## %s; %d usage(s); drawn %s\n", shape.name, usages, strings.Join(start.before, " "))
 					for _, e := range auditEdits() {
 						if shape.own && strings.Contains(e.name, " usage ") {
 							continue
 						}
-						before, after, wrote, err := auditRun(t, shape, e, through, usages)
-						if !header {
-							fmt.Fprintf(&got, "\n## %s; %d usage(s); drawn %s\n", shape.name, usages, strings.Join(before, " "))
-							header = true
-						}
+						after, wrote, err := auditRun(t, start, e)
 						switch {
 						case err != nil:
 							fmt.Fprintf(&got, "%-34s REFUSED %s\n", e.name, strings.ReplaceAll(err.Error(), "\n", " "))
