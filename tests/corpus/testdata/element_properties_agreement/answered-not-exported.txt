@@ -630,7 +630,6 @@ SuccessionAsUsage::defaultFeaturingType	443	symbol-39
 SuccessionAsUsage::definition	474	symbol-37
 SuccessionAsUsage::owningFeatureMembership	1	symbol-45
 SuccessionAsUsage::owningType	1	symbol-45
-SuccessionAsUsage::source	4	symbol-11
 SuccessionAsUsage::type	483	symbol-19
 SuccessionFlowUsage::actionDefinition	4	symbol-35
 SuccessionFlowUsage::association	4	symbol-20

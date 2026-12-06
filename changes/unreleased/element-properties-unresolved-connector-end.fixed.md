@@ -8,3 +8,7 @@
 - `GetElementProperties` answers the source end of a state body's `then` after `entry action e;`: the
   action that member performs, as the exports state it. The end was answered as referencing nothing, so
   `relatedFeature` held the target alone and `sourceFeature` was the target.
+- `GetElementProperties` leaves a succession unanswered when one of its ends attaches to a member no
+  element stands for here (the anonymous node of `then decide;`, the chained source of
+  `transition first a.b then c;`): it answered the other end alone as `relatedFeature` and as
+  `sourceFeature`, one feature short and at the wrong position.
