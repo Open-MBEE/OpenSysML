@@ -229,6 +229,56 @@ func TestCatalogHoldsABoundedNumberOfFetchedReleases(t *testing.T) {
 	}
 }
 
+func TestCatalogDoesNotHoldOneReleaseBehindAnother(t *testing.T) {
+	hung, release := make(chan struct{}), make(chan struct{})
+	good := goodArchive(t)
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		requests.Add(1)
+		if strings.HasSuffix(req.URL.Path, "/2024-01") {
+			hung <- struct{}{}
+			select {
+			case <-release:
+			case <-req.Context().Done():
+				return
+			}
+		}
+		_, _ = w.Write(good)
+	}))
+	t.Cleanup(srv.Close)
+	r := NewRemote("")
+	r.url = srv.URL + "/tags/"
+	c := NewCatalog(r)
+
+	first, cancelFirst := context.WithCancel(t.Context())
+	results := make(chan error, 2)
+	go func() { _, err := c.Set(first, "2024-01"); results <- err }()
+	<-hung
+	if _, err := c.Set(t.Context(), "2024-02"); err != nil {
+		t.Fatalf("another release behind a hung fetch = %v", err)
+	}
+	// A second call for the hung release waits for it, and stops with its own call.
+	waiting, cancelWaiting := context.WithCancel(t.Context())
+	cancelWaiting()
+	if _, err := c.Set(waiting, "2024-01"); !errors.Is(err, context.Canceled) {
+		t.Errorf("a cancelled wait = %v", err)
+	}
+	// One that outlives the first call's cancellation fetches for itself.
+	go func() { _, err := c.Set(t.Context(), "2024-01"); results <- err }()
+	cancelFirst()
+	if err := <-results; !errors.Is(err, context.Canceled) {
+		t.Errorf("the cancelled fetch = %v", err)
+	}
+	<-hung
+	close(release)
+	if err := <-results; err != nil {
+		t.Errorf("the call that waited = %v", err)
+	}
+	if n := requests.Load(); n != 3 {
+		t.Errorf("%d requests, want 3", n)
+	}
+}
+
 // TestReleaseTagIsTheFormsThePilotUses holds the pattern to the forms of the
 // pilot repository's tags, each with the tags that have it.
 func TestReleaseTagIsTheFormsThePilotUses(t *testing.T) {

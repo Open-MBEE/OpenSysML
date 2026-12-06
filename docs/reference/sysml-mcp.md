@@ -463,9 +463,12 @@ A lookup may name another release by its tag (`"release": "2025-12"`) where the 
 `reference_releases` reports which. The server then downloads that tag's archive from GitHub
 (`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
 library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
-later lookups of that release from there; the servers of one process share the fetched releases.
-Only a name of the form of a release tag is fetched, from that one repository, and an archive that
-decompresses to more than 2 GiB is refused. A release before 2023-02 reports metamodel version
+later lookups of that release from there; the servers of one process share the fetched releases,
+and a fetch of one release does not hold up a lookup of another. A cached release that no longer
+reads back whole is fetched again and replaced.
+Only a name of the form of one of that repository's tags is fetched, taken whole with no
+surrounding space (`2025-12`, `2025-09.1`, `2021-02a`, `2026-05-pre`, `2021-08-internal`), and an
+archive that decompresses to more than 2 GiB is refused. A release before 2023-02 reports metamodel version
 `2.0`, and an early one whose metamodel does not read (2019-12, for one) is refused with the
 reason. With fetching on, `reference_lookup` and `reference_search` declare themselves open-world.
 Models are still analyzed against the bundled release: a fetched one is reference material only.

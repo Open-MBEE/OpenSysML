@@ -2,6 +2,7 @@ package reference
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,15 +20,23 @@ type Catalog struct {
 	bundled *Set
 	remote  *Remote
 
-	mu     sync.Mutex
-	loaded map[string]*Set
-	order  []string
+	mu       sync.Mutex
+	loaded   map[string]*Set
+	order    []string
+	fetching map[string]*fetching
+}
+
+// fetching is one release being read; done closes once set and err are final.
+type fetching struct {
+	done chan struct{}
+	set  *Set
+	err  error
 }
 
 // NewCatalog is the catalog of this build: the bundled release, and with a
 // remote any other release the remote can fetch.
 func NewCatalog(remote *Remote) *Catalog {
-	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}}
+	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}, fetching: map[string]*fetching{}}
 }
 
 // shared holds the one catalog of each environment, so the servers of a
@@ -92,21 +101,50 @@ func (c *Catalog) Set(ctx context.Context, id string) (*Set, error) {
 	if c.remote == nil {
 		return nil, &UnavailableReleaseError{Release: id, Bundled: c.bundled.release.ID}
 	}
-	// One fetch at a time, so concurrent calls for a release download it once.
+	for {
+		c.mu.Lock()
+		if set, ok := c.loaded[id]; ok {
+			c.mu.Unlock()
+			return set, nil
+		}
+		// Concurrent calls for a release download it once; another release does not wait.
+		f, ok := c.fetching[id]
+		if !ok {
+			f = &fetching{done: make(chan struct{})}
+			c.fetching[id] = f
+			c.mu.Unlock()
+			c.fetch(ctx, id, f)
+			return f.set, f.err
+		}
+		c.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-f.done:
+		}
+		// A fetch that ended with its own call is not this call's answer.
+		if f.err == nil || !isCancellation(f.err) {
+			return f.set, f.err
+		}
+	}
+}
+
+func (c *Catalog) fetch(ctx context.Context, id string, f *fetching) {
+	f.set, f.err = c.remote.Set(ctx, id)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if set, ok := c.loaded[id]; ok {
-		return set, nil
+	delete(c.fetching, id)
+	if f.err == nil {
+		if len(c.order) == maxLoaded {
+			delete(c.loaded, c.order[0])
+			c.order = c.order[1:]
+		}
+		c.loaded[id] = f.set
+		c.order = append(c.order, id)
 	}
-	set, err := c.remote.Set(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if len(c.order) == maxLoaded {
-		delete(c.loaded, c.order[0])
-		c.order = c.order[1:]
-	}
-	c.loaded[id] = set
-	c.order = append(c.order, id)
-	return set, nil
+	close(f.done)
+}
+
+func isCancellation(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
