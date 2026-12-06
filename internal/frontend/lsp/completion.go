@@ -853,13 +853,13 @@ func bodyScopeAt(content []byte, scope *symbols.Scope, offset int) *symbols.Scop
 }
 
 // enclosingScope returns the deepest scope whose owning declaration span
-// contains offset, starting from root. Falls back to root. A metadata
-// annotation body scope has no owning symbol, so it is found by its own
-// node span before the annotated declaration's members are consulted.
+// contains offset, starting from root. Falls back to root. A body-local scope
+// (a metadata annotation body, a body expression's parameters) has no owning
+// symbol, so it is found by its own node span before the members are consulted.
 func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 	best := root
 	for _, child := range root.Children() {
-		if !isAnnotationBodyScope(child) {
+		if !child.BodyLocal() || child.Node() == nil {
 			continue
 		}
 		sp := child.Node().Span()

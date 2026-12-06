@@ -200,6 +200,27 @@ func TestCompletionOnDotOffersNestedMembers(t *testing.T) {
 	}
 }
 
+// A collection body's parameter is in scope inside the body, so a member read through it
+// completes by the parameter's declared type or, when it declares none, the collection's.
+func TestCompletionOnDotOffersMembersOfABodyParameter(t *testing.T) {
+	for _, body := range []string{"in v : Vehicle; v.", "in u; u."} {
+		src := "package P {\n" +
+			"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+			"\tpart vs : Vehicle[*];\n" +
+			"\tattribute m = vs.{ " + body + " };\n" +
+			"}\n"
+		items := completionAt(t, src, body)
+		mass, ok := items["mass"]
+		if !ok {
+			t.Errorf("completion after %q missing 'mass'; got %v", body, labelsOf(items))
+			continue
+		}
+		if mass.Kind != protocol.CompletionItemKindProperty {
+			t.Errorf("'mass' kind after %q = %v, want Property", body, mass.Kind)
+		}
+	}
+}
+
 func TestCompletionOnDotStillFiltersOnTheTypedPrefix(t *testing.T) {
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tv.whe\n", 1)
 	items := completionAt(t, src, "v.whe")
