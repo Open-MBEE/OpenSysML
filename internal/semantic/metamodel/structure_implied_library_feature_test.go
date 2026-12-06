@@ -68,10 +68,8 @@ func elementNames(t *testing.T, structure *SymbolStructure, elements []Element) 
 	return names
 }
 
-// An implied Subsetting or Redefinition targets a standard-library feature the structure only names.
-// Its chainings are the semantic model's to answer, so the properties derived through it
-// stay derivable when implied relationships are included (KerML 8.3.2.1), with the answer an
-// implied-free read gives.
+// An implied Subsetting or Redefinition targets a library feature whose chainings the semantic model answers,
+// so an implied-included read (KerML 8.3.2.1) derives through it what an implied-free read does.
 func TestImpliedIncludedReadsThroughLibraryFeatures(t *testing.T) {
 	for _, includeImplied := range []bool{false, true} {
 		name := "implied-free"
