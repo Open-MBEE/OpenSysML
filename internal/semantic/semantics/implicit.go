@@ -8,6 +8,10 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
+// MessagesFQN is the base a flow usage owning no ends subsets, a message included
+// (SysML v2 §8.4.12.2 checkFlowUsageSpecialization).
+const MessagesFQN = "Flows::messages"
+
 // Standard-library names the implicit-base tables state more than once.
 const (
 	partFQN          = "Parts::Part"
@@ -624,7 +628,7 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 			case d.Keyword != "message" && m.flowDeclaresEnds(sym, d):
 				return flowsFQN, true
 			}
-			return "Flows::messages", true
+			return MessagesFQN, true
 		}
 		if fqn, ok := usageRoleBaseFQN(d); ok {
 			return fqn, true

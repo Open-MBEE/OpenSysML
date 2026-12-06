@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 const (
@@ -34,6 +35,7 @@ func (m *Model) ImpliedRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 	add(m.implicitEndRedefinitions(sym))
 	add(m.ImplicitRoleRedefinitions(sym))
 	add(m.flowFeatureRedefinitions(sym))
+	add(m.messageEventRedefinitions(sym))
 	add(m.controlParameterRedefinitions(sym))
 	// A written redefinition of the same feature leaves nothing to imply.
 	written := m.writtenRedefinedFeatures(sym)
@@ -51,6 +53,35 @@ func (m *Model) writtenRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	}
 	out = append(out, m.implicitMetadataBodyRedefinitions(sym)...)
 	return append(out, m.namedArgumentRedefinitions(sym)...)
+}
+
+// messageEventFQNs are the parameters of Flows::Message a message's `from` and `to` events redefine.
+var messageEventFQNs = [2]string{"Flows::Message::sourceEvent", "Flows::Message::targetEvent"}
+
+// messageEventIndex is 0 for the `from` event of a message and 1 for its `to` event; ok is
+// false for any other symbol.
+func messageEventIndex(sym *symbols.Symbol) (i int, ok bool) {
+	if !IsMessageEnd(sym) {
+		return 0, false
+	}
+	usage := sym.OwnerScope.Node().(*ast.Usage)
+	switch sym.Decl {
+	case usage.FlowEnds.From:
+		return 0, true
+	case usage.FlowEnds.To:
+		return 1, true
+	}
+	return 0, false
+}
+
+// messageEventRedefinitions returns the Flows::Message parameter a message's `from` or `to`
+// event redefines, sourceEvent or targetEvent (SysML 8.4.12.2; KerML checkFeatureParameterRedefinition).
+func (m *Model) messageEventRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
+	i, ok := messageEventIndex(sym)
+	if !ok || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	return m.resolver.Index().LookupQualified(messageEventFQNs[i])
 }
 
 // flowFeatureRedefinitions returns the library features a flow's payload and the features its

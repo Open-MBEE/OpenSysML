@@ -893,7 +893,8 @@ expr:Payloads__Ctx__m_pend0
     sysml:ownedReferenceSubsetting expr:Payloads__Ctx__m_pend0_prs ;
     sysml:ownedSubsetting expr:Payloads__Ctx__m_pend0_prs ;
     sysml:ownedSpecialization expr:Payloads__Ctx__m_pend0_prs ;
-    sysml:ownedRelationship expr:Payloads__Ctx__m_pend0_prs .
+    sysml:ownedRelationship expr:Payloads__Ctx__m_pend0_prs ;
+    sysml:name "sourceEvent" .
 
 expr:Payloads__Ctx__m_pend0_om
     a sysml:ParameterMembership ;
@@ -909,6 +910,7 @@ expr:Payloads__Ctx__m_pend0_om
     sysml:relatedElement elmt:Payloads__Ctx__m, expr:Payloads__Ctx__m_pend0 ;
     sysml:ownedMemberFeature expr:Payloads__Ctx__m_pend0 ;
     sysml:ownedMemberParameter expr:Payloads__Ctx__m_pend0 ;
+    sysml:memberName "sourceEvent" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m\"},{\"@id\":\"Payloads__Ctx__m_pend0\"}]" .
 
 expr:Payloads__Ctx__m_pend0_pchain
@@ -978,7 +980,8 @@ expr:Payloads__Ctx__m_pend1
     sysml:ownedReferenceSubsetting expr:Payloads__Ctx__m_pend1_prs ;
     sysml:ownedSubsetting expr:Payloads__Ctx__m_pend1_prs ;
     sysml:ownedSpecialization expr:Payloads__Ctx__m_pend1_prs ;
-    sysml:ownedRelationship expr:Payloads__Ctx__m_pend1_prs .
+    sysml:ownedRelationship expr:Payloads__Ctx__m_pend1_prs ;
+    sysml:name "targetEvent" .
 
 expr:Payloads__Ctx__m_pend1_om
     a sysml:ParameterMembership ;
@@ -994,6 +997,7 @@ expr:Payloads__Ctx__m_pend1_om
     sysml:relatedElement elmt:Payloads__Ctx__m, expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedMemberFeature expr:Payloads__Ctx__m_pend1 ;
     sysml:ownedMemberParameter expr:Payloads__Ctx__m_pend1 ;
+    sysml:memberName "targetEvent" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx__m\"},{\"@id\":\"Payloads__Ctx__m_pend1\"}]" .
 
 expr:Payloads__Ctx__m_pend1_pchain
@@ -1328,7 +1332,8 @@ expr:Payloads__Ctx___404_pend0
     sysml:ownedReferenceSubsetting expr:Payloads__Ctx___404_pend0_prs ;
     sysml:ownedSubsetting expr:Payloads__Ctx___404_pend0_prs ;
     sysml:ownedSpecialization expr:Payloads__Ctx___404_pend0_prs ;
-    sysml:ownedRelationship expr:Payloads__Ctx___404_pend0_prs .
+    sysml:ownedRelationship expr:Payloads__Ctx___404_pend0_prs ;
+    sysml:name "sourceEvent" .
 
 expr:Payloads__Ctx___404_pend0_om
     a sysml:ParameterMembership ;
@@ -1344,6 +1349,7 @@ expr:Payloads__Ctx___404_pend0_om
     sysml:relatedElement elmt:Payloads__Ctx___404, expr:Payloads__Ctx___404_pend0 ;
     sysml:ownedMemberFeature expr:Payloads__Ctx___404_pend0 ;
     sysml:ownedMemberParameter expr:Payloads__Ctx___404_pend0 ;
+    sysml:memberName "sourceEvent" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404\"},{\"@id\":\"Payloads__Ctx___404_pend0\"}]" .
 
 expr:Payloads__Ctx___404_pend0_pchain
@@ -1413,7 +1419,8 @@ expr:Payloads__Ctx___404_pend1
     sysml:ownedReferenceSubsetting expr:Payloads__Ctx___404_pend1_prs ;
     sysml:ownedSubsetting expr:Payloads__Ctx___404_pend1_prs ;
     sysml:ownedSpecialization expr:Payloads__Ctx___404_pend1_prs ;
-    sysml:ownedRelationship expr:Payloads__Ctx___404_pend1_prs .
+    sysml:ownedRelationship expr:Payloads__Ctx___404_pend1_prs ;
+    sysml:name "targetEvent" .
 
 expr:Payloads__Ctx___404_pend1_om
     a sysml:ParameterMembership ;
@@ -1429,6 +1436,7 @@ expr:Payloads__Ctx___404_pend1_om
     sysml:relatedElement elmt:Payloads__Ctx___404, expr:Payloads__Ctx___404_pend1 ;
     sysml:ownedMemberFeature expr:Payloads__Ctx___404_pend1 ;
     sysml:ownedMemberParameter expr:Payloads__Ctx___404_pend1 ;
+    sysml:memberName "targetEvent" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404\"},{\"@id\":\"Payloads__Ctx___404_pend1\"}]" .
 
 expr:Payloads__Ctx___404_pend1_pchain
@@ -2326,6 +2334,19 @@ elmt:f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85
     sysml:memberElement elmt:f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:c2f9d8ff-1e69-5ea4-b499-07f41d3b0af9
+    a sysml:OccurrenceUsage ;
+    sysml:elementId "c2f9d8ff-1e69-5ea4-b499-07f41d3b0af9" ;
+    sysml:qualifiedName "Flows::messages::source" ;
+    sysml:declaredName "source" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:22c91906-3767-5691-9512-e4b855445c32>
+    a sysml:FeatureMembership ;
+    sysml:elementId "22c91906-3767-5691-9512-e4b855445c32" ;
+    sysml:memberElement elmt:c2f9d8ff-1e69-5ea4-b499-07f41d3b0af9 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:2329da4f-c5f4-5261-8ac6-2039c4ba6256>
     a sysml:Documentation ;
     sysml:elementId "2329da4f-c5f4-5261-8ac6-2039c4ba6256" ;
@@ -2440,6 +2461,13 @@ elmt:f9f96539-ff19-5ca3-9946-9220e23654c5
     a sysml:OwningMembership ;
     sysml:elementId "2bd231fa-01ec-58ec-a8ba-613799cced5a" ;
     sysml:memberElement elmt:f9f96539-ff19-5ca3-9946-9220e23654c5 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2c05de02-010a-5e6e-aef9-c87a5651546b>
+    a sysml:OccurrenceUsage ;
+    sysml:elementId "2c05de02-010a-5e6e-aef9-c87a5651546b" ;
+    sysml:qualifiedName "Flows::messages::target" ;
+    sysml:declaredName "target" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:e200f25e-ba77-5ead-97ed-d6962eecf1d8
@@ -2722,6 +2750,18 @@ elmt:a44baa93-a4d0-535d-b879-44a30575f348
     sysml:elementId "3e0dc934-f25c-5dea-988f-15724c029d88" ;
     sysml:qualifiedName "Actions::Action::sendSubactions" ;
     sysml:declaredName "sendSubactions" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:7b48e9a6-11bb-51dd-a6cb-65b1dcc834dd>
+    a sysml:MultiplicityRange ;
+    sysml:elementId "7b48e9a6-11bb-51dd-a6cb-65b1dcc834dd" ;
+    sysx:libraryPath "Flows::messages/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:41ad5e99-925c-5a97-8ed9-d35c0a37e20c>
+    a sysml:OwningMembership ;
+    sysml:elementId "41ad5e99-925c-5a97-8ed9-d35c0a37e20c" ;
+    sysml:memberElement <urn:sysmlv2:element:7b48e9a6-11bb-51dd-a6cb-65b1dcc834dd> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:c5317d0f-35d3-567c-b7de-7f4fa8260ad3
@@ -3334,6 +3374,12 @@ elmt:ea462915-971b-556c-82e5-465debcb637d
     sysml:memberElement <urn:sysmlv2:element:970be147-df6d-5781-809a-20c63eea110d> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:7975ae4a-8815-571d-8830-9ce7ce747410>
+    a sysml:FeatureMembership ;
+    sysml:elementId "7975ae4a-8815-571d-8830-9ce7ce747410" ;
+    sysml:memberElement <urn:sysmlv2:element:2c05de02-010a-5e6e-aef9-c87a5651546b> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:7c45e930-5326-55e0-a1d8-f8618fdfc605>
     a sysml:ActionUsage ;
     sysml:elementId "7c45e930-5326-55e0-a1d8-f8618fdfc605" ;
@@ -3647,13 +3693,6 @@ elmt:e9ae3b91-2c54-544b-bbd3-8b7512a92238
     sysml:memberElement <urn:sysmlv2:element:485fcbcd-71b9-59bc-bf34-6bca6255c31e> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-<urn:sysmlv2:element:9d174cd9-1d36-52f0-9c44-62001ffb9568>
-    a sysml:OccurrenceUsage ;
-    sysml:elementId "9d174cd9-1d36-52f0-9c44-62001ffb9568" ;
-    sysml:qualifiedName "Flows::flows::source" ;
-    sysml:declaredName "source" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 <urn:sysmlv2:element:9d7114c7-3920-502b-a085-31836fb7fe77>
     a sysml:Feature ;
     sysml:elementId "9d7114c7-3920-502b-a085-31836fb7fe77" ;
@@ -3951,13 +3990,6 @@ elmt:bd909aa8-dcdb-59fb-a116-8670f6db05b1
     sysml:memberElement <urn:sysmlv2:element:869fa262-b0df-570b-b2ed-3ad85f5460aa> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-elmt:bf43c516-b2fd-59b0-ae53-a534f1289406
-    a sysml:OccurrenceUsage ;
-    sysml:elementId "bf43c516-b2fd-59b0-ae53-a534f1289406" ;
-    sysml:qualifiedName "Flows::flows::target" ;
-    sysml:declaredName "target" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 elmt:bffacdad-6769-575f-be46-e30433a5af4d
     a sysml:Feature ;
     sysml:elementId "bffacdad-6769-575f-be46-e30433a5af4d" ;
@@ -3975,12 +4007,6 @@ elmt:c148bb4d-d975-5fa6-afa5-808b5ae74139
     a sysml:OwningMembership ;
     sysml:elementId "c148bb4d-d975-5fa6-afa5-808b5ae74139" ;
     sysml:memberElement <urn:sysmlv2:element:8bf40f7c-340f-5e0b-b47f-87c041708888> ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:c15aac16-cf23-55aa-905e-7edf955f7925
-    a sysml:FeatureMembership ;
-    sysml:elementId "c15aac16-cf23-55aa-905e-7edf955f7925" ;
-    sysml:memberElement <urn:sysmlv2:element:9d174cd9-1d36-52f0-9c44-62001ffb9568> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:c38c7d9e-1c49-5dd8-9d2d-1a3c929f02a7
@@ -4032,12 +4058,6 @@ elmt:c91ad911-9e73-52fe-b252-f5baeb6064ee
     a sysml:FeatureMembership ;
     sysml:elementId "c91ad911-9e73-52fe-b252-f5baeb6064ee" ;
     sysml:memberElement elmt:faf13619-5fb6-5a19-871e-e14767f89a28 ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:cc446464-85ad-5f63-8afa-c0782c7b54cc
-    a sysml:FeatureMembership ;
-    sysml:elementId "cc446464-85ad-5f63-8afa-c0782c7b54cc" ;
-    sysml:memberElement elmt:bf43c516-b2fd-59b0-ae53-a534f1289406 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:cce63c39-24cb-5319-8c80-27edc00b1a06

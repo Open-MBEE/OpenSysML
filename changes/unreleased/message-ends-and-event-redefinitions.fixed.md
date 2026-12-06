@@ -1,0 +1,1 @@
+- A `message` now inherits its ends from `Flows::messages` rather than `Flows::flows` in the element properties and the RDF and `api-json` exports, and its `from` and `to` events redefine `Flows::Message::sourceEvent` and `targetEvent`, so they are named after them (SysML v2 §8.4.12.2). A `flow` that states its ends still subsets `Flows::flows`.
