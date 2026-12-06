@@ -36,11 +36,11 @@ pub use check::{
 };
 pub use connection::{Connection, TOKEN_ENV};
 pub use domain::{
-    Array, BigInteger, Capabilities, Complex, Diagnostic, EnumLiteral, EvalOptions, Evaluation,
-    FeatureValue, Function, Instance, Instantiation, Language, Lookup, Magnitude, MeasurementRef,
-    Member, Metaobject, Model, ModelResponse, ParseOptions, Quantity, ServerInfo, Set, Span,
-    Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value, Vector,
-    VectorQuantity,
+    Array, BigInteger, Capabilities, Complex, Diagnostic, ElementRead, EnumLiteral, EvalOptions,
+    Evaluation, FeatureValue, Function, Instance, Instantiation, Language, Lookup, Magnitude,
+    MeasurementRef, Member, Metaobject, Model, ModelResponse, ParseOptions, Quantity, ServerInfo,
+    Set, Span, Symbol, SymbolOptions, TensorQuantity, Undetermined, UnitFactor, UnitTerm, Value,
+    Vector, VectorQuantity,
 };
 pub use error::{Error, Status};
 pub use frame::{

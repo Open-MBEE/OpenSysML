@@ -66,6 +66,9 @@ pub const CAPABILITY_SYMBOL_ANNOTATING_METADATA: &str = "symbol_annotating_metad
 pub const CAPABILITY_SYMBOL_LOOKUP_KIND: &str = "symbol_lookup_kind";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
+/// The `include_implied` of `GetElementPropertiesRequest` honoured: implied
+/// relationships read as elements.
+pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
 /// A valueless feature of a value type as `Value.unset`.
 pub const CAPABILITY_UNSET_VALUE: &str = "unset_value";
 /// An object's values as `Instance.feature_values`.

@@ -169,7 +169,7 @@ func assertSameRef(t *testing.T, back runtime.Value, unit, unitID, term string) 
 	if unit != "" && ref.Unit.Text != unit {
 		t.Errorf("read back as %q, want %q", ref.Unit.Text, unit)
 	}
-	if got := describeUnitTerm(protoconv.UnitTermToProto(ref.Unit.Term)); got != term {
+	if got := describeUnitTerm(protoconv.UnitTermToProto(ref.Unit.Term, nil)); got != term {
 		t.Errorf("read back reducing to %s, want %s", got, term)
 	}
 	gotID := ""
@@ -254,7 +254,7 @@ func TestMalformedMeasurementRefsAreRejected(t *testing.T) {
 	if err != nil || label.Kind != runtime.ValMeasurementRef {
 		t.Fatalf("short label = %v, %v; want a reference", label, err)
 	}
-	if ref := label.MeasurementRef(); ref.Declaration() != nil || ref.Unit.Text != "km" || describeUnitTerm(protoconv.UnitTermToProto(ref.Unit.Term)) != "SI::metre" {
+	if ref := label.MeasurementRef(); ref.Declaration() != nil || ref.Unit.Text != "km" || describeUnitTerm(protoconv.UnitTermToProto(ref.Unit.Term, nil)) != "SI::metre" {
 		t.Errorf("short label read as %v naming %v, want an opaque km reducing to SI::metre", ref, ref.Declaration())
 	}
 

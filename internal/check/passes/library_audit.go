@@ -44,7 +44,7 @@ func newLibraryAudit(ctx *Context, source string, fqns ...string) *libraryAudit 
 
 // libraryElement returns the bundled library element registered under fqn, or nil.
 func libraryElement(ctx *Context, fqn string) *symbols.Symbol {
-	for _, def := range ctx.Index.LookupQualified(fqn) {
+	for _, def := range ctx.Index.LookupLibrary(fqn) {
 		if def != nil && ctx.Index.Library(def) {
 			return def
 		}

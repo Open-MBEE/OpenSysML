@@ -440,11 +440,12 @@ final class Api {
   private GetElementPropertiesResponse elementProperties(GetElementPropertiesRequest request) {
     Model model = connection.model(request.getModelHash());
     try {
+      Lookup lookup = Lookup.of(request.getLookup());
+      String[] properties = request.getPropertiesList().toArray(String[]::new);
       ElementProperties read =
-          model.elementProperties(
-              Lookup.of(request.getLookup()),
-              request.getElementId(),
-              request.getPropertiesList().toArray(String[]::new));
+          request.getIncludeImplied()
+              ? model.elementPropertiesWithImplied(lookup, request.getElementId(), properties)
+              : model.elementProperties(lookup, request.getElementId(), properties);
       return Rendering.elementProperties(read);
     } catch (SymbolNotFoundException e) {
       // The service reports an unknown element in band; the client raises it, in its own words.

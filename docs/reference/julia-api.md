@@ -209,6 +209,8 @@ with `defining_class`, `many`, `derived`, `values` (an `ElementIdentity`, a `Str
 the reason when the property has no answer. `property_elements`, `property_value` and
 `is_answered` read one record. Requires the `element_properties` capability
 (`CAPABILITY_ELEMENT_PROPERTIES`); a service without it is refused before the call.
+`include_implied=true` reads the model with its implied relationships included as elements,
+and also requires `element_properties_implied` (`CAPABILITY_ELEMENT_PROPERTIES_IMPLIED`).
 
 ## Queries, documents, and conversion
 

@@ -20,7 +20,7 @@ internal static class ModelArea
         RpcAdapter.Of<Wire.ParseFileRequest>("ParseFile", ["file_path", "content", "language", "strict_conformance"], ParseFileAsync),
         RpcAdapter.Of<Wire.ParseSourcesRequest>("ParseSources", ["documents", "strict_conformance", "base_model_hash"], ParseSourcesAsync),
         RpcAdapter.Of<Wire.GetSymbolRequest>("GetSymbol", ["model_hash", "symbol_id", "include_library_members", "resolve_name", "lookup"], GetSymbolAsync),
-        RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup"], GetElementPropertiesAsync),
+        RpcAdapter.Of<Wire.GetElementPropertiesRequest>("GetElementProperties", ["model_hash", "element_id", "properties", "lookup", "include_implied"], GetElementPropertiesAsync),
         RpcAdapter.Of<Wire.DiagnosticsRequest>("GetDiagnostics", ["model_hash", "disable_lint", "enable_lint"], GetDiagnosticsAsync),
         RpcAdapter.Of<Wire.EvaluateRequest>("Evaluate", ["model_hash", "expression", "context_symbol_id", "subject_symbol_id"], EvaluateAsync),
         RpcAdapter.Of<Wire.InstantiateRequest>("Instantiate", ["model_hash", "symbol_id"], InstantiateAsync),
@@ -167,7 +167,7 @@ internal static class ModelArea
         try
         {
             return new ScenarioAnswer.Answered(Rendering.ElementProperties(
-                await model.ElementPropertiesAsync(request.ElementId, request.Properties, Lookup(request.Lookup), cancellationToken).ConfigureAwait(false)));
+                await model.ElementPropertiesAsync(request.ElementId, request.Properties, Lookup(request.Lookup), request.IncludeImplied, cancellationToken).ConfigureAwait(false)));
         }
         catch (ModelException failure)
         {

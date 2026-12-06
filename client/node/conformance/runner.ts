@@ -14,6 +14,7 @@ import {
 } from "../src/generated/sysml_pb.js";
 import type { DocumentValue as PbDocumentValue, Value } from "../src/generated/sysml_pb.js";
 import type { Connection } from "../src/core/connection.js";
+import type { ElementLookup } from "../src/core/element-properties.js";
 import { Model } from "../src/core/model.js";
 import {
   ElementRef,
@@ -972,14 +973,15 @@ function isMessage(value: unknown): value is Message {
 }
 
 /** The element a GetElementProperties request names, by the kind its `lookup` states. */
-function elementLookup(request: Record<string, unknown>): string | { name: string } | { id: string } {
+function elementLookup(request: Record<string, unknown>): string | ElementLookup {
   const element = String(request["element_id"]);
+  const implied = flagOption(request, "include_implied", "includeImplied");
   switch (request["lookup"]) {
     case "LOOKUP_KIND_QUALIFIED_NAME":
-      return { name: element };
+      return { name: element, ...implied };
     case "LOOKUP_KIND_ELEMENT_ID":
-      return { id: element };
+      return { id: element, ...implied };
     default:
-      return element;
+      return "includeImplied" in implied ? { element, ...implied } : element;
   }
 }

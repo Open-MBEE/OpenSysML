@@ -262,7 +262,7 @@ func libraryBase(index *symbols.Index, fqn string) *symbols.Symbol {
 	if index == nil {
 		return nil
 	}
-	matches := symbols.PreferDeclared(index.LookupQualified(fqn))
+	matches := symbols.PreferDeclared(index.LookupLibrary(fqn))
 	if len(matches) != 1 {
 		return nil
 	}

@@ -1,5 +1,5 @@
 
-î¥
+ﬁµ
 sysml.protosysml"‡
 Verdict
 kind (	Rkind
@@ -1830,8 +1830,8 @@ RenderView.sysml.RenderViewRequest.sysml.RenderViewResponseG
 
 ImportData.sysml.ImportDataRequest.sysml.ImportDataResponseJ
 ImportDiagram.sysml.ImportDiagramRequest.sysml.ImportDiagramResponseM
-CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJí¢
-  Ù
+CompareResults.sysml.CompareResultsRequest.sysml.CompareResultsResponseB*Z(github.com/Open-MBEE/OpenSysML/api/protoJ‹£
+  ı
 
   
 
@@ -10946,7 +10946,7 @@ F
 àœ
 
 àœ
-Ô
+–
 à◊ﬂ FQN of the one unit declaration the reference names ("SI::kilometre"), which
  is what tells the declared unit `km` from any other spelling of 1000 metres;
  empty for a unit composed of several ("m/s"), which names no declaration.
@@ -10954,6 +10954,7 @@ F
  which case `unit` is read as a Quantity's is; sent, it must name a
  measurement unit of the model that reduces to unit_term and that `unit`
  spells, or the value is rejected.
+"_ An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
 
 
 à◊
@@ -10997,160 +10998,161 @@ I
 
 â· !
 C
-äÂ È4 UnitFactor is one base unit raised to an exponent.
+äÂ Í4 UnitFactor is one base unit raised to an exponent.
 
 
 äÂ
-L
-ä Á= FQN of the base unit ("SI::m"), naming it across processes.
+¥
+ä Ë§ Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+ unit's normative element id where a unit of the model is declared under that FQN.
 
 
-ä Á
+ä Ë
 
-ä Á	
+ä Ë	
 
-ä Á
+ä Ë
 
-äË
+äÈ
 
-äË
+äÈ
 
-äË	
+äÈ	
 
-äË
+äÈ
 H
-ãÏ ˙9 Diagnostic represents a parse/semantic error or warning
+ãÌ ˚9 Diagnostic represents a parse/semantic error or warning
 
 
-ãÏ
+ãÌ
 +
-ã Ì" "error", "warning", "info"
+ã Ó" "error", "warning", "info"
 
 
-ã Ì
+ã Ó
 
-ã Ì	
+ã Ó	
 
-ã Ì
+ã Ó
 
-ãÓ
+ãÔ
 
-ãÓ
+ãÔ
 
-ãÓ	
+ãÔ	
 
-ãÓ
+ãÔ
 
-ãÔ
+ã
 
-ãÔ
+ã
 
-ãÔ
+ã
 
-ãÔ
+ã
 ´
-ãÚõ Stable identifier to branch on instead of the message: a pass or rule code,
+ãÛõ Stable identifier to branch on instead of the message: a pass or rule code,
  "syntax", "choice-point", "guard-unevaluable"; empty when none was assigned.
 
 
-ãÚ
+ãÛ
 
-ãÚ	
+ãÛ	
 
-ãÚ
+ãÛ
 Ï
-ãˆ&‹ On a "choice-point": the features the conflicting alternatives wrote, whose
+ã˜&‹ On a "choice-point": the features the conflicting alternatives wrote, whose
  values the run holds only up to the order it took; empty when the
  alternatives commute (`independent`) or conflict on nothing a value names.
 
 
-ãˆ
+ã˜
 
 
-ãˆ
+ã˜
 
-ãˆ!
+ã˜!
 
-ãˆ$%
+ã˜$%
 É
-ã˘t On a "choice-point": the alternatives commute by their footprints, so the
+ã˙t On a "choice-point": the alternatives commute by their footprints, so the
  run's values stand whichever was taken.
 
 
-ã˘
+ã˙
 
-ã˘
+ã˙
 
-ã˘
+ã˙
 2
-å˝ É# Span represents a source location
+å˛ Ñ# Span represents a source location
 
 
-å˝
+å˛
 
-å ˛
+å ˇ
 
-å ˛
+å ˇ
 
-å ˛	
+å ˇ	
 
-å ˛
+å ˇ
 
-åˇ
+åÄ
 
-åˇ
+åÄ
 
-åˇ
+åÄ
 
-åˇ
+åÄ
 
-åÄ
+åÅ
 
-åÄ
+åÅ
 
-åÄ
+åÅ
 
-åÄ
+åÅ
 
-åÅ
+åÇ
 
-åÅ
+åÇ
 
-åÅ
+åÇ
 
-åÅ
+åÇ
 
-åÇ
+åÉ
 
-åÇ
+åÉ
 
-åÇ
+åÉ
 
-åÇ
+åÉ
 Ü
-çá y ServerInfoRequest asks the service to describe itself. It carries no fields;
+çà y ServerInfoRequest asks the service to describe itself. It carries no fields;
  the answer does not depend on the caller.
 
 
-çá
+çà
 B
-éä è3 ServerInfoResponse describes the running service.
+éã ê3 ServerInfoResponse describes the running service.
 
 
-éä
+éã
 ”
-é é√ Build version of the service binary, informational only: it is "dev" for a
+é è√ Build version of the service binary, informational only: it is "dev" for a
  build without release ldflags, and versions of forks are not comparable.
  Feature decisions belong in `capabilities`.
 
 
-é é
+é è
 
-é é	
+é è	
 
-é é
+é è
 ÜE
-éé#ˆD Named capabilities this build supports, each an exact string a client can
+éè#ˆD Named capabilities this build supports, each an exact string a client can
  require. Capabilities are only ever added, never renamed or removed with
  their behaviour intact, so requiring one is stable across releases.
  Currently defined:
@@ -11279,331 +11281,331 @@ B
                   refused with FAILED_PRECONDITION.
 
 
-éé
+éè
 
 
-éé
+éè
 
-éé
+éè
 
-éé!"
+éè!"
 V
-èí öG QueryRequest runs a Query against a model the service already parsed.
+èì õG QueryRequest runs a Query against a model the service already parsed.
 
 
-èí
+èì
 (
-è ì" from ParseFile response
+è î" from ParseFile response
 
 
-è ì
+è î
 
-è ì	
+è î	
 
-è ì
+è î
 
-èî
+èï
 
-èî
+èï
 
-èî
+èï
 
-èî
+èï
 N
-èñ? OSLC Query 3.0 parameter text, mutually exclusive with query.
+èó? OSLC Query 3.0 parameter text, mutually exclusive with query.
 
 
-èñ
+èó
 
-èñ	
+èó	
 
-èñ
+èó
 ©
-èôô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
+èöô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
  QueryResultView detail. Under the "query_result_view" capability.
 
 
-èô
+èö
 
-èô
+èö
 
-èô
+èö
 ñ
-ê† •Ü QueryResponse contains the elements the query selected, in the order they are
+ê° ¶Ü QueryResponse contains the elements the query selected, in the order they are
  declared in the model. A query that matches nothing answers with no elements;
  a query the service cannot evaluate fails the call with INVALID_ARGUMENT
  rather than answering empty.
 
 
-ê†
+ê°
 
-ê °+
+ê ¢+
 
-ê °
+ê ¢
 
 
-ê °
+ê ¢
 
-ê °&
+ê ¢&
 
-ê °)*
+ê ¢)*
 €
-ê§À The answer as SysML text when the request set as_view, as RunDocumentQueryResponse.result_view;
+ê•À The answer as SysML text when the request set as_view, as RunDocumentQueryResponse.result_view;
  its query is the OSLC text, or the API query written as `scope=‚Ä¶; select=‚Ä¶; where=‚Ä¶; orderBy=‚Ä¶`.
 
 
-ê§
+ê•
 
-ê§	
+ê•	
 
-ê§
+ê•
 ∏
-ë´ ∏® Query is the standard's Query resource (SysML v2 API & Services). Its `@type`
+ë¨ π® Query is the standard's Query resource (SysML v2 API & Services). Its `@type`
  is fixed and carries no information on the wire, and its identity fields
  (`@id`, `owningProject`) belong to a repository that stores queries, which
  this service is not: it evaluates a query against a parsed model.
 
 
-ë´
+ë¨
 È
-ë ØŸ Elements the query considers, each named by qualified name, together with
+ë ∞Ÿ Elements the query considers, each named by qualified name, together with
  every element nested inside them. Empty considers the whole loaded model.
  Corresponds to the standard's `scope` of DataIdentity references.
 
 
-ë Ø
+ë ∞
 
 
-ë Ø
+ë ∞
 
-ë Ø
+ë ∞
 
-ë Ø
+ë ∞
 Z
-ë±K Properties to report for each matched element. Empty reports all of them.
+ë≤K Properties to report for each matched element. Empty reports all of them.
 
 
-ë±
+ë≤
 
 
-ë±
+ë≤
 
-ë±
+ë≤
 
-ë±
+ë≤
 Y
-ë≥J Filter every considered element must satisfy. Unset matches all of them.
+ë¥J Filter every considered element must satisfy. Unset matches all of them.
 
 
-ë≥
+ë¥
 
-ë≥
+ë¥
 
-ë≥
+ë¥
 È
-ë∑Ÿ Properties the matched elements are sorted by, in order of precedence,
+ë∏Ÿ Properties the matched elements are sorted by, in order of precedence,
  each ascending; elements equal under every one keep declaration order.
  Corresponds to the standard's `orderBy`. An unknown one fails the call.
 
 
-ë∑
+ë∏
 
 
-ë∑
+ë∏
 
-ë∑
+ë∏
 
-ë∑
+ë∏
 •
-íº ¡ï Constraint is the standard's Constraint, whose `@type` discriminates between
+íΩ ¬ï Constraint is the standard's Constraint, whose `@type` discriminates between
  its two forms. On the wire the form is the oneof arm, not a type tag.
 
 
-íº
+íΩ
 
-í Ω¿
+í æ¡
 
-í Ω
+í æ
 
-í æ&
+í ø&
 
-í æ
+í ø
 
-í æ!
+í ø!
 
-í æ$%
+í ø$%
 
-íø&
+í¿&
 
-íø
+í¿
 
-íø!
+í¿!
 
-íø$%
+í¿$%
 Y
-ìƒ œJ PrimitiveConstraint compares one property of an element against a value.
+ì≈ –J PrimitiveConstraint compares one property of an element against a value.
 
 
-ìƒ
+ì≈
 2
-ì ∆# Negates the comparison's verdict.
+ì «# Negates the comparison's verdict.
 
 
-ì ∆
+ì «
 
-ì ∆
+ì «
 
-ì ∆
+ì «
 ®
-ì…ò Property to compare, as named in docs/reference/api.md's query property table
+ì ò Property to compare, as named in docs/reference/api.md's query property table
  ("@type", "name", "qualifiedName", ...). An unknown one fails the call.
 
 
-ì…
+ì 
 
-ì…	
+ì 	
 
-ì…
+ì 
 
-ì !
+ìÀ!
 
-ì 
+ìÀ
 
-ì 
+ìÀ
 
-ì  
+ìÀ 
 
-ìŒ‡ Values to compare against. The standard writes one value, and its clients
+ìœ‡ Values to compare against. The standard writes one value, and its clients
  also write a list for `@type`; with `=`, `in` and `instanceOf` the element
  matches any of them, while `<`, `<=`, `>` and `>=` require exactly one.
 
 
-ìŒ
+ìœ
 
 
-ìŒ
+ìœ
 
-ìŒ
+ìœ
 
-ìŒ
+ìœ
 Ä
-” ‡r PrimitiveOperator is the standard's PrimitiveConstraint.operator, the seven
+‘ ·r PrimitiveOperator is the standard's PrimitiveConstraint.operator, the seven
  literals of API & Services ¬ß7.1.4.
 
 
-”
+‘
 %
- ‘%" unset; fails the call
+ ’%" unset; fails the call
 
 
- ‘ 
+ ’ 
 
- ‘#$
+ ’#$
 
-’" "="
+÷" "="
 
 
-’
+÷
 
-’
+÷
 
-÷!" ">"
+◊!" ">"
 
 
-÷
+◊
 
-÷ 
+◊ 
 
-◊" "<"
+ÿ" "<"
 
 
-◊
+ÿ
 
-◊
+ÿ
 
-ÿ$" "<="
+Ÿ$" "<="
 
 
-ÿ
+Ÿ
 
-ÿ"#
+Ÿ"#
 
-Ÿ'" ">="
+⁄'" ">="
 
 
-Ÿ"
+⁄"
 
-Ÿ%&
+⁄%&
 G
-€9 "in": the property's value is one of the listed values.
+‹9 "in": the property's value is one of the listed values.
 
 
-€
+‹
 
-€
+‹
 Ω
-ﬂ%Æ "instanceOf": the element's metaclass (`property` must be "@type")
+‡%Æ "instanceOf": the element's metaclass (`property` must be "@type")
  conforms to one of the listed metaclasses, so a PartUsage is an instance
  of Usage, Feature and Element.
 
 
-ﬂ 
+‡ 
 
-ﬂ#$
+‡#$
 Ì
-îÂ Ë› CompositeConstraint combines constraints. The standard combines at least two
+îÊ È› CompositeConstraint combines constraints. The standard combines at least two
  (`constraint : Constraint [2..*]`): an empty list has no defensible verdict,
  and a one-member list is that member, so either fails the call.
 
 
-îÂ
+îÊ
 
-î Ê!
+î Á!
 
-î Ê
+î Á
 
-î Ê
+î Á
 
-î Ê 
+î Á 
 
-îÁ%
+îË%
 
-îÁ
+îË
 
 
-îÁ
+îË
 
-îÁ 
+îË 
 
-îÁ#$
+îË#$
 Q
-Î ÔC CompositeOperator is the standard's CompositeConstraint.operator.
+Ï C CompositeOperator is the standard's CompositeConstraint.operator.
 
 
-Î
+Ï
 %
- Ï%" unset; fails the call
+ Ì%" unset; fails the call
 
 
- Ï 
+ Ì 
 
- Ï#$
+ Ì#$
 
-Ì" "and"
+Ó" "and"
 
 
-Ì
+Ó
 
-Ì
+Ó
 
-Ó" "or"
+Ô" "or"
 
 
-Ó
+Ô
 
-Ó
+Ô
 ±
-ï˜ ˛° QueryResultElement is one matched element. `id` and `type` are always
+ï¯ ˇ° QueryResultElement is one matched element. `id` and `type` are always
  reported, since an element record is not usable without them; `properties`
  carries what `select` asked for, omitting a property the element has no
  value of. An OSLC query selecting held objects (`rdf:type=elmt:<id>`) answers
@@ -11611,1163 +11613,1163 @@ Q
  instance of, and `path` the object itself.
 
 
-ï˜
+ï¯
 B
-ï ¯"3 qualified name, the identity this service reports
+ï ˘"3 qualified name, the identity this service reports
 
 
-ï ¯
+ï ˘
 
-ï ¯	
+ï ˘	
 
-ï ¯
+ï ˘
 I
-ï˘": metamodel type name ("PartUsage", "PartDefinition", ...)
+ï˙": metamodel type name ("PartUsage", "PartDefinition", ...)
 
 
-ï˘
+ï˙
 
-ï˘	
+ï˙	
 
-ï˘
+ï˙
 
-ï˙%
+ï˚%
 
-ï˙
+ï˚
 
-ï˙ 
+ï˚ 
 
-ï˙#$
+ï˚#$
 p
-ï˝a The path the session holds an object under (`car.wheels[2]`, `#7`); empty
+ï˛a The path the session holds an object under (`car.wheels[2]`, `#7`); empty
  for a model element.
 
 
-ï˝
+ï˛
 
-ï˝	
+ï˛	
 
-ï˝
+ï˛
 ·
-ñÖ é— SweepRange is one parameter's range: the endpoints a swept run advances
+ñÜ è— SweepRange is one parameter's range: the endpoints a swept run advances
  between and the step it advances by, typed by the parameter it binds rather
  than by how they are written. A sampled range states no step; a swept range
  between whole numbers steps by one where it states none, and one with a
  fractional endpoint must state one.
 
 
-ñÖ
+ñÜ
 ã
-ñ à| Name of the input parameter the range binds, which the target must declare
+ñ â| Name of the input parameter the range binds, which the target must declare
  and the request's own arguments must not bind.
 
 
-ñ à
+ñ â
 
-ñ à	
+ñ â	
 
-ñ à
+ñ â
 ï
-ñãÖ The endpoint the range's runs start at, and the one they run to, which is
+ñåÖ The endpoint the range's runs start at, and the one they run to, which is
  inclusive where the step lands on it. Both are required.
 
 
-ñã
+ñå
 
-ñã
+ñå
 
-ñã
+ñå
 
-ñå
+ñç
 
-ñå
+ñç
 
-ñå
+ñç
 
-ñå
+ñç
 
-ñç
+ñé
 
-ñç
+ñé
 
-ñç
+ñé
 
-ñç
+ñé
 ∫
-óî ´™ RunSweepRequest runs one analysis case or calc once per row of a sweep. Every
+óï ¨™ RunSweepRequest runs one analysis case or calc once per row of a sweep. Every
  row is an ordinary run of that target with the swept parameters bound to the
  row's values and the request's other arguments as given: this is tool-defined
  orchestration, and changes nothing about how a run executes.
 
 
-óî
+óï
 
-ó ï
+ó ñ
 
-ó ï
+ó ñ
 
-ó ï	
+ó ñ	
 
-ó ï
+ó ñ
 G
-óó8 FQN of the analysis case or calc, definition or usage.
+óò8 FQN of the analysis case or calc, definition or usage.
 
 
-óó
+óò
 
-óó	
+óò	
 
-óó
+óò
 Æ
-óöû Optional FQN of a part/usage to instantiate as an analysis case's subject,
+óõû Optional FQN of a part/usage to instantiate as an analysis case's subject,
  or a path from one to a nested object; see RunAnalysisRequest.subject_symbol_id.
 
 
-óö
+óõ
 
-óö	
+óõ	
 
-óö
+óõ
 x
-óùi Positional arguments for the target's input parameters, in declaration
+óûi Positional arguments for the target's input parameters, in declaration
  order, as every row binds them.
 
 
-óù
+óû
 
 
-óù
+óû
 
-óù
+óû
 
-óù
+óû
 V
-óü)G Arguments bound to input parameters by name, as every row binds them.
+ó†)G Arguments bound to input parameters by name, as every row binds them.
 
 
-óü
+ó†
 
-óü$
+ó†$
 
-óü'(
+ó†'(
 Ç
-ó¢!s The ranges swept, which several of make one row per point of their
+ó£!s The ranges swept, which several of make one row per point of their
  cartesian product, the first varying slowest.
 
 
-ó¢
+ó£
 
 
-ó¢
+ó£
 
-ó¢
+ó£
 
-ó¢ 
+ó£ 
 •
-ó•ï Rows to draw uniformly from each range instead of stepping through it. 0
+ó¶ï Rows to draw uniformly from each range instead of stepping through it. 0
  steps through them; above 0 needs a seed and refuses a range with a step.
 
 
-ó•
+ó¶
 
-ó•
+ó¶
 
-ó•
+ó¶
 î
-ó®Ñ Seed the draws are taken from: the same seed draws the same table on every
+ó©Ñ Seed the draws are taken from: the same seed draws the same table on every
  platform. Required with `samples`, ignored without it.
 
 
-ó®
+ó©
 
-ó®	
+ó©	
 
-ó®
+ó©
 T
-ó™E The engine the sweep is put to; see VerifyConstraintRequest.engine.
+ó´E The engine the sweep is put to; see VerifyConstraintRequest.engine.
 
 
-ó™
+ó´
 
-ó™	
+ó´	
 
-ó™
+ó´
 ’
-ò∞ ¬≈ SweepRow is one run of a sweep: what it bound, what it produced, how long it
+ò± √≈ SweepRow is one run of a sweep: what it bound, what it produced, how long it
  took, and what stopped it where it failed. A failed row is reported as a row,
  so one failure does not end the table.
 
 
-ò∞
+ò±
 U
-ò ≤!F The parameters this row bound, in the order their ranges were given.
+ò ≥!F The parameters this row bound, in the order their ranges were given.
 
 
-ò ≤
+ò ≥
 
 
-ò ≤
+ò ≥
 
-ò ≤
+ò ≥
 
-ò ≤ 
+ò ≥ 
 o
-òµ"` What the run produced: an analysis case's outputs, or a calc's returned
+ò∂"` What the run produced: an analysis case's outputs, or a calc's returned
  value named "result".
 
 
-òµ
+ò∂
 
 
-òµ
+ò∂
 
-òµ
+ò∂
 
-òµ !
+ò∂ !
 T
-ò∑ E What the case's objective and assertions decided; empty for a calc.
+ò∏ E What the case's objective and assertions decided; empty for a calc.
 
 
-ò∑
+ò∏
 
 
-ò∑
+ò∏
 
-ò∑
+ò∏
 
-ò∑
+ò∏
 8
-òπ) Wall time of this run, in microseconds.
+ò∫) Wall time of this run, in microseconds.
 
 
-òπ
+ò∫
 
-òπ
+ò∫
 
-òπ
+ò∫
 †
-òºê Set when this run failed rather than the table failing. The outputs and
+òΩê Set when this run failed rather than the table failing. The outputs and
  evaluations the run made before failing are still reported beside it.
 
 
-òº
+òΩ
 
-òº	
+òΩ	
 
-òº
+òΩ
 6
-òæ#' What kind of failure `error` reports.
+òø#' What kind of failure `error` reports.
 
 
-òæ
+òø
 
-òæ
+òø
 
-òæ!"
+òø!"
 ñ
-ò¡*Ü Each application this run made of one of the case's own calcs as a
+ò¬*Ü Each application this run made of one of the case's own calcs as a
  function value, as RunAnalysisResponse.evaluations reports them.
 
 
-ò¡
+ò¬
 
 
-ò¡
+ò¬
 
-ò¡%
+ò¬%
 
-ò¡()
+ò¬()
 Ã
-ô« ﬂº RunSweepResponse carries the table, one row per run, in the order the runs
+ô» ‡º RunSweepResponse carries the table, one row per run, in the order the runs
  were made: lexicographically over the ranges as given for a swept table, and
  in draw order for a sampled one.
 
 
-ô«
+ô»
 
-ô »
+ô …
 
-ô »
+ô …
 
 
-ô »
+ô …
 
-ô »
+ô …
 
-ô »
+ô …
 z
-ôÀ!k The swept parameters, in the order their ranges were given, which is the
+ôÃ!k The swept parameters, in the order their ranges were given, which is the
  order each row's inputs are in.
 
 
-ôÀ
+ôÃ
 
 
-ôÀ
+ôÃ
 
-ôÀ
+ôÃ
 
-ôÀ 
+ôÃ 
 I
-ôÕ: Whether the rows were drawn rather than stepped through.
+ôŒ: Whether the rows were drawn rather than stepped through.
 
 
-ôÕ
+ôŒ
 
-ôÕ
+ôŒ
 
-ôÕ
+ôŒ
 X
-ôœI The seed the rows were drawn from, echoed so a table can be reproduced.
+ô–I The seed the rows were drawn from, echoed so a table can be reproduced.
 
 
-ôœ
+ô–
 
-ôœ	
+ô–	
 
-ôœ
+ô–
 £
-ô“ì Set when no run was made at all ‚Äî an unknown symbol, a parameter the target
+ô”ì Set when no run was made at all ‚Äî an unknown symbol, a parameter the target
  does not declare, a range no values follow from, a budget refusal.
 
 
-ô“
+ô”
 
-ô“	
+ô”	
 
-ô“
+ô”
 
-ô”&
+ô‘&
 
-ô”
+ô‘
 
 
-ô”
+ô‘
 
-ô”!
+ô‘!
 
-ô”$%
+ô‘$%
 6
-ô’#' What kind of failure `error` reports.
+ô÷#' What kind of failure `error` reports.
 
 
-ô’
+ô÷
 
-ô’
+ô÷
 
-ô’!"
+ô÷!"
 Ñ
-ôÿ"u Every object a row's verdict is about, from every run of the table, so each
+ôŸ"u Every object a row's verdict is about, from every run of the table, so each
  verdict's `instance_id` resolves here.
 
 
-ôÿ
+ôŸ
 
 
-ôÿ
+ôŸ
 
-ôÿ
+ôŸ
 
-ôÿ !
+ôŸ !
 Î
-ô‹€ The engine that ran the table, the strength of its evidence and the bounds
+ô›€ The engine that ran the table, the strength of its evidence and the bounds
  it ran under, as Verdict carries them; each row's verdicts carry the same.
  Empty when no run was made. Reported as the "engines" capability.
 
 
-ô‹
+ô›
 
-ô‹	
+ô›	
 
-ô‹
+ô›
 
-ô	›
+ô	ﬁ
 
-ô	›
+ô	ﬁ
 
-ô	›	
+ô	ﬁ	
 
-ô	›
+ô	ﬁ
 
 ô
-ﬁ
+ﬂ
 
 ô
-ﬁ
+ﬂ
 
 
 ô
-ﬁ
+ﬂ
 
 ô
-ﬁ
+ﬂ
 
 ô
-ﬁ
+ﬂ
 Ù
-ö‰ Ü‰ RunRunsRequest runs one behavior repeatedly: an action, whose features and
+öÂ á‰ RunRunsRequest runs one behavior repeatedly: an action, whose features and
  clock the runs observe, or a Simulation::MonteCarlo analysis case, whose
  declared observable each run reports and which is concluded over the sample.
 
 
-ö‰
+öÂ
 
-ö Â
+ö Ê
 
-ö Â
+ö Ê
 
-ö Â	
+ö Ê	
 
-ö Â
+ö Ê
 j
-öË[ FQN of the action to run; exactly one of action_symbol_id and
+öÈ[ FQN of the action to run; exactly one of action_symbol_id and
  analysis_symbol_id is set.
 
 
-öË
+öÈ
 
-öË	
+öÈ	
 
-öË
+öÈ
 V
-öÍ G FQN of the Simulation::MonteCarlo analysis case, definition or usage.
+öÎ G FQN of the Simulation::MonteCarlo analysis case, definition or usage.
 
 
-öÍ
+öÎ
 
-öÍ	
+öÎ	
 
-öÍ
+öÎ
 8
-öÏ ) The action's input parameters, by name.
+öÌ ) The action's input parameters, by name.
 
 
-öÏ
+öÌ
 
-öÏ
+öÌ
 
-öÏ
+öÌ
 û
-öÔ!é Optional FQN of a part/usage to perform the action on, or a path from one
+ö!é Optional FQN of a part/usage to perform the action on, or a path from one
  to a nested object; see ExecuteActionRequest.performer_symbol_id.
 
 
-öÔ
+ö
 
-öÔ	
+ö	
 
-öÔ 
+ö 
 ^
-öÒO Optional FQN of the case's subject; see RunAnalysisRequest.subject_symbol_id.
+öÚO Optional FQN of the case's subject; see RunAnalysisRequest.subject_symbol_id.
 
 
-öÒ
+öÚ
 
-öÒ	
+öÚ	
 
-öÒ
+öÚ
 T
-öÛE The case's positional and named arguments, as every run binds them.
+öÙE The case's positional and named arguments, as every run binds them.
 
 
-öÛ
+öÙ
 
 
-öÛ
+öÙ
 
-öÛ
+öÙ
 
-öÛ
+öÙ
 
-öÙ)
+öı)
 
-öÙ
+öı
 
-öÙ$
+öı$
 
-öÙ'(
+öı'(
 9
-öˆ* How many runs to make; must be positive.
+ö˜* How many runs to make; must be positive.
 
 
-öˆ
+ö˜
 
-öˆ
+ö˜
 
-öˆ
+ö˜
 ƒ
-ö	˙¥ Seed the runs draw their modeled randomness from, one derived seed per run:
+ö	˚¥ Seed the runs draw their modeled randomness from, one derived seed per run:
  the same seed makes the same runs on every platform. Required unless the
  draws are fixed by `draws`.
 
 
-ö	˙
+ö	˚
 
 
-ö	˙
+ö	˚
 
-ö	˙
+ö	˚
 
-ö	˙
+ö	˚
 Ä
 ö
-˝q Draw policy for the model's distributions, as the CLI's -draws: "random"
+˛q Draw policy for the model's distributions, as the CLI's -draws: "random"
  (default), "min", "max" or "average".
 
 
 ö
-˝
+˛
 
 ö
-˝	
+˛	
 
 ö
-˝
+˛
 W
-öˇH Clock step of each run, as the CLI's -clock-step; 0 keeps the default.
+öÄH Clock step of each run, as the CLI's -clock-step; 0 keeps the default.
 
 
-öˇ
+öÄ
 
-öˇ	
+öÄ	
 
-öˇ
+öÄ
 ”
-öÉ√ Features of the action each run reports, "clock" for the time it completed
+öÑ√ Features of the action each run reports, "clock" for the time it completed
  at; empty reports every feature the action holds and the clock. Refused for
  a case, which observes what it declares.
 
 
-öÉ
+öÑ
 
 
-öÉ
+öÑ
 
-öÉ
+öÑ
 
-öÉ
+öÑ
 T
-öÖE The engine the runs are put to; see VerifyConstraintRequest.engine.
+öÜE The engine the runs are put to; see VerifyConstraintRequest.engine.
 
 
-öÖ
+öÜ
 
-öÖ	
+öÜ	
 
-öÖ
+öÜ
 S
-õâ öD RunDistribution summarises one observable over the completed runs.
+õä õD RunDistribution summarises one observable over the completed runs.
 
 
-õâ
+õä
 
-õ ä
+õ ã
 
-õ ä
+õ ã
 
-õ ä	
+õ ã	
 
-õ ä
+õ ã
 [
-õåL The unit the numbers carry, empty when none or the values are not numbers.
+õçL The unit the numbers carry, empty when none or the values are not numbers.
 
 
-õå
+õç
 
-õå	
+õç	
 
-õå
+õç
 =
-õé. Completed runs that produced the observable.
+õè. Completed runs that produced the observable.
 
 
-õé
+õè
 
-õé
+õè
 
-õé
+õè
 ¢
-õëí Whether the values are numbers, so min/max/mean/deviation/percentiles and
+õíí Whether the values are numbers, so min/max/mean/deviation/percentiles and
  the histogram are set; otherwise `values` counts each distinct value.
 
 
-õë
+õí
 
-õë
+õí
 
-õë
+õí
 
-õí
+õì
 
-õí
+õì
 
-õí
+õì
 
-õí
+õì
 
-õì
+õî
 
-õì
+õî
 
-õì
+õî
 
-õì
+õî
 
-õî
+õï
 
-õî
+õï
 
-õî
+õï
 
-õî
+õï
 :
-õñ+ Sample standard deviation of the numbers.
+õó+ Sample standard deviation of the numbers.
 
 
-õñ
+õó
 
-õñ	
+õó	
 
-õñ
+õó
 
-õó)
+õò)
 
-õó
-
-
-õó
-
-õó$
-
-õó'(
-
-õ	ò*
-
-õ	ò
+õò
 
 
-õ	ò
+õò
 
-õ	ò$
+õò$
 
-õ	ò')
+õò'(
+
+õ	ô*
+
+õ	ô
+
+
+õ	ô
+
+õ	ô$
+
+õ	ô')
 
 õ
-ô'
+ö'
 
 õ
-ô
+ö
 
 
 õ
-ô
+ö
 
 õ
-ô!
+ö!
 
 õ
-ô$&
+ö$&
 R
-úù †C RunPercentile is the value at a percentile of the completed runs.
+úû °C RunPercentile is the value at a percentile of the completed runs.
 
 
-úù
+úû
 
-ú û
+ú ü
 
-ú û
+ú ü
 
-ú û	
+ú ü	
 
-ú û
+ú ü
 
-úü
+ú†
 
-úü
+ú†
 
-úü
+ú†
 
-úü
+ú†
 |
-ù§ ®m RunHistogramBin counts the runs whose number fell in [low, high]; a single
+ù• ©m RunHistogramBin counts the runs whose number fell in [low, high]; a single
  distinct value has low == high.
 
 
-ù§
+ù•
 
-ù •
+ù ¶
 
-ù •
+ù ¶
 
-ù •
+ù ¶
 
-ù •
+ù ¶
 
-ù¶
+ùß
 
-ù¶
+ùß
 
-ù¶
+ùß
 
-ù¶
+ùß
 
-ùß
+ù®
 
-ùß
+ù®
 
-ùß
+ù®
 
-ùß
+ù®
 R
-û´ ÆC RunCountedValue counts the runs that produced one distinct value.
+û¨ ØC RunCountedValue counts the runs that produced one distinct value.
 
 
-û´
+û¨
 
-û ¨
+û ≠
 
-û ¨
+û ≠
 
-û ¨
+û ≠
 
-û ¨
+û ≠
 
-û≠
+ûÆ
 
-û≠
+ûÆ
 
-û≠
+ûÆ
 
-û≠
+ûÆ
 R
-ü± ∑C SelfCheckRequest asks for the reflective check of a parsed model.
+ü≤ ∏C SelfCheckRequest asks for the reflective check of a parsed model.
 
 
-ü±
+ü≤
 
-ü ≤
+ü ≥
 
-ü ≤
+ü ≥
 
-ü ≤	
+ü ≥	
 
-ü ≤
+ü ≥
 ı
-ü∂)Â Qualified names of packages whose constraint definitions apply after the
+ü∑)Â Qualified names of packages whose constraint definitions apply after the
  bundled SysMLValidation ones (-self-check-package). Each must resolve to a
  package the model or its libraries declare; its own elements are not checked.
 
 
-ü∂
+ü∑
 
 
-ü∂
+ü∑
 
-ü∂$
+ü∑$
 
-ü∂'(
+ü∑'(
 ì
-†ª ∆É SelfCheckFinding is one thing the check reports about a constraint applied
+†º «É SelfCheckFinding is one thing the check reports about a constraint applied
  to an element, or a constraint or package it skipped.
 
 
-†ª
+†º
 Ú
-† ø‚ fails: the element answered the constraint false; unevaluated: the runtime
+† ¿‚ fails: the element answered the constraint false; unevaluated: the runtime
  cannot yet apply the constraint reflectively; error: the evaluation failed;
  warning: a rule constraint was skipped, or a rule package yielded none.
 
 
-† ø
+† ¿
 
-† ø	
+† ¿	
 
-† ø
+† ¿
 Q
-†¿"B "<constraint> for <element>", or the constraint or package alone
+†¡"B "<constraint> for <element>", or the constraint or package alone
 
 
-†¿
+†¡
 
-†¿	
+†¡	
 
-†¿
+†¡
 I
-†¡": document:line:col of the element, empty when it has none
+†¬": document:line:col of the element, empty when it has none
 
 
-†¡
+†¬
 
-†¡	
+†¬	
 
-†¡
+†¬
 9
-†¬"* qualified name of the constraint applied
+†√"* qualified name of the constraint applied
 
 
-†¬
+†√
 
-†¬	
+†√	
 
-†¬
+†√
 6
-†√"' name of the element it was applied to
+†ƒ"' name of the element it was applied to
 
 
-†√
+†ƒ
 
-†√	
+†ƒ	
 
-†√
+†ƒ
 6
-†ƒ"' the reason, for a warning or an error
+†≈"' the reason, for a warning or an error
 
 
-†ƒ
+†≈
 
-†ƒ	
+†≈	
 
-†ƒ
+†≈
 =
-†≈". the finding as `sysml -self-check` prints it
+†∆". the finding as `sysml -self-check` prints it
 
 
-†≈
+†∆
 
-†≈	
+†∆	
 
-†≈
+†∆
 X
-°… ÃI SelfCheckApplication counts the elements one constraint was applied to.
+°  ÕI SelfCheckApplication counts the elements one constraint was applied to.
 
 
-°…
+° 
 
-°  
+° À
 
-°  
+° À
 
-°  	
+° À	
 
-°  
+° À
 
-°À
+°Ã
 
-°À
+°Ã
 
-°À
+°Ã
 
-°À
+°Ã
 r
-¢– ﬁc SelfCheckResponse is what the check found: every finding, the counts, and
+¢— ﬂc SelfCheckResponse is what the check found: every finding, the counts, and
  the verdict over them.
 
 
-¢–
+¢—
 å
-¢ ”} holds: no violation and no evaluation error; fails: a violation;
+¢ ‘} holds: no violation and no evaluation error; fails: a violation;
  unresolved: no violation, but an evaluation that errored.
 
 
-¢ ”
+¢ ‘
 
-¢ ”	
+¢ ‘	
 
-¢ ”
+¢ ‘
 
-¢‘)
+¢’)
 
-¢‘
+¢’
 
 
-¢‘
+¢’
 
-¢‘$
+¢’$
 
-¢‘'(
+¢’'(
 +
-¢’" elements the check visited
+¢÷" elements the check visited
 
 
-¢’
+¢÷
 
-¢’
+¢÷
 
-¢’
+¢÷
 -
-¢÷" constraint applications made
+¢◊" constraint applications made
 
 
-¢÷
+¢◊
 
-¢÷
+¢◊
 
-¢÷
+¢◊
 ,
-¢◊" applications answered false
+¢ÿ" applications answered false
 
 
-¢◊
+¢ÿ
 
-¢◊
+¢ÿ
 
-¢◊
+¢ÿ
 8
-¢ÿ") applications the runtime could not make
+¢Ÿ") applications the runtime could not make
 
 
-¢ÿ
+¢Ÿ
 
-¢ÿ
+¢Ÿ
 
-¢ÿ
+¢Ÿ
 :
-¢Ÿ"+ applications and collections that errored
+¢⁄"+ applications and collections that errored
 
 
-¢Ÿ
+¢⁄
 
-¢Ÿ
+¢⁄
 
-¢Ÿ
+¢⁄
 -
-¢⁄1" by constraint, in name order
+¢€1" by constraint, in name order
 
 
-¢⁄
+¢€
 
 
-¢⁄
+¢€
 
-¢⁄ ,
+¢€ ,
 
-¢⁄/0
+¢€/0
 C
-¢€"4 the one-line total `sysml -self-check` prints last
+¢‹"4 the one-line total `sysml -self-check` prints last
 
 
-¢€
+¢‹
 
-¢€	
+¢‹	
 
-¢€
+¢‹
 ]
-¢	‹"N non-empty if the check could not start: a rule package named is not declared
+¢	›"N non-empty if the check could not start: a rule package named is not declared
 
 
-¢	‹
+¢	›
 
-¢	‹	
+¢	›	
 
-¢	‹
+¢	›
 
 ¢
-›'
+ﬁ'
 
 ¢
-›
+ﬁ
 
 
 ¢
-›
+ﬁ
 
 ¢
-›!
+ﬁ!
 
 ¢
-›$&
+ﬁ$&
 Ç
-£Â ıÚ RecordRunRequest asks for runs of an analysis case to be recorded into the
+£Ê ˆÚ RecordRunRequest asks for runs of an analysis case to be recorded into the
  model. With neither `ranges` nor `runs` the case runs once; `ranges` runs it
  once per row of the ranges as RunSweep does and records each completed row;
  `runs` runs it that many times as RunRuns does a Simulation::MonteCarlo case
  and records each completed run and the sample's conclusion.
 
 
-£Â
+£Ê
 
-£ Ê
+£ Á
 
-£ Ê
+£ Á
 
-£ Ê	
+£ Á	
 
-£ Ê
+£ Á
 H
-£Á "9 qualified name of the analysis case definition or usage
+£Ë "9 qualified name of the analysis case definition or usage
 
 
-£Á
+£Ë
 
-£Á	
+£Ë	
 
-£Á
+£Ë
 M
-£Ë"> part/usage to instantiate as the subject, or a path from one
+£È"> part/usage to instantiate as the subject, or a path from one
 
 
-£Ë
+£È
 
-£Ë	
+£È	
 
-£Ë
+£È
 
-£È
+£Í
 
-£È
+£Í
 
 
-£È
+£Í
 
-£È
+£Í
 
-£È
+£Í
 
-£Í)
+£Î)
 
-£Í
+£Î
 
-£Í$
+£Î$
 
-£Í'(
+£Î'(
 
-£Î
+£Ï
 
-£Î
+£Ï
 
-£Î	
+£Ï	
 
-£Î
+£Ï
 Ö
-£Óv Package the records go into (-record-into); empty is a Records package
+£Ôv Package the records go into (-record-into); empty is a Records package
  beside the package enclosing the case's own.
 
 
-£Ó
+£Ô
 
-£Ó	
+£Ô	
 
-£Ó
+£Ô
 0
-£Ô!"! records a sweep's rows (-sweep)
+£!"! records a sweep's rows (-sweep)
 
 
-£Ô
+£
 
 
-£Ô
+£
 
-£Ô
+£
 
-£Ô 
+£ 
 G
-£"8 records a Monte Carlo sample of this many runs (-runs)
+£Ò"8 records a Monte Carlo sample of this many runs (-runs)
 
 
-£
+£Ò
 
-£
+£Ò
 
-£
+£Ò
 ?
-£	Ò"0 seed of the sample's draws; required with runs
+£	Ú"0 seed of the sample's draws; required with runs
 
 
-£	Ò
+£	Ú
 
 
-£	Ò
+£	Ú
 
-£	Ò
+£	Ú
 
-£	Ò
+£	Ú
 ê
 £
-ÙÄ As in ApplyEditsRequest: a model of several documents is refused unless the
+ıÄ As in ApplyEditsRequest: a model of several documents is refused unless the
  request says it reads the response's `documents`.
 
 
 £
-Ù
+ı
 
 £
-Ù
+ı
 
 £
-Ù
+ı
 É
-§˘ òt RecordRunResponse is the runs' own report, what the model gained, and the
+§˙ ôt RecordRunResponse is the runs' own report, what the model gained, and the
  notation the records were written into.
 
 
-§˘
+§˙
 T
-§ ˚E The runs' own result, one of these by how the request ran the case.
+§ ¸E The runs' own result, one of these by how the request ran the case.
 
 
-§ ˚
+§ ¸
 
-§ ˚
+§ ¸
 
-§ ˚
+§ ¸
 
-§¸
+§˝
 
-§¸
+§˝
 
-§¸
+§˝
 
-§¸
+§˝
 
-§˝
+§˛
 
-§˝
+§˛
 
-§˝
+§˛
 
-§˝
+§˛
 D
-§˛"5 qualified name of the package the records went into
+§ˇ"5 qualified name of the package the records went into
 
 
-§˛
+§ˇ
 
-§˛	
+§ˇ	
 
-§˛
+§ˇ
 A
-§ˇ"2 qualified name of the per-case record definition
+§Ä"2 qualified name of the per-case record definition
 
 
-§ˇ
+§Ä
 
-§ˇ	
+§Ä	
 
-§ˇ
+§Ä
 >
-§Ä"/ qualified names of the records made, in order
+§Å"/ qualified names of the records made, in order
 
 
-§Ä
+§Å
 
 
-§Ä
+§Å
 
-§Ä
+§Å
 
-§Ä
+§Å
 ¢
-§Éí The record declarations generated: the target package's full nesting down
+§Ñí The record declarations generated: the target package's full nesting down
  to it, holding the record definition when new and every record usage.
 
 
-§É
+§Ñ
 
-§É	
+§Ñ	
 
-§É
+§Ñ
 á
-§ã˜ The notation of the document the records merged into, byte-identical to
+§å˜ The notation of the document the records merged into, byte-identical to
  the source outside the package they joined, or the records as a document of
  their own when no document holds the package's nesting. As in
  ApplyEditsResponse, `content` is set for a single-document model alone and
@@ -12776,302 +12778,302 @@ A
  their package with the notation's extension (`Records.sysml`).
 
 
-§ã
+§å
 
-§ã	
+§å	
 
-§ã
+§å
 
-§å(
+§ç(
 
-§å
+§ç
 
 
-§å
+§ç
 
-§å#
+§ç#
 
-§å&'
+§ç&'
 ?
-§	ç"0 rows or runs that failed and were not recorded
+§	é"0 rows or runs that failed and were not recorded
 
 
-§	ç
+§	é
 
-§	ç
+§	é
 
-§	ç
+§	é
 P
 §
-é"A why runs were not recorded, as `sysml -record-run` reports them
+è"A why runs were not recorded, as `sysml -record-run` reports them
 
 
 §
-é
+è
 
 
 §
-é
+è
 
 §
-é
+è
 
 §
-é
+è
 ≠
-§ëù Non-empty when nothing was recorded: the case could not run, no run
+§íù Non-empty when nothing was recorded: the case could not run, no run
  completed, or the records would not analyze cleanly, which leaves the model unchanged.
 
 
-§ë
+§í
 
-§ë	
+§í	
 
-§ë
+§í
 
-§í$
+§ì$
 
-§í
+§ì
 
-§í
+§ì
 
-§í!#
+§ì!#
 
-§ì'
+§î'
 
-§ì
+§î
 
 
-§ì
+§î
 
-§ì!
+§î!
 
-§ì$&
+§î$&
 ’
-§ó≈ Hash of the model with the records in it, cached as a parse request's
+§ò≈ Hash of the model with the records in it, cached as a parse request's
  would be, so the next request can run against the recorded model without
  parsing it again. Empty when nothing was recorded.
 
 
-§ó
+§ò
 
-§ó	
+§ò	
 
-§ó
+§ò
 ©
-•ú ∏ô RunRunsResponse is the table of the runs, one row per run in run order, each
+•ù πô RunRunsResponse is the table of the runs, one row per run in run order, each
  observable's distribution, and for a case its conclusion over the sample.
 
 
-•ú
+•ù
 ï
-• üÖ One row per run: `inputs` carries the run number as `run`, `outputs` what
+• †Ö One row per run: `inputs` carries the run number as `run`, `outputs` what
  the run observed, `verdicts` the case's in-run verdicts.
 
 
-• ü
+• †
 
 
-• ü
+• †
 
-• ü
+• †
 
-• ü
+• †
 î
-•¢"Ñ The observables tabled, in column order: those asked for, else every
+•£"Ñ The observables tabled, in column order: those asked for, else every
  feature the action holds and "clock"; "observed" for a case.
 
 
-•¢
+•£
 
 
-•¢
+•£
 
-•¢
+•£
 
-•¢ !
+•£ !
 
-•£-
+•§-
 
-•£
+•§
 
 
-•£
+•§
 
-•£(
+•§(
 
-•£+,
+•§+,
 á
-•¶x Each distribution and, for a case, its conclusion as the CLI prints them
+•ßx Each distribution and, for a case, its conclusion as the CLI prints them
  under the table; the table itself is `rows`.
 
 
-•¶
+•ß
 
 
-•¶
+•ß
 
-•¶
+•ß
 
-•¶
+•ß
 ö
-•©"ä A case's conclusion over the completed runs: its outputs and verdicts,
+•™"ä A case's conclusion over the completed runs: its outputs and verdicts,
  which every row's verdicts were settled by. Empty for an action.
 
 
-•©
+•™
 
 
-•©
+•™
 
-•©
+•™
 
-•© !
+•™ !
 
-•™ 
+•´ 
 
-•™
+•´
 
 
-•™
+•´
 
-•™
+•´
 
-•™
+•´
 ]
-•¨N Why the case has no conclusion: no run completed, or the sample was refused.
+•≠N Why the case has no conclusion: no run completed, or the sample was refused.
 
 
-•¨
+•≠
 
-•¨	
+•≠	
 
-•¨
+•≠
 [
-•ÆL Set when no run was made at all; a failed run is a row carrying its error.
+•ØL Set when no run was made at all; a failed run is a row carrying its error.
 
 
-•Æ
+•Ø
 
-•Æ	
+•Ø	
 
-•Æ
+•Ø
 
-•Ø&
+•∞&
 
-•Ø
+•∞
 
 
-•Ø
+•∞
 
-•Ø!
+•∞!
 
-•Ø$%
+•∞$%
 
-•	∞$
+•	±$
 
-•	∞
+•	±
 
-•	∞
+•	±
 
-•	∞!#
+•	±!#
 \
 •
-≤#M Every object a row's verdict is about, so each `instance_id` resolves here.
+≥#M Every object a row's verdict is about, so each `instance_id` resolves here.
 
 
 •
-≤
+≥
 
 
 •
-≤
+≥
 
 •
-≤
+≥
 
 •
-≤ "
+≥ "
 
-•≥
+•¥
 
-•≥
+•¥
 
-•≥	
+•¥	
 
-•≥
+•¥
 
-•¥
+•µ
 
-•¥
+•µ
 
-•¥	
+•µ	
 
-•¥
+•µ
 
-•µ
+•∂
 
-•µ
+•∂
 
 
-•µ
+•∂
 
-•µ
+•∂
 
-•µ
+•∂
 =
-•∑. The seed the runs drew from, when they drew.
+•∏. The seed the runs drew from, when they drew.
 
 
-•∑
+•∏
 
 
-•∑
+•∏
 
-•∑
+•∏
 
-•∑
+•∏
 Œ
-¶Ω “æ RunDocumentQueryRequest runs a DocumentQueries::Query the model declares (query_id) or one
+¶æ ”æ RunDocumentQueryRequest runs a DocumentQueries::Query the model declares (query_id) or one
  written in inline_query over a parsed model and its Instantiate objects, binding its parameters.
 
 
-¶Ω
+¶æ
 (
-¶ æ" from ParseFile response
+¶ ø" from ParseFile response
 
 
-¶ æ
+¶ ø
 
-¶ æ	
+¶ ø	
 
-¶ æ
+¶ ø
 ◊
-¶¬« FQN of the document query to run. Fails with NOT_FOUND when the model does
+¶√« FQN of the document query to run. Fails with NOT_FOUND when the model does
  not declare it, and INVALID_ARGUMENT when it declares something else.
  Exactly one of query_id and inline_query is given.
 
 
-¶¬
+¶√
 
-¶¬	
+¶√	
 
-¶¬
+¶√
 ê
-¶≈-Ä Entry-parameter bindings. Repeating a parameter appends to its binding, so
+¶∆-Ä Entry-parameter bindings. Repeating a parameter appends to its binding, so
  a nonscalar parameter can be given several values.
 
 
-¶≈
+¶∆
 
 
-¶≈
+¶∆
 
-¶≈ (
+¶∆ (
 
-¶≈+,
+¶∆+,
 ÿ
-¶Œ» A query expression to run in place of a named query ‚Äî the result
+¶œ» A query expression to run in place of a named query ‚Äî the result
  expression of a `calc def` specializing DocumentQueries::Query, such as
  `Project(WhereType(Descendants(Named("Vehicles")), "PartUsage"), ("name",
  "mass"))` ‚Äî compiled in the model's context with the DocumentQueries
@@ -13081,208 +13083,208 @@ P
  named query's does. Reported as the "inline_document_query" capability.
 
 
-¶Œ
+¶œ
 
-¶Œ	
+¶œ	
 
-¶Œ
+¶œ
 ©
-¶—ô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
+¶“ô Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
  QueryResultView detail. Under the "query_result_view" capability.
 
 
-¶—
+¶“
 
-¶—
+¶“
 
-¶—
+¶“
 T
-ß’ ÿE DocumentQueryBinding binds one entry parameter of a document query.
+ß÷ ŸE DocumentQueryBinding binds one entry parameter of a document query.
 
 
-ß’
+ß÷
 
-ß ÷
+ß ◊
 
-ß ÷
+ß ◊
 
-ß ÷	
+ß ◊	
 
-ß ÷
+ß ◊
 
-ß◊$
+ßÿ$
 
-ß◊
+ßÿ
 
 
-ß◊
+ßÿ
 
-ß◊
+ßÿ
 
-ß◊"#
+ßÿ"#
 ø
-®ﬁ ÚØ DocumentValue is one typed document-query value. A request binds a model
+®ﬂ ÛØ DocumentValue is one typed document-query value. A request binds a model
  element by qualified name in element_id, or an object the service holds in
  object; a response also says what the element is in element_type. `infinity`
  denotes an unbounded multiplicity and is only ever answered, never bound.
 
 
-®ﬁ
+®ﬂ
 
-® ﬂÔ
+® ‡
 
-® ﬂ
+® ‡
 2
-® ‡"# qualified name of a model element
+® ·"# qualified name of a model element
 
 
-® ‡
+® ·
 
 
-® ‡
+® ·
 
-® ‡
+® ·
 
-®·
+®‚
 
-®·
+®‚
 
 
-®·
+®‚
 
-®·
+®‚
 
-®‚
+®„
 
-®‚	
+®„	
 
-®‚
+®„
 
 
-®‚
+®„
 
-®„
+®‰
 
-®„
+®‰
 
 
-®„
+®‰
 
-®„
+®‰
 
-®‰
+®Â
 
-®‰
+®Â
 
-®‰	
+®Â	
 
-®‰
+®Â
 
-®Â
+®Ê
 
-®Â
+®Ê
 
-®Â	
+®Ê	
 
-®Â
+®Ê
 4
-®Ê"% magnitude in a unit, `2290000 [kg]`
+®Á"% magnitude in a unit, `2290000 [kg]`
 
 
-®Ê
+®Á
 
-®Ê
+®Á
 
-®Ê
+®Á
 ?
-®Á "0 a row Verdicts answered; answered, never bound
+®Ë "0 a row Verdicts answered; answered, never bound
 
 
-®Á
+®Ë
 
-®Á
+®Ë
 
-®Á
+®Ë
 B
-®Ë"3 an object Instantiate created; bound and answered
+®È"3 an object Instantiate created; bound and answered
 
 
-®Ë
+®È
 
-®Ë
+®È
 
-®Ë
+®È
 =
-®	È". a row States answered; answered, never bound
+®	Í". a row States answered; answered, never bound
 
 
-®	È
+®	Í
 
-®	È
+®	Í
 
-®	È
+®	Í
 =
 ®
-Í". a row Events answered; answered, never bound
+Î". a row Events answered; answered, never bound
 
 
 ®
-Í
+Î
 
 ®
-Í
+Î
 
 ®
-Í
+Î
 M
-®Ï> An Integer beyond int64, in decimal, as Value.big_int_value.
+®Ì> An Integer beyond int64, in decimal, as Value.big_int_value.
 
 
-®Ï
+®Ì
 
 
-®Ï
+®Ì
 
-®Ï
+®Ì
 <
-®Ó!- An exact Rational, as Value.rational_value.
+®Ô!- An exact Rational, as Value.rational_value.
 
 
-®Ó
+®Ô
 
-®Ó
+®Ô
 
-®Ó 
+®Ô 
 _
-®ÒP Metamodel type of element_id ("PartUsage", ...); answered, ignored when bound.
+®ÚP Metamodel type of element_id ("PartUsage", ...); answered, ignored when bound.
 
 
-®Ò
+®Ú
 
-®Ò	
+®Ú	
 
-®Ò
+®Ú
 À
-©˘ àª DocumentObject is an object the service holds for the model, created by
+©˙ âª DocumentObject is an object the service holds for the model, created by
  Instantiate, as a query binds and answers it. A request names it by path
  when path is set, and by instance_id otherwise; a request setting both must
  name one object by both. A response answers both, and the element the object
  stands for.
 
 
-©˘
+©˙
 w
-© ¸h The object's id, as Instantiate answered it. Fails with NOT_FOUND when no
+© ˝h The object's id, as Instantiate answered it. Fails with NOT_FOUND when no
  object of the model has it.
 
 
-© ¸
+© ˝
 
-© ¸
+© ˝
 
-© ¸
+© ˝
 ò
-©Éà The object by the label a session reaches it under: the qualified name it
+©Ñà The object by the label a session reaches it under: the qualified name it
  was instantiated as (`Garage::car`), its id (`#2`), or a path through the
  feature values of either (`Garage::car.wheels[2]`, `#2.wheels[2]`; indexes
  count from 1). Fails with INVALID_ARGUMENT when the text is no reference or
@@ -13290,191 +13292,191 @@ w
  no object.
 
 
-©É
+©Ñ
 
-©É	
+©Ñ	
 
-©É
+©Ñ
 ⁄
-©á  The usage the object is held under ‚Äî its own definition or usage for an
+©à  The usage the object is held under ‚Äî its own definition or usage for an
  object Instantiate created ‚Äî as an element value with its qualified name
  and metamodel type. Answered, ignored when bound.
 
 
-©á
+©à
 
-©á
+©à
 
-©á
+©à
 £
-™å ¢ì DocumentVerdict is one row a `Verdicts` query answered: an assertion checked
+™ç £ì DocumentVerdict is one row a `Verdicts` query answered: an assertion checked
  on the object at `path`, which the row stands for as its `element`.
 
 
-™å
+™ç
 §
-™ èî The assertion checked, as an element value: the constraint, requirement,
+™ êî The assertion checked, as an element value: the constraint, requirement,
  satisfy usage or verification case, its element_id empty when anonymous.
 
 
-™ è
+™ ê
 
-™ è
+™ ê
 
-™ è
+™ ê
 O
-™ë@ "constraint", "requirement", "satisfaction" or "verification".
+™í@ "constraint", "requirement", "satisfaction" or "verification".
 
 
-™ë
+™í
 
-™ë	
+™í	
 
-™ë
+™í
 †
-™îê The assertion as written ("assert constraint massKnown", "satisfy Range by
+™ïê The assertion as written ("assert constraint massKnown", "satisfy Range by
  cruise", "verification Tests::massTest"), naming an anonymous one.
 
 
-™î
+™ï
 
-™î	
+™ï	
 
-™î
+™ï
 û
-™óé The object checked, by path from the element the query was bound to
+™òé The object checked, by path from the element the query was bound to
  ("Garage::car.wheels[2]"); the element's own qualified name for itself.
 
 
-™ó
+™ò
 
-™ó	
+™ò	
 
-™ó
+™ò
 4
-™ô% "holds", "violated" or "undecided".
+™ö% "holds", "violated" or "undecided".
 
 
-™ô
+™ö
 
-™ô	
+™ö	
 
-™ô
+™ö
 T
-™õE The condition that evaluated to false, as written; empty otherwise.
+™úE The condition that evaluated to false, as written; empty otherwise.
 
 
-™õ
+™ú
 
-™õ	
+™ú	
 
-™õ
+™ú
 Q
-™ùB Why the assertion is violated or undecided; empty when it holds.
+™ûB Why the assertion is violated or undecided; empty when it holds.
 
 
-™ù
+™û
 
-™ù	
+™û	
 
-™ù
+™û
 Ã
-™°#º The verdict kinds ("pass", "fail", "inconclusive", "error") of the
+™¢#º The verdict kinds ("pass", "fail", "inconclusive", "error") of the
  verification cases verifying the requirement the row is about; a
  verification row's own kind. Empty for a constraint.
 
 
-™°
+™¢
 
 
-™°
+™¢
 
-™°
+™¢
 
-™°!"
+™¢!"
  
-´ß ∏∫ DocumentState is one row a `States` query answered: an active leaf state of
+´® π∫ DocumentState is one row a `States` query answered: an active leaf state of
  the state machine `object` exhibits, which the row stands for as its `element`
  when the model declares it.
 
 
-´ß
+´®
 R
-´ ©C The object in the state, with the path the session reaches it by.
+´ ™C The object in the state, with the path the session reaches it by.
 
 
-´ ©
+´ ™
 
-´ ©
+´ ™
 
-´ ©
+´ ™
 m
-´¨^ The state machine, by the name the object exhibits it under (`lp`), else
+´≠^ The state machine, by the name the object exhibits it under (`lp`), else
  its declared name.
 
 
-´¨
+´≠
 
-´¨	
+´≠	
 
-´¨
+´≠
 '
-´Æ The leaf state's name.
+´Ø The leaf state's name.
 
 
-´Æ
+´Ø
 
-´Æ	
+´Ø	
 
-´Æ
+´Ø
 Y
-´∞J The leaf state's path in its machine, composite states first (`on.dim`).
+´±J The leaf state's path in its machine, composite states first (`on.dim`).
 
 
-´∞
+´±
 
-´∞	
+´±	
 
-´∞
+´±
 v
-´≥g The leaf state's declaration as an element value; empty when the machine
+´¥g The leaf state's declaration as an element value; empty when the machine
  declares no element for it.
 
 
-´≥
+´¥
 
-´≥
+´¥
 
-´≥
+´¥
 R
-´µC The orthogonal region the leaf is declared in; empty outside one.
+´∂C The orthogonal region the leaf is declared in; empty outside one.
 
 
-´µ
+´∂
 
-´µ	
+´∂	
 
-´µ
+´∂
 Z
-´∑ K The composite states enclosing the leaf, outermost first; each is active.
+´∏ K The composite states enclosing the leaf, outermost first; each is active.
 
 
-´∑
+´∏
 
 
-´∑
+´∏
 
-´∑
+´∏
 
-´∑
+´∏
 á
-¨º Ïx DocumentEvent is one row an `Events` query answered: one record of the
+¨Ω Ìx DocumentEvent is one row an `Events` query answered: one record of the
  session's trace, in the order the run made it.
 
 
-¨º
+¨Ω
 º
-¨ √¨ "accept", "send", "transition", "entry", "exit", "do", "choice", "guard" or
+¨ ƒ¨ "accept", "send", "transition", "entry", "exit", "do", "choice", "guard" or
  "terminate" for a state machine's records; an action's run adds "step" (a
  token arriving at a node), "wait" (a token parking at an accept node),
  "assign" (a feature written), "decide" (a decision node resolved) and
@@ -13482,595 +13484,595 @@ Z
  node taking a message and its "send" a message posted.
 
 
-¨ √
+¨ ƒ
 
-¨ √	
+¨ ƒ	
 
-¨ √
+¨ ƒ
 û
-¨∆é The clock's instant when the record was made: a quantity in the clock's
+¨«é The clock's instant when the record was made: a quantity in the clock's
  unit when the library reduces one, else a bare real of clock units.
 
 
-¨∆
+¨«
 
-¨∆
+¨«
 
-¨∆
+¨«
 ú
-¨…å The object whose behavior made the record; unset for the run's own
+¨ å The object whose behavior made the record; unset for the run's own
  records (a due-order choice, a message posted from outside the model).
 
 
-¨…
+¨ 
 
-¨…
+¨ 
 
-¨…
+¨ 
 ó
-¨Ãá The behavior the record is about, by the name the object exhibits it
+¨Õá The behavior the record is about, by the name the object exhibits it
  under, else its declared name; empty for the run's own records.
 
 
-¨Ã
+¨Õ
 
-¨Ã	
+¨Õ	
 
-¨Ã
+¨Õ
 ù
-¨œç The state entered, exited or stepped by an entry, exit or do record; the
+¨–ç The state entered, exited or stepped by an entry, exit or do record; the
  action node a wait, assign, decide or action accept record is at.
 
 
-¨œ
+¨–
 
-¨œ	
+¨–	
 
-¨œ
+¨–
 «
-¨”∑ A fired transition's source and target states; a step's source node (empty
+¨‘∑ A fired transition's source and target states; a step's source node (empty
  where the token's flow starts) and the node it arrived at; a decide's
  branch taken, as `taken` names it.
 
 
-¨”
+¨‘
 
-¨”	
+¨‘	
 
-¨”
+¨‘
 
-¨‘
+¨’
 
-¨‘
+¨’
 
-¨‘	
+¨’	
 
-¨‘
+¨’
 s
-¨◊d The object a send was addressed to; unset for every other kind and a
+¨ÿd The object a send was addressed to; unset for every other kind and a
  send addressed to no object.
 
 
-¨◊
+¨ÿ
 
-¨◊
+¨ÿ
 
-¨◊
+¨ÿ
 ì
-¨⁄É The signal or event accepted or sent, the trigger a transition fired on, or
+¨€É The signal or event accepted or sent, the trigger a transition fired on, or
  the message type or trigger a wait record waits for.
 
 
-¨⁄
+¨€
 
-¨⁄	
+¨€	
 
-¨⁄
+¨€
 [
-¨	‹L An accept's payload, one `name = value` entry per parameter in name order.
+¨	›L An accept's payload, one `name = value` entry per parameter in name order.
 
 
-¨	‹
+¨	›
 
 
-¨	‹
+¨	›
 
-¨	‹
+¨	›
 
-¨	‹
+¨	›
 •
 ¨
-ﬂ$ï A choice's alternatives, in the order they were offered, and the one taken;
+‡$ï A choice's alternatives, in the order they were offered, and the one taken;
  a decide's branches as `<position>-><target node>`, and the one taken.
 
 
 ¨
-ﬂ
+‡
 
 
 ¨
-ﬂ
+‡
 
 ¨
-ﬂ
+‡
 
 ¨
-ﬂ!#
+‡!#
 
-¨‡
+¨·
 
-¨‡
+¨·
 
-¨‡	
+¨·	
 
-¨‡
+¨·
 :
-¨‚+ The line the trace prints for the record.
+¨„+ The line the trace prints for the record.
 
 
-¨‚
+¨„
 
-¨‚	
+¨„	
 
-¨‚
+¨„
 Á
-¨Ê◊ The action token a step, wait, assign, decide or action accept record is
+¨Á◊ The action token a step, wait, assign, decide or action accept record is
  about, and the executor step (1-based) that made the record; 0 for a record
  of neither (a state machine's, a send from outside the model).
 
 
-¨Ê
+¨Á
 
-¨Ê
+¨Á
 
-¨Ê
+¨Á
 
-¨Á
+¨Ë
 
-¨Á
+¨Ë
 
-¨Á
+¨Ë
 
-¨Á
+¨Ë
 u
-¨Íf The feature an assign record wrote and the value it holds since, as the
+¨Îf The feature an assign record wrote and the value it holds since, as the
  run's outputs carry values.
 
 
-¨Í
+¨Î
 
-¨Í	
+¨Î	
 
-¨Í
+¨Î
 
-¨Î
+¨Ï
 
-¨Î
+¨Ï
 
-¨Î
+¨Ï
 
-¨Î
+¨Ï
 T
-≠Ô ÒE DocumentQueryColumn is one projected property, in projection order.
+≠ ÚE DocumentQueryColumn is one projected property, in projection order.
 
 
-≠Ô
+≠
 
-≠ 
+≠ Ò
 
-≠ 
+≠ Ò
 
-≠ 	
+≠ Ò	
 
-≠ 
+≠ Ò
 \
-ÆÙ ˆM DocumentQueryCell is one row's values for one column, in the query's order.
+Æı ˜M DocumentQueryCell is one row's values for one column, in the query's order.
 
 
-ÆÙ
+Æı
 
-Æ ı$
+Æ ˆ$
 
-Æ ı
+Æ ˆ
 
 
-Æ ı
+Æ ˆ
 
-Æ ı
+Æ ˆ
 
-Æ ı"#
+Æ ˆ"#
 s
-Ø˙ Åd DocumentQueryRow is one selected element and its projected cells, one per
+Ø˚ Çd DocumentQueryRow is one selected element and its projected cells, one per
  column in column order.
 
 
-Ø˙
+Ø˚
 ù
-Ø ˇç The selected element itself, an element value with its qualified name; an
+Ø Äç The selected element itself, an element value with its qualified name; an
  object value for a row over an object the service holds; a verdict value
  for a row `Verdicts` answered; a state value for a row `States` answered;
  an event value for a row `Events` answered.
 
 
-Ø ˇ
+Ø Ä
 
-Ø ˇ
+Ø Ä
 
-Ø ˇ
+Ø Ä
 
-ØÄ'
+ØÅ'
 
-ØÄ
+ØÅ
 
 
-ØÄ
+ØÅ
 
-ØÄ"
+ØÅ"
 
-ØÄ%&
+ØÅ%&
 °
-∞á çë RunDocumentQueryResponse is the query's answer: its projected columns and its
+∞à éë RunDocumentQueryResponse is the query's answer: its projected columns and its
  rows, both in the deterministic order the engine reports. A query that
  selects nothing answers with no rows; a query that could not be run fails the
  call with the status its failure maps to.
 
 
-∞á 
+∞à 
 
-∞ à+
+∞ â+
 
-∞ à
-
-
-∞ à
-
-∞ à&
-
-∞ à)*
-
-∞â%
-
-∞â
+∞ â
 
 
-∞â
+∞ â
 
-∞â 
+∞ â&
 
-∞â#$
+∞ â)*
+
+∞ä%
+
+∞ä
+
+
+∞ä
+
+∞ä 
+
+∞ä#$
 Ò
-∞å· The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
+∞ç· The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
  that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
 
 
-∞å
+∞ç
 
-∞å	
+∞ç	
 
-∞å
+∞ç
 Õ
-±ë ìΩ QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
+±í îΩ QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
  detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 
 
-±ë
+±í
 
-± í
+± ì
 
-± í
+± ì
 
-± í	
+± ì	
 
-± í
+± ì
 ƒ
-≤ó ¢¥ QueryOutcome is the record behind a document query that could not be run, an error
+≤ò £¥ QueryOutcome is the record behind a document query that could not be run, an error
  detail of the failed call: a pathError or modelError at its step, as -json's checks[].outcome.
 
 
-≤ó
+≤ò
 ,
-≤ ò" "pathError" or "modelError"
+≤ ô" "pathError" or "modelError"
 
 
-≤ ò
+≤ ô
 
-≤ ò	
+≤ ô	
 
-≤ ò
+≤ ô
 P
-≤ô"A the step the outcome is reported at, as "Named(Observatory::x)"
+≤ö"A the step the outcome is reported at, as "Named(Observatory::x)"
 
 
-≤ô
+≤ö
 
-≤ô	
+≤ö	
 
-≤ô
+≤ö
 @
-≤ö%"1 a pathError's failures, one per failing element
+≤õ%"1 a pathError's failures, one per failing element
 
 
-≤ö
+≤õ
 
 
-≤ö
+≤õ
 
-≤ö 
+≤õ 
 
-≤ö#$
+≤õ#$
 (
-≤õ%" a modelError's findings
+≤ú%" a modelError's findings
 
 
-≤õ
+≤ú
 
 
-≤õ
+≤ú
 
-≤õ 
+≤ú 
 
-≤õ#$
+≤ú#$
 C
-≤ú*"4 a modelError's path failures from the same fan-out
+≤ù*"4 a modelError's path failures from the same fan-out
 
 
-≤ú
+≤ù
 
 
-≤ú
+≤ù
 
-≤ú%
+≤ù%
 
-≤ú()
+≤ù()
 …
-≤üπ The detail is bounded to fit a status trailer: the lists above hold the first
+≤†π The detail is bounded to fit a status trailer: the lists above hold the first
  few of a fan-out, and these count how many there were in all (the CLI's -json record carries every one).
 
 
-≤ü
+≤†
 
-≤ü
+≤†
 
-≤ü
+≤†
 
-≤†
+≤°
 
-≤†
+≤°
 
-≤†
+≤°
 
-≤†
+≤°
 
-≤° 
+≤¢ 
 
-≤°
+≤¢
 
-≤°
+≤¢
 
-≤°
+≤¢
 ù
-≥¶ ™ç QueryFailure is one failure of one step on one element: what the step
+≥ß ´ç QueryFailure is one failure of one step on one element: what the step
  expected, and what the model holds where the path stopped resolving.
 
 
-≥¶
+≥ß
 
-≥ ß
+≥ ®
 
-≥ ß
+≥ ®
 
-≥ ß	
+≥ ®	
 
-≥ ß
+≥ ®
 
-≥®
+≥©
 
-≥®
+≥©
 
-≥®	
+≥©	
 
-≥®
+≥©
 
-≥©
+≥™
 
-≥©
+≥™
 
-≥©
+≥™
 
-≥©
+≥™
 û
-¥Æ πé QueryFrontier is what the model holds where the path stopped: the last
+¥Ø ∫é QueryFrontier is what the model holds where the path stopped: the last
  element that resolved and what it offers in place of what was asked.
 
 
-¥Æ
+¥Ø
 8
-¥ Ø") empty when nothing on the path resolved
+¥ ∞") empty when nothing on the path resolved
 
 
-¥ Ø
+¥ ∞
 
-¥ Ø	
+¥ ∞	
 
-¥ Ø
+¥ ∞
 6
-¥∞+"' its members, when a name was expected
+¥±+"' its members, when a name was expected
 
 
-¥∞
+¥±
 
 
-¥∞
+¥±
 
-¥∞&
+¥±&
 
-¥∞)*
+¥±)*
 :
-¥±-"+ its features, when a feature was expected
+¥≤-"+ its features, when a feature was expected
 
 
-¥±
+¥≤
 
 
-¥±
+¥≤
 
-¥± (
+¥≤ (
 
-¥±+,
+¥≤+,
 K
-¥≤"< the relationship kinds there are, when a kind was expected
+¥≥"< the relationship kinds there are, when a kind was expected
 
 
-¥≤
+¥≥
 
 
-¥≤
+¥≥
 
-¥≤
+¥≥
 
-¥≤
+¥≥
 ?
-¥≥"0 the closest spelling, when a name was expected
+¥¥"0 the closest spelling, when a name was expected
 
 
-¥≥
+¥¥
 
-¥≥	
+¥¥	
 
-¥≥
+¥¥
 «
-¥∂∑ Bounded to fit a status trailer: members, features and kinds hold the nearest spellings
+¥∑∑ Bounded to fit a status trailer: members, features and kinds hold the nearest spellings
  only, and these count how many there were in all (the CLI's -json record carries every one).
 
 
-¥∂
+¥∑
 
-¥∂
+¥∑
 
-¥∂
+¥∑
 
-¥∑
+¥∏
 
-¥∑
+¥∏
 
-¥∑
+¥∏
 
-¥∑
+¥∏
 
-¥∏
+¥π
 
-¥∏
+¥π
 
-¥∏
+¥π
 
-¥∏
+¥π
 
-µª æ
+µº ø
 
-µª
+µº
 
-µ º
+µ Ω
 
-µ º
+µ Ω
 
-µ º	
+µ Ω	
 
-µ º
+µ Ω
 
-µΩ
+µæ
 
-µΩ
+µæ
 
-µΩ	
+µæ	
 
-µΩ
+µæ
 
-∂¿ √
+∂¡ ƒ
 
-∂¿
+∂¡
 
-∂ ¡
+∂ ¬
 
-∂ ¡
+∂ ¬
 
-∂ ¡	
+∂ ¬	
 
-∂ ¡
+∂ ¬
 -
-∂¬" empty for an untyped feature
+∂√" empty for an untyped feature
 
 
-∂¬
+∂√
 
-∂¬	
+∂√	
 
-∂¬
+∂√
 ≠
-∑« Ãù QueryFinding is one finding about an element at a step: a constraint the
+∑» Õù QueryFinding is one finding about an element at a step: a constraint the
  model violates (ambiguousName, multiplicity, typing, unit) and what was observed.
 
 
-∑«
+∑»
 
-∑ »
+∑ …
 
-∑ »
+∑ …
 
-∑ »	
+∑ …	
 
-∑ »
+∑ …
 
-∑…
+∑ 
 
-∑…
+∑ 
 
-∑…	
+∑ 	
 
-∑…
+∑ 
 
-∑ 
+∑À
 
-∑ 
+∑À
 
-∑ 	
+∑À	
 
-∑ 
+∑À
 
-∑À
+∑Ã
 
-∑À
+∑Ã
 
-∑À	
+∑Ã	
 
-∑À
+∑Ã
 Â
-∏— ›’ RenderDocumentRequest renders a named document ‚Äî a part def specializing
+∏“ ﬁ’ RenderDocumentRequest renders a named document ‚Äî a part def specializing
  DocumentQueries::Document ‚Äî to Markdown or HTML. A document binds its
  queries' parameters in the model, so the request carries none.
 
 
-∏—
+∏“
 (
-∏ “" from ParseFile response
+∏ ”" from ParseFile response
 
 
-∏ “
+∏ ”
 
-∏ “	
+∏ ”	
 
-∏ “
+∏ ”
 †
-∏’ê FQN of the document to render. Fails with NOT_FOUND when the model does
+∏÷ê FQN of the document to render. Fails with NOT_FOUND when the model does
  not declare it, and INVALID_ARGUMENT when it declares something else.
 
 
-∏’
+∏÷
 
-∏’	
+∏÷	
 
-∏’
+∏÷
 á
-∏‹˜ Form to render: "markdown" (the default when empty), "html", the
+∏›˜ Form to render: "markdown" (the default when empty), "html", the
  standalone page with the default stylesheet that the CLI's -doc-form html
  writes, or "asciidoc", the document the CLI's -doc-form asciidoc writes
  (under the render_document_asciidoc capability). Any other form fails
@@ -14078,2347 +14080,2347 @@ K
  offered here.
 
 
-∏‹
+∏›
 
-∏‹	
+∏›	
 
-∏‹
+∏›
 Ö
-π„ Îı RenderDocumentResponse carries the rendered document in the form requested,
+π‰ Ïı RenderDocumentResponse carries the rendered document in the form requested,
  byte-for-byte what the CLI's -render-document writes: markdown for the
  Markdown form, html for the HTML form, asciidoc for the AsciiDoc form, the
  others left empty.
 
 
-π„
+π‰
 
-π ‰
+π Â
 
-π ‰
+π Â
 
-π ‰	
+π Â	
 
-π ‰
+π Â
 
-πÂ
+πÊ
 
-πÂ
+πÊ
 
-πÂ	
+πÊ	
 
-πÂ
+πÊ
 
-πÊ
+πÁ
 
-πÊ
+πÁ
 
-πÊ	
+πÁ	
 
-πÊ
+πÁ
 ’
-πÍ≈ The file a rendered set writes this document to in the requested form
+πÎ≈ The file a rendered set writes this document to in the requested form
  (-render-documents), which the other documents' links to it name.
  Populated under the render_document_file_name capability.
 
 
-πÍ
+πÎ
 
-πÍ	
+πÎ	
 
-πÍ
+πÎ
 [
-∫Ó óL RenderViewRequest names a declared view or targeted pseudo-view to render.
+∫Ô òL RenderViewRequest names a declared view or targeted pseudo-view to render.
 
 
-∫Ó
+∫Ô
 
-∫ Ô
+∫ 
 
-∫ Ô
+∫ 
 
-∫ Ô	
+∫ 	
 
-∫ Ô
+∫ 
 Q
-∫ÒB A qualified view name or "#<kind>:<qualified name>" pseudo-view.
+∫ÚB A qualified view name or "#<kind>:<qualified name>" pseudo-view.
 
 
-∫Ò
+∫Ú
 
-∫Ò	
+∫Ú	
 
-∫Ò
+∫Ú
 W
-∫ÛH "" or "minimal" (the default), or "full", as view.ParsePorts reads it.
+∫ÙH "" or "minimal" (the default), or "full", as view.ParsePorts reads it.
 
 
-∫Û
+∫Ù
 
-∫Û	
+∫Ù	
 
-∫Û
+∫Ù
 Ç
-∫¯Ú Optional notation elements to draw besides those the view's rendering
+∫˘Ú Optional notation elements to draw besides those the view's rendering
  shows, as view.ShownOf reads them: "parameter-symbols", "port-symbols",
  "compartments", "edge-labels", "keywords", "multiplicities", "typings",
  "qualifiers", or "all".
 
 
-∫¯
+∫˘
 
 
-∫¯
+∫˘
 
-∫¯
+∫˘
 
-∫¯
+∫˘
 î
-∫˚Ñ How many levels of nested elements to draw below each exposed element,
+∫¸Ñ How many levels of nested elements to draw below each exposed element,
  overriding the depth the view states; 0 draws every level.
 
 
-∫˚
+∫¸
 
-∫˚
+∫¸
 
-∫˚
+∫¸
 Ò
-∫Å· How a tree rendering folds a node's owned members into compartment rows,
+∫Ç· How a tree rendering folds a node's owned members into compartment rows,
  as view.ParseCompartments reads it: "" or "positioned" (the default, only
  the layout-less members of a tree some Layout positions), "most" (every
  owned usage no Layout, nested definition or package keeps a node) or
  "ports" (the port usages with the ports nested under them).
 
 
-∫Å
+∫Ç
 
-∫Å	
+∫Ç	
 
-∫Å
+∫Ç
 æ
-∫ÑÆ Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
+∫ÖÆ Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
  QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
 
 
-∫Ñ
+∫Ö
 
-∫Ñ	
+∫Ö	
 
-∫Ñ
+∫Ö
 ô
-∫áâ Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
+∫àâ Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
  as -render-palette names them; empty draws in black and white.
 
 
-∫á
+∫à
 
-∫á	
+∫à	
 
-∫á
+∫à
 Å
-∫är Drawing style of the dot or mermaid form, as -render-style names them:
+∫ãr Drawing style of the dot or mermaid form, as -render-style names them:
  "" or "pilot" (the default), or "cameo".
 
 
-∫ä
+∫ã
 
-∫ä	
+∫ã	
 
-∫ä
+∫ã
 î
-∫	çÑ How the dot or plantuml form routes its edges, as -render-lines names
+∫	éÑ How the dot or plantuml form routes its edges, as -render-lines names
  them: "" or "splines" (the default), "ortho" or "polyline".
 
 
-∫	ç
+∫	é
 
-∫	ç	
+∫	é	
 
-∫	ç
+∫	é
 ì
 ∫
-êÉ Flow direction of a graph-shaped form: "TB", "LR", "RL" or "BT"; empty
+ëÉ Flow direction of a graph-shaped form: "TB", "LR", "RL" or "BT"; empty
  leaves each kind's default, which is what the CLI writes.
 
 
 ∫
-ê
+ë
 
 ∫
-ê	
+ë	
 
 ∫
-ê
+ë
 •
-∫ìï Source link template of each node and edge, as -render-link takes it:
+∫îï Source link template of each node and edge, as -render-link takes it:
  placeholders {file}, {line}, {col}, {qname} and {id}; empty writes no links.
 
 
-∫ì
+∫î
 
-∫ì	
+∫î	
 
-∫ì
+∫î
 £
-∫ñì Where a graph form of a positioned view puts the nodes no layout places,
+∫óì Where a graph form of a positioned view puts the nodes no layout places,
  as -render-unplaced names them: "" or "omit" (the default), or "strip".
 
 
-∫ñ
+∫ó
 
-∫ñ	
+∫ó	
 
-∫ñ
+∫ó
 Y
-ªö ≤J RenderViewResponse carries all machine-readable fields of the rendering.
+ªõ ≥J RenderViewResponse carries all machine-readable fields of the rendering.
 
 
-ªö
+ªõ
 
-ª õ
+ª ú
 
-ª õ
+ª ú
 
-ª õ	
+ª ú	
 
-ª õ
+ª ú
 
-ªú
+ªù
 
-ªú
+ªù
 
-ªú	
+ªù	
 
-ªú
+ªù
 
-ªù
+ªû
 
-ªù
+ªû
 
-ªù	
+ªû	
 
-ªù
+ªû
 Ñ
-ª† u Nodes are flattened with parents before children; each node is listed once,
+ª° u Nodes are flattened with parents before children; each node is listed once,
  and ids are unique within a rendering.
 
 
-ª†
+ª°
 
 
-ª†
+ª°
 
-ª†
+ª°
 
-ª†
+ª°
 
-ª° 
+ª¢ 
 
-ª°
-
-
-ª°
-
-ª°
-
-ª°
-
-ª¢
-
-ª¢
+ª¢
 
 
-ª¢
+ª¢
 
-ª¢
+ª¢
 
-ª¢
+ª¢
 
-ª£
+ª£
 
-ª£
+ª£
 
 
-ª£
+ª£
 
-ª£
+ª£
 
-ª£
+ª£
+
+ª§
+
+ª§
+
+
+ª§
+
+ª§
+
+ª§
 6
-ª•' Unset when the view states no canvas.
+ª¶' Unset when the view states no canvas.
 
 
-ª•
+ª¶
 
-ª•
+ª¶
 
-ª•
+ª¶
 
-ª¶ 
+ªß 
 
-ª¶
-
-
-ª¶
-
-ª¶
-
-ª¶
-
-ª	ß
-
-ª	ß
+ªß
 
 
-ª	ß
+ªß
 
-ª	ß
+ªß
 
-ª	ß
+ªß
+
+ª	®
+
+ª	®
+
+
+ª	®
+
+ª	®
+
+ª	®
 I
 ª
-©: The optional notation elements drawn, in registry order.
+™: The optional notation elements drawn, in registry order.
 
 
 ª
-©
+™
 
 
 ª
-©
+™
 
 ª
-©
+™
 
 ª
-©
+™
 Z
-ª´K The view frame round a graph-shaped rendering; unset for a frameless one.
+ª¨K The view frame round a graph-shaped rendering; unset for a frameless one.
 
 
-ª´
+ª¨
 
-ª´
+ª¨
 
-ª´
+ª¨
 ≠
-ªÆù The rendering written in RenderViewRequest.form, byte for byte what the CLI's
+ªØù The rendering written in RenderViewRequest.form, byte for byte what the CLI's
  -render writes at no particular width; empty when the request names no form.
 
 
-ªÆ
+ªØ
 
-ªÆ	
+ªØ	
 
-ªÆ
+ªØ
 ë
-ª±)Å A QVTSView::QueryResult view's query, source, outcome and provenance, in that
+ª≤)Å A QVTSView::QueryResult view's query, source, outcome and provenance, in that
  order, above its rows; empty for any other view.
 
 
-ª±
+ª≤
 
 
-ª±
+ª≤
 
-ª±#
+ª≤#
 
-ª±&(
+ª≤&(
 [
-ºµ ∏L RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
+º∂ πL RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 
 
-ºµ
+º∂
 
-º ∂
+º ∑
 
-º ∂
+º ∑
 
-º ∂	
+º ∑	
 
-º ∂
+º ∑
 
-º∑
+º∏
 
-º∑
+º∏
 
-º∑	
+º∏	
 
-º∑
+º∏
 Ú
-ΩΩ √‚ RenderFrame is the view frame of SysML v2 ¬ß8.2.3.26: the name compartment's
+Ωæ ƒ‚ RenderFrame is the view frame of SysML v2 ¬ß8.2.3.26: the name compartment's
  name and view definition, and the lines of the three information
  compartments (exposes top right, filters bottom left, annotations bottom right).
 
 
-ΩΩ
+Ωæ
 
-Ω æ
+Ω ø
 
-Ω æ
+Ω ø
 
-Ω æ	
+Ω ø	
 
-Ω æ
+Ω ø
 
-Ωø
+Ω¿
 
-Ωø
+Ω¿
 
-Ωø	
+Ω¿	
 
-Ωø
+Ω¿
 
-Ω¿
+Ω¡
 
-Ω¿
-
-
-Ω¿
-
-Ω¿
-
-Ω¿
-
-Ω¡
-
-Ω¡
+Ω¡
 
 
-Ω¡
+Ω¡
 
-Ω¡
+Ω¡
 
-Ω¡
+Ω¡
 
-Ω¬"
+Ω¬
 
-Ω¬
+Ω¬
 
 
-Ω¬
+Ω¬
 
-Ω¬
+Ω¬
 
-Ω¬ !
+Ω¬
+
+Ω√"
+
+Ω√
+
+
+Ω√
+
+Ω√
+
+Ω√ !
 C
-æ∆ Ë4 RenderNode is one flattened node of the rendering.
+æ« È4 RenderNode is one flattened node of the rendering.
 
 
-æ∆
+æ«
 
-æ «
+æ »
 
-æ «
+æ »
 
-æ «	
+æ »	
 
-æ «
+æ »
 
-æ»
+æ…
 
-æ»
+æ…
 
-æ»	
+æ…	
 
-æ»
+æ…
 
-æ…
+æ 
 
-æ…
+æ 
 
-æ…	
+æ 	
 
-æ…
+æ 
 
-æ 
+æÀ
 
-æ 
+æÀ
 
-æ 
+æÀ
 
-æ 
+æÀ
 
-æÀ
+æÃ
 
-æÀ
+æÃ
 
-æÀ	
+æÃ	
 
-æÀ
+æÃ
 
-æÃ
+æÕ
 
-æÃ
+æÕ
 
-æÃ	
+æÕ	
 
-æÃ
+æÕ
 
-æÕ
+æŒ
 
-æÕ
+æŒ
 
-æÕ	
+æŒ	
 
-æÕ
+æŒ
 
-æŒ
+æœ
 
-æŒ
+æœ
 
-æŒ
+æœ
 
-æŒ
+æœ
 
-æœ
+æ–
 
-æœ
+æ–
 
-æœ	
+æ–	
 
-æœ
+æ–
 
-æ	–!
+æ	—!
 
-æ	–
+æ	—
 
 
-æ	–
+æ	—
 
-æ	–
+æ	—
 
-æ	– 
+æ	— 
 
 æ
-—
+“
 
 æ
-—
+“
 
 æ
-—
+“
 
 æ
-—
+“
 j
-æ”[ Unset when no layout annotates the node; unplaced when the layout only folds or hides it.
+æ‘[ Unset when no layout annotates the node; unplaced when the layout only folds or hides it.
 
 
-æ”
+æ‘
 
-æ”
+æ‘
 
-æ”
+æ‘
 
-æ‘
+æ’
 
-æ‘
+æ’
 
-æ‘
+æ’
 
-æ‘
+æ’
 ú
-æ◊å The compartment of the parent node this node is drawn as a row of
+æÿå The compartment of the parent node this node is drawn as a row of
  ("attributes", "parts", "ports", ...); unset for a node drawn as a box.
 
 
-æ◊
+æÿ
 
-æ◊	
+æÿ	
 
-æ◊
+æÿ
 €
-æ€À The owner the node is drawn or listed under has the usage through typing,
+æ‹À The owner the node is drawn or listed under has the usage through typing,
  subclassification or subsetting rather than declares it; the notation
  prefixes its name with `^`. `name` stays the bare name.
 
 
-æ€
+æ‹
 
-æ€
+æ‹
 
-æ€
+æ‹
 ı
-æﬂÂ Set on an item box drawn on a connection line (a flow, succession flow or
+æ‡Â Set on an item box drawn on a connection line (a flow, succession flow or
  message whose ends are the connection's): "right" when the item goes toward
  the line's second end, "left" toward its first. Empty for every other node.
 
 
-æﬂ
+æ‡
 
-æﬂ	
+æ‡	
 
-æﬂ
+æ‡
 c
-æ·T The state's substates run in parallel; a label writes ¬´parallel¬ª under the name.
+æ‚T The state's substates run in parallel; a label writes ¬´parallel¬ª under the name.
 
 
-æ·
+æ‚
 
-æ·
+æ‚
 
-æ·
+æ‚
 û
-æ‰é The element's EffectiveID, the id a written form's {id} anchor carries.
+æÂé The element's EffectiveID, the id a written form's {id} anchor carries.
  Empty when no element declares it; `id` is local to this rendering.
 
 
-æ‰
+æÂ
 
-æ‰	
+æÂ	
 
-æ‰
+æÂ
 æ
-æÁÆ The notation outline derived from the node's metaclass: "rectangle", "rounded",
+æËÆ The notation outline derived from the node's metaclass: "rectangle", "rounded",
  "stadium", "actor", "note", "diamond", "circle", "ring", "cross", "bar", "history", "item".
 
 
-æÁ
+æË
 
-æÁ	
+æË	
 
-æÁ
+æË
 B
-øÎ ı3 RenderPort is a feature drawn on a node's border.
+øÏ ˆ3 RenderPort is a feature drawn on a node's border.
 
 
-øÎ
+øÏ
 
-ø Ï
+ø Ì
 
-ø Ï
+ø Ì
 
-ø Ï	
+ø Ì	
 
-ø Ï
+ø Ì
 
-øÌ
+øÓ
 
-øÌ
+øÓ
 
-øÌ	
+øÓ	
 
-øÌ
+øÓ
 
-øÓ
+øÔ
 
-øÓ
+øÔ
 
-øÓ	
+øÔ	
 
-øÓ
+øÔ
 
-øÔ
+ø
 
-øÔ
+ø
 
-øÔ	
+ø	
 
-øÔ
+ø
 u
-øÒf The node's owner has the port from its type rather than declares it; drawn with a `^` before `name`.
+øÚf The node's owner has the port from its type rather than declares it; drawn with a `^` before `name`.
 
 
-øÒ
+øÚ
 
-øÒ
+øÚ
 
-øÒ
+øÚ
 y
-øÙj The feature's EffectiveID, as in a written form's {id} anchor.
+øıj The feature's EffectiveID, as in a written form's {id} anchor.
  Empty when no element declares the port.
 
 
-øÙ
+øı
 
-øÙ	
+øı	
 
-øÙ
+øı
 Q
-¿¯ ÜB RenderEdge joins two rendered nodes and may connect their ports.
+¿˘ áB RenderEdge joins two rendered nodes and may connect their ports.
 
 
-¿¯
+¿˘
 
-¿ ˘
+¿ ˙
 
-¿ ˘
+¿ ˙
 
-¿ ˘	
+¿ ˙	
 
-¿ ˘
+¿ ˙
 
-¿˙
+¿˚
 
-¿˙
+¿˚
 
-¿˙	
+¿˚	
 
-¿˙
+¿˚
 
-¿˚
+¿¸
 
-¿˚
+¿¸
 
-¿˚	
+¿¸	
 
-¿˚
+¿¸
 
-¿¸
+¿˝
 
-¿¸
+¿˝
 
-¿¸	
+¿˝	
 
-¿¸
+¿˝
 
-¿˝
+¿˛
 
-¿˝
+¿˛
 
-¿˝	
+¿˛	
 
-¿˝
+¿˛
 
-¿˛
+¿ˇ
 
-¿˛
+¿ˇ
 
-¿˛	
+¿ˇ	
 
-¿˛
+¿ˇ
 
-¿ˇ
+¿Ä
 
-¿ˇ
+¿Ä
 
-¿ˇ	
+¿Ä	
 
-¿ˇ
+¿Ä
 
-¿Ä
+¿Å
 
-¿Ä
+¿Å
 
-¿Ä
+¿Å
 
-¿Ä
+¿Å
 
-¿Å!
+¿Ç!
 
-¿Å
+¿Ç
 
 
-¿Å
+¿Ç
 
-¿Å
+¿Ç
 
-¿Å 
+¿Ç 
 
-¿	Ç
+¿	É
 
-¿	Ç
+¿	É
 
-¿	Ç
+¿	É
 
-¿	Ç
+¿	É
 |
 ¿
-Öm The connection's EffectiveID, as in a written form's {id} anchor.
+Üm The connection's EffectiveID, as in a written form's {id} anchor.
  Empty when no element declares the edge.
 
 
 ¿
-Ö
+Ü
 
 ¿
-Ö	
+Ü	
 
 ¿
-Ö
+Ü
 I
-¡â í: RenderGeometry locates a node on the rendering's canvas.
+¡ä ì: RenderGeometry locates a node on the rendering's canvas.
 
 
-¡â
+¡ä
 
-¡ ä
+¡ ã
 
-¡ ä
+¡ ã
 
-¡ ä	
-
-
-¡ ä
-
-¡ã
-
-¡ã
-
-¡ã	
+¡ ã	
 
 
-¡ã
+¡ ã
 
-¡å
+¡å
 
-¡å
+¡å
 
-¡å	
-
-¡å
+¡å	
 
-¡ç
 
-¡ç
-
-¡ç	
-
-¡ç
+¡å
 
-¡é
+¡ç
 
-¡é
+¡ç
 
-¡é
+¡ç	
 
-¡é
+¡ç
 
-¡è
+¡é
 
-¡è
+¡é
 
-¡è
+¡é	
 
-¡è
+¡é
+
+¡è
+
+¡è
+
+¡è
+
+¡è
+
+¡ê
+
+¡ê
+
+¡ê
+
+¡ê
 _
-¡ëP The layout places nothing (it only folds or hides): x and y carry no position.
+¡íP The layout places nothing (it only folds or hides): x and y carry no position.
 
 
-¡ë
+¡í
 
-¡ë
+¡í
 
-¡ë
+¡í
 A
-¬ï ö2 RenderCanvas is the rendering's drawing surface.
+¬ñ õ2 RenderCanvas is the rendering's drawing surface.
 
 
-¬ï
+¬ñ
 
-¬ ñ
+¬ ó
 
-¬ ñ
+¬ ó
 
-¬ ñ	
+¬ ó	
 
-¬ ñ
+¬ ó
 
-¬ó
+¬ò
 
-¬ó
+¬ò
 
-¬ó	
+¬ò	
 
-¬ó
+¬ò
 
-¬ò
+¬ô
 
-¬ò
+¬ô
 
-¬ò	
+¬ô	
 
-¬ò
+¬ô
 
-¬ô
+¬ö
 
-¬ô
+¬ö
 
-¬ô
+¬ö
 
-¬ô
+¬ö
 G
-√ù •8 RenderStyle is the optional styling of a node or edge.
+√û ¶8 RenderStyle is the optional styling of a node or edge.
 
 
-√ù
+√û
 
-√ û
+√ ü
 
-√ û
+√ ü
 
-√ û	
+√ ü	
 
-√ û
+√ ü
 
-√ü
+√†
 
-√ü
+√†
 
-√ü	
+√†	
 
-√ü
+√†
 
-√†
+√°
 
-√†
+√°
 
-√†	
+√°	
 
-√†
+√°
 
-√°
+√¢
 
-√°
+√¢
 
-√°	
+√¢	
 
-√°
+√¢
 
-√¢
+√£
 
-√¢
+√£
 
-√¢	
+√£	
 
-√¢
+√£
 
-√£
+√§
 
-√£
+√§
 
-√£
+√§
 
-√£
+√§
 
-√§
+√•
 
-√§
+√•
 
-√§
+√•
 
-√§
+√•
 K
-ƒ® ´< RenderPoint is a route waypoint on the rendering's canvas.
+ƒ© ¨< RenderPoint is a route waypoint on the rendering's canvas.
 
 
-ƒ®
+ƒ©
 
-ƒ ©
+ƒ ™
 
-ƒ ©
+ƒ ™
 
-ƒ ©	
-
-
-ƒ ©
-
-ƒ™
-
-ƒ™
-
-ƒ™	
+ƒ ™	
 
 
-ƒ™
+ƒ ™
+
+ƒ´
+
+ƒ´
+
+ƒ´	
+
+
+ƒ´
 =
-≈Æ ±. RenderRow is one row of a tabular rendering.
+≈Ø ≤. RenderRow is one row of a tabular rendering.
 
 
-≈Æ
+≈Ø
 
-≈ Ø
+≈ ∞
 
-≈ Ø
+≈ ∞
 
 
-≈ Ø
+≈ ∞
 
-≈ Ø
+≈ ∞
 
-≈ Ø
+≈ ∞
 
-≈∞
+≈±
 
-≈∞
+≈±
 
-≈∞
+≈±
 
-≈∞
+≈±
 J
-∆¥ ø; RenderNote is a note box drawn on the rendering's canvas.
+∆µ ¿; RenderNote is a note box drawn on the rendering's canvas.
 
 
-∆¥
+∆µ
 
-∆ µ
+∆ ∂
 
-∆ µ
+∆ ∂
 
-∆ µ	
+∆ ∂	
 
-∆ µ
+∆ ∂
 
-∆∂
+∆∑
 
-∆∂
+∆∑
 
-∆∂	
+∆∑	
 
-∆∂
+∆∑
 
-∆∑
+∆∏
 
-∆∑
+∆∏
 
-∆∑	
+∆∏	
 
-∆∑
+∆∏
 
-∆∏
+∆π
 
-∆∏
+∆π
 
-∆∏	
+∆π	
 
-∆∏
+∆π
 
-∆π
+∆∫
 
-∆π
+∆∫
 
-∆π	
-
-
-∆π
-
-∆∫
-
-∆∫
-
-∆∫	
+∆∫	
 
 
-∆∫
+∆∫
 
-∆ª
+∆ª
 
-∆ª
+∆ª
 
-∆ª	
-
-∆ª
+∆ª	
 
-∆º
 
-∆º
-
-∆º	
-
-∆º
+∆ª
 
-∆Ω
+∆º
 
-∆Ω
+∆º
 
-∆Ω
+∆º	
 
-∆Ω
+∆º
 
-∆	æ
+∆Ω
 
-∆	æ
+∆Ω
 
-∆	æ
+∆Ω	
 
-∆	æ
+∆Ω
+
+∆æ
+
+∆æ
+
+∆æ
+
+∆æ
+
+∆	ø
+
+∆	ø
+
+∆	ø
+
+∆	ø
 X
-«¬ ∆I ExportGraphsRequest names the behavior whose lowered graph is exported.
+«√ «I ExportGraphsRequest names the behavior whose lowered graph is exported.
 
 
-«¬
+«√
 
-« √
+« ƒ
 
-« √
+« ƒ
 
-« √	
+« ƒ	
 
-« √
+« ƒ
 S
-«≈D Qualified name of an action or state machine, definition or usage.
+«∆D Qualified name of an action or state machine, definition or usage.
 
 
-«≈
+«∆
 
-«≈	
+«∆	
 
-«≈
+«∆
 Ê
-»À “÷ ExportGraphsResponse carries the `graphs:<version>` form: the lowered
+»Ã ”÷ ExportGraphsResponse carries the `graphs:<version>` form: the lowered
  ActionGraph/StateGraph IR of the subject and of every behavior it performs,
  as canonical JSON ‚Äî the same bytes an external engine is sent.
 
 
-»À
+»Ã
 G
-» Õ8 The form, as canonical JSON with one trailing newline.
+» Œ8 The form, as canonical JSON with one trailing newline.
 
 
-» Õ
+» Œ
 
-» Õ	
+» Œ	
 
-» Õ
+» Œ
 J
-»œ; The version of the form, the `version` field of the JSON.
+»–; The version of the form, the `version` field of the JSON.
 
 
-»œ
+»–
 
-»œ
+»–
 
-»œ
+»–
 :
-»—+ The subject's qualified name as resolved.
+»“+ The subject's qualified name as resolved.
 
 
-»—
+»“
 
-»—	
+»“	
 
-»—
+»“
 ï
-…÷ ‰Ö ImportDataRequest is the data `sysml -import` sets the feature values of, one
+…◊ ÂÖ ImportDataRequest is the data `sysml -import` sets the feature values of, one
  file per -import, applied in order as one edit each.
 
 
-…÷
+…◊
 
-… ◊
+… ÿ
 
-… ◊
+… ÿ
 
-… ◊	
+… ÿ	
 
-… ◊
+… ÿ
 k
-…⁄"\ The files, in the order they are applied; each is read as its own format
+…€"\ The files, in the order they are applied; each is read as its own format
  and mapping say.
 
 
-…⁄
+…€
 
 
-…⁄
+…€
 
-…⁄
+…€
 
-…⁄ !
+…€ !
 ü
-…›è What each row is made into, as -import-as: "values", the default, sets the
+…ﬁè What each row is made into, as -import-as: "values", the default, sets the
  features of the element the row names; nothing else is supported.
 
 
-…›
+…ﬁ
 
-…›	
+…ﬁ	
 
-…›
+…ﬁ
 y
-…‡j Report the values the imports would set, changing nothing; the documents
+…·j Report the values the imports would set, changing nothing; the documents
  and model hash are then unset.
 
 
-…‡
+…·
 
-…‡
+…·
 
-…‡
+…·
 ¶
-…„ñ Accept every edited document in documents when the model has several;
+…‰ñ Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-…„
+…‰
 
-…„
+…‰
 
-…„
+…‰
 é
- Ë Ò DataImport is one data file: its name, which names the format by extension
+ È Ú DataImport is one data file: its name, which names the format by extension
  and the file in what goes wrong, and its content.
 
 
- Ë
+ È
 
-  È
+  Í
 
-  È
+  Í
 
-  È	
+  Í	
 
-  È
+  Í
 
- Í
+ Î
 
- Í
+ Î
 
- Í	
+ Î	
 
- Í
+ Î
 z
- Ìk Read the content as csv, tsv, json or jsonl rather than as the name's
+ Ók Read the content as csv, tsv, json or jsonl rather than as the name's
  extension says, as -import-format.
 
 
- Ì
+ Ó
 
- Ì	
+ Ó	
 
- Ì
+ Ó
 ô
- â The JSON mapping onto elements and features the content is read by, as the
+ Òâ The JSON mapping onto elements and features the content is read by, as the
  file -import-map names; empty for the content's own header.
 
 
- 
+ Ò
 
- 	
+ Ò	
 
- 
+ Ò
 U
-ÀÙ ÅF ImportDataResponse is what the imports set, and the model they made.
+Àı ÇF ImportDataResponse is what the imports set, and the model they made.
 
 
-ÀÙ
+Àı
 w
-À ˜"h One per import, in order; unset when the model refuses an import, with
+À ¯"h One per import, in order; unset when the model refuses an import, with
  error set and nothing changed.
 
 
-À ˜
+À ¯
 
 
-À ˜
+À ¯
 
-À ˜
+À ¯
 
-À ˜ !
+À ¯ !
 V
-À˘(G The edited documents, as ApplyEdits answers them; unset on a dry run.
+À˙(G The edited documents, as ApplyEdits answers them; unset on a dry run.
 
 
-À˘
+À˙
 
 
-À˘
+À˙
 
-À˘#
+À˙#
 
-À˘&'
+À˙&'
 P
-À˚A The edited content of a one-document model; unset on a dry run.
+À¸A The edited content of a one-document model; unset on a dry run.
 
 
-À˚
+À¸
 
-À˚	
+À¸	
 
-À˚
+À¸
 W
-À˝H The hash of the imported model, parsed and cached; unset on a dry run.
+À˛H The hash of the imported model, parsed and cached; unset on a dry run.
 
 
-À˝
+À˛
 
-À˝	
+À˛	
 
-À˝
+À˛
 ^
-ÀˇO Why the import was refused, "" when it was made; the model is then unchanged.
+ÀÄO Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-Àˇ
+ÀÄ
 
-Àˇ	
+ÀÄ	
 
-Àˇ
+ÀÄ
 
-ÀÄ&
+ÀÅ&
 
-ÀÄ
+ÀÅ
 
 
-ÀÄ
+ÀÅ
 
-ÀÄ!
+ÀÅ!
 
-ÀÄ$%
+ÀÅ$%
 ñ
-ÃÖ äÜ ImportedFile is what one data file set: the values, the elements they were
+ÃÜ ãÜ ImportedFile is what one data file set: the values, the elements they were
  set on, and each assignment as `sysml -import` lists it.
 
 
-ÃÖ
+ÃÜ
 
-Ã Ü
+Ã á
 
-Ã Ü
+Ã á
 
-Ã Ü	
+Ã á	
 
-Ã Ü
+Ã á
 
-Ãá
+Ãà
 
-Ãá
+Ãà
 
-Ãá
+Ãà
 
-Ãá
+Ãà
 
-Ãà
+Ãâ
 
-Ãà
+Ãâ
 
-Ãà
+Ãâ
 
-Ãà
+Ãâ
 
-Ãâ)
+Ãä)
 
-Ãâ
+Ãä
 
 
-Ãâ
+Ãä
 
-Ãâ$
+Ãä$
 
-Ãâ'(
+Ãä'(
 à
-Õë ò¯ ImportedValue is one assignment: the qualified name of the element, the
+Õí ô¯ ImportedValue is one assignment: the qualified name of the element, the
  feature set, the literal it is set to, the qualified name of the inherited
  feature redefined to set it ("" when the element declares the feature), where
  in the data it came from, and the line `sysml -import` reports it as. A
  redefinition made only to reach a nested inherited feature sets no value.
 
 
-Õë
+Õí
 
-Õ í
+Õ ì
 
-Õ í
+Õ ì
 
-Õ í	
+Õ ì	
 
-Õ í
+Õ ì
 
-Õì
+Õî
 
-Õì
+Õî
 
-Õì	
+Õî	
 
-Õì
+Õî
 
-Õî
+Õï
 
-Õî
+Õï
 
-Õî	
+Õï	
 
-Õî
+Õï
 
-Õï
+Õñ
 
-Õï
+Õñ
 
-Õï	
+Õñ	
 
-Õï
+Õñ
 
-Õñ
+Õó
 
-Õñ
+Õó
 
-Õñ	
+Õó	
 
-Õñ
+Õó
 
-Õó
+Õò
 
-Õó
+Õò
 
-Õó	
+Õò	
 
-Õó
+Õò
 c
-Œõ ™T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
+Œú ´T ImportDiagramRequest is the edited draw.io file and the model whose view it draws.
 
 
-Œõ
+Œú
 
-Œ ú
+Œ ù
 
-Œ ú
+Œ ù
 
-Œ ú	
+Œ ù	
 
-Œ ú
+Œ ù
 x
-Œüi The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
+Œ†i The draw.io file's text, as RenderView form "drawio" wrote it and draw.io
  saved it, compressed or not.
 
 
-Œü
+Œ†
 
-Œü	
+Œ†	
 
-Œü
+Œ†
 c
-Œ°T The view to import when the file has several pages; empty for the one page's view.
+Œ¢T The view to import when the file has several pages; empty for the one page's view.
 
 
-Œ°
+Œ¢
 
-Œ°	
+Œ¢	
 
-Œ°
+Œ¢
 Z
-Œ£K Write the annotations beside the elements rather than in the view's body.
+Œ§K Write the annotations beside the elements rather than in the view's body.
 
 
-Œ£
+Œ§
 
-Œ£
+Œ§
 
-Œ£
+Œ§
 ß
-Œ¶ó Report the edits the import would make and the notation they amount to,
+Œßó Report the edits the import would make and the notation they amount to,
  changing nothing: no model is parsed or cached, and the model hash is unset.
 
 
-Œ¶
+Œß
 
-Œ¶
+Œß
 
-Œ¶
+Œß
 ¶
-Œ©ñ Accept every edited document in documents when the model has several;
+Œ™ñ Accept every edited document in documents when the model has several;
  without it, a model of several documents is refused as ApplyEdits refuses it.
 
 
-Œ©
+Œ™
 
-Œ©
+Œ™
 
-Œ©
+Œ™
 ~
-œÆ »o ImportDiagramResponse is what the import made of the file, what it left
+œØ …o ImportDiagramResponse is what the import made of the file, what it left
  alone, and the model the edits made.
 
 
-œÆ
+œØ
 <
-œ ∞- The view the file draws, by qualified name.
+œ ±- The view the file draws, by qualified name.
 
 
-œ ∞
+œ ±
 
-œ ∞	
+œ ±	
 
-œ ∞
+œ ±
 ù
-œ≥!ç The edits, in file order, one per annotation changed or element renamed;
+œ¥!ç The edits, in file order, one per annotation changed or element renamed;
  those of an import the model refuses too, none of which was made.
 
 
-œ≥
+œ¥
 
 
-œ≥
+œ¥
 
-œ≥
+œ¥
 
-œ≥ 
+œ¥ 
 `
-œµ Q Elements the file names that the rendering lacks; their cells are not imported.
+œ∂ Q Elements the file names that the rendering lacks; their cells are not imported.
 
 
-œµ
+œ∂
 
 
-œµ
+œ∂
 
-œµ
+œ∂
 
-œµ
+œ∂
 M
-œ∑> Ids of cells naming no element; nothing is created for them.
+œ∏> Ids of cells naming no element; nothing is created for them.
 
 
-œ∑
+œ∏
 
 
-œ∑
+œ∏
 
-œ∑
+œ∏
 
-œ∑
+œ∏
 Q
-œπB Elements whose cells the file lost; nothing is deleted for them.
+œ∫B Elements whose cells the file lost; nothing is deleted for them.
 
 
-œπ
+œ∫
 
 
-œπ
+œ∫
 
-œπ
+œ∫
 
-œπ
+œ∫
 Z
-œªK Changes the file shows that no edit carries, a refused rename among them.
+œºK Changes the file shows that no edit carries, a refused rename among them.
 
 
-œª
+œº
 
 
-œª
+œº
 
-œª
+œº
 
-œª
+œº
 j
-œæ([ The edited documents, as ApplyEdits answers them; none when the file
+œø([ The edited documents, as ApplyEdits answers them; none when the file
  differs in nothing.
 
 
-œæ
+œø
 
 
-œæ
+œø
 
-œæ#
+œø#
 
-œæ&'
+œø&'
 <
-œ¿- The edited content of a one-document model.
+œ¡- The edited content of a one-document model.
 
 
-œ¿
+œ¡
 
-œ¿	
+œ¡	
 
-œ¿
+œ¡
 à
-œ√y The hash of the imported model, parsed and cached; the request's when the
+œƒy The hash of the imported model, parsed and cached; the request's when the
  file differs in nothing, unset on a dry run.
 
 
-œ√
+œƒ
 
-œ√	
+œƒ	
 
-œ√
+œƒ
 ^
-œ	≈O Why the import was refused, "" when it was made; the model is then unchanged.
+œ	∆O Why the import was refused, "" when it was made; the model is then unchanged.
 
 
-œ	≈
+œ	∆
 
-œ	≈	
+œ	∆	
 
-œ	≈
+œ	∆
 I
 œ
-«': The errors behind a refusal, as ApplyEdits answers them.
+»': The errors behind a refusal, as ApplyEdits answers them.
 
 
 œ
-«
+»
 
 
 œ
-«
+»
 
 œ
-«!
+»!
 
 œ
-«$&
+»$&
 [
-–À ÿL DiagramEdit is one edit a diagram import makes, from one cell of the file.
+–Ã ŸL DiagramEdit is one edit a diagram import makes, from one cell of the file.
 
 
-–À
+–Ã
 q
-– Œb The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
+– œb The annotation written: "Layout", "Route", "Style", "Canvas", "Note" or
  "Picture"; or "Rename".
 
 
-– Œ
+– œ
 
-– Œ	
+– œ	
 
-– Œ
+– œ
 k
-–—\ What the edit is about: the element's qualified name, an edge's ends, or
+–“\ What the edit is about: the element's qualified name, an edge's ends, or
  "" for the page.
 
 
-–—
+–“
 
-–—	
+–“	
 
-–—
+–“
 5
-–”& The name a rename gives the element.
+–‘& The name a rename gives the element.
 
 
-–”
+–‘
 
-–”	
+–‘	
 
-–”
+–‘
 T
-–’E The cell's label, which names an element no qualified name reaches.
+–÷E The cell's label, which names an element no qualified name reaches.
 
 
-–’
+–÷
 
-–’	
+–÷	
 
-–’
+–÷
 ?
-–◊0 The id of the file's cell the edit comes from.
+–ÿ0 The id of the file's cell the edit comes from.
 
 
-–◊
+–ÿ
 
-–◊	
+–ÿ	
 
-–◊
+–ÿ
 ∞
-—‹ Ù† CompareResultsRequest runs the configurations a tool's results sidecar indexes
+—› ı† CompareResultsRequest runs the configurations a tool's results sidecar indexes
  ‚Äî the JSON `sysml -migration-results` writes ‚Äî against the migrated model.
 
 
-—‹
+—›
 
-— ›
+— ﬁ
 
-— ›
+— ﬁ
 
-— ›	
+— ﬁ	
 
-— ›
+— ﬁ
 .
-—ﬂ The results sidecar, as JSON.
+—‡ The results sidecar, as JSON.
 
 
-—ﬂ
+—‡
 
-—ﬂ	
+—‡	
 
-—ﬂ
+—‡
 ä
-—‚{ The configurations compared, by qualified or simple name, as -action names
+—„{ The configurations compared, by qualified or simple name, as -action names
  them; every indexed configuration when empty.
 
 
-—‚
+—„
 
 
-—‚
+—„
 
-—‚
+—„
 
-—‚
+—„
 É
-—Ât The runs made of every configuration when positive, as -runs; else each
+—Êt The runs made of every configuration when positive, as -runs; else each
  configuration's own numberOfRuns, or one.
 
 
-—Â
+—Ê
 
-—Â
+—Ê
 
-—Â
+—Ê
 å
-—Ë} The seed the runs derive theirs from, as -seed; without one, runs that draw
+—È} The seed the runs derive theirs from, as -seed; without one, runs that draw
  at random are refused unless draws fixes them.
 
 
-—Ë
+—È
 
 
-—Ë
+—È
 
-—Ë
+—È
 
-—Ë
+—È
 ä
-—Î{ The draw policy replacing every configuration's durationSimulationMode when
+—Ï{ The draw policy replacing every configuration's durationSimulationMode when
  set, as -draws: random, min, max or average.
 
 
-—Î
+—Ï
 
-—Î	
+—Ï	
 
-—Î
+—Ï
 s
-—Ó!d The clock step replacing every configuration's when set, as -clock-step;
+—Ô!d The clock step replacing every configuration's when set, as -clock-step;
  0 is a continuous clock.
 
 
-—Ó
+—Ô
 
 
-—Ó
+—Ô
 
-—Ó
+—Ô
 
-—Ó 
+—Ô 
 À
-—Ú&ª The stored observables compared, each with the feature of the run that
+—Û&ª The stored observables compared, each with the feature of the run that
  answers it, as -observe; without any, every stored observable is read from
  the target's feature of its own name.
 
 
-—Ú
+—Û
 
 
-—Ú
+—Û
 
-—Ú!
+—Û!
 
-—Ú$%
+—Û$%
 
-—Û
+—Ù
 
-—Û
+—Ù
 
-—Û	
+—Ù	
 
-—Û
+—Ù
 ´
-“¯ ˚õ ObservablePair is a stored observable and the feature of the run that answers
+“˘ ¸õ ObservablePair is a stored observable and the feature of the run that answers
  it; an empty feature is the target's feature of the observable's own name.
 
 
-“¯
+“˘
 
-“ ˘
+“ ˙
 
-“ ˘
+“ ˙
 
-“ ˘	
+“ ˙	
 
-“ ˘
+“ ˙
 
-“˙
+“˚
 
-“˙
+“˚
 
-“˙	
+“˚	
 
-“˙
+“˚
 t
-”ˇ äe CompareResultsResponse is one comparison per configuration, in the order the
+”Ä ãe CompareResultsResponse is one comparison per configuration, in the order the
  sidecar indexes them.
 
 
-”ˇ
+”Ä
 
-” Ä6
+” Å6
 
-” Ä
+” Å
 
 
-” Ä"
+” Å"
 
-” Ä#1
+” Å#1
 
-” Ä45
+” Å45
 K
-”Ç< The tool the sidecar records as the source of the results.
+”É< The tool the sidecar records as the source of the results.
 
 
-”Ç
+”É
 
-”Ç	
+”É	
 
-”Ç
+”É
 O
-”Ñ@ Why nothing was compared, "" when the configurations were run.
+”Ö@ Why nothing was compared, "" when the configurations were run.
 
 
-”Ñ
+”Ö
 
-”Ñ	
+”Ö	
 
-”Ñ
+”Ö
 
-”Ö&
+”Ü&
 
-”Ö
-
-
-”Ö
-
-”Ö!
-
-”Ö$%
-
-”Ü#
-
-”Ü
-
-”Ü
-
-”Ü!"
-
-”á
-
-”á
-
-”á	
-
-”á
-
-”à
-
-”à
-
-”à	
-
-”à
-
-”â
-
-”â
+”Ü
 
 
-”â
+”Ü
 
-”â
+”Ü!
 
-”â
+”Ü$%
+
+”á#
+
+”á
+
+”á
+
+”á!"
+
+”à
+
+”à
+
+”à	
+
+”à
+
+”â
+
+”â
+
+”â	
+
+”â
+
+”ä
+
+”ä
+
+
+”ä
+
+”ä
+
+”ä
 _
-‘ç ÆP ConfigurationComparison is one configuration's runs beside the tool's results.
+‘é ØP ConfigurationComparison is one configuration's runs beside the tool's results.
 
 
-‘ç
+‘é
 
-‘ é
+‘ è
 
-‘ é
+‘ è
 
-‘ é	
+‘ è	
 
-‘ é
+‘ è
 
-‘è
+‘ê
 
-‘è
+‘ê
 
-‘è	
+‘ê	
 
-‘è
+‘ê
 \
-‘ëM The migrated behavior the configuration performs, "" when it performs none.
+‘íM The migrated behavior the configuration performs, "" when it performs none.
 
 
-‘ë
+‘í
 
-‘ë	
+‘í	
 
-‘ë
+‘í
 P
-‘ìA The feature of the configuration the observables are read from.
+‘îA The feature of the configuration the observables are read from.
 
 
-‘ì
+‘î
 
-‘ì	
+‘î	
 
-‘ì
+‘î
 
-‘î
+‘ï
 
-‘î
+‘ï
 
-‘î	
+‘ï	
 
-‘î
+‘ï
 ¶
-‘óñ holds when runs complete and observables compare; undecided when some do not;
+‘òñ holds when runs complete and observables compare; undecided when some do not;
  fails when a run fails; unresolved when the configuration cannot run.
 
 
-‘ó
+‘ò
 
-‘ó	
+‘ò	
 
-‘ó
+‘ò
 S
-‘ôD Why the configuration could not be run, when status is unresolved.
+‘öD Why the configuration could not be run, when status is unresolved.
 
 
-‘ô
+‘ö
 
-‘ô	
+‘ö	
 
-‘ô
+‘ö
 G
-‘õ8 The runs the tool stored, and over how many snapshots.
+‘ú8 The runs the tool stored, and over how many snapshots.
 
 
-‘õ
+‘ú
 
-‘õ
+‘ú
 
-‘õ
+‘ú
 
-‘ú
+‘ù
 
-‘ú
+‘ù
 
-‘ú
+‘ù
 
-‘ú
+‘ù
 @
-‘	û1 The runs OpenSysML made and how many completed.
+‘	ü1 The runs OpenSysML made and how many completed.
 
 
-‘	û
+‘	ü
 
-‘	û
+‘	ü
 
-‘	û
+‘	ü
 
 ‘
-ü
+†
 
 ‘
-ü
+†
 
 ‘
-ü
+†
 
 ‘
-ü
+†
 
-‘†
+‘°
 
-‘†
+‘°
 
-‘†	
+‘°	
 
-‘†
+‘°
 Y
-‘¢J The seed the runs derived theirs from; unset when the runs drew nothing.
+‘£J The seed the runs derived theirs from; unset when the runs drew nothing.
 
 
-‘¢
+‘£
 
 
-‘¢
+‘£
 
-‘¢
+‘£
 
-‘¢
+‘£
 
-‘£
+‘§
 
-‘£
+‘§
 
-‘£	
+‘§	
 
-‘£
+‘§
 :
-‘•+ One row per run, as RunSweep tables them.
+‘¶+ One row per run, as RunSweep tables them.
 
 
-‘•
+‘¶
 
 
-‘•
+‘¶
 
-‘•
+‘¶
 
-‘•
+‘¶
 
-‘¶#
+‘ß#
 
-‘¶
-
-
-‘¶
-
-‘¶
-
-‘¶ "
-
-‘ß1
-
-‘ß
+‘ß
 
 
-‘ß
+‘ß
 
-‘ß +
+‘ß
 
-‘ß.0
+‘ß "
+
+‘®1
+
+‘®
+
+
+‘®
+
+‘® +
+
+‘®.0
 q
-‘™b The errors failed runs ended in, deduplicated, and the notes on the
+‘´b The errors failed runs ended in, deduplicated, and the notes on the
  configuration and its runs.
 
 
-‘™
+‘´
 
 
-‘™
+‘´
 
-‘™
+‘´
 
-‘™
+‘´
 
-‘´
+‘¨
 
-‘´
+‘¨
 
 
-‘´
+‘¨
 
-‘´
+‘¨
 
-‘´
+‘¨
 F
-‘≠7 The comparison as `sysml -compare-results` prints it.
+‘Æ7 The comparison as `sysml -compare-results` prints it.
 
 
-‘≠
+‘Æ
 
 
-‘≠
+‘Æ
 
-‘≠
+‘Æ
 
-‘≠
+‘Æ
 ≤
-’≥ Ã¢ ObservableComparison is one observable: the tool's distribution beside the
+’¥ Õ¢ ObservableComparison is one observable: the tool's distribution beside the
  runs' with the relative difference of each statistic, or why they are not
  compared.
 
 
-’≥
+’¥
 
-’ ¥
+’ µ
 
-’ ¥
+’ µ
 
-’ ¥	
+’ µ	
 
-’ ¥
+’ µ
 
-’µ
+’∂
 
-’µ
+’∂
 
-’µ	
+’∂	
 
-’µ
+’∂
 A
-’∑2 The unit the runs' numbers came in, "" for none.
+’∏2 The unit the runs' numbers came in, "" for none.
 
 
-’∑
+’∏
 
-’∑	
+’∏	
 
-’∑
+’∏
 €
-’ª À The tool's distribution, unset when it stored no number; pooled when it
+’º À The tool's distribution, unset when it stored no number; pooled when it
  was pooled from summaries, so only count and mean are known; unstored
  when the tool stored no result at all to compare against.
 
 
-’ª
+’º
 
-’ª
+’º
 
-’ª
+’º
 
-’º
+’Ω
 
-’º
+’Ω
 
-’º
+’Ω
 
-’º
+’Ω
 
-’Ω
+’æ
 
-’Ω
+’æ
 
-’Ω
+’æ
 
-’Ω
+’æ
 ô
-’¿â The distribution of the completed runs, unset when they are not compared;
+’¡â The distribution of the completed runs, unset when they are not compared;
  produced is how many runs produced a number for the feature.
 
 
-’¿
+’¡
 
-’¿
+’¡
 
-’¿
+’¡
 
-’¡
+’¬
 
-’¡
+’¬
 
-’¡
+’¬
 
-’¡
+’¬
 à
-’ƒy Whether the runs were made and are reported, false when the tool stored no
+’≈y Whether the runs were made and are reported, false when the tool stored no
  observable of the name or no number for it.
 
 
-’ƒ
+’≈
 
-’ƒ
+’≈
 
-’ƒ
+’≈
 ì
-’	«&É The relative difference of each statistic, unset without both
+’	»&É The relative difference of each statistic, unset without both
  distributions; a pooled tool distribution compares the mean alone.
 
 
-’	«
+’	»
 
-’	« 
+’	» 
 
-’	«#%
+’	»#%
 Ñ
 ’
- u The per-statistic comparison of the Simulation::MonteCarlo case the
+Àu The per-statistic comparison of the Simulation::MonteCarlo case the
  observable is analysed by, unset when none is.
 
 
 ’
- 
+À
 
 ’
- 
+À
 
 ’
- 
+À
 
-’À
+’Ã
 
-’À
+’Ã
 
 
-’À
+’Ã
 
-’À
+’Ã
 
-’À
+’Ã
 ~
-÷– ÿo ComparedDistribution is a distribution of numbers by its statistics; a pooled
+÷— Ÿo ComparedDistribution is a distribution of numbers by its statistics; a pooled
  one sets count and mean alone.
 
 
-÷–
+÷—
 
-÷ —
+÷ “
 
-÷ —
+÷ “
 
-÷ —
+÷ “
 
-÷ —
+÷ “
 
-÷“
+÷”
 
-÷“
+÷”
 
-÷“	
+÷”	
 
-÷“
+÷”
 
-÷”
+÷‘
 
-÷”
+÷‘
 
-÷”	
+÷‘	
 
-÷”
+÷‘
 
-÷‘
+÷’
 
-÷‘
+÷’
 
-÷‘	
+÷’	
 
-÷‘
+÷’
 
-÷’
+÷÷
 
-÷’
+÷÷
 
-÷’	
+÷÷	
 
-÷’
+÷÷
 
-÷÷
+÷◊
 
-÷÷
+÷◊
 
-÷÷	
+÷◊	
 
-÷÷
+÷◊
 
-÷◊
+÷ÿ
 
-÷◊
+÷ÿ
 
-÷◊	
+÷ÿ	
 
-÷◊
+÷ÿ
 á
-◊‹ ‚x StatisticDifference is the relative difference of each statistic as a signed
+◊› „x StatisticDifference is the relative difference of each statistic as a signed
  percentage, "" where it is not compared.
 
 
-◊‹
+◊›
 
-◊ ›
+◊ ﬁ
 
-◊ ›
+◊ ﬁ
 
-◊ ›	
+◊ ﬁ	
 
-◊ ›
+◊ ﬁ
 
-◊ﬁ
+◊ﬂ
 
-◊ﬁ
+◊ﬂ
 
-◊ﬁ	
+◊ﬂ	
 
-◊ﬁ
+◊ﬂ
 
-◊ﬂ
+◊‡
 
-◊ﬂ
+◊‡
 
-◊ﬂ	
+◊‡	
 
-◊ﬂ
+◊‡
 
-◊‡
+◊·
 
-◊‡
+◊·
 
-◊‡	
+◊·	
 
-◊‡
+◊·
 
-◊·
+◊‚
 
-◊·
+◊‚
 
-◊·	
+◊‚	
 
-◊·
+◊‚
 ß
-ÿÊ Íó CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
+ÿÁ Îó CaseStatistics compares the statistics a Simulation::MonteCarlo case declares
  of an observable with the tool's pooled values, one row per statistic.
 
 
-ÿÊ
+ÿÁ
 
-ÿ Á
+ÿ Ë
 
-ÿ Á
+ÿ Ë
 
-ÿ Á	
+ÿ Ë	
 
-ÿ Á
+ÿ Ë
 
-ÿË"
+ÿÈ"
 
-ÿË
-
-
-ÿË
-
-ÿË
-
-ÿË !
-
-ÿÈ
-
-ÿÈ
+ÿÈ
 
 
-ÿÈ
+ÿÈ
 
-ÿÈ
+ÿÈ
 
-ÿÈ
+ÿÈ !
+
+ÿÍ
+
+ÿÍ
+
+
+ÿÍ
+
+ÿÍ
+
+ÿÍ
 ¢
-ŸÓ Ùí CaseStatistic is one statistic of the case: which, where the case declares
+ŸÔ ıí CaseStatistic is one statistic of the case: which, where the case declares
  it, the tool's value, the runs' value and their relative difference.
 
 
-ŸÓ
+ŸÔ
 
-Ÿ Ô
+Ÿ 
 
-Ÿ Ô
+Ÿ 
 
-Ÿ Ô	
+Ÿ 	
 
-Ÿ Ô
+Ÿ 
 
-Ÿ
+ŸÒ
 
-Ÿ
+ŸÒ
 
-Ÿ	
+ŸÒ	
 
-Ÿ
+ŸÒ
 
-ŸÒ
+ŸÚ
 
-ŸÒ
+ŸÚ
 
-ŸÒ	
+ŸÚ	
 
-ŸÒ
+ŸÚ
 
-ŸÚ
+ŸÛ
 
-ŸÚ
+ŸÛ
 
-ŸÚ	
+ŸÛ	
 
-ŸÚ
+ŸÛ
 
-ŸÛ
+ŸÙ
 
-ŸÛ
+ŸÙ
 
-ŸÛ	
+ŸÙ	
 
-ŸÛbproto3“ˆ  
+ŸÙbproto3“ˆ  

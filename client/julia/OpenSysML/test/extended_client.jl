@@ -1506,6 +1506,37 @@ end
     end
 end
 
+@testset "element_properties asks for implied relationships only of a service that reads them" begin
+    answer = Dict{String,Any}("element" => Dict("id" => "P", "qualifiedName" => "P", "metaclass" => "Package"))
+    for (capabilities, refused) in ((["element_properties"], true),
+                                    (["element_properties", "element_properties_implied"], false))
+        server, requests, address = recording_service(capabilities; handler=(method, body) -> answer)
+        conn = external(address)
+        try
+            model = Model(conn, "a"^64, Diagnostic[])
+            element_properties(model, "P")
+            @test !haskey(requests[end].body, "includeImplied")
+            if refused
+                asked = length(requests)
+                failure = try
+                    element_properties(model, "P"; include_implied=true)
+                catch error
+                    error
+                end
+                @test failure isa MissingCapabilityError
+                @test failure.capability == CAPABILITY_ELEMENT_PROPERTIES_IMPLIED
+                @test length(requests) == asked
+            else
+                element_properties(model, "P"; include_implied=true)
+                @test requests[end].body["includeImplied"] === true
+            end
+        finally
+            close(conn)
+            close(server)
+        end
+    end
+end
+
 @testset "element_properties raises the service's in-band error" begin
     server, _, address = recording_service(["element_properties"];
                                            handler=(method, body) -> Dict("error" => "element not found: Demo::Missing"))

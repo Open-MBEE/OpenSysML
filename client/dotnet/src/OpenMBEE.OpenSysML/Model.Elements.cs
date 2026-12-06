@@ -29,18 +29,19 @@ public sealed partial class Model
     /// <param name="element">The element to read.</param>
     /// <param name="properties">The specification names to read, each answered in this order; null or empty reads every property the element form carries for the element, in its order.</param>
     /// <param name="lookup">What <paramref name="element"/> is: a qualified name, of which an alias answers as its membership, an id the service reported, or either (the legacy form).</param>
+    /// <param name="includeImplied">Reads the model with its implied relationships (KerML 8.3.2.1) included as elements, so an end written by position owns the ReferenceSubsetting the notation leaves implied; false reads the model as written.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The element and one entry per property, each with its values or why it has none.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="element"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="element"/> is empty or white space, <paramref name="lookup"/> is not a <see cref="Lookup"/>, or a property name is null, empty or white space; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.ElementProperties"/>; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">The service lacks <see cref="Capabilities.ElementProperties"/>, or <paramref name="includeImplied"/> is set and it lacks <see cref="Capabilities.ElementPropertiesImplied"/>; nothing was sent.</exception>
     /// <exception cref="SymbolNotFoundException">The model's element form knows no such element, as the service worded it.</exception>
     /// <exception cref="ModelException">The model has no element form: a document of it could not be read whole.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="UnsupportedValueException">A value is of a kind this client does not know.</exception>
     /// <exception cref="ServiceException">The service refused the call.</exception>
     /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
-    public async Task<ElementProperties> ElementPropertiesAsync(string element, IEnumerable<string>? properties = null, Lookup lookup = Lookup.Either, CancellationToken cancellationToken = default)
+    public async Task<ElementProperties> ElementPropertiesAsync(string element, IEnumerable<string>? properties = null, Lookup lookup = Lookup.Either, bool includeImplied = false, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(element);
         if (!Enum.IsDefined(lookup))
@@ -56,7 +57,12 @@ public sealed partial class Model
 
         Connection.ThrowIfDisposed();
         Connection.Capabilities.Require(Capabilities.ElementProperties);
-        var request = new Wire.GetElementPropertiesRequest { ModelHash = Hash, ElementId = element, Properties = { names }, Lookup = StatedKind(lookup) };
+        if (includeImplied)
+        {
+            Connection.Capabilities.Require(Capabilities.ElementPropertiesImplied);
+        }
+
+        var request = new Wire.GetElementPropertiesRequest { ModelHash = Hash, ElementId = element, Properties = { names }, Lookup = StatedKind(lookup), IncludeImplied = includeImplied };
         var response = await Connection.ModelCallAsync<Wire.GetElementPropertiesRequest, Wire.GetElementPropertiesResponse>(GetElementPropertiesMethod, request, cancellationToken).ConfigureAwait(false);
         if (response.Error.Length > 0)
         {

@@ -13,13 +13,13 @@
     "properties": {
       "presentEqual": 5479,
       "presentDifferent": 410,
-      "oursMissing": 271,
+      "oursMissing": 268,
       "pilotMissing": 186,
       "absentBoth": 5729,
-      "indeterminate": 134,
+      "indeterminate": 137,
       "pilotNondeterministic": 3
     },
-    "unkeyedReferences": 490,
+    "unkeyedReferences": 493,
     "extensionProperties": 668,
     "duplicateElements": {
       "ours": 0,
@@ -546,7 +546,7 @@
     "FlowUsage.association": [0,0,6,0,0,0,0],
     "FlowUsage.behavior": [0,0,6,0,0,0,0],
     "FlowUsage.chainingFeature": [0,0,0,0,6,0,0],
-    "FlowUsage.connectorEnd": [3,0,3,0,0,0,0],
+    "FlowUsage.connectorEnd": [3,0,0,0,0,3,0],
     "FlowUsage.declaredName": [3,0,0,0,3,0,0],
     "FlowUsage.declaredShortName": [0,0,0,0,6,0,0],
     "FlowUsage.defaultFeaturingType": [0,0,2,0,0,0,0],

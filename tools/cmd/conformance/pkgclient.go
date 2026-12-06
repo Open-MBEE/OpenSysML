@@ -1130,10 +1130,17 @@ func (c *pkgClient) getElementProperties(ctx context.Context, request protorefle
 	}
 	var read *opensysml.ElementProperties
 	var err error
-	switch req.Lookup {
-	case pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
+	model, element := c.model(req.ModelHash), req.ElementId
+	switch {
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
+		read, err = c.api.ElementPropertiesByNameIncludingImplied(ctx, model, element, req.Properties...)
+	case req.IncludeImplied && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
+		read, err = c.api.ElementPropertiesByIDIncludingImplied(ctx, model, element, req.Properties...)
+	case req.IncludeImplied:
+		read, err = c.api.ElementPropertiesIncludingImplied(ctx, model, element, req.Properties...)
+	case req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME:
 		read, err = c.api.ElementPropertiesByName(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
-	case pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
+	case req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID:
 		read, err = c.api.ElementPropertiesByID(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
 	default:
 		read, err = c.api.ElementProperties(ctx, c.model(req.ModelHash), req.ElementId, req.Properties...)
