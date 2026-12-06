@@ -3,11 +3,12 @@ AbstractViews::familyMixed - mixed rendering (render asMixedDiagram)
 abstract part def Vehicle
   attribute mass
 abstract part vehicleFamily
-  abstract port fuel
+  port fuel
   abstract part engine
   part chassis
 variation part def Models
   variant sedan
+    port ^fuel
     abstract part ^engine
     part ^chassis
 
@@ -15,7 +16,6 @@ relationships:
   engine -- chassis
   engine -- chassis
   Vehicle o-- mass
-  vehicleFamily o-- fuel
   vehicleFamily *-- engine
   vehicleFamily *-- chassis
   Models o-- sedan

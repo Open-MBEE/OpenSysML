@@ -50,17 +50,17 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 	} else {
 		descendants = r.exposedDescendants(view, roots, w.nestedFeatures)
 	}
-	var ports []*symbols.Symbol
+	var ports []exposedPort
 	for _, elem := range exposed {
 		switch {
 		case r.drawsConnector(elem):
 			w.connectors = append(w.connectors, connectorSite{sym: elem})
 		case w.drawsFeature(elem):
-			if descendants[symbols.KeyOf(elem)] {
+			if elem.Kind == symbols.SymbolPortUsage {
+				ports = append(ports, exposedPort{sym: elem, nested: descendants[symbols.KeyOf(elem)]})
 				continue
 			}
-			if elem.Kind == symbols.SymbolPortUsage {
-				ports = append(ports, elem)
+			if descendants[symbols.KeyOf(elem)] {
 				continue
 			}
 			out.Roots = append(out.Roots, w.featureNode(elem, nil, expansion{}, 0, true))
@@ -81,16 +81,25 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 	return first
 }
 
+// exposedPort is a port the view exposes; nested marks one an exposed feature
+// holds, which that feature draws, pins, or leaves out with what it folds.
+type exposedPort struct {
+	sym    *symbols.Symbol
+	nested bool
+}
+
 // exposedPorts marks each exposed port where the drawn usages of its owner pin
 // it — on each of them, whatever the display shows — and draws the rest as nodes.
-func (w *featureWalk) exposedPorts(ports []*symbols.Symbol) {
+func (w *featureWalk) exposedPorts(ports []exposedPort) {
 	for _, port := range ports {
-		if w.node(port) != nil {
+		if w.node(port.sym) != nil {
 			continue
 		}
-		sites := w.pinSites(port)
+		sites := w.pinSites(port.sym)
 		if len(sites) == 0 {
-			w.out.Roots = append(w.out.Roots, w.featureNode(port, nil, expansion{}, 0, true))
+			if !port.nested {
+				w.out.Roots = append(w.out.Roots, w.featureNode(port.sym, nil, expansion{}, 0, true))
+			}
 			continue
 		}
 		for _, site := range sites {
@@ -306,6 +315,9 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, pinDirection(member), true, r.geometryOf(w.view, member, w.out))
 		case constraintParameter(sym, member):
 			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
+		case member.Kind == symbols.SymbolPortUsage && !sym.Kind.IsDefinition() && w.drawsFeature(member):
+			// §8.2.3.11: a usage's port sits on its border, declared there or had from its type.
+			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
 		case isReferencedIncludedCase(member):
 			// an `include u;` is drawn by the connection to the case it names
 		case w.drawsFeature(member):

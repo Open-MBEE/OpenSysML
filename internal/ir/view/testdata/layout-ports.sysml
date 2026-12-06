@@ -39,7 +39,7 @@ package LayoutPorts {
 		connection feed connect supply.outlet to instrument.inlet;
 	}
 
-	// Declared ports, drawn as members of their parts: the supply's over its right border, the
+	// Declared ports, pins of their parts: the supply's over its right border, the
 	// instrument's over its left border, and the sensor's inside the sensor near its bottom.
 	view declared {
 		expose Bench::supply;

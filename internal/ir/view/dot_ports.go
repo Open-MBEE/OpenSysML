@@ -98,6 +98,10 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 			side := box.nearestSide(at, Point{X: at.X - centre.X, Y: at.Y - centre.Y})
 			w.pins[port.ID] = pinBox(box, side, at)
 			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: at, from: at})
+		case port.Geometry.placed():
+			// The node is boxed round the port: its square stays centred on its Layout.
+			at := port.Geometry.centre()
+			w.pins[port.ID] = pinAround(Point{X: halfPixel(at.X), Y: halfPixel(at.Y)})
 		case ok:
 			side := box.pinSide(end.at, end.next)
 			w.pins[port.ID] = pinBox(box, side, end.at)

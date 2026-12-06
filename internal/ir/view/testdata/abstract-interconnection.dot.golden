@@ -17,12 +17,12 @@ digraph "AbstractViews::familyLinks" {
       color=black;
       penwidth=0.5;
       "n0" [shape=point, style=invis, width=0, height=0, label=""];
-      "n1" [style="rounded,filled", label=<<font point-size="10"><i>«abstract port»</i></font><br/><b>fuel</b>>];
-      "n2" [style="rounded,filled", label=<<font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b>>];
-      "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>];
-      "n4" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b>>];
+      "n0.0" [shape=box, label="", xlabel="fuel", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true];
+      "n1" [style="rounded,filled", label=<<font point-size="10"><i>«abstract part»</i></font><br/><b>engine</b>>];
+      "n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>];
+      "n3" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>^mass</b>>];
     }
     { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicleFamily**</font>>]; }
   }
-  "n2" -> "n3" [arrowhead=none, penwidth=3];
+  "n1" -> "n2" [arrowhead=none, penwidth=3];
 }

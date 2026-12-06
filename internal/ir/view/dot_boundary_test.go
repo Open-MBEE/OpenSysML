@@ -282,9 +282,21 @@ func memberBoxes(t *testing.T, view, node string, names ...string) (boxes, clust
 	}
 	members = append(members, findNode(t, rendering.Roots, node).ID)
 	for _, name := range names {
-		members = append(members, child(t, rendering, node, name).ID)
+		members = append(members, memberID(t, rendering, node, name))
 	}
 	return pinnedBoxes(t, dot), clusterBoxes(t, dot), routeEndsAt(t, dot), members
+}
+
+// memberID is the ID of the member of the node named parent that is named name: the
+// port pinned on its border, or the node nested in it.
+func memberID(t *testing.T, rendering *Rendering, parent, name string) string {
+	t.Helper()
+	for _, port := range findNode(t, rendering.Roots, parent).Ports {
+		if port.Name == name {
+			return port.ID
+		}
+	}
+	return child(t, rendering, parent, name).ID
 }
 
 // child is the member of the node named parent that is named name.
@@ -299,79 +311,73 @@ func child(t *testing.T, rendering *Rendering, parent, name string) *Node {
 	return nil
 }
 
-// Two declared ports, drawn as members of their part, whose routes end at one point of the left
-// border are drawn apart along it inside the border, each route ending on its own symbol.
+// Two ports a part declares itself are pins of it (§8.2.3.11): with routes ending at one point
+// of the left border they are drawn apart along it, touching it, each route ending on its own pin.
 func TestDOTSpreadsDeclaredPortsAlongTheSide(t *testing.T) {
 	boxes, _, ends, ports := memberBoxes(t, "BoundaryParameters::ports", "BoundaryParameters::Instrument", "sensor", "heater")
 	ports = ports[1:]
 	sensor, heater := boxes[ports[0]], boxes[ports[1]]
 	if sensor.overlaps(heater) {
-		t.Errorf("port symbols overlap: sensor %v, heater %v", sensor, heater)
+		t.Errorf("port pins overlap: sensor %v, heater %v", sensor, heater)
 	}
 	for name, box := range map[string]nodeBox{"sensor": sensor, "heater": heater} {
-		if math.Abs(box.low.X-320) > 0.5 {
-			t.Errorf("%s does not touch the left border x=320 from inside: %v", name, box)
+		if math.Abs(box.high.X-320) > 0.5 {
+			t.Errorf("%s pin does not touch the left border x=320: %v", name, box)
 		}
 	}
 	routesEndOnPins(t, boxes, ends, ports...)
 }
 
-// A positioned part with no stated size has its coincident ports drawn apart and its box
-// refitted round them: the margin round the ports except on the side they touch, stretched to
-// the stated corner; the ports touch the refitted border and the routes end on them.
-func TestDOTReboxesAnUnsizedNodeRoundItsSpreadPorts(t *testing.T) {
-	boxes, clusters, ends, members := memberBoxes(t, "BoundaryParameters::unsized", "BoundaryParameters::Instrument", "sensor", "heater")
+// A positioned part with no stated size and no drawn member is its stated corner: its declared
+// ports are pinned apart against it, as inherited ones are, the routes ending on them.
+func TestDOTPinsTheDeclaredPortsOfAnUnsizedNode(t *testing.T) {
+	boxes, _, ends, members := memberBoxes(t, "BoundaryParameters::unsized", "BoundaryParameters::Instrument", "sensor", "heater")
 	sensor, heater := boxes[members[1]], boxes[members[2]]
 	if sensor.overlaps(heater) {
-		t.Errorf("port symbols overlap: sensor %v, heater %v", sensor, heater)
+		t.Errorf("port pins overlap: sensor %v, heater %v", sensor, heater)
 	}
+	for name, box := range map[string]nodeBox{"sensor": sensor, "heater": heater} {
+		if math.Abs(box.low.Y-120) > 0.5 {
+			t.Errorf("%s pin %v does not touch the stated corner's y=120", name, box)
+		}
+	}
+	if sensor.high.X > 320 || heater.low.X < 320 {
+		t.Errorf("pins %v, %v are not either side of the stated corner's x=320", sensor, heater)
+	}
+	routesEndOnPins(t, boxes, ends, members[1:]...)
+}
+
+// A part with no Layout at all is boxed where its routes meet it; its declared ports are pinned
+// apart on that box's border, their routes ending on them.
+func TestDOTPinsTheDeclaredPortsOfAnUnpositionedNode(t *testing.T) {
+	boxes, clusters, ends, members := memberBoxes(t, "BoundaryParameters::unpositioned", "BoundaryParameters::Instrument", "sensor", "heater")
 	cluster, ok := clusters[members[0]]
 	if !ok {
 		t.Fatalf("no bb for the instrument %s; clusters: %v", members[0], clusters)
 	}
-	ports := sensor.union(heater)
-	want := nodeBox{low: Point{X: math.Min(320, ports.low.X), Y: math.Min(120, ports.low.Y-dotClusterMargin)},
-		high: Point{X: ports.high.X + dotClusterMargin, Y: ports.high.Y + dotClusterMargin}}
-	for _, corner := range [][2]Point{{cluster.low, want.low}, {cluster.high, want.high}} {
-		if math.Abs(corner[0].X-corner[1].X) > 0.5 || math.Abs(corner[0].Y-corner[1].Y) > 0.5 {
-			t.Fatalf("instrument boxed at %v, want the margin round its spread ports %v", cluster, want)
-		}
-	}
-	for name, box := range map[string]nodeBox{"sensor": sensor, "heater": heater} {
-		if math.Abs(box.low.X-cluster.low.X) > 0.5 {
-			t.Errorf("%s %v does not touch the refitted left border x=%v", name, box, cluster.low.X)
-		}
-	}
-	routesEndOnPins(t, boxes, ends, members[1:]...)
-}
-
-// A part with no Layout at all is boxed round its members; its coincident ports are drawn
-// apart all the same, touching the border fitted round them, their routes ending on them.
-func TestDOTSpreadsThePortsOfAnUnpositionedNode(t *testing.T) {
-	boxes, clusters, ends, members := memberBoxes(t, "BoundaryParameters::unpositioned", "BoundaryParameters::Instrument", "sensor", "heater")
-	cluster, sensor, heater := clusters[members[0]], boxes[members[1]], boxes[members[2]]
+	sensor, heater := boxes[members[1]], boxes[members[2]]
 	if sensor.overlaps(heater) {
-		t.Fatalf("port symbols overlap: sensor %v, heater %v", sensor, heater)
+		t.Fatalf("port pins overlap: sensor %v, heater %v", sensor, heater)
 	}
 	for name, box := range map[string]nodeBox{"sensor": sensor, "heater": heater} {
-		if math.Abs(box.low.X-cluster.low.X) > 0.5 {
-			t.Errorf("%s %v does not touch the fitted left border x=%v", name, box, cluster.low.X)
+		if math.Abs(box.high.Y-cluster.low.Y) > 0.5 {
+			t.Errorf("%s pin %v does not touch the fitted top border y=%v", name, box, cluster.low.Y)
 		}
 	}
 	routesEndOnPins(t, boxes, ends, members[1:]...)
 }
 
-// Declared ports whose routes end inside their owner are no boundary symbols: they stay where
-// the routes end, off the owner's border, as nested parts do.
-func TestDOTLeavesInteriorRoutedPortsWhereTheirRoutesEnd(t *testing.T) {
+// Declared ports whose routes end inside their owner are pinned on its border all the same,
+// unlike nested parts: a port's place is the border, and the routes are ended on the pins.
+func TestDOTPinsInteriorRoutedPortsOnTheBorder(t *testing.T) {
 	boxes, _, ends, members := memberBoxes(t, "BoundaryParameters::interiorPorts", "BoundaryParameters::Instrument", "sensor", "heater")
-	owner := nodeBox{low: Point{X: 320, Y: 120}, high: Point{X: 480, Y: 220}}
-	for name, box := range map[string]nodeBox{"sensor": boxes[members[1]], "heater": boxes[members[2]]} {
-		if !owner.enclosesClear(box) {
-			t.Errorf("%s %v was moved to the border of %v", name, box, owner)
-		}
-		if !box.holds(Point{X: 370, Y: 170}) && !box.onBorder(Point{X: 370, Y: 170}) {
-			t.Errorf("%s %v does not meet its route's end (370, 170)", name, box)
+	sensor, heater := boxes[members[1]], boxes[members[2]]
+	if sensor.overlaps(heater) {
+		t.Errorf("port pins overlap: sensor %v, heater %v", sensor, heater)
+	}
+	for name, box := range map[string]nodeBox{"sensor": sensor, "heater": heater} {
+		if math.Abs(box.high.X-320) > 0.5 {
+			t.Errorf("%s pin %v is not on the left border x=320", name, box)
 		}
 	}
 	routesEndOnPins(t, boxes, ends, members[1:]...)

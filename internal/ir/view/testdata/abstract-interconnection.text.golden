@@ -1,7 +1,7 @@
 AbstractViews::familyLinks - interconnection rendering (render asInterconnectionDiagram)
 
 abstract part vehicleFamily
-  abstract port fuel
+  port fuel
   abstract part engine
   part chassis
   attribute ^mass

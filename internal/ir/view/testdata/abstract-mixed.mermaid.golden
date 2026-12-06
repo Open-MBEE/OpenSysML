@@ -33,29 +33,29 @@ flowchart TD
   subgraph n2 ["`*«abstract part»* **vehicleFamily**`"]
     direction TD
     n2_anchor[" "]
-    n3("`*«abstract port»*
-**fuel**`")
-    n4("`*«abstract part»*
+    n2.0["fuel"]
+    n3("`*«abstract part»*
 **engine**`")
-    n5("`*«part»*
+    n4("`*«part»*
 **chassis**`")
   end
-  subgraph n6 ["`*«variation part def»* **Models**`"]
+  subgraph n5 ["`*«variation part def»* **Models**`"]
     direction TD
-    n6_anchor[" "]
-    subgraph n7 ["`*«variant»* **sedan**`"]
+    n5_anchor[" "]
+    subgraph n6 ["`*«variant»* **sedan**`"]
       direction TD
-      n8("`*«abstract part»*
+      n6.0["^fuel"]
+      n7("`*«abstract part»*
 **^engine**`")
-      n9("`*«part»*
+      n8("`*«part»*
 **^chassis**`")
     end
   end
-  n4 === n5
-  n8 === n9
+  n3 === n4
+  n7 === n8
   n2_anchor -->|"typing"| n1_anchor
-  n6_anchor -->|"«specializes»"| n1_anchor
+  n5_anchor -->|"«specializes»"| n1_anchor
   classDef anchor fill:none,stroke:none
-  class n1_anchor,n2_anchor,n6_anchor anchor
+  class n1_anchor,n2_anchor,n5_anchor anchor
   linkStyle 0 stroke-width:3px
   linkStyle 1 stroke-width:3px
