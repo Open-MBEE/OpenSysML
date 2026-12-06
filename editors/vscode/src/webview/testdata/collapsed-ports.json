@@ -928,18 +928,6 @@
         "detail": "",
         "parent": "n0",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n1.0",
-            "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
-            "name": "fuelIn"
-          },
-          {
-            "id": "n1.1",
-            "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
-            "name": "shaftOut"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::engine",
         "declaredHere": true,
         "notation": "part",
@@ -980,6 +968,108 @@
         "collapsed": true
       },
       {
+        "id": "n1.0",
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
+        "kind": "port",
+        "name": "fuelIn",
+        "type": "",
+        "detail": "",
+        "parent": "n1",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n1.1",
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
+        "kind": "port",
+        "name": "shaftOut",
+        "type": "",
+        "detail": "",
+        "parent": "n1",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
         "id": "n2",
         "elementId": "FoldedPorts__Vehicle__tank",
         "kind": "part",
@@ -988,13 +1078,6 @@
         "detail": "",
         "parent": "n0",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n2.0",
-            "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
-            "name": "fuelOut"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::tank",
         "declaredHere": true,
         "notation": "part",
@@ -1034,6 +1117,57 @@
         }
       },
       {
+        "id": "n2.0",
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
+        "kind": "port",
+        "name": "fuelOut",
+        "type": "",
+        "detail": "",
+        "parent": "n2",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::tank",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
         "id": "n3",
         "elementId": "FoldedPorts__Vehicle__wheel",
         "kind": "part",
@@ -1042,13 +1176,6 @@
         "detail": "",
         "parent": "n0",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n3.0",
-            "elementId": "FoldedPorts__Vehicle__wheel__hub",
-            "name": "hub"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::wheel",
         "declaredHere": true,
         "notation": "part",
@@ -1086,17 +1213,66 @@
           },
           "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
         }
+      },
+      {
+        "id": "n3.0",
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
+        "kind": "port",
+        "name": "hub",
+        "type": "",
+        "detail": "",
+        "parent": "n3",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::wheel",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
       }
     ],
     "edges": [
       {
         "elementId": "FoldedPorts__Vehicle___403",
-        "from": "n2",
-        "to": "n1",
+        "from": "n2.0",
+        "to": "n1.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n2.0",
-        "toPort": "n1.0",
         "declaration": {
           "start": {
             "line": 22,
@@ -1124,12 +1300,10 @@
       },
       {
         "elementId": "FoldedPorts__Vehicle___404",
-        "from": "n1",
-        "to": "n3",
+        "from": "n1.1",
+        "to": "n3.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n1.1",
-        "toPort": "n3.0",
         "declaration": {
           "start": {
             "line": 23,
@@ -1158,10 +1332,9 @@
       {
         "elementId": "FoldedPorts__Vehicle___405",
         "from": "n1",
-        "to": "n2",
+        "to": "n2.0",
         "label": "",
         "kind": "connection",
-        "toPort": "n2.0",
         "declaration": {
           "start": {
             "line": 24,

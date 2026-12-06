@@ -106,18 +106,6 @@
         "detail": "",
         "parent": "n5",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n6.0",
-            "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
-            "name": "fuelIn"
-          },
-          {
-            "id": "n6.1",
-            "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
-            "name": "shaftOut"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::engine",
         "declaredHere": true,
         "notation": "part",
@@ -156,6 +144,108 @@
           "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
         },
         "collapsed": true
+      },
+      {
+        "id": "n6.0",
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
+        "kind": "port",
+        "name": "fuelIn",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 8,
+              "character": 3
+            },
+            "end": {
+              "line": 8,
+              "character": 22
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 8,
+              "character": 8
+            },
+            "end": {
+              "line": 8,
+              "character": 14
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n6.1",
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
+        "kind": "port",
+        "name": "shaftOut",
+        "type": "",
+        "detail": "",
+        "parent": "n6",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::engine",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 3
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 8
+            },
+            "end": {
+              "line": 9,
+              "character": 16
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
       },
       {
         "id": "n9",
@@ -217,13 +307,6 @@
         "detail": "",
         "parent": "n5",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n7.0",
-            "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
-            "name": "fuelOut"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::tank",
         "declaredHere": true,
         "notation": "part",
@@ -263,6 +346,57 @@
         }
       },
       {
+        "id": "n7.0",
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
+        "kind": "port",
+        "name": "fuelOut",
+        "type": "",
+        "detail": "",
+        "parent": "n7",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::tank",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 17,
+              "character": 3
+            },
+            "end": {
+              "line": 17,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 17,
+              "character": 8
+            },
+            "end": {
+              "line": 17,
+              "character": 15
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
         "id": "n8",
         "elementId": "FoldedPorts__Vehicle__wheel",
         "kind": "part",
@@ -271,13 +405,6 @@
         "detail": "",
         "parent": "n5",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n8.0",
-            "elementId": "FoldedPorts__Vehicle__wheel__hub",
-            "name": "hub"
-          }
-        ],
         "fqn": "FoldedPorts::Vehicle::wheel",
         "declaredHere": true,
         "notation": "part",
@@ -311,6 +438,57 @@
             "end": {
               "line": 19,
               "character": 12
+            }
+          },
+          "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
+        }
+      },
+      {
+        "id": "n8.0",
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
+        "kind": "port",
+        "name": "hub",
+        "type": "",
+        "detail": "",
+        "parent": "n8",
+        "shape": "rounded",
+        "fqn": "FoldedPorts::Vehicle::wheel::hub",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "FoldedPorts::Vehicle::wheel",
+            "feature": true
+          },
+          {
+            "fqn": "FoldedPorts::Vehicle",
+            "feature": false
+          },
+          {
+            "fqn": "FoldedPorts",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///collapsed-ports.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 19
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
             }
           },
           "digest": "1ee49d5c824a879bb6486fe9c2cc2887"
@@ -481,12 +659,10 @@
     "edges": [
       {
         "elementId": "FoldedPorts__Vehicle___403",
-        "from": "n7",
-        "to": "n6",
+        "from": "n7.0",
+        "to": "n6.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n7.0",
-        "toPort": "n6.0",
         "declaration": {
           "start": {
             "line": 22,
@@ -514,12 +690,10 @@
       },
       {
         "elementId": "FoldedPorts__Vehicle___404",
-        "from": "n6",
-        "to": "n8",
+        "from": "n6.1",
+        "to": "n8.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n6.1",
-        "toPort": "n8.0",
         "declaration": {
           "start": {
             "line": 23,
@@ -548,10 +722,9 @@
       {
         "elementId": "FoldedPorts__Vehicle___405",
         "from": "n6",
-        "to": "n7",
+        "to": "n7.0",
         "label": "",
         "kind": "connection",
-        "toPort": "n7.0",
         "declaration": {
           "start": {
             "line": 24,
@@ -921,13 +1094,6 @@
         "detail": "",
         "parent": "n3",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n4.0",
-            "elementId": "DepthLinks__system__plant__status",
-            "name": "status"
-          }
-        ],
         "fqn": "DepthLinks::system::plant",
         "declaredHere": true,
         "notation": "part",
@@ -967,6 +1133,57 @@
         }
       },
       {
+        "id": "n4.0",
+        "elementId": "DepthLinks__system__plant__status",
+        "kind": "port",
+        "name": "status",
+        "type": "",
+        "detail": "",
+        "parent": "n4",
+        "shape": "rounded",
+        "fqn": "DepthLinks::system::plant::status",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 7,
+              "character": 3
+            },
+            "end": {
+              "line": 7,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 7,
+              "character": 8
+            },
+            "end": {
+              "line": 7,
+              "character": 14
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
         "id": "n5",
         "elementId": "DepthLinks__system__plant__pump",
         "kind": "part",
@@ -975,13 +1192,6 @@
         "detail": "",
         "parent": "n4",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n5.0",
-            "elementId": "DepthLinks__system__plant__pump__out",
-            "name": "'out'"
-          }
-        ],
         "fqn": "DepthLinks::system::plant::pump",
         "declaredHere": true,
         "notation": "part",
@@ -1019,6 +1229,61 @@
             "end": {
               "line": 8,
               "character": 12
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n5.0",
+        "elementId": "DepthLinks__system__plant__pump__out",
+        "kind": "port",
+        "name": "'out'",
+        "type": "",
+        "detail": "",
+        "parent": "n5",
+        "shape": "rounded",
+        "fqn": "DepthLinks::system::plant::pump::'out'",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::pump",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 9,
+              "character": 4
+            },
+            "end": {
+              "line": 9,
+              "character": 24
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 9,
+              "character": 9
+            },
+            "end": {
+              "line": 9,
+              "character": 14
             }
           },
           "digest": "df229ba2aef9eb84354471d96e647607"
@@ -1147,13 +1412,6 @@
         "detail": "",
         "parent": "n4",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n8.0",
-            "elementId": "DepthLinks__system__plant__tank__in",
-            "name": "'in'"
-          }
-        ],
         "fqn": "DepthLinks::system::plant::tank",
         "declaredHere": true,
         "notation": "part",
@@ -1197,6 +1455,61 @@
         }
       },
       {
+        "id": "n8.0",
+        "elementId": "DepthLinks__system__plant__tank__in",
+        "kind": "port",
+        "name": "'in'",
+        "type": "",
+        "detail": "",
+        "parent": "n8",
+        "shape": "rounded",
+        "fqn": "DepthLinks::system::plant::tank::'in'",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::plant::tank",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system::plant",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 15,
+              "character": 4
+            },
+            "end": {
+              "line": 15,
+              "character": 23
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 15,
+              "character": 9
+            },
+            "end": {
+              "line": 15,
+              "character": 13
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
         "id": "n9",
         "elementId": "DepthLinks__system__controller",
         "kind": "part",
@@ -1205,18 +1518,6 @@
         "detail": "",
         "parent": "n3",
         "shape": "rounded",
-        "ports": [
-          {
-            "id": "n9.0",
-            "elementId": "DepthLinks__system__controller__cmd",
-            "name": "cmd"
-          },
-          {
-            "id": "n9.1",
-            "elementId": "DepthLinks__system__controller__monitor",
-            "name": "monitor"
-          }
-        ],
         "fqn": "DepthLinks::system::controller",
         "declaredHere": true,
         "notation": "part",
@@ -1250,6 +1551,108 @@
             "end": {
               "line": 19,
               "character": 17
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n9.0",
+        "elementId": "DepthLinks__system__controller__cmd",
+        "kind": "port",
+        "name": "cmd",
+        "type": "",
+        "detail": "",
+        "parent": "n9",
+        "shape": "rounded",
+        "fqn": "DepthLinks::system::controller::cmd",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::controller",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 20,
+              "character": 3
+            },
+            "end": {
+              "line": 20,
+              "character": 21
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 20,
+              "character": 8
+            },
+            "end": {
+              "line": 20,
+              "character": 11
+            }
+          },
+          "digest": "df229ba2aef9eb84354471d96e647607"
+        }
+      },
+      {
+        "id": "n9.1",
+        "elementId": "DepthLinks__system__controller__monitor",
+        "kind": "port",
+        "name": "monitor",
+        "type": "",
+        "detail": "",
+        "parent": "n9",
+        "shape": "rounded",
+        "fqn": "DepthLinks::system::controller::monitor",
+        "declaredHere": true,
+        "notation": "port",
+        "owners": [
+          {
+            "fqn": "DepthLinks::system::controller",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks::system",
+            "feature": true
+          },
+          {
+            "fqn": "DepthLinks",
+            "feature": false
+          }
+        ],
+        "origin": {
+          "uri": "file:///depth-interconnection.sysml",
+          "range": {
+            "start": {
+              "line": 21,
+              "character": 3
+            },
+            "end": {
+              "line": 21,
+              "character": 25
+            }
+          },
+          "selectionRange": {
+            "start": {
+              "line": 21,
+              "character": 8
+            },
+            "end": {
+              "line": 21,
+              "character": 15
             }
           },
           "digest": "df229ba2aef9eb84354471d96e647607"
@@ -1348,12 +1751,10 @@
     "edges": [
       {
         "elementId": "DepthLinks__system__plant___403",
-        "from": "n5",
-        "to": "n8",
+        "from": "n5.0",
+        "to": "n8.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n5.0",
-        "toPort": "n8.0",
         "declaration": {
           "start": {
             "line": 17,
@@ -1381,12 +1782,10 @@
       },
       {
         "elementId": "DepthLinks__system___402",
-        "from": "n9",
-        "to": "n5",
+        "from": "n9.0",
+        "to": "n5.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n9.0",
-        "toPort": "n5.0",
         "declaration": {
           "start": {
             "line": 25,
@@ -1414,12 +1813,10 @@
       },
       {
         "elementId": "DepthLinks__system___403",
-        "from": "n9",
-        "to": "n4",
+        "from": "n9.1",
+        "to": "n4.0",
         "label": "",
         "kind": "connection",
-        "fromPort": "n9.1",
-        "toPort": "n4.0",
         "declaration": {
           "start": {
             "line": 26,

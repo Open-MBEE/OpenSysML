@@ -271,8 +271,6 @@ type RenderPort struct {
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
 	Inherited bool   `json:"inherited,omitzero"`
-	// Included marks a port the request's `include` pinned past the view's filters.
-	Included bool `json:"included,omitzero"`
 }
 
 // RenderEdge is one edge of a rendering, located at the connector, transition,
@@ -545,6 +543,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
+	s.declaredPortNodes(snapshot, &data)
 	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
@@ -586,6 +585,42 @@ type heldNode struct {
 	through bool
 }
 
+// declaredPortNodes gives each port a node declares a node of its own under it, in place of
+// the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
+// A parameter stays a pin. The panel draws a port node on its owner's border as it draws a pin, and reaches the port's
+// declaration by the node: it is renamed, moved, deleted and placed as any other node is.
+func (s *Server) declaredPortNodes(snapshot *model.Snapshot, data *view.Data) {
+	nodes := make([]view.NodeData, 0, len(data.Nodes))
+	declared := map[string]bool{}
+	for _, node := range data.Nodes {
+		pins := node.Ports
+		node.Ports = nil
+		var ports []view.NodeData
+		for _, pin := range pins {
+			if sym := nodeSymbol(s.declaring(snapshot, pin.Origin), pin.Origin); pin.Inherited || sym == nil || sym.Kind != symbols.SymbolPortUsage {
+				node.Ports = append(node.Ports, pin)
+				continue
+			}
+			declared[pin.ID] = true
+			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: "port", Name: pin.Name, NameSynthesized: pin.NameSynthesized,
+				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
+			port.Shape = view.NodeShape(data.Kind, port)
+			ports = append(ports, port)
+		}
+		nodes = append(append(nodes, node), ports...)
+	}
+	data.Nodes = nodes
+	for i := range data.Edges {
+		edge := &data.Edges[i]
+		if declared[edge.FromPort] {
+			edge.From, edge.FromPort = edge.FromPort, ""
+		}
+		if declared[edge.ToPort] {
+			edge.To, edge.ToPort = edge.ToPort, ""
+		}
+	}
+}
+
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
@@ -619,7 +654,6 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 		for _, port := range node.Ports {
 			n.Ports = append(n.Ports, RenderPort{
 				ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
-				Included: slices.Contains(pastFilters, port.Origin),
 			})
 		}
 		if node.Style != nil {

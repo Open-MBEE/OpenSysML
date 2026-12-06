@@ -1614,7 +1614,6 @@ function html(
       #diagram .shape { fill: var(--vscode-editorWidget-background, var(--vscode-editor-background)); stroke: var(--vscode-foreground); stroke-width: 1.25px; }
       #diagram .shape.container { fill: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
       #diagram .shape.filled { fill: var(--vscode-foreground); }
-      #diagram g.port.included > .port-shape { stroke-dasharray: 3 2; }
       #diagram .port-shape { fill: var(--vscode-editorWidget-background, var(--vscode-editor-background)); stroke: var(--vscode-foreground); stroke-width: 1.25px; }
       #diagram .port-shape.container { fill: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
       #diagram .port-shape.filled { fill: var(--vscode-foreground); }
