@@ -32,6 +32,11 @@ package test {
 	// One past the general's inputs is an input more.
 	calc def PastGeneral :> G { in z : Integer; in u : String; in more : Integer; if u == "a" ? z + more else -1 }
 
+	// A default is evaluated after the defaults it reads, wherever the signature puts the two.
+	calc def Doubled { in x : Integer default = 5; in y : Integer default = x * 2; x + y }
+	calc def DoubledFirst :> Doubled { in :>> y; in :>> x; }
+	calc def DoubledOf :> Doubled { in :>> y default = Doubled::x * 2; in :>> x default = 7; }
+
 	part def Calls {
 		attribute k : Integer = K(1, "a", 2, true);
 		attribute kReads : Integer = KReads(1, "a", 2, true);
@@ -44,6 +49,8 @@ package test {
 		attribute atFirst : Integer = AtFirst(6, "a");
 		attribute atFirstReads : Integer = AtFirstReads(6, "a");
 		attribute pastGeneral : Integer = PastGeneral(7, "a", 8);
+		attribute doubledFirst : Integer = DoubledFirst();
+		attribute doubledOf : Integer = DoubledOf();
 	}
 	part calls : Calls;
 }

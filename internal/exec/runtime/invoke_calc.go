@@ -781,14 +781,21 @@ func (ctx *Context) bindCalcParameters(
 			positional++
 		}
 	}
-	for _, supplied := range []bool{true, false} {
-		for i := range shape.Params {
-			if args.supplies(shape.Params[i].Name, positions[i]) != supplied {
-				continue
-			}
-			if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
-				return err
-			}
+	for i := range shape.Params {
+		if !args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
+		}
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
+		}
+	}
+	// A default binds after the defaults it reads, wherever the signature puts the two.
+	for _, i := range shape.DefaultOrder {
+		if args.supplies(shape.Params[i].Name, positions[i]) {
+			continue
+		}
+		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+			return err
 		}
 	}
 	return nil

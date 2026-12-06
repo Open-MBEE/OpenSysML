@@ -302,6 +302,7 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 	calc.Outputs = calcOutputs(chain, env, trees, &calc.Aliases)
 	calc.Aliases = aliasShortNames(calc.Aliases, calc.Params, calc.Outputs)
 	calc.ParamNames = paramNames(calc.Params)
+	calc.DefaultOrder = defaultOrder(calc.Params, calc.Aliases, trees)
 	calc.BodyOutputs = assignedOutputs(trees.Steps, calc.Outputs, calc.Aliases)
 	trees.Bindings = calcBindings(chain)
 	calc.Result = trees.intern(resultBindingExpr(trees.Bindings), sym)
@@ -332,6 +333,7 @@ func ToPredicate(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 	calc.Params = calcParameters(chain, env, trees, &calc.Aliases)
 	calc.Aliases = aliasShortNames(calc.Aliases, calc.Params, nil)
 	calc.ParamNames = paramNames(calc.Params)
+	calc.DefaultOrder = defaultOrder(calc.Params, calc.Aliases, trees)
 	return calc, trees
 }
 
@@ -358,6 +360,7 @@ func ToCalcSignature(sym *symbols.Symbol, libInputs []*symbols.Symbol, env CalcE
 		positions = append(positions, position)
 	}
 	calc.ParamNames = paramNames(calc.Params)
+	calc.DefaultOrder = defaultOrder(calc.Params, calc.Aliases, trees)
 	return calc, trees, positions
 }
 
@@ -434,6 +437,50 @@ func paramNames(params []program.CalcParam) []string {
 		names[i] = param.Name
 	}
 	return names
+}
+
+// defaultOrder is the order the defaults of params are evaluated in: each after the
+// inputs its expression names, an input's own place deciding among the rest and in a cycle.
+func defaultOrder(params []program.CalcParam, aliases map[string]string, trees *CalcTrees) []int {
+	index := make(map[string]int, len(params))
+	for i, param := range params {
+		index[param.Name] = i
+	}
+	reads := make([][]int, len(params))
+	for i, param := range params {
+		if param.Default == 0 {
+			continue
+		}
+		ast.Inspect(trees.Exprs.Tree(param.Default), func(node ast.Node) bool {
+			if name, ok := node.(*ast.QualifiedName); ok && len(name.Parts) > 0 {
+				read, known := index[program.Canonical(aliases, name.Parts[len(name.Parts)-1].Text)]
+				if known && read != i {
+					reads[i] = append(reads[i], read)
+				}
+			}
+			return true
+		})
+	}
+	order := make([]int, 0, len(params))
+	placed := make([]bool, len(params))
+	for len(order) < len(params) {
+		next := -1
+		for i := range params {
+			if placed[i] {
+				continue
+			}
+			if next < 0 {
+				next = i
+			}
+			if !slices.ContainsFunc(reads[i], func(read int) bool { return !placed[read] }) {
+				next = i
+				break
+			}
+		}
+		placed[next] = true
+		order = append(order, next)
+	}
+	return order
 }
 
 // CalcInputs returns the inputs the calc sym is invoked with, as ToCalc lowers them: the

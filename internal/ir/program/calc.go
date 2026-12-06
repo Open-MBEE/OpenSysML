@@ -24,6 +24,9 @@ type Calc struct {
 	Params []CalcParam
 	// ParamNames are the Params' names by position: the slots an invocation binds.
 	ParamNames []string
+	// DefaultOrder is the Params' indexes in the order the inputs no argument supplies take
+	// their defaults: a default after the inputs it reads, else by position.
+	DefaultOrder []int
 	// Aliases map the name of a parameter or output redeclared under a new name
 	// (`in g :>> x`) to that name, which an inherited body reads it by.
 	Aliases map[string]string
