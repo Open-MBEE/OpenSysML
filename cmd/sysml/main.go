@@ -143,6 +143,7 @@ var (
 	importDiagramPath           string
 	importView                  string
 	dryRun                      bool
+	importStructure             bool
 	graphsSubject               string
 	renderAllDir                string
 	renderForm                  string
@@ -423,7 +424,7 @@ func runCLI() int {
 		return 2
 	}
 	if flagGiven("as-view") && (asViewPath == "" || queryText == "" && len(modelChecks.queries) == 0) {
-		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTS::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
+		fmt.Fprintln(os.Stderr, "sysml: -as-view names the file the answer of -run-query, -run-inline-query or -query is written to as a QVTSView::QueryResult view, or - to print it in place of the rows, as -run-query Heavy -as-view heavy.sysml")
 		return 2
 	}
 	if flagGiven("graphs") && graphsSubject == "" {
@@ -479,6 +480,10 @@ func runCLI() int {
 	}
 	if dryRun && importDiagramPath == "" {
 		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram would write; name the file with -import-diagram")
+		return 2
+	}
+	if importStructure && importDiagramPath == "" {
+		fmt.Fprintln(os.Stderr, "sysml: -import-structure lets -import-diagram author the model; name the file with -import-diagram")
 		return 2
 	}
 	if renderForm != "" && renderView == "" && renderAllDir == "" && len(renderRuns) == 0 {

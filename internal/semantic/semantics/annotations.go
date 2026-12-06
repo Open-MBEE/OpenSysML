@@ -466,7 +466,7 @@ func (a annotation) featureNames() []string {
 // prefix metadata, the prefix metadata written among its members, and the
 // metadata usages in its body.
 func (m *Model) declaredAnnotations(sym *symbols.Symbol) []annotation {
-	prefixes, members, ok := ast.DeclaredMetadata(sym.Decl)
+	prefixes, members, ok := symbols.DeclaredMetadataOf(sym)
 	if !ok {
 		return nil
 	}
@@ -1593,10 +1593,10 @@ func (m *Model) sysmlMetaclass(name string) *symbols.Symbol {
 	if name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
-	return m.typeByFQN(name)
+	return m.libraryTypeByFQN(name)
 }
 
 // metaclassFQN is prefix+name, kept per model so that classifying an element builds no name.
@@ -1617,7 +1617,7 @@ func (m *Model) kermlMetaclass(name string) *symbols.Symbol {
 		return nil
 	}
 	for _, prefix := range kermlMetaclassPrefixes {
-		if meta := m.typeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
+		if meta := m.libraryTypeByFQN(m.metaclassFQN(prefix, name)); meta != nil {
 			return meta
 		}
 	}
@@ -1774,7 +1774,7 @@ func (m *Model) Metaclass(name string) *symbols.Symbol {
 	if m == nil || name == "" {
 		return nil
 	}
-	if meta := m.typeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
+	if meta := m.libraryTypeByFQN(m.metaclassFQN(sysmlMetaclassPrefix, name)); meta != nil {
 		return meta
 	}
 	return m.kermlMetaclass(name)
@@ -2136,7 +2136,7 @@ func (m *Model) featureChainElements(sym *symbols.Symbol, feature string) (elems
 		if (sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChainFeature) || sym.Chain != nil {
 			return m.OwnedRelationships(sym), true, true
 		}
-		if m.impliedChainingFeatures(sym) != nil {
+		if written, _ := m.declaredChain(sym); written > 0 || m.impliedChainingFeatures(sym) != nil {
 			// A held chain owns the implied relationships of a feature beside its chainings.
 			return m.ownedImplicitRelationships(sym, featureChainingMetaclass), true, true
 		}

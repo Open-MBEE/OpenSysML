@@ -151,7 +151,8 @@ type UnitTerm struct {
 
 // UnitFactor is one base unit raised to an exponent.
 type UnitFactor struct {
-	// UnitID is the FQN of the base unit ("SI::m").
+	// UnitID is the base unit's identity: its FQN ("SI::metre"), or a library unit's element id
+	// where the model declares a unit under that FQN.
 	UnitID string
 	// Exponent the base unit is raised to.
 	Exponent float64

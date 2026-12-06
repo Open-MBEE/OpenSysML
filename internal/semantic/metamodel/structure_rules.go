@@ -1456,7 +1456,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML,
 		) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return Reason{
 					Category: ReasonUnresolvedReference,
 					Detail:   "cannot resolve supertype base " + base,
@@ -1493,7 +1493,7 @@ func (e *Evaluator) structureFinalNodeSymbol() (*symbols.Symbol, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Actions::Action::done") {
+	for _, candidate := range index.LookupLibrary("Actions::Action::done") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -2982,7 +2982,7 @@ func (e *Evaluator) structurePayloadFeatureNamingTarget() (Element, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Transfers::Transfer::payload") {
+	for _, candidate := range index.LookupLibrary("Transfers::Transfer::payload") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -4977,7 +4977,7 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	for _, fqn := range impliedBases {
-		symbols := e.resolver.Index().LookupQualified(fqn)
+		symbols := e.resolver.Index().LookupLibrary(fqn)
 		if len(symbols) == 0 {
 			// Without the standard library there is no implied base to inherit from.
 			if !e.resolver.Index().HasLibrary() {
@@ -7007,7 +7007,7 @@ func (e *Evaluator) structureImpliedFlowEndTypes(flow Element) ([]Element, bool)
 	bases := e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	var types []Element
 	for _, fqn := range bases {
-		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+		for _, base := range e.resolver.Index().LookupLibrary(fqn) {
 			if base == nil || !base.IsFeature() {
 				continue
 			}
@@ -7890,6 +7890,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
+	// An end stated by a name that does not resolve leaves the list unanswered, not short of that end.
+	for _, endpoint := range []string{"sourceFeature", "targetFeature"} {
+		if e.hasUnresolvedRelatedElement(element, endpoint) {
+			return unsupported(Reason{
+				Category: ReasonUnresolvedReference,
+				Detail:   "Connector::relatedFeature " + endpoint + " is unresolved",
+			})
+		}
+	}
 	var features []Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
@@ -7906,8 +7915,15 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			})
 		}
 		if len(references.Values) == 0 {
-			if implied, found := e.structureImpliedEndReference(end.Element); found {
+			implied, unresolved, found := e.structureImpliedEndReference(end.Element)
+			if found {
 				features = append(features, implied)
+			} else if unresolved {
+				// An end written to reference what does not resolve leaves the list unanswered, not short.
+				return unsupported(Reason{
+					Category: ReasonUnresolvedReference,
+					Detail:   "Connector::relatedFeature implied end reference is unresolved",
+				})
 			}
 			continue
 		}
@@ -7944,25 +7960,25 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 	return sequence(features...), true, true
 }
 
-// structureImpliedEndReference is the feature a succession's minted end references without owning the
-// subsetting: the occurrence before a `then x;` or a transition's source (EndReferencedFeature), as written.
-func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
+// structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
+// (EndReferencedFeature); unresolved reports an end written to reference a name that resolves to nothing.
+func (e *Evaluator) structureImpliedEndReference(end Element) (value Value, unresolved, found bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	if _, minted := symbols.ImpliedConnectorEndIndex(sym); !minted {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	structure, ok := e.options.Structure.(symbolBackedStructure)
 	if !ok {
-		return Value{}, false
+		return Value{}, false, false
 	}
 	target := e.model.EndReferencedFeature(sym)
 	if target == nil {
-		return Value{}, false
+		return Value{}, e.model.SuccessionEndUnresolved(sym), false
 	}
-	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
+	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, false, true
 }
 
 func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string) (Value, bool, bool) {

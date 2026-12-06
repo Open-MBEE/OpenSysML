@@ -32,7 +32,7 @@ public class QueryOutcomeException extends ServiceException {
    * @param status the status the service refused with
    * @param message the service's wording
    * @param outcome the outcome
-   * @param resultView the outcome as a {@code QVTS::QueryResult} view, or empty
+   * @param resultView the outcome as a {@code QVTSView::QueryResult} view, or empty
    */
   public QueryOutcomeException(
       StatusCode status, String message, QueryOutcome outcome, String resultView) {
@@ -42,7 +42,7 @@ public class QueryOutcomeException extends ServiceException {
   }
 
   /**
-   * The failed query as a {@code QVTS::QueryResult} view: it exposes the frontier and finding
+   * The failed query as a {@code QVTSView::QueryResult} view: it exposes the frontier and finding
    * elements and states the outcome. Empty unless the call asked for the view.
    *
    * @return the view text, or empty

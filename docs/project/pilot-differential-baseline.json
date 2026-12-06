@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:248512ff1e9e5e8fe22f411c86fed67563e9fbde7d8f823626ee55cde6deb633"
+        "digest": "sha256:8d79546d5daa868cc590635b1a443053819b604e25bc67b043d4ea60a527b6e5"
       },
       {
         "name": "probes",
@@ -83,19 +83,19 @@
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
         "files": 22,
-        "digest": "sha256:6c14fbeba3eef4e05bc9000bf88c5cb979af1f83af3e0be4317843cb8d51c704"
+        "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-05"
   },
   "totals": {
     "files": 945,
-    "filesFullyAgreeing": 545,
+    "filesFullyAgreeing": 546,
     "agreement": 1119,
     "severityMismatch": 8,
-    "openSysMLOnly": 147,
+    "openSysMLOnly": 146,
     "pilotOnly": 2469,
-    "openSysMLDiagnostics": 1274,
+    "openSysMLDiagnostics": 1273,
     "pilotDiagnostics": 3596
   },
   "roots": [
@@ -206,25 +206,25 @@
           "openSysMLOnly": [
             {
               "line": 51,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 52,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 53,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 55,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -478,19 +478,19 @@
           "openSysMLOnly": [
             {
               "line": 9,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 10,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 11,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -574,12 +574,12 @@
       "dir": "examples/spec-examples",
       "totals": {
         "files": 511,
-        "filesFullyAgreeing": 151,
+        "filesFullyAgreeing": 152,
         "agreement": 1042,
         "severityMismatch": 4,
-        "openSysMLOnly": 46,
+        "openSysMLOnly": 45,
         "pilotOnly": 2345,
-        "openSysMLDiagnostics": 1092,
+        "openSysMLDiagnostics": 1091,
         "pilotDiagnostics": 3391
       },
       "files": [
@@ -14531,20 +14531,6 @@
           ]
         },
         {
-          "path": "sysml/8.4.13.6/8.sysml",
-          "agreement": [],
-          "severityMismatch": [],
-          "openSysMLOnly": [
-            {
-              "line": 9,
-              "severity": "error",
-              "category": "syntax",
-              "count": 1
-            }
-          ],
-          "pilotOnly": []
-        },
-        {
           "path": "sysml/8.4.13.7/1.sysml",
           "agreement": [
             {
@@ -17213,13 +17199,13 @@
           "openSysMLOnly": [
             {
               "line": 2,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 3,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
@@ -18458,13 +18444,13 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 5,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -18478,7 +18464,7 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -18492,19 +18478,19 @@
           "openSysMLOnly": [
             {
               "line": 4,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 5,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             },
             {
               "line": 6,
-              "severity": "error",
+              "severity": "warning",
               "category": "unmapped",
               "count": 1
             }
@@ -25514,12 +25500,12 @@
     ],
     "totals": {
       "files": 945,
-      "filesFullyAgreeing": 546,
+      "filesFullyAgreeing": 547,
       "agreement": 1119,
       "severityMismatch": 8,
-      "openSysMLOnly": 146,
+      "openSysMLOnly": 145,
       "pilotOnly": 2469,
-      "openSysMLDiagnostics": 1273,
+      "openSysMLDiagnostics": 1272,
       "pilotDiagnostics": 3596
     },
     "findings": [

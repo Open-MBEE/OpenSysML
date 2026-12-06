@@ -259,12 +259,12 @@ type conformanceCase struct {
 	Query              map[string]any `json:"query,omitempty"`
 	ExpectedElementIDs []string       `json:"expected_element_ids,omitempty"`
 	ExpectedQueryError string         `json:"expected_query_error,omitempty"`
-	// OslcQuery is OSLC Query text asked in place of Query. AsView asks the query RPCs for the answer as a QVTS::QueryResult
+	// OslcQuery is OSLC Query text asked in place of Query. AsView asks the query RPCs for the answer as a QVTSView::QueryResult
 	// view too: ExpectedResultView is its text, a failed query's read off the QueryResultView detail, the model hash written <model>.
 	OslcQuery          string `json:"oslc_query,omitempty"`
 	AsView             bool   `json:"as_view,omitempty"`
 	ExpectedResultView string `json:"expected_result_view,omitempty"`
-	// RenderView: ExpectedHeader is a QVTS::QueryResult view's header as "name: value" lines, ExpectedViewRows its rows joined by " | ".
+	// RenderView: ExpectedHeader is a QVTSView::QueryResult view's header as "name: value" lines, ExpectedViewRows its rows joined by " | ".
 	ExpectedHeader   []string `json:"expected_header,omitempty"`
 	ExpectedViewRows []string `json:"expected_view_rows,omitempty"`
 
@@ -515,6 +515,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runVerifyRequirementCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "InstancePaths":
 		runInstancePathsCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "GetInstance":
+		runGetInstanceCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "GetElementProperties":
 		runGetElementPropertiesCase(t, srv, ctx, parseResp.ModelHash, tc)
 	default:

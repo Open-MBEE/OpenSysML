@@ -1,5 +1,5 @@
 package MisspelledNameResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view misspelledName : QueryResult {
 		expose Lander::lander;

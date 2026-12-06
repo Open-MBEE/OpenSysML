@@ -248,7 +248,7 @@ and a feature read off an unset record.
 
 ## Step budget
 
-The interpreter bounds every evaluation by a step budget (`runtime.DefaultMaxSteps`, 10,000,000,
+The interpreter bounds every evaluation by a step budget (`runtime.DefaultMaxSteps`, 650,000,
 raised by `OPENSYSML_MAX_STEPS`), charging one step per expression node it evaluates and per loop
 pass and flow node it reaches, and stops with `ErrStepLimitExceeded`: `evaluation step limit exceeded (N steps;
 raise OPENSYSML_MAX_STEPS to allow more)`. KerML and SysML are silent on any such bound; it is a

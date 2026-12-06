@@ -33,6 +33,9 @@ type Context struct {
 	// ElementForm is the element form's ids, which name the elements the
 	// semantic side tables synthesize; nil when the host converts no form.
 	ElementForm func() ElementForm
+	// LibraryName is the qualified name of the standard-library element whose normative id is
+	// id, which no name can be decoded from; nil when the host links no library catalog.
+	LibraryName func(id string) (name string, ok bool)
 }
 
 // NewContext builds a conversion context over a symbol index.
@@ -645,7 +648,7 @@ func (sc *Context) markQuantity(sym *symbols.Symbol, info *TypeInfo, value ast.N
 // libSymbol looks up a library element by qualified name, uniquely or not at
 // all: an ambiguous name is no evidence of the library's element.
 func (sc *Context) libSymbol(fqn string) *symbols.Symbol {
-	matches := sc.Index.LookupQualified(fqn)
+	matches := sc.Index.LookupLibrary(fqn)
 	if len(matches) != 1 {
 		return nil
 	}

@@ -998,7 +998,7 @@ func (m *Model) libSymbol(fqn string) *symbols.Symbol {
 		return cached
 	}
 	idx := m.resolver.Index()
-	matches := idx.LookupQualified(fqn)
+	matches := idx.LookupLibrary(fqn)
 	var found *symbols.Symbol
 	for _, sym := range matches {
 		if !idx.Library(sym) {

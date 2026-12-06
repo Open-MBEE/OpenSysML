@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -85,7 +84,7 @@ func TestAnonymousKeywordsAreTypedWhereTheVocabularyStatesThem(t *testing.T) {
 }
 
 // TestAnonymousKeywordsComeBackFromTheTypedFactsAlone strips the spelling too: the
-// typed facts spell the long form (or canonical `attribute`) and the graph holds.
+// typed facts spell the long form (or the `feature` a KerML Feature is) and the graph holds.
 func TestAnonymousKeywordsComeBackFromTheTypedFactsAlone(t *testing.T) {
 	cases := []struct {
 		fixture string
@@ -101,7 +100,7 @@ func TestAnonymousKeywordsComeBackFromTheTypedFactsAlone(t *testing.T) {
 		want:    []string{"assert constraint references massConstraint {", "assert not constraint references massConstraint;", "assert constraint {"},
 	}, {
 		fixture: "anonymous_features.kerml",
-		want:    []string{"attribute redefines m {", "attribute redefines accessedFeature;", "inout attribute redefines accessedFeature, m;"},
+		want:    []string{"feature redefines m {", "feature redefines accessedFeature;", "inout feature redefines accessedFeature, m;"},
 	}}
 	for _, tc := range cases {
 		t.Run(tc.fixture, func(t *testing.T) {
@@ -117,16 +116,11 @@ func TestAnonymousKeywordsComeBackFromTheTypedFactsAlone(t *testing.T) {
 					t.Errorf("the typed facts should spell %q\n--- notation ---\n%s", want, back)
 				}
 			}
-			again, err := convert.Convert(name+".sysml", back, convert.FormatSysML, convert.FormatTurtle)
+			again, err := convert.Convert(name+ext, back, convert.FormatSysML, convert.FormatTurtle)
 			if err != nil {
 				t.Fatalf("to turtle again: %v", err)
 			}
 			lost, gained := tripleSetDiff(t, typedOnly, withoutTriples(t, withoutSourceText(t, again), "sysx:declaredKeyword"))
-			if ext == ".kerml" {
-				// Read as SysML, a usage states its implied default Multiplicity (SysML v2 7.6.3) and the
-				// Base::naturals stubs its base reaches (KerML 8.3.3.1.9); KerML implies none.
-				gained = withoutDefaultMultiplicityGains(gained)
-			}
 			if len(lost)+len(gained) > 0 {
 				t.Errorf("the typed facts alone changed the graph\n--- notation ---\n%s\n--- lost ---\n%s\n--- gained ---\n%s",
 					back, strings.Join(lost, "\n"), strings.Join(gained, "\n"))
@@ -203,24 +197,4 @@ func TestContradictoryKeywordGraphsAreRefused(t *testing.T) {
 			}
 		})
 	}
-}
-
-// withoutDefaultMultiplicityGains drops a default Multiplicity's triples and those of the
-// Base::naturals library stubs, with their memberships, that only its implied base reaches.
-func withoutDefaultMultiplicityGains(gained []string) []string {
-	subject := func(triple string) string { s, _, _ := strings.Cut(triple, " "); return s }
-	stubs := map[string]bool{}
-	for _, triple := range gained {
-		if strings.Contains(triple, `"Base::naturals/`) || strings.Contains(triple, `"Base::naturals"`) {
-			stubs[subject(triple)] = true
-		}
-	}
-	for _, triple := range gained {
-		if fields := strings.Fields(triple); len(fields) >= 3 && strings.HasSuffix(fields[1], "#memberElement>") && stubs[fields[2]] {
-			stubs[fields[0]] = true
-		}
-	}
-	return slices.DeleteFunc(gained, func(triple string) bool {
-		return strings.Contains(triple, "_pmultiplicity") || stubs[subject(triple)]
-	})
 }

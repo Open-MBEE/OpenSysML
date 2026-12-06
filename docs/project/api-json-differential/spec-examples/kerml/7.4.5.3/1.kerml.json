@@ -8,19 +8,19 @@
       "oursOnly": 4,
       "pilotOnly": 0,
       "pilotOnlyImplied": 0,
-      "typeMismatch": 6
+      "typeMismatch": 0
     },
     "properties": {
       "presentEqual": 896,
       "presentDifferent": 69,
       "oursMissing": 52,
-      "pilotMissing": 61,
+      "pilotMissing": 35,
       "absentBoth": 837,
       "indeterminate": 14,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 88,
-    "extensionProperties": 159,
+    "unkeyedReferences": 76,
+    "extensionProperties": 162,
     "duplicateElements": {
       "ours": 0,
       "pilot": 0
@@ -122,7 +122,6 @@
     "Feature.crosses": [0,0,0,2,0,0,0],
     "Feature.declaredName": [6,0,0,0,2,0,0],
     "Feature.declaredShortName": [0,0,0,0,8,0,0],
-    "Feature.definition": [0,0,0,4,0,0,0],
     "Feature.differencingType": [0,0,0,0,8,0,0],
     "Feature.directedFeature": [0,0,0,0,8,0,0],
     "Feature.direction": [0,0,0,0,8,0,0],
@@ -148,13 +147,10 @@
     "Feature.isLibraryElement": [8,0,0,0,0,0,0],
     "Feature.isOrdered": [8,0,0,0,0,0,0],
     "Feature.isPortion": [8,0,0,0,0,0,0],
-    "Feature.isReference": [0,0,0,6,0,0,0],
     "Feature.isSufficient": [8,0,0,0,0,0,0],
     "Feature.isUnique": [8,0,0,0,0,0,0],
     "Feature.isVariable": [8,0,0,0,0,0,0],
-    "Feature.isVariation": [0,0,0,6,0,0,0],
     "Feature.lowerBound": [0,0,0,1,0,0,0],
-    "Feature.mayTimeVary": [0,0,0,6,0,0,0],
     "Feature.member": [0,6,2,0,0,0,0],
     "Feature.membership": [0,6,2,0,0,0,0],
     "Feature.multiplicity": [3,0,0,0,0,0,0],
@@ -192,7 +188,6 @@
     "Feature.type": [6,0,2,0,0,0,0],
     "Feature.unioningType": [0,0,0,0,8,0,0],
     "Feature.upperBound": [0,0,0,3,0,0,0],
-    "Feature.usage": [0,0,0,4,0,0,0],
     "FeatureChaining.aliasIds": [0,0,0,0,4,0,0],
     "FeatureChaining.chainingFeature": [4,0,0,0,0,0,0],
     "FeatureChaining.declaredName": [0,0,0,0,4,0,0],

@@ -72,7 +72,7 @@ elmt:AnonymousFeatures__Part_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures\"},{\"@id\":\"AnonymousFeatures__Part\"}]" .
 
 elmt:AnonymousFeatures__Part__m
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::Part::m" ;
     sysx:sourceLine "3"^^xsd:integer ;
     sysx:sourceColumn "3"^^xsd:integer ;
@@ -108,7 +108,7 @@ elmt:AnonymousFeatures__Part__m_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__Part\"},{\"@id\":\"AnonymousFeatures__Part__m\"}]" .
 
 elmt:AnonymousFeatures__Part__accessedFeature
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::Part::accessedFeature" ;
     sysx:sourceLine "4"^^xsd:integer ;
     sysx:sourceColumn "3"^^xsd:integer ;
@@ -144,7 +144,7 @@ elmt:AnonymousFeatures__Part__accessedFeature_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__Part\"},{\"@id\":\"AnonymousFeatures__Part__accessedFeature\"}]" .
 
 elmt:AnonymousFeatures__Part__engine
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::Part::engine" ;
     sysx:sourceLine "5"^^xsd:integer ;
     sysx:sourceColumn "3"^^xsd:integer ;
@@ -180,7 +180,7 @@ elmt:AnonymousFeatures__Part__engine_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__Part\"},{\"@id\":\"AnonymousFeatures__Part__engine\"}]" .
 
 elmt:AnonymousFeatures__Part__carParts
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::Part::carParts" ;
     sysx:sourceLine "6"^^xsd:integer ;
     sysx:sourceColumn "3"^^xsd:integer ;
@@ -216,7 +216,7 @@ elmt:AnonymousFeatures__Part__carParts_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__Part\"},{\"@id\":\"AnonymousFeatures__Part__carParts\"}]" .
 
 elmt:AnonymousFeatures__v
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::v" ;
     sysx:sourceLine "8"^^xsd:integer ;
     sysx:sourceColumn "2"^^xsd:integer ;
@@ -264,7 +264,7 @@ elmt:AnonymousFeatures__v_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures\"},{\"@id\":\"AnonymousFeatures__v\"}]" .
 
 elmt:AnonymousFeatures__v__m
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:name "m" ;
     sysml:qualifiedName "AnonymousFeatures::v::m" ;
     sysx:sourceLine "9"^^xsd:integer ;
@@ -311,7 +311,7 @@ elmt:AnonymousFeatures__v__m_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v\"},{\"@id\":\"AnonymousFeatures__v__m\"}]" .
 
 elmt:AnonymousFeatures__v__m__g
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::v::m::g" ;
     sysx:sourceLine "10"^^xsd:integer ;
     sysx:sourceColumn "4"^^xsd:integer ;
@@ -347,7 +347,7 @@ elmt:AnonymousFeatures__v__m__g_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__m\"},{\"@id\":\"AnonymousFeatures__v__m__g\"}]" .
 
 elmt:AnonymousFeatures__v__accessedFeature
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:name "accessedFeature" ;
     sysml:qualifiedName "AnonymousFeatures::v::accessedFeature" ;
     sysx:sourceLine "12"^^xsd:integer ;
@@ -467,7 +467,8 @@ expr:AnonymousFeatures__v__engine_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:owningRelationship expr:AnonymousFeatures__v__engine_pvalue_pout_om ;
-    sysml:owningMembership expr:AnonymousFeatures__v__engine_pvalue_pout_om .
+    sysml:owningMembership expr:AnonymousFeatures__v__engine_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:AnonymousFeatures__v__engine_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -483,6 +484,7 @@ expr:AnonymousFeatures__v__engine_pvalue_pout_om
     sysml:relatedElement expr:AnonymousFeatures__v__engine_pvalue, expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedMemberFeature expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedMemberParameter expr:AnonymousFeatures__v__engine_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__engine_pvalue\"},{\"@id\":\"AnonymousFeatures__v__engine_pvalue_pout\"}]" .
 
 expr:AnonymousFeatures__v__engine_pvalue_om
@@ -502,7 +504,7 @@ expr:AnonymousFeatures__v__engine_pvalue_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__engine\"},{\"@id\":\"AnonymousFeatures__v__engine_pvalue\"}]" .
 
 elmt:AnonymousFeatures__v___403
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:name "accessedFeature" ;
     sysx:positionalName "AnonymousFeatures::v::@3" ;
     sysx:sourceLine "14"^^xsd:integer ;
@@ -549,7 +551,7 @@ elmt:AnonymousFeatures__v___403_om
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v\"},{\"@id\":\"AnonymousFeatures__v___403\"}]" .
 
 elmt:AnonymousFeatures__e
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "AnonymousFeatures::e" ;
     sysx:sourceLine "16"^^xsd:integer ;
     sysx:sourceColumn "2"^^xsd:integer ;
@@ -977,12 +979,6 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     sysml:declaredName "timeSliceOf" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-<urn:sysmlv2:element:2329da4f-c5f4-5261-8ac6-2039c4ba6256>
-    a sysml:Documentation ;
-    sysml:elementId "2329da4f-c5f4-5261-8ac6-2039c4ba6256" ;
-    sysx:libraryPath "Base::DataValue/Documentation[0]" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 <urn:sysmlv2:element:232c0d78-db6e-5363-9e8d-54426e6a8ab4>
     a sysml:Feature ;
     sysml:elementId "232c0d78-db6e-5363-9e8d-54426e6a8ab4" ;
@@ -1010,6 +1006,13 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     sysml:memberElement <urn:sysmlv2:element:2ce6ae13-819f-5639-b06e-6872e8624da8> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:2804586b-de79-5d1a-98ab-493f1e706a87>
+    a sysml:Feature ;
+    sysml:elementId "2804586b-de79-5d1a-98ab-493f1e706a87" ;
+    sysml:qualifiedName "Base::Anything::self" ;
+    sysml:declaredName "self" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:340cd2d4-f01d-5027-8aa0-419369abce3c>
     a sysml:Feature ;
     sysml:elementId "340cd2d4-f01d-5027-8aa0-419369abce3c" ;
@@ -1021,6 +1024,12 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     a sysml:FeatureMembership ;
     sysml:elementId "2904c5f4-223a-561b-adc9-84549710167e" ;
     sysml:memberElement <urn:sysmlv2:element:340cd2d4-f01d-5027-8aa0-419369abce3c> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2a6f6b7e-adef-5837-a428-aebb4bc0a042>
+    a sysml:FeatureMembership ;
+    sysml:elementId "2a6f6b7e-adef-5837-a428-aebb4bc0a042" ;
+    sysml:memberElement <urn:sysmlv2:element:2804586b-de79-5d1a-98ab-493f1e706a87> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:2b7f518b-bb5a-57d2-99c6-1d1c7f4f0eee>
@@ -1098,12 +1107,6 @@ elmt:acbd427f-8ecf-59a6-9c9f-bf9854908e42
     sysml:memberElement <urn:sysmlv2:element:2b9660c5-2b98-5ecd-bf09-32a62ff6be1e> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-<urn:sysmlv2:element:3522ec00-cc25-5f6b-beae-b1e03226d01b>
-    a sysml:OwningMembership ;
-    sysml:elementId "3522ec00-cc25-5f6b-beae-b1e03226d01b" ;
-    sysml:memberElement <urn:sysmlv2:element:2329da4f-c5f4-5261-8ac6-2039c4ba6256> ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 elmt:d2f2efc4-b3fe-5807-85bc-416fbebb05f0
     a sysml:Step ;
     sysml:elementId "d2f2efc4-b3fe-5807-85bc-416fbebb05f0" ;
@@ -1159,12 +1162,6 @@ elmt:d2f2efc4-b3fe-5807-85bc-416fbebb05f0
     a sysml:Connector ;
     sysml:elementId "3c49932a-6fc4-53a1-9cd7-1c570a44e17a" ;
     sysx:libraryPath "Occurrences::Occurrence/Connector[2]" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-<urn:sysmlv2:element:3df40f7d-79db-5982-b2f6-cd7f7cb0a5cb>
-    a sysml:Documentation ;
-    sysml:elementId "3df40f7d-79db-5982-b2f6-cd7f7cb0a5cb" ;
-    sysx:libraryPath "Base::dataValues/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:80a5b391-d7f4-5d7a-b061-b06c397d4a0c>
@@ -1500,12 +1497,6 @@ elmt:cdbc7853-3c7e-5c48-9817-2dd245e50317
     sysml:memberElement elmt:cdbc7853-3c7e-5c48-9817-2dd245e50317 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-<urn:sysmlv2:element:8759f0c4-6a7b-5b71-976a-6ec7bae04677>
-    a sysml:MultiplicityRange ;
-    sysml:elementId "8759f0c4-6a7b-5b71-976a-6ec7bae04677" ;
-    sysx:libraryPath "Base::dataValues/MultiplicityRange[0]" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 <urn:sysmlv2:element:875a7dea-6931-5c8e-88b5-e7000b21e1f9>
     a sysml:Invariant ;
     sysml:elementId "875a7dea-6931-5c8e-88b5-e7000b21e1f9" ;
@@ -1649,12 +1640,6 @@ elmt:a173a06d-5e95-5ebb-b5a5-2a2834fba603
     sysml:memberElement <urn:sysmlv2:element:2012913c-a576-5118-9dcb-5b26a927b16a> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-elmt:a39cdcce-f264-52a4-9c36-e060d502466f
-    a sysml:OwningMembership ;
-    sysml:elementId "a39cdcce-f264-52a4-9c36-e060d502466f" ;
-    sysml:memberElement <urn:sysmlv2:element:8759f0c4-6a7b-5b71-976a-6ec7bae04677> ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 elmt:a711ceb6-3a34-539d-bdbd-381c5bf61411
     a sysml:Documentation ;
     sysml:elementId "a711ceb6-3a34-539d-bdbd-381c5bf61411" ;
@@ -1697,19 +1682,6 @@ elmt:b015399f-4278-594e-908c-d343d9c6fd10
     a sysml:FeatureMembership ;
     sysml:elementId "b015399f-4278-594e-908c-d343d9c6fd10" ;
     sysml:memberElement elmt:e95dbcde-8fb8-52dc-9199-ee01e4ce3699 ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:eece6ace-38b0-57dd-9eea-8add3ed6c003
-    a sysml:Feature ;
-    sysml:elementId "eece6ace-38b0-57dd-9eea-8add3ed6c003" ;
-    sysml:qualifiedName "Base::DataValue::self" ;
-    sysml:declaredName "self" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:b0f5e041-28a8-54d7-8b10-f98b41e2dda0
-    a sysml:FeatureMembership ;
-    sysml:elementId "b0f5e041-28a8-54d7-8b10-f98b41e2dda0" ;
-    sysml:memberElement elmt:eece6ace-38b0-57dd-9eea-8add3ed6c003 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:b715b28d-2bca-5201-9ad8-1f91b4cda81f
@@ -1759,12 +1731,6 @@ elmt:c38c7d9e-1c49-5dd8-9d2d-1a3c929f02a7
     a sysml:FeatureMembership ;
     sysml:elementId "c38c7d9e-1c49-5dd8-9d2d-1a3c929f02a7" ;
     sysml:memberElement <urn:sysmlv2:element:2b7f518b-bb5a-57d2-99c6-1d1c7f4f0eee> ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:c4746a24-8316-5f5b-8b65-e33b7b284f93
-    a sysml:OwningMembership ;
-    sysml:elementId "c4746a24-8316-5f5b-8b65-e33b7b284f93" ;
-    sysml:memberElement <urn:sysmlv2:element:3df40f7d-79db-5982-b2f6-cd7f7cb0a5cb> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:c74423e6-fd81-575a-be65-6af18a0925af

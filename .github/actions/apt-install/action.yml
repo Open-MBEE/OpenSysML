@@ -19,6 +19,10 @@ inputs:
     description: A command run once the packages are installed, whose output shows they work (`z3 --version`).
     required: false
     default: ''
+  save:
+    description: Save a changed archive set; 'false' only restores, for a job that must not write to the cache.
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -79,7 +83,7 @@ runs:
         echo "digest=$(sha256sum <<<"$names" | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
     - name: Keep the archives for the next run
-      if: steps.archives.outputs.count != '0' && steps.restore.outputs.cache-matched-key != format('apt-{0}-{1}-{2}-{3}', steps.set.outputs.name, runner.os, steps.set.outputs.image, steps.archives.outputs.digest)
+      if: inputs.save == 'true' && steps.archives.outputs.count != '0' && steps.restore.outputs.cache-matched-key != format('apt-{0}-{1}-{2}-{3}', steps.set.outputs.name, runner.os, steps.set.outputs.image, steps.archives.outputs.digest)
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.set.outputs.path }}

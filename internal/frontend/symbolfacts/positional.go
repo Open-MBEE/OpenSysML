@@ -1,6 +1,7 @@
 package symbolfacts
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -128,8 +129,13 @@ func (p *Positional) Symbol(id string) *symbols.Symbol {
 	if sym := p.byName[id]; sym != nil {
 		return sym
 	}
-	if p.read == nil || !naming.IsPositionalIdentity(id) {
+	if !naming.IsPositionalIdentity(id) {
 		return nil
+	}
+	// The identities are recorded under their owners' names unquoted.
+	id = naming.RecordedPositional(id)
+	if sym := p.byName[id]; sym != nil || p.read == nil {
+		return sym
 	}
 	// The named prefix of the id says which library document declares it.
 	segments := naming.Segments(id)
@@ -209,6 +215,15 @@ func (sc *Context) LookupID(id string) []*symbols.Symbol {
 	if len(found) > 0 {
 		return found
 	}
+	// A library element is reported under its name, which a model namespace of its package's name may not read.
+	for _, sym := range slices.Concat(sc.Index.LookupLibrary(naming.Recorded(id)), sc.Index.LookupLibrary(id)) {
+		if !slices.Contains(found, sym) && sc.Index.Library(sym) && sc.ElementIdentity(sym) == id {
+			found = append(found, sym)
+		}
+	}
+	if len(found) > 0 {
+		return found
+	}
 	if syms := sc.formElements(id); len(syms) > 0 {
 		return syms
 	}
@@ -216,6 +231,25 @@ func (sc *Context) LookupID(id string) []*symbols.Symbol {
 		return syms
 	}
 	return sc.escapedRoots(id)
+}
+
+// UnrecordedIDError is an id LookupID does not find because its segments are quoted as the
+// notation writes them: Recorded is the id its element is reported under.
+type UnrecordedIDError struct {
+	ID, Recorded string
+}
+
+func (e *UnrecordedIDError) Error() string {
+	return fmt.Sprintf("%s: the element is reported under the id %s", e.ID, e.Recorded)
+}
+
+// UnrecordedID is the UnrecordedIDError of an id LookupID finds only in its recorded spelling, else nil.
+func (sc *Context) UnrecordedID(id string) error {
+	recorded := naming.RecordedPositional(id)
+	if recorded == id || len(sc.LookupID(id)) > 0 || len(sc.LookupID(recorded)) == 0 {
+		return nil
+	}
+	return &UnrecordedIDError{ID: id, Recorded: recorded}
 }
 
 // LookupMember is Lookup, with a name no declaration answers to walked as a
