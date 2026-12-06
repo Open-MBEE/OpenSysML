@@ -17,7 +17,7 @@ public sealed record UnitFactor
         Exponent = exponent;
     }
 
-    /// <summary>The base unit's qualified name, as <c>SI::m</c>.</summary>
+    /// <summary>The base unit's identity: its qualified name, as <c>SI::metre</c>, or a library unit's element id where the model declares a unit under that name.</summary>
     public string UnitId { get; }
 
     /// <summary>The exponent the base unit is raised to.</summary>

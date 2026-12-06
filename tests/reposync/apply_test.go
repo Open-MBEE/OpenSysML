@@ -355,3 +355,35 @@ func TestApplyRefusesContentlessChange(t *testing.T) {
 		t.Error("a refused set reached the repository")
 	}
 }
+
+// How an id was declared is provenance, as that it was declared is: a repository that does not say an
+// id was declared `about` its element holds nothing to update, and applying a change leaves nothing to sync.
+func TestAboutFormIDIsNotContent(t *testing.T) {
+	const about = rdf.OpenSysML + "declaredIdAbout"
+	unmarked := func(body string) (local, repository *rdf.Graph) {
+		local, repository = graphOf(t, scoped(vehicle+body)), rdf.NewGraph()
+		if !local.BoolValue(rdf.IRI(rdf.Element+"w-1"), about) {
+			t.Fatal("the local graph does not say the id was declared about its element")
+		}
+		for _, triple := range local.Triples() {
+			if triple.Predicate.Value != about {
+				repository.AddTriple(triple)
+			}
+		}
+		return local, repository
+	}
+	local, repository := unmarked(`	metadata : IdentityMetadata::ElementId about Wheel { id = "w-1"; }
+	part def Wheel;
+`)
+	repo := newFakeRepository(repository)
+	assertEmptyDiff(t, local, repo)
+
+	renamed, _ := unmarked(`	metadata : IdentityMetadata::ElementId about Tyre { id = "w-1"; }
+	part def Tyre;
+`)
+	set := diffOf(t, renamed, repo.graph, reposync.Options{})
+	if _, err := reposync.Apply(context.Background(), repo, set, reposync.ApplyOptions{}); err != nil {
+		t.Fatalf("%v\n%s", err, set.Text())
+	}
+	assertEmptyDiff(t, renamed, repo)
+}
