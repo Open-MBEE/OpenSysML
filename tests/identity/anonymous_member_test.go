@@ -87,3 +87,37 @@ func TestLibraryDocumentIdentityMintsAnonymousMemberIDs(t *testing.T) {
 		t.Fatalf("%s declares no unnamed member", doc)
 	}
 }
+
+// OfOver reads the catalog it is given rather than deriving one per symbol, which an index
+// still writable would do for every unnamed library member, and answers as Of does.
+func TestOfOverReadsTheSharedCatalogOnce(t *testing.T) {
+	base := libs.SharedBase()
+	resolver := resolve.New(base)
+	model := semantics.NewModel(resolver)
+	derived := 0
+	shared := identity.SharedLibraryCatalog(base)
+	catalog := func() *identity.Catalog {
+		derived++
+		return shared()
+	}
+	const doc = "Systems Library/Parts.sysml"
+	unnamed := 0
+	for _, sym := range identity.Build(model, resolver, base.DocumentRoot(doc)).Symbols() {
+		if sym.Name != "" {
+			continue
+		}
+		unnamed++
+		before := derived
+		over, ok := identity.OfOver(catalog, model, resolver, sym)
+		if !ok || derived != before+1 {
+			t.Fatalf("unnamed %s: ok=%v, catalog read %d times, want once from the one given", sym.Kind, ok, derived-before)
+		}
+		of, _ := identity.Of(model, resolver, sym)
+		if of == nil || over.EffectiveID != of.EffectiveID || over.OwningMembershipID() != of.OwningMembershipID() || over.Source != of.Source {
+			t.Errorf("unnamed %s: OfOver %+v, Of %+v", sym.Kind, over, of)
+		}
+	}
+	if unnamed == 0 {
+		t.Fatalf("%s declares no unnamed member", doc)
+	}
+}

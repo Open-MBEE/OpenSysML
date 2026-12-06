@@ -186,10 +186,11 @@ func TestBodyParameterTakesElementType(t *testing.T) {
 		}
 	}
 	diags := libraryDiags(t, fmt.Sprintf(model, `attribute s : String = cs.{in x; x.mass};`))
-	if len(diags) != 1 || diags[0].Source != "type" || !strings.Contains(diags[0].Message, "MassValue") {
-		t.Errorf("x.mass as String: got %v, want one type diagnostic naming MassValue", diags)
+	if judged, relied := inferredTypingDiags(diags); len(diags) != 2 || len(relied) != 1 || len(judged) != 1 ||
+		judged[0].Source != "type" || !strings.Contains(judged[0].Message, "MassValue") {
+		t.Errorf("x.mass as String: got %v, want one inferred type warning naming MassValue beside the member read", diags)
 	}
-	wantLibraryClean(t, fmt.Sprintf(model, `attribute m : MassValue = cs.{in x; x.mass}; part c : C = cs->selectOne {in x; x.mass > 1 [SI::kg]};`))
+	wantOnlyInferredReliance(t, 2, fmt.Sprintf(model, `attribute m : MassValue = cs.{in x; x.mass}; part c : C = cs->selectOne {in x; x.mass > 1 [SI::kg]};`))
 	for _, member := range []string{
 		`attribute s : String = anys.{in x; x.mass};`,
 		`attribute open = anys.{in x; x.nosuch};`,
@@ -220,8 +221,10 @@ func TestReducerFirstParameterTypedOnlyWhereResultFeedsBack(t *testing.T) {
 		`part heaviest : C = cs->reduce {in a; in b; if a.mass > b.mass ? a else b};`,
 	} {
 		diags := libraryDiags(t, fmt.Sprintf(model, member))
-		if len(diags) != 1 || diags[0].Source != "name-resolution" || !strings.HasPrefix(diags[0].Message, "no scope for member lookup in a") {
-			t.Errorf("%s: got %v, want one diagnostic that a has no members to read", member, diags)
+		errs := errorsOf(diags)
+		if _, relied := inferredTypingDiags(diags); len(errs) != 1 || len(relied) != len(diags)-1 ||
+			errs[0].Source != "name-resolution" || !strings.HasPrefix(errs[0].Message, "no scope for member lookup in a") {
+			t.Errorf("%s: got %v, want one error that a has no members to read", member, diags)
 		}
 	}
 	for member, want := range map[string]string{
@@ -235,7 +238,7 @@ func TestReducerFirstParameterTypedOnlyWhereResultFeedsBack(t *testing.T) {
 			t.Errorf("%s: got %v, want one name-resolution diagnostic %q", member, diags, want)
 		}
 	}
-	wantLibraryClean(t, fmt.Sprintf(model, `
+	wantOnlyInferredReliance(t, 3, fmt.Sprintf(model, `
 		part last : C = cs->reduce {in a; in b; a.next};
 		part heaviest : C = cs->reduce {in a : C; in b; if a.mass > b.mass ? a else b};
 		attribute total : MassValue = (cs.{in c; c.mass})->reduce {in acc; in m; acc + m};`))
