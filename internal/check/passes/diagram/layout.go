@@ -13,9 +13,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// LayoutPass validates the DiagramLayout annotations of a document, and its
-// ConnectionContext annotations that follow nothing: one that applies to
-// nothing, a binding that does not read, and a restated one.
+// LayoutPass validates a document's DiagramLayout annotations (one applying to nothing, an unread
+// binding, a restated one) and its ConnectionContext annotations that follow nothing.
 type LayoutPass struct{}
 
 // Diagnostic codes of the pass.
