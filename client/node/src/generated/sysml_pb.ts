@@ -7358,7 +7358,8 @@ export type MeasurementRef = Message<"sysml.MeasurementRef"> & {
   unitTerm?: UnitTerm | undefined;
 
   /**
-   * FQN of the one unit declaration the reference names ("SI::kilometre"), which
+   * Identity of the one unit declaration the reference names ("SI::kilometre"; as
+   * UnitFactor.unit_id where a model unit has a library unit's FQN), which
    * is what tells the declared unit `km` from any other spelling of 1000 metres;
    * empty for a unit composed of several ("m/s"), which names no declaration.
    * The service always sends it for a named unit. A client may omit it, in
@@ -7419,7 +7420,8 @@ export const UnitTermSchema: GenMessage<UnitTerm> = /*@__PURE__*/
  */
 export type UnitFactor = Message<"sysml.UnitFactor"> & {
   /**
-   * FQN of the base unit ("SI::m"), naming it across processes.
+   * Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+   * unit's normative element id where a unit of the model is declared under that FQN.
    *
    * @generated from field: string unit_id = 1;
    */

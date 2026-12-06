@@ -12923,7 +12923,8 @@ type MeasurementRef struct {
 	// Quantity's is: a named unit sent without its reduction is rejected rather
 	// than read as dimension one.
 	UnitTerm *UnitTerm `protobuf:"bytes,2,opt,name=unit_term,json=unitTerm,proto3" json:"unit_term,omitempty"`
-	// FQN of the one unit declaration the reference names ("SI::kilometre"), which
+	// Identity of the one unit declaration the reference names ("SI::kilometre"; as
+	// UnitFactor.unit_id where a model unit has a library unit's FQN), which
 	// is what tells the declared unit `km` from any other spelling of 1000 metres;
 	// empty for a unit composed of several ("m/s"), which names no declaration.
 	// The service always sends it for a named unit. A client may omit it, in
@@ -13053,7 +13054,8 @@ func (x *UnitTerm) GetFactors() []*UnitFactor {
 // UnitFactor is one base unit raised to an exponent.
 type UnitFactor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// FQN of the base unit ("SI::m"), naming it across processes.
+	// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+	// unit's normative element id where a unit of the model is declared under that FQN.
 	UnitId        string  `protobuf:"bytes,1,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"`
 	Exponent      float64 `protobuf:"fixed64,2,opt,name=exponent,proto3" json:"exponent,omitempty"`
 	unknownFields protoimpl.UnknownFields

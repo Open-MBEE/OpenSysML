@@ -750,6 +750,10 @@ input. A service that does not advertise `undetermined_value` sends the arm as a
   km/h is 5/18 m/s). A client converting between units multiplies by this ratio; a client
   comparing two quantities for the same dimension compares `factors`. The scale is a
   *ratio*, not a decimal — do not read `scaleNum` alone as "the scale".
+- A `unitId` is the unit's identity, compared whole and never parsed: its fully qualified name, or,
+  for a library unit whose qualified name the model declares a unit of its own under, the library
+  unit's element id, since the name then names the model's unit. The two are different base units,
+  to the service as to a client, so a quantity over one does not convert to the other.
 - `valueType` is the fully qualified name of the quantity value type the quantity is held as
   (`ISQThermodynamics::EnergyValue` for one read off `e : ISQ::EnergyValue`), absent for a
   quantity held as none, which every computed one is. A client keeps it and sends it back with

@@ -2612,7 +2612,8 @@ message MeasurementRef {
   // Quantity's is: a named unit sent without its reduction is rejected rather
   // than read as dimension one.
   UnitTerm unit_term = 2;
-  // FQN of the one unit declaration the reference names ("SI::kilometre"), which
+  // Identity of the one unit declaration the reference names ("SI::kilometre"; as
+  // UnitFactor.unit_id where a model unit has a library unit's FQN), which
   // is what tells the declared unit `km` from any other spelling of 1000 metres;
   // empty for a unit composed of several ("m/s"), which names no declaration.
   // The service always sends it for a named unit. A client may omit it, in
@@ -2634,7 +2635,8 @@ message UnitTerm {
 
 // UnitFactor is one base unit raised to an exponent.
 message UnitFactor {
-  // FQN of the base unit ("SI::m"), naming it across processes.
+  // Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+  // unit's normative element id where a unit of the model is declared under that FQN.
   string unit_id = 1;
   double exponent = 2;
 }

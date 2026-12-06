@@ -3262,7 +3262,8 @@ pub struct MeasurementRef {
     /// than read as dimension one.
     #[prost(message, optional, tag="2")]
     pub unit_term: ::core::option::Option<UnitTerm>,
-    /// FQN of the one unit declaration the reference names ("SI::kilometre"), which
+    /// Identity of the one unit declaration the reference names ("SI::kilometre"; as
+    /// UnitFactor.unit_id where a model unit has a library unit's FQN), which
     /// is what tells the declared unit `km` from any other spelling of 1000 metres;
     /// empty for a unit composed of several ("m/s"), which names no declaration.
     /// The service always sends it for a named unit. A client may omit it, in
@@ -3288,7 +3289,8 @@ pub struct UnitTerm {
 /// UnitFactor is one base unit raised to an exponent.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UnitFactor {
-    /// FQN of the base unit ("SI::m"), naming it across processes.
+    /// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+    /// unit's normative element id where a unit of the model is declared under that FQN.
     #[prost(string, tag="1")]
     pub unit_id: ::prost::alloc::string::String,
     #[prost(double, tag="2")]

@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -101,5 +102,25 @@ func TestCalcTakesALibraryLiteralBesideAModelAttributeOfItsName(t *testing.T) {
 	}
 	if got := soleElement(t, "same", resp.Result).GetEnumLiteral().GetLiteralId(); got != literal {
 		t.Errorf("same(%s) = %v, want the literal", literal, resp.Result)
+	}
+}
+
+// The library's base unit and the model's unit of its qualified name are two base units to the
+// service: it reports them under different ids and refuses to add a quantity over one to the other.
+func TestLibraryUnitAndModelUnitOfItsNameAreTwoBaseUnits(t *testing.T) {
+	srv := mustNewService(t, 4)
+	hash := mustParsedModel(t, srv, "package SI { private import ISQ::*; attribute <m> metre : LengthUnit; }\n"+
+		"package P { attribute d = 2.0 [USCustomaryUnits::ft]; attribute e = 3.0 [SI::metre]; }\n")
+	library := mustEvaluateQuantity(t, srv, hash, "P::d").GetUnitTerm().GetFactors()
+	model := mustEvaluateQuantity(t, srv, hash, "P::e").GetUnitTerm().GetFactors()
+	if len(library) != 1 || len(model) != 1 || model[0].GetUnitId() != "SI::metre" || library[0].GetUnitId() == model[0].GetUnitId() {
+		t.Fatalf("base units = %v and %v, want the model's SI::metre and another id for the library's", library, model)
+	}
+	resp, err := srv.Evaluate(context.Background(), &pb.EvaluateRequest{ModelHash: hash, Expression: "P::d + P::e"})
+	if err != nil {
+		t.Fatalf("Evaluate: %v", err)
+	}
+	if !strings.Contains(resp.Error, "incommensurable units") {
+		t.Errorf("P::d + P::e = %v, %q; want incommensurable units", resp.Result, resp.Error)
 	}
 }
