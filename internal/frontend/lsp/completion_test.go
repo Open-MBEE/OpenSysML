@@ -221,6 +221,29 @@ func TestCompletionOnDotOffersMembersOfABodyParameter(t *testing.T) {
 	}
 }
 
+func TestCompletionOnDotOutsideABodyKeepsTheOuterName(t *testing.T) {
+	const decls = "\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+		"\tpart def Engine { attribute power : ScalarValues::Real; }\n"
+	for _, tc := range []struct{ name, model, marker string }{
+		{"parameter value", "\tpart vs : Vehicle[*];\n\tpart v : Engine;\n" +
+			"\tattribute m = vs.{ in v : Vehicle = v.; v.mass };\n", "= v."},
+		{"for collection", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tfor x : Vehicle in x.p { }\n\t}\n", "in x.p"},
+		{"while condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\twhile x.p { part x : Vehicle; }\n\t}\n", "while x.p"},
+		{"until condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tloop { part x : Vehicle; } until x.p;\n\t}\n", "until x.p"},
+	} {
+		items := completionAt(t, "package P {\n"+decls+tc.model+"}\n", tc.marker)
+		if _, ok := items["power"]; !ok {
+			t.Errorf("%s: completion after %q missing the outer 'power'; got %v", tc.name, tc.marker, labelsOf(items))
+		}
+		if _, ok := items["mass"]; ok {
+			t.Errorf("%s: completion after %q offers the body's 'mass'", tc.name, tc.marker)
+		}
+	}
+}
+
 func TestCompletionOnDotStillFiltersOnTheTypedPrefix(t *testing.T) {
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tv.whe\n", 1)
 	items := completionAt(t, src, "v.whe")

@@ -861,7 +861,7 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 			continue
 		}
 		sp := child.Node().Span()
-		if offset >= sp.Offset && offset < sp.End() {
+		if offset >= sp.Offset && offset < sp.End() && !resolvesOutsideBody(child, offset) {
 			return enclosingScope(child, offset)
 		}
 	}
@@ -875,6 +875,50 @@ func enclosingScope(root *symbols.Scope, offset int) *symbols.Scope {
 		}
 	}
 	return best
+}
+
+// resolvesOutsideBody reports whether offset lies in a part of body-local scope's node the resolver
+// reads in the enclosing scope: a body parameter's declaration, a loop's header or outer guard.
+func resolvesOutsideBody(scope *symbols.Scope, offset int) bool {
+	within := func(n ast.Node) bool {
+		return n != nil && offset >= n.Span().Offset && offset <= n.Span().End()
+	}
+	switch n := scope.Node().(type) {
+	case *ast.BodyExpr:
+		for i := range n.Params {
+			if p := &n.Params[i]; offset >= p.Span.Offset && offset <= bodyParamEnd(p) {
+				return true
+			}
+		}
+	case *ast.WhileLoopActionNode:
+		if n.Collection != nil && offset <= n.Collection.Span().End() {
+			return true
+		}
+		return scope.LoopGuard() != scope && (within(n.Condition) || within(n.Until))
+	}
+	return false
+}
+
+// bodyParamEnd returns the offset p's declaration ends at: the furthest end of its name,
+// typing, specializations, multiplicity and value.
+func bodyParamEnd(p *ast.BodyParam) int {
+	end := p.Span.End()
+	parts := []ast.Node{p.Value}
+	if p.Type != nil {
+		parts = append(parts, p.Type)
+	}
+	if p.Multiplicity != nil {
+		parts = append(parts, p.Multiplicity)
+	}
+	for _, rel := range p.Relationships {
+		parts = append(parts, rel)
+	}
+	for _, part := range parts {
+		if part != nil {
+			end = max(end, part.Span().End())
+		}
+	}
+	return end
 }
 
 // calcTypingPositionAt reports whether offset sits in the type position of a
