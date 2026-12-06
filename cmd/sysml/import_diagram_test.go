@@ -244,3 +244,222 @@ func TestImportDiagramPortsRoundTripSilently(t *testing.T) {
 		t.Errorf("re-routed connection: status %d\n%s", routed.status, routed.output())
 	}
 }
+
+// drawShapes adds a part and a line from the pump to it to the exported file, and deletes the spare.
+func drawShapes(t *testing.T, file string) {
+	t.Helper()
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := func(fqn string) string {
+		m := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="` + fqn + `"`).FindStringSubmatch(string(data))
+		if m == nil {
+			t.Fatalf("no %s cell in the export:\n%s", fqn, data)
+		}
+		return m[1]
+	}
+	loop, pump, spare := id("Plant::Loop"), id("Plant::Loop::pump"), id("Plant::Loop::spare")
+	edited := regexp.MustCompile(`(?s)\s*<object id="`+spare+`".*?</object>`).ReplaceAllString(string(data), "")
+	edited = regexp.MustCompile(`(?s)\s*<object id="[^"]*"[^>]*>\s*<mxCell [^>]*(source|target)="`+spare+`".*?</object>`).ReplaceAllString(edited, "")
+	edited = strings.Replace(edited, "</root>", `<mxCell id="u1" value="«part» tank" style="rounded=1;html=1;" vertex="1" parent="`+loop+`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell>
+<mxCell id="u2" value="feed" style="html=1;" edge="1" parent="1" source="`+pump+`" target="u1"><mxGeometry relative="1" as="geometry"/></mxCell>
+</root>`, 1)
+	if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestImportDiagramAuthorsTheModelOnlyWhenAsked(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "plant.sysml")
+	if err := os.WriteFile(modelPath, []byte(importDiagramModel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := exportDrawio(t, binary, dir, modelPath)
+	drawShapes(t, file)
+
+	// By default the drawn and deleted cells are reported and only the layout is planned.
+	plain := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-dry-run")
+	if plain.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", plain.status, plain.output())
+	}
+	for _, want := range []string{"cell u1 names no element", "cell u2 names no element", "Plant::Loop::spare was deleted from the file; the element stays in the model"} {
+		if !strings.Contains(plain.stderr, want) {
+			t.Errorf("stderr is missing %q:\n%s", want, plain.stderr)
+		}
+	}
+	for _, unwanted := range []string{"part tank", "connection feed", "-\t\tpart spare : Pump;"} {
+		if strings.Contains(plain.stdout, unwanted) {
+			t.Errorf("a layout-only import plans %q:\n%s", unwanted, plain.stdout)
+		}
+	}
+
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-dry-run")
+	if got.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", got.status, got.output())
+	}
+	for _, want := range []string{
+		"delete Plant::Loop::spare", "add part tank to Plant::Loop", "add connection feed from pump to tank in Plant::Loop",
+		"--- a/" + modelPath, "-\t\tpart spare : Pump;", "+\t\tpart tank;", "+\t\tconnection feed connect pump to tank;",
+	} {
+		if !strings.Contains(got.stdout, want) {
+			t.Errorf("stdout is missing %q:\n%s", want, got.stdout)
+		}
+	}
+	if after, _ := os.ReadFile(modelPath); string(after) != importDiagramModel {
+		t.Errorf("the dry run changed the model:\n%s", after)
+	}
+
+	written := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure")
+	if written.status != exitHolds || !strings.Contains(written.stderr, modelPath+": written") {
+		t.Fatalf("import: status %d\n%s", written.status, written.output())
+	}
+	after, _ := os.ReadFile(modelPath)
+	if !strings.Contains(string(after), "part tank;") || !strings.Contains(string(after), "connection feed connect pump to tank;") || strings.Contains(string(after), "spare") {
+		t.Errorf("the written model:\n%s", after)
+	}
+
+	lone := runFiles(t, binary, []string{modelPath}, "-import-structure")
+	if lone.status != 2 || !strings.Contains(lone.stderr, "-import-structure lets -import-diagram author the model") {
+		t.Errorf("-import-structure alone: status %d\n%s", lone.status, lone.output())
+	}
+}
+
+func TestImportDiagramDeletesNothingADepthCutExportLeftOut(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "plant.sysml")
+	if err := os.WriteFile(modelPath, []byte(importDiagramModel), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "loop.drawio")
+	if got := runFiles(t, binary, []string{modelPath}, "-render", "Plant::loopView", "-render-form", "drawio", "-render-depth", "1", "-o", file); got.status != exitHolds {
+		t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `render="depth=1"`) {
+		t.Fatalf("the export does not record its depth:\n%s", data)
+	}
+	// The spare is deleted from a file that was not exported the way the import renders the view.
+	spare := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Plant::Loop::spare"`).FindStringSubmatch(string(data))
+	if spare == nil {
+		t.Fatalf("no spare cell in the export:\n%s", data)
+	}
+	edited := regexp.MustCompile(`(?s)\s*<object id="`+spare[1]+`".*?</object>`).ReplaceAllString(string(data), "")
+	edited = regexp.MustCompile(`(?s)\s*<object id="[^"]*"[^>]*>\s*<mxCell [^>]*(source|target)="`+spare[1]+`".*?</object>`).ReplaceAllString(edited, "")
+	if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-dry-run")
+	if got.status != exitHolds {
+		t.Fatalf("exit status = %d\n%s", got.status, got.output())
+	}
+	if strings.Contains(got.stdout, "delete ") || strings.Contains(got.stdout, "-\t\tpart spare : Pump;") {
+		t.Errorf("a depth-cut export deletes:\n%s", got.stdout)
+	}
+	for _, want := range []string{`the file was exported with "depth=1"`, "nothing is deleted", "Plant::Loop::spare was deleted from the file; the element stays in the model"} {
+		if !strings.Contains(got.stderr, want) {
+			t.Errorf("stderr is missing %q:\n%s", want, got.stderr)
+		}
+	}
+}
+
+func TestImportDiagramAuthorsInTheFileThatDeclaresTheOwner(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	const parts = "package Parts {\n\tpart def Pump;\n\tpart def Loop {\n\t\tpart pump : Pump;\n\t}\n}\n"
+	const views = "package Plant {\n\tprivate import Views::*;\n\tprivate import OpenSysMLRenderings::*;\n\tview loopView {\n\t\texpose Parts::Loop;\n\t\trender asInterconnectionDiagram;\n\t}\n}\n"
+	partsPath, viewsPath := filepath.Join(dir, "parts.sysml"), filepath.Join(dir, "views.sysml")
+	for path, text := range map[string]string{partsPath: parts, viewsPath: views} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{partsPath, viewsPath}
+	file := filepath.Join(dir, "loop.drawio")
+	if got := runFiles(t, binary, files, "-render", "Plant::loopView", "-render-form", "drawio", "-o", file); got.status != exitHolds {
+		t.Fatalf("export: exit status = %d\n%s", got.status, got.output())
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loop := regexp.MustCompile(`<object id="([^"]*)" [^>]*fqn="Parts::Loop"`).FindStringSubmatch(string(data))
+	if loop == nil {
+		t.Fatalf("no Parts::Loop cell in the export:\n%s", data)
+	}
+	edited := strings.Replace(string(data), "</root>", `<mxCell id="u1" value="«part» tank" style="rounded=1;html=1;" vertex="1" parent="`+loop[1]+`"><mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell>
+</root>`, 1)
+	if err := os.WriteFile(file, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	dry := runFiles(t, binary, files, "-import-diagram", file, "-import-structure", "-dry-run")
+	if dry.status != exitHolds {
+		t.Fatalf("dry run: exit status = %d\n%s", dry.status, dry.output())
+	}
+	for _, want := range []string{"add part tank to Parts::Loop", "--- a/" + partsPath, "+\t\tpart tank;"} {
+		if !strings.Contains(dry.stdout, want) {
+			t.Errorf("stdout is missing %q:\n%s", want, dry.output())
+		}
+	}
+	written := runFiles(t, binary, files, "-import-diagram", file, "-import-structure")
+	if written.status != exitHolds || !strings.Contains(written.stderr, partsPath+": written") {
+		t.Fatalf("import: status %d\n%s", written.status, written.output())
+	}
+	if after, _ := os.ReadFile(partsPath); !strings.Contains(string(after), "\t\tpart tank;\n") {
+		t.Errorf("parts.sysml does not declare the tank:\n%s", after)
+	}
+	if after, _ := os.ReadFile(viewsPath); strings.Contains(string(after), "part tank") {
+		t.Errorf("the tank is declared beside the view:\n%s", after)
+	}
+}
+
+func TestImportDiagramReadsARenamedEmptyPageByItsNameUnlessAuthoring(t *testing.T) {
+	binary := buildCLI(t)
+	dir := t.TempDir()
+	modelPath := filepath.Join(dir, "plant.sysml")
+	model := strings.Replace(importDiagramModel, "\tview loopView {", "\tview otherView {\n\t\texpose Loop;\n\t}\n\tview loopView {", 1)
+	if err := os.WriteFile(modelPath, []byte(model), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file := exportDrawio(t, binary, dir, modelPath)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptied := regexp.MustCompile(`(?s)\s*<object id=.*?</object>`).ReplaceAllString(string(data), "")
+	renamed := strings.Replace(emptied, `name="Plant::loopView"`, `name="Plant::otherView"`, 1)
+	if renamed == emptied || strings.Contains(renamed, "fqn=") || !strings.Contains(renamed, "Plant::loopView") {
+		t.Fatalf("the page is not emptied and renamed with its root cell still recording the view:\n%s", renamed)
+	}
+	if err := os.WriteFile(file, []byte(renamed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// A layout-only import reads the page as the view its name states: develop's output on this file, byte for byte.
+	want := "✓ package Plant\n"
+	for _, gone := range []string{"Plant::Loop", "Plant::Loop::pump", "Plant::Loop::spare", "composition Plant::Loop → Plant::Loop::pump", "composition Plant::Loop → Plant::Loop::spare"} {
+		want += file + ": " + gone + " was deleted from the file; the element stays in the model\n"
+	}
+	want += file + ": nothing differs from the rendering of Plant::otherView; nothing to import\n"
+	for _, args := range [][]string{{"-view", "Plant::otherView"}, {"-view", "Plant::otherView", "-dry-run"}, nil, {"-dry-run"}} {
+		got := runFiles(t, binary, []string{modelPath}, append([]string{"-import-diagram", file}, args...)...)
+		if got.status != exitHolds || got.stdout != "" || got.stderr != want {
+			t.Errorf("%v: exit status = %d, stdout %q, stderr:\n%s\nwant exit 0, no stdout and stderr:\n%s", args, got.status, got.stdout, got.stderr, want)
+		}
+		if written, err := os.ReadFile(modelPath); err != nil || string(written) != model {
+			t.Errorf("%v: the model is rewritten (error %v):\n%s", args, err, written)
+		}
+	}
+	// An authoring import deletes what a page lacks, so it reads the page as the view it was exported from.
+	got := runFiles(t, binary, []string{modelPath}, "-import-diagram", file, "-import-structure", "-dry-run", "-view", "Plant::otherView")
+	if got.status != 2 || !strings.Contains(got.stderr, "no page of the file was rendered from Plant::otherView") {
+		t.Errorf("authoring: exit status = %d\n%s", got.status, got.output())
+	}
+}
