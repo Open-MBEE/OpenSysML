@@ -552,10 +552,8 @@ func TestAnnotatedUnnamedSuccessionEndRoundTrips(t *testing.T) {
 	}
 }
 
-// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is
-// consumed into identity like an inline one: the target's subject carries the
-// declared id, and the notation built from the graph alone has the annotation
-// inline, while the source text keeps the form it was written in.
+// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is consumed into identity like an inline one, and
+// that the notation built from the graph alone states it `about` the element again, which keeps no body.
 func TestAboutFormElementIDRoundTrips(t *testing.T) {
 	src := `package P {
     @IdentityMetadata::ProjectRef { projectId = "proj-1"; }
@@ -575,21 +573,22 @@ func TestAboutFormElementIDRoundTrips(t *testing.T) {
 	if back := toNotation(t, turtle); back != src {
 		t.Errorf("the about-form annotation did not come back as written:\n%s", back)
 	}
-	back := toNotation(t, withoutTriples(t, turtle, "sysx:sourceText"))
-	if !strings.Contains(back, `@IdentityMetadata::ElementId { id = "stable-a"; }`) {
-		t.Errorf("about-form id was not re-materialized:\n%s", back)
+	structural := func(turtle []byte) []byte {
+		return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
 	}
-	if strings.Contains(back, "about") {
-		t.Errorf("consumed about-form annotation leaked back into the notation:\n%s", back)
+	back := toNotation(t, structural(turtle))
+	for _, want := range []string{"part def A;\n", `metadata : IdentityMetadata::ElementId about A { id = "stable-a"; }`} {
+		if !strings.Contains(back, want) {
+			t.Errorf("the notation written from the graph does not hold %q:\n%s", want, back)
+		}
 	}
-	// Inlining the annotation gives the element a body, so the notation —
-	// not the first graph — is the fixed point the second hop must reach.
+	// The element keeps the body it was declared with, none, so the second hop gives the first graph.
 	second, err := convert.Convert("m.sysml", []byte(back), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("second hop to turtle: %v", err)
 	}
-	if again := toNotation(t, second); again != back {
-		t.Errorf("second hop is not idempotent:\n--- first ---\n%s--- second ---\n%s", back, again)
+	if got, want := string(structural(second)), string(structural(turtle)); got != want {
+		t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(want, got))
 	}
 }
 
