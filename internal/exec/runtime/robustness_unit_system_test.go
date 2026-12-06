@@ -105,6 +105,11 @@ func testUnitSystemValues(t *testing.T) {
 		{"free / (2 [s])", "⟨0.1524, 0.3048, 0.4572⟩ [SI::'m/s']", "⟨0.1524, 0.3048, 0.4572⟩ [SI::'m/s']", "⟨0.5, 1.0, 1.5⟩ [USCustomaryUnits::'ft/s']"},
 		{"framed + framed", "⟨2.0, 4.0, 6.0⟩ [cf]", "⟨2.0, 4.0, 6.0⟩ [cf]", "⟨2.0, 4.0, 6.0⟩ [cf]"},
 		{"VectorFunctions::inner(free, free)", "14.0", "14.0", "14.0"},
+		// One axis of a computed vector reports as the vector does.
+		{"(free + free)#(1)", "2.0 [ft]", "0.6096 [SI::m]", "2.0 [ft]"},
+		{"(free / (2 [s]))#(2)", "0.3048 [SI::'m/s']", "0.3048 [SI::'m/s']", "1.0 [USCustomaryUnits::'ft/s']"},
+		{"(framed + framed)#(1)", "2.0 [mm]", "2.0 [mm]", "2.0 [mm]"},
+		{"free#(1)", "1.0 [ft]", "1.0 [ft]", "1.0 [ft]"},
 	} {
 		for _, mode := range []struct {
 			system semantics.UnitSystem
