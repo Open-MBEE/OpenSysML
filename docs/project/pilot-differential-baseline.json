@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 73,
-        "digest": "sha256:8d79546d5daa868cc590635b1a443053819b604e25bc67b043d4ea60a527b6e5"
+        "files": 74,
+        "digest": "sha256:25fc6118410b146caee50929fd5e29926471ab9714b1dca96074e7ca3359ecd0"
       },
       {
         "name": "probes",
@@ -86,17 +86,17 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-05"
+    "recorded": "2026-12-06"
   },
   "totals": {
-    "files": 945,
+    "files": 946,
     "filesFullyAgreeing": 546,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 146,
-    "pilotOnly": 2469,
+    "pilotOnly": 2470,
     "openSysMLDiagnostics": 1273,
-    "pilotDiagnostics": 3596
+    "pilotDiagnostics": 3597
   },
   "roots": [
     {
@@ -25513,14 +25513,14 @@
       }
     ],
     "totals": {
-      "files": 945,
+      "files": 946,
       "filesFullyAgreeing": 547,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 145,
-      "pilotOnly": 2469,
+      "pilotOnly": 2470,
       "openSysMLDiagnostics": 1272,
-      "pilotDiagnostics": 3596
+      "pilotDiagnostics": 3597
     },
     "findings": [
       {

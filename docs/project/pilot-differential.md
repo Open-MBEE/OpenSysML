@@ -267,7 +267,7 @@ nor double-counted as two independent disagreements.
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
 | `examples` | 74 | 62 | 38 | 93 | 4 | 0 | 34 | 89 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **945** | **546** | **1273** | **3596** | **1119** | **8** | **146** | **2469** |
+| **Total** | **946** | **546** | **1273** | **3597** | **1119** | **8** | **146** | **2470** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -419,7 +419,7 @@ metaclass `KerML::Root::Element` — the same one-sided warning the same binding
 | Count | Before | Now |
 |---|---:|---:|
 | files | 945 | **946** |
-| overall: fully agreeing | 545 | **545** |
+| overall: fully agreeing | 546 | **546** |
 | only pilot | 2469 | **2470** |
 | pilot diagnostics | 3596 | **3597** |
 | `examples`: only pilot | 88 | **89** |
@@ -1463,8 +1463,8 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 | Count | Now |
 |---|---:|
 | overall: fully agreeing / only ours / our diagnostics | **546 / 146 / 1273** |
-| only pilot | **2469** |
-| pilot diagnostics | **3596** |
+| only pilot | **2470** |
+| pilot diagnostics | **3597** |
 | severity-only | **8** |
 | unmapped, our side | **90** |
 | kerml-examples: only ours | **12** |
