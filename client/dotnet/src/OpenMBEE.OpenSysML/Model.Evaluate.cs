@@ -42,7 +42,7 @@ public sealed partial class Model
     /// <returns>What it evaluated to.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="expression"/> is null.</exception>
     /// <exception cref="ArgumentException">An option names an empty symbol; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">A subject is named and the service lacks <see cref="Capabilities.EvaluateSubject"/>; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">A subject is named and the service lacks <see cref="Capabilities.EvaluateSubject"/>, or a unit system is named and it lacks <see cref="Capabilities.UnitSystem"/>; nothing was sent.</exception>
     /// <exception cref="ModelException">The expression did not parse or evaluate, or the subject is unknown or could not be built.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="UnsupportedValueException">The value is of a kind this client does not know.</exception>
@@ -58,7 +58,7 @@ public sealed partial class Model
     /// <returns>The value and the diagnostics reported with it.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="expression"/> is null.</exception>
     /// <exception cref="ArgumentException">An option names an empty symbol; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">A subject is named and the service lacks <see cref="Capabilities.EvaluateSubject"/>; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">A subject is named and the service lacks <see cref="Capabilities.EvaluateSubject"/>, or a unit system is named and it lacks <see cref="Capabilities.UnitSystem"/>; nothing was sent.</exception>
     /// <exception cref="ModelException">The expression did not parse or evaluate, or the subject is unknown or could not be built.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="UnsupportedValueException">The value is of a kind this client does not know.</exception>
@@ -79,12 +79,15 @@ public sealed partial class Model
             Connection.Capabilities.Require(Capabilities.EvaluateSubject);
         }
 
+        RequireUnitSystem(options.UnitSystem, nameof(EvalOptions));
+
         var request = new Wire.EvaluateRequest
         {
             ModelHash = Hash,
             Expression = expression,
             ContextSymbolId = options.ContextSymbolId ?? string.Empty,
             SubjectSymbolId = options.SubjectSymbolId ?? string.Empty,
+            UnitSystem = options.UnitSystem ?? string.Empty,
         };
         var response = await Connection.ModelCallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(EvaluateMethod, request, cancellationToken).ConfigureAwait(false);
         var diagnostics = ModelWire.Diagnostics(response.Diagnostics);
@@ -98,7 +101,7 @@ public sealed partial class Model
             throw TransportException.Malformed(EvaluateMethod, $"neither a value nor a failure for {expression}");
         }
 
-        return new Evaluation(ValueWire.FromWire(response.Result, EvaluateMethod, "result"), diagnostics);
+        return new Evaluation(ValueWire.FromWire(response.Result, EvaluateMethod, "result"), diagnostics) { UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem) };
     }
 
     /// <summary>Builds an object of a part definition or usage, and every object reachable from it.</summary>
@@ -194,5 +197,19 @@ public sealed partial class Model
         }
 
         return ModelWire.InstancePaths(response, InstancePathsMethod);
+    }
+
+    // A service ignoring the field would answer in the default units, which reads as a result in the system asked for.
+    private void RequireUnitSystem(string? unitSystem, string options)
+    {
+        if (unitSystem is { Length: 0 })
+        {
+            throw new ArgumentException($"{options} names an empty unit system; leave UnitSystem null to name none.");
+        }
+
+        if (unitSystem is not null)
+        {
+            Connection.Capabilities.Require(Capabilities.UnitSystem);
+        }
     }
 }

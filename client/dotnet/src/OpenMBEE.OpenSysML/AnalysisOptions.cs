@@ -66,6 +66,12 @@ public sealed class AnalysisOptions
     public bool ToolDryRun { get; init; }
 
     /// <summary>
+    /// The unit system computed quantities are reported in (<c>sysml -unit-system</c>): <c>si</c> or
+    /// <c>us-customary</c>; null reports them as computed. Needs <see cref="Capabilities.UnitSystem"/>.
+    /// </summary>
+    public string? UnitSystem { get; init; }
+
+    /// <summary>
     /// Whether the case is explored rather than run once, as the service reads the options: <see cref="Schedule"/> is
     /// <c>explore</c> or <c>explore:…</c>, or <see cref="Engine"/> names the <c>explore</c> engine.
     /// </summary>
