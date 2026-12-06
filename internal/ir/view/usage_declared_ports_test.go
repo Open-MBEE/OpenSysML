@@ -51,3 +51,37 @@ func TestAUsageDeclaredPortIsAPinOnItsPartsBorder(t *testing.T) {
 		}
 	}
 }
+
+// A declared port with a port of its own keeps a node, which holds that port: a pin shows
+// nothing nested in it, so `connect hub.bus.lane to sink.a` would end on `bus`.
+func TestADeclaredPortWithNestedPortsStaysANode(t *testing.T) {
+	rendering := render(t, "usage-declared-ports.sysml", "NestedPorts::wiring")
+	for _, owner := range []string{"hub", "tap"} {
+		part := findNode(t, rendering.Roots, owner)
+		if len(part.Ports) != 0 || len(part.Children) != 1 || part.Children[0].Name != "bus" {
+			t.Fatalf("%s: ports %+v, children %v, want the bus node alone", owner, part.Ports, nodeNames(part.Children))
+		}
+	}
+	bus := findNode(t, rendering.Roots, "hub").Children[0]
+	if len(bus.Children) != 1 || bus.Children[0].Name != "lane" {
+		t.Fatalf("hub.bus: children %v, want lane", nodeNames(bus.Children))
+	}
+	typed := findNode(t, rendering.Roots, "tap").Children[0]
+	if len(typed.Ports) != 1 || typed.Ports[0].Name != "lane" || !typed.Ports[0].Inherited {
+		t.Fatalf("tap.bus: ports %+v, want the inherited lane pinned", typed.Ports)
+	}
+	sink := findNode(t, rendering.Roots, "sink")
+	if len(sink.Ports) != 2 || len(sink.Children) != 0 {
+		t.Fatalf("sink: ports %+v, children %v, want its two plain ports pinned", sink.Ports, nodeNames(sink.Children))
+	}
+	if len(rendering.Edges) != 2 {
+		t.Fatalf("edges = %+v, want two", rendering.Edges)
+	}
+	lane := bus.Children[0].ID
+	if edge := rendering.Edges[0]; edge.From != lane || edge.FromPort != "" || edge.To != sink.ID || edge.ToPort != sink.Ports[0].ID {
+		t.Errorf("first edge = %+v, want from the lane node %s to sink's pin %s", edge, lane, sink.Ports[0].ID)
+	}
+	if edge := rendering.Edges[1]; edge.From != typed.ID || edge.FromPort != typed.Ports[0].ID || edge.ToPort != sink.Ports[1].ID {
+		t.Errorf("second edge = %+v, want from tap.bus's pin %s to sink's pin %s", edge, typed.Ports[0].ID, sink.Ports[1].ID)
+	}
+}

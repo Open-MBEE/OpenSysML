@@ -315,8 +315,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, pinDirection(member), true, r.geometryOf(w.view, member, w.out))
 		case constraintParameter(sym, member):
 			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
-		case member.Kind == symbols.SymbolPortUsage && !sym.Kind.IsDefinition() && w.drawsFeature(member):
-			// §8.2.3.11: a usage's port sits on its border, declared there or had from its type.
+		case w.borderPort(sym, member):
 			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
 		case isReferencedIncludedCase(member):
 			// an `include u;` is drawn by the connection to the case it names
@@ -358,6 +357,16 @@ func (w *featureWalk) pinPorts(node *Node, sym *symbols.Symbol) {
 		}
 		w.pin(node, sym, port, PortUndirected, false, w.r.memberGeometryOf(w.view, sym, port.Name, w.out))
 	}
+}
+
+// borderPort reports whether member is a port the usage sym declares and draws on its
+// border (§8.2.3.11), as it draws one had from its type. A port with ports or features
+// of its own to show stays a node, which holds them: a pin shows nothing nested in it.
+func (w *featureWalk) borderPort(sym, member *symbols.Symbol) bool {
+	if member.Kind != symbols.SymbolPortUsage || sym.Kind.IsDefinition() || sym.Kind == symbols.SymbolPortUsage || !w.drawsFeature(member) {
+		return false
+	}
+	return len(w.nestedFeatures(member)) == 0 && len(w.r.typedPorts(member)) == 0
 }
 
 // admitted reports whether the view's filter conditions admit an inherited port

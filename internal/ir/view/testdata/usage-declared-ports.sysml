@@ -35,3 +35,21 @@ package PrototypeStructuralViewPkg {
         render Views::asInterconnectionDiagram;
     }
 }
+
+package NestedPorts {
+    port def Bus { port lane; }
+    part rig {
+        part hub { port bus { port lane; } }
+        part tap { port bus : Bus; }
+        part sink { port a; port b; }
+        connect hub.bus.lane to sink.a;
+        connect tap.bus.lane to sink.b;
+    }
+
+    // A declared port with a port of its own, declared in it or had from its type, stays a
+    // node holding that port, where the connection naming it ends.
+    view wiring {
+        expose rig::**;
+        render Views::asInterconnectionDiagram;
+    }
+}
