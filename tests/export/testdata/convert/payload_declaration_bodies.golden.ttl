@@ -1197,7 +1197,8 @@ expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Payloads__Ctx___404__cmd_pvalue_pa0 ;
     sysml:owningRelationship expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1213,6 +1214,7 @@ expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout_om
     sysml:relatedElement expr:Payloads__Ctx___404__cmd_pvalue_pa0, expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Payloads__Ctx___404__cmd_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404__cmd_pvalue_pa0\"},{\"@id\":\"Payloads__Ctx___404__cmd_pvalue_pa0_pout\"}]" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_pin0
@@ -1224,7 +1226,8 @@ expr:Payloads__Ctx___404__cmd_pvalue_pin0
     sysml:owningRelationship expr:Payloads__Ctx___404__cmd_pvalue_pin0_om ;
     sysml:owningMembership expr:Payloads__Ctx___404__cmd_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Payloads__Ctx___404__cmd_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Payloads__Ctx___404__cmd_pvalue_pa0_om .
+    sysml:ownedMembership expr:Payloads__Ctx___404__cmd_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -1241,6 +1244,7 @@ expr:Payloads__Ctx___404__cmd_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Payloads__Ctx___404__cmd_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404__cmd_pvalue\"},{\"@id\":\"Payloads__Ctx___404__cmd_pvalue_pin0\"}]" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_pa0_om
@@ -1277,7 +1281,8 @@ expr:Payloads__Ctx___404__cmd_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Payloads__Ctx___404__cmd_pvalue ;
     sysml:owningRelationship expr:Payloads__Ctx___404__cmd_pvalue_pout_om ;
-    sysml:owningMembership expr:Payloads__Ctx___404__cmd_pvalue_pout_om .
+    sysml:owningMembership expr:Payloads__Ctx___404__cmd_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -1293,6 +1298,7 @@ expr:Payloads__Ctx___404__cmd_pvalue_pout_om
     sysml:relatedElement expr:Payloads__Ctx___404__cmd_pvalue, expr:Payloads__Ctx___404__cmd_pvalue_pout ;
     sysml:ownedMemberFeature expr:Payloads__Ctx___404__cmd_pvalue_pout ;
     sysml:ownedMemberParameter expr:Payloads__Ctx___404__cmd_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Payloads__Ctx___404__cmd_pvalue\"},{\"@id\":\"Payloads__Ctx___404__cmd_pvalue_pout\"}]" .
 
 expr:Payloads__Ctx___404__cmd_pvalue_om

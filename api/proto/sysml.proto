@@ -32,6 +32,9 @@ service SysMLService {
   // population holds, aliases through connector ends and references included.
   // Reported as the "instance_paths" capability.
   rpc InstancePaths(InstancePathsRequest) returns (InstancePathsResponse);
+  // The graph of an object the service already holds, by id or by path; it
+  // creates no root. Reported as the "instance_fetch" capability.
+  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse);
   rpc ExecuteAction(ExecuteActionRequest) returns (ExecuteActionResponse);
   rpc ExecuteState(ExecuteStateRequest) returns (ExecuteStateResponse);
 
@@ -1262,6 +1265,25 @@ message InstantiateResponse {
   // Every instance reachable from `instance`, including `instance` itself, so a
   // client can resolve an `instance_id` feature value without a follow-up RPC.
   repeated Instance instances = 4;
+}
+
+// GetInstanceRequest names one object of the model's population.
+message GetInstanceRequest {
+  string model_hash = 1;
+  // The object, by id or by path: NOT_FOUND when the population has no such
+  // id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+  DocumentObject object = 2;
+}
+
+// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+// it; `reached_by` is unset for `instance` and relative to it for the others.
+message GetInstanceResponse {
+  Instance instance = 1;
+  // Every instance reachable from `instance`, including `instance` itself.
+  repeated Instance instances = 2;
+  string error = 3;
+  // The `graph-*` warnings of InstantiateResponse, for this graph.
+  repeated Diagnostic diagnostics = 4;
 }
 
 // InstancePathsRequest asks for every root-relative usage path that reaches

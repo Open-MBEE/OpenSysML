@@ -1556,11 +1556,8 @@ func (d *decoder) sendHead(el *element) (string, error) {
 		}
 		texts[i] = text
 	}
-	// A head whose parameters all stand empty is a bare `send`: its body
-	// declares the parameters (`action snd send { in :>> payload = s; }`).
-	if texts == [3]string{} && len(d.sendArgumentParams(el)) == 0 {
-		return "", d.missing(el, "sysml:"+pPayloadArgument+", sysml:"+pSenderArgument+" or sysml:"+pReceiverArgument, "a send states what it sends or where")
-	}
+	// A head stating no argument is a bare `send`, owning no parameter of its own: its body
+	// declares them (`action snd send { in :>> payload = s; }`, SysML.xtext SendNode).
 	words, err := nodeDeclaration(d, el)
 	if err != nil {
 		return "", err

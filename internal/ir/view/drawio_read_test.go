@@ -228,7 +228,7 @@ func TestReadDrawioRefusesPagesInflatingPastTheLimitTogether(t *testing.T) {
 }
 
 func TestLoadDrawioRefusesAFilePastTheLimit(t *testing.T) {
-	_, err := readDrawio(strings.NewReader("<mxfile/>"), 8)
+	_, err := readLimited(strings.NewReader("<mxfile/>"), 8)
 	var fileErr *DrawioFileError
 	if !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "larger than") {
 		t.Fatalf("err = %v, want the file's size limit", err)

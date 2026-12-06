@@ -1069,6 +1069,26 @@ class InstantiateResponse(_message.Message):
     instances: _containers.RepeatedCompositeFieldContainer[Instance]
     def __init__(self, instance: _Optional[_Union[Instance, _Mapping]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., instances: _Optional[_Iterable[_Union[Instance, _Mapping]]] = ...) -> None: ...
 
+class GetInstanceRequest(_message.Message):
+    __slots__ = ("model_hash", "object")
+    MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
+    OBJECT_FIELD_NUMBER: _ClassVar[int]
+    model_hash: str
+    object: DocumentObject
+    def __init__(self, model_hash: _Optional[str] = ..., object: _Optional[_Union[DocumentObject, _Mapping]] = ...) -> None: ...
+
+class GetInstanceResponse(_message.Message):
+    __slots__ = ("instance", "instances", "error", "diagnostics")
+    INSTANCE_FIELD_NUMBER: _ClassVar[int]
+    INSTANCES_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    instance: Instance
+    instances: _containers.RepeatedCompositeFieldContainer[Instance]
+    error: str
+    diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
+    def __init__(self, instance: _Optional[_Union[Instance, _Mapping]] = ..., instances: _Optional[_Iterable[_Union[Instance, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ...) -> None: ...
+
 class InstancePathsRequest(_message.Message):
     __slots__ = ("model_hash", "object")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]

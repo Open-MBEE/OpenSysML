@@ -171,6 +171,9 @@ CAPABILITY_UNSET_VALUE = "unset_value"
 CAPABILITY_FEATURE_VALUES = "feature_values"
 # InstancePaths, and the reached_by of an instantiated Instance.
 CAPABILITY_INSTANCE_PATHS = "instance_paths"
+#: The ``GetInstance`` RPC, which answers the graph of an object the service
+#: already holds, by id or by path: how to read on from an ``InstanceRef``.
+CAPABILITY_INSTANCE_FETCH = "instance_fetch"
 
 #: The ``ApplyEdits`` RPC, which edits a loaded model's own source and hands back
 #: the edited notation. Without it the service refuses edits with

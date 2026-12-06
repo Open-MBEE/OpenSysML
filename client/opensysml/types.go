@@ -30,6 +30,7 @@ const (
 	CapabilityRenderNodeShape                = sysmlgrpc.CapabilityRenderNodeShape
 	CapabilityExportGraphs                   = sysmlgrpc.CapabilityExportGraphs
 	CapabilityInstancePaths                  = sysmlgrpc.CapabilityInstancePaths
+	CapabilityInstanceFetch                  = sysmlgrpc.CapabilityInstanceFetch
 	CapabilitySymbolMembers                  = sysmlgrpc.CapabilitySymbolMembers
 	CapabilitySymbolNameResolution           = sysmlgrpc.CapabilitySymbolNameResolution
 	CapabilitySymbolAnnotatingMetadata       = sysmlgrpc.CapabilitySymbolAnnotatingMetadata

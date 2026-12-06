@@ -523,6 +523,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runVerifyRequirementCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "InstancePaths":
 		runInstancePathsCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "GetInstance":
+		runGetInstanceCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "GetElementProperties":
 		runGetElementPropertiesCase(t, srv, ctx, parseResp.ModelHash, tc)
 	default:
