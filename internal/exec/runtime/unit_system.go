@@ -29,7 +29,13 @@ func (ctx *Context) Reported(val Value) Value {
 	switch val.Kind {
 	case ValQuantity:
 		if q := val.Quantity(); q != nil && q.Computed {
-			if reported, ok := ctx.reportedQuantity(*q, val.QuantityKind()); ok {
+			spelt := *q
+			if val.QuantityKind() == nil && val.reportedKind() != nil {
+				// A feature that holds the quantity as its type spelt it on the write.
+				spelt = ctx.model.semantics.CoherentSpelling(*q, val.reportedKind())
+				spelt.Object, spelt.Computed = q.Object, true
+			}
+			if reported, ok := ctx.reportedQuantity(spelt, val.reportedKind()); ok {
 				return NewQuantityValue(&reported).ofQuantityKind(val.QuantityKind())
 			}
 		}
@@ -72,4 +78,26 @@ func (ctx *Context) reportedComponents(num []semantics.Value, units []Unit, kind
 		outNum[i], outUnits[i] = reported.Num, reported.Unit
 	}
 	return outNum, outUnits, true
+}
+
+// reportAsDeclared marks each quantity value as reported under the quantity value type its
+// feature declares, where the feature's write did not hold it as that type.
+func (ctx *Context) reportAsDeclared(value Value, declared *symbols.Symbol) Value {
+	if declared == nil || ctx.model.semantics == nil || !ctx.model.semantics.IsQuantityValueType(declared) {
+		return value
+	}
+	switch value.Kind {
+	case ValQuantity:
+		return value.reportedAs(declared)
+	case ValSequence, ValSet:
+		elements := append([]Value(nil), elementsOf(value)...)
+		for i := range elements {
+			elements[i] = ctx.reportAsDeclared(elements[i], declared)
+		}
+		if value.Kind == ValSequence {
+			return sequenceOf(elements)
+		}
+		return ctx.setOf(elements)
+	}
+	return value
 }

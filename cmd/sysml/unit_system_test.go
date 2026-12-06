@@ -149,3 +149,42 @@ func TestUnitSystemFlagReportsExploredOutcomes(t *testing.T) {
 		}
 	}
 }
+
+// An action output a quantity value type declares is reported in the unit the system has
+// for that type, by one run and by -schedule explore alike.
+func TestUnitSystemFlagReportsDeclaredActionOutputs(t *testing.T) {
+	binary := buildCLI(t)
+	model := filepath.Join(t.TempDir(), "w.sysml")
+	if err := os.WriteFile(model, []byte(`package W {
+	private import ISQ::*;
+	private import USCustomaryUnits::*;
+	action def Stretch {
+		out e : EnergyValue = 10 [lbf] * 2 [ft];
+		out m : MomentOfForceValue = 10 [lbf] * 2 [ft];
+	}
+}
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []struct {
+		flags []string
+		e, m  string
+	}{
+		{nil, "e = [27.116361312 [SI::'kg⋅m²⋅s⁻²']]", "m = [27.116361312 [SI::'kg⋅m²⋅s⁻²']]"},
+		{[]string{"-unit-system", "si"}, "e = [27.116361312 [SI::J]]", "m = [27.116361312 [SI::'kg⋅m²⋅s⁻²']]"},
+		{[]string{"-unit-system", "us-customary"}, "e = [20.0 [USCustomaryUnits::'ft⋅lbf']]", "m = [20.0 [USCustomaryUnits::'lbf⋅ft']]"},
+	} {
+		for _, schedule := range [][]string{nil, {"-schedule", "explore"}} {
+			args := append(append(append([]string{}, mode.flags...), schedule...), "-action", "W::Stretch", model)
+			out, err := exec.Command(binary, args...).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+			for _, want := range []string{mode.e, mode.m} {
+				if !strings.Contains(string(out), want) {
+					t.Errorf("%v reports\n%s\nwant %s", args, out, want)
+				}
+			}
+		}
+	}
+}

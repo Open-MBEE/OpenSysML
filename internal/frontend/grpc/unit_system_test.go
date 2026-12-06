@@ -107,6 +107,77 @@ func TestUnitSystemOnCalcActionAndAnalysis(t *testing.T) {
 	}
 }
 
+// An action output a quantity value type declares reports as a calculation's return of that
+// type does: the type says which of two units of one dimension the unit system means.
+func TestUnitSystemReportsDeclaredActionOutputs(t *testing.T) {
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package W {
+	private import ISQ::*;
+	private import USCustomaryUnits::*;
+	calc def Work { return : EnergyValue = 10 [lbf] * 2 [ft]; }
+	calc def Turn { return : MomentOfForceValue = 10 [lbf] * 2 [ft]; }
+	action def Stretch {
+		out e : EnergyValue = 10 [lbf] * 2 [ft];
+		out m : MomentOfForceValue = 10 [lbf] * 2 [ft];
+		out bare = 10 [lbf] * 2 [ft];
+		out written : EnergyValue = 5 [SI::J];
+	}
+}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	for _, system := range []string{"si", "us-customary"} {
+		action, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{
+			ModelHash: parsed.ModelHash, ActionSymbolId: "W::Stretch", UnitSystem: system,
+		})
+		if err != nil || action.Error != "" {
+			t.Fatalf("ExecuteAction under %q: %v %s", system, err, action.GetError())
+		}
+		for output, calc := range map[string]string{"e": "W::Work", "m": "W::Turn"} {
+			returned, err := srv.EvaluateCalc(context.Background(), &pb.EvaluateCalcRequest{
+				ModelHash: parsed.ModelHash, SymbolId: calc, UnitSystem: system,
+			})
+			if err != nil || returned.Error != "" {
+				t.Fatalf("EvaluateCalc %s under %q: %v %s", calc, system, err, returned.GetError())
+			}
+			if got, want := reportedUnit(action.Outputs[output]), reportedUnit(returned.Result); got != want {
+				t.Errorf("output %s under %q is in %s, want %s as %s returns", output, system, got, want, calc)
+			}
+		}
+		if got := reportedUnit(action.Outputs["bare"]); got != "SI::'kg⋅m²⋅s⁻²'" {
+			t.Errorf("an output of no declared type under %q is in %s, want SI::'kg⋅m²⋅s⁻²'", system, got)
+		}
+		if got := reportedUnit(action.Outputs["written"]); got != "SI::J" {
+			t.Errorf("a written output under %q is in %s, want SI::J", system, got)
+		}
+	}
+	usc, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{
+		ModelHash: parsed.ModelHash, ActionSymbolId: "W::Stretch", UnitSystem: "us-customary",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for output, want := range map[string]string{"e": "USCustomaryUnits::'ft⋅lbf'", "m": "USCustomaryUnits::'lbf⋅ft'"} {
+		if got := reportedUnit(usc.Outputs[output]); got != want {
+			t.Errorf("output %s under us-customary is in %s, want %s", output, got, want)
+		}
+	}
+	unset, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{ModelHash: parsed.ModelHash, ActionSymbolId: "W::Stretch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, output := range []string{"e", "m"} {
+		if got := reportedUnit(unset.Outputs[output]); got != "SI::'kg⋅m²⋅s⁻²'" {
+			t.Errorf("output %s with no unit system is in %s, want it as evaluated, SI::'kg⋅m²⋅s⁻²'", output, got)
+		}
+		if got := unset.Outputs[output].GetQuantity().GetValueType(); got != usc.Outputs[output].GetQuantity().GetValueType() {
+			t.Errorf("output %s is of %q with no unit system and %q under one", output, got, usc.Outputs[output].GetQuantity().GetValueType())
+		}
+	}
+}
+
 // A unit system is how a result is reported, so no value read bare and no verdict depends on it.
 func TestUnitSystemChangesNoVerdict(t *testing.T) {
 	srv := mustNewService(t, 10)
