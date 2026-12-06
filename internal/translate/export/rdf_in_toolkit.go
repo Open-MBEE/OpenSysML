@@ -1332,6 +1332,9 @@ func (n *normalizer) placeUnderControlNodes() error {
 			nodes[subject.Value] = address
 		}
 	}
+	if err := n.dropNamesThroughUnnamedControlNodes(); err != nil {
+		return err
+	}
 	if len(nodes) == 0 {
 		return nil
 	}
@@ -1378,6 +1381,43 @@ func (n *normalizer) placeUnderControlNodes() error {
 		}
 		triple.Predicate, triple.Object = rdf.OpenSysMLTerm(xPositionalName), rdf.String(address)
 		return true
+	})
+	return nil
+}
+
+// dropNamesThroughUnnamedControlNodes leaves the qualified name stated through an undeclared `if`,
+// `while` or `for` action to be derived: its effective name (`elseClause`) is no naming.Table address.
+func (n *normalizer) dropNamesThroughUnnamedControlNodes() error {
+	graph := n.graph
+	unnamed := func(subject rdf.Term) bool {
+		if m := n.meta(subject); m != mIfAction && m != mWhileLoop && m != mForLoop {
+			return false
+		}
+		_, declared := statedName(graph, subject)
+		return !declared
+	}
+	derived := map[rdf.Term]bool{}
+	for _, subject := range graph.Subjects() {
+		if !graph.HasProperty(subject, rdf.SysML+pQualifiedName) {
+			continue
+		}
+		walked := map[string]bool{}
+		for member, owned := subject, true; owned; member, owned = n.memberOwner[member.Value] {
+			if walked[member.Value] {
+				return n.ownershipCycle(member)
+			}
+			walked[member.Value] = true
+			if unnamed(member) {
+				derived[subject] = true
+				break
+			}
+		}
+	}
+	if len(derived) == 0 {
+		return nil
+	}
+	graph.RewriteTriples(func(triple *rdf.Triple) bool {
+		return !derived[triple.Subject] || triple.Predicate.Value != rdf.SysML+pQualifiedName
 	})
 	return nil
 }
