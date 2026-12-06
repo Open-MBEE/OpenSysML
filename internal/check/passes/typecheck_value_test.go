@@ -407,31 +407,31 @@ func wantCollectionValueDiags(t *testing.T, members string, want ...string) {
 // untyped body parameter is of the elements' type; over an untypable collection it is open.
 func TestValueCollectionResultIsJudged(t *testing.T) {
 	wantCollectionValueDiags(t, `part b : Boat = vs.{ in v : Vehicle; v };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs.{ in v; v };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->collect { in v; (v, boat) };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->reduce { in a; in b; a };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->collect { in v : Vehicle; v };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->collect Drive;`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->select { in v : Vehicle; true };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs->selectOne { in v : Vehicle; true };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs.?{ in v : Vehicle; true };`,
 		"cannot bind a value of type Vehicle to a feature typed by Boat")
 	wantCollectionValueDiags(t, `attribute i : Integer = vs.{ in v : Vehicle; true };`,
-		"cannot bind Boolean value to a feature typed by Integer")
+		"cannot bind Boolean value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect { in v : Vehicle; (true, 1) };`,
-		"cannot bind Boolean value to a feature typed by Integer")
+		"cannot bind Boolean value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect Name;`,
-		"cannot bind a value of type String to a feature typed by Integer")
+		"cannot bind a value of type String to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs.{ in v : Vehicle; (v, boat) };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part t : Truck = vs->collect { in v : Vehicle; v };
 		part v : Vehicle = vs->select { in v : Vehicle; true };
@@ -453,25 +453,25 @@ func TestValueCollectionResultIsJudged(t *testing.T) {
 // only bounds its values, so it binds either way.
 func TestValueCollectionElementLiteralIsExact(t *testing.T) {
 	wantCollectionValueDiags(t, `attribute i : Integer = vs.{ in v : Vehicle; 1.5 };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect { in v : Vehicle; 1.5 };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect { in v : Vehicle; (1, 2.5) };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute n : Natural = vs.{ in v : Vehicle; -1 };`,
-		"cannot bind Integer value to a feature typed by Natural")
+		"cannot bind Integer value to a feature typed by Natural"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = (1, 2)->reduce { in a : Integer; in b : Integer; 1.5 };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = (1.5, 2.5)->select { in a : Real; true };`,
-		"cannot bind Rational value to a feature typed by Integer",
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping,
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = (1.5, 2.5).?{ in a : Real; true };`,
 		"cannot bind Rational value to a feature typed by Integer",
 		"cannot bind Rational value to a feature typed by Integer")
 	wantCollectionValueDiags(t, `
 		attribute r : Real;
 		attribute i2 : Integer = vs->collect { in v : Vehicle; r / 2 };`,
-		"cannot bind Real value to a feature typed by Integer")
+		"cannot bind Real value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		attribute r : Real;
 		attribute i : Integer = vs.{ in v : Vehicle; r };
@@ -486,17 +486,17 @@ func TestValueCollectionElementLiteralIsExact(t *testing.T) {
 // literal nested in an inner collect, or kept by a selection, is judged as if written out.
 func TestValueNestedCollectionElementsAreJudged(t *testing.T) {
 	wantCollectionValueDiags(t, `attribute i : Integer = vs.{ in v : Vehicle; vs.{ in w : Vehicle; 1.5 } };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect { in v : Vehicle; vs->collect { in w : Vehicle; 1.5 } };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->select { in v : Vehicle; true }.{ in w : Vehicle; (1, 2.5) };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = (vs.{ in v : Vehicle; 1.5 }).?{ in r : Real; true };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = (vs.{ in v : Vehicle; 1.5 })->select { in r : Real; true };`,
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = vs.{ in v : Vehicle; vs->select { in w : Vehicle; true } };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		attribute i : Integer = vs.{ in v : Vehicle; vs.{ in w : Vehicle; 2 } };
 		attribute r : Real = vs.{ in v : Vehicle; vs.{ in w : Vehicle; 1.5 } };
@@ -566,9 +566,9 @@ func TestValueCollectionBodyIsCheckedOnce(t *testing.T) {
 		"operator '+' is not defined for Natural and Boolean")
 	wantCollectionValueDiags(t, `attribute i : Integer = vs->collect { in v : Vehicle; (1 + true, 2.5) };`,
 		"operator '+' is not defined for Natural and Boolean",
-		"cannot bind Rational value to a feature typed by Integer")
+		"cannot bind Rational value to a feature typed by Integer"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute i : Integer = one->reduce { in a : Vehicle; in b : Vehicle; 1 + true };`,
-		"cannot bind a value of type Vehicle to a feature typed by Integer",
+		"cannot bind a value of type Vehicle to a feature typed by Integer"+noteInferredTyping,
 		"operator '+' is not defined for Natural and Boolean")
 }
 
@@ -576,15 +576,15 @@ func TestValueCollectionBodyIsCheckedOnce(t *testing.T) {
 // both bind unless the collection is known to hold two or more.
 func TestValueReduceResultIsJudged(t *testing.T) {
 	wantCollectionValueDiags(t, `part b : Boat = vs->reduce { in a : Vehicle; in b : Vehicle; boat };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = one->reduce { in a : Vehicle; in b : Vehicle; boat };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part v : Vehicle = vs->reduce { in a : Vehicle; in b : Vehicle; boat };`,
-		"cannot bind a value of type Boat to a feature typed by Vehicle")
+		"cannot bind a value of type Boat to a feature typed by Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `attribute s : String = (1, 2)->reduce { in a : Integer; in b : Integer; 3 };`,
-		"cannot bind Natural value to a feature typed by String")
+		"cannot bind Natural value to a feature typed by String"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = pair.item->reduce { in a : Vehicle; in b : Vehicle; boat };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part b : Boat = two->reduce { in a : Vehicle; in b : Vehicle; boat };
 		part b2 : Boat = pair.items->reduce { in a : Vehicle; in b : Vehicle; boat };
@@ -683,30 +683,30 @@ func TestValueMappingToNothingIsJudgedByNeither(t *testing.T) {
 		part b9 : Boat = noone.{ in v : Vehicle; v };
 		part b10 : Boat = noone->reduce { in a : Vehicle; in b : Vehicle; a };`)
 	wantCollectionValueDiags(t, `attribute s : String = vs.{ in v : Vehicle; (nothing, 3) };`,
-		"cannot bind Natural value to a feature typed by String")
+		"cannot bind Natural value to a feature typed by String"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b : Boat = (vs.{ in v : Vehicle; v }).{ in v : Vehicle; v };`,
-		"cannot bind a value of type Vehicle to a feature typed by Boat")
+		"cannot bind a value of type Vehicle to a feature typed by Boat"+noteInferredTyping)
 }
 
 // A collection value passed as an argument is typed by its elements, so the parameter
 // it binds is judged and the overload selected by them.
 func TestArgumentCollectionResultIsJudged(t *testing.T) {
 	wantCollectionValueDiags(t, `part b = Sail(vs->collect { in v : Vehicle; v });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail(vs->select { in v : Vehicle; true });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail(vs->selectOne { in v : Vehicle; true });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail(vs.{ in v : Vehicle; v });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail(vs.?{ in v : Vehicle; true });`,
 		"argument 1 of Sail expects Boat, found Vehicle")
 	wantCollectionValueDiags(t, `part v = Drive(two->reduce { in a : Vehicle; in b : Vehicle; boat });`,
-		"argument 1 of Drive expects Vehicle, found Boat")
+		"argument 1 of Drive expects Vehicle, found Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part v = Drive(vs->reduce { in a : Vehicle; in b : Vehicle; boat });`,
-		"argument 1 of Drive expects Vehicle, found Boat")
+		"argument 1 of Drive expects Vehicle, found Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail(one->reduce { in a : Vehicle; in b : Vehicle; boat });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part b = Sail(vs->collect { in v : Vehicle; boat });
 		part v = Drive(vs->select { in v : Vehicle; true });
@@ -721,19 +721,19 @@ func TestArgumentCollectionResultIsJudged(t *testing.T) {
 // share no type does not pass unjudged, and a literal an element spells binds exactly.
 func TestArgumentCollectionElementsAreJudgedSeverally(t *testing.T) {
 	wantCollectionValueDiags(t, `part b = Sail(vs.{ in v : Vehicle; (v, boat) });`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part b = Sail((boat, vs.{ in v : Vehicle; v }));`,
-		"argument 1 of Sail expects Boat, found Vehicle")
+		"argument 1 of Sail expects Boat, found Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `part v = Drive(vs->collect { in v : Vehicle; (boat, v) });`,
-		"argument 1 of Drive expects Vehicle, found Boat")
+		"argument 1 of Drive expects Vehicle, found Boat"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		function Count { in n : Integer; return r : Integer; }
 		attribute n = Count(vs.{ in v : Vehicle; 1.5 });`,
-		"argument 1 of Count expects Integer, found Rational")
+		"argument 1 of Count expects Integer, found Rational"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		function Count { in n : Integer; return r : Integer; }
 		attribute n = Count(n = vs->collect { in v : Vehicle; (1, 1.5) });`,
-		"argument n of Count expects Integer, found Rational")
+		"argument n of Count expects Integer, found Rational"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		function Count { in n : Integer; return r : Integer; }
 		attribute h : Real;
@@ -748,19 +748,19 @@ func TestConstructorCollectionElementsAreJudgedSeverally(t *testing.T) {
 	wantCollectionValueDiags(t, `
 		part def Fleet { part b : Boat; }
 		part f = new Fleet(vs.{ in v : Vehicle; (v, boat) });`,
-		"b of Fleet is typed by Boat; cannot bind a value of type Vehicle")
+		"b of Fleet is typed by Boat; cannot bind a value of type Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part def Fleet { part b : Boat; }
 		part f = new Fleet(b = (boat, vs.{ in v : Vehicle; v }));`,
-		"b of Fleet is typed by Boat; cannot bind a value of type Vehicle")
+		"b of Fleet is typed by Boat; cannot bind a value of type Vehicle"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part def Fleet { attribute n : Integer; }
 		part f = new Fleet(vs.{ in v : Vehicle; 1.5 });`,
-		"n of Fleet expects Integer, found Rational")
+		"n of Fleet expects Integer, found Rational"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part def Fleet { attribute n : Integer; }
 		part f = new Fleet(n = vs->collect { in v : Vehicle; (1, 1.5) });`,
-		"n of Fleet expects Integer, found Rational")
+		"n of Fleet expects Integer, found Rational"+noteInferredTyping)
 	wantCollectionValueDiags(t, `
 		part def Fleet { part b : Boat; attribute n : Integer; }
 		attribute h : Real;

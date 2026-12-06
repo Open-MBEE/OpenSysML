@@ -493,18 +493,25 @@ func (e *Evaluator) structureParameterAt(general Element, position int, isResult
 	return nil, true
 }
 
-// structureMaskedParameterRedefinitions is what a parameter without a clause masks for its
-// owner: the general parameters at its position whatever their direction, as the semantic masking.
+// structureMaskedParameterRedefinitions is what a parameter without a clause, or a subject or objective, masks
+// for its owner: the general parameters at its position whatever their direction, as the semantic masking.
 func (e *Evaluator) structureMaskedParameterRedefinitions(feature Element) ([]Element, bool) {
 	if symbol := e.structureLibrarySymbol(feature); symbol != nil && e.model != nil {
 		return elementsOf(e.model.MaskedParameterRedefinitions(symbol)), true
 	}
-	explicit, ok := e.structureRedefinitionTargets(feature)
+	// A subject or objective redefines every general's, whatever its clause names (SysML 8.3.21.9).
+	role, ok := e.structureCaseRole(feature)
 	if !ok {
 		return nil, false
 	}
-	if len(explicit) > 0 {
-		return nil, true
+	if role == "" {
+		explicit, ok := e.structureRedefinitionTargets(feature)
+		if !ok {
+			return nil, false
+		}
+		if len(explicit) > 0 {
+			return nil, true
+		}
 	}
 	return e.structureImplicitParameterRedefinitions(feature, false)
 }
