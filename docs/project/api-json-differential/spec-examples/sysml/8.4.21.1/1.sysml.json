@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 381,
+      "presentEqual": 382,
       "presentDifferent": 19,
-      "oursMissing": 30,
+      "oursMissing": 29,
       "pilotMissing": 17,
       "absentBoth": 411,
       "indeterminate": 8,
@@ -661,7 +661,7 @@
     "UseCaseDefinition.member": [0,1,0,0,0,0,0],
     "UseCaseDefinition.membership": [0,1,0,0,0,0,0],
     "UseCaseDefinition.name": [1,0,0,0,0,0,0],
-    "UseCaseDefinition.objectiveRequirement": [0,0,1,0,0,0,0],
+    "UseCaseDefinition.objectiveRequirement": [1,0,0,0,0,0,0],
     "UseCaseDefinition.output": [1,0,0,0,0,0,0],
     "UseCaseDefinition.ownedAction": [0,0,0,0,1,0,0],
     "UseCaseDefinition.ownedAllocation": [0,0,0,0,1,0,0],
