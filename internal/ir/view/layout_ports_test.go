@@ -186,3 +186,16 @@ func TestANestedSizedPortAttachesToItsParentsSquare(t *testing.T) {
 		t.Errorf("the nested square %v does not touch the outer square %v", inner, outer)
 	}
 }
+
+// Layouts that place declared ports and nothing else still place the drawing: each port's
+// square is centred where its Layout puts it, its part boxed round it.
+func TestLayoutsOfDeclaredPortsAlonePlaceTheDrawing(t *testing.T) {
+	rendering := render(t, "layout-ports.sysml", "LayoutPorts::portsAlone")
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatal(err)
+	}
+	boxes := pinnedBoxes(t, dot)
+	portSquare(t, boxes, pinOf(t, rendering, "LayoutPorts::Bench::supply", "outlet"), Point{X: 240, Y: 78})
+	portSquare(t, boxes, pinOf(t, rendering, "LayoutPorts::Bench::instrument", "inlet"), Point{X: 400, Y: 60})
+}

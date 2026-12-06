@@ -55,6 +55,16 @@ package LayoutPorts {
 		metadata Route about Bench::feed { points = (305, 78, 335, 60); }
 	}
 
+	// Declared ports alone placed, their parts taking their places round them.
+	view portsAlone {
+		expose Bench::supply;
+		expose Bench::instrument;
+		expose Bench::feed;
+		render asInterconnectionDiagram;
+		metadata Layout about Bench::supply::outlet { x = 175; y = 60; width = 130; height = 36; }
+		metadata Layout about Bench::instrument::inlet { x = 335; y = 42; width = 130; height = 36; }
+	}
+
 	// A definition's port in a tree rendering, drawn over the definition's right border; the
 	// attribute nested in the port has no place and is left undrawn.
 	view tree {
