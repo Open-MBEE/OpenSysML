@@ -71,6 +71,10 @@ type Client interface {
 	// instance_paths capability.
 	InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error)
 
+	// GetInstance fetches a held object by id or path with what it reaches, creating none;
+	// CodeNotFound when nothing has the name. Requires the instance_fetch capability.
+	GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error)
+
 	// ExecuteAction executes the named action with the inputs given, bound by
 	// parameter name, and reports the outputs it produced. A Complex input
 	// requires the complex_values capability, an Array, Vector or
@@ -400,6 +404,7 @@ type caller interface {
 	evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.EvaluateResponse, error)
 	instantiate(ctx context.Context, req *pb.InstantiateRequest) (*pb.InstantiateResponse, error)
 	instancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error)
+	getInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error)
 	executeAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error)
 	executeState(ctx context.Context, req *pb.ExecuteStateRequest) (*pb.ExecuteStateResponse, error)
 	verifyConstraint(ctx context.Context, req *pb.VerifyConstraintRequest) (*pb.VerifyConstraintResponse, error)
@@ -843,15 +848,33 @@ func (c *client) Instantiate(ctx context.Context, model *Model, symbolID string)
 	if resp.Error != "" {
 		return nil, &FailureError{Op: "Instantiate", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
 	}
-	instances := make([]*Instance, 0, len(resp.Instances))
-	for _, inst := range resp.Instances {
-		instances = append(instances, instanceFromProto(inst))
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
+}
+
+func (c *client) GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error) {
+	done, err := c.begin()
+	if err != nil {
+		return nil, err
 	}
-	return &Instantiation{
-		Root:        instanceFromProto(resp.Instance),
-		Instances:   instances,
-		Diagnostics: diagnosticsFromProto(resp.Diagnostics),
-	}, nil
+	defer done()
+	hash, err := modelHash(model)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.requireCapabilities(ctx, CapabilityInstanceFetch); err != nil {
+		return nil, err
+	}
+	resp, err := c.caller.getInstance(ctx, &pb.GetInstanceRequest{
+		ModelHash: hash,
+		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Error != "" {
+		return nil, &FailureError{Op: "GetInstance", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
+	}
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
 }
 
 func (c *client) InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error) {

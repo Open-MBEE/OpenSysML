@@ -112,6 +112,8 @@ func (c *pkgClient) runtimeCall(method string) (pkgCall, bool) {
 		return c.instantiate, true
 	case "InstancePaths":
 		return c.instancePaths, true
+	case "GetInstance":
+		return c.getInstance, true
 	case "ExecuteAction":
 		return c.executeAction, true
 	case "ExecuteState":
@@ -380,6 +382,30 @@ func (c *pkgClient) instantiate(ctx context.Context, request protoreflect.Messag
 		Diagnostics: diagnosticsToProto(instantiation.Diagnostics),
 	}
 	for _, instance := range instantiation.Instances {
+		response.Instances = append(response.Instances, instanceToProto(instance))
+	}
+	return response, nil
+}
+
+func (c *pkgClient) getInstance(ctx context.Context, request protoreflect.Message) (proto.Message, error) {
+	req := &pb.GetInstanceRequest{}
+	if err := retype(request, req); err != nil {
+		return nil, err
+	}
+	ref := opensysml.ObjectRef{InstanceID: req.GetObject().GetInstanceId(), Path: req.GetObject().GetPath()}
+	graph, err := c.api.GetInstance(ctx, c.model(req.ModelHash), ref)
+	var failure *opensysml.FailureError
+	if errors.As(err, &failure) {
+		return &pb.GetInstanceResponse{Error: failure.Message, Diagnostics: diagnosticsToProto(failure.Diagnostics)}, nil
+	}
+	if err != nil {
+		return nil, apiError(err)
+	}
+	response := &pb.GetInstanceResponse{
+		Instance:    instanceToProto(graph.Root),
+		Diagnostics: diagnosticsToProto(graph.Diagnostics),
+	}
+	for _, instance := range graph.Instances {
 		response.Instances = append(response.Instances, instanceToProto(instance))
 	}
 	return response, nil

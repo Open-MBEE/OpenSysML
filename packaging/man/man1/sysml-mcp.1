@@ -413,8 +413,9 @@ type, value and documentation.
 lsp, sysml:write: Import a draw.io file render_view wrote with form drawio and
 a user edited: moves, routes, styles, the page, note text and picture sources
 as DiagramLayout annotations in the view's body, a retyped name as a rename;
-the rest is reported; a dry run until apply (sysml \-import\-diagram, sysml
-\-view, sysml \-dry\-run).
+the rest is reported, or with structure drawn shapes and lines are declared
+and deleted cells' elements deleted; a dry run until apply (sysml
+\-import\-diagram, sysml \-import\-structure, sysml \-view, sysml \-dry\-run).
 .TP
 .B inlay_hints
 lsp, sysml:read: List the inferred types and values an editor would show
@@ -506,6 +507,10 @@ report the trace (rpc ExecuteState, sysml \-state).
 .B export_graphs
 runtime, sysml:read: Export the lowered action and state graphs of a model
 (rpc ExportGraphs, sysml \-graphs).
+.TP
+.B get_instance
+runtime, sysml:execute: Fetch an instantiated object by id or path, with the
+objects reachable from it (rpc GetInstance).
 .TP
 .B import_data
 runtime, sysml:read: Set the feature values a CSV, TSV, JSON or JSON Lines
