@@ -3103,8 +3103,6 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A `perform` or a state's `entry`/`do`/`exit` names the action it performs,
 	// declaring no name of its own (SysML.xtext PerformActionUsageDeclaration),
 	// as `event m.start` and `assert c` name an occurrence or a constraint.
-	// A transition's effect names the action it performs with no keyword
-	// (SysML.xtext EffectBehaviorUsage → PerformActionUsageDeclaration).
 	effectReference := keyword == "" && el.metaclass == mPerform && len(references) > 0 && d.effectMembership(el)
 	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference || effectReference
 	if referencing && len(identWords) > 0 && !asserted {

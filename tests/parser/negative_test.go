@@ -140,9 +140,8 @@ func TestNegative(t *testing.T) {
 		// A terminate statement ends with `;` and names at most one target.
 		{"terminate_unterminated", "action def A { action a { terminate assign n := 1; } }"},
 		{"terminate_target_incomplete", "action def A { action a { terminate a::; } }"},
-		// A transition's effect is no terminate action usage: SysML.xtext
-		// EffectBehaviorUsage is EmptyActionUsage | PerformedActionUsage, and
-		// TerminateNode is not a PerformedActionUsage. The pilot refuses each.
+		// A transition's effect is no terminate action usage: TerminateNode is
+		// not a PerformedActionUsage (SysML.xtext). The pilot refuses each.
 		{"transition_effect_terminate", "state def S { state a; state b; transition first a do terminate then b; }"},
 		{"transition_effect_terminate_target", "state def S { state a; state b; transition first a do terminate a then b; }"},
 		{"transition_effect_terminate_usage", "state def S { state a; state b; transition first a do action stop terminate a then b; }"},
@@ -638,10 +637,8 @@ func TestNegative(t *testing.T) {
 	}
 }
 
-// A transition's effect is EmptyActionUsage or a perform, accept, send or
-// assignment declaration, each with an optional body (SysML.xtext
-// EffectBehaviorUsage, PerformedActionUsage; SysML v2 8.2.2.18.3). The pilot
-// accepts every one of these.
+// A transition's effect is empty or a perform, accept, send or assignment declaration
+// (SysML v2 8.2.2.18.3). The pilot accepts every one of these.
 func TestTransitionEffectForms(t *testing.T) {
 	for _, tt := range []struct{ name, effect string }{
 		{"empty", "do"},

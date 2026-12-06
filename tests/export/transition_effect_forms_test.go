@@ -7,9 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
-// effectFormsModel writes each effect SysML.xtext EffectBehaviorUsage states
-// with no keyword of its own: EmptyActionUsage, PerformActionUsageDeclaration's
-// reference and an accept.
+// effectFormsModel writes each effect SysML.xtext EffectBehaviorUsage states with
+// no keyword of its own: empty, a referenced action and an accept.
 const effectFormsModel = `package M {
     attribute def Sig;
     action def Notify;

@@ -135,10 +135,8 @@ func TestStandardTransitionStaysSilent(t *testing.T) {
 	wantSilent(t, "a.sysml", "state def S { state a; state b; transition first a then b; }")
 }
 
-// A transition's effect is EmptyActionUsage or a perform, accept, send or
-// assignment declaration (SysML.xtext EffectBehaviorUsage; SysML v2
-// 8.2.2.18.3): bare braces declare none, and PerformActionUsageDeclaration
-// has no `perform`. The pilot refuses both spellings.
+// A transition's effect (SysML v2 8.2.2.18.3) is no bare braces and writes no
+// `perform`. The pilot refuses both spellings.
 func TestNonstandardTransitionEffectsAreReported(t *testing.T) {
 	for _, tc := range []struct{ src, want string }{
 		{"state def S { state a; state b; transition first a do { } then b; }", "write `do action { … }`"},

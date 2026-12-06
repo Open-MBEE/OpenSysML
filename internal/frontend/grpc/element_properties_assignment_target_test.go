@@ -6,8 +6,7 @@ import (
 )
 
 // TestElementPropertiesReadChainedAssignmentTarget pins that the target parameter of
-// `assign p.q := v;` owns the chain's base through a FeatureValue, and that the
-// assignment's written target names what follows the base without owning it again.
+// `assign p.q := v;` owns the base `p`, and the written target does not own it again.
 func TestElementPropertiesReadChainedAssignmentTarget(t *testing.T) {
 	r := parseForElementProperties(t, `package R {
     part def PQ { attribute q; part r { attribute s; } }

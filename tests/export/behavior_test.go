@@ -1344,9 +1344,8 @@ func TestChainedAssignmentTargetKeepsItsBaseParentheses(t *testing.T) {
 	}
 }
 
-// A link of a chained target whose qualification selects its feature is never rebuilt as
-// another feature: with its source text or from the mapping alone, the rebuilt target
-// chains the features the graph names.
+// A chained target's qualified link is never rebuilt as another feature, with its
+// source text or from the mapping alone.
 func TestChainedAssignmentTargetNeverWritesAnotherFeature(t *testing.T) {
 	const r = "    part def R {\n        attribute s : ScalarValues::Integer := 0;\n    }\n"
 	const b = "    part def B {\n        part r : R;\n    }\n"
