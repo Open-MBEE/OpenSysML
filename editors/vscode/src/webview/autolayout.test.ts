@@ -510,3 +510,28 @@ test("a drag's preview keeps a framed view's canvas where it is while the node s
     assert.ok(layoutCanvas(result, moved, laid).origin.y < layout.origin.y, "the dropped node's canvas has the frame's band above it");
   }
 });
+
+test("a port node with pins of its own is drawn as a box, so a connector to its pin has an end to reach", async () => {
+  const result = rendering(
+    [
+      node("a", "a"),
+      node("p", "p", { kind: "port", parent: "a", ports: [{ id: "p.q", name: "q", inherited: true }] }),
+      node("b", "b"),
+      node("r", "r", { kind: "port", parent: "b" }),
+    ],
+    [edge("p", "r", { fromPort: "p.q" })],
+    { kind: "interconnection" },
+  );
+  for (const laid of [await autoLayout(result), undefined]) {
+    const canvas = layoutCanvas(result, {}, laid);
+    const p = canvas.nodes.get("p")!;
+    assert.equal(p.snapped, undefined, "p holds a pin, so it is no pin itself");
+    assert.deepEqual(p.ports.map(({ port }) => port.id), ["p.q"]);
+    const a = canvas.nodes.get("a")!.box;
+    assert.ok(
+      p.box.x >= a.x && p.box.y >= a.y && p.box.x + p.box.width <= a.x + a.width && p.box.y + p.box.height <= a.y + a.height,
+      "p's box lies inside a",
+    );
+    assert.ok(canvas.nodes.get("r")!.snapped, "r, a port with nothing of its own, stays a pin");
+  }
+});

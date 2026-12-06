@@ -737,11 +737,12 @@ function interior(entry: PlacedNode, geometry: Geometry): PlacedNode[] {
 }
 
 // pinsOn reports a child drawn as a pin on its owner's border: a port with nothing
-// drawn under it that neither the model nor a gesture places.
+// drawn under it and no pin of its own, that neither the model nor a gesture places.
 function pinsOn(child: PlacedNode, geometry: Geometry): boolean {
   return (
     portKind(child.node.kind) &&
     child.children.length === 0 &&
+    (child.node.ports ?? []).length === 0 &&
     !geometry(child).pinned
   );
 }
