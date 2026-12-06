@@ -58,7 +58,7 @@ abridged here:
 | Para # | NPR 7120.5 Requirement Statement | Requirement Owner | Delegated | MDAA | CD | PM | Comply? | Justification | Approval |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2.2.1 | Program and project managers shall follow their appropriate life cycle… | NASA AA | false | false | false | true | fullyCompliant |  |  |
-| 2.2.5 | Program or project managers and an independent Standing Review Board (… | NASA AA | false | false | false | true | tailored | SIR and ORR are combined into one review with the SRB; … | Associate Administrator, Science Mission Directorate |
+| 2.2.5 | Program or project managers and an independent Standing Review Board (… | NASA AA | false | false | false | true | tailored | SIR and ORR are combined into one review with the SRB; … | NASA Associate Administrator |
 | 2.2.8 | Projects, single-project programs (and other programs at the discretion… | OCFO-SID | false | true | false | true | notApplicable | The project's life-cycle cost is below the $250M threshold for EVM. |  |
 | … | | | | | | | | | |
 | Table I-4 T.3 | Project-Level, System, and Subsystem Requirements [Baseline project-level… | OCE | true | false | false | true | fullyCompliant |  |  |

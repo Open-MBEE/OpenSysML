@@ -149,7 +149,7 @@ package 'Dust Lidar Pathfinder Management' {
 				@PMCompliance {
 					comply = ComplyKind::tailored;
 					justification = "SIR and ORR are combined into one review with the SRB; the hosted payload has no separate integration campaign. Risk: low, the host mission's SIR covers payload integration.";
-					approval = "Associate Administrator, Science Mission Directorate";
+					approval = "NASA Associate Administrator";
 				}
 			}
 			requirement earnedValue : Req2_2_8 {
