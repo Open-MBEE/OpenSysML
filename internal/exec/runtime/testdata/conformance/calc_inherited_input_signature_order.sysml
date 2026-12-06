@@ -51,11 +51,11 @@ package test {
 	// An input redefining one general's input by clause is still the input at its position
 	// in the other general; two owned inputs redefining one inherited input stay two.
 	calc def Single { in n : Integer; }
-	calc def Pair { in flag : Boolean; in tag : String; }
-	calc def ClauseOne :> Single, Pair { in x : Integer :>> n; if tag == "s" ? x else -1 }
-	calc def ClauseTwo :> Single, Pair { in x : Integer :>> n; in t : String :>> tag; if t == "s" ? x else -1 }
-	calc def ClauseLater :> Pair, Single { in t : String :>> tag; if flag and t == "s" ? 1 else -1 }
-	calc def ClauseEach :> Single, Pair { in t : String :>> tag; in x : Integer :>> n; if flag and t == "s" ? x else -1 }
+	calc def Pair { in flag : Integer; in tag : Integer; }
+	calc def ClauseOne :> Single, Pair { in x : Integer :>> n; x * 10 + tag }
+	calc def ClauseTwo :> Single, Pair { in x : Integer :>> n; in t : Integer :>> tag; x * 10 + t }
+	calc def ClauseLater :> Pair, Single { in t : Integer :>> tag; t * 10 + flag }
+	calc def ClauseEach :> Single, Pair { in t : Integer :>> tag; in x : Integer :>> n; t * 100 + x * 10 + flag }
 
 	part def Calls {
 		attribute k : Integer = K(1, "a", 2, true);
@@ -76,10 +76,10 @@ package test {
 		attribute bothStated : Integer = BothStated(1, "a", 3);
 		attribute otherClaimed : Integer = OtherClaimed(1, "a");
 		attribute statedClaimed : Integer = StatedClaimed(1, "a");
-		attribute clauseOne : Integer = ClauseOne(5, "s");
-		attribute clauseTwo : Integer = ClauseTwo(5, "s");
-		attribute clauseLater : Integer = ClauseLater("s", true);
-		attribute clauseEach : Integer = ClauseEach("s", 5, true);
+		attribute clauseOne : Integer = ClauseOne(5, 7);
+		attribute clauseTwo : Integer = ClauseTwo(5, 7);
+		attribute clauseLater : Integer = ClauseLater(7, 3);
+		attribute clauseEach : Integer = ClauseEach(7, 5, 3);
 	}
 	part calls : Calls;
 }

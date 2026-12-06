@@ -30,3 +30,15 @@ func TestInvocationInputRedefiningSeveralGenerals(t *testing.T) {
 	wantLibraryDiag(t, fmt.Sprintf(src, `attribute g : Integer = Open(1, 2);`),
 		"invocation-argument", "Open takes 1 argument(s), found 2")
 }
+
+// An input stating a redefinition is still the input at its position in the other general,
+// so the call has the two inputs the signature lists rather than a third bound out of order.
+func TestInvocationInputRedefiningByClauseAndPosition(t *testing.T) {
+	wantLibraryDiag(t, `package P {
+		private import ScalarValues::*;
+		calc def R1 { in a2 : Integer; in a3 : String; }
+		calc def R4 { in a5 : Integer; }
+		calc def D9 :> R4, R1 { in x10 :>> a5; in x11 :>> a3; x10 }
+		attribute v : Integer = D9(1, "s", 3);
+	}`, "invocation-argument", "D9 takes 2 argument(s), found 3")
+}

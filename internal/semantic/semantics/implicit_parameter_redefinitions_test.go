@@ -19,7 +19,7 @@ calc def Turned :> G, N { out z; }
 
 // An owned parameter takes its position in each general none of whose parameters its
 // clauses name, which is what the signature leaves out of the inherited ones (KerML 7.4.7.2).
-func TestPositionalParameterClaimsFollowTheSignature(t *testing.T) {
+func TestImplicitParameterRedefinitionsFollowTheSignature(t *testing.T) {
 	m, root := buildModel(t, positionalClaimsSource)
 	a, s := parameterOf(t, root, "G", "a"), parameterOf(t, root, "G", "s")
 	p, b := parameterOf(t, root, "N", "p"), parameterOf(t, root, "N", "b")
@@ -33,11 +33,11 @@ func TestPositionalParameterClaimsFollowTheSignature(t *testing.T) {
 		{"Second", "y", []*symbols.Symbol{s}},
 		{"Turned", "z", nil},
 	} {
-		if got := m.PositionalParameterClaims(parameterOf(t, root, tc.owner, tc.name)); !slices.Equal(got, tc.want) {
-			t.Errorf("PositionalParameterClaims(%s::%s) = %v, want %v", tc.owner, tc.name, got, tc.want)
+		if got := m.ImplicitParameterRedefinitions(parameterOf(t, root, tc.owner, tc.name)); !slices.Equal(got, tc.want) {
+			t.Errorf("ImplicitParameterRedefinitions(%s::%s) = %v, want %v", tc.owner, tc.name, got, tc.want)
 		}
 	}
-	if got := m.PositionalParameterClaims(a); got != nil {
+	if got := m.ImplicitParameterRedefinitions(a); got != nil {
 		t.Errorf("a parameter of a calc with no general claims nothing, got %v", got)
 	}
 	// What a parameter claims, by clause or by position, the signature does not list.

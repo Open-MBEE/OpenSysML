@@ -710,7 +710,7 @@ func declaredApart(param *program.CalcParam, sym *symbols.Symbol, name string, e
 	if param.Name == name {
 		return program.CalcParam{}, false
 	}
-	targets := append(env.Semantics.RedefinedFeatures(sym), env.Semantics.PositionalParameterClaims(sym)...)
+	targets := append(env.Semantics.RedefinedFeatures(sym), env.Semantics.ImplicitParameterRedefinitions(sym)...)
 	var redefined, rest []program.CalcMember
 	for _, declared := range param.Declarations {
 		if slices.Contains(targets, declared.Feature) {
@@ -789,7 +789,7 @@ func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Sy
 func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, byPosition bool, env CalcEnv) []int {
 	redefined := env.Semantics.RedefinedFeatures(sym)
 	if byPosition || len(redefined) != 0 {
-		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.PositionalParameterClaims(sym)...)
+		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
 	}
 	var out []int
 	for _, feature := range redefined {

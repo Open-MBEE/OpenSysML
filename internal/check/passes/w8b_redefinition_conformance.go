@@ -1,6 +1,9 @@
 package passes
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -11,6 +14,7 @@ import (
 const (
 	msgDirectionConformance  = "Redefining feature must have a compatible direction"
 	msgUniquenessConformance = "Subsetting/redefining feature cannot be nonunique if subsetted/redefined feature is unique"
+	msgParameterTypeConflict = "Redefining parameter must have a type related to the redefined parameter's"
 	msgConstancyConformance  = "Subsetting/redefining feature must be constant if subsetted/redefined feature is constant"
 )
 
@@ -38,7 +42,8 @@ func (RedefinitionConformancePass) Run(ctx *Context, name string, root *ast.Root
 	return rc.diags
 }
 
-// RedefinitionDirectionPass reports direction conformance as a typing property.
+// RedefinitionDirectionPass reports direction conformance, and a behavior parameter's type
+// conformance to the parameter it redefines, as typing properties.
 type RedefinitionDirectionPass struct{}
 
 func (RedefinitionDirectionPass) Level() PassLevel { return LevelType }
@@ -92,6 +97,9 @@ func (rc *redefinitionConformanceChecker) check(sym *symbols.Symbol) {
 		if msg == "" || v.Ref == nil {
 			continue
 		}
+		if v.Kind == semantics.ViolationParameterType {
+			msg = parameterTypeMessage(v)
+		}
 		rc.diags = append(rc.diags, diag.Diagnostic{
 			Severity: diag.SeverityError,
 			Span:     v.Ref.Span(),
@@ -105,20 +113,34 @@ func (rc *redefinitionConformanceChecker) check(sym *symbols.Symbol) {
 func (rc *redefinitionConformanceChecker) ownsViolation(
 	kind semantics.ConformanceViolationKind,
 ) bool {
-	if rc.directionOnly {
-		return kind == semantics.ViolationDirection
-	}
-	return kind != semantics.ViolationDirection
+	typing := kind == semantics.ViolationDirection || kind == semantics.ViolationParameterType
+	return typing == rc.directionOnly
 }
 
 func conformanceMessage(kind semantics.ConformanceViolationKind) (msg, code string) {
 	switch kind {
 	case semantics.ViolationDirection:
 		return msgDirectionConformance, "redefinition-direction-conformance"
+	case semantics.ViolationParameterType:
+		return msgParameterTypeConflict, "parameter-redefinition-type-conflict"
 	case semantics.ViolationUniqueness:
 		return msgUniquenessConformance, "subsetting-uniqueness-conformance"
 	case semantics.ViolationConstancy:
 		return msgConstancyConformance, "subsetting-constancy-conformance"
 	}
 	return "", ""
+}
+
+// parameterTypeMessage names the two parameters of a type conflict and the types that disagree.
+func parameterTypeMessage(v semantics.ConformanceViolation) string {
+	types := make([]string, len(v.FeatureTypes))
+	for i, t := range v.FeatureTypes {
+		types[i] = t.Name
+	}
+	feature := "the parameter"
+	if v.Feature.Named() {
+		feature = v.Feature.Name
+	}
+	return fmt.Sprintf("%s: %s is typed by %s, %s by %s", msgParameterTypeConflict,
+		feature, strings.Join(types, ", "), symbols.FQNOf(v.Target), v.TargetType.Name)
 }
