@@ -1406,7 +1406,7 @@ func (s *Session) errWithoutDeclarations(expr string) error {
 		return exprError(expr, diags[0].Message, diags[0].Span, len(exprPrefix))
 	}
 	if value != nil {
-		if ctx, err := emptyRuntime(s.budgets); err == nil {
+		if ctx, err := emptyRuntime(s.budgets, s.unitSystem); err == nil {
 			_, evalErr := ctx.Eval(value)
 			if evalErr != nil && !declarationsWouldAnswer(evalErr) {
 				return evalError(expr, evalErr, len(exprPrefix))
@@ -1482,13 +1482,16 @@ func mismatchInExpr(expr string, operand *runtime.OperandTypeError, base int) bo
 }
 
 // emptyRuntime is a context over an empty model, which answers an expression of
-// literals alone and nothing a session declares.
-func emptyRuntime(budgets runtime.Budgets) (*runtime.Context, error) {
+// literals alone and nothing a session declares, in the unit system given.
+func emptyRuntime(budgets runtime.Budgets, unitSystem semantics.UnitSystem) (*runtime.Context, error) {
 	resolver := resolve.New(libs.NewModelIndex())
 	model := runtime.NewModel(passes.NewTypedModel(resolver), resolver)
 	model.SetExpressionParser(lower.ExpressionReader(parser.ParseOneExpression, model.Resolver()))
 	ctx := runtime.NewContext(model, budgets.MaxSteps)
 	if err := ctx.SetBudgets(budgets); err != nil {
+		return nil, err
+	}
+	if err := ctx.SetUnitSystem(unitSystem); err != nil {
 		return nil, err
 	}
 	return ctx, nil
@@ -1512,7 +1515,7 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 	}
 
 	// Use runtime context with empty model (no symbols needed for literals)
-	ctx, err := emptyRuntime(s.budgets)
+	ctx, err := emptyRuntime(s.budgets, s.unitSystem)
 	if err != nil {
 		return evaluated{}, false, nil
 	}
@@ -2219,7 +2222,7 @@ func formatValue(ctx *runtime.Context, val runtime.Value) string {
 	case runtime.ValArray:
 		return val.Array().Format(func(element runtime.Value) string { return formatValue(ctx, element) })
 	}
-	return runtime.FormatValue(val)
+	return runtime.FormatValue(ctx.Reported(val))
 }
 
 // doCalc invokes a calculation with the arguments the command line states.

@@ -323,19 +323,21 @@ class ValidateInstanceResponse(_message.Message):
     def __init__(self, verdicts: _Optional[_Iterable[_Union[Verdict, _Mapping]]] = ..., summary: _Optional[_Union[Verdict, _Mapping]] = ..., instances: _Optional[_Iterable[_Union[Instance, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., failure_reason: _Optional[_Union[FailureReason, str]] = ..., verification_verdicts: _Optional[_Iterable[_Union[VerificationVerdict, _Mapping]]] = ..., bounded: _Optional[bool] = ...) -> None: ...
 
 class EvaluateCalcRequest(_message.Message):
-    __slots__ = ("model_hash", "symbol_id", "arguments", "engine")
+    __slots__ = ("model_hash", "symbol_id", "arguments", "engine", "unit_system")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     SYMBOL_ID_FIELD_NUMBER: _ClassVar[int]
     ARGUMENTS_FIELD_NUMBER: _ClassVar[int]
     ENGINE_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     symbol_id: str
     arguments: _containers.RepeatedCompositeFieldContainer[Value]
     engine: str
-    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[Value, _Mapping]]] = ..., engine: _Optional[str] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[Value, _Mapping]]] = ..., engine: _Optional[str] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class EvaluateCalcResponse(_message.Message):
-    __slots__ = ("result", "outputs", "error", "diagnostics", "failure_reason", "engine", "strength", "bounds")
+    __slots__ = ("result", "outputs", "error", "diagnostics", "failure_reason", "engine", "strength", "bounds", "unit_system")
     RESULT_FIELD_NUMBER: _ClassVar[int]
     OUTPUTS_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
@@ -344,6 +346,7 @@ class EvaluateCalcResponse(_message.Message):
     ENGINE_FIELD_NUMBER: _ClassVar[int]
     STRENGTH_FIELD_NUMBER: _ClassVar[int]
     BOUNDS_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     result: Value
     outputs: _containers.RepeatedCompositeFieldContainer[CalcOutput]
     error: str
@@ -352,7 +355,8 @@ class EvaluateCalcResponse(_message.Message):
     engine: str
     strength: str
     bounds: _containers.RepeatedCompositeFieldContainer[Bound]
-    def __init__(self, result: _Optional[_Union[Value, _Mapping]] = ..., outputs: _Optional[_Iterable[_Union[CalcOutput, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., failure_reason: _Optional[_Union[FailureReason, str]] = ..., engine: _Optional[str] = ..., strength: _Optional[str] = ..., bounds: _Optional[_Iterable[_Union[Bound, _Mapping]]] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, result: _Optional[_Union[Value, _Mapping]] = ..., outputs: _Optional[_Iterable[_Union[CalcOutput, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., failure_reason: _Optional[_Union[FailureReason, str]] = ..., engine: _Optional[str] = ..., strength: _Optional[str] = ..., bounds: _Optional[_Iterable[_Union[Bound, _Mapping]]] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class CalcOutput(_message.Message):
     __slots__ = ("name", "value")
@@ -379,7 +383,7 @@ class CaseEvaluation(_message.Message):
     def __init__(self, function_id: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[Value, _Mapping]]] = ..., result: _Optional[_Union[Value, _Mapping]] = ..., error: _Optional[str] = ..., selected: _Optional[bool] = ..., tied: _Optional[bool] = ...) -> None: ...
 
 class RunAnalysisRequest(_message.Message):
-    __slots__ = ("model_hash", "symbol_id", "subject_symbol_id", "arguments", "named_arguments", "schedule", "engine", "tool_dry_run")
+    __slots__ = ("model_hash", "symbol_id", "subject_symbol_id", "arguments", "named_arguments", "schedule", "engine", "tool_dry_run", "unit_system")
     class NamedArgumentsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -395,6 +399,7 @@ class RunAnalysisRequest(_message.Message):
     SCHEDULE_FIELD_NUMBER: _ClassVar[int]
     ENGINE_FIELD_NUMBER: _ClassVar[int]
     TOOL_DRY_RUN_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     symbol_id: str
     subject_symbol_id: str
@@ -403,7 +408,8 @@ class RunAnalysisRequest(_message.Message):
     schedule: str
     engine: str
     tool_dry_run: bool
-    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., subject_symbol_id: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[Value, _Mapping]]] = ..., named_arguments: _Optional[_Mapping[str, Value]] = ..., schedule: _Optional[str] = ..., engine: _Optional[str] = ..., tool_dry_run: _Optional[bool] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, model_hash: _Optional[str] = ..., symbol_id: _Optional[str] = ..., subject_symbol_id: _Optional[str] = ..., arguments: _Optional[_Iterable[_Union[Value, _Mapping]]] = ..., named_arguments: _Optional[_Mapping[str, Value]] = ..., schedule: _Optional[str] = ..., engine: _Optional[str] = ..., tool_dry_run: _Optional[bool] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class ToolDryRun(_message.Message):
     __slots__ = ("action", "tool", "version", "manifest", "executable", "protocol", "args", "env", "cwd", "stdin", "stdin_data", "input_file", "output_dir", "inputs", "outputs", "reply_source", "lines")
@@ -474,7 +480,7 @@ class ToolDryRunOutput(_message.Message):
     def __init__(self, variable: _Optional[str] = ..., parameter: _Optional[str] = ...) -> None: ...
 
 class RunAnalysisResponse(_message.Message):
-    __slots__ = ("outputs", "verdicts", "instances", "error", "diagnostics", "failure_reason", "verification_verdicts", "outcomes", "exploration", "evaluations", "engine", "strength", "bounds", "tool_dry_run")
+    __slots__ = ("outputs", "verdicts", "instances", "error", "diagnostics", "failure_reason", "verification_verdicts", "outcomes", "exploration", "evaluations", "engine", "strength", "bounds", "tool_dry_run", "unit_system")
     OUTPUTS_FIELD_NUMBER: _ClassVar[int]
     VERDICTS_FIELD_NUMBER: _ClassVar[int]
     INSTANCES_FIELD_NUMBER: _ClassVar[int]
@@ -489,6 +495,7 @@ class RunAnalysisResponse(_message.Message):
     STRENGTH_FIELD_NUMBER: _ClassVar[int]
     BOUNDS_FIELD_NUMBER: _ClassVar[int]
     TOOL_DRY_RUN_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     outputs: _containers.RepeatedCompositeFieldContainer[CalcOutput]
     verdicts: _containers.RepeatedCompositeFieldContainer[Verdict]
     instances: _containers.RepeatedCompositeFieldContainer[Instance]
@@ -503,7 +510,8 @@ class RunAnalysisResponse(_message.Message):
     strength: str
     bounds: _containers.RepeatedCompositeFieldContainer[Bound]
     tool_dry_run: ToolDryRun
-    def __init__(self, outputs: _Optional[_Iterable[_Union[CalcOutput, _Mapping]]] = ..., verdicts: _Optional[_Iterable[_Union[Verdict, _Mapping]]] = ..., instances: _Optional[_Iterable[_Union[Instance, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., failure_reason: _Optional[_Union[FailureReason, str]] = ..., verification_verdicts: _Optional[_Iterable[_Union[VerificationVerdict, _Mapping]]] = ..., outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., exploration: _Optional[_Union[ExplorationStatus, _Mapping]] = ..., evaluations: _Optional[_Iterable[_Union[CaseEvaluation, _Mapping]]] = ..., engine: _Optional[str] = ..., strength: _Optional[str] = ..., bounds: _Optional[_Iterable[_Union[Bound, _Mapping]]] = ..., tool_dry_run: _Optional[_Union[ToolDryRun, _Mapping]] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, outputs: _Optional[_Iterable[_Union[CalcOutput, _Mapping]]] = ..., verdicts: _Optional[_Iterable[_Union[Verdict, _Mapping]]] = ..., instances: _Optional[_Iterable[_Union[Instance, _Mapping]]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., failure_reason: _Optional[_Union[FailureReason, str]] = ..., verification_verdicts: _Optional[_Iterable[_Union[VerificationVerdict, _Mapping]]] = ..., outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., exploration: _Optional[_Union[ExplorationStatus, _Mapping]] = ..., evaluations: _Optional[_Iterable[_Union[CaseEvaluation, _Mapping]]] = ..., engine: _Optional[str] = ..., strength: _Optional[str] = ..., bounds: _Optional[_Iterable[_Union[Bound, _Mapping]]] = ..., tool_dry_run: _Optional[_Union[ToolDryRun, _Mapping]] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class ProbabilityRange(_message.Message):
     __slots__ = ("min", "max")
@@ -979,26 +987,30 @@ class DiagnosticsResponse(_message.Message):
     def __init__(self, diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., error: _Optional[str] = ...) -> None: ...
 
 class EvaluateRequest(_message.Message):
-    __slots__ = ("model_hash", "expression", "context_symbol_id", "subject_symbol_id")
+    __slots__ = ("model_hash", "expression", "context_symbol_id", "subject_symbol_id", "unit_system")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     EXPRESSION_FIELD_NUMBER: _ClassVar[int]
     CONTEXT_SYMBOL_ID_FIELD_NUMBER: _ClassVar[int]
     SUBJECT_SYMBOL_ID_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     expression: str
     context_symbol_id: str
     subject_symbol_id: str
-    def __init__(self, model_hash: _Optional[str] = ..., expression: _Optional[str] = ..., context_symbol_id: _Optional[str] = ..., subject_symbol_id: _Optional[str] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, model_hash: _Optional[str] = ..., expression: _Optional[str] = ..., context_symbol_id: _Optional[str] = ..., subject_symbol_id: _Optional[str] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class EvaluateResponse(_message.Message):
-    __slots__ = ("result", "error", "diagnostics")
+    __slots__ = ("result", "error", "diagnostics", "unit_system")
     RESULT_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     result: Value
     error: str
     diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
-    def __init__(self, result: _Optional[_Union[Value, _Mapping]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, result: _Optional[_Union[Value, _Mapping]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class Instance(_message.Message):
     __slots__ = ("id", "type_symbol_id", "feature_values", "reached_by")
@@ -1140,7 +1152,7 @@ class InstancePathStep(_message.Message):
     def __init__(self, feature_name: _Optional[str] = ..., feature_symbol_id: _Optional[str] = ..., index: _Optional[int] = ..., instance_id: _Optional[int] = ...) -> None: ...
 
 class ExecuteActionRequest(_message.Message):
-    __slots__ = ("model_hash", "action_symbol_id", "inputs", "schedule", "performer_symbol_id", "advance", "seed", "draws", "clock_step", "trace", "events")
+    __slots__ = ("model_hash", "action_symbol_id", "inputs", "schedule", "performer_symbol_id", "advance", "seed", "draws", "clock_step", "trace", "events", "unit_system")
     class InputsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -1159,6 +1171,7 @@ class ExecuteActionRequest(_message.Message):
     CLOCK_STEP_FIELD_NUMBER: _ClassVar[int]
     TRACE_FIELD_NUMBER: _ClassVar[int]
     EVENTS_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     action_symbol_id: str
     inputs: _containers.MessageMap[str, Value]
@@ -1170,10 +1183,11 @@ class ExecuteActionRequest(_message.Message):
     clock_step: float
     trace: bool
     events: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, model_hash: _Optional[str] = ..., action_symbol_id: _Optional[str] = ..., inputs: _Optional[_Mapping[str, Value]] = ..., schedule: _Optional[str] = ..., performer_symbol_id: _Optional[str] = ..., advance: _Optional[float] = ..., seed: _Optional[int] = ..., draws: _Optional[str] = ..., clock_step: _Optional[float] = ..., trace: _Optional[bool] = ..., events: _Optional[_Iterable[str]] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, model_hash: _Optional[str] = ..., action_symbol_id: _Optional[str] = ..., inputs: _Optional[_Mapping[str, Value]] = ..., schedule: _Optional[str] = ..., performer_symbol_id: _Optional[str] = ..., advance: _Optional[float] = ..., seed: _Optional[int] = ..., draws: _Optional[str] = ..., clock_step: _Optional[float] = ..., trace: _Optional[bool] = ..., events: _Optional[_Iterable[str]] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class ExecuteActionResponse(_message.Message):
-    __slots__ = ("outputs", "error", "diagnostics", "outcomes", "exploration", "final_time", "performer_attributes", "order_dependent", "trace", "trace_dropped")
+    __slots__ = ("outputs", "error", "diagnostics", "outcomes", "exploration", "final_time", "performer_attributes", "order_dependent", "trace", "trace_dropped", "unit_system")
     class OutputsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -1205,6 +1219,7 @@ class ExecuteActionResponse(_message.Message):
     ORDER_DEPENDENT_FIELD_NUMBER: _ClassVar[int]
     TRACE_FIELD_NUMBER: _ClassVar[int]
     TRACE_DROPPED_FIELD_NUMBER: _ClassVar[int]
+    UNIT_SYSTEM_FIELD_NUMBER: _ClassVar[int]
     outputs: _containers.MessageMap[str, Value]
     error: str
     diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
@@ -1215,7 +1230,8 @@ class ExecuteActionResponse(_message.Message):
     order_dependent: _containers.ScalarMap[str, int]
     trace: _containers.RepeatedCompositeFieldContainer[DocumentEvent]
     trace_dropped: int
-    def __init__(self, outputs: _Optional[_Mapping[str, Value]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., exploration: _Optional[_Union[ExplorationStatus, _Mapping]] = ..., final_time: _Optional[float] = ..., performer_attributes: _Optional[_Mapping[str, Value]] = ..., order_dependent: _Optional[_Mapping[str, int]] = ..., trace: _Optional[_Iterable[_Union[DocumentEvent, _Mapping]]] = ..., trace_dropped: _Optional[int] = ...) -> None: ...
+    unit_system: str
+    def __init__(self, outputs: _Optional[_Mapping[str, Value]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., outcomes: _Optional[_Iterable[_Union[Outcome, _Mapping]]] = ..., exploration: _Optional[_Union[ExplorationStatus, _Mapping]] = ..., final_time: _Optional[float] = ..., performer_attributes: _Optional[_Mapping[str, Value]] = ..., order_dependent: _Optional[_Mapping[str, int]] = ..., trace: _Optional[_Iterable[_Union[DocumentEvent, _Mapping]]] = ..., trace_dropped: _Optional[int] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class ExecuteStateRequest(_message.Message):
     __slots__ = ("model_hash", "state_machine_symbol_id", "events", "schedule", "performer_symbol_id", "trace", "advance", "seed", "draws", "clock_step")

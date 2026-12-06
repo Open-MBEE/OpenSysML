@@ -28,7 +28,7 @@ func NewDeclaredReader(model *semantics.Model, resolver *resolve.Resolver) *Decl
 // NewDeclaredReaderIn creates a reader on a fresh declarative context seeded
 // from held: its tool runner, so tool-computed calcs a derived feature calls
 // answer through the same runner, the parser reading the units they answer
-// in, the budgets it runs under, and the notes a run makes, which held's own
+// in, the budgets it runs under, its unit system, and the notes a run makes, which held's own
 // Notes report.
 func NewDeclaredReaderIn(held *Context) *DeclaredReader {
 	r := NewDeclaredReader(held.Semantics(), held.Resolver())
@@ -37,6 +37,7 @@ func NewDeclaredReaderIn(held *Context) *DeclaredReader {
 		// held's budgets were validated when it was configured.
 		panic(err)
 	}
+	r.ctx.unitSystem = held.unitSystem
 	r.ctx.SetToolRunner(held.ToolRunner())
 	r.ctx.forwardNotes = held.note
 	// A note held reports keeps the serial it was made under.

@@ -491,7 +491,7 @@ final class Api {
   }
 
   private EvaluateResponse evaluate(EvaluateRequest request) {
-    Model model = connection.model(request.getModelHash());
+    Model model = unitSystem(connection.model(request.getModelHash()), request.getUnitSystem());
     boolean hasContext = !request.getContextSymbolId().isEmpty();
     boolean hasSubject = !request.getSubjectSymbolId().isEmpty();
     if (hasContext && hasSubject) {
@@ -535,7 +535,7 @@ final class Api {
   }
 
   private ExecuteActionResponse executeAction(ExecuteActionRequest request) {
-    Model model = connection.model(request.getModelHash());
+    Model model = unitSystem(connection.model(request.getModelHash()), request.getUnitSystem());
     ExecutionOptions options = execution(request);
     Map<String, Value> inputs = values(request.getInputsMap());
     try {
@@ -699,7 +699,10 @@ final class Api {
   }
 
   private EvaluateCalcResponse evaluateCalc(EvaluateCalcRequest request) {
-    Model model = engine(connection.model(request.getModelHash()), request.getEngine());
+    Model model =
+        unitSystem(
+            engine(connection.model(request.getModelHash()), request.getEngine()),
+            request.getUnitSystem());
     try {
       Calculation calculation =
           model.evaluateCalc(request.getSymbolId(), values(request.getArgumentsList()));
@@ -722,7 +725,10 @@ final class Api {
   }
 
   private RunAnalysisResponse runAnalysis(RunAnalysisRequest request) {
-    Model model = engine(connection.model(request.getModelHash()), request.getEngine());
+    Model model =
+        unitSystem(
+            engine(connection.model(request.getModelHash()), request.getEngine()),
+            request.getUnitSystem());
     AnalysisOptions options =
         AnalysisOptions.defaults()
             .withArguments(values(request.getArgumentsList()))
@@ -1522,6 +1528,10 @@ final class Api {
 
   private static Model engine(Model model, String engine) {
     return engine.isEmpty() ? model : model.withEngine(engine);
+  }
+
+  private static Model unitSystem(Model model, String unitSystem) {
+    return unitSystem.isEmpty() ? model : model.withUnitSystem(unitSystem);
   }
 
   private static List<Value> values(List<org.openmbee.opensysml.proto.Value> values) {

@@ -18,7 +18,7 @@ internal static class ExecutionArea
     [
         RpcAdapter.Of<Wire.ExecuteActionRequest>(
             "ExecuteAction",
-            ["model_hash", "action_symbol_id", "inputs", "schedule", "performer_symbol_id", "advance", "seed", "draws", "clock_step", "trace", "events"],
+            ["model_hash", "action_symbol_id", "inputs", "schedule", "performer_symbol_id", "advance", "seed", "draws", "clock_step", "trace", "events", "unit_system"],
             ExecuteActionAsync),
         RpcAdapter.Of<Wire.ExecuteStateRequest>(
             "ExecuteState",
@@ -44,7 +44,8 @@ internal static class ExecutionArea
             request.HasSeed ? request.Seed : null,
             request.Draws,
             request.ClockStep,
-            request.Events);
+            request.Events,
+            request.UnitSystem);
         var inputs = RequestValues.Map(request.Inputs, "inputs");
         var response = new Wire.ExecuteActionResponse();
         try
@@ -54,6 +55,7 @@ internal static class ExecutionArea
                 var exploration = await model.ExploreActionAsync(request.ActionSymbolId, inputs, options, cancellationToken).ConfigureAwait(false);
                 response.Outcomes.AddRange(Rendering.Outcomes(exploration));
                 response.Exploration = Rendering.ExplorationStatus(exploration);
+                response.UnitSystem = exploration.UnitSystem ?? string.Empty;
             }
             else
             {
@@ -83,7 +85,8 @@ internal static class ExecutionArea
             request.HasSeed ? request.Seed : null,
             request.Draws,
             request.ClockStep,
-            events: []);
+            events: [],
+            unitSystem: string.Empty);
         var response = new Wire.ExecuteStateResponse();
         try
         {
@@ -155,7 +158,7 @@ internal static class ExecutionArea
     }
 
     // A field the request leaves empty is an option the API leaves null; the runner has a RunOptions of its own.
-    private static OpenSysML.RunOptions Options(string schedule, string performer, bool trace, double? advance, ulong? seed, string draws, double clockStep, Google.Protobuf.Collections.RepeatedField<string> events) =>
+    private static OpenSysML.RunOptions Options(string schedule, string performer, bool trace, double? advance, ulong? seed, string draws, double clockStep, Google.Protobuf.Collections.RepeatedField<string> events, string unitSystem) =>
         new()
         {
             Schedule = schedule.Length > 0 ? schedule : null,
@@ -166,6 +169,7 @@ internal static class ExecutionArea
             Draws = draws.Length > 0 ? draws : null,
             ClockStep = clockStep,
             Events = events.Count > 0 ? [.. events] : null,
+            UnitSystem = unitSystem.Length > 0 ? unitSystem : null,
         };
 
     // A TimeSpan counts whole ticks of 100 ns, so a timeout between two of them, or beyond its range, cannot be sent.

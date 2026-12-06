@@ -41,6 +41,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilitySymbolMemberDirection:          "symbol",
 	sysmlgrpc.CapabilityElementProperties:              "element_properties",
 	sysmlgrpc.CapabilityElementPropertiesImplied:       "element_properties",
+	sysmlgrpc.CapabilityUnitSystem:                     "evaluate",
 	sysmlgrpc.CapabilityEvaluateSubject:                "evaluate",
 	sysmlgrpc.CapabilityEnumValues:                     "evaluate",
 	sysmlgrpc.CapabilityUnsetValue:                     "evaluate",
