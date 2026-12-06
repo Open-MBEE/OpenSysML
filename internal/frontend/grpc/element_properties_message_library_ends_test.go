@@ -37,6 +37,14 @@ func TestElementPropertiesAMessageInheritsTheEndsOfMessages(t *testing.T) {
 				}
 			}
 		}
+		// A message stating its events answers what it inherits in both views, as one stating none does.
+		for _, element := range []string{"P__Vehicle__msg", "P__Vehicle__bare"} {
+			for _, property := range []string{"inheritedFeature", "feature"} {
+				if got := r.property(element, property); got.Unsupported != "" || len(got.Values) == 0 {
+					t.Errorf("implied=%v: %s.%s has %d values (%q), want it answered", implied, element, property, len(got.Values), got.Unsupported)
+				}
+			}
+		}
 		if !implied {
 			continue
 		}
@@ -77,6 +85,10 @@ func TestElementPropertiesAMessageEventRedefinesTheMessageParameter(t *testing.T
 			if name := r.property(event.id, "name"); len(name.Values) != 1 || name.Values[0].GetStringValue() != event.name {
 				t.Errorf("implied=%v: %s.name = %v, want %s", implied, event.id, name.Values, event.name)
 			}
+			// An event is a parameter of the message, so its direction is in (KerML 8.3.4.6.4 parameterDirection).
+			if direction := r.property(event.id, "direction").GetValues(); len(direction) != 1 || direction[0].GetStringValue() != "in" {
+				t.Errorf("implied=%v: %s.direction = %v, want in", implied, event.id, direction)
+			}
 			var referenced []string
 			for _, subsetting := range r.property(event.id, "ownedReferenceSubsetting").Values {
 				referenced = append(referenced, elementNames(r.property(subsetting.GetElement().GetId(), "referencedFeature").Values)...)
@@ -90,6 +102,12 @@ func TestElementPropertiesAMessageEventRedefinesTheMessageParameter(t *testing.T
 			}
 			if got := impliedRedefinedFeatures(r, event.id); !slices.Equal(got, want) {
 				t.Errorf("implied=%v: %s redefines %v, want %v", implied, event.id, got, want)
+			}
+		}
+		inputs := elementNames(r.property("P__Vehicle__msg", "input").Values)
+		for _, event := range []string{"P::Vehicle::msg::sourceEvent", "P::Vehicle::msg::targetEvent"} {
+			if !slices.Contains(inputs, event) {
+				t.Errorf("implied=%v: msg.input = %v, want %s among them", implied, inputs, event)
 			}
 		}
 		owned := elementNames(r.property("P__Vehicle__bare", "ownedFeature").Values)
