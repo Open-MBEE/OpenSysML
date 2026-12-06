@@ -69,7 +69,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 73,
-        "digest": "sha256:2969d12f0c8d6ae586356f478ab3256baf8e070c36db0a57cdaf638a7abe5ecb"
+        "digest": "sha256:8d79546d5daa868cc590635b1a443053819b604e25bc67b043d4ea60a527b6e5"
       },
       {
         "name": "probes",
@@ -83,10 +83,10 @@
         "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
         "origin": "ours",
         "files": 22,
-        "digest": "sha256:b6c6265ddbd705c5b138c0fddb64f13e91062e528087105ef23892ecad3ed0f3"
+        "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-03"
+    "recorded": "2026-12-06"
   },
   "totals": {
     "files": 945,
@@ -510,14 +510,14 @@
             },
             {
               "line": 15,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 16,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
@@ -18554,11 +18554,6 @@
     {
       "side": "opensysml",
       "message": "Duplicate of inherited member name 'limit' from R",
-      "count": 2
-    },
-    {
-      "side": "opensysml",
-      "message": "operator '+' is not defined for String and Natural",
       "count": 2
     },
     {

@@ -4,7 +4,7 @@ The non-normative OpenSysML extension libraries (`OpenSysMLMathFunctions`,
 `DocumentQueries`, `IdentityMetadata`, `DiagramLayout`, `OOSEM`, `MOSA`,
 `StateSpaceIntegration`, `Stochastic`, `RandomFunctions`, `Simulation`,
 `AnalysisRecords`, `MigrationMetadata`, `OpenSysMLRenderings`, `StateActivity`,
-`StateMachines`, `SysMLValidation` and `QVTS`)
+`StateMachines`, `SysMLValidation` and `QVTSView`)
 are maintained upstream at
 [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library),
 with their history imported from this repository. Other tools get them from

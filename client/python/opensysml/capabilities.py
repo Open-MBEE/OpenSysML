@@ -73,7 +73,7 @@ CAPABILITY_DOCUMENT_QUERY = "document_query"
 #: the field with ``UNIMPLEMENTED``.
 CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 
-#: A query's answer as a ``QVTS::QueryResult`` view (``as_view``) and such a view
+#: A query's answer as a ``QVTSView::QueryResult`` view (``as_view``) and such a view
 #: rendered as a document (``form``); without it the service ignores both fields.
 CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
 
@@ -169,6 +169,9 @@ CAPABILITY_UNSET_VALUE = "unset_value"
 CAPABILITY_FEATURE_VALUES = "feature_values"
 # InstancePaths, and the reached_by of an instantiated Instance.
 CAPABILITY_INSTANCE_PATHS = "instance_paths"
+#: The ``GetInstance`` RPC, which answers the graph of an object the service
+#: already holds, by id or by path: how to read on from an ``InstanceRef``.
+CAPABILITY_INSTANCE_FETCH = "instance_fetch"
 
 #: The ``ApplyEdits`` RPC, which edits a loaded model's own source and hands back
 #: the edited notation. Without it the service refuses edits with

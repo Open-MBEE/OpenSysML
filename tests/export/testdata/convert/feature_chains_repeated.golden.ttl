@@ -443,7 +443,8 @@ expr:P__h__r_pvalue_pa0_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:P__h__r_pvalue_pa0_pa0 ;
     sysml:owningRelationship expr:P__h__r_pvalue_pa0_pa0_pout_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pa0_pa0_pout_om .
+    sysml:owningMembership expr:P__h__r_pvalue_pa0_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:P__h__r_pvalue_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -459,6 +460,7 @@ expr:P__h__r_pvalue_pa0_pa0_pout_om
     sysml:relatedElement expr:P__h__r_pvalue_pa0_pa0, expr:P__h__r_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberFeature expr:P__h__r_pvalue_pa0_pa0_pout ;
     sysml:ownedMemberParameter expr:P__h__r_pvalue_pa0_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0_pa0\"},{\"@id\":\"P__h__r_pvalue_pa0_pa0_pout\"}]" .
 
 expr:P__h__r_pvalue_pa0_pin0
@@ -470,7 +472,8 @@ expr:P__h__r_pvalue_pa0_pin0
     sysml:owningRelationship expr:P__h__r_pvalue_pa0_pin0_om ;
     sysml:owningMembership expr:P__h__r_pvalue_pa0_pin0_om ;
     sysml:ownedRelationship expr:P__h__r_pvalue_pa0_pa0_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pa0_pa0_om .
+    sysml:ownedMembership expr:P__h__r_pvalue_pa0_pa0_om ;
+    sysml:name "source" .
 
 expr:P__h__r_pvalue_pa0_pin0_om
     a sysml:ParameterMembership ;
@@ -487,6 +490,7 @@ expr:P__h__r_pvalue_pa0_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:P__h__r_pvalue_pa0_pin0 ;
     sysml:ownedMemberParameter expr:P__h__r_pvalue_pa0_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0\"},{\"@id\":\"P__h__r_pvalue_pa0_pin0\"}]" .
 
 expr:P__h__r_pvalue_pa0_pa0_om
@@ -523,7 +527,8 @@ expr:P__h__r_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:P__h__r_pvalue_pa0 ;
     sysml:owningRelationship expr:P__h__r_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:P__h__r_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:P__h__r_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
@@ -539,6 +544,7 @@ expr:P__h__r_pvalue_pa0_pout_om
     sysml:relatedElement expr:P__h__r_pvalue_pa0, expr:P__h__r_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:P__h__r_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:P__h__r_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue_pa0\"},{\"@id\":\"P__h__r_pvalue_pa0_pout\"}]" .
 
 expr:P__h__r_pvalue_pin0
@@ -550,7 +556,8 @@ expr:P__h__r_pvalue_pin0
     sysml:owningRelationship expr:P__h__r_pvalue_pin0_om ;
     sysml:owningMembership expr:P__h__r_pvalue_pin0_om ;
     sysml:ownedRelationship expr:P__h__r_pvalue_pa0_om ;
-    sysml:ownedMembership expr:P__h__r_pvalue_pa0_om .
+    sysml:ownedMembership expr:P__h__r_pvalue_pa0_om ;
+    sysml:name "source" .
 
 expr:P__h__r_pvalue_pin0_om
     a sysml:ParameterMembership ;
@@ -567,6 +574,7 @@ expr:P__h__r_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:P__h__r_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:P__h__r_pvalue_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue\"},{\"@id\":\"P__h__r_pvalue_pin0\"}]" .
 
 expr:P__h__r_pvalue_pa0_om
@@ -603,7 +611,8 @@ expr:P__h__r_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:P__h__r_pvalue ;
     sysml:owningRelationship expr:P__h__r_pvalue_pout_om ;
-    sysml:owningMembership expr:P__h__r_pvalue_pout_om .
+    sysml:owningMembership expr:P__h__r_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:P__h__r_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
@@ -619,6 +628,7 @@ expr:P__h__r_pvalue_pout_om
     sysml:relatedElement expr:P__h__r_pvalue, expr:P__h__r_pvalue_pout ;
     sysml:ownedMemberFeature expr:P__h__r_pvalue_pout ;
     sysml:ownedMemberParameter expr:P__h__r_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"P__h__r_pvalue\"},{\"@id\":\"P__h__r_pvalue_pout\"}]" .
 
 expr:P__h__r_pvalue_om

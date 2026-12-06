@@ -60,10 +60,10 @@ func (e *frameEncoder) frame(f *runtime.CoordinateFrame, within *runtime.Coordin
 		Dimensions: slices.Clone(f.Dimensions),
 	}
 	for _, axis := range f.Axes {
-		out.Axes = append(out.Axes, MeasurementRefToProto(&runtime.MeasurementRef{Unit: axis}))
+		out.Axes = append(out.Axes, MeasurementRefToProto(&runtime.MeasurementRef{Unit: axis}, e.idx))
 	}
 	if f.Scale != nil {
-		out.Scale = &pb.MeasurementScale{Unit: MeasurementRefToProto(&runtime.MeasurementRef{Unit: f.Scale.Unit})}
+		out.Scale = &pb.MeasurementScale{Unit: MeasurementRefToProto(&runtime.MeasurementRef{Unit: f.Scale.Unit}, e.idx)}
 		if m := f.Scale.Mapping; m != nil {
 			out.Scale.Mapping = &pb.QuantityValueMapping{Mapped: e.quantity(&m.Mapped), Reference: e.quantity(&m.Reference)}
 		}
@@ -167,7 +167,7 @@ func (e *frameEncoder) value(val runtime.Value) *pb.Value {
 }
 
 func (e *frameEncoder) quantity(q *runtime.Quantity) *pb.Quantity {
-	out := QuantityToProto(q)
+	out := QuantityToProto(q, e.idx)
 	if out == nil && e.unsupported == "" {
 		e.unsupported = "quantity with a non-numeric magnitude"
 	}

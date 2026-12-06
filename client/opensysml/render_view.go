@@ -54,7 +54,7 @@ func ViewForms() []string {
 }
 
 // WithForm also writes the rendering in form into RenderedView.Text, as `sysml -render-form` writes it.
-// A wrong-kind form is refused; a QVTS::QueryResult view takes the DocumentForm names. Requires CapabilityRenderViewForm.
+// A wrong-kind form is refused; a QVTSView::QueryResult view takes the DocumentForm names. Requires CapabilityRenderViewForm.
 func WithForm(form string) RenderViewOption {
 	return func(options *renderViewOptions) { options.form = form }
 }
@@ -147,12 +147,12 @@ type RenderedView struct {
 	Frame *RenderFrame
 	// Text is the rendering written in the form WithForm named; empty without one.
 	Text string
-	// Header is a QVTS::QueryResult view's query, source, outcome and provenance,
+	// Header is a QVTSView::QueryResult view's query, source, outcome and provenance,
 	// in that order; empty for any other view.
 	Header []RenderHeaderField
 }
 
-// RenderHeaderField is one attribute a QVTS::QueryResult view binds.
+// RenderHeaderField is one attribute a QVTSView::QueryResult view binds.
 type RenderHeaderField struct {
 	Name  string
 	Value string
@@ -300,7 +300,7 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 			return nil, err
 		}
 	}
-	// Only a QVTS::QueryResult view is written in these two, so a service that cannot is not asked.
+	// Only a QVTSView::QueryResult view is written in these two, so a service that cannot is not asked.
 	if options.form == DocumentFormHTML || options.form == DocumentFormAsciiDoc {
 		if err := c.requireCapabilities(ctx, CapabilityQueryResultView); err != nil {
 			return nil, err

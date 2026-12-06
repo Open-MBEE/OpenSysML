@@ -343,8 +343,11 @@ type Import struct {
 	Imported    *QualifiedName
 	IsRecursive bool // `::**`
 	FilterExpr  Node // Optional filter expression [<expr>]
-	Body        []Node
-	HasBody     bool
+	// Filters are the conditions of `[c1][c2]`, one per bracket, where more than one is
+	// written; FilterExpr is then their conjunction (KerML 8.2.3.4.2 FilterPackage).
+	Filters []Node
+	Body    []Node
+	HasBody bool
 	// IsExpose marks an `expose` declaration. Per SysML v2 8.3.26.2 an Expose
 	// always imports all elements regardless of visibility (isImportAll = true)
 	// and always has protected visibility, so IsAll and Visibility are fixed
@@ -469,4 +472,15 @@ type TextualRepresentation struct {
 type FilterMember struct {
 	NodeBase
 	Condition Node
+}
+
+// FilterConditions are the conditions imp writes in brackets, one per bracket.
+func (imp *Import) FilterConditions() []Node {
+	if len(imp.Filters) > 0 {
+		return imp.Filters
+	}
+	if imp.FilterExpr != nil {
+		return []Node{imp.FilterExpr}
+	}
+	return nil
 }

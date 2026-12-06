@@ -73,8 +73,8 @@ symbol-22	symbol	KerML 8.3.3.4.2 Connector::sourceFeature = relatedFeature[0]; t
 symbol-23	symbol	KerML 8.3.3.4.2 Connector::targetFeature = relatedFeature[1..]; the export writes none
 symbol-24	symbol	KerML 8.3.4.7.1 Behavior::step over the features typed by Behaviors, inherited ones included
 symbol-25	symbol	KerML 8.3.4.8.2 Expression::function = the Function among Feature::type, implied library one included
-symbol-26	symbol	KerML 8.3.4.8.3 Step::behavior = the Behaviors among Feature::type, implied Performances::Performance included
-symbol-27	symbol	KerML 8.3.4.8.3 Step::parameter over the directed features, inherited ones included; the export omits inherited parameters
+symbol-26	symbol	KerML 8.3.4.6.3 Step::behavior = the Behaviors among Feature::type, implied Performances::Performance included
+symbol-27	symbol	KerML 8.3.4.6.3 Step::parameter over the directed features, inherited ones included; the export omits inherited parameters
 symbol-28	symbol	KerML 8.3.4.8.4 Function::expression over the features typed by Functions; the export writes none
 symbol-29	symbol	KerML 8.3.4.8.7 InstantiationExpression::instantiatedType is derived from the invoked type; the export writes none
 symbol-30	symbol	KerML 8.3.4.8.x OperatorExpression::operand over the owned argument parameters; the export omits operand on statement expressions
@@ -111,7 +111,7 @@ symbol-60	symbol	SysML 8.3.11.3 PortConjugation::conjugatedPortDefinition (the c
 symbol-61	symbol	KerML 8.3.2.3.2 / 7.2.3.2: a comment written in a relationship's body annotates that relationship, its owningRelatedElement; the export writes no annotation for it
 symbol-62	symbol	KerML 8.3.2.5.1 Relationship::ownedRelatedElement: a comment written in a relationship's body is owned by the relationship; the export writes the relationship's owning namespace as its owner (exporter follow-up)
 symbol-63	symbol	KerML 8.3.2.4.2 ElementFilterMembership is an OwningMembership, so a namespace's filter condition is among its ownedMember; the export omits it
-symbol-64	symbol	KerML 8.3.4.8.3 Step::parameter = the directed features: the parameters a send action's body declares (`in payload;`) are its parameters; the export writes only the implied one
+symbol-64	symbol	KerML 8.3.4.6.3 Step::parameter = the directed features: the parameters a send action's body declares (`in payload;`) are its parameters; the export writes only the ones its head implies, none for a bare `send`
 export-59	export	KerML 8.3.2.1 Element::owningRelationship of a comment written in a relationship's body is that relationship (ownedRelatedElement); the structure answers the Annotation it synthesizes
 export-60	export	KerML 8.3.2.5.1: a comment written in an import's body is the import's ownedRelatedElement; the structure declares no element for it
 export-61	export	SysML 8.3.16.13 SendActionUsage: the form lists the implied parameter before the parameters the body declares; the structure lists the body's first

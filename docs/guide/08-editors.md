@@ -548,6 +548,14 @@ same way, so its imports of sibling files resolve rather than being reported unr
   is a package-level `10.0`). A value that reads an instance's feature gets no hint, since
   the model alone does not fix it. Only the declarations in the requested range are read, so
   the hints cost nothing until an editor asks for them
+- ✅ Folding ranges (`textDocument/foldingRange`): every `{ }` body, every `/* */` comment and
+  `//* */` note, each run of `//` notes on adjacent lines of their own, and each run of
+  consecutive `import` statements (kind `imports`; comments and notes are kind `comment`),
+  where it spans more than one line. They are read from the tokens, so a file that does not
+  parse still folds: an unclosed body has no fold and an unopened `}` is ignored. A client that
+  declares `lineFoldingOnly` gets line numbers alone, a body ending on the line above its `}`
+  so the brace stays visible; a client's `rangeLimit` is honoured by dropping the most deeply
+  nested folds first
 
 **Not implemented:** semantic token deltas (`semanticTokens/full/delta`; the server keeps no
 previous result to diff against, so clients re-request the full set). A client that requests

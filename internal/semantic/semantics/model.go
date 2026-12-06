@@ -139,6 +139,7 @@ type Model struct {
 	filterVerdicts map[filterKey]filterVerdict
 	filterTypes    map[string]*symbols.Symbol
 	typeElements   map[string]*symbols.Symbol
+	libraryTypes   map[string]*symbols.Symbol
 	annotations    map[*symbols.Symbol][]annotation
 	// metadataDefaults memoizes the values each metadata type declares for its features.
 	metadataDefaults map[*symbols.Symbol]map[string][]symbols.FilterValue
@@ -204,6 +205,11 @@ type Model struct {
 	// constraintResults is the result expression element reflected for the
 	// closing bare condition of each constraint body (see constraint_result.go).
 	constraintResults map[*symbols.Symbol]*symbols.Symbol
+	// bySpecification leaves out the types OpenSysML infers inside collection operations
+	// and the specification does not give; see TypeBySpecification.
+	bySpecification bool
+	// inferredTyping records an answer by such a type; see InferredTyping.
+	inferredTyping bool
 	// assumedSupers holds the supertypes a reducer's first parameter is judged under
 	// while its reducer's result is typed (see bodyparam.go).
 	assumedSupers map[*symbols.Symbol]assumedSupertypes
@@ -330,6 +336,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		filterVerdicts:   make(map[filterKey]filterVerdict),
 		filterTypes:      make(map[string]*symbols.Symbol),
 		typeElements:     make(map[string]*symbols.Symbol),
+		libraryTypes:     make(map[string]*symbols.Symbol),
 		annotations:      make(map[*symbols.Symbol][]annotation),
 		metadataDefaults: make(map[*symbols.Symbol]map[string][]symbols.FilterValue),
 		layoutSites:      make(map[*symbols.Symbol][]*LayoutSite),
@@ -602,7 +609,7 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 
 	// An untyped parameter of a body a collection function applies is bound to each
 	// element of the collection, so it takes the elements' types (see bodyparam.go).
-	for _, typ := range m.BodyParameterElementTypes(sym) {
+	for _, typ := range m.inferredBodyParameterTypes(sym) {
 		if typ == nil || typ == sym || seen[typ] {
 			continue
 		}
@@ -1040,7 +1047,7 @@ func (m *Model) IsDataType(sym *symbols.Symbol) bool {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return false
 	}
-	for _, dataValue := range m.resolver.Index().LookupQualified(dataValueFQN) {
+	for _, dataValue := range m.resolver.Index().LookupLibrary(dataValueFQN) {
 		if dataValue != nil && m.Conforms(sym, dataValue) {
 			return true
 		}
@@ -1140,7 +1147,7 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if !ok || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym {
 			continue
 		}
@@ -1267,7 +1274,7 @@ func (m *Model) withUsageBases(sym *symbols.Symbol, bases []*symbols.Symbol) []*
 		}
 	}
 	for _, fqn := range fqns {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym && !containsElement(bases, base) {
 				bases = append(bases, base)
 			}

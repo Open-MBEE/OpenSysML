@@ -14,6 +14,7 @@ package view
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -608,13 +609,15 @@ type Rendering struct {
 	// recorded them.
 	Lanes []Lane
 	// Header is what a query-result rendering states about its run, in the
-	// order the QVTS library declares the attributes; nil for every other view.
+	// order the QVTSView library declares the attributes; nil for every other view.
 	Header []HeaderField
 	// RowOrigins is where each row's element was declared, one entry per row.
 	RowOrigins []Origin
 	// Shown is the optional notation elements the view's rendering shows, read
 	// from the rendering the view states; nil is DefaultShown.
 	Shown Shown
+	// Depth is the depth the caller rendered with in place of the view's own, 0 for the view's.
+	Depth int
 	// Canvas is the drawing surface the view states, nil for a view stating
 	// none.
 	Canvas *Canvas
@@ -643,6 +646,9 @@ type Rendering struct {
 	// IncludedPastFilters is where each included element the view's filter conditions
 	// reject was declared: the walk draws it where it reaches it, by SetIncluded alone.
 	IncludedPastFilters []Origin
+	// includeDrew is set when the included elements changed what the rendering draws:
+	// one the view draws anyway, as a node or as a line, changes nothing.
+	includeDrew bool
 	// depthCut counts the elements a depth bound kept the walk from drawing.
 	depthCut int
 
@@ -717,7 +723,33 @@ func (r *Rendering) Positioned() bool {
 // recognized kind this package does not produce is an *UnsupportedKindError —
 // never another kind's rendering.
 func (r *Renderer) Render(view *symbols.Symbol) (*Rendering, error) {
-	return r.render(view, newDrawn(), false)
+	out, err := r.render(view, newDrawn(), false)
+	if err != nil || len(r.included) == 0 {
+		return out, err
+	}
+	// What the included elements drew is what the view's own rendering lacks.
+	included := r.included
+	r.included = nil
+	own, err := r.render(view, newDrawn(), false)
+	r.included = included
+	if err != nil {
+		return nil, err
+	}
+	out.includeDrew = !out.drawsAs(own)
+	return out, nil
+}
+
+// drawsAs reports whether r draws what other does: the same nodes, edges, cells and annotations,
+// whatever each was asked to include and whatever it reports of what it left out.
+func (r *Rendering) drawsAs(other *Rendering) bool {
+	drawing := func(r *Rendering) *Rendering {
+		return &Rendering{
+			Kind: r.Kind, Roots: r.Roots, Edges: r.Edges, Lanes: r.Lanes, Header: r.Header,
+			Columns: r.Columns, Rows: r.Rows, RowOrigins: r.RowOrigins,
+			Canvas: r.Canvas, Notes: r.Notes, Pictures: r.Pictures, Frame: r.Frame,
+		}
+	}
+	return reflect.DeepEqual(drawing(r), drawing(other))
 }
 
 // Drawn is what the rendering draws, for the edits that apply to it.
@@ -738,7 +770,7 @@ func (r *Renderer) render(view *symbols.Symbol, drawn *Drawn, query bool) (*Rend
 	if err != nil {
 		return nil, err
 	}
-	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), drawn: drawn, query: query}
+	out := &Rendering{View: r.notationName(view), Kind: kind, Stated: stated, Shown: r.shownOf(view), Depth: r.depth, drawn: drawn, query: query}
 	exposed = r.withIncluded(exposed, out)
 	if filters := r.walkFilters(view); !filters.none() {
 		for _, sym := range r.included {

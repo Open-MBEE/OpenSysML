@@ -299,6 +299,10 @@ func boundValue(cached *CachedModel, sem *semantics.Model, held *heldObjects, pa
 	case *pb.DocumentValue_ElementId:
 		syms := cached.LookupDeclared(kind.ElementId)
 		if len(syms) == 0 {
+			if err := cached.UnrecordedID(kind.ElementId); err != nil {
+				return queryexec.Value{}, statusErrorf(connect.CodeInvalidArgument,
+					"binding %s names an element by an id it is not reported under: %w", parameter, err)
+			}
 			return queryexec.Value{}, statusErrorf(connect.CodeInvalidArgument,
 				"binding %s names an element the model does not have: %q", parameter, kind.ElementId)
 		}
@@ -432,7 +436,7 @@ func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue 
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Infinity{Infinity: true}}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := protoconv.QuantityToProto(&quantity)
+		wire := protoconv.QuantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = protoconv.QuantityValueTypeName(value.QuantityKind(), idx)
 		}

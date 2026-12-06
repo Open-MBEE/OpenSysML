@@ -135,6 +135,10 @@ const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
 // in an instantiated graph, which says how the traversal reached it.
 const CapabilityInstancePaths = "instance_paths"
 
+// CapabilityInstanceFetch names the GetInstance RPC, which answers the graph
+// of an object the service already holds, by id or by path.
+const CapabilityInstanceFetch = "instance_fetch"
+
 // CapabilityCompareResults names the CompareResults RPC, which runs the
 // configurations a tool's results sidecar indexes and tables the tool's
 // distributions of their observables beside the runs'.
@@ -474,6 +478,7 @@ var capabilities = []string{
 	CapabilityImportData,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
+	CapabilityInstanceFetch,
 	CapabilityCheck,
 	CapabilityConvertDocuments,
 	CapabilityConvertCompact,
@@ -1258,6 +1263,11 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 
 	syms := s.lookupSymbol(cached, req)
 	if len(syms) == 0 {
+		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+			if err := cached.UnrecordedID(req.SymbolId); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
+		}
 		return &pb.SymbolResponse{
 			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
 		}, nil
@@ -1267,6 +1277,9 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := cached.UnrecordedID(req.MemberOf); err != nil {
+				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
+			}
 			return &pb.SymbolResponse{
 				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
 			}, nil

@@ -20,7 +20,9 @@ type elementIdentity struct {
 	id       string
 	source   identity.Source
 	declared bool
-	scope    *identity.Scope
+	// about reports that the declaring annotation is an `about`-form one, stated away from the element.
+	about bool
+	scope *identity.Scope
 	// membership is the normative id of the owning membership, for a library element.
 	membership string
 	// root is the qualified name of the document root enclosing the element,
@@ -231,6 +233,7 @@ func (f *identityFacts) index(sym *symbols.Symbol, info *identity.Info, root str
 		id:         info.EffectiveID,
 		source:     info.Source,
 		declared:   info.Source == identity.SourceDeclared,
+		about:      info.Source == identity.SourceDeclared && len(info.Declarations) > 0 && info.Declarations[0].About,
 		scope:      info.Scope,
 		membership: info.OwningMembershipID(),
 		root:       root,
@@ -345,7 +348,7 @@ func (f *identityFacts) libraryElement(sym *symbols.Symbol) (string, bool) {
 	if _, declared := f.byNode[sym.Decl]; declared || !f.res.Index().Library(sym) {
 		return "", false
 	}
-	info, ok := identity.Of(f.model, f.res, sym)
+	info, ok := identity.OfOver(f.catalog, f.model, f.res, sym)
 	if !ok || !info.Fixed() || !sym.Named() {
 		return "", false
 	}
@@ -458,4 +461,10 @@ func (f *identityFacts) normativeMembership(node ast.Node) bool {
 // nothing, and the graph reads that id as the norm's without the record.
 func (f *identityFacts) declaredIDAt(node ast.Node) bool {
 	return f.byNode[node].declared
+}
+
+// declaredAboutAt reports whether that annotation is an `about`-form one, which a declaration
+// without a body needs to come back without one.
+func (f *identityFacts) declaredAboutAt(node ast.Node) bool {
+	return f.byNode[node].about
 }
