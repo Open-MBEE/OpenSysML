@@ -116,24 +116,29 @@ func (s *Set) Search(query string, limit int) (Results, error) {
 	}
 	var found []ranked
 	qualified := strings.Contains(query, "::")
-	add := func(name, short string, hit Hit) {
-		rank := matchRank(name, query)
-		if qualified {
-			rank = matchRank(hit.QualifiedName, query)
-		}
-		if r := matchRank(short, query); short != "" && r < rank {
-			rank = r
+	add := func(hit Hit, names ...string) {
+		rank := noMatch
+		for _, name := range names {
+			rank = min(rank, matchRank(name, query))
 		}
 		if rank < noMatch {
 			found = append(found, ranked{hit, rank})
 		}
+	}
+	var held reflective
+	if qualified {
+		held = s.reflective()
 	}
 	for _, name := range s.names {
 		kind := "metaclass"
 		if _, ok := s.classes[name]; !ok {
 			kind = "enumeration"
 		}
-		add(name, "", Hit{Kind: kind, QualifiedName: name, Source: s.metamodelSource()})
+		names := []string{name}
+		if qualified {
+			names = held.names(name)
+		}
+		add(Hit{Kind: kind, QualifiedName: name, Source: s.metamodelSource()}, names...)
 	}
 	res := Results{Release: s.release, Hits: []Hit{}}
 	d, err := s.load()
@@ -143,9 +148,18 @@ func (s *Set) Search(query string, limit int) (Results, error) {
 		res.Unread = d.unread
 		for _, decl := range d.all {
 			segments := symbols.SegmentsOf(decl.QualifiedName)
-			add(segments[len(segments)-1], decl.ShortName, Hit{
-				Kind: "declaration", QualifiedName: decl.QualifiedName, DeclarationKind: decl.Kind, Source: decl.Source,
-			})
+			names := []string{segments[len(segments)-1]}
+			if qualified {
+				names[0] = decl.QualifiedName
+			}
+			if decl.ShortName != "" {
+				short := decl.ShortName
+				if qualified {
+					short = source.QualifiedNameOf(append(segments[:len(segments)-1:len(segments)-1], short))
+				}
+				names = append(names, short)
+			}
+			add(Hit{Kind: "declaration", QualifiedName: decl.QualifiedName, DeclarationKind: decl.Kind, Source: decl.Source}, names...)
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -211,6 +212,38 @@ func TestSearchMatchesAQualifiedName(t *testing.T) {
 	}
 	if want := []string{"Lib::Left", "Lib::Leftover", "Glib::Left"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("hits = %v, want %v", got, want)
+	}
+}
+
+func TestSearchMatchesTheQualifiedNamesLookupAccepts(t *testing.T) {
+	s := testSet(memorySource{
+		"Kernel Libraries/KerML.kerml": []byte("package KerML { package Root { metaclass Element; metaclass Left; } }"),
+		"Systems Library/SysML.sysml":  []byte("package SysML { package Systems { metadata def Both; } }"),
+		"Systems Library/Views.sysml":  []byte("package Views { view def <gv> GeneralView; }"),
+	})
+	for query, want := range map[string][]string{
+		"SysML::Both":  {"Both"},
+		"KerML::Both":  nil,
+		"KerML::Left":  {"Left"},
+		"KerML::Root":  {"KerML::Root", "KerML::Root::Element", "KerML::Root::Left"},
+		"sysml::lef":   {"Left"},
+		"Views::gv":    {"Views::GeneralView"},
+		"Views::g":     {"Views::GeneralView"},
+		"Views::other": nil,
+	} {
+		res, err := s.Search(query, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, h := range res.Hits {
+			got = append(got, h.QualifiedName)
+		}
+		sort.Strings(got)
+		sort.Strings(want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("Search(%q) = %v, want %v", query, got, want)
+		}
 	}
 }
 

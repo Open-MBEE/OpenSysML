@@ -68,26 +68,57 @@ func (s *Set) metamodelName(segments []string) (string, bool) {
 // reflects reports whether the reflective package pkg holds a declaration
 // named name; any name passes where the library has no such package to ask.
 func (s *Set) reflects(pkg, name string) bool {
-	owners, ok := metamodelPackages[pkg]
-	if !ok {
+	if _, ok := metamodelPackages[pkg]; !ok {
 		return false
 	}
+	return s.reflective().holds(pkg, name)
+}
+
+// reflective is, per library package, the last segments of the names declared in it; nil
+// where the library has no reflective package to consult, and every qualifier then stands.
+type reflective map[string]map[string]bool
+
+func (s *Set) reflective() reflective {
 	d, err := s.load()
-	if err != nil || len(d.byName[pkg]) == 0 {
-		return true
+	if err != nil {
+		return nil
+	}
+	held := reflective{}
+	for _, owners := range metamodelPackages {
+		for _, owner := range owners {
+			held[owner] = map[string]bool{}
+		}
 	}
 	for _, decl := range d.all {
 		segments := symbols.SegmentsOf(decl.QualifiedName)
-		if len(segments) < 2 || segments[len(segments)-1] != name {
-			continue
+		if names, ok := held[segments[0]]; ok && len(segments) > 1 {
+			names[segments[len(segments)-1]] = true
 		}
-		for _, owner := range owners {
-			if segments[0] == owner {
-				return true
-			}
+	}
+	return held
+}
+
+func (r reflective) holds(pkg, name string) bool {
+	if r == nil || len(r[pkg]) == 0 {
+		return true
+	}
+	for _, owner := range metamodelPackages[pkg] {
+		if r[owner][name] {
+			return true
 		}
 	}
 	return false
+}
+
+// names are the spellings of a metamodel name under the reflective packages that hold it.
+func (r reflective) names(name string) []string {
+	var names []string
+	for _, pkg := range []string{"KerML", "SysML"} {
+		if r.holds(pkg, name) {
+			names = append(names, pkg+"::"+name)
+		}
+	}
+	return names
 }
 
 // Metaclass describes the named class with its own and inherited properties.

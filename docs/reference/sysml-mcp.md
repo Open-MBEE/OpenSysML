@@ -448,8 +448,9 @@ OMG submission team publishes it in the
 `reference_lookup` reads one name — a metaclass with its own and inherited properties, an
 enumeration, a property as `Class::property`, or a standard library declaration by qualified name,
 with its file, line and declaration text — and `reference_search` finds names by a part of them,
-or by a part of the qualified name when the query holds `::`. A metaclass may be qualified by the
-reflective package that holds it (`SysML::PartUsage`, `KerML::Feature`, not `KerML::PartUsage`).
+or by a part of the qualified name when the query holds `::`. In both, a metaclass may be
+qualified by the reflective package that holds it (`SysML::PartUsage`, `KerML::Feature`, not
+`KerML::PartUsage`) and a library declaration by its short name (`StandardViewDefinitions::gv`).
 Every answer states the release it was read from and links its source at that release's tag; a
 declaration of a bundled OpenSysML extension library links its file at the commit of the
 [extension libraries' repository](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) the
