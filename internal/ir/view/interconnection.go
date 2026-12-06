@@ -33,7 +33,14 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 			roots = append(roots, elem)
 		}
 	}
-	if !mixed && out.Kind == KindInterconnection {
+	if w.context = w.connectionContextOf(exposed); w.context != nil {
+		exposed = append(slices.Clone(exposed), w.context.roots...)
+		roots = append(roots, w.context.roots...)
+		for _, connector := range w.context.connectors {
+			w.connectors = append(w.connectors, connectorSite{sym: connector})
+		}
+	} else if !mixed && out.Kind == KindInterconnection {
+		// A context draws its holders in part, which no fold of whole occurrences describes.
 		w.fold = r.prepareExpansionFold(view, exposed, out, KindInterconnection)
 	}
 	var descendants map[symbols.ElementKey]bool
@@ -57,6 +64,7 @@ func (r *Renderer) renderInterconnectionWithIDs(view *symbols.Symbol, exposed []
 				continue
 			}
 			out.Roots = append(out.Roots, w.featureNode(elem, nil, expansion{}, 0, true))
+		case w.context != nil && w.context.redefining[elem]:
 		default:
 			out.Notices = append(out.Notices, fmt.Sprintf(
 				"%s %s has no place in an interconnection rendering; it is not shown",
@@ -141,6 +149,8 @@ type featureWalk struct {
 	fold       *expansionFold
 	occurrence string
 	insideFold bool
+	// context is what a view stating ConnectionContext draws besides what it exposes, else nil.
+	context *connectionContext
 }
 
 // drawnSite is one drawing of a feature: as a node, or as a pin of one.
@@ -273,6 +283,9 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	foldsBefore := w.out.foldedOccurrences
 	for _, member := range w.walkMembers(sym) {
 		if _, pinned := w.pins[node][member]; pinned || recursive != nil && !declares(sym, member) {
+			continue
+		}
+		if !w.context.keeps(r, sym, member) {
 			continue
 		}
 		if folded && !pinnedAt(sym, member) {
@@ -529,7 +542,7 @@ func (w *featureWalk) nestedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 		if member.Kind == symbols.SymbolPortUsage && !declares(sym, member) {
 			continue
 		}
-		if w.drawsFeature(member) && !isReferencedIncludedCase(member) {
+		if w.drawsFeature(member) && !isReferencedIncludedCase(member) && w.context.keeps(w.r, sym, member) {
 			out = append(out, member)
 		}
 	}

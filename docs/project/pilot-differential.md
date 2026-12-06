@@ -374,6 +374,14 @@ agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read 
 invocations as they read the ones they replace, so the baseline is re-recorded for the
 `opensysml-libraries` digest alone.
 
+### Connection context round
+
+The `OpenSysMLRenderings` library gains the `ConnectionContext` metadata definition and
+`DiagramLayout` its arrangement and rank vocabulary, declarations no file of a corpus root states.
+This moves **no row**: 945 files, 546 fully agreeing, 1119 agreed, 146 only ours, 2469 only the
+pilot's, before and after. The pilot validates both libraries clean, as this repository does, so
+the baseline is re-recorded for the `opensysml-libraries` digest alone.
+
 ### HDBK1009 library round
 
 `examples/hdbk1009-demo/hdbk1009-demo.sysml` is one file added to the `examples` root, and

@@ -1099,6 +1099,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`variation-member-not-variant`](#variation-member-not-variant) | error | a variation owning a usage that is no variant |
 | [`variation-specialization`](#variation-specialization) | error | a variation specializing another variation |
 | [`verification-owning-type`](#verification-owning-type) | error | `verify` outside the objective of a verification case |
+| [`view-connection-context`](#view-connection-context) | warning | a ConnectionContext annotation that follows no connection |
 | [`view-satisfy-viewpoint`](#view-satisfy-viewpoint) | error | `satisfy` in a view body naming no viewpoint |
 
 #### `accepter-source-not-state`
@@ -2008,6 +2009,14 @@ Specification: SysML v2 validateDefinitionVariationSpecialization and validateUs
 A requirement verification belongs in the objective of a verification case definition or usage. Move the `verify` into the objective, or write a `satisfy`.
 
 Specification: SysML v2 validateRequirementVerificationMembershipOwningType
+
+#### `view-connection-context`
+
+**warning** · Constraints · a ConnectionContext annotation that follows no connection
+
+`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. State it in the body of an interconnection view.
+
+Specification: OpenSysML renderings library
 
 #### `view-satisfy-viewpoint`
 
