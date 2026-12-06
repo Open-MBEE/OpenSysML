@@ -275,7 +275,7 @@ typed — two of whose effective types are provably disjoint: declared `disjoint
 8.3.3.1.4), inherited along their specializations (7.3.2.4), through a union of types each disjoint
 from the other (7.3.2.3), or established by the kernel library's `Occurrence … disjoint from
 DataValue` (8.4.4.2, 8.4.4.3). Mere unrelatedness is never reported. The two `Import3` `noErrors`
-rows in [pilot-xpect.md](pilot-xpect.md#noerrors--271-of-277-agree) closed when the old report
+rows in [pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree) closed when the old report
 became a warning; `A::a1` and `A` there are unrelated, not disjoint, so we now emit nothing on them,
 as the pilot does. (The old check once caught the non-conforming individual redefinition in
 `Individuals Examples/AnalysisIndividualExample.sysml`, fixed upstream at `2026-07`; that pair was
