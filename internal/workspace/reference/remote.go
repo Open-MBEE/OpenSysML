@@ -50,6 +50,8 @@ const (
 	cachedMetamodel = "SysML.ecore"
 	cachedCommit    = "commit"
 	cachedLibrary   = "library"
+	// cachedContents records how many library files and bytes the directory holds when whole.
+	cachedContents = "contents"
 )
 
 // Remote fetches releases from the pilot repository, keeping each under a
@@ -104,12 +106,9 @@ func (r *Remote) Set(ctx context.Context, id string) (*Set, error) {
 	if !releaseTag.MatchString(id) {
 		return nil, fmt.Errorf("release %q is not a release tag such as 2025-12 or 2025-09.1", id)
 	}
-	if c, err := r.cached(id); err == nil {
-		if set, err := c.set(id); err == nil {
-			return set, nil
-		}
-		// A cached release that no longer reads is fetched again.
-		_ = os.RemoveAll(filepath.Join(r.dir, id))
+	// A cached release that no longer reads is fetched again, and store replaces it.
+	if set, err := r.cachedSet(id); err == nil {
+		return set, nil
 	}
 	c, err := r.fetch(ctx, id)
 	if err != nil {
@@ -121,6 +120,14 @@ func (r *Remote) Set(ctx context.Context, id string) (*Set, error) {
 	}
 	r.store(id, c)
 	return set, nil
+}
+
+func (r *Remote) cachedSet(id string) (*Set, error) {
+	c, err := r.cached(id)
+	if err != nil {
+		return nil, err
+	}
+	return c.set(id)
 }
 
 func (c *content) set(id string) (*Set, error) {
@@ -316,7 +323,23 @@ func (r *Remote) cached(id string) (*content, error) {
 	if err != nil {
 		return nil, err
 	}
+	want, err := readBounded(root.FS(), cachedContents)
+	if err != nil {
+		return nil, err
+	}
+	if string(want) != c.contents() {
+		return nil, fmt.Errorf("the cached release holds %s, and was written holding %s", c.contents(), want)
+	}
 	return c, nil
+}
+
+// contents is the number of library files and the bytes of the metamodel and the library.
+func (c *content) contents() string {
+	size := len(c.metamodel)
+	for _, data := range c.library {
+		size += len(data)
+	}
+	return fmt.Sprintf("%d files, %d bytes", len(c.library), size)
 }
 
 func readBounded(fsys fs.FS, name string) ([]byte, error) {
@@ -358,7 +381,7 @@ func (r *Remote) store(id string, c *content) {
 	}
 	// A release another process cached meanwhile is the same content; a
 	// directory that does not read back is what was fetched over, and is replaced.
-	if _, err := r.cached(id); err != nil {
+	if _, err := r.cachedSet(id); err != nil {
 		_ = os.RemoveAll(target)
 		_ = os.Rename(tmp, target)
 	}
@@ -371,6 +394,9 @@ func (c *content) writeTo(dir string) error {
 	}
 	defer func() { _ = root.Close() }()
 	if err := root.WriteFile(cachedMetamodel, c.metamodel, 0o600); err != nil {
+		return err
+	}
+	if err := root.WriteFile(cachedContents, []byte(c.contents()), 0o600); err != nil {
 		return err
 	}
 	if c.commit != "" {

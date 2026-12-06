@@ -166,13 +166,13 @@ func TestRemoteFetchesAgainOverACacheThatNoLongerReads(t *testing.T) {
 }
 
 func TestRemoteRewritesACacheThatLostAFile(t *testing.T) {
-	for _, lost := range []string{cachedLibrary, cachedMetamodel} {
+	for _, lost := range []string{cachedLibrary, cachedMetamodel, cachedContents, cachedLibrary + "/Systems Library/Lib.sysml"} {
 		dir := t.TempDir()
 		r, requests := serve(t, dir, map[string][]byte{"2024-07": goodArchive(t)})
 		if _, err := r.Set(t.Context(), "2024-07"); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.RemoveAll(filepath.Join(dir, "2024-07", lost)); err != nil {
+		if err := os.RemoveAll(filepath.Join(dir, "2024-07", filepath.FromSlash(lost))); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := r.Set(t.Context(), "2024-07"); err != nil || requests.Load() != 2 {
