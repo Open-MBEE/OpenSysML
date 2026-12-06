@@ -23,7 +23,9 @@ const (
 	owlNS          = "http://www.w3.org/2002/07/owl#"
 )
 
-var nsURIVersion = regexp.MustCompile(`^https://www\.omg\.org/spec/SysML/(\d{8})$`)
+// nsURIVersion reads the version a namespace URI ends in: a date, or 2.0 as
+// the releases before 2023-02 spell it, under http.
+var nsURIVersion = regexp.MustCompile(`^https?://www\.omg\.org/spec/SysML/(\d{8}|2\.0)$`)
 
 // Property is one eStructuralFeature. Kind is "ObjectProperty" or
 // "DatatypeProperty"; Upper is the ecore upperBound as stated, 1 when absent.
@@ -51,7 +53,7 @@ type Enumeration struct {
 // Model is what a metamodel declares: properties ordered by IRI, classes and
 // enumerations by name.
 type Model struct {
-	// NsURI is the package's namespace URI and Version the date it ends in.
+	// NsURI is the package's namespace URI and Version the date or version it ends in.
 	NsURI, Version string
 	Properties     []Property
 	Classes        []Class
@@ -78,7 +80,7 @@ func Read(data []byte) (Package, error) {
 func (pkg Package) Model() (Model, error) {
 	match := nsURIVersion.FindStringSubmatch(pkg.NsURI)
 	if match == nil {
-		return Model{}, fmt.Errorf("nsURI %q is not https://www.omg.org/spec/SysML/<yyyymmdd>", pkg.NsURI)
+		return Model{}, fmt.Errorf("nsURI %q is not https://www.omg.org/spec/SysML/<yyyymmdd> or http://www.omg.org/spec/SysML/2.0", pkg.NsURI)
 	}
 	properties, classes, err := tables(pkg)
 	if err != nil {

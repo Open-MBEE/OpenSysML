@@ -133,6 +133,9 @@ func run(dir, out string, check bool, pin baseline.Pin) error {
 		return fmt.Errorf("%s: %w", ecorePath, err)
 	}
 	properties, classes, enums, version := model.Properties, model.Classes, model.Enumerations, model.Version
+	if len(version) != len("20250201") {
+		return fmt.Errorf("%s: nsURI %q does not end in a <yyyymmdd> metamodel version", ecorePath, pkg.NsURI)
+	}
 	source := fmt.Sprintf(template, src.repo, src.tag, src.commit, pkg.NsURI, version, src.tag, src.commit,
 		propertyLiterals(properties), enumerationLiterals(enums), classLiterals(classes))
 	formatted, err := format.Source([]byte(source))

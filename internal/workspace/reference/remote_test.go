@@ -211,6 +211,7 @@ func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 		"2024-04": archive(t, entry{name: MetamodelPath, body: strings.Replace(testEcore, "SysML/20240201", "Other", 1)}),
 		"2024-05": archive(t, entry{name: MetamodelPath, body: testEcore}, entry{name: "sysml.library/Big.sysml", body: big}),
 		"2024-06": goodArchive(t)[:200],
+		"2019-12": archive(t, entry{name: MetamodelPath, body: strings.Replace(testEcore, `name="owner"`, `name="owner_comp"`, 1)}),
 	})
 	for id, want := range map[string]string{
 		"2024-01": "the archive is not gzip",
@@ -219,6 +220,7 @@ func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 		"2024-04": "is not https://www.omg.org/spec/SysML/<yyyymmdd>",
 		"2024-05": "a file over",
 		"2024-06": "read the archive",
+		"2019-12": `release 2019-12: org.omg.sysml/model/SysML.ecore: Element::owner_comp: feature name "owner_comp" cannot form`,
 		"2024-09": "release 2024-09 is not a tag of " + PilotRepository,
 		"moved":   `release "moved" is not a release tag`,
 	} {
@@ -254,6 +256,21 @@ func TestRemoteRefusesAnArchiveThatExpandsPastTheBound(t *testing.T) {
 	}
 	if _, err := readArchive(bytes.NewReader(data), 2<<20); err != nil {
 		t.Errorf("an archive within the bound: %v", err)
+	}
+}
+
+func TestRemoteReadsAReleaseOlderThanTheDatedNamespace(t *testing.T) {
+	old := strings.Replace(testEcore, "https://www.omg.org/spec/SysML/20240201", "http://www.omg.org/spec/SysML/2.0", 1)
+	r, _ := serve(t, t.TempDir(), map[string][]byte{"2021-02a": archive(t, entry{name: MetamodelPath, body: old})})
+	s, err := r.Set(t.Context(), "2021-02a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Release(); got.Metamodel != "2.0" || got.MetamodelURI != "http://www.omg.org/spec/SysML/2.0" {
+		t.Errorf("release = %+v", got)
+	}
+	if _, ok := s.Metaclass("Old"); !ok {
+		t.Error("the metamodel of the older release was not read")
 	}
 }
 

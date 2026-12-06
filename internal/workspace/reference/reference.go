@@ -33,7 +33,8 @@ const metamodelNamespace = "https://www.omg.org/spec/SysML/"
 type Release struct {
 	// ID is the release's tag in PilotRepository ("2026-09.1").
 	ID string `json:"id"`
-	// Metamodel is the OMG metamodel version, the date in its namespace URI ("20250201").
+	// Metamodel is the OMG metamodel version its namespace URI ends in: a date
+	// ("20250201"), or "2.0" in the releases before 2023-02.
 	Metamodel string `json:"metamodel"`
 	// MetamodelURI is the metamodel's namespace URI.
 	MetamodelURI string `json:"metamodelUri"`
