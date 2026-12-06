@@ -100,6 +100,7 @@ var packageLayer = map[string]string{
 	"internal/exec/objref":              "exec",
 
 	"internal/translate/rdf":               "translate",
+	"internal/translate/rdf/ecore":         "translate",
 	"internal/translate/rdf/ontology":      "translate",
 	"internal/translate/convert":           "translate",
 	"internal/translate/export":            "translate",
@@ -134,6 +135,7 @@ var packageLayer = map[string]string{
 	"internal/semantic/highlight":    "semantic",
 	"internal/workspace/libs":        "workspace",
 	"internal/workspace/libs/errata": "workspace",
+	"internal/workspace/reference":   "workspace",
 	"internal/workspace/project":     "workspace",
 	"internal/workspace/notebook":    "workspace",
 	"internal/workspace/envvar":      "workspace",
