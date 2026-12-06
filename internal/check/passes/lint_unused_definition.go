@@ -103,17 +103,14 @@ func definitionRef(idx *symbols.Index, sym *symbols.Symbol) (definitionName, boo
 
 // gatherUsedDefinitions returns the workspace definitions the names written under
 // root reach, a name inside the definition's own declaration aside.
-//
-// Each name is read off a copy of its node, as the document walk reads that
-// spelling: the gather runs in a frame of its own, and a resolution it left on
-// the written node would outlive or predate the one the document's analysis
-// owns. What the copies memoize is forgotten with them.
 func gatherUsedDefinitions(ctx *Context, root *symbols.Scope) map[definitionName]bool {
 	used := map[definitionName]bool{}
 	tree, ok := root.Node().(*ast.RootNamespace)
 	if !ok {
 		return used
 	}
+	// Each name is read off a copy of its node: a resolution the gather's frame
+	// left on the written node would not go when the document's analysis does.
 	var refs []resolve.Reference
 	copies := map[ast.Node]bool{}
 	for _, ref := range resolve.References(tree, root) {

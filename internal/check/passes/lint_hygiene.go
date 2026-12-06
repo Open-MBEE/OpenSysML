@@ -86,9 +86,8 @@ type typeDeclaration struct {
 	members []ast.Node
 }
 
-// kermlClassifiers is the usage nodes under root that declare a KerML
-// classifier (`class C;`, `datatype D;`), which is named and documented as a
-// definition is.
+// kermlClassifiers is the usage nodes under root declaring a KerML classifier
+// (`class C;`, `datatype D;`), which is named and documented as a definition is.
 func kermlClassifiers(ctx *Context, root *symbols.Scope) map[*ast.Usage]bool {
 	out := map[*ast.Usage]bool{}
 	model := ctx.Model()
@@ -286,10 +285,8 @@ func (c *hygieneLint) bodyFix(title string, d typeDeclaration, statement string)
 	return []diag.Fix{{Title: title, Edits: []diag.Edit{edit}}}
 }
 
-// closingLineIndent is what a member's line is indented by beyond the line of
-// the `}` ending text, when that brace has its line to itself: what the last
-// written line of the body opened at open is, or one level when that line is
-// the opening one.
+// closingLineIndent is how far a member's line is indented beyond the `}` ending
+// text, when that brace has its line to itself: as the body's last written line is.
 func closingLineIndent(text string, open int) (string, bool) {
 	closing := strings.LastIndexByte(text, '\n') + 1
 	indent := text[closing : len(text)-1]
@@ -308,6 +305,7 @@ func closingLineIndent(text string, open int) (string, bool) {
 		}
 		end = start - 1
 	}
+	// No line of the body gives its indentation: one level.
 	if strings.Contains(indent, "\t") {
 		return "\t", true
 	}

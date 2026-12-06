@@ -377,11 +377,8 @@ func reportedOf(rec *libs.InterfaceRecord) []diag.Diagnostic {
 	return passes.WithoutLints(rec.Diagnostics, nil, nil)
 }
 
-// checkRecordKeepsEveryLint holds the two halves of what a record stores of
-// the lints: the findings of every lint, the opt-in ones included, since the
-// workspace installing it chooses among them only when it reports; and a
-// report of the recorded document that leaves the opt-in ones out until they
-// are enabled, which reads them from the record without hydrating it.
+// checkRecordKeepsEveryLint holds that rec stores the opt-in lints' findings and
+// that ws reports them only once enabled, from the record, without hydrating it.
 func checkRecordKeepsEveryLint(t *testing.T, ws *model.Workspace, name string, rec *libs.InterfaceRecord) {
 	t.Helper()
 	optIn := map[string]bool{}
