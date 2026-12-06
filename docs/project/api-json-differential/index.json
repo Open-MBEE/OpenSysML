@@ -1098,8 +1098,8 @@
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 2643885,
-        "presentDifferent": 176649,
+        "presentEqual": 2643881,
+        "presentDifferent": 176653,
         "oursMissing": 176304,
         "pilotMissing": 92699,
         "absentBoth": 2805246,
@@ -1358,8 +1358,8 @@
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 992117,
-          "presentDifferent": 66836,
+          "presentEqual": 992113,
+          "presentDifferent": 66840,
           "oursMissing": 59502,
           "pilotMissing": 33761,
           "absentBoth": 1080195,
