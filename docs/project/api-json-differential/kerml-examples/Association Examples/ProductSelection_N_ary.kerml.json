@@ -11,9 +11,9 @@
       "typeMismatch": 10
     },
     "properties": {
-      "presentEqual": 10142,
+      "presentEqual": 10146,
       "presentDifferent": 885,
-      "oursMissing": 758,
+      "oursMissing": 754,
       "pilotMissing": 476,
       "absentBoth": 9908,
       "indeterminate": 152,
@@ -207,9 +207,9 @@
     "Connector.relatedElement": [2,0,0,0,0,0,0],
     "Connector.relatedFeature": [2,0,0,0,0,0,0],
     "Connector.source": [0,0,2,0,0,0,0],
-    "Connector.sourceFeature": [0,0,2,0,0,0,0],
+    "Connector.sourceFeature": [2,0,0,0,0,0,0],
     "Connector.target": [0,0,2,0,0,0,0],
-    "Connector.targetFeature": [0,0,2,0,0,0,0],
+    "Connector.targetFeature": [2,0,0,0,0,0,0],
     "Connector.textualRepresentation": [0,0,0,0,2,0,0],
     "Connector.type": [2,0,0,0,0,0,0],
     "Connector.unioningType": [0,0,0,0,2,0,0],

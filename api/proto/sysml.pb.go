@@ -13137,7 +13137,7 @@ type MeasurementRef struct {
 	// which case `unit` is read as a Quantity's is; sent, it must name a
 	// measurement unit of the model that reduces to unit_term and that `unit`
 	// spells, or the value is rejected.
-	UnitId        string `protobuf:"bytes,3,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"`
+	UnitId        string `protobuf:"bytes,3,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"` // An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13260,7 +13260,8 @@ func (x *UnitTerm) GetFactors() []*UnitFactor {
 // UnitFactor is one base unit raised to an exponent.
 type UnitFactor struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// FQN of the base unit ("SI::m"), naming it across processes.
+	// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+	// unit's normative element id where a unit of the model is declared under that FQN.
 	UnitId        string  `protobuf:"bytes,1,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"`
 	Exponent      float64 `protobuf:"fixed64,2,opt,name=exponent,proto3" json:"exponent,omitempty"`
 	unknownFields protoimpl.UnknownFields

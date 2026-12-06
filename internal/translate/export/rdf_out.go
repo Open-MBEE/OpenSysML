@@ -158,9 +158,11 @@ const (
 	// The identity properties: whether an element's id came from an explicit
 	// ElementId annotation, and the ProjectRef provenance of a scope root.
 	xDeclaredID = "declaredId"
-	xProjectID  = "projectId"
-	xBranch     = "branch"
-	xOrg        = "org"
+	// Whether that annotation was an `about`-form one, stated away from the element.
+	xDeclaredIDAbout = "declaredIdAbout"
+	xProjectID       = "projectId"
+	xBranch          = "branch"
+	xOrg             = "org"
 )
 
 // The notations a head that binds ends writes its ends in, stated as
@@ -1470,6 +1472,9 @@ func (e *encoder) head(subject rdf.Term, h memberHead) {
 	if e.ids.declaredIDAt(node) {
 		e.graph.Add(subject, e.sysx(xDeclaredID), rdf.Bool(true))
 	}
+	if e.ids.declaredAboutAt(node) {
+		e.graph.Add(subject, e.sysx(xDeclaredIDAbout), rdf.Bool(true))
+	}
 	e.provenance(subject, node)
 	membership := rdf.Term{}
 	if ownerTerm.Value != "" {
@@ -2702,6 +2707,31 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
+// connectorEndsUnresolved reports whether any end of the connector names nothing, and whether its first one does.
+func (e *encoder) connectorEndsUnresolved(connector *symbols.Symbol) (unresolved, first bool) {
+	if connector == nil {
+		return false, false
+	}
+	for i, end := range e.ids.model.ConnectorObjectEnds(connector) {
+		if e.endNameUnresolved(end.Attachment) {
+			unresolved, first = true, first || i == 0
+		}
+	}
+	if usage, ok := connector.Decl.(*ast.Usage); ok {
+		for i, end := range usage.ConnectorEnds {
+			if end != nil && e.endNameUnresolved(end.AttachedTarget()) {
+				unresolved, first = true, first || i == 0
+			}
+		}
+	}
+	return unresolved, first
+}
+
+func (e *encoder) endNameUnresolved(attachment ast.Node) bool {
+	name, ok := attachment.(*ast.QualifiedName)
+	return ok && name != nil && !qualifiedNameHasChain(name) && !e.reference(name).IsIRI()
+}
+
 // connectorRelatedFeature states Connector::relatedFeature as the feature the end's ReferenceSubsetting references (KerML 8.3.4.5.3;
 // a chain Feature, a flow end's feature before its payload) and, unless a succession states them itself, the relatedElement, source and target.
 func (e *encoder) connectorRelatedFeature(subject, reference rdf.Term, index, ends int, related bool) {
@@ -2858,9 +2888,19 @@ func (e *encoder) connectorEnd(subject rdf.Term, end connectorEndSpec) (rdf.Term
 		}
 		// Keep the term the end's ReferenceSubsetting reaches, as reflection
 		// derives it; the selector stays on the end the connectorEnd links reach.
-		if !end.noCollapse {
-			related := end.targetTerm.Value == ""
+		related := end.targetTerm.Value == ""
+		unresolved, first := e.connectorEndsUnresolved(end.ownerSym)
+		switch {
+		case end.noCollapse:
+		case !unresolved:
 			e.connectorRelatedFeature(subject, reference, end.index, end.ends, related)
+		case !related || first || !reference.IsIRI():
+		case end.index == 0:
+			// The resolved first end stays the Relationship::source.
+			e.graph.Add(subject, e.sysml(pSource), reference)
+		case end.ends > 2:
+			// An n-ary connector's resolved later ends stay its Relationship::target.
+			e.graph.Add(subject, e.sysml(pTarget), reference)
 		}
 	}
 	if err := e.multiplicity(feature, end.owner, end.mult); err != nil {
@@ -3743,6 +3783,14 @@ func (e *encoder) edgeReference(name *ast.QualifiedName) rdf.Term {
 	sym, ok := e.links[name]
 	if !ok {
 		sym, ok = e.res.EndSymbol(name)
+	}
+	if !ok {
+		// A name the edge judgement leaves alone still names a library member (`then done`).
+		if member, found := e.res.PartSymbol(name, len(name.Parts)-1); found {
+			if _, library := e.ids.libraryElement(member); library {
+				sym, ok = member, true
+			}
+		}
 	}
 	return e.linkOrText(name, sym, ok)
 }

@@ -366,7 +366,7 @@ func (v *subjectView) name() string {
 // they decide how subjects are keyed and scoped, not what an element says.
 func identityPredicate(iri string) bool {
 	return iri == predProjectID || iri == predBranch || iri == predOrg ||
-		iri == rdf.OpenSysML+"declaredId"
+		iri == rdf.OpenSysML+"declaredId" || iri == rdf.OpenSysML+"declaredIdAbout"
 }
 
 // viewOf indexes a graph by effective element id, reducing each subject to the

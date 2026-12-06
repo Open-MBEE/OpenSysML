@@ -19,6 +19,8 @@ export const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
+/** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */
+export const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
 /** `RunDocumentQueryRequest.inline_query`: a query expression run in place of a named query. */
 export const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query";
 /** The `InstancePaths` RPC, and `Instance.reached_by` on every instantiated object. */

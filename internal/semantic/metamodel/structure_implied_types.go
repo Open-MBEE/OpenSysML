@@ -24,7 +24,7 @@ func (e *Evaluator) structureImpliedFeatureTypes(element Element) ([]Value, bool
 	if !ok {
 		return nil, false
 	}
-	bases := e.resolver.Index().LookupQualified(fqn)
+	bases := e.resolver.Index().LookupLibrary(fqn)
 	if len(bases) == 0 {
 		// Without the standard library there is no implied base to take types from.
 		if !e.resolver.Index().HasLibrary() {
@@ -123,7 +123,7 @@ func (e *Evaluator) librarySymbol(fqn string) *symbols.Symbol {
 	if e.resolver == nil || e.resolver.Index() == nil {
 		return nil
 	}
-	for _, symbol := range e.resolver.Index().LookupQualified(fqn) {
+	for _, symbol := range e.resolver.Index().LookupLibrary(fqn) {
 		if symbol != nil {
 			return symbol
 		}
