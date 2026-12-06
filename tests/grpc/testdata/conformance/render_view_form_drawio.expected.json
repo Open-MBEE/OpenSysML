@@ -5,7 +5,7 @@
   "form": "drawio",
   "expected_text_contains": [
     "<mxfile host=\"OpenSysML\" type=\"device\" compressed=\"false\">",
-    "fqn=\"FormDemo::Vehicle::wheel\" kind=\"part\" view=\"FormDemo::structure\">",
+    "fqn=\"FormDemo::Vehicle::wheel\" kind=\"part\" view=\"FormDemo::structure\" render=\"depth=0\">",
     "</mxfile>\n"
   ],
   "expected_node_names": [
