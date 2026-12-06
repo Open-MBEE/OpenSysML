@@ -190,6 +190,7 @@ public sealed partial class Model
 
         var sent = Inputs(inputs);
         RequireRun(schedule, options, Capabilities.ActionTrace);
+        RequireUnitSystem(options.UnitSystem, nameof(RunOptions));
         Fit(sent);
         var request = new Wire.ExecuteActionRequest
         {
@@ -201,6 +202,7 @@ public sealed partial class Model
             ClockStep = options.ClockStep,
             Trace = options.Trace,
             Events = { events },
+            UnitSystem = options.UnitSystem ?? string.Empty,
         };
         AddInputs(request.Inputs, sent);
         if (options.Advance is { } advance)
@@ -260,6 +262,11 @@ public sealed partial class Model
         if (options.Events is { Count: > 0 })
         {
             throw new ArgumentException("RunOptions.Events posts to an action's performer; a state machine takes its events as the events argument.");
+        }
+
+        if (options.UnitSystem is not null)
+        {
+            throw new ArgumentException("RunOptions.UnitSystem reports an action's computed quantities; a state run reports none, so leave it null.");
         }
 
         RequireRun(schedule, options, Capabilities.StateTrace);
