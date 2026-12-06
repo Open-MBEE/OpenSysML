@@ -50,9 +50,8 @@ func TestQuantityIsReadBackBesideAModelPackageOfTheUnitLibrarysName(t *testing.T
 	}
 }
 
-// A base unit id the engine reports is read back as the element it was reported for, where
-// the model declares a unit of the library unit's qualified name: the model's as the model's
-// and the library's as the library's.
+// A base unit id the engine reports is read back as the element it was reported for, where the
+// model declares a unit of the library unit's qualified name: each as its own.
 func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T) {
 	e, err := New()
 	if err != nil {

@@ -99,9 +99,8 @@ func (idx *Index) pastFilterByNameLookup(fqn string, syms []*Symbol) ([]*Symbol,
 	return idx.readByNameLookup(fqn[:sep], fqn[sep+len("::"):])
 }
 
-// shadowedByWorkspace reports whether every element of syms is a library's, under a root
-// namespace a workspace document declares too: from the workspace that declaration
-// shadows the library's, so the name is its to read.
+// shadowedByWorkspace reports whether every element of syms is a library's, under a root namespace a
+// workspace document declares too: that declaration shadows the library's, so the name is its to read.
 func (idx *Index) shadowedByWorkspace(fqn string, syms []*Symbol) bool {
 	return len(syms) != 0 && !slices.ContainsFunc(syms, func(sym *Symbol) bool { return !idx.inLibrary(sym) }) &&
 		idx.BelowWorkspaceRoot(fqn)
@@ -142,9 +141,8 @@ func (idx *Index) workspaceOwners(lookup *sharedNameLookup, ns string) (out []*S
 	return out
 }
 
-// LookupLibrary returns the library's elements under fqn, whatever a workspace
-// namespace of the same name declares or imports there: for a reader that addresses
-// a library element by its name. Where no library declares one it is LookupQualified.
+// LookupLibrary returns the library's elements under fqn, whatever a workspace namespace of the same
+// name declares or imports there; where no library declares one it is LookupQualified.
 func (idx *Index) LookupLibrary(fqn string) []*Symbol {
 	var library []*Symbol
 	for _, sym := range idx.LookupQualifiedFrom(fqn, "") {
@@ -167,9 +165,8 @@ func (idx *Index) LookupReported(fqn string) []*Symbol {
 	return idx.LookupLibrary(fqn)
 }
 
-// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the
-// workspace's declarations of its root namespace, when they shadow a library's: nothing
-// where they bring no element under the name, as a reference by it resolves.
+// belowShadowingNamespaceByNameLookup returns what name lookup reads fqn as below the workspace's
+// declarations of its root namespace, when they shadow a library's: nothing where they bring none.
 func (idx *Index) belowShadowingNamespaceByNameLookup(fqn string, syms []*Symbol) ([]*Symbol, bool) {
 	if !idx.shadowedByWorkspace(fqn, syms) {
 		return nil, false

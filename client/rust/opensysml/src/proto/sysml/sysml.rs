@@ -3262,14 +3262,15 @@ pub struct MeasurementRef {
     /// than read as dimension one.
     #[prost(message, optional, tag="2")]
     pub unit_term: ::core::option::Option<UnitTerm>,
-    /// Identity of the one unit declaration the reference names ("SI::kilometre"; as
-    /// UnitFactor.unit_id where a model unit has a library unit's FQN), which
+    /// FQN of the one unit declaration the reference names ("SI::kilometre"), which
     /// is what tells the declared unit `km` from any other spelling of 1000 metres;
     /// empty for a unit composed of several ("m/s"), which names no declaration.
     /// The service always sends it for a named unit. A client may omit it, in
     /// which case `unit` is read as a Quantity's is; sent, it must name a
     /// measurement unit of the model that reduces to unit_term and that `unit`
     /// spells, or the value is rejected.
+    ///
+    /// An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
     #[prost(string, tag="3")]
     pub unit_id: ::prost::alloc::string::String,
 }

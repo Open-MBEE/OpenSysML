@@ -12923,15 +12923,14 @@ type MeasurementRef struct {
 	// Quantity's is: a named unit sent without its reduction is rejected rather
 	// than read as dimension one.
 	UnitTerm *UnitTerm `protobuf:"bytes,2,opt,name=unit_term,json=unitTerm,proto3" json:"unit_term,omitempty"`
-	// Identity of the one unit declaration the reference names ("SI::kilometre"; as
-	// UnitFactor.unit_id where a model unit has a library unit's FQN), which
+	// FQN of the one unit declaration the reference names ("SI::kilometre"), which
 	// is what tells the declared unit `km` from any other spelling of 1000 metres;
 	// empty for a unit composed of several ("m/s"), which names no declaration.
 	// The service always sends it for a named unit. A client may omit it, in
 	// which case `unit` is read as a Quantity's is; sent, it must name a
 	// measurement unit of the model that reduces to unit_term and that `unit`
 	// spells, or the value is rejected.
-	UnitId        string `protobuf:"bytes,3,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"`
+	UnitId        string `protobuf:"bytes,3,opt,name=unit_id,json=unitId,proto3" json:"unit_id,omitempty"` // An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

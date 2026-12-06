@@ -45,9 +45,8 @@ func TestQuantityRoundTripBesideAModelPackageOfTheUnitLibrarysName(t *testing.T)
 	}
 }
 
-// A base unit id the service reports is read back as the element it was reported for, where
-// the model declares a unit of the library unit's qualified name: the model's as the model's
-// and the library's as the library's.
+// A base unit id the service reports is read back as the element it was reported for, where the
+// model declares a unit of the library unit's qualified name: each as its own.
 func TestBaseUnitIDRoundTripsBesideAModelUnitOfTheLibraryUnitsName(t *testing.T) {
 	srv := mustNewService(t, 4)
 	resp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{

@@ -7,7 +7,7 @@ namespace OpenMBEE.OpenSysML;
 public sealed record UnitFactor
 {
     /// <summary>Creates a unit factor.</summary>
-    /// <param name="unitId">The base unit's identity: its qualified name, as <c>SI::metre</c>, or a library unit's element id where the model declares a unit under that name.</param>
+    /// <param name="unitId">The base unit's qualified name, as <c>SI::m</c>.</param>
     /// <param name="exponent">The exponent it is raised to.</param>
     /// <exception cref="ArgumentNullException"><paramref name="unitId"/> is null.</exception>
     public UnitFactor(string unitId, double exponent)
@@ -17,7 +17,7 @@ public sealed record UnitFactor
         Exponent = exponent;
     }
 
-    /// <summary>The base unit's qualified name, as <c>SI::m</c>.</summary>
+    /// <summary>The base unit's identity: its qualified name, as <c>SI::metre</c>, or a library unit's element id where the model declares a unit under that name.</summary>
     public string UnitId { get; }
 
     /// <summary>The exponent the base unit is raised to.</summary>
