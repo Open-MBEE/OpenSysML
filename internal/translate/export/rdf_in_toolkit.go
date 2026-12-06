@@ -172,9 +172,8 @@ func relationshipLike(metaclass string) bool {
 	return ontology.IsAncestorOrSelf(metaclass, "Relationship")
 }
 
-// relationshipEndHolder reports a Relationship whose collapsed properties are its own ends, which it
-// states. A connector or an association is a Type as well: its `type` is Feature::type, derived from
-// the specializations it owns as any other feature's is (KerML 8.3.3.3.4 deriveFeatureType).
+// relationshipEndHolder reports a Relationship whose collapsed properties are the ends it states; a
+// connector or association is a Type too, and its `type` is derived (KerML 8.3.3.3.4 deriveFeatureType).
 func relationshipEndHolder(metaclass string) bool {
 	return relationshipLike(metaclass) && !ontology.IsAncestorOrSelf(metaclass, "Type")
 }

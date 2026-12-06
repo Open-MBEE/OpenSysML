@@ -458,9 +458,8 @@ func TestAPIJSONInterchangeCyclicReferentsAreWalkedOnceAcrossPaths(t *testing.T)
 	}
 }
 
-// An answer a cycle cut short is not kept: read under x, f's body stops at x and f is a
-// referent with no value, which is evaluable (KerML 8.3.4.8.5); read on its own, f's body
-// reaches fn, which no model-level evaluation may call (KerML 8.3.4.7.4).
+// An answer a cycle cut short is not kept: under x, f is a referent with no value, which is evaluable
+// (KerML 8.3.4.8.5); on its own, f's body reaches fn, which no model-level evaluation calls (8.3.4.7.4).
 func TestAPIJSONInterchangeCycleAnswersAreNotKept(t *testing.T) {
 	t.Parallel()
 	const source = `package P {

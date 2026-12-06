@@ -202,11 +202,8 @@ var impliedKerMLClassifierKeywords = map[string]string{
 	"DataType":             "datatype",
 }
 
-// KerMLClassifierConformanceBaseFQNs names library types every KerML type of the given
-// metaclass conforms to by its kind alone (KerML 1.1 §8.4.2 checkTypeSpecialization and the
-// check*Specialization constraints of its classifier kinds). An association with two ends
-// specializes the binary base instead, which itself specializes the one named here, so these
-// answer conformance and not the implied Subclassification itself.
+// KerMLClassifierConformanceBaseFQNs names the library types a KerML type of the metaclass conforms to
+// by its kind (KerML 1.1 §8.4.2 checkTypeSpecialization); conformance, not the implied Subclassification.
 func (m *Model) KerMLClassifierConformanceBaseFQNs(metaclass string) []string {
 	keyword, ok := impliedKerMLClassifierKeywords[metaclass]
 	if !ok {

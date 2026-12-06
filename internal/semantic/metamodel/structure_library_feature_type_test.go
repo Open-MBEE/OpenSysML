@@ -68,10 +68,8 @@ func ownedMemberOf(t *testing.T, e *Evaluator, owner Element, metaclass string) 
 	return Element{}
 }
 
-// An operator expression is typed through its result, which subsets the result of the library
-// function it invokes; the semantic model holds that library feature's types (KerML 8.3.3.3.4
-// deriveFeatureType), so Expression::function (8.3.4.7.3 deriveExpressionFunction) is derived with
-// the implied relationships read or not.
+// An operator expression's result subsets the result of the library function it invokes, so
+// Expression::function (KerML 8.3.4.7.3) is derived with the implied relationships read or not.
 func TestFeatureTypeReadsThroughLibraryFeatures(t *testing.T) {
 	t.Parallel()
 	for _, includeImplied := range []bool{false, true} {
