@@ -229,6 +229,32 @@ func TestCatalogHoldsABoundedNumberOfFetchedReleases(t *testing.T) {
 	}
 }
 
+// TestReleaseTagIsTheFormsThePilotUses holds the pattern to the forms of the
+// pilot repository's tags, each with the tags that have it.
+func TestReleaseTagIsTheFormsThePilotUses(t *testing.T) {
+	for form, tags := range map[string][]string{
+		"yyyy-mm":          {"2018-11", "2022-12", "2026-10"},
+		"yyyy-mm.n":        {"2021-06.1", "2024-04.1", "2025-09.1"},
+		"yyyy-mm<letter>":  {"2019-12a", "2021-02a", "2021-02b", "2021-05a"},
+		"yyyy-mm-pre":      {"2026-05-pre"},
+		"yyyy-mm-internal": {"2021-08-internal"},
+	} {
+		for _, tag := range tags {
+			if !releaseTag.MatchString(tag) {
+				t.Errorf("%s: %q is refused", form, tag)
+			}
+		}
+	}
+	for _, other := range []string{
+		"2021-08-rc1", "2021-08-Internal", "2021-08-pre-internal", "2021-08internal", "2021-08-", "2021-08.", "2021-08.1234",
+		"2021-08ab", "2021-08A", "2021-8", "21-08", "v2021-08", "2021_08", "2021-08 ", "2021-08\n", "2021-08\r\n", "\n2021-08",
+	} {
+		if releaseTag.MatchString(other) {
+			t.Errorf("%q is accepted, and is no form of a pilot tag", other)
+		}
+	}
+}
+
 func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 	big := strings.Repeat("x", maxFileBytes+1)
 	r, requests := serve(t, t.TempDir(), map[string][]byte{
@@ -256,7 +282,7 @@ func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 		}
 	}
 	before := requests.Load()
-	for _, id := range []string{"../2024-07", "2024-07/../../x", "main", "2024-07?x=1", "20240-07", ""} {
+	for _, id := range []string{"../2024-07", "2024-07/../../x", "main", "2024-07?x=1", "20240-07", "", "2024-07\n", " 2024-07", "2024-07\n2024-08"} {
 		if _, err := r.Set(t.Context(), id); err == nil || !strings.Contains(err.Error(), "is not a release tag") {
 			t.Errorf("Set(%q) = %v, want it refused as no release tag", id, err)
 		}

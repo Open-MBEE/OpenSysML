@@ -40,8 +40,9 @@ const (
 	fetchTimeout     = 5 * time.Minute
 )
 
-// releaseTag is the form of the pilot's release tags: 2025-12, 2025-09.1, 2021-02a, 2026-05-pre.
-var releaseTag = regexp.MustCompile(`^\d{4}-\d{2}(\.\d{1,3}|[a-z])?(-pre)?$`)
+// releaseTag is the forms of the pilot's tags, whole: 2025-12, 2025-09.1,
+// 2021-02a, 2026-05-pre, 2021-08-internal.
+var releaseTag = regexp.MustCompile(`\A\d{4}-\d{2}(\.\d{1,3}|[a-z])?(-pre|-internal)?\z`)
 
 var commitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 

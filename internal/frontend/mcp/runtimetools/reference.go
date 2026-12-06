@@ -71,7 +71,7 @@ func (g *group) registerReference(s *mcp.Server) {
 			"makes visible; reference_search finds where a name is declared.",
 		Annotations: g.referenceAnnotations("Reference lookup"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceLookupInput) (*mcp.CallToolResult, reference.Answer, error) {
-		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
+		set, err := g.refs.Set(ctx, in.Release)
 		if err != nil {
 			return nil, reference.Answer{}, releaseError(err)
 		}
@@ -89,7 +89,7 @@ func (g *group) registerReference(s *mcp.Server) {
 			"names that start with the query. Each hit names its source in the release; reference_lookup describes one.",
 		Annotations: g.referenceAnnotations("Reference search"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ReferenceSearchInput) (*mcp.CallToolResult, reference.Results, error) {
-		set, err := g.refs.Set(ctx, strings.TrimSpace(in.Release))
+		set, err := g.refs.Set(ctx, in.Release)
 		if err != nil {
 			return nil, reference.Results{}, releaseError(err)
 		}

@@ -101,6 +101,15 @@ func TestReferenceToolsSayAReleaseCouldNotBeReached(t *testing.T) {
 	if !res.IsError || !strings.HasPrefix(text(res), `INVALID_ARGUMENT: release "main" is not a release tag`) {
 		t.Errorf("reference_lookup of no tag = %q", text(res))
 	}
+	// A tag is taken whole: it names a URL and a cache directory.
+	for tool, arg := range map[string]string{"reference_lookup": "name", "reference_search": "query"} {
+		for _, release := range []string{"2025-12\n", " 2025-12", "2025-12\n2025-11"} {
+			res = h.call(tool, map[string]any{arg: "PartUsage", "release": release})
+			if !res.IsError || !strings.HasPrefix(text(res), "INVALID_ARGUMENT: release ") || !strings.Contains(text(res), "is not a release tag") {
+				t.Errorf("%s of release %q = %q", tool, release, text(res))
+			}
+		}
+	}
 	if res = h.call("reference_lookup", map[string]any{"name": "PartUsage"}); res.IsError {
 		t.Errorf("the bundled release needs no network: %q", text(res))
 	}
