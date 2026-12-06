@@ -430,6 +430,45 @@ func TestEvaluateSpellsTheValueAndTheError(t *testing.T) {
 	if resp.GetResult().GetRealValue() != 1200.0 {
 		t.Errorf("sedan.mass = %v\n%s", resp.GetResult(), out)
 	}
+	for system, want := range map[string]string{"": "USCustomaryUnits::'in'", "si": "SI::m", "us-customary": "USCustomaryUnits::ft"} {
+		resp.Reset()
+		args := map[string]any{"modelHash": hash, "expression": "1 [USCustomaryUnits::'in'] + 25.4 [SI::mm]"}
+		if system != "" {
+			args["unitSystem"] = system
+		}
+		_, out = h.ok("evaluate", args, &resp)
+		if got := resp.GetResult().GetQuantity().GetUnit(); got != want || resp.GetUnitSystem() != system {
+			t.Errorf("unitSystem %q: a sum in %s under %q, want %s\n%s", system, got, resp.GetUnitSystem(), want, out)
+		}
+	}
+	if msg := h.fails("evaluate", map[string]any{"modelHash": hash, "expression": "1", "unitSystem": "imperial"}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Errorf("evaluate under an unknown unit system: %s", msg)
+	}
+	// The calc, action and analysis tools carry unitSystem to their RPCs as evaluate does.
+	units := []map[string]any{{"path": "units.sysml", "text": `package U {
+		private import SI::*;
+		private import USCustomaryUnits::*;
+		calc def Reach { 1 ['in'] + 25.4 [mm] }
+		action def Stretch { out total = 1 ['in'] + 25.4 [mm]; }
+		part thing;
+		analysis def Span { subject s; return total = 1 ['in'] + 25.4 [mm]; }
+	}`}}
+	var calc pb.EvaluateCalcResponse
+	_, out = h.ok("evaluate_calc", map[string]any{"sources": units, "symbolId": "U::Reach", "unitSystem": "si"}, &calc)
+	if calc.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("evaluate_calc under si names %q:\n%s", calc.GetUnitSystem(), out)
+	}
+	var action pb.ExecuteActionResponse
+	_, out = h.ok("execute_action", map[string]any{"sources": units, "actionSymbolId": "U::Stretch", "unitSystem": "us-customary"}, &action)
+	if action.GetUnitSystem() != "us-customary" || !strings.Contains(out, "[USCustomaryUnits::ft]") {
+		t.Errorf("execute_action under us-customary names %q:\n%s", action.GetUnitSystem(), out)
+	}
+	var analysis pb.RunAnalysisResponse
+	_, out = h.ok("run_analysis", map[string]any{"sources": units, "symbolId": "U::Span", "subjectSymbolId": "U::thing", "unitSystem": "si"}, &analysis)
+	if analysis.GetUnitSystem() != "si" || !strings.Contains(out, "[SI::m]") {
+		t.Errorf("run_analysis under si names %q:\n%s", analysis.GetUnitSystem(), out)
+	}
+	resp.Reset()
 	_, out = h.ok("evaluate", map[string]any{"modelHash": hash, "expression": "nothing + 1"}, &resp)
 	if resp.GetError() == "" || !strings.HasPrefix(out, "error: ") {
 		t.Errorf("an unresolved name evaluated: %v\n%s", resp.GetResult(), out)

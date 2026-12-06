@@ -375,6 +375,13 @@ type EvaluateOption func(*evaluateOptions)
 type evaluateOptions struct {
 	contextSymbolID string
 	subjectSymbolID string
+	unitSystem      string
+}
+
+// WithUnitSystem reports every computed quantity in one unit system, "si" or
+// "us-customary"; no value or verdict depends on it. Needs CapabilityUnitSystem.
+func WithUnitSystem(system string) EvaluateOption {
+	return func(o *evaluateOptions) { o.unitSystem = system }
 }
 
 // WithContextSymbol names the symbol whose scope the expression's names are
@@ -783,6 +790,15 @@ func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string
 	return symbolFromProto(resp.Symbol), nil
 }
 
+// requireUnitSystem refuses to send a unit system to a service without the unit_system
+// capability, which would answer in the default units as if they were the system asked for.
+func (c *client) requireUnitSystem(ctx context.Context, system string) error {
+	if system == "" {
+		return nil
+	}
+	return c.requireCapabilities(ctx, CapabilityUnitSystem)
+}
+
 func (c *client) Evaluate(ctx context.Context, model *Model, expression string, opts ...EvaluateOption) (Value, error) {
 	done, err := c.begin()
 	if err != nil {
@@ -802,11 +818,15 @@ func (c *client) Evaluate(ctx context.Context, model *Model, expression string, 
 			return nil, err
 		}
 	}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
 	resp, err := c.caller.evaluate(ctx, &pb.EvaluateRequest{
 		ModelHash:       hash,
 		Expression:      expression,
 		ContextSymbolId: options.contextSymbolID,
 		SubjectSymbolId: options.subjectSymbolID,
+		UnitSystem:      options.unitSystem,
 	})
 	if err != nil {
 		return nil, err

@@ -3510,3 +3510,22 @@
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.ElementId.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewNode.Shape.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.ViewPort.ElementId.get -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.UnitSystem = "unit_system" -> string!
+[OSML0001]OpenMBEE.OpenSysML.EvalOptions.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.EvalOptions.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.CalcOptions.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.CalcOptions.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.AnalysisOptions.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.AnalysisOptions.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.RunOptions.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.RunOptions.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Evaluation.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Evaluation.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Calculation.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Calculation.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.ActionRun.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.ActionRun.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Analysis.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Analysis.UnitSystem.init -> void
+[OSML0001]OpenMBEE.OpenSysML.Exploration.UnitSystem.get -> string?
+[OSML0001]OpenMBEE.OpenSysML.Exploration.UnitSystem.init -> void
