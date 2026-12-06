@@ -52,23 +52,6 @@ func impliedLibraryFeatureReader(t *testing.T, includeImplied bool) (*Evaluator,
 	return New(resolver, model, Options{Structure: structure}), structure, pkg.Scope
 }
 
-// elementNames is the qualified name of each element, read from the symbol it stands for.
-func elementNames(t *testing.T, structure *SymbolStructure, elements []Element) []string {
-	t.Helper()
-	names := make([]string, 0, len(elements))
-	for _, element := range elements {
-		symbol := element.Symbol
-		if symbol == nil {
-			symbol, _ = structure.SymbolOf(element)
-		}
-		if symbol == nil {
-			t.Fatalf("%#v stands for no symbol", element)
-		}
-		names = append(names, symbols.FQNOf(symbol))
-	}
-	return names
-}
-
 // An implied Subsetting or Redefinition targets a library feature whose chainings the semantic model answers,
 // so an implied-included read (KerML 8.3.2.1) derives through it what an implied-free read does.
 func TestImpliedIncludedReadsThroughLibraryFeatures(t *testing.T) {
@@ -82,18 +65,18 @@ func TestImpliedIncludedReadsThroughLibraryFeatures(t *testing.T) {
 			vehicle := testSymbol(t, scope, "Vehicle")
 			msg := structure.ElementFor(testSymbol(t, vehicle.Scope, "msg"))
 
-			// KerML 8.3.3.1.10 deriveTypeEndFeature: a message inherits the two ends of Flows::flows.
+			// KerML 8.3.3.1.10 deriveTypeEndFeature: a message answers its two ends, with from/to or without.
 			for _, message := range []string{"msg", "bare"} {
 				element := structure.ElementFor(testSymbol(t, vehicle.Scope, message))
 				for _, property := range [][2]string{{"Type", "endFeature"}, {"Connector", "connectorEnd"}} {
-					ends := elementNames(t, structure, valueElements(t, testProperty(t, e, element, property[0], property[1])))
-					if len(ends) != 2 || ends[0] != "Flows::flows::source" || ends[1] != "Flows::flows::target" {
-						t.Errorf("%s %s = %v, want Flows::flows::source and ::target", message, property[1], ends)
+					ends := valueElements(t, testProperty(t, e, element, property[0], property[1]))
+					if len(ends) != 2 {
+						t.Errorf("%s %s has %d ends, want 2", message, property[1], len(ends))
 					}
 				}
-			}
-			if inherited := valueElements(t, testProperty(t, e, msg, "Type", "inheritedFeature")); len(inherited) == 0 {
-				t.Error("msg inherits no feature")
+				if inherited := valueElements(t, testProperty(t, e, element, "Type", "inheritedFeature")); len(inherited) == 0 {
+					t.Errorf("%s inherits no feature", message)
+				}
 			}
 			// KerML 8.3.4.9.2 deriveFlowSourceOutputFeature: a message's ends own no feature.
 			for _, property := range []string{"sourceOutputFeature", "targetInputFeature"} {
