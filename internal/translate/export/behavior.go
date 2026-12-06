@@ -372,7 +372,7 @@ func (e *encoder) encodeInitialNode(n *ast.InitialNode, head func(rdf.Term), sub
 				return err
 			}
 		}
-		e.successionRelated(subject, e.ids.declSym[n], append(related, target))
+		e.successionRelated(subject, append(related, target))
 	} else if n.Guard != nil {
 		return &UnsupportedError{
 			What: fmt.Sprintf("the guarded initial node at %s", e.where(n)),
@@ -907,31 +907,7 @@ func (e *encoder) transitionSuccession(subject rdf.Term, decl ast.Node, n *ast.T
 	if err != nil {
 		return rdf.Term{}, rdf.Term{}, err
 	}
-	sourceUnresolved := unresolvedName(source)
-	targetUnresolved := unresolvedName(targetReference)
-	for _, end := range []struct {
-		term             rdf.Term
-		feature, related string
-	}{{source, pSourceFeature, pSource}, {targetReference, pTargetFeature, pTarget}} {
-		// An end that names nothing resolved leaves the succession relating neither (KerML 8.3.4.5.3):
-		// it states that name alone, as a `first a then b;` does.
-		if sourceUnresolved || targetUnresolved {
-			if unresolvedName(end.term) {
-				e.graph.Add(succession, e.sysml(end.feature), end.term)
-			} else if end.related == pSource && end.term.IsIRI() {
-				// The resolved first end stays the Relationship::source.
-				e.graph.Add(succession, e.sysml(pSource), end.term)
-			}
-			continue
-		}
-		if end.term.Value == "" || !end.term.IsIRI() {
-			continue
-		}
-		e.graph.Add(succession, e.sysml(pRelatedFeature), end.term)
-		e.graph.Add(succession, e.sysml(pRelatedElement), end.term)
-		e.graph.Add(succession, e.sysml(end.feature), end.term)
-		e.graph.Add(succession, e.sysml(end.related), end.term)
-	}
+	e.successionRelated(succession, []rdf.Term{source, targetReference})
 	return succession, membership, nil
 }
 
@@ -950,20 +926,16 @@ func (e *encoder) transitionTargetReference(decl ast.Node, target *ast.Qualified
 	return reference
 }
 
-// successionRelated states the features a succession's two ends relate. One with an end that names nothing states
-// that name and its resolved end by position alone, and no relatedFeature (KerML 8.3.4.5.3).
-func (e *encoder) successionRelated(subject rdf.Term, sym *symbols.Symbol, ends []rdf.Term) {
-	if len(ends) != 2 || !slices.ContainsFunc(ends, unresolvedName) {
-		e.connectorRelated(subject, sym, ends)
+// successionRelated states the features a succession's ends relate, and the name of an end nothing declares as
+// that end's sourceFeature or targetFeature alone: the resolved end beside it keeps its position (KerML 8.3.4.5.3).
+func (e *encoder) successionRelated(subject rdf.Term, ends []rdf.Term) {
+	e.connectorRelated(subject, ends)
+	if len(ends) != 2 {
 		return
 	}
 	for i, end := range ends {
-		if end.Value == "" {
-			continue
-		}
-		e.graph.Add(subject, e.sysml([]string{pSourceFeature, pTargetFeature}[i]), end)
-		if end.IsIRI() {
-			e.graph.Add(subject, e.sysml([]string{pSource, pTarget}[i]), end)
+		if unresolvedName(end) {
+			e.graph.Add(subject, e.sysml([]string{pSourceFeature, pTargetFeature}[i]), end)
 		}
 	}
 }
@@ -1304,7 +1276,7 @@ func (e *encoder) edgeEnds(subject rdf.Term, node ast.Node, owner string, src, t
 		}
 	}
 	// The features the ends relate, in order, are the succession's relatedFeature, sourceFeature and targetFeature (KerML 8.3.4.5.3).
-	e.successionRelated(subject, e.ids.declSym[node], related)
+	e.successionRelated(subject, related)
 	return nil
 }
 

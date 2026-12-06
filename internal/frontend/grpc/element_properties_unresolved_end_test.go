@@ -8,27 +8,134 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 )
 
-// A succession or connection with an end that does not resolve answers none of relatedFeature,
-// sourceFeature and targetFeature, rather than the ends that did resolve. Its Relationship::source stays
-// the first end where that one resolves and the second does not.
-func TestElementPropertiesUnresolvedConnectorEndIsUnanswered(t *testing.T) {
+// unresolvedEndModel gives every connector kind one end that resolves and one that does not;
+// Nary keeps two resolved ends around an unresolved one.
+const unresolvedEndModel = `package Probe {
+	action def NamedTarget { action a; succession s first a then missing; }
+	action def NamedSource { action b; succession s first missing then b; }
+	action def Unnamed { action a; first a then missing; }
+	action def AfterMember { action a; then missing; }
+	state def StateThen { state a; then missing; }
+	part def Connect { part a; connection c connect a to missing; connect a to missing; }
+	part def ConnectSource { part b; connection c connect missing to b; }
+	part def Bind { part a; binding n bind a = missing; bind a = missing; }
+	part def Flow { part a { out x; } flow a.x to missing.y; }
+	part def Nary { part a; part b; connection c connect (a, missing, b); }
+}
+`
+
+// A connector end whose reference does not resolve contributes no related feature; the resolved
+// ends are still answered, and source and target derive from them (KerML 1.1 §8.3.4.5.3).
+func TestElementPropertiesAnswerAConnectorsResolvedEnds(t *testing.T) {
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: unresolvedEndModel},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	converted, err := srv.Convert(context.Background(), &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}, ToFormat: "api-json",
+	})
+	if err != nil || converted.Error != "" {
+		t.Fatalf("Convert: %v %s", err, converted.Error)
+	}
+	elements, byID := apiJSONElements(t, converted.Content)
+	definitionOf := func(el map[string]any) string {
+		for el != nil {
+			if name, _ := el["declaredName"].(string); name != "" && fmt.Sprint(el["@type"]) != "Package" {
+				if _, isConnector := el["connectorEnd"]; !isConnector {
+					return name
+				}
+			}
+			owner, _ := el["owner"].(map[string]any)
+			id, _ := owner["@id"].(string)
+			el = byID[id]
+		}
+		return ""
+	}
+	type ends struct{ source, targets string }
+	want := map[string]ends{
+		"NamedTarget": {"a", ""}, "NamedSource": {"", "b"}, "Unnamed": {"a", ""}, "AfterMember": {"a", ""},
+		"StateThen": {"a", ""}, "Connect": {"a", ""}, "ConnectSource": {"", "b"}, "Bind": {"a", ""},
+		"Flow": {"a", ""},
+		"Nary": {"a", "b"},
+	}
+	properties := []string{"relatedFeature", "relatedElement", "sourceFeature", "targetFeature", "source", "target"}
+	compared := 0
+	for _, el := range elements {
+		if _, isConnector := el["connectorEnd"]; !isConnector {
+			continue
+		}
+		id, _ := el["@id"].(string)
+		definition := definitionOf(el)
+		expected, ok := want[definition]
+		if !ok {
+			t.Fatalf("connector %s is owned by %q, which the test does not expect", id, definition)
+		}
+		resp, err := srv.GetElementProperties(context.Background(), &pb.GetElementPropertiesRequest{
+			ModelHash: parsed.ModelHash, ElementId: id, Properties: properties,
+		})
+		if err != nil || resp.Error != "" {
+			t.Fatalf("GetElementProperties(%s): %v %s", id, err, resp.Error)
+		}
+		answered := map[string]string{}
+		for _, property := range resp.Properties {
+			if property.Unsupported != "" {
+				t.Errorf("%s %s.%s is unsupported: %s", definition, el["@type"], property.Name, property.Unsupported)
+				continue
+			}
+			names := ""
+			for _, value := range property.Values {
+				related := value.GetElement()
+				if related == nil {
+					t.Errorf("%s %s.%s holds a %T, want elements", definition, el["@type"], property.Name, value.Value)
+					continue
+				}
+				name, _ := byID[related.Id]["declaredName"].(string)
+				names += name
+			}
+			answered[property.Name] = names
+		}
+		related := expected.source + expected.targets
+		for name, wantNames := range map[string]string{
+			"relatedFeature": related, "relatedElement": related,
+			"sourceFeature": expected.source, "source": expected.source,
+			"targetFeature": expected.targets, "target": expected.targets,
+		} {
+			if got, ok := answered[name]; !ok || got != wantNames {
+				t.Errorf("%s %s.%s = %q, want %q", definition, el["@type"], name, got, wantNames)
+			}
+		}
+		compared++
+	}
+	if compared != 12 {
+		t.Fatalf("compared %d connectors, want the twelve of the model", compared)
+	}
+}
+
+// A succession or connection with an end that names nothing answers the ends that did resolve, each at its own
+// position: relatedFeature and relatedElement list them, sourceFeature and source are the first end's alone, and
+// targetFeature and target the second's, so `connect missing to b;` has the target b and no source.
+func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t *testing.T) {
 	r := parseForElementPropertiesWithErrors(t, `package P {
 	action def A { action b; action c; first missing; then b; first b then c; first c then gone; succession s first absent then c; }
 	action def B { action b; then gone; }
-	part def W { part a; part b; connect missing to b; connect a to b; connect a to nope; }
+	part def W { part a; part b; connect missing to b; connect a to b; connect a to nope; connect missing to nope; }
 	state def S { state s1; state s2; transition t1 first s1 then s2; transition t2 first s1 then nope; transition t3 first nope then s2; }
 }`)
-	const none, first, both = 0, 1, 2
+	const none, first, second, both = 0, 1, 2, 3
 	for _, tc := range []struct {
 		owner    string
 		resolved []int
 	}{
-		{"P::A", []int{none, both, first, none}},
+		{"P::A", []int{second, both, first, second}},
 		{"P::B", []int{first}},
-		{"P::W", []int{none, both, first}},
+		{"P::W", []int{second, both, first, none}},
 		{"P::S::t1", []int{both}},
 		{"P::S::t2", []int{first}},
-		{"P::S::t3", []int{none}},
+		{"P::S::t3", []int{second}},
 	} {
 		var connectors []string
 		for _, member := range r.property(tc.owner, "ownedMember").Values {
@@ -40,15 +147,27 @@ func TestElementPropertiesUnresolvedConnectorEndIsUnanswered(t *testing.T) {
 			t.Fatalf("%s owns %d connectors, want %d", tc.owner, len(connectors), len(tc.resolved))
 		}
 		for i, connector := range connectors {
-			for _, name := range []string{"relatedFeature", "sourceFeature", "targetFeature"} {
+			resolved := tc.resolved[i]
+			for name, want := range map[string]int{
+				"relatedFeature": resolved&first + resolved&second/second, "relatedElement": resolved&first + resolved&second/second,
+				"sourceFeature": resolved & first, "source": resolved & first,
+				"targetFeature": resolved & second / second, "target": resolved & second / second,
+			} {
 				property := r.property(connector, name)
-				if answered := property.GetUnsupported() == ""; answered != (tc.resolved[i] == both) {
-					t.Errorf("%s connector %d %s: answered = %t (%v), want %t", tc.owner, i, name, answered, property.Values, tc.resolved[i] == both)
+				if property.GetUnsupported() != "" || len(property.Values) != want {
+					t.Errorf("%s connector %d %s = %v (unsupported %q), want %d answered", tc.owner, i, name, property.Values, property.GetUnsupported(), want)
 				}
 			}
-			source := r.property(connector, "source")
-			if answered := source.GetUnsupported() == "" && len(source.Values) == 1; answered != (tc.resolved[i] != none) {
-				t.Errorf("%s connector %d source: answered = %t (%v), want %t", tc.owner, i, answered, source.Values, tc.resolved[i] != none)
+			if resolved == both {
+				continue
+			}
+			related := r.property(connector, "relatedFeature").Values
+			for _, name := range []string{"sourceFeature", "targetFeature"} {
+				for _, value := range r.property(connector, name).Values {
+					if len(related) != 1 || value.GetElement().GetId() != related[0].GetElement().GetId() {
+						t.Errorf("%s connector %d %s = %v, want its one relatedFeature %v", tc.owner, i, name, value, related)
+					}
+				}
 			}
 		}
 	}

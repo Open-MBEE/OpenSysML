@@ -2060,7 +2060,12 @@ identify the two related features; `sysml:relatedFeature` remains the
 collection-valued relation for every arity. A chained end is
 the chain `Feature` its end owns in all three. An end whose name does resolve,
 to a feature the graph links no element for, keeps its position: the feature
-is left unstated and the other end stays the target. These two predicates are not
+is left unstated and the other end stays the target. So does an end whose name
+resolves to nothing: `connect missing to b;` states `b` as its `relatedFeature`,
+`targetFeature` and `target` and no source, and `connect a to missing;` states `a`
+as its `relatedFeature`, `sourceFeature` and `source` (KerML 1.1 §8.3.4.5.3 is
+silent on such a name; keeping each resolved end at its position is this
+mapping's reading). These two predicates are not
 written for n-ary connectors. A flow's payload is its `PayloadFeature`, not an
 additional connector end. Transitions use
 `sysml:source` and `sysml:target`; `sourceFeature` and `targetFeature` remain

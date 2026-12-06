@@ -2624,7 +2624,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		references = append(references, reference)
 	}
 	if n.FlowEnds == nil {
-		e.connectorRelated(subject, e.ids.declSym[n], references)
+		e.connectorRelated(subject, references)
 		return nil
 	}
 	// A `message` is a FlowUsage whose ends are the events it relates
@@ -2651,7 +2651,7 @@ func (e *encoder) bindingEnds(subject rdf.Term, owner string, n *ast.Usage) erro
 		}
 		references = append(references, reference)
 	}
-	e.connectorRelated(subject, e.ids.declSym[n], references)
+	e.connectorRelated(subject, references)
 	return nil
 }
 
@@ -2716,49 +2716,10 @@ func (e *encoder) typeTerm(typ *symbols.Symbol) rdf.Term {
 	return term
 }
 
-// connectorEndsUnresolved reports whether any end of the connector names nothing, and whether its first one does.
-func (e *encoder) connectorEndsUnresolved(connector *symbols.Symbol) (unresolved, first bool) {
-	if connector == nil {
-		return false, false
-	}
-	for i, end := range e.ids.model.ConnectorObjectEnds(connector) {
-		if e.endNameUnresolved(end.Attachment) {
-			unresolved, first = true, first || i == 0
-		}
-	}
-	if usage, ok := connector.Decl.(*ast.Usage); ok {
-		for i, end := range usage.ConnectorEnds {
-			if end != nil && e.endNameUnresolved(end.AttachedTarget()) {
-				unresolved, first = true, first || i == 0
-			}
-		}
-	}
-	return unresolved, first
-}
-
-func (e *encoder) endNameUnresolved(attachment ast.Node) bool {
-	name, ok := attachment.(*ast.QualifiedName)
-	return ok && name != nil && !qualifiedNameHasChain(name) && !e.reference(name).IsIRI()
-}
-
 // connectorRelated states Connector::relatedFeature as the features the ends' ReferenceSubsettings reference, one per end in order, the
-// first as the sourceFeature and the next as the targetFeature (KerML 8.3.4.5.3), with the relatedElement, source and target they redefine.
-func (e *encoder) connectorRelated(subject rdf.Term, sym *symbols.Symbol, references []rdf.Term) {
-	if unresolved, first := e.connectorEndsUnresolved(sym); unresolved {
-		// An end that names nothing leaves the connector's related features unanswered, not short of that end.
-		for i, reference := range references {
-			switch {
-			case first || reference.Value == "" || !reference.IsIRI():
-			case i == 0:
-				// The resolved first end stays the Relationship::source.
-				e.graph.Add(subject, e.sysml(pSource), reference)
-			case len(references) > 2:
-				// An n-ary connector's resolved later ends stay its Relationship::target.
-				e.graph.Add(subject, e.sysml(pTarget), reference)
-			}
-		}
-		return
-	}
+// first end's as the sourceFeature and a later end's as the targetFeature (KerML 8.3.4.5.3), with the relatedElement, source and target
+// they redefine. An end that names nothing states none and leaves the others at their position.
+func (e *encoder) connectorRelated(subject rdf.Term, references []rdf.Term) {
 	for i, reference := range references {
 		if reference.Value == "" || !reference.IsIRI() {
 			continue

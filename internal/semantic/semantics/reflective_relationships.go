@@ -738,24 +738,9 @@ func (m *Model) declaredRelationshipEnds(sym *symbols.Symbol, feature string) ([
 		return append(m.dependencyEnds(sym, dep.Clients), m.dependencyEnds(sym, dep.Suppliers)...), true
 	}
 	if m.reflectiveMetaclassConforms(sym, "Connector") {
-		// A connector's first end resolving to nothing leaves the ends unanswered; a flow's bare end references
-		// nothing by construction and drops out (`flow from a to b.y` relates b alone, its source), as the pilot derives.
-		if ends := m.ConnectorRelatedFeaturesByEnd(sym); len(ends) > 0 && ends[0] == nil && !isFlowUsage(sym) && anyReferenced(ends[1:]) {
-			return nil, false
-		}
 		return m.ReflectiveElements(sym, connectorEndRedefinition[feature])
 	}
 	return nil, false
-}
-
-// anyReferenced reports whether any end references a feature.
-func anyReferenced(ends []*symbols.Symbol) bool {
-	for _, end := range ends {
-		if end != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // isFlowUsage reports a `flow` (not a message), whose ends may reference nothing.

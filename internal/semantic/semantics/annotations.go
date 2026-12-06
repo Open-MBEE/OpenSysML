@@ -2523,22 +2523,26 @@ var connectorEndRedefinition = map[string]string{"relatedElement": "relatedFeatu
 // connectorRelatedFeatures derives Connector::relatedFeature per KerML 8.3.4.5.3: each
 // end's ownedReferenceSubsetting.subsettedFeature (the chain Feature for a chained end).
 func (m *Model) connectorRelatedFeatures(sym *symbols.Symbol, feature string) []*symbols.Symbol {
+	byEnd := m.ConnectorRelatedFeaturesByEnd(sym)
+	if isFlowUsage(sym) {
+		// A flow's bare end references nothing by construction and drops out (`flow from a to b.y` relates b, its source).
+		byEnd = slices.DeleteFunc(slices.Clone(byEnd), func(end *symbols.Symbol) bool { return end == nil })
+	}
+	// Another end referencing nothing leaves its own position unanswered: the ends after it stay targets.
+	switch feature {
+	case "sourceFeature":
+		byEnd = byEnd[:min(len(byEnd), 1)]
+	case "targetFeature":
+		byEnd = byEnd[min(len(byEnd), 1):]
+	}
 	var related []*symbols.Symbol
-	for _, target := range m.ConnectorRelatedFeaturesByEnd(sym) {
+	for _, target := range byEnd {
 		if target != nil {
 			related = append(related, target)
 		}
 	}
-	switch feature {
-	case "sourceFeature":
-		if len(related) > 1 {
-			return related[:1]
-		}
-	case "targetFeature":
-		if len(related) > 1 {
-			return distinctSymbols(related[1:])
-		}
-		return nil
+	if feature == "targetFeature" && len(related) > 0 {
+		return distinctSymbols(related)
 	}
 	return related
 }
