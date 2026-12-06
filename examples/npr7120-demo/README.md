@@ -28,7 +28,7 @@ requirement earnedValue : Req2_2_8 {
 | --- | --- |
 | `Program and Project` | the `#spaceFlightProgram`, the `#spaceFlightProject` with its category and phase, the `#decisionAuthority`, the governing `#managementCouncil` and the `#standingReviewBoard` |
 | `Authority Documents` | the Formulation Authorization Document, the Formulation Agreement, the Project Plan in preparation and the KDP B Decision Memorandum, each an `#authorityDocument` with its maturity |
-| `Life Cycle` | KDP A, KDP B and the planned KDP C, typed by the library's `KDPA`…`KDPC`; the MCR and the SRR, typed by `ProjectMCR` and `ProjectSRR`, each naming the KDP it informs and stating NPR 7123.1 criteria and minimum products |
+| `Life Cycle` | KDP A, KDP B and the planned KDP C, typed by the library's `KDPA`…`KDPC`; the MCR, the SRR and the MDR, typed by `ProjectMCR`, `ProjectSRR` and `ProjectMDROrSDR`, each naming the KDP it informs and stating NPR 7123.1 criteria and minimum products |
 | `Compliance Entries` | `@PMCompliance`-annotated usages of the Table C-1 requirements the project has dispositioned: `FC`, a tailored entry with its justification and approval, and a non-applicable one with its justification |
 | `Compliance Matrix` | a `PMComplianceMatrix` document whose table is Table C-1 generated from the entries |
 
@@ -41,7 +41,7 @@ Analyse the model:
 ```
 
 A review typed by an `NPR7120` definition is an `NPR7123::LifeCycleReview` of the kind the
-definition fixes, so `-validate` also runs the NPR 7123.1D checks over the MCR and the SRR: drop
+definition fixes, so `-validate` also runs the NPR 7123.1D checks over the MCR, the SRR and the MDR: drop
 the SRR's `sempAtSRR` and `npr7123-review-missing-minimum-product` names the missing SEMP.
 
 Render the compliance matrix (Markdown by default; `-doc-form html` or `pdf` for the others):

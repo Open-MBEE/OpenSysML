@@ -128,6 +128,32 @@ package 'Dust Lidar Pathfinder Management' {
 				:>> maturity = WorkProductMaturity::baseline;
 			}
 		}
+
+		#spaceFlightLifeCycleReview action mdr : ProjectMDROrSDR {
+			doc /* A robotic mission holds the Mission Definition Review; with the SRR it informs KDP B. */
+			:>> kind = ReviewKind::MDR;
+			:>> lifeCycle = LifeCycleKind::project;
+			:>> LifeCycleReview::status = StatusKind::done;
+			ref occurrence :>> keyDecisionPoint = kdpB;
+			ref part :>> standingReviewBoard = pathfinderSRB;
+			requirement entrance1 : MDR_SDR::Entrance1 :> entranceCriteria;
+			requirement success1 : MDR_SDR::Success1 :> successCriteria;
+			#technicalPerformanceMeasureDefinition item tpmsAtMDR :> reviewedProducts {
+				:>> maturity = WorkProductMaturity::approve;
+			}
+			#architectureDefinition item architectureAtMDR :> reviewedProducts {
+				:>> maturity = WorkProductMaturity::baseline;
+			}
+			#allocationOfRequirementsToNextLowerLevel item allocationAtMDR :> reviewedProducts {
+				:>> maturity = WorkProductMaturity::baseline;
+			}
+			#requiredLeadingIndicatorTrends item trendsAtMDR :> reviewedProducts {
+				:>> maturity = WorkProductMaturity::initial;
+			}
+			#semp part sempAtMDR :> reviewedProducts {
+				:>> maturity = WorkProductMaturity::baseline;
+			}
+		}
 	}
 
 	package 'Compliance Entries' {
