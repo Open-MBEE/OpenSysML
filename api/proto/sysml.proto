@@ -465,6 +465,9 @@ message EvaluateCalcRequest {
   repeated Value arguments = 3;
   // The engine the calculation is put to; see VerifyConstraintRequest.engine.
   string engine = 4;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 5;
 }
 
 // EvaluateCalcResponse carries what the calculation computed.
@@ -484,6 +487,9 @@ message EvaluateCalcResponse {
   string engine = 6;
   string strength = 7;
   repeated Bound bounds = 8;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 9;
 }
 
 // CalcOutput is one output feature a calc usage computed.
@@ -549,6 +555,9 @@ message RunAnalysisRequest {
   // A run that reaches no tool call reports that in `error`. Refused under an
   // explore schedule or engine (INVALID_ARGUMENT).
   bool tool_dry_run = 8;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 9;
 }
 
 // ToolDryRun is what one external tool call would be given, composed without
@@ -658,6 +667,9 @@ message RunAnalysisResponse {
   // call: what the tool would have been given. The run's outputs, verdicts and
   // instances are then empty, nothing of it having been kept.
   ToolDryRun tool_dry_run = 14;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 15;
 }
 
 // ProbabilityRange is the model-draw probability of an outcome, bounded by the
@@ -1185,6 +1197,9 @@ message EvaluateRequest {
   // optional: FQN to instantiate and evaluate against, so a feature reads that
   // object's value rather than the declared default (as %eval after %instantiate)
   string subject_symbol_id = 4;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 5;
 }
 
 // EvaluateResponse contains evaluation result
@@ -1192,6 +1207,9 @@ message EvaluateResponse {
   Value result = 1;
   string error = 2;              // non-empty if evaluation failed
   repeated Diagnostic diagnostics = 3;
+  // The unit system the result was computed under, as the request named it;
+  // empty when it named none.
+  string unit_system = 4;
 }
 
 // Instance represents a runtime instance of a part/usage
@@ -1395,6 +1413,9 @@ message ExecuteActionRequest {
   // are. Posted to the object performer_symbol_id names, as `%send` posts to
   // one: INVALID_ARGUMENT without it.
   repeated string events = 11;
+  // optional: "si" or "us-customary", the unit system computed quantities are reported
+  // in, as EvaluateRequest.unit_system; any other name is INVALID_ARGUMENT. Capability "unit_system".
+  string unit_system = 12;
 }
 
 // ExecuteActionResponse contains action execution results
@@ -1428,6 +1449,9 @@ message ExecuteActionResponse {
   repeated DocumentEvent trace = 9;
   // How many of the oldest records the service's held-events bound discarded.
   int32 trace_dropped = 10;
+  // The unit system the run reported its computed quantities in, as the request named
+  // it; empty when it named none.
+  string unit_system = 11;
 }
 
 // ExecuteStateRequest requests state machine execution

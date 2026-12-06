@@ -21,6 +21,8 @@ type TensorQuantity struct {
 	// MRef is the TensorMeasurementReference object the tensor was built over, whose
 	// members `mRef` keeps answering; 0 for one known by its components only.
 	MRef int64
+	// Computed marks the result of a tensor operation, as a Quantity's does.
+	Computed bool
 }
 
 // NewTensorQuantityValue wraps a tensor quantity; num and units hold one entry per

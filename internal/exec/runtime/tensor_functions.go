@@ -102,7 +102,7 @@ func (ctx *Context) tensorResult(name string, shape tensorOperand, components []
 		return NewArrayValue(shape.dims, constValues(checked)), nil
 	}
 	return Value{Kind: ValTensorQuantity, ref: &TensorQuantity{
-		Dimensions: shape.dims, Num: checked, Units: units, MRef: shape.mRef,
+		Dimensions: shape.dims, Num: checked, Units: units, MRef: shape.mRef, Computed: true,
 	}}, nil
 }
 

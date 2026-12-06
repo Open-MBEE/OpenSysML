@@ -153,6 +153,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `unit_system` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
 

@@ -23,6 +23,9 @@ type Quantity struct {
 	// Object is the object the quantity was read from, whose other members a
 	// chain through the quantity reads; 0 for a quantity no object states.
 	Object int64
+	// Computed marks the result of an operation that chose its unit, as against a unit a
+	// literal is written in or ConvertQuantity was asked for; a unit system re-expresses only these.
+	Computed bool
 }
 
 // Unit is a measurement reference as a quantity carries it: its text as written or
