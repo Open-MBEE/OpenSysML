@@ -350,17 +350,7 @@ RenderingUsage::member	26	symbol-51
 RenderingUsage::membership	26	symbol-51
 RequirementConstraintMembership::memberName	2	export-69
 RequirementUsage::declaredName	27	symbol-01
-RequirementUsage::directedFeature	6	symbol-53
-RequirementUsage::directedUsage	6	symbol-53
-RequirementUsage::feature	6	symbol-51
-RequirementUsage::featureMembership	6	symbol-51
-RequirementUsage::inheritedFeature	6	symbol-51
-RequirementUsage::inheritedMembership	6	symbol-51
-RequirementUsage::input	6	symbol-53
-RequirementUsage::member	6	symbol-51
-RequirementUsage::membership	6	symbol-51
 RequirementUsage::shortName	5	export-57
-RequirementUsage::usage	6	symbol-51
 RequirementVerificationMembership::memberShortName	5	export-57
 ReturnParameterMembership::visibility	57	export-05
 SatisfyRequirementUsage::ownedFeature	1	symbol-53
