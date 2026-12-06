@@ -292,9 +292,8 @@ func judgings(t *testing.T, member string) int {
 	return runs
 }
 
-// A document is judged a second time only once an inferred collection type has answered:
-// an operation whose declared types say as much as the inferred ones leaves one judging,
-// and so does a pass with no error to confirm past a reliance on the inferred typing.
+// A document is judged a second time only once an inferred collection type has answered
+// and, past a reliance on it, only by a pass with an error to confirm.
 func TestSpecificationTypingJudgesOnlyInferredAnswers(t *testing.T) {
 	for member, want := range map[string]int{
 		"attribute n : Integer = SequenceFunctions::size(vs);":                 1,
