@@ -240,6 +240,23 @@ func TestRemoteRefusesWhatIsNotARelease(t *testing.T) {
 	}
 }
 
+func TestRemoteRefusesAnArchiveThatExpandsPastTheBound(t *testing.T) {
+	data := archive(t, entry{name: "skipped.bin", body: strings.Repeat("\x00", 1<<20)}, entry{name: MetamodelPath, body: testEcore})
+	if len(data) > 1<<16 {
+		t.Fatalf("the archive is %d bytes compressed, want it small", len(data))
+	}
+	if _, err := readArchive(bytes.NewReader(data), 1<<19); err == nil || !strings.Contains(err.Error(), "decompresses to more than") {
+		t.Errorf("readArchive = %v, want the expansion refused", err)
+	}
+	kept := archive(t, entry{name: MetamodelPath, body: testEcore + strings.Repeat(" ", 1<<20)})
+	if _, err := readArchive(bytes.NewReader(kept), 1<<19); err == nil || !strings.Contains(err.Error(), "decompresses to more than") {
+		t.Errorf("readArchive = %v, want the expansion refused inside a kept file", err)
+	}
+	if _, err := readArchive(bytes.NewReader(data), 2<<20); err != nil {
+		t.Errorf("an archive within the bound: %v", err)
+	}
+}
+
 func TestRemoteDoesNotFollowARedirect(t *testing.T) {
 	r, _ := serve(t, "", map[string][]byte{"2024-07": goodArchive(t)})
 	r.url = strings.TrimSuffix(r.url, "/") + "/moved?"

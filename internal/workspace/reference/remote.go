@@ -32,10 +32,12 @@ const archiveURL = "https://codeload.github.com/Systems-Modeling/SysML-v2-Pilot-
 // the files kept from it about 3 MB.
 const (
 	maxArchiveBytes = 256 << 20
-	maxFileBytes    = 16 << 20
-	maxKeptBytes    = 64 << 20
-	maxKeptFiles    = 4096
-	fetchTimeout    = 5 * time.Minute
+	// maxExpandedBytes bounds what the archive decompresses to, skipped entries included.
+	maxExpandedBytes = 2 << 30
+	maxFileBytes     = 16 << 20
+	maxKeptBytes     = 64 << 20
+	maxKeptFiles     = 4096
+	fetchTimeout     = 5 * time.Minute
 )
 
 // releaseTag is the form of the pilot's release tags: 2025-12, 2025-09.1, 2026-05-pre.
@@ -185,16 +187,16 @@ func (r *Remote) fetch(ctx context.Context, id string) (*content, error) {
 	case resp.StatusCode != http.StatusOK:
 		return nil, &FetchError{Release: id, Err: errors.New(resp.Status)}
 	}
-	c, err := readArchive(io.LimitReader(resp.Body, maxArchiveBytes+1))
+	c, err := readArchive(io.LimitReader(resp.Body, maxArchiveBytes+1), maxExpandedBytes)
 	if err != nil {
 		return nil, fmt.Errorf("release %s: %w", id, err)
 	}
 	return c, nil
 }
 
-// readArchive reads the kept files out of a gzipped tar whose entries sit
-// under one top-level directory, as GitHub archives a tag.
-func readArchive(r io.Reader) (*content, error) {
+// readArchive reads the kept files out of a gzipped tar laid out as GitHub
+// archives a tag, decompressing no more than expanded bytes.
+func readArchive(r io.Reader, expanded int64) (*content, error) {
 	counted := &countingReader{r: r}
 	gz, err := gzip.NewReader(counted)
 	if err != nil {
@@ -202,11 +204,15 @@ func readArchive(r io.Reader) (*content, error) {
 	}
 	c := &content{library: memoryLibrary{}}
 	kept := int64(0)
-	tr := tar.NewReader(gz)
+	plain := &countingReader{r: io.LimitReader(gz, expanded+1)}
+	tr := tar.NewReader(plain)
 	for {
 		hdr, err := tr.Next()
 		if counted.n > maxArchiveBytes {
 			return nil, fmt.Errorf("the archive is larger than %d bytes", maxArchiveBytes)
+		}
+		if plain.n > expanded {
+			return nil, fmt.Errorf("the archive decompresses to more than %d bytes", expanded)
 		}
 		if errors.Is(err, io.EOF) {
 			break
@@ -229,6 +235,9 @@ func readArchive(r io.Reader) (*content, error) {
 				hdr.Name, maxKeptFiles, maxKeptBytes, maxFileBytes)
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, hdr.Size))
+		if plain.n > expanded {
+			return nil, fmt.Errorf("the archive decompresses to more than %d bytes", expanded)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", hdr.Name, err)
 		}
