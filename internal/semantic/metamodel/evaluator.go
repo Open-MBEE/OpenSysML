@@ -852,7 +852,7 @@ func (e *Evaluator) completeSupertypes(sym *symbols.Symbol) bool {
 		}
 		for _, base := range e.model.KindBaseFQNs(super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return false
 			}
 		}

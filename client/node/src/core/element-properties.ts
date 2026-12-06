@@ -96,7 +96,7 @@ export class ElementProperty {
   }
 }
 
-/** A document the read left out of the model: one the parser could not read whole, or one declaring a top-level name another document already declares. */
+/** A document the read left out of the model: one the parser could not read whole, one the element form cannot write, or one declaring an element an earlier document declares. */
 export class ExcludedDocument {
   readonly document: string;
   readonly error: string;
@@ -167,8 +167,14 @@ export function propertyValueOf(message: ElementPropertyValueMessage): PropertyV
   }
 }
 
-/** The element a read names, by kind: its qualified name, or an element form id or symbol id. */
-export type ElementLookup = { name: string } | { id: string };
+/**
+ * The element a read names, by kind: its qualified name, or an element form id or symbol id.
+ * `{ element }` states no kind, read as the legacy string is.
+ * `includeImplied` reads the model with its implied relationships included as elements.
+ */
+export type ElementLookup = ({ name: string } | { id: string } | { element: string }) & {
+  includeImplied?: boolean;
+};
 
 /** Decodes a `GetElementPropertiesResponse` the service answered without error. */
 export function elementPropertiesOf(response: GetElementPropertiesResponse): ElementProperties {

@@ -1041,7 +1041,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`send-receiver-not-occurrence`](#send-receiver-not-occurrence) | warning | a send whose receiver is no occurrence |
 | [`send-sender-not-occurrence`](#send-sender-not-occurrence) | warning | a send whose sender is no occurrence |
 | [`send-to-port`](#send-to-port) | warning | `send ... to <port>`, where `via` is meant |
-| [`specialization-cycle`](#specialization-cycle) | error | a type that specializes itself, directly or through others |
+| [`specialization-cycle`](#specialization-cycle) | warning | a type that specializes itself, directly or through others |
 | [`subject-parameter-position`](#subject-parameter-position) | error | a subject that is not the first parameter |
 | [`subsetting-constancy-conformance`](#subsetting-constancy-conformance) | error | a variable feature subsetting or redefining a constant one |
 | [`subsetting-featuring-types`](#subsetting-featuring-types) | error | a subsetted feature that is not accessible from the subsetting one |
@@ -1063,6 +1063,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`variation-member-not-variant`](#variation-member-not-variant) | error | a variation owning a usage that is no variant |
 | [`variation-specialization`](#variation-specialization) | error | a variation specializing another variation |
 | [`verification-owning-type`](#verification-owning-type) | error | `verify` outside the objective of a verification case |
+| [`view-connection-context`](#view-connection-context) | warning | a ConnectionContext annotation that follows no connection |
 | [`view-satisfy-viewpoint`](#view-satisfy-viewpoint) | error | `satisfy` in a view body naming no viewpoint |
 
 #### `accepter-source-not-state`
@@ -1799,11 +1800,11 @@ Specification: SysML v2 validateSendActionUsageReceiver
 
 #### `specialization-cycle`
 
-**error** · Constraints · a type that specializes itself, directly or through others
+**warning** · Constraints · a type that specializes itself, directly or through others
 
-Specialization is acyclic: following `:>` from this type leads back to it. Break the cycle by dropping one specialization.
+Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. Drop one specialization unless the types are meant to have the same extent.
 
-Specification: KerML 1.0 §8.3.3.1 (specialization is a partial order)
+Specification: KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)
 
 #### `subject-parameter-position`
 
@@ -1973,13 +1974,21 @@ A requirement verification belongs in the objective of a verification case defin
 
 Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
+#### `view-connection-context`
+
+**warning** · Constraints · a ConnectionContext annotation that follows no connection
+
+`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. State it in the body of an interconnection view.
+
+Specification: OpenSysML renderings library
+
 #### `view-satisfy-viewpoint`
 
 **error** · Constraints · `satisfy` in a view body naming no viewpoint
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 
@@ -2376,6 +2385,9 @@ Two documents the workspace loads declare the same `library package`: two copies
 | [`action-step-order-open`](#action-step-order-open) | warning | a succession that does not order a step's repetitions |
 | [`action-step-order-unsatisfiable`](#action-step-order-unsatisfiable) | warning | succession multiplicities that exclude the step's count |
 | [`choice-point`](#choice-point) | warning | a run that chose among several enabled transitions or successions |
+| [`graph-depth-bound`](#graph-depth-bound) | warning | an instance graph cut at its depth bound |
+| [`graph-object-bound`](#graph-object-bound) | warning | an instance graph cut short at its object bound |
+| [`graph-recursive-type`](#graph-recursive-type) | warning | an instance graph stopped where a type contains its own kind |
 | [`guard-unevaluable`](#guard-unevaluable) | warning | a guard the run could not evaluate |
 | [`random-draw`](#random-draw) | warning | a run that drew a random value |
 | [`runtime.materialize`](#runtimematerialize) | error | a feature value the run could not materialize |
@@ -2418,6 +2430,24 @@ The multiplicities written on the successions into and out of a repeated step ad
 **warning** · Runtime · a run that chose among several enabled transitions or successions
 
 Several transitions or successions were enabled at once and the model does not say which to take; the run took the one the message names. Add guards that make the choice, or accept the recorded choice.
+
+#### `graph-depth-bound`
+
+**warning** · Runtime · an instance graph cut at its depth bound
+
+The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.
+
+#### `graph-object-bound`
+
+**warning** · Runtime · an instance graph cut short at its object bound
+
+The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.
+
+#### `graph-recursive-type`
+
+**warning** · Runtime · an instance graph stopped where a type contains its own kind
+
+A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. No bound lifts this stop; read on from the reference (`%features <object>.<path>`).
 
 #### `guard-unevaluable`
 

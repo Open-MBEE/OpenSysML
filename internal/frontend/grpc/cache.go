@@ -249,6 +249,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+		m.symCtx.LibraryName = elementform.LibraryName
 	})
 	return m.symCtx
 }
@@ -333,6 +334,13 @@ func (m *CachedModel) LookupElementID(id string) []*symbols.Symbol {
 	sc := m.SymbolContext()
 	defer sc.Lock()()
 	return sc.LookupID(id)
+}
+
+// UnrecordedID is symbolfacts.Context.UnrecordedID under the symbol context's lock.
+func (m *CachedModel) UnrecordedID(id string) error {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return sc.UnrecordedID(id)
 }
 
 // ResolveName reads a string stated without a lookup kind as a qualified name from the root

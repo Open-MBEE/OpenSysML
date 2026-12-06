@@ -72,13 +72,22 @@ def on_page_markdown(markdown: str, page, config, files) -> str:
         target = _rewrite(match.group(2), page_dir, docs_dir, repo_root, repo_url, files)
         return f"{match.group(1)}{target}{match.group(3)}"
 
-    out, fence = [], ""
+    # A link's text may wrap onto the next line, so the text between fences is
+    # rewritten as one run, not line by line.
+    out, prose, fence = [], [], ""
+
+    def flush() -> None:
+        if prose:
+            out.append(LINK.sub(substitute, "".join(prose)))
+            prose.clear()
+
     for line in markdown.splitlines(keepends=True):
         marker = FENCE.match(line)
         if marker:
             run, info = marker.group(1), line[marker.end():].strip()
             if not fence:
                 fence = run
+                flush()
                 out.append(line)
                 continue
             # CommonMark: a closing fence is the same character, at least as long,
@@ -87,5 +96,6 @@ def on_page_markdown(markdown: str, page, config, files) -> str:
                 fence = ""
                 out.append(line)
                 continue
-        out.append(line if fence else LINK.sub(substitute, line))
+        (out if fence else prose).append(line)
+    flush()
     return "".join(out)

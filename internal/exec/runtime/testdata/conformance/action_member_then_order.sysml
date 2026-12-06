@@ -4,7 +4,7 @@ package test {
 	// third, second, fourth but run second -> fourth -> third, so `t` counts up to 243.
 	// The member-attached `then` is the only thing sequencing `fourth` after
 	// `second`; ignoring it leaves `second` with no successor.
-	action ordered {
+	action 'ordered' {
 		attribute t : Integer = 0;
 
 		first start;

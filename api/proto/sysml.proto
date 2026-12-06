@@ -32,6 +32,9 @@ service SysMLService {
   // population holds, aliases through connector ends and references included.
   // Reported as the "instance_paths" capability.
   rpc InstancePaths(InstancePathsRequest) returns (InstancePathsResponse);
+  // The graph of an object the service already holds, by id or by path; it
+  // creates no root. Reported as the "instance_fetch" capability.
+  rpc GetInstance(GetInstanceRequest) returns (GetInstanceResponse);
   rpc ExecuteAction(ExecuteActionRequest) returns (ExecuteActionResponse);
   rpc ExecuteState(ExecuteStateRequest) returns (ExecuteStateResponse);
 
@@ -1252,10 +1255,31 @@ message InstantiateRequest {
 message InstantiateResponse {
   Instance instance = 1;
   string error = 2;
+  // A `graph-object-bound`, `graph-depth-bound` or `graph-recursive-type` warning
+  // here names the references `instances` leaves out; without one it is whole.
   repeated Diagnostic diagnostics = 3;
   // Every instance reachable from `instance`, including `instance` itself, so a
   // client can resolve an `instance_id` feature value without a follow-up RPC.
   repeated Instance instances = 4;
+}
+
+// GetInstanceRequest names one object of the model's population.
+message GetInstanceRequest {
+  string model_hash = 1;
+  // The object, by id or by path: NOT_FOUND when the population has no such
+  // id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+  DocumentObject object = 2;
+}
+
+// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+// it; `reached_by` is unset for `instance` and relative to it for the others.
+message GetInstanceResponse {
+  Instance instance = 1;
+  // Every instance reachable from `instance`, including `instance` itself.
+  repeated Instance instances = 2;
+  string error = 3;
+  // The `graph-*` warnings of InstantiateResponse, for this graph.
+  repeated Diagnostic diagnostics = 4;
 }
 
 // InstancePathsRequest asks for every root-relative usage path that reaches
@@ -2617,7 +2641,7 @@ message MeasurementRef {
   // which case `unit` is read as a Quantity's is; sent, it must name a
   // measurement unit of the model that reduces to unit_term and that `unit`
   // spells, or the value is rejected.
-  string unit_id = 3;
+  string unit_id = 3; // An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
 }
 
 // UnitTerm is a unit reduced to a scale factor over base units: `km/h` reduces
@@ -2632,7 +2656,8 @@ message UnitTerm {
 
 // UnitFactor is one base unit raised to an exponent.
 message UnitFactor {
-  // FQN of the base unit ("SI::m"), naming it across processes.
+  // Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+  // unit's normative element id where a unit of the model is declared under that FQN.
   string unit_id = 1;
   double exponent = 2;
 }
@@ -2761,7 +2786,7 @@ message ServerInfoResponse {
   //                  and the response carries the document in `asciidoc`.
   //   "render_view" - the RenderView RPC renders a declared view or targeted
   //                  pseudo-view as machine-readable diagram data.
-  //   "query_result_view" - as_view writes a query's answer as a QVTS::QueryResult view: result_view on success, a
+  //   "query_result_view" - as_view writes a query's answer as a QVTSView::QueryResult view: result_view on success, a
   //                  QueryResultView detail on failure; RenderView answers such a view's header and, for form, a document.
   //   "export_graphs" - the ExportGraphs RPC exports the lowered graph of an
   //                  action or state machine as canonical graphs:1 JSON.
@@ -2809,7 +2834,7 @@ message QueryRequest {
   Query query = 2;
   // OSLC Query 3.0 parameter text, mutually exclusive with query.
   string oslc_query = 3;
-  // Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+  // Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
   // QueryResultView detail. Under the "query_result_view" capability.
   bool as_view = 4;
 }
@@ -3249,7 +3274,7 @@ message RunDocumentQueryRequest {
   // <line>:<column>`); a path or model error carries a QueryOutcome detail as a
   // named query's does. Reported as the "inline_document_query" capability.
   string inline_query = 4;
-  // Also write the answer as a QVTS::QueryResult view, in result_view or a failure's
+  // Also write the answer as a QVTSView::QueryResult view, in result_view or a failure's
   // QueryResultView detail. Under the "query_result_view" capability.
   bool as_view = 5;
 }
@@ -3436,12 +3461,12 @@ message DocumentQueryRow {
 message RunDocumentQueryResponse {
   repeated DocumentQueryColumn columns = 1;
   repeated DocumentQueryRow rows = 2;
-  // The answer as SysML text when the request set as_view: a package holding one `view : QVTS::QueryResult`
+  // The answer as SysML text when the request set as_view: a package holding one `view : QVTSView::QueryResult`
   // that exposes each selected element and states the query, its bindings, the source, the outcome and the provenance.
   string result_view = 3;
 }
 
-// QueryResultView is a failed query written as a QVTS::QueryResult view, an error
+// QueryResultView is a failed query written as a QVTSView::QueryResult view, an error
 // detail beside QueryOutcome when the request set as_view: it exposes the frontier and finding elements.
 message QueryResultView {
   string text = 1;
@@ -3557,7 +3582,7 @@ message RenderViewRequest {
   // "ports" (the port usages with the ports nested under them).
   string compartments = 6;
   // Form to also write into RenderViewResponse.text: "text", "mermaid", "markdown", "dot", "plantuml", "d2", "drawio", "csv" or "tsv", and for a
-  // QVTS::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
+  // QVTSView::QueryResult view "markdown", "html" or "asciidoc", a document of its header and rows; a wrong-kind form is INVALID_ARGUMENT. Needs render_view_form.
   string form = 7;
   // Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from,
   // as -render-palette names them; empty draws in black and white.
@@ -3601,12 +3626,12 @@ message RenderViewResponse {
   // The rendering written in RenderViewRequest.form, byte for byte what the CLI's
   // -render writes at no particular width; empty when the request names no form.
   string text = 13;
-  // A QVTS::QueryResult view's query, source, outcome and provenance, in that
+  // A QVTSView::QueryResult view's query, source, outcome and provenance, in that
   // order, above its rows; empty for any other view.
   repeated RenderHeaderField header = 14;
 }
 
-// RenderHeaderField is one stated attribute of a QVTS::QueryResult view.
+// RenderHeaderField is one stated attribute of a QVTSView::QueryResult view.
 message RenderHeaderField {
   string name = 1;
   string value = 2;

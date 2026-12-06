@@ -384,3 +384,24 @@ func TestElementIDReaderOwningMembershipOfALibraryElement(t *testing.T) {
 		t.Errorf("a library root has an owning membership %q, want none", root)
 	}
 }
+
+// A library element a model references through another package keeps its ids beside a model
+// package of its library package's name: the ids are the library element's, not a name's reading.
+func TestElementIDReaderReadsALibraryElementBesideAModelPackageOfItsPackagesName(t *testing.T) {
+	sf, _, doc := readerIndex(t, "lib.sysml", "package ScalarValues { part def Mine; }\npackage M { attribute x : Base::DataValue; }\n")
+	reader := NewElementIDReader([]ElementIDDocument{{File: sf, Root: doc.Root}})
+	sfPlain, _, docPlain := readerIndex(t, "plain.sysml", "package M { attribute x : Base::DataValue; }\n")
+	plain := NewElementIDReader([]ElementIDDocument{{File: sfPlain, Root: docPlain.Root}})
+	want, err := plain.ReadOwningMembership("", nil, "ScalarValues::Real")
+	if err != nil || want == "" {
+		t.Fatalf("without the model package: owning membership %q, %v", want, err)
+	}
+	wantElement, _ := plain.ids.Of("ScalarValues::Real")
+	got, err := reader.ReadOwningMembership("", nil, "ScalarValues::Real")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if element, ok := reader.ids.Of("ScalarValues::Real"); !ok || element != wantElement || got != want {
+		t.Errorf("library element id %q (%v), owning membership %q; want %q and %q", element, ok, got, wantElement, want)
+	}
+}

@@ -74,10 +74,19 @@ func (s *Service) elementProperties(reader *elementReader, req *pb.GetElementPro
 			return reader.read(sym, req.Properties)
 		}
 	}
+	if !ok && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := reader.model.UnrecordedID(req.ElementId); err != nil {
+			return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %v", err)}
+		}
+	}
 	id := req.ElementId
 	if ok && sym.Named() && sym.Kind != symbols.SymbolAlias {
 		// An alias's name reads as the element it names; its own id is the Membership's.
 		id = reader.model.Index.GetFQN(sym)
+	}
+	if !ok && !s.looksUpByID(req) && reader.model.Index.BelowWorkspaceRoot(id) {
+		// The model's namespace of a library's name is the one the name is read under.
+		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
 	}
 	resp := libraryElementProperties(id, req.Properties, s.looksUpByName(req))
 	if ok && resp.Error == "" {
@@ -142,6 +151,11 @@ func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.Get
 // isFeaturingType reports whether a read property is a supported Feature::featuringType.
 func isFeaturingType(property *pb.ElementProperty) bool {
 	return property.Name == "featuringType" && property.DefiningClass == "Feature" && property.Unsupported == ""
+}
+
+// looksUpByID reports whether the request reads its element by id alone.
+func (s *Service) looksUpByID(req *pb.GetElementPropertiesRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupElement finds the symbol a request names, as the lookup kind it states; without

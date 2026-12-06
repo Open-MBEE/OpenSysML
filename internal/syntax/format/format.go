@@ -59,8 +59,9 @@ func Source(name string, src []byte, opts Options) ([]byte, error) {
 	if opts.IndentWidth <= 0 {
 		opts.IndentWidth = DefaultOptions.IndentWidth
 	}
-	out := (&formatter{src: src, opts: opts, nl: source.DominantNewline(src)}).run(tokenize(name, src))
-	if !sameTokens(name, src, out) {
+	toks := tokenize(name, src)
+	out := (&formatter{src: src, opts: opts, nl: source.DominantNewline(src)}).run(toks)
+	if !sameTokens(src, toks, out, tokenize(name, out)) {
 		return src, ErrNotIdempotent
 	}
 	return out, nil
@@ -390,39 +391,51 @@ func (f *formatter) text(tok lexer.Token) string {
 
 // sameTokens reports whether before and after lex to the same sequence of
 // non-whitespace tokens with the same text: the formatter's safety net.
-func sameTokens(name string, before, after []byte) bool {
-	a, b := significant(name, before), significant(name, after)
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
+func sameTokens(before []byte, beforeToks []lexer.Token, after []byte, afterToks []lexer.Token) bool {
+	i, j := nextSignificant(beforeToks, 0), nextSignificant(afterToks, 0)
+	for i < len(beforeToks) && j < len(afterToks) {
+		a, b := beforeToks[i], afterToks[j]
+		if a.Kind != b.Kind || !sameText(a.Kind, before[a.Span.Offset:a.Span.End()], after[b.Span.Offset:b.Span.End()]) {
 			return false
 		}
+		i, j = nextSignificant(beforeToks, i+1), nextSignificant(afterToks, j+1)
 	}
-	return true
+	return i == len(beforeToks) && j == len(afterToks)
 }
 
-func significant(name string, src []byte) []string {
-	toks := tokenize(name, src)
-	out := make([]string, 0, len(toks))
-	for _, tok := range toks {
-		if tok.Kind == lexer.Whitespace {
-			continue
-		}
-		// Compared with line endings normalized, since emitting the document's
-		// dominant ending is an intended rewrite — except inside a literal,
-		// whose line endings are its value.
-		text := string(src[tok.Span.Offset:tok.Span.End()])
-		if !keepsLineEndings(tok.Kind) {
-			text = normalizeNewlines(text, "\n")
-		}
-		if tok.Kind == lexer.SLNote {
-			// A line comment's text includes its terminating newline, which
-			// the formatter supplies when the file did not end with one.
-			text = strings.TrimSuffix(text, "\n")
-		}
-		out = append(out, tok.Kind.String()+" "+text)
+// nextSignificant is the index of the first non-whitespace token at or after i.
+func nextSignificant(toks []lexer.Token, i int) int {
+	for i < len(toks) && toks[i].Kind == lexer.Whitespace {
+		i++
 	}
-	return out
+	return i
+}
+
+// sameText compares two tokens' text with line endings normalized, since emitting the document's
+// dominant ending is an intended rewrite — except inside a literal, whose line endings are its value.
+func sameText(kind lexer.Kind, a, b []byte) bool {
+	if keepsLineEndings(kind) {
+		return bytes.Equal(a, b)
+	}
+	if kind == lexer.SLNote {
+		// A line comment's text includes its terminating newline, which
+		// the formatter supplies when the file did not end with one.
+		a, b = trimLineEnd(a), trimLineEnd(b)
+	}
+	if bytes.Equal(a, b) {
+		return true
+	}
+	if !bytes.Contains(a, crlf) && !bytes.Contains(b, crlf) {
+		return false
+	}
+	return bytes.Equal(bytes.ReplaceAll(a, crlf, lf), bytes.ReplaceAll(b, crlf, lf))
+}
+
+var crlf, lf = []byte("\r\n"), []byte("\n")
+
+func trimLineEnd(text []byte) []byte {
+	if trimmed, ok := bytes.CutSuffix(text, crlf); ok {
+		return trimmed
+	}
+	return bytes.TrimSuffix(text, lf)
 }

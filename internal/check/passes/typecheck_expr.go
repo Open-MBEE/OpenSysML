@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -315,7 +316,7 @@ func (ec *exprChecker) checkCondition(scope *symbols.Scope, n ast.Node, code, fo
 func (ec *exprChecker) checkNonScalarCondition(scope *symbols.Scope, n ast.Node, code, format string, mustType bool) {
 	typeSym := ec.valueTypeSymbol(scope, n)
 	// A collection value is judged element by element by the model below.
-	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection {
+	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection && !ec.model.IsCollectionOperation(scope, n) {
 		typeSym = ec.invocationResultTypeSymbol(scope, n)
 	}
 	if typeSym == nil {
@@ -1563,12 +1564,18 @@ type parameter struct {
 	// redefined is the inherited parameter this declaration redefines, whose
 	// default and multiplicity it keeps where it states none (KerML 1.0 §7.3.4.5).
 	redefined *parameter
+	// merged marks an input that takes its value from an input of another general
+	// it redefines with this one (KerML 7.4.7.2).
+	merged bool
 }
 
 // required reports whether an invocation must supply the parameter: it has no
 // default, its own or inherited, and its effective multiplicity admits no
 // omission — the same rule the runtime binds by.
 func (p parameter) required(m *semantics.Model) bool {
+	if p.merged {
+		return false
+	}
 	for q := &p; q != nil; q = q.redefined {
 		if q.valued() {
 			return false
@@ -1669,7 +1676,7 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// over the whole parameter list (KerML 7.4.7.2), as
 	// semantics.Model.parametersOf computes it; only the invocation signature
 	// is restricted to the inputs.
-	all := ec.mergedParameters(sym, map[*symbols.Symbol]bool{})
+	all := ec.loweredInputs(sym, ec.mergedParameters(sym, map[*symbols.Symbol]bool{}))
 	if node != nil {
 		all = mergeParameters(all, node)
 	}
@@ -1686,6 +1693,43 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// arguments; with supertypes the signature may live somewhere the checker
 	// cannot see, so stay silent.
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
+}
+
+// loweredInputs drops from a calc's parameters the inputs lowering merges into one
+// redefining several of them, so the call is checked against the list the runtime binds.
+func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
+	if !lower.IsCalcDecl(sym.Decl) {
+		return params
+	}
+	declared := make(map[*symbols.Symbol]bool, len(params))
+	for _, p := range params {
+		declared[p.sym] = true
+	}
+	absorbed := make(map[*symbols.Symbol]bool)
+	valued := make(map[*symbols.Symbol]bool)
+	for _, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+		if input.Sym == nil || !declared[input.Sym] {
+			continue
+		}
+		for _, declaration := range input.Declarations {
+			if declaration.Feature != input.Sym && declared[declaration.Feature] {
+				absorbed[declaration.Feature] = true
+				valued[input.Sym] = valued[input.Sym] || input.Default != 0
+			}
+		}
+	}
+	if len(absorbed) == 0 {
+		return params
+	}
+	kept := make([]parameter, 0, len(params))
+	for _, p := range params {
+		if absorbed[p.sym] {
+			continue
+		}
+		p.merged = valued[p.sym]
+		kept = append(kept, p)
+	}
+	return kept
 }
 
 // mergedParameters returns sym's parameter list: the parameter lists of the

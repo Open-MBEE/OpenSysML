@@ -179,6 +179,7 @@ What a request asks for is fixed per capability:
 | `symbol_lookup_kind` | Honour the `lookup` of `GetSymbolRequest` and `GetElementPropertiesRequest`: `symbol_id` (`element_id`) read only as a qualified name under `LOOKUP_KIND_QUALIFIED_NAME` and only as an element id under `LOOKUP_KIND_ELEMENT_ID`. Without it the field is ignored and the string is read as either kind, name first for `GetSymbol`; a client checks the capability instead of relying on the field. |
 | `element_properties_implied` | Request-interpretation capability: ignore `GetElementPropertiesRequest.include_implied`, so no element owns an implied relationship and each states `isImpliedIncluded` false. |
 | `symbol_member_direction` | Request-interpretation capability: ignore `GetSymbolRequest.member_of`, so `SymbolInfo.metadata["direction"]` stays the feature's own direction. |
+| `graph_cutoff_warnings` | Response-population capability: omit the `graph-object-bound`, `graph-depth-bound` and `graph-recursive-type` warnings of an `InstantiateResponse` whose graph was cut short; no request asks for them. |
 | `feature_values` | Response-population capability: omit instance feature values; no request asks for them. |
 | `enum_values` | Response-population capability: encode enum values as unsupported nulls; no request asks for them. |
 | `unset_value` | Response-population capability: encode unset values as unsupported nulls; no request asks for them. |

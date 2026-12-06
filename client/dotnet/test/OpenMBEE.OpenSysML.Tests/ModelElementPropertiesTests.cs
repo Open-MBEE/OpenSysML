@@ -28,7 +28,7 @@ public sealed class ModelElementPropertiesTests
             await using var connection = await FakeConnection.OpenAsync(handler);
             var model = connection.ModelByHash("h");
             await model.ElementPropertiesAsync("Demo::Pair", lookup: Lookup.QualifiedName, cancellationToken: token);
-            await model.ElementPropertiesAsync("e-pair", ["name"], Lookup.ElementId, token);
+            await model.ElementPropertiesAsync("e-pair", ["name"], Lookup.ElementId, cancellationToken: token);
             await model.ElementPropertiesAsync("Demo::Pair", cancellationToken: token);
             return handler.RequestsFor("GetElementProperties").Select(request => request.Message(Wire.GetElementPropertiesRequest.Parser).Lookup).ToList();
         }
@@ -39,6 +39,27 @@ public sealed class ModelElementPropertiesTests
         using var refusing = new FakeServiceHandler(wire) { Capabilities = FakeModels.ModelCapabilities };
         await using var refusingConnection = await FakeConnection.OpenAsync(refusing);
         await Assert.ThrowsAsync<ArgumentException>(() => refusingConnection.ModelByHash("h").ElementPropertiesAsync("Demo::Pair", lookup: (Lookup)3, cancellationToken: token));
+        Assert.Empty(refusing.RequestsFor("GetElementProperties"));
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task ImpliedRelationshipsAreAskedOnlyOfAServiceThatReadsThem(ClientWire wire)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities, Capabilities.ElementPropertiesImplied] }
+            .On("GetElementProperties", Wire.GetElementPropertiesRequest.Parser, _ => CompleteWire.ElementProperties);
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = connection.ModelByHash("h");
+        await model.ElementPropertiesAsync("Demo::Pair", cancellationToken: token);
+        await model.ElementPropertiesAsync("Demo::Pair", includeImplied: true, cancellationToken: token);
+
+        Assert.Equal([false, true], handler.RequestsFor("GetElementProperties").Select(request => request.Message(Wire.GetElementPropertiesRequest.Parser).IncludeImplied));
+
+        using var refusing = new FakeServiceHandler(wire) { Capabilities = FakeModels.ModelCapabilities };
+        await using var refusingConnection = await FakeConnection.OpenAsync(refusing);
+        var refused = await Assert.ThrowsAsync<CapabilityException>(() => refusingConnection.ModelByHash("h").ElementPropertiesAsync("Demo::Pair", includeImplied: true, cancellationToken: token));
+        Assert.Equal(Capabilities.ElementPropertiesImplied, refused.Capability);
         Assert.Empty(refusing.RequestsFor("GetElementProperties"));
     }
 

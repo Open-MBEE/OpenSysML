@@ -5,7 +5,9 @@
   <diagram id="MachineViews-thermostat" name="MachineViews::thermostat">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
       <root>
-        <mxCell id="0"/>
+        <object label="" view="MachineViews::thermostat" render="depth=0" id="0">
+          <mxCell/>
+        </object>
         <mxCell id="1" parent="0"/>
         <mxCell id="frame" value="«view» MachineViews::thermostat : StateTransitionView" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=470;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
@@ -13,7 +15,7 @@
         <mxCell id="frame_tr" value="expose Machines::Thermostat" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
             <mxGeometry x="584" width="243" height="36" as="geometry"/>
         </mxCell>
-        <object id="n0" label="«state def»&#xA;Thermostat" fqn="Machines::Thermostat" kind="state def" view="MachineViews::thermostat" link="state-entry.sysml:7">
+        <object id="n0" label="«state def»&#xA;Thermostat" fqn="Machines::Thermostat" kind="state def" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:7">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="1">
             <mxGeometry x="50" y="50" width="675" height="602" as="geometry"/>
           </mxCell>
@@ -21,17 +23,17 @@
         <mxCell id="n0:c0" value="state transition" style="text;html=0;whiteSpace=wrap;strokeColor=inherit;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;portConstraint=eastwest;" vertex="1" parent="n0">
           <mxGeometry y="42" width="675" height="25" as="geometry"/>
         </mxCell>
-        <object id="n12" label="start" fqn="Machines::Thermostat::start" kind="start" view="MachineViews::thermostat">
+        <object id="n12" label="start" fqn="Machines::Thermostat::start" kind="start" view="MachineViews::thermostat" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n0">
             <mxGeometry x="16" y="117" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n1" label="«state»&#xA;heating" fqn="Machines::Thermostat::heating" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:14">
+        <object id="n1" label="«state»&#xA;heating" fqn="Machines::Thermostat::heating" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:14">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n0">
             <mxGeometry x="86" y="117" width="81" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n2" label="«state»&#xA;idle" fqn="Machines::Thermostat::idle" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:15">
+        <object id="n2" label="«state»&#xA;idle" fqn="Machines::Thermostat::idle" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:15">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="n0">
             <mxGeometry x="16" y="204" width="174" height="257" as="geometry"/>
           </mxCell>
@@ -39,22 +41,22 @@
         <mxCell id="n2:c0" value="state transition" style="text;html=0;whiteSpace=wrap;strokeColor=inherit;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;portConstraint=eastwest;" vertex="1" parent="n2">
           <mxGeometry y="42" width="174" height="25" as="geometry"/>
         </mxCell>
-        <object id="n13" label="start" fqn="Machines::Thermostat::idle::start" kind="start" view="MachineViews::thermostat">
+        <object id="n13" label="start" fqn="Machines::Thermostat::idle::start" kind="start" view="MachineViews::thermostat" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n2">
             <mxGeometry x="16" y="117" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n3" label="«state»&#xA;drying" fqn="Machines::Thermostat::idle::drying" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:18">
+        <object id="n3" label="«state»&#xA;drying" fqn="Machines::Thermostat::idle::drying" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:18">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n2">
             <mxGeometry x="86" y="117" width="72" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n4" label="«state»&#xA;resting" fqn="Machines::Thermostat::idle::resting" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:19">
+        <object id="n4" label="«state»&#xA;resting" fqn="Machines::Thermostat::idle::resting" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:19">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n2">
             <mxGeometry x="16" y="204" width="81" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n5" label="«state»&#xA;monitoring" fqn="Machines::Thermostat::monitoring" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:21">
+        <object id="n5" label="«state»&#xA;monitoring" fqn="Machines::Thermostat::monitoring" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:21">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="n0">
             <mxGeometry x="240" y="204" width="419" height="382" as="geometry"/>
           </mxCell>
@@ -62,47 +64,47 @@
         <mxCell id="n5:c0" value="state transition" style="text;html=0;whiteSpace=wrap;strokeColor=inherit;fillColor=none;align=left;verticalAlign=top;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;portConstraint=eastwest;" vertex="1" parent="n5">
           <mxGeometry y="42" width="419" height="25" as="geometry"/>
         </mxCell>
-        <object id="n6" label="«region»&#xA;lights" fqn="Machines::Thermostat::monitoring::lights" kind="region" view="MachineViews::thermostat" link="state-entry.sysml:22">
+        <object id="n6" label="«region»&#xA;lights" fqn="Machines::Thermostat::monitoring::lights" kind="region" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:22">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;dashed=1;align=left;verticalAlign=top;startSize=42;collapsible=0;rounded=1;arcSize=10;" vertex="1" parent="n5">
             <mxGeometry x="16" y="117" width="160" height="232" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n14" label="start" fqn="Machines::Thermostat::monitoring::lights::start" kind="start" view="MachineViews::thermostat">
+        <object id="n14" label="start" fqn="Machines::Thermostat::monitoring::lights::start" kind="start" view="MachineViews::thermostat" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n6">
             <mxGeometry x="16" y="92" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n8" label="«state»&#xA;lit" fqn="Machines::Thermostat::monitoring::lights::lit" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:25">
+        <object id="n8" label="«state»&#xA;lit" fqn="Machines::Thermostat::monitoring::lights::lit" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:25">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n6">
             <mxGeometry x="86" y="92" width="58" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n9" label="«state»&#xA;unlit" fqn="Machines::Thermostat::monitoring::lights::unlit" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:26">
+        <object id="n9" label="«state»&#xA;unlit" fqn="Machines::Thermostat::monitoring::lights::unlit" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:26">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n6">
             <mxGeometry x="16" y="179" width="63" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n7" label="«region»&#xA;fans" fqn="Machines::Thermostat::monitoring::fans" kind="region" view="MachineViews::thermostat" link="state-entry.sysml:28">
+        <object id="n7" label="«region»&#xA;fans" fqn="Machines::Thermostat::monitoring::fans" kind="region" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:28">
           <mxCell style="swimlane;html=0;whiteSpace=wrap;dashed=1;align=left;verticalAlign=top;startSize=42;collapsible=0;rounded=1;arcSize=10;" vertex="1" parent="n5">
             <mxGeometry x="226" y="117" width="177" height="249" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n15" label="start" fqn="Machines::Thermostat::monitoring::fans::start" kind="start" view="MachineViews::thermostat">
+        <object id="n15" label="start" fqn="Machines::Thermostat::monitoring::fans::start" kind="start" view="MachineViews::thermostat" render="depth=0">
           <mxCell style="ellipse;html=0;fillColor=#000000;strokeColor=#000000;" vertex="1" parent="n7">
             <mxGeometry x="16" y="92" width="20" height="20" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n10" label="«state»&#xA;off&#xA;initial" fqn="Machines::Thermostat::monitoring::fans::off" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:31">
+        <object id="n10" label="«state»&#xA;off&#xA;initial" fqn="Machines::Thermostat::monitoring::fans::off" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:31">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n7">
             <mxGeometry x="86" y="92" width="75" height="54" as="geometry"/>
           </mxCell>
         </object>
-        <object id="n11" label="«state»&#xA;on" fqn="Machines::Thermostat::monitoring::fans::on" kind="state" view="MachineViews::thermostat" link="state-entry.sysml:32">
+        <object id="n11" label="«state»&#xA;on" fqn="Machines::Thermostat::monitoring::fans::on" kind="state" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:32">
           <mxCell style="rounded=1;arcSize=10;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="n7">
             <mxGeometry x="16" y="196" width="58" height="37" as="geometry"/>
           </mxCell>
         </object>
-        <object id="e0" label="[cold]" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:12">
+        <object id="e0" label="[cold]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:12">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n12" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -112,7 +114,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e1" label="[not cold]" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:12">
+        <object id="e1" label="[not cold]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:12">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n12" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -122,7 +124,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e2" label="[wet]" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:16">
+        <object id="e2" label="[wet]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:16">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.85;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n13" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -132,7 +134,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e3" label="" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:16">
+        <object id="e3" label="" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:16">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.45;exitPerimeter=0;entryX=0.4938;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n13" target="n4">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -141,7 +143,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e4" label="[dark]" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:23">
+        <object id="e4" label="[dark]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:23">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0.2586;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n14" target="n8">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -151,7 +153,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e5" label="[not dark]" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:23">
+        <object id="e5" label="[not dark]" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:23">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.746;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n14" target="n9">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -160,7 +162,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e6" label="" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:29">
+        <object id="e6" label="" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:29">
           <mxCell style="edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0;entryY=0.7593;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n15" target="n10">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -169,7 +171,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e7" label="" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:38">
+        <object id="e7" label="" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:38">
           <mxCell style="edgeStyle=none;exitX=0;exitY=0.5135;exitPerimeter=0;entryX=0.2529;entryY=0;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n1" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -178,7 +180,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e8" label="" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:39">
+        <object id="e8" label="" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:39">
           <mxCell style="edgeStyle=none;exitX=1;exitY=0.5019;exitPerimeter=0;entryX=0;entryY=0.2513;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n2" target="n5">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
@@ -188,7 +190,7 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <object id="e9" label="" kind="transition" view="MachineViews::thermostat" link="state-entry.sysml:34">
+        <object id="e9" label="" kind="transition" view="MachineViews::thermostat" render="depth=0" link="state-entry.sysml:34">
           <mxCell style="edgeStyle=none;exitX=0.5067;exitY=1;exitPerimeter=0;entryX=1;entryY=0.2432;entryPerimeter=0;rounded=0;html=0;endArrow=open;" edge="1" parent="1" source="n10" target="n11">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">

@@ -143,6 +143,7 @@ type Model struct {
 	filterVerdicts map[filterKey]filterVerdict
 	filterTypes    map[string]*symbols.Symbol
 	typeElements   map[string]*symbols.Symbol
+	libraryTypes   map[string]*symbols.Symbol
 	annotations    map[*symbols.Symbol][]annotation
 	// metadataDefaults memoizes the values each metadata type declares for its features.
 	metadataDefaults map[*symbols.Symbol]map[string][]symbols.FilterValue
@@ -208,6 +209,11 @@ type Model struct {
 	// constraintResults is the result expression element reflected for the
 	// closing bare condition of each constraint body (see constraint_result.go).
 	constraintResults map[*symbols.Symbol]*symbols.Symbol
+	// bySpecification leaves out the types OpenSysML infers inside collection operations
+	// and the specification does not give; see TypeBySpecification.
+	bySpecification bool
+	// inferredTyping records an answer by such a type; see InferredTyping.
+	inferredTyping bool
 	// assumedSupers holds the supertypes a reducer's first parameter is judged under
 	// while its reducer's result is typed (see bodyparam.go).
 	assumedSupers map[*symbols.Symbol]assumedSupertypes
@@ -334,6 +340,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		filterVerdicts:   make(map[filterKey]filterVerdict),
 		filterTypes:      make(map[string]*symbols.Symbol),
 		typeElements:     make(map[string]*symbols.Symbol),
+		libraryTypes:     make(map[string]*symbols.Symbol),
 		annotations:      make(map[*symbols.Symbol][]annotation),
 		metadataDefaults: make(map[*symbols.Symbol]map[string][]symbols.FilterValue),
 		layoutSites:      make(map[*symbols.Symbol][]*LayoutSite),
@@ -606,7 +613,7 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 
 	// An untyped parameter of a body a collection function applies is bound to each
 	// element of the collection, so it takes the elements' types (see bodyparam.go).
-	for _, typ := range m.BodyParameterElementTypes(sym) {
+	for _, typ := range m.inferredBodyParameterTypes(sym) {
 		if typ == nil || typ == sym || seen[typ] {
 			continue
 		}
@@ -1044,7 +1051,7 @@ func (m *Model) IsDataType(sym *symbols.Symbol) bool {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return false
 	}
-	for _, dataValue := range m.resolver.Index().LookupQualified(dataValueFQN) {
+	for _, dataValue := range m.resolver.Index().LookupLibrary(dataValueFQN) {
 		if dataValue != nil && m.Conforms(sym, dataValue) {
 			return true
 		}
@@ -1144,7 +1151,7 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if !ok || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym {
 			continue
 		}
@@ -1159,12 +1166,17 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 // withUntypedResultGenerals narrows an expression result's types by those of each untyped feature
 // it specializes: that feature's kind types it, which no typing the result reaches says.
 func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.Symbol) []*symbols.Symbol {
-	if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionResult {
+	if !isExpressionResult(sym) {
 		return types
 	}
 	all := types
 	for _, general := range m.expressionElementGenerals(sym) {
-		if general == nil || general == sym || !general.IsFeature() || len(m.TypedFeatureTypes(general)) > 0 {
+		if general == nil || general == sym || !general.IsFeature() {
+			continue
+		}
+		// A typed general's types are already reached, but for an operand's result, which its
+		// own untyped generals narrow in turn (`plain.inner#(1)`).
+		if !isExpressionResult(general) && len(m.TypedFeatureTypes(general)) > 0 {
 			continue
 		}
 		for _, typ := range m.FeatureTypeSet(general) {
@@ -1177,6 +1189,11 @@ func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.
 		return types
 	}
 	return m.mostSpecificTypes(all)
+}
+
+// isExpressionResult reports whether sym is the result parameter of an expression.
+func isExpressionResult(sym *symbols.Symbol) bool {
+	return sym.Expr != nil && sym.Expr.Role == symbols.ExpressionResult
 }
 
 // TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a
@@ -1261,7 +1278,7 @@ func (m *Model) withUsageBases(sym *symbols.Symbol, bases []*symbols.Symbol) []*
 		}
 	}
 	for _, fqn := range fqns {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym && !containsElement(bases, base) {
 				bases = append(bases, base)
 			}

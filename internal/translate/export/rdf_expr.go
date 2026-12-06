@@ -70,6 +70,9 @@ const (
 	xTypeArgument     = "typeArgument"
 	xBodyParameter    = "bodyParameter"
 	xResultExpression = "resultExpression"
+	// xIsSequenceTail marks the `,` of the elements after the first, which the notation
+	// writes in the same parentheses: `(a, b, c)`, where `(a, (b, c))` nests a sequence.
+	xIsSequenceTail = "isSequenceTail"
 )
 
 // Operator spellings whose notation is not the plain infix form; `[` is the
@@ -337,6 +340,12 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.SequenceExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(opSequence))
+		if tail := ast.SequenceTail(n); tail != nil {
+			// `,` is binary: `a, b, c` applies it to a and to the `,` of the rest (KerML 8.2.5.8.2).
+			rest := e.ids.mintedNode(rdf.ExpressionIRI(subject, "a1"), subject, "a1")
+			e.graph.Add(rest, e.sysx(xIsSequenceTail), rdf.Bool(true))
+			return e.arguments(subject, owner, []ast.Node{n.Elements[0], tail}, true)
+		}
 		return e.arguments(subject, owner, n.Elements, true)
 
 	case *ast.MetadataAccessExpr:
@@ -853,7 +862,7 @@ func (e *encoder) receiverChainFunction(links []*ast.QualifiedName) *symbols.Sym
 	if !ok || final == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl, kermlSymbol(final)), "Function") {
 		return final
 	}
 	if functions := e.ids.model.FunctionTypes(final); len(functions) == 1 {
@@ -923,7 +932,7 @@ func (e *encoder) typingFunctions(sym *symbols.Symbol, term rdf.Term) []rdf.Term
 	if sym == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl, kermlSymbol(sym)), "Function") {
 		return []rdf.Term{term}
 	}
 	if e.ids.model == nil {
@@ -1257,6 +1266,26 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// statementPart reports whether a node is structure a statement's head writes: a flow's end, a
+// parameter an assignment owns, or a feature nested in either.
+func (d *decoder) statementPart(node rdf.Term) bool {
+	// An assignment's target parameter nests its feature and the feature accessed: three levels at most.
+	for range 3 {
+		if d.metaclass(node) == mFlowEnd {
+			return true
+		}
+		if d.metaclass(node) != mReferenceUsage {
+			return false
+		}
+		_, owner := d.ownership(node)
+		if d.metaclass(owner) == mAssignment {
+			return true
+		}
+		node = owner
+	}
+	return false
+}
+
 // ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
 // connector states as its connectorEnd: a structural edge the head reads, never an expression.
 func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
@@ -1298,6 +1327,11 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		return nil
 	}
 	if !d.isExpressionNode(triple.Object) {
+		return nil
+	}
+	if d.statementPart(triple.Object) {
+		// An assignment's parameter and a flow's end are the statement's structure, which the
+		// lists deriving them restate: no property holding one is an expression to render.
 		return nil
 	}
 	isChain, err := d.chainFeatureTerm(triple.Object)
@@ -2155,6 +2189,10 @@ func (d *decoder) operatorForm(node rdf.Term, in *element) (operand, error) {
 	switch {
 	case operator == opSequence:
 		elements := joinOperands(args, bindConditional)
+		if terms, _, err := d.expressionOperandTerms(node); err == nil && len(args) == 2 && len(terms) == 2 &&
+			args[1].elements != "" && d.graph.BoolValue(terms[1].term, rdf.OpenSysML+xIsSequenceTail) {
+			elements = joinOperands(args[:1], bindConditional) + ", " + args[1].elements
+		}
 		return operand{text: "(" + elements + ")", binding: bindPrimary, elements: elements}, nil
 	case operator == opIf && len(args) == 3:
 		// The condition is read below the conditional form; either branch may be one.

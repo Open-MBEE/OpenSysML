@@ -271,7 +271,7 @@
       "rule": "DefinitionDeclaration admits no multiplicity; '[..]' belongs to FeatureDeclaration (SysML.xtext DefinitionDeclaration).",
       "mode": "default",
       "bucket": "both-reject",
-      "oursErrors": 2,
+      "oursErrors": 1,
       "pilotErrors": 1
     },
     {

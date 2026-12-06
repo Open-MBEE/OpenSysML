@@ -308,10 +308,10 @@ func (m *Model) accessRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	if sym == parts.startingAt {
-		add(m.symbolByFQN(assignmentStartingAtFQN))
+		add(m.libraryElementByFQN(assignmentStartingAtFQN))
 		return out
 	}
-	add(m.symbolByFQN(assignmentAccessedFeatureFQN))
+	add(m.libraryElementByFQN(assignmentAccessedFeatureFQN))
 	add(m.referencedSymbol(parts.startingAt.Expr.Owner, parts.referent))
 	return out
 }
@@ -494,6 +494,20 @@ func (m *Model) NamedByNodeParameterRole(sym *symbols.Symbol) bool {
 	}
 	accept, _ := m.triggerAcceptParameter(sym)
 	return accept != nil || m.nodeParameterOwner(sym) != nil
+}
+
+// NodeParameterNamed is the parameter owner's notation states that takes name from the one it
+// redefines; nil when owner states none under it.
+func (m *Model) NodeParameterNamed(owner *symbols.Symbol, name string) *symbols.Symbol {
+	if m == nil || owner == nil {
+		return nil
+	}
+	for _, parameter := range m.nodeParameters(owner) {
+		if parameter != nil && !parameter.Named() && m.nodeParameterName(owner, parameter) == name {
+			return parameter
+		}
+	}
+	return nil
 }
 
 // NodeParameterOwner is the send or control action whose notation states the parameter sym, an element

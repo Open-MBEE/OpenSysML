@@ -232,7 +232,7 @@ to bound how deep nested elements are drawn. `form="dot"` (or `"text"`, `"mermai
 that form into the result's `text`, as `sysml -render-form` does, under the writer options
 `palette`, `style`, `lines`, `direction`, `link` and `unplaced`; it needs the
 `render_view_form` capability.
-A `QVTS::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
+A `QVTSView::QueryResult` view is written in `"markdown"`, `"html"` or `"asciidoc"` instead, a document of its
 header and rows; `"html"` and `"asciidoc"` need `query_result_view` as well.
 `Model.diagnostics` is what the parse answered under the default lint selection;
 `Model.refresh_diagnostics(disable_lint=(), enable_lint=())` asks the service again,
@@ -354,6 +354,20 @@ The service bounds that search (1000 paths, 8 steps deep); the list it returns i
 always wins over a feature of the same name: a model feature called `owner`, `feature`,
 `index`, `path` or `paths` (like one called `id` or `get`) is read by name,
 `inst["path"]` or `inst.get("path")`, not as `inst.path`.
+
+The service serializes at most 1000 objects of one graph, eight levels deep. A feature value
+naming an object past that bound is an `InstanceRef`, which holds the object's id and no
+feature values. `Model.get_instance()` fetches the object the service still holds, with
+the graph below it, by that reference, by its id or by a path (`"graphRoot.leaves[1000]"`);
+it instantiates nothing and needs the `instance_fetch` capability. An `Instance` is accepted
+only when this model's population holds it: one a verification returned is numbered apart,
+so it is refused with a `ValueError` rather than read as the held object with the same id.
+
+```python
+leaf = root["leaves"][-1]             # InstanceRef(id=1101): past the bound
+model.get_instance(leaf).core.mass    # the object itself, and what it holds
+model.get_instance("graphRoot.leaves[1100]").id == leaf.id   # True
+```
 
 ```python
 with Connection() as conn:

@@ -70,3 +70,35 @@ package Use { part c : `+tc.from+`::
 		})
 	}
 }
+
+// A wildcard import carries onward what a named import of its target brings, so
+// qualified completion into the importer offers it, and not what a private one brings.
+func TestCompletionOffersWhatANamedImportBelowAWildcardImportBrings(t *testing.T) {
+	src := "package X { part def Top; package Inner { part def Nested; } }\npackage M { public import X::**; }\npackage A { part def Only; part def Plain; part def Kept; }\npackage Both { public import M::Nested; public import A::Plain; private import A::Kept; }\npackage Far { public import Both::*; }\npart f : Far::\n"
+	items := completionAt(t, src, "part f : Far::")
+	for _, label := range []string{"Nested", "Plain"} {
+		if _, ok := items[label]; !ok {
+			t.Errorf("completion under Far:: missing %q; got %v", label, labelsOf(items))
+		}
+	}
+	for _, label := range []string{"Kept", "Top", "Only"} {
+		if _, ok := items[label]; ok {
+			t.Errorf("completion under Far:: offers %q, which no import brings there", label)
+		}
+	}
+}
+
+// A named import is offered below a wildcard import by each route that reaches its namespace: an
+// `import all` after a plain import of the same namespace, and a target a filter decides.
+func TestCompletionOffersANamedImportByEachRouteThatReachesIt(t *testing.T) {
+	src := "package Meta { metadata def Mark; }\npackage A { part def Plain; part def Other; }\npackage Hidden { private import A::Plain; }\npackage Same { public import Hidden::*; public import all Hidden::*; }\npackage R { #Meta::Mark package X { public import A::Plain; private import A::Other; } }\npackage K { private import R::X; filter @Meta::Mark; package N { public import X::*; } }\npackage Past { public import K::N::*; }\npart a : Same::\npart b : Past::\n"
+	for _, at := range []string{"part a : Same::", "part b : Past::"} {
+		items := completionAt(t, src, at)
+		if _, ok := items["Plain"]; !ok {
+			t.Errorf("completion at %q missing Plain; got %v", at, labelsOf(items))
+		}
+		if _, ok := items["Other"]; ok {
+			t.Errorf("completion at %q offers Other, which no import brings there", at)
+		}
+	}
+}

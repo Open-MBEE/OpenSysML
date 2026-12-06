@@ -856,7 +856,7 @@ func (c *featureReferenceChecker) endFeaturedWithin(site refSite, target *symbol
 	if target.OwnerScope == site.anonBody {
 		return true
 	}
-	for _, action := range c.cc.resolver.Index().LookupQualified("Actions::Action") {
+	for _, action := range c.cc.resolver.Index().LookupLibrary("Actions::Action") {
 		if c.cc.featuredWithin(target, action) {
 			return true
 		}

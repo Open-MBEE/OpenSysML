@@ -160,9 +160,9 @@ func (cc *constraintChecker) checkViewSatisfyTarget(sym *symbols.Symbol) {
 	})
 }
 
-// checkSpecializationCycle flags a symbol that participates in a specialization
-// cycle. The diagnostic is anchored at the first generalization edge that leads
-// back to sym so the error points at the offending clause.
+// checkSpecializationCycle warns of a symbol that participates in a
+// specialization cycle, which KerML allows. The diagnostic is anchored at the
+// first generalization edge that leads back to sym.
 func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 	selfSpan, selfLoop := cc.selfSpecialization(sym)
 	if !cc.model.HasSpecializationCycle(sym) && !selfLoop {
@@ -181,7 +181,7 @@ func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 		}
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{
-		Severity: diag.SeverityError,
+		Severity: diag.SeverityWarning,
 		Span:     span,
 		Message:  fmt.Sprintf("%s participates in a specialization cycle", sym.Name),
 		Code:     "specialization-cycle",

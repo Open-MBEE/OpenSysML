@@ -58,6 +58,13 @@ alone, since such a client would place another document's by name, unpinned to
 the text it drew; from a server without it, a client reads every named node as
 the requested document's own, since that is all such a server named.
 
+`openSysmlWatchesFiles` is advertised by the client alone, among its
+`experimental` capabilities, when it watches `**/*.sysml`, `**/*.kerml`,
+`**/*.kpar` and `**/.project.json` itself and sends
+`workspace/didChangeWatchedFiles` for them unasked. The server then registers no
+watcher for those files, which a client accepting dynamic registration is
+otherwise asked for in `initialized`, so each change is reported once.
+
 None of these methods writes to a document. The rendering methods render what a
 document says, with the same renderer [`%render`](repl-commands.md) and `sysml -render`
 use; `opensysml/applyModelEdit` computes the edits that would make a document say
@@ -82,9 +89,10 @@ its own set after every change (an edit, an inserted, deleted or moved cell), an
 when the cell leaves the notebook or the notebook closes; a reference to a declaration in a
 later cell is reported as a warning from source `notebook`. Positions in a request are read in
 the cell; positions in an answer — hover and lens ranges, locations, text and workspace edits,
-document symbols, inlay hints, semantic tokens — are the cell's, and a location in another
+document symbols, inlay hints, folding ranges, semantic tokens — are the cell's, and a location in another
 open notebook's document names that notebook's cell. `textDocument/documentSymbol`,
-`codeLens` and `semanticTokens` on a cell answer that cell's part of the notebook;
+`codeLens`, `foldingRange` and `semanticTokens` on a cell answer that cell's part of the notebook
+(a fold that another cell opens or closes is in neither);
 `textDocument/formatting` on a cell formats that cell's lines, laying its statements out one
 per line with every edit within the cell. A cell's code lenses are its
 reference counts only: the kernel runs a cell, so the *Run* and *Evaluate* lenses, which hand
@@ -370,7 +378,7 @@ The result, for `{"view": "KitViews::widgetTree"}` over a document declaring
 | `fqn` | On a node: the qualified name `opensysml/applyModelEdit` targets the node's declaration by, each name quoted on its own as the notation spells it, so `'x::y'` (one name) and `x::y` (`y` in `x`) are two targets. A node another document of the workspace declares — a part a view of this document exposes, a state a usage inherits from a definition elsewhere — carries it as any node does when the client advertised `openSysmlCrossDocumentLayout`, and `origin.uri` says which document; a layout on it writes there. To a client that did not, such a node carries its `origin` alone. Absent for a node whose declaration is in no document of the workspace — a library element, a step a lowering sequenced — or is reached only through an unnamed one, so a client offers no edit on it. On an edge: the qualified name of the declaring connection, transition, succession, flow, include, or relationship, absent likewise. |
 | `placedAs` | On an inherited node drawn for the owner inheriting it — a role of a case that has it from a case it specializes, a state or step of a behavior that has it from its general — and on the edge joining such a role to its case: `target`, the name a `setLayout` (on an edge, a `setRoute`) targets in place of `fqn` (`Trips::Trip::driver` for `Trips::Base::driver` drawn for `Trip`), and `origin`, where that owner is declared, which the operation hands back as `declaredIn` and `digest`. The `Layout` then names the node as that owner's member and places the node of that owner and of those specializing it, not the declaring owner's or a sibling's; targeting `fqn` places every node no nearer `Layout` does. A `Route` so named steers the edges of the same cases by the same rule. Without a `view` the annotation is stated in that owner's own body, about the member by its name (`metadata DiagramLayout::Layout about driver` in `Trip`), in the document declaring the owner. A member drawn inside a usage that inherits it (`valve` of `part def Tank` drawn in `Plant::tank1 : Tank`) carries a `placedAs` as well, its `target` the member's name through that usage (`Plant::tank1::valve`): a `setLayout` so targeted is about that usage's node alone, and splits its name out of a statement about several usages' (`about Plant::tank1::valve, Plant::tank2::valve`). |
 | `declaredHere` | On a node with an `fqn`: `true` when the requested document declares the node. Only such a node takes `rename`, `delete`, `move`, or a member or connection written into it; a node another workspace document declares carries its `fqn` for `setLayout` and `setRoute` alone, and a client offers it nothing else. A server that does not advertise `openSysmlCrossDocumentLayout` never sends it, and names no other document's nodes either, so a client reads its every `fqn` as the requested document's own. |
-| `included` | On a node: `true` when the request's `include` drew it rather than the view, so a client can mark it and offer to leave it out again. A node the view's own content draws is never marked, even when `include` names it. |
+| `included` | On a node: `true` when the request's `include` drew it rather than the view, so a client can mark it and offer to leave it out again. A node the view's own content draws is never marked, even when `include` names it; one the view's filter conditions reject is drawn in place under its owner by the `include` alone, and is marked. |
 | `notation` | On a node with an `fqn`: the keyword the declaration was written with (`part def`, `port`, `state`), which is the `memberKind` a `move` asks the new owner to admit. |
 | `declaration` | On a node or edge a workspace document declares but no qualified name reaches — an unnamed transition, a connection inside an unnamed part — the `range` of that declaration, in place of `fqn`; the range is one of the document `origin.uri` names, this one or, for a client advertising `openSysmlCrossDocumentLayout`, another of the workspace. `opensysml/applyModelEdit`'s `setLayout` and `setRoute` take it, with `declaredIn` when it is another document's, as the target of an inline annotation, since a view body has no name to state one about; no other operation reaches such an element. |
 | `owners` | On a node with an `fqn`: the namespaces declaring it, nearest first, each as its `fqn` and whether it is a `feature`, whether or not the view draws them. A client writes a connection into the nearest owner two nodes share, or into the document when they share none, and spells each end from there — through a feature by `.`, into any other namespace by `::` (`tank.fuelOut`, `Car::tank.fuelOut`). Absent for a top-level declaration. |
@@ -764,6 +772,7 @@ edited in draw.io, as the `DiagramLayout` edits `opensysml/applyModelEdit` would
 | `path` / `content` | The draw.io file, by path on the server's host or as its text; one of the two. The compressed form draw.io desktop saves is read as the uncompressed one is. |
 | `view` | The view to import when the file has several pages; omitted, the one page's view. |
 | `inline` | Write the annotations beside the elements rather than in the view's body (for a node a view nested in the imported one draws, the body of that nested view, which is the one it reads). A `Layout`, `Route` or `Style` the view's body already states about an element is rewritten there, as that is the one the view draws. |
+| `structure` | Let the file author the model: shapes and lines drawn in draw.io are declared and elements whose cells were deleted are deleted (see below). Omitted, they are reported as `unknown` and `deleted` and the model keeps its structure. |
 | `dryRun` | Echoed in the result; the server never writes files, so a client applying nothing gets the same answer. |
 
 The server renders the view, exports it again as the writer would, and compares the file with
@@ -779,6 +788,19 @@ the view's directory) — and either
 `edit`, a `WorkspaceEdit` the client
 applies as it applies `opensysml/applyModelEdit`'s, or `refused`, the planned edit the model
 editor refused and why. An untouched export answers no edits and no `edit`.
+
+With `structure` set, the structural edits come first in `edits`, each with the `kind` `add`,
+`connect` or `delete`, a `target` describing it (`add part valve to Plant::Loop`) and the `cell`
+it was read from: a shape labelled `«kind» name` or `kind name` (or a copy of an exported shape
+retyped to a new name) is declared in the element it is drawn inside, or in the namespace of the
+elements the view draws at its top; a line between two elements is declared as a `connection` (a
+`transition` between states, a `succession` between actions, or the kind its label states as
+`«kind» name`) in the innermost namespace holding both ends; an element none of whose cells the
+file kept, or a named connection, transition, succession, flow or binding whose line it dropped,
+is deleted without cascading — and only when the file's cells record the render options the
+import renders with; otherwise the missing cells stay in `deleted` with a notice. A structural edit the model editor refuses — an unknown kind, a
+taken name, an element something still refers to — and a shape or line that declares nothing are
+listed in `notices`, and the rest is imported.
 
 ```json
 { "view": "PlantViews::loopView", "dryRun": true, "version": 3,

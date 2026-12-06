@@ -129,7 +129,7 @@ func (g *group) registerParse(s *mcp.Server) {
 			"does not declare, or OpenSysML does not derive for the element, answers `unsupported` with the reason. An unknown element " +
 			"answers with `error` set rather than failing. " +
 			"includeImplied reads the model with its implied relationships included (KerML isImpliedIncluded), as convert's include-implied form writes it. " +
-			"A document with a syntax error, or one declaring a name an earlier document declares, " +
+			"A document with a syntax error, one the element form cannot write, or one declaring an element an earlier document declares, " +
 			"is left out and listed in `excludedDocuments`; only its own elements answer its error. The result is the GetElementPropertiesResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Read element properties"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in ElementPropertiesInput) (*mcp.CallToolResult, Result, error) {

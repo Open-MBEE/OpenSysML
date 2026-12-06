@@ -24,6 +24,7 @@ const featuringFixture = `package F {
 	}
 	class Occ specializes Occurrence { var feature v; feature plain; }
 	class Sub specializes Occ { var feature w { feature underVariable; } }
+	class Holder { feature held : Occ; feature viaRef references held { feature inRef; } }
 }
 `
 
@@ -110,6 +111,8 @@ func TestCanAccess(t *testing.T) {
 		{"Sub::w", "Occ::plain", true},
 		{"Sub::w::underVariable", "Occ::v", true},
 		{"Sub::w::underVariable", "Occ::plain", true},
+		{"Holder::viaRef::inRef", "Occ::v", true},
+		{"Holder::viaRef::inRef", "Occ::plain", true},
 		{"C::chained", "A::x", true},
 		{"C::j::unrelated", "C::chained", true},
 	}
