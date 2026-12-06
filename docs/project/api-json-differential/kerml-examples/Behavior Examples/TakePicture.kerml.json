@@ -11,8 +11,8 @@
       "typeMismatch": 5
     },
     "properties": {
-      "presentEqual": 1204,
-      "presentDifferent": 97,
+      "presentEqual": 1205,
+      "presentDifferent": 96,
       "oursMissing": 52,
       "pilotMissing": 68,
       "absentBoth": 1040,
@@ -20,7 +20,7 @@
       "pilotNondeterministic": 0
     },
     "unkeyedReferences": 121,
-    "extensionProperties": 159,
+    "extensionProperties": 160,
     "duplicateElements": {
       "ours": 0,
       "pilot": 13
@@ -226,7 +226,7 @@
     "Feature.redefines": [0,0,0,2,0,0,0],
     "Feature.subsets": [0,0,0,1,0,0,0],
     "Feature.textualRepresentation": [0,0,0,0,5,0,0],
-    "Feature.type": [4,1,0,0,0,0,0],
+    "Feature.type": [5,0,0,0,0,0,0],
     "Feature.unioningType": [0,0,0,0,5,0,0],
     "Feature.upperBound": [0,0,0,1,0,0,0],
     "FeatureMembership.aliasIds": [0,0,0,0,11,0,0],

@@ -27,7 +27,7 @@ MetadataUsage::mayTimeVary	10	symbol-44
 MetadataUsage::nestedReference	2	symbol-43
 MetadataUsage::nestedUsage	2	symbol-43
 MetadataUsage::portionKind	10	symbol-43
-ReferenceUsage::definition	39	symbol-44
+ReferenceUsage::definition	49	symbol-44
 ReferenceUsage::isReference	172	symbol-44
 ReferenceUsage::isVariation	172	symbol-44
 ReferenceUsage::mayTimeVary	172	symbol-44
@@ -45,6 +45,7 @@ Subsetting::owningFeature	1	export-27
 Subsetting::specific	1	export-27
 Subsetting::subsettedFeature	1	export-27
 Subsetting::subsettingFeature	1	export-27
+SuccessionAsUsage::definition	1	symbol-44
 SuccessionAsUsage::isReference	9	symbol-44
 SuccessionAsUsage::isVariation	9	symbol-44
 SuccessionAsUsage::mayTimeVary	9	symbol-44

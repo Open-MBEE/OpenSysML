@@ -12,15 +12,15 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 32089,
+      "presentEqual": 32117,
       "presentDifferent": 2207,
-      "oursMissing": 1857,
+      "oursMissing": 1625,
       "pilotMissing": 1276,
       "absentBoth": 37867,
-      "indeterminate": 4231,
+      "indeterminate": 4435,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 6526,
+    "unkeyedReferences": 6730,
     "extensionProperties": 4729,
     "duplicateElements": {
       "ours": 0,
@@ -991,7 +991,7 @@
     "ReferenceUsage.chainingFeature": [0,0,0,0,116,0,0],
     "ReferenceUsage.declaredName": [0,0,0,0,116,0,0],
     "ReferenceUsage.declaredShortName": [0,0,0,0,116,0,0],
-    "ReferenceUsage.definition": [0,0,116,0,0,0,0],
+    "ReferenceUsage.definition": [14,0,0,0,0,102,0],
     "ReferenceUsage.differencingType": [0,0,0,0,116,0,0],
     "ReferenceUsage.directedFeature": [0,0,0,0,116,0,0],
     "ReferenceUsage.directedUsage": [0,0,0,0,116,0,0],
@@ -1085,7 +1085,7 @@
     "ReferenceUsage.qualifiedName": [16,0,0,0,0,0,0],
     "ReferenceUsage.redefines": [0,0,0,116,0,0,0],
     "ReferenceUsage.textualRepresentation": [0,0,0,0,116,0,0],
-    "ReferenceUsage.type": [0,0,116,0,0,0,0],
+    "ReferenceUsage.type": [14,0,0,0,0,102,0],
     "ReferenceUsage.unioningType": [0,0,0,0,116,0,0],
     "ReferenceUsage.usage": [0,0,0,0,19,97,0],
     "ReferenceUsage.value": [0,0,0,116,0,0,0],

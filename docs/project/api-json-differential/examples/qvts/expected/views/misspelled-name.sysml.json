@@ -11,15 +11,15 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 605,
+      "presentEqual": 614,
       "presentDifferent": 27,
-      "oursMissing": 38,
+      "oursMissing": 26,
       "pilotMissing": 29,
       "absentBoth": 667,
-      "indeterminate": 51,
+      "indeterminate": 54,
       "pilotNondeterministic": 0
     },
-    "unkeyedReferences": 83,
+    "unkeyedReferences": 86,
     "extensionProperties": 93,
     "duplicateElements": {
       "ours": 0,
@@ -36,11 +36,11 @@
   },
   "rows": {
     "AttributeUsage.aliasIds": [0,0,0,0,4,0,0],
-    "AttributeUsage.attributeDefinition": [0,0,4,0,0,0,0],
+    "AttributeUsage.attributeDefinition": [3,0,0,0,0,1,0],
     "AttributeUsage.chainingFeature": [0,0,0,0,4,0,0],
     "AttributeUsage.declaredName": [0,0,0,0,4,0,0],
     "AttributeUsage.declaredShortName": [0,0,0,0,4,0,0],
-    "AttributeUsage.definition": [0,0,4,0,0,0,0],
+    "AttributeUsage.definition": [3,0,0,0,0,1,0],
     "AttributeUsage.differencingType": [0,0,0,0,4,0,0],
     "AttributeUsage.directedFeature": [0,0,0,0,4,0,0],
     "AttributeUsage.directedUsage": [0,0,0,0,4,0,0],
@@ -133,7 +133,7 @@
     "AttributeUsage.qualifiedName": [4,0,0,0,0,0,0],
     "AttributeUsage.redefines": [0,0,0,4,0,0,0],
     "AttributeUsage.textualRepresentation": [0,0,0,0,4,0,0],
-    "AttributeUsage.type": [0,0,4,0,0,0,0],
+    "AttributeUsage.type": [3,0,0,0,0,1,0],
     "AttributeUsage.unioningType": [0,0,0,0,4,0,0],
     "AttributeUsage.usage": [0,0,0,0,4,0,0],
     "AttributeUsage.value": [0,0,0,4,0,0,0],
