@@ -352,8 +352,16 @@ func (r *Remote) store(id string, c *content) {
 	if err := c.writeTo(tmp); err != nil {
 		return
 	}
-	// A release another process cached meanwhile is the same content.
-	_ = os.Rename(tmp, filepath.Join(r.dir, id))
+	target := filepath.Join(r.dir, id)
+	if os.Rename(tmp, target) == nil {
+		return
+	}
+	// A release another process cached meanwhile is the same content; a
+	// directory that does not read back is what was fetched over, and is replaced.
+	if _, err := r.cached(id); err != nil {
+		_ = os.RemoveAll(target)
+		_ = os.Rename(tmp, target)
+	}
 }
 
 func (c *content) writeTo(dir string) error {

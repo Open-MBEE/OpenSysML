@@ -165,6 +165,33 @@ func TestRemoteFetchesAgainOverACacheThatNoLongerReads(t *testing.T) {
 	}
 }
 
+func TestRemoteRewritesACacheThatLostAFile(t *testing.T) {
+	for _, lost := range []string{cachedLibrary, cachedMetamodel} {
+		dir := t.TempDir()
+		r, requests := serve(t, dir, map[string][]byte{"2024-07": goodArchive(t)})
+		if _, err := r.Set(t.Context(), "2024-07"); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.RemoveAll(filepath.Join(dir, "2024-07", lost)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Set(t.Context(), "2024-07"); err != nil || requests.Load() != 2 {
+			t.Fatalf("without %s: Set = %v after %d requests", lost, err, requests.Load())
+		}
+		// The next start reads the release without the network.
+		s, err := r.Set(t.Context(), "2024-07")
+		if err != nil || requests.Load() != 2 {
+			t.Fatalf("without %s: the cache was not rewritten: %v after %d requests", lost, err, requests.Load())
+		}
+		if a, err := s.Lookup("Lib::P"); err != nil || len(a.Declarations) != 1 {
+			t.Errorf("without %s: Lib::P = %+v, %v", lost, a, err)
+		}
+		if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+			t.Errorf("without %s: cache directory holds %v, %v", lost, entries, err)
+		}
+	}
+}
+
 func TestRemoteWithoutACacheDirectoryAnswersFromMemory(t *testing.T) {
 	r, requests := serve(t, "", map[string][]byte{"2024-07": goodArchive(t)})
 	c := NewCatalog(r)
