@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 3342,
+      "presentEqual": 3343,
       "presentDifferent": 144,
-      "oursMissing": 436,
+      "oursMissing": 435,
       "pilotMissing": 114,
       "absentBoth": 3347,
       "indeterminate": 51,
@@ -110,7 +110,7 @@
     "AnalysisCaseUsage.nestedVerificationCase": [0,0,0,0,1,0,0],
     "AnalysisCaseUsage.nestedView": [0,0,0,0,1,0,0],
     "AnalysisCaseUsage.nestedViewpoint": [0,0,0,0,1,0,0],
-    "AnalysisCaseUsage.objectiveRequirement": [0,0,1,0,0,0,0],
+    "AnalysisCaseUsage.objectiveRequirement": [1,0,0,0,0,0,0],
     "AnalysisCaseUsage.occurrenceDefinition": [1,0,0,0,0,0,0],
     "AnalysisCaseUsage.output": [1,0,0,0,0,0,0],
     "AnalysisCaseUsage.ownedAnnotation": [0,0,0,0,1,0,0],
