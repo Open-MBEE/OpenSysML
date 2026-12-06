@@ -40,6 +40,17 @@ func (o Outcome) Context() *Context { return o.ctx }
 // render alike, so the rendering is the outcome's identity. An object is spelled
 // by its type and what its features hold, never by the id its run gave it.
 func (o Outcome) String() string {
+	return o.spelled(o.RenderedOutputs())
+}
+
+// Reported is String with every output as the run's unit system reports it. It is what a
+// reader is shown and never the outcome's identity, which no unit system moves.
+func (o Outcome) Reported() string {
+	return o.spelled(o.ReportedOutputs())
+}
+
+// spelled renders the outcome's observables around its outputs as they are spelled.
+func (o Outcome) spelled(outputs []OutcomeOutput) string {
 	if o.Err != nil {
 		return "error: " + o.Err.Error()
 	}
@@ -53,7 +64,7 @@ func (o Outcome) String() string {
 	if len(o.StateVisits) > 0 {
 		parts = append(parts, "visits "+strings.Join(o.StateVisits, ", "))
 	}
-	for _, out := range o.RenderedOutputs() {
+	for _, out := range outputs {
 		parts = append(parts, out.Name+" = "+out.Text)
 	}
 	if len(parts) == 0 {
@@ -66,7 +77,13 @@ func (o Outcome) String() string {
 // is spelled once, the second mention being its number in the outcome. A graph
 // is opened to the bounds the wire serializes one to.
 func (o Outcome) RenderedOutputs() []OutcomeOutput {
-	return o.outputsSpelled(func(name string) string { return name }, true)
+	return o.outputsSpelled(func(name string) string { return name }, true, false)
+}
+
+// ReportedOutputs is RenderedOutputs with every computed quantity in the unit the run's
+// unit system reports it in.
+func (o Outcome) ReportedOutputs() []OutcomeOutput {
+	return o.outputsSpelled(func(name string) string { return name }, true, true)
 }
 
 // identity is the outcome's identity: its rendering with every name quoted, so a
@@ -83,21 +100,22 @@ func (o Outcome) identity() string {
 	for _, visit := range o.StateVisits {
 		parts = append(parts, "visit "+strconv.Quote(visit))
 	}
-	for _, out := range o.outputsSpelled(strconv.Quote, false) {
+	for _, out := range o.outputsSpelled(strconv.Quote, false, false) {
 		parts = append(parts, out.Name+" = "+out.Text)
 	}
 	return strings.Join(parts, "; ")
 }
 
 // outputsSpelled spells the outputs in name order, every name and type name
-// written by names, the object graph to the wire's bounds if bounded.
-func (o Outcome) outputsSpelled(names func(string) string, bounded bool) []OutcomeOutput {
+// written by names, the object graph to the wire's bounds if bounded, computed
+// quantities as the run's unit system reports them if reported.
+func (o Outcome) outputsSpelled(names func(string) string, bounded, reported bool) []OutcomeOutput {
 	sorted := make([]string, 0, len(o.Outputs))
 	for name := range o.Outputs {
 		sorted = append(sorted, name)
 	}
 	sort.Strings(sorted)
-	speller := &objectSpeller{ctx: o.ctx, names: names, bounded: bounded, numbers: make(map[int64]int)}
+	speller := &objectSpeller{ctx: o.ctx, names: names, bounded: bounded, reported: reported, numbers: make(map[int64]int)}
 	outputs := make([]OutcomeOutput, 0, len(sorted))
 	for _, name := range sorted {
 		outputs = append(outputs, OutcomeOutput{Name: names(name), Text: speller.value(o.Outputs[name], 0)})
@@ -198,7 +216,9 @@ type objectSpeller struct {
 	ctx     *Context
 	names   func(string) string
 	bounded bool
-	numbers map[int64]int
+	// reported spells a computed quantity in the unit the context's unit system reports it in.
+	reported bool
+	numbers  map[int64]int
 }
 
 // value spells a value, opening the objects it holds to depth.
@@ -233,6 +253,9 @@ func (s *objectSpeller) value(v Value, depth int) string {
 		return "Set{" + s.elements(v.Set().Elements(), depth) + "}"
 	case ValArray:
 		return v.Array().Format(func(element Value) string { return s.value(element, depth) })
+	}
+	if s.reported {
+		v = s.ctx.Reported(v)
 	}
 	return FormatValue(v)
 }

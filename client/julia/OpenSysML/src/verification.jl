@@ -209,8 +209,12 @@ function _case_evaluations(entries, graph=Dict{Int64,Instance}())
         Bool(get(e, "tied", false))) for e in entries]
 end
 
-"""Evaluate a calculation with positional arguments."""
-function calc(model::Model, symbol_id::AbstractString; arguments=Any[], engine=nothing)
+"""
+Evaluate a calculation with positional arguments. `unit_system` (`"si"` or `"us-customary"`)
+reports computed quantities in that unit system.
+"""
+function calc(model::Model, symbol_id::AbstractString; arguments=Any[], engine=nothing,
+              unit_system=nothing)
     conn = model.connection
     require_capability(conn, CAPABILITY_VERIFICATION)
     _engine_preflight(conn, engine)
@@ -223,6 +227,7 @@ function calc(model::Model, symbol_id::AbstractString; arguments=Any[], engine=n
         push!(needed, CAPABILITY_ENGINES)
     request = Dict{String,Any}("modelHash" => model.hash, "symbolId" => String(symbol_id),
         "arguments" => encoded, "engine" => engine === nothing || engine == "auto" ? "" : String(engine))
+    _unit_system!(conn, request, unit_system)
     answer = _translate(; capabilities=Tuple(needed), connection=conn) do
         call(conn, "EvaluateCalc", request)
     end
@@ -237,7 +242,8 @@ end
 
 function _analysis_request(model::Model, symbol_id; subject=nothing, arguments=Any[],
                            named_arguments=Dict(), schedule=nothing, engine=nothing,
-                           allow_exploration=false, tool_dry_run::Bool=false)
+                           allow_exploration=false, tool_dry_run::Bool=false,
+                           unit_system=nothing)
     conn = model.connection
     _is_exploring(schedule) && !allow_exploration &&
         throw(ArgumentError("schedule $(repr(String(schedule))) answers with every outcome, not one run's result: use explore_analysis"))
@@ -264,6 +270,7 @@ function _analysis_request(model::Model, symbol_id; subject=nothing, arguments=A
         "schedule" => schedule === nothing ? "" : String(schedule),
         "engine" => engine === nothing || engine == "auto" ? "" : String(engine))
     tool_dry_run && (request["toolDryRun"] = true)
+    _unit_system!(conn, request, unit_system)
     answer = _translate(; capabilities=Tuple(needed), connection=conn) do
         call(conn, "RunAnalysis", request)
     end
@@ -288,18 +295,19 @@ end
 
 """
     run_analysis(model, symbol_id; subject, arguments, named_arguments, schedule, engine,
-                 tool_dry_run=false)
+                 tool_dry_run=false, unit_system=nothing)
 
-Run an analysis case once and return outputs and verdicts. `tool_dry_run=true` runs the case
+Run an analysis case once and return outputs and verdicts. `unit_system` (`"si"` or
+`"us-customary"`) reports computed quantities in that unit system. `tool_dry_run=true` runs the case
 only to its first external tool call and answers what the tool would be given, as
 `sysml -tool-dry-run` does, in the result's `tool_dry_run` (a `ToolDryRun`) with no outputs.
 """
 function run_analysis(model::Model, symbol_id::AbstractString; subject=nothing,
                       arguments=Any[], named_arguments=Dict(), schedule=nothing, engine=nothing,
-                      tool_dry_run::Bool=false)
+                      tool_dry_run::Bool=false, unit_system=nothing)
     answer = _analysis_request(model, symbol_id; subject=subject, arguments=arguments,
         named_arguments=named_arguments, schedule=schedule, engine=engine,
-        tool_dry_run=tool_dry_run)
+        tool_dry_run=tool_dry_run, unit_system=unit_system)
     message = String(get(answer, "error", ""))
     partial = any(!isempty(get(answer, key, Any[])) for key in
                   ("outputs", "verdicts", "evaluations", "instances"))

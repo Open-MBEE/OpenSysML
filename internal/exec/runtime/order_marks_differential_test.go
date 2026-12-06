@@ -132,7 +132,7 @@ func markedAndVaryingOutputs(t *testing.T, conformanceDir, caseName string, expe
 	}
 	texts := make(map[string]map[string]bool)
 	for _, explored := range exploration.Outcomes {
-		for _, out := range explored.Outcome.outputsSpelled(func(name string) string { return name }, false) {
+		for _, out := range explored.Outcome.outputsSpelled(func(name string) string { return name }, false, false) {
 			if texts[out.Name] == nil {
 				texts[out.Name] = make(map[string]bool)
 			}

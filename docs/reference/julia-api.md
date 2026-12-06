@@ -170,6 +170,12 @@ explore_action(model, "Demo::action"; inputs=Dict(), engine=nothing)
 explore_state(model, "Demo::machine"; events=String[], engine=nothing)
 ```
 
+`unit_system="si"` or `"us-customary"` on `evaluate`, `calc`, `execute_action`,
+`explore_action`, `run_analysis` and `explore_analysis` reports every computed quantity in
+that system. It is `nothing` by default, changes no value or verdict, and requires the
+`unit_system` capability (`CAPABILITY_UNIT_SYSTEM`); a service without it is refused before
+the call.
+
 Engine, question, and schedule options are checked against their respective
 service capabilities before the RPC. An `Exploration` carries in `coverage` the
 `Coverage` of every run, not only each outcome's witness: the states entered and

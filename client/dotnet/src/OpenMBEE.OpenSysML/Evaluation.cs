@@ -23,4 +23,10 @@ public sealed record Evaluation
 
     /// <summary>What the service reported with it.</summary>
     public ValueList<Diagnostic> Diagnostics { get; }
+
+    /// <summary>
+    /// The unit system the service reported the computed quantities in, <c>si</c> or <c>us-customary</c>; null when
+    /// <see cref="EvalOptions.UnitSystem"/> named none, and the quantities are in the units their operations gave.
+    /// </summary>
+    public string? UnitSystem { get; init; }
 }
