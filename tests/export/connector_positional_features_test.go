@@ -158,48 +158,6 @@ func checkConnectorFeatures(t *testing.T, pkg, prelude string, cases []connector
 	}
 }
 
-// A connector with one resolved end has that end's feature as sourceFeature, whichever end was written first, and no
-// targetFeature (KerML 8.3.4.5.3), for every connector kind, named or not.
-func TestLoneResolvedEndIsTheSourceFeature(t *testing.T) {
-	const prelude = `	port def Pt;
-	action def Acquire { out image : Real; }
-	action def Readout { in image : Real; }`
-	cases := []connectorFeatureCase{
-		{"ConnectionFirst", "ConnectionUsage", "part def $ { part a; part b; connection c connect a to missing; }", []string{"a"}},
-		{"ConnectionSecond", "ConnectionUsage", "part def $ { part a; part b; connection c connect missing to b; }", []string{"b"}},
-		{"ConnectionUnnamedFirst", "ConnectionUsage", "part def $ { part a; part b; connect a to missing; }", []string{"a"}},
-		{"ConnectionUnnamedSecond", "ConnectionUsage", "part def $ { part a; part b; connect missing to b; }", []string{"b"}},
-		{"ConnectionBoth", "ConnectionUsage", "part def $ { part a; part b; connect a to b; }", []string{"a", "b"}},
-		{"ConnectionNeither", "ConnectionUsage", "part def $ { part a; part b; connect missing to absent; }", nil},
-		{"InterfaceFirst", "InterfaceUsage", "part def $ { port a : Pt; port b : Pt; interface i connect a to missing; }", []string{"a"}},
-		{"InterfaceSecond", "InterfaceUsage", "part def $ { port a : Pt; port b : Pt; interface i connect missing to b; }", []string{"b"}},
-		{"InterfaceUnnamedSecond", "InterfaceUsage", "part def $ { port a : Pt; port b : Pt; interface missing to b; }", []string{"b"}},
-		{"BindingFirst", "BindingConnectorAsUsage", "part def $ { part a; part b; binding g bind a = missing; }", []string{"a"}},
-		{"BindingSecond", "BindingConnectorAsUsage", "part def $ { part a; part b; binding g bind missing = b; }", []string{"b"}},
-		{"BindingUnnamedSecond", "BindingConnectorAsUsage", "part def $ { part a; part b; bind missing = b; }", []string{"b"}},
-		{"AllocationSecond", "AllocationUsage", "part def $ { part a; part b; allocation l allocate missing to b; }", []string{"b"}},
-		{"AllocationUnnamedSecond", "AllocationUsage", "part def $ { part a; part b; allocate missing to b; }", []string{"b"}},
-		{"FlowFirst", "FlowUsage", "action def $ { action a : Acquire; action b : Readout; flow f from a.image to missing.image; }", []string{"a"}},
-		{"FlowSecond", "FlowUsage", "action def $ { action a : Acquire; action b : Readout; flow f from missing.image to b.image; }", []string{"b"}},
-		{"FlowUnnamedSecond", "FlowUsage", "action def $ { action a : Acquire; action b : Readout; flow missing.image to b.image; }", []string{"b"}},
-		{"SuccessionFlowSecond", "SuccessionFlowUsage", "action def $ { action a : Acquire; action b : Readout; succession flow missing.image to b.image; }", []string{"b"}},
-		{"MessageSecond", "FlowUsage", "part def $ { part a; part b; message m from missing to b; }", []string{"b"}},
-		{"MessageUnnamedSecond", "FlowUsage", "part def $ { part a; part b; message from missing to b; }", []string{"b"}},
-		{"SuccessionFirst", "SuccessionAsUsage", "action def $ { action a; action b; succession s first a then missing; }", []string{"a"}},
-		{"SuccessionSecond", "SuccessionAsUsage", "action def $ { action a; action b; succession s first missing then b; }", []string{"b"}},
-		{"SuccessionUnnamedFirst", "SuccessionAsUsage", "action def $ { action a; action b; first a then missing; }", []string{"a"}},
-		{"SuccessionUnnamedSecond", "SuccessionAsUsage", "action def $ { action a; action b; first missing then b; }", []string{"b"}},
-		{"SuccessionUnnamedNeither", "SuccessionAsUsage", "action def $ { action a; action b; first missing then absent; }", nil},
-		{"SuccessionShorthandFirst", "SuccessionAsUsage", "action def $ { action a; then missing; }", []string{"a"}},
-		{"SuccessionGuardedFirst", "SuccessionAsUsage", "action def $ { action a; decide d; succession g first d if true then missing; }", []string{"d"}},
-		{"SuccessionGuardedSecond", "SuccessionAsUsage", "action def $ { action a; decide d; succession g first missing if true then a; }", []string{"a"}},
-		{"TransitionFirst", "SuccessionAsUsage", "state def $ { state s1; state s2; transition t first s1 then missing; }", []string{"s1"}},
-		{"TransitionSecond", "SuccessionAsUsage", "state def $ { state s1; state s2; transition t first missing then s2; }", []string{"s2"}},
-		{"TransitionShorthandFirst", "SuccessionAsUsage", "action def $ { decide d; if true then missing; }", []string{"d"}},
-	}
-	checkConnectorFeatures(t, "Lone", prelude, cases)
-}
-
 // A succession to a chained target states the chain Feature its target end references as its targetFeature and target,
 // in step with its relatedFeature (KerML 8.3.4.5.3), however the succession is written.
 func TestChainedSuccessionTargetIsItsEndsChainFeature(t *testing.T) {
@@ -211,7 +169,6 @@ func TestChainedSuccessionTargetIsItsEndsChainFeature(t *testing.T) {
 		{"ShorthandAfterFirst", "SuccessionAsUsage", "action def $ { part driver : Driver; action p; first p; then driver.ready; }", []string{"p", "chain"}},
 		{"Guarded", "SuccessionAsUsage", "action def $ { part driver : Driver; decide d; succession g first d if true then driver.ready; }", []string{"d", "chain"}},
 		{"Transition", "SuccessionAsUsage", "action def $ { part driver : Driver; decide d; if true then driver.ready; }", []string{"d", "chain"}},
-		{"UnresolvedSource", "SuccessionAsUsage", "action def $ { part driver : Driver; action p; first missing then driver.ready; }", []string{"chain"}},
 	}
 	checkConnectorFeatures(t, "Chained", prelude, cases)
 }

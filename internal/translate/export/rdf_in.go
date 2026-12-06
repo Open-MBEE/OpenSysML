@@ -53,6 +53,8 @@ type element struct {
 	// declaredID marks an id that came from an explicit ElementId annotation,
 	// which the notation must state again: it may equal the derived id.
 	declaredID bool
+	// declaredAbout marks that annotation as an `about`-form one, written beside the element and not in its body.
+	declaredAbout bool
 	// local marks a declaration inside an expression body: no member of a
 	// namespace, so it has no qualified name and its id is its position.
 	local bool
@@ -646,7 +648,7 @@ func literalDatatypes(metaclass, predicate string) []string {
 	switch {
 	case isIndexProperty(predicate), IsSourceRangeProperty(predicate):
 		return integerLiterals
-	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
+	case strings.HasPrefix(name, "is"), name == xHasBody, name == xStatedDefaults, name == xDeclaredID, name == xDeclaredIDAbout, name == xHasEffect, name == xBracedEffect, name == xConjugatedTyping, name == xSourceMultiplicityBeforeThen,
 		name == xNoteOwnLine, name == xNoteTail, name == xNoteTrailing:
 		return booleanLiterals
 	case strings.HasPrefix(predicate, rdf.SysML) && (name == pLowerBound || name == pUpperBound):
@@ -955,6 +957,7 @@ func (d *decoder) readElement(subject rdf.Term) (*element, error) {
 		el.elementID = rdf.EncodeElementID(el.qname)
 	}
 	el.declaredID = d.boolOf(el, rdf.OpenSysML+xDeclaredID)
+	el.declaredAbout = d.boolOf(el, rdf.OpenSysML+xDeclaredIDAbout)
 	el.projectID, _ = d.stringOf(el, rdf.OpenSysML+xProjectID)
 	el.branch, _ = d.stringOf(el, rdf.OpenSysML+xBranch)
 	el.org, _ = d.stringOf(el, rdf.OpenSysML+xOrg)
@@ -2010,7 +2013,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 					rebuilt = append(rebuilt, child)
 				}
 			}
-			about, err := d.memberNodeAnnotations(rebuilt)
+			about, err := d.memberNodeAnnotations(rebuilt, children)
 			if err != nil {
 				return err
 			}
@@ -2063,12 +2066,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
 	annotations := d.identityAnnotations(el)
-	if d.aboutWritten[el] {
-		// The body the node is a member of states its identity: a send's own
-		// body would hold the annotation at the position its payload has.
-		annotations = nil
-	}
-	about, err := d.memberNodeAnnotations(children)
+	about, err := d.memberNodeAnnotations(children, children)
 	if err != nil {
 		return err
 	}
@@ -2152,8 +2150,12 @@ func (a identityAnnotation) about(name string) string {
 }
 
 // identityAnnotations re-materializes the identity the graph states as the
-// annotations the notation declares it with, written in the element's body.
+// annotations the notation declares it with, written in the element's body:
+// none where the body the element is a member of states its identity `about` it.
 func (d *decoder) identityAnnotations(el *element) []string {
+	if d.aboutWritten[el] {
+		return nil
+	}
 	var out []string
 	for _, a := range d.identityOf(el) {
 		out = append(out, a.inline())
@@ -2179,13 +2181,25 @@ func (d *decoder) headFeatureAnnotations(feature *element, what string) ([]strin
 // bodilessNodes names the action nodes whose notation takes no body of their own, as a refusal says them.
 var bodilessNodes = map[string]string{mIfAction: "if action", mWhileLoop: "loop", mForLoop: "loop"}
 
-// memberNodeAnnotations writes the identity of each member node taking no body of its own, and of a named assignment or
-// send, `about` it, for the head of the body the members are in: between two members it would end their `then` chain.
-func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
+// memberNodeAnnotations writes `about` it the identity of each member node taking no body of its own, named assignment or
+// send, and named member whose id the graph says was declared so, for the head of the body the siblings are the members of.
+func (d *decoder) memberNodeAnnotations(members, siblings []*element) ([]string, error) {
 	var out []string
 	for _, member := range members {
+		if member.metaclass == mTransition {
+			about, err := d.effectAnnotations(member, siblings)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, about...)
+		}
+		member = d.performedBy(member)
 		form, bodiless := bodilessNodes[member.metaclass]
-		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment {
+		if !bodiless && member.metaclass != mSend && member.metaclass != mAssignment && !member.declaredAbout {
+			continue
+		}
+		// A name an earlier sibling says is that sibling's: the member states its identity itself, or has no notation.
+		if d.nameSaidEarlier(member, siblings) {
 			continue
 		}
 		about, named := d.aboutAnnotations(member)
@@ -2198,6 +2212,62 @@ func (d *decoder) memberNodeAnnotations(members []*element) ([]string, error) {
 		if len(about) > 0 {
 			d.aboutWritten[member] = true
 			out = append(out, about...)
+		}
+	}
+	return out, nil
+}
+
+// performedBy is the one action a state's subaction membership owns, which its keyword is written ahead of, and
+// any other member itself.
+func (d *decoder) performedBy(member *element) *element {
+	if member.metaclass == mSubaction && len(member.children) == 1 {
+		return member.children[0]
+	}
+	return member
+}
+
+// nameSaidEarlier reports whether a sibling ahead of member declares the name an `about` annotation
+// would say for it, as its name or short name: the annotation would then be about that sibling.
+func (d *decoder) nameSaidEarlier(member *element, siblings []*element) bool {
+	name, ok := d.aboutName(member)
+	if !ok {
+		return false
+	}
+	for _, other := range siblings {
+		other = d.performedBy(other)
+		if other == member {
+			return false
+		}
+		for _, property := range []string{rdf.SysML + pDeclaredName, rdf.SysML + pDeclaredShortName} {
+			if said, named := d.nameOf(other, property); named && nameText(said) == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// effectAnnotations writes `about` it the identity of each effect of a named transition whose id the
+// graph says was declared so, by the name the transition gives it; a name an earlier sibling says is that
+// sibling's, and the effects of such a transition state their identity themselves.
+func (d *decoder) effectAnnotations(transition *element, siblings []*element) ([]string, error) {
+	owner, ok := d.aboutName(transition)
+	if !ok || d.nameSaidEarlier(transition, siblings) {
+		return nil, nil
+	}
+	effect, _, _, _, err := d.transitionMembers(transition)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, member := range effect {
+		name, named := d.aboutName(member)
+		if !named || !member.declaredAbout || d.nameSaidEarlier(member, effect) {
+			continue
+		}
+		for _, a := range d.identityOf(member) {
+			d.aboutWritten[member] = true
+			out = append(out, a.about(owner+"::"+name))
 		}
 	}
 	return out, nil
@@ -2218,17 +2288,27 @@ func (d *decoder) aboutAnnotations(el *element) (out []string, named bool) {
 	if len(identity) == 0 {
 		return nil, true
 	}
-	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
-	if !ok {
-		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
-	}
+	name, ok := d.aboutName(el)
 	if !ok {
 		return nil, false
 	}
 	for _, a := range identity {
-		out = append(out, a.about(nameText(name)))
+		out = append(out, a.about(name))
 	}
 	return out, true
+}
+
+// aboutName is the name an `about` annotation says an element by: its name or, failing that, its short name, or
+// the name it inherits where its id was declared `about` it, which then named it so.
+func (d *decoder) aboutName(el *element) (string, bool) {
+	name, ok := d.nameOf(el, rdf.SysML+pDeclaredName)
+	if !ok {
+		name, ok = d.nameOf(el, rdf.SysML+pDeclaredShortName)
+	}
+	if !ok && el.declaredAbout {
+		name, ok = d.nameOf(el, rdf.SysML+pName)
+	}
+	return nameText(name), ok
 }
 
 // identityOf is the identity the notation must declare: a ProjectRef on a scope root,

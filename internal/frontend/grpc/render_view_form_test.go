@@ -188,7 +188,7 @@ func TestRenderViewFormLinksTheSourceOfAFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderView: %v", err)
 	}
-	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
+	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" render="depth=0" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
 		t.Errorf("draw.io lacks %s:\n%s", want, drawio.Text)
 	}
 
