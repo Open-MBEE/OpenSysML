@@ -86,7 +86,7 @@
         "digest": "sha256:d0a7ff29d50afb30ccc94978bbcaa7beabd36e8417c5441269e04a659ed39b60"
       }
     ],
-    "recorded": "2026-12-04"
+    "recorded": "2026-12-06"
   },
   "totals": {
     "files": 945,
@@ -510,14 +510,14 @@
             },
             {
               "line": 15,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 16,
-              "severity": "error",
-              "category": "unmapped",
+              "severity": "warning",
+              "category": "kind-mismatch",
               "count": 1
             },
             {
@@ -18554,11 +18554,6 @@
     {
       "side": "opensysml",
       "message": "Duplicate of inherited member name 'limit' from R",
-      "count": 2
-    },
-    {
-      "side": "opensysml",
-      "message": "operator '+' is not defined for String and Natural",
       "count": 2
     },
     {
