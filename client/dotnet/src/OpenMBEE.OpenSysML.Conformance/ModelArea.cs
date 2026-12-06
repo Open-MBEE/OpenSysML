@@ -208,6 +208,7 @@ internal static class ModelArea
             var evaluation = await model.EvaluateAsync(request.Expression, options, cancellationToken).ConfigureAwait(false);
             response.Result = Rendering.Value(evaluation.Result);
             response.Diagnostics.AddRange(Rendering.Diagnostics(evaluation.Diagnostics));
+            response.UnitSystem = evaluation.UnitSystem ?? string.Empty;
         }
         catch (ModelException failure)
         {

@@ -23,23 +23,27 @@ public sealed class ModelUnitSystemTests
     public async Task AUnitSystemIsSentOnlyWhenNamed(ClientWire wire)
     {
         using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities.Append(Capabilities.UnitSystem).Distinct()] }
-            .On("Evaluate", Wire.EvaluateRequest.Parser, _ => new Wire.EvaluateResponse { Result = new Wire.Value { IntValue = 2 } })
-            .On("EvaluateCalc", Wire.EvaluateCalcRequest.Parser, _ => new Wire.EvaluateCalcResponse { Result = new Wire.Value { IntValue = 2 } })
-            .On("ExecuteAction", Wire.ExecuteActionRequest.Parser, _ => new Wire.ExecuteActionResponse())
-            .On("RunAnalysis", Wire.RunAnalysisRequest.Parser, _ => new Wire.RunAnalysisResponse());
+            .On("Evaluate", Wire.EvaluateRequest.Parser, request => new Wire.EvaluateResponse { Result = new Wire.Value { IntValue = 2 }, UnitSystem = request.UnitSystem })
+            .On("EvaluateCalc", Wire.EvaluateCalcRequest.Parser, request => new Wire.EvaluateCalcResponse { Result = new Wire.Value { IntValue = 2 }, UnitSystem = request.UnitSystem })
+            .On("ExecuteAction", Wire.ExecuteActionRequest.Parser, request => new Wire.ExecuteActionResponse { UnitSystem = request.UnitSystem })
+            .On("RunAnalysis", Wire.RunAnalysisRequest.Parser, request => new Wire.RunAnalysisResponse { UnitSystem = request.UnitSystem });
         await using var connection = await FakeConnection.OpenAsync(handler);
         var model = connection.ModelByHash(Hash);
         var token = TestContext.Current.CancellationToken;
 
-        await model.EvaluateAsync("1 + 1", cancellationToken: token);
-        await model.EvaluateAsync("1 + 1", new EvalOptions { UnitSystem = Named }, token);
-        await model.CalcAsync("U::Total", cancellationToken: token);
-        await model.CalcAsync("U::Total", options: new CalcOptions { UnitSystem = Named }, cancellationToken: token);
-        await model.ExecuteActionAsync("U::Sum", cancellationToken: token);
-        await model.ExecuteActionAsync("U::Sum", options: new RunOptions { UnitSystem = Named }, cancellationToken: token);
-        await model.RunAnalysisAsync("U::Reach", cancellationToken: token);
-        await model.RunAnalysisAsync("U::Reach", new AnalysisOptions { UnitSystem = Named }, token);
+        string?[] reported =
+        [
+            (await model.EvaluateAsync("1 + 1", cancellationToken: token)).UnitSystem,
+            (await model.EvaluateAsync("1 + 1", new EvalOptions { UnitSystem = Named }, token)).UnitSystem,
+            (await model.CalcAsync("U::Total", cancellationToken: token)).UnitSystem,
+            (await model.CalcAsync("U::Total", options: new CalcOptions { UnitSystem = Named }, cancellationToken: token)).UnitSystem,
+            (await model.ExecuteActionAsync("U::Sum", cancellationToken: token)).UnitSystem,
+            (await model.ExecuteActionAsync("U::Sum", options: new RunOptions { UnitSystem = Named }, cancellationToken: token)).UnitSystem,
+            (await model.RunAnalysisAsync("U::Reach", cancellationToken: token)).UnitSystem,
+            (await model.RunAnalysisAsync("U::Reach", new AnalysisOptions { UnitSystem = Named }, token)).UnitSystem,
+        ];
 
+        Assert.Equal([null, Named, null, Named, null, Named, null, Named], reported);
         string[] sent = [string.Empty, Named];
         Assert.Equal(sent, handler.RequestsFor("Evaluate").Select(request => request.Message(Wire.EvaluateRequest.Parser).UnitSystem));
         Assert.Equal(sent, handler.RequestsFor("EvaluateCalc").Select(request => request.Message(Wire.EvaluateCalcRequest.Parser).UnitSystem));

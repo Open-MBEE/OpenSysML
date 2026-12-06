@@ -55,6 +55,7 @@ internal static class ExecutionArea
                 var exploration = await model.ExploreActionAsync(request.ActionSymbolId, inputs, options, cancellationToken).ConfigureAwait(false);
                 response.Outcomes.AddRange(Rendering.Outcomes(exploration));
                 response.Exploration = Rendering.ExplorationStatus(exploration);
+                response.UnitSystem = exploration.UnitSystem ?? string.Empty;
             }
             else
             {

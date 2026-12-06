@@ -60,7 +60,7 @@ public sealed partial class Model
         CancellationToken cancellationToken = default)
     {
         var response = await ActionAsync(actionSymbolId, inputs, options, explore: true, cancellationToken).ConfigureAwait(false);
-        return ExecutionWire.Exploration(response.Outcomes, response.Exploration, Standing.None, ExecuteActionMethod);
+        return ExecutionWire.Exploration(response.Outcomes, response.Exploration, Standing.None, ExecuteActionMethod) with { UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem) };
     }
 
     /// <summary>Runs a state machine once, under one schedule, as <c>sysml -state</c> does.</summary>

@@ -101,7 +101,7 @@ public sealed partial class Model
             throw TransportException.Malformed(EvaluateMethod, $"neither a value nor a failure for {expression}");
         }
 
-        return new Evaluation(ValueWire.FromWire(response.Result, EvaluateMethod, "result"), diagnostics);
+        return new Evaluation(ValueWire.FromWire(response.Result, EvaluateMethod, "result"), diagnostics) { UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem) };
     }
 
     /// <summary>Builds an object of a part definition or usage, and every object reachable from it.</summary>

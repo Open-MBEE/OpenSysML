@@ -69,7 +69,10 @@ public sealed partial class Model
             response.Result is { } result ? ValueWire.FromWire(result, EvaluateCalcMethod, "result") : null,
             VerificationWire.Outputs(response.Outputs, EvaluateCalcMethod, "outputs"),
             diagnostics,
-            standing);
+            standing)
+        {
+            UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem),
+        };
     }
 
     /// <summary>
@@ -121,7 +124,10 @@ public sealed partial class Model
             response.Outcomes,
             response.Exploration,
             ExecutionWire.StandingOf(response.Engine, response.Strength, response.Bounds),
-            RunAnalysisMethod);
+            RunAnalysisMethod) with
+        {
+            UnitSystem = ExecutionWire.UnitSystemOf(response.UnitSystem),
+        };
     }
 
     /// <summary>

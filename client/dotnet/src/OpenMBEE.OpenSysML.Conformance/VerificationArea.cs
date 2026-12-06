@@ -185,6 +185,7 @@ internal static class VerificationArea
                     Engine = exploration.Standing.Engine,
                     Strength = exploration.Standing.Strength,
                     Bounds = { Rendering.Bounds(exploration.Standing) },
+                    UnitSystem = exploration.UnitSystem ?? string.Empty,
                 });
             }
 
