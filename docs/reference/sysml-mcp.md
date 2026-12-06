@@ -447,8 +447,13 @@ OMG submission team publishes it in the
 `reference_releases` names the release this build carries (its tag, commit and metamodel version),
 `reference_lookup` reads one name — a metaclass with its own and inherited properties, an
 enumeration, a property as `Class::property`, or a standard library declaration by qualified name,
-with its file, line and declaration text — and `reference_search` finds names by a part of them.
-Every answer states the release it was read from and links its source at that release's tag. The
+with its file, line and declaration text — and `reference_search` finds names by a part of them,
+or by a part of the qualified name when the query holds `::`. A metaclass may be qualified by the
+reflective package that holds it (`SysML::PartUsage`, `KerML::Feature`, not `KerML::PartUsage`).
+Every answer states the release it was read from and links its source at that release's tag; a
+declaration of a bundled OpenSysML extension library links its file at the commit of the
+[extension libraries' repository](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) the
+build vendors. The
 bundled release is read from the binary, with no network, and is the published library whatever
 `OPENSYSML_LIBRARY_PATH` names.
 
@@ -457,9 +462,12 @@ A lookup may name another release by its tag (`"release": "2025-12"`) where the 
 `reference_releases` reports which. The server then downloads that tag's archive from GitHub
 (`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
 library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
-later lookups of that release from there. Only a name of the form of a release tag is fetched, from
-that one repository. Models are still analyzed against the bundled release: a fetched one is
-reference material only.
+later lookups of that release from there; the servers of one process share the fetched releases.
+Only a name of the form of a release tag is fetched, from that one repository, and an archive that
+decompresses to more than 2 GiB is refused. A release before 2023-02 reports metamodel version
+`2.0`, and an early one whose metamodel does not read (2019-12, for one) is refused with the
+reason. With fetching on, `reference_lookup` and `reference_search` declare themselves open-world.
+Models are still analyzed against the bundled release: a fetched one is reference material only.
 
 ### `session`
 
