@@ -125,7 +125,7 @@ func queryBase(index *symbols.Index) *symbols.Symbol {
 	if index == nil {
 		return nil
 	}
-	matches := symbols.PreferDeclared(index.LookupQualified(queryBaseFQN))
+	matches := symbols.PreferDeclared(index.LookupLibrary(queryBaseFQN))
 	if len(matches) != 1 {
 		return nil
 	}

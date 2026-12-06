@@ -562,7 +562,7 @@ func (ctx *Context) librarySymbol(fqn string) *symbols.Symbol {
 		return sym
 	}
 	var found *symbols.Symbol
-	for _, sym := range ctx.model.resolver.Index().LookupQualified(fqn) {
+	for _, sym := range ctx.model.resolver.Index().LookupLibrary(fqn) {
 		if ctx.libraryDeclared(sym) {
 			found = sym
 			break

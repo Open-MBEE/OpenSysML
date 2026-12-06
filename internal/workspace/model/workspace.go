@@ -1112,16 +1112,13 @@ func (w *Workspace) withIndexedMembersLocked(resolver *resolve.Resolver, scope *
 	return append(members, resolver.FeaturedMembersOf(scope, sym)...)
 }
 
-// readBelow returns what child's name reads as below sym: child, unless it is a library's member and
-// sym a model namespace of the library's name with members of its own under that name, then those.
+// readBelow returns what child's name reads as below sym: child, unless it is a library's member
+// and sym a model namespace of the library's name, then the members sym has under that name.
 func (w *Workspace) readBelow(resolver *resolve.Resolver, scope *symbols.Scope, sym, child *symbols.Symbol) []*symbols.Symbol {
 	if w.index.IsLibraryDocument(sym.DocName) || !w.index.IsLibraryDocument(child.DocName) {
 		return []*symbols.Symbol{child}
 	}
-	if read := resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name)); len(read) != 0 {
-		return read
-	}
-	return []*symbols.Symbol{child}
+	return resolver.MembersNamedIn(scope, sym, symbols.LastSegment(child.Name))
 }
 
 // semanticsLocked is the workspace's resolver with its model and argument typer, made

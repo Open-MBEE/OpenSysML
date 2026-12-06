@@ -6,7 +6,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
-// ResolveGlobal resolves a qualified name from the root namespace (KerML 8.2.3.5), each
+// ResolveGlobal resolves a qualified name as a reference at the root reads it (KerML 8.2.3.5), each
 // segment through the visible memberships of the one before; quiet, and nothing memoized under it.
 func (r *Resolver) ResolveGlobal(segments []string) []*symbols.Symbol {
 	var elements []*symbols.Symbol
@@ -49,7 +49,7 @@ func (r *Resolver) globalMembers(segments []string) []*symbols.Symbol {
 		if r.AliasNamesNothing(cur) {
 			return nil
 		}
-		all = r.membersNamed(nil, cur, name, true, nil)
+		all = r.membersNamed(nil, cur, name, false, nil)
 	}
 	return all
 }

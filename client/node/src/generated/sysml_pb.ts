@@ -7431,6 +7431,8 @@ export type MeasurementRef = Message<"sysml.MeasurementRef"> & {
    * measurement unit of the model that reduces to unit_term and that `unit`
    * spells, or the value is rejected.
    *
+   * An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
+   *
    * @generated from field: string unit_id = 3;
    */
   unitId: string;
@@ -7484,7 +7486,8 @@ export const UnitTermSchema: GenMessage<UnitTerm> = /*@__PURE__*/
  */
 export type UnitFactor = Message<"sysml.UnitFactor"> & {
   /**
-   * FQN of the base unit ("SI::m"), naming it across processes.
+   * Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+   * unit's normative element id where a unit of the model is declared under that FQN.
    *
    * @generated from field: string unit_id = 1;
    */
