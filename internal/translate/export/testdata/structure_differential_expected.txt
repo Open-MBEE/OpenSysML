@@ -474,8 +474,8 @@ root examples/spec-examples: models 474, skipped 37, matched 12858, unmatched 23
   Membership::memberElementId: equal 5444, different 0, symbol-missing 0, symbol-extra 3
   Membership::memberName: equal 5433, different 12, symbol-missing 0, symbol-extra 2
   Membership::memberShortName: equal 5424, different 0, symbol-missing 4, symbol-extra 19
-  Namespace::member: equal 5390, different 121, symbol-missing 1, symbol-extra 18
-  Namespace::membership: equal 5392, different 119, symbol-missing 1, symbol-extra 18
+  Namespace::member: equal 5389, different 122, symbol-missing 1, symbol-extra 18
+  Namespace::membership: equal 5391, different 120, symbol-missing 1, symbol-extra 18
   Namespace::ownedMember: equal 5498, different 32, symbol-missing 0, symbol-extra 0
   Namespace::ownedMembership: equal 5492, different 38, symbol-missing 0, symbol-extra 0
   OccurrenceUsage::individualDefinition: equal 613, different 0, symbol-missing 0, symbol-extra 117
@@ -502,7 +502,7 @@ root examples/spec-examples: models 474, skipped 37, matched 12858, unmatched 23
   Type::feature: equal 4428, different 109, symbol-missing 1, symbol-extra 18
   Type::featureMembership: equal 4429, different 108, symbol-missing 1, symbol-extra 18
   Type::inheritedFeature: equal 4451, different 86, symbol-missing 1, symbol-extra 18
-  Type::inheritedMembership: equal 4444, different 93, symbol-missing 1, symbol-extra 18
+  Type::inheritedMembership: equal 4443, different 94, symbol-missing 1, symbol-extra 18
   Type::input: equal 4522, different 15, symbol-missing 1, symbol-extra 18
   Type::isConjugated: equal 4551, different 5, symbol-missing 0, symbol-extra 0
   Type::output: equal 4537, different 0, symbol-missing 1, symbol-extra 18

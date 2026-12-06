@@ -3224,7 +3224,7 @@ func (e *encoder) symbolTerm(target *symbols.Symbol) rdf.Term {
 
 // fixedTerm is the subject of an element whose id its library's scheme fixes, or the zero term.
 func (e *encoder) fixedTerm(target *symbols.Symbol) rdf.Term {
-	info, ok := identity.Of(e.ids.model, e.res, target)
+	info, ok := identity.OfOver(e.ids.catalog, e.ids.model, e.res, target)
 	if !ok || !info.Fixed() {
 		return rdf.Term{}
 	}
@@ -3236,7 +3236,7 @@ func (e *encoder) fixedTerm(target *symbols.Symbol) rdf.Term {
 // scheme, or "" for any other element: linked hides a library element whose
 // qualified name the element stating it already claimed, which this answers anyway.
 func (e *encoder) normativeFQN(sym *symbols.Symbol) string {
-	info, ok := identity.Of(e.ids.model, e.res, sym)
+	info, ok := identity.OfOver(e.ids.catalog, e.ids.model, e.res, sym)
 	if !ok || !info.Fixed() {
 		return ""
 	}

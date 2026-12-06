@@ -315,10 +315,10 @@ ReferenceUsage::feature	139	symbol-51
 ReferenceUsage::featureMembership	139	symbol-51
 ReferenceUsage::featuringType	4	export-57
 ReferenceUsage::inheritedFeature	139	symbol-51
-ReferenceUsage::inheritedMembership	152	symbol-51
+ReferenceUsage::inheritedMembership	153	symbol-51
 ReferenceUsage::input	1	export-70
-ReferenceUsage::member	156	symbol-51
-ReferenceUsage::membership	156	symbol-51
+ReferenceUsage::member	157	symbol-51
+ReferenceUsage::membership	157	symbol-51
 ReferenceUsage::multiplicity	4	symbol-55
 ReferenceUsage::nestedUsage	1	symbol-53
 ReferenceUsage::ownedElement	8	symbol-02

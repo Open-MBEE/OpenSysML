@@ -11,9 +11,9 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 7939,
+      "presentEqual": 7940,
       "presentDifferent": 598,
-      "oursMissing": 410,
+      "oursMissing": 409,
       "pilotMissing": 257,
       "absentBoth": 9465,
       "indeterminate": 235,
@@ -4176,7 +4176,7 @@
     "VerificationCaseDefinition.member": [0,1,0,0,0,0,0],
     "VerificationCaseDefinition.membership": [0,1,0,0,0,0,0],
     "VerificationCaseDefinition.name": [1,0,0,0,0,0,0],
-    "VerificationCaseDefinition.objectiveRequirement": [0,0,1,0,0,0,0],
+    "VerificationCaseDefinition.objectiveRequirement": [1,0,0,0,0,0,0],
     "VerificationCaseDefinition.output": [1,0,0,0,0,0,0],
     "VerificationCaseDefinition.ownedAction": [0,0,0,0,1,0,0],
     "VerificationCaseDefinition.ownedAllocation": [0,0,0,0,1,0,0],

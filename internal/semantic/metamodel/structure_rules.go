@@ -5010,6 +5010,14 @@ func (e *Evaluator) structureChainTarget(element Element) ([]Element, bool) {
 	if !isFeature {
 		return nil, true
 	}
+	if symbol := e.structureLibrarySymbol(element); symbol != nil && e.model != nil {
+		// The semantic model, not the structure, holds a library feature's chainings.
+		links := e.model.ChainingFeatures(symbol)
+		if len(links) == 0 {
+			return nil, true
+		}
+		return []Element{ElementOf(links[len(links)-1])}, true
+	}
 	target, handled, ok := e.structureFeatureTarget(element)
 	if !handled || !ok || target.Kind != ElementValue {
 		return nil, false
