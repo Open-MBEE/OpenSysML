@@ -1145,9 +1145,13 @@ causes itemised under step 5. `Behavior::step` (0 equal / 257 different),
 (143 / 464), `Usage::nestedTransition`, `Definition::ownedTransition`,
 `Definition::ownedRequirement` were measured and withdrawn: the pilot's lists differ from the evaluator's in
 content or order and the difference is not yet adjudicated. `objectiveRequirement` is stated for a case
-whose objective is declared in its own body (SysML 8.3.22.2, 8.3.22.3); a case with none of its own stays
-unanswered, since the export reads implied-free and the library's objective reaches such a case only
-through its implied specialization. `Relationship::relatedElement`, `source` and
+that declares an objective or inherits one through a stated specialization (SysML 8.3.22.2, 8.3.22.3); a
+case whose only route to an objective is the implied library specialization stays unanswered, since the
+export reads implied-free. The pilot states the library's objective for such a case, 102 ours-missing
+values (`examples` 13, `pilot-examples` 36, `manual-examples` 16, `spec-examples` 13, `testdata` 9,
+`training` 7, `pilot-validation` 8): for `use case def 'Add Fuel'` in
+`examples/general-views-demo/use-cases.sysml`, which declares a subject and an actor only, it states
+`UseCases::UseCase::obj`. `Relationship::relatedElement`, `source` and
 `target` of a non-membership relationship were withdrawn because an import's library-membership end is
 derivable only on the first write, not after a read. `Expression::isModelLevelEvaluable`,
 `Import::importedElement`, `MetadataFeature::metaclass`, `EventOccurrenceUsage::eventOccurrence`,
