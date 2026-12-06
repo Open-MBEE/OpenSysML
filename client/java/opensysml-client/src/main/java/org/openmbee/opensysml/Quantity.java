@@ -86,7 +86,8 @@ public record Quantity(
   /**
    * One base unit of a reduction, raised to an exponent.
    *
-   * @param unitId FQN of the base unit ({@code "SI::m"})
+   * @param unitId identity of the base unit: its FQN ({@code "SI::metre"}), or a library unit's
+   *     element id where the model declares a unit under that FQN
    * @param exponent the exponent it is raised to
    */
   public record UnitFactor(String unitId, double exponent) {

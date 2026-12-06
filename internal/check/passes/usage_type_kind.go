@@ -182,7 +182,7 @@ func kindBases(model *semantics.Model, resolver *resolve.Resolver, usage *symbol
 	}
 	var bases []*symbols.Symbol
 	for _, fqn := range model.KindBaseFQNs(usage, isKerML) {
-		for _, base := range resolver.Index().LookupQualified(fqn) {
+		for _, base := range resolver.Index().LookupLibrary(fqn) {
 			if base != nil {
 				bases = append(bases, base)
 			}

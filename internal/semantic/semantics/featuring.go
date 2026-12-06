@@ -251,7 +251,7 @@ func (m *Model) impliedFeaturingType(owner, feature *symbols.Symbol, variable bo
 }
 
 func (m *Model) occurrenceSnapshots() *symbols.Symbol {
-	return m.typeByFQN(occurrenceSnapshotsFQN)
+	return m.libraryTypeByFQN(occurrenceSnapshotsFQN)
 }
 
 func sameFeaturingType(a, b FeaturingType) bool {

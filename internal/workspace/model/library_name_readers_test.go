@@ -1,0 +1,89 @@
+package model
+
+import (
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
+
+// A qualified name under a model package of a library package's name reads as a reference
+// by it resolves: the model package's member, or nothing where it brings none.
+func TestQualifiedNameUnderAModelPackageOfALibraryNameReadsAsItResolves(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("file:///model.sysml", []byte(`
+		package Other { part def Real { attribute mine = 1; } }
+		package ScalarValues { public import Other::Real; attribute def Boolean; }
+		package Use { attribute i : ScalarValues::Integer; }
+	`), 1)
+	err := ws.Read(func(r *Reading) error {
+		idx := r.Index()
+		declaredIn := func(syms []*symbols.Symbol) (workspace, library int) {
+			for _, sym := range syms {
+				if idx.IsLibraryDocument(sym.DocName) {
+					library++
+				} else {
+					workspace++
+				}
+			}
+			return workspace, library
+		}
+		for _, name := range []string{"ScalarValues::Integer", "ScalarValues::String", "ScalarValues::Integer::self"} {
+			if got := idx.LookupQualified(name); len(got) != 0 {
+				t.Errorf("%s reads as %d elements, want none: the model package brings no such member", name, len(got))
+			}
+		}
+		if workspace, library := declaredIn(idx.LookupQualified("ScalarValues::Real")); workspace != 1 || library != 0 {
+			t.Errorf("ScalarValues::Real reads as %d model and %d library elements, want the model's one", workspace, library)
+		}
+		// A name both declare stays both declarations'.
+		if workspace, _ := declaredIn(idx.LookupQualified("ScalarValues::Boolean")); workspace != 1 {
+			t.Errorf("ScalarValues::Boolean reads as %d model elements, want the model's one", workspace)
+		}
+		for _, name := range []string{"ScalarValues::Integer", "ScalarValues::Real", "ScalarValues::Boolean"} {
+			if workspace, library := declaredIn(idx.LookupLibrary(name)); workspace != 0 || library != 1 {
+				t.Errorf("the library's %s reads as %d model and %d library elements, want the library's one", name, workspace, library)
+			}
+		}
+		if workspace, library := declaredIn(idx.LookupLibrary("Other::Real")); workspace != 1 || library != 0 {
+			t.Errorf("Other::Real, which no library declares, reads as %d model and %d library elements", workspace, library)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := ws.Document("file:///model.sysml")
+	for _, sym := range ws.MembersOnPath(doc.Scope, []string{"ScalarValues"}, false) {
+		if sym.Name == "Integer" {
+			t.Error("completion below ScalarValues offers the library's Integer")
+		}
+	}
+}
+
+// A model package of a library package's name does not unname the library feature a nested
+// usage implicitly subsets: the rule names the library's element, not a name read in the model.
+func TestImplicitSubsettingBesideAModelPackageOfALibraryName(t *testing.T) {
+	const doc = "file:///model.sysml"
+	ws := NewWorkspace()
+	ws.Open(doc, []byte(`
+		package Items { part def Crate; }
+		package P { part def Wheel; part vehicle { part wheels : Wheel; } }
+	`), 1)
+	err := ws.Read(func(r *Reading) error {
+		wheels := r.Declared(doc, "P::vehicle::wheels")
+		if wheels == nil {
+			t.Fatal("P::vehicle::wheels is not declared")
+		}
+		// A model over the index alone records no reads, so the name is read as the index answers it.
+		got := semantics.NewModel(resolve.New(r.Index())).ImplicitSubsettings(wheels)
+		if len(got) != 1 || symbols.FQNOf(got[0]) != "Items::Item::subparts" || !r.Index().IsLibraryDocument(got[0].DocName) {
+			t.Errorf("wheels implicitly subsets %v, want the library's Items::Item::subparts", got)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}

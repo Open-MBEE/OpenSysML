@@ -436,7 +436,7 @@ func documentValue(idx *symbols.Index, value queryexec.Value) *pb.DocumentValue 
 		return &pb.DocumentValue{Kind: &pb.DocumentValue_Infinity{Infinity: true}}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := protoconv.QuantityToProto(&quantity)
+		wire := protoconv.QuantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = protoconv.QuantityValueTypeName(value.QuantityKind(), idx)
 		}

@@ -914,7 +914,7 @@ func (ctx *Context) ToolLiteralValue(carried *ToolEnumLiteral) (Value, error) {
 	if carried.LiteralID == "" {
 		return Value{}, errors.New("an enumeration literal names no literalId")
 	}
-	for _, sym := range ctx.model.resolver.Index().LookupQualified(carried.LiteralID) {
+	for _, sym := range ctx.model.resolver.Index().LookupReported(carried.LiteralID) {
 		owner := semantics.EnumerationOwning(sym)
 		if owner == nil {
 			continue
