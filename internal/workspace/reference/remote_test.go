@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const (
@@ -277,6 +279,45 @@ func TestCatalogDoesNotHoldOneReleaseBehindAnother(t *testing.T) {
 	if n := requests.Load(); n != 3 {
 		t.Errorf("%d requests, want 3", n)
 	}
+}
+
+func TestCatalogDownloadsABoundedNumberOfReleasesAtOnce(t *testing.T) {
+	hung, release := make(chan struct{}), make(chan struct{})
+	good := goodArchive(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		hung <- struct{}{}
+		<-release
+		_, _ = w.Write(good)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	r := NewRemote("")
+	r.url = srv.URL + "/tags/"
+	c := NewCatalog(r)
+
+	results := make(chan error, maxFetching+1)
+	for i := range maxFetching {
+		go func() { _, err := c.Set(t.Context(), fmt.Sprintf("2024-%02d", i+1)); results <- err }()
+		<-hung
+	}
+	// Every slot is taken: one release more waits without a request, and stops with its call.
+	past, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := c.Set(past, "2025-01"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("a release past the bound = %v", err)
+	}
+	select {
+	case <-hung:
+		t.Fatal("a release past the bound was requested")
+	default:
+	}
+	// A slot that frees is taken by the next release.
+	go func() { _, err := c.Set(t.Context(), "2025-02"); results <- err }()
+	release <- struct{}{}
+	if err := <-results; err != nil {
+		t.Fatal(err)
+	}
+	<-hung
 }
 
 // TestReleaseTagIsTheFormsThePilotUses holds the pattern to the forms of the

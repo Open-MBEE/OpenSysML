@@ -15,6 +15,10 @@ import (
 // maxLoaded bounds the fetched releases a catalog holds in memory at once.
 const maxLoaded = 4
 
+// maxFetching bounds the releases a catalog downloads at once, each holding
+// up to maxKeptBytes; a release past it waits for one to finish.
+const maxFetching = 4
+
 // Catalog answers which releases can be looked up and yields each one's content.
 type Catalog struct {
 	bundled *Set
@@ -24,6 +28,7 @@ type Catalog struct {
 	loaded   map[string]*Set
 	order    []string
 	fetching map[string]*fetching
+	slots    chan struct{}
 }
 
 // fetching is one release being read; done closes once set and err are final.
@@ -36,7 +41,7 @@ type fetching struct {
 // NewCatalog is the catalog of this build: the bundled release, and with a
 // remote any other release the remote can fetch.
 func NewCatalog(remote *Remote) *Catalog {
-	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}, fetching: map[string]*fetching{}}
+	return &Catalog{bundled: Bundled(), remote: remote, loaded: map[string]*Set{}, fetching: map[string]*fetching{}, slots: make(chan struct{}, maxFetching)}
 }
 
 // shared holds the one catalog of each environment, so the servers of a
@@ -107,7 +112,7 @@ func (c *Catalog) Set(ctx context.Context, id string) (*Set, error) {
 			c.mu.Unlock()
 			return set, nil
 		}
-		// Concurrent calls for a release download it once; another release does not wait.
+		// Concurrent calls for a release download it once; another release waits only for a slot.
 		f, ok := c.fetching[id]
 		if !ok {
 			f = &fetching{done: make(chan struct{})}
@@ -130,7 +135,13 @@ func (c *Catalog) Set(ctx context.Context, id string) (*Set, error) {
 }
 
 func (c *Catalog) fetch(ctx context.Context, id string, f *fetching) {
-	f.set, f.err = c.remote.Set(ctx, id)
+	select {
+	case c.slots <- struct{}{}:
+		f.set, f.err = c.remote.Set(ctx, id)
+		<-c.slots
+	case <-ctx.Done():
+		f.err = ctx.Err()
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.fetching, id)

@@ -464,7 +464,8 @@ A lookup may name another release by its tag (`"release": "2025-12"`) where the 
 (`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
 library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
 later lookups of that release from there; the servers of one process share the fetched releases,
-and a fetch of one release does not hold up a lookup of another. A cached release that no longer
+and a fetch of one release does not hold up a lookup of another, though at most four are
+downloaded at once. A cached release that no longer
 reads back whole is fetched again and replaced.
 Only a name of the form of one of that repository's tags is fetched, taken whole with no
 surrounding space (`2025-12`, `2025-09.1`, `2021-02a`, `2026-05-pre`, `2021-08-internal`), and an
