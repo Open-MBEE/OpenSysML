@@ -1148,9 +1148,21 @@ reaches outside the graph or applies a filter condition the evaluator does not r
 the family of a type one of whose generals the single-file graph does not resolve; and the
 causes itemised under step 5. `Behavior::step` (0 equal / 257 different),
 `Step::parameter` and `Behavior::parameter` (21 / 530), `InstantiationExpression::instantiatedType`
-(143 / 464), `Usage::nestedTransition`, `Definition::ownedTransition`, `objectiveRequirement`,
+(143 / 464), `Usage::nestedTransition`, `Definition::ownedTransition`,
 `Definition::ownedRequirement` were measured and withdrawn: the pilot's lists differ from the evaluator's in
-content or order and the difference is not yet adjudicated. `Relationship::relatedElement`, `source` and
+content or order and the difference is not yet adjudicated. `objectiveRequirement` is stated for a case
+that declares an objective or inherits one through a stated specialization (SysML 8.3.22.2, 8.3.22.3); a
+case whose only route to an objective is the implied library specialization stays unanswered, since the
+export reads implied-free. The pilot states the library's objective for such a case, 102 ours-missing
+values (`examples` 13, `pilot-examples` 36, `manual-examples` 16, `spec-examples` 13, `testdata` 9,
+`training` 7, `pilot-validation` 8): for `use case def 'Add Fuel'` in
+`examples/general-views-demo/use-cases.sysml`, which declares a subject and an actor only, it states
+`UseCases::UseCase::obj`. A subject or objective masks the same role of every case its owner specializes
+whether or not it names one in a clause (SysML 8.3.21.9), so
+`case def C :> A, B { objective oc redefines A::oa; }` states `oc` and does not inherit `B::ob`; in
+`examples/runtime-showcase/delta-v-budget.sysml` the objective's `subject :>> rocket` no longer inherits
+`Cases::Case::obj::subj`, and its `directedFeature`, `directedUsage`, `input` and `usage` equal the pilot's.
+`Relationship::relatedElement`, `source` and
 `target` of a non-membership relationship were withdrawn because an import's library-membership end is
 derivable only on the first write, not after a read. `Expression::isModelLevelEvaluable`,
 `Import::importedElement`, `MetadataFeature::metaclass`, `EventOccurrenceUsage::eventOccurrence`,
