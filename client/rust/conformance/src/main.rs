@@ -14,11 +14,12 @@ use base64::prelude::*;
 use compare::{compare, label_instance_ids, status_matches};
 use normalize::normalize;
 use opensysml::{
-    wire, AnalysisOptions, Connection, ConvertOptions, ConvertSource, DocumentForm, DocumentValue,
-    EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason, IdForm, Language,
-    Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse, ParseOptions, Projection,
-    Query, RecordOptions, RenderViewPorts, RunOptions, RunsOptions, SourceDocument, SourcesOptions,
-    Status, SweepOptions, SweepRange, SymbolOptions, Value as SysmlValue, VerifyOptions,
+    wire, AnalysisOptions, CalcRunOptions, Connection, ConvertOptions, ConvertSource, DocumentForm,
+    DocumentValue, EditError, ElementRead, Error, EvalOptions, ExploredResponse, FailureReason,
+    IdForm, Language, Layout, Lookup, MigrateOptions, MigrateSource, Model, ModelResponse,
+    ParseOptions, Projection, Query, RecordOptions, RenderViewPorts, RunOptions, RunsOptions,
+    SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, SymbolOptions,
+    Value as SysmlValue, VerifyOptions,
 };
 use prost::Message;
 use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, SerializeOptions};
@@ -547,6 +548,7 @@ impl Runner {
         let options = EvalOptions {
             context: string_or_none(request, "context_symbol_id"),
             subject: string_or_none(request, "subject_symbol_id"),
+            unit_system: string_or_none(request, "unit_system"),
         };
         match self.model_for(&hash, model).evaluate(&expression, &options) {
             Ok(evaluation) => {
@@ -1112,6 +1114,7 @@ impl Runner {
             draws: optional(request.draws),
             clock_step: request.clock_step,
             events: request.events,
+            unit_system: optional(request.unit_system),
         };
         let hash = &request.model_hash;
         let action = &request.action_symbol_id;
@@ -1158,6 +1161,7 @@ impl Runner {
             draws: optional(request.draws),
             clock_step: request.clock_step,
             events: Vec::new(),
+            unit_system: None,
         };
         let hash = &request.model_hash;
         let machine = &request.state_machine_symbol_id;
@@ -1408,12 +1412,15 @@ impl Runner {
             Ok(arguments) => arguments,
             Err(answer) => return answer,
         };
-        let engine = optional(request.engine);
-        match self.connection.calc(
+        let options = CalcRunOptions {
+            engine: optional(request.engine),
+            unit_system: optional(request.unit_system),
+        };
+        match self.connection.calc_with(
             &request.model_hash,
             &request.symbol_id,
             &arguments,
-            engine.as_deref(),
+            &options,
         ) {
             Ok(result) => {
                 Answer::Response(self.wire_json("sysml.EvaluateCalcResponse", result.wire()))
@@ -1449,6 +1456,7 @@ impl Runner {
                 schedule: optional(request.schedule),
                 engine: optional(request.engine),
                 tool_dry_run: request.tool_dry_run,
+                unit_system: optional(request.unit_system),
             },
             (Err(answer), _) | (_, Err(answer)) => return answer,
         };
