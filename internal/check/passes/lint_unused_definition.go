@@ -103,31 +103,46 @@ func definitionRef(idx *symbols.Index, sym *symbols.Symbol) (definitionName, boo
 
 // gatherUsedDefinitions returns the workspace definitions the names written under
 // root reach, a name inside the definition's own declaration aside.
+//
+// Each name is read off a copy of its node, as the document walk reads that
+// spelling: the gather runs in a frame of its own, and a resolution it left on
+// the written node would outlive or predate the one the document's analysis
+// owns. What the copies memoize is forgotten with them.
 func gatherUsedDefinitions(ctx *Context, root *symbols.Scope) map[definitionName]bool {
 	used := map[definitionName]bool{}
 	tree, ok := root.Node().(*ast.RootNamespace)
 	if !ok {
 		return used
 	}
-	r := ctx.Resolver()
+	var refs []resolve.Reference
+	copies := map[ast.Node]bool{}
 	for _, ref := range resolve.References(tree, root) {
-		if ref.QN == nil || len(ref.QN.Parts) == 0 {
+		// A member of a feature chain names a feature of its operand, never a definition.
+		if ref.QN == nil || len(ref.QN.Parts) == 0 || ref.Chain != nil || ref.Head != nil && ref.Head.Member != nil {
 			continue
 		}
-		r.ResolveReference(ref)
-		for i, part := range ref.QN.Parts {
-			sym, ok := r.PartSymbol(ref.QN, i)
-			if !ok || !declaresType(ctx, sym) || ctx.Index.IsLibraryDocument(sym.DocName) {
-				continue
-			}
-			if sym.DocName == ref.Scope.DocName() && sym.DeclSpan.Contains(part.Span) {
-				continue
-			}
-			if named, ok := definitionRef(ctx.Index, sym); ok {
-				used[named] = true
+		qn := *ref.QN
+		copies[&qn] = true
+		refs = append(refs, ref.Spelled(&qn))
+	}
+	r := ctx.Resolver()
+	r.Scratch(copies, func() {
+		for _, ref := range refs {
+			reading := r.ProbeReading(ref)
+			for i, part := range ref.QN.Parts {
+				sym, ok := reading.Part(i)
+				if !ok || !declaresType(ctx, sym) || ctx.Index.IsLibraryDocument(sym.DocName) {
+					continue
+				}
+				if sym.DocName == ref.Scope.DocName() && sym.DeclSpan.Contains(part.Span) {
+					continue
+				}
+				if named, ok := definitionRef(ctx.Index, sym); ok {
+					used[named] = true
+				}
 			}
 		}
-	}
+	})
 	return used
 }
 

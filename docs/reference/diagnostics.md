@@ -232,6 +232,10 @@ standard libraries alone. In an editor each of the last three carries a quick fi
 classifier (`class`, `datatype`, `struct`, `behavior`, `function`, `predicate`, `classifier`,
 `metaclass`) is a definition to each of them; a `feature` is a usage.
 
+A document held as its interface record keeps the findings of every lint, the opt-in ones
+included: enabling a lint reports its findings for that document from the record, without
+reading the document again.
+
 - `unused-definition` reports a named definition that nothing in the workspace names: no
   typing, specialization, import by name, alias or expression reaches it from any workspace
   document. A name written inside the definition's own declaration does not count, so a
