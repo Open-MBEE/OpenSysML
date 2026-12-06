@@ -647,6 +647,20 @@ const GRPC_BINARY = get(ENV, "OPENSYSML_GRPC_BINARY",
             @test property_value(walked["owner"]) isa ElementIdentity
             @test !is_answered(element_properties(pmodel, "Demo::Pair", "connectorEnd")["connectorEnd"])
 
+            @test has_capability(conn, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED)
+            smodel = parse_source(conn, "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }")
+            members = property_elements(element_properties(smodel, "P::Shorthand", "ownedMember")["ownedMember"])
+            succession = only(filter(e -> e.metaclass == "SuccessionAsUsage", members))
+            ends = property_elements(element_properties(smodel, succession.id, "connectorEnd"; lookup=:element_id)["connectorEnd"])
+            @test length(ends) == 2
+            subsetting = "ownedReferenceSubsetting"
+            @test isempty(property_elements(element_properties(smodel, ends[1].id, subsetting; lookup=:element_id)[subsetting]))
+            implied = property_elements(element_properties(smodel, ends[1].id, subsetting;
+                                                           lookup=:element_id, include_implied=true)[subsetting])
+            @test length(implied) == 1
+            referenced = element_properties(smodel, implied[1].id, "referencedFeature"; lookup=:element_id, include_implied=true)
+            @test [e.qualified_name for e in property_elements(referenced["referencedFeature"])] == ["P::Shorthand::a1"]
+
             @test_throws DiagnosticError evaluate(model, "1 +")
             @test_throws ConnectError symbol(Model(conn, "0"^64, Diagnostic[]), "X")
             @test_throws TransportError call(conn, "NoSuchMethod", Dict{String,Any}())

@@ -1,0 +1,6 @@
+{
+	"rpc": "GetSymbol",
+	"symbol_id": "ScalarValues::Integer",
+	"lookup": "qualified_name",
+	"expected_error": "symbol not found: ScalarValues::Integer"
+}

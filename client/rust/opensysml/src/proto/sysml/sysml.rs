@@ -1457,6 +1457,31 @@ pub struct InstantiateResponse {
     #[prost(message, repeated, tag="4")]
     pub instances: ::prost::alloc::vec::Vec<Instance>,
 }
+/// GetInstanceRequest names one object of the model's population.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceRequest {
+    #[prost(string, tag="1")]
+    pub model_hash: ::prost::alloc::string::String,
+    /// The object, by id or by path: NOT_FOUND when the population has no such
+    /// id or name, INVALID_ARGUMENT when neither is given or the path ends nowhere.
+    #[prost(message, optional, tag="2")]
+    pub object: ::core::option::Option<DocumentObject>,
+}
+/// GetInstanceResponse is the object's graph as Instantiate shapes and bounds
+/// it; `reached_by` is unset for `instance` and relative to it for the others.
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct GetInstanceResponse {
+    #[prost(message, optional, tag="1")]
+    pub instance: ::core::option::Option<Instance>,
+    /// Every instance reachable from `instance`, including `instance` itself.
+    #[prost(message, repeated, tag="2")]
+    pub instances: ::prost::alloc::vec::Vec<Instance>,
+    #[prost(string, tag="3")]
+    pub error: ::prost::alloc::string::String,
+    /// The `graph-*` warnings of InstantiateResponse, for this graph.
+    #[prost(message, repeated, tag="4")]
+    pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+}
 /// InstancePathsRequest asks for every root-relative usage path that reaches
 /// one object: the paths by which a client can address it, and so the parts
 /// that share it. A port and the connector end referencing it, or an object and
@@ -3269,6 +3294,8 @@ pub struct MeasurementRef {
     /// which case `unit` is read as a Quantity's is; sent, it must name a
     /// measurement unit of the model that reduces to unit_term and that `unit`
     /// spells, or the value is rejected.
+    ///
+    /// An identity as UnitFactor.unit_id is: not an FQN beside a model unit of a library unit's FQN.
     #[prost(string, tag="3")]
     pub unit_id: ::prost::alloc::string::String,
 }
@@ -3288,7 +3315,8 @@ pub struct UnitTerm {
 /// UnitFactor is one base unit raised to an exponent.
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct UnitFactor {
-    /// FQN of the base unit ("SI::m"), naming it across processes.
+    /// Identity of the base unit across processes: its FQN ("SI::metre"), or a library
+    /// unit's normative element id where a unit of the model is declared under that FQN.
     #[prost(string, tag="1")]
     pub unit_id: ::prost::alloc::string::String,
     #[prost(double, tag="2")]

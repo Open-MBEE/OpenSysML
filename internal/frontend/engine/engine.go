@@ -155,7 +155,7 @@ func (e *engineIdentities) ElementIdentity(sym *symbols.Symbol) string {
 }
 
 func (e *engineIdentities) ResolveElement(id string, _ *semantics.Model) []*symbols.Symbol {
-	return e.index.LookupQualified(id)
+	return e.index.LookupReported(id)
 }
 
 // typedModel builds the checker-typed model and resolver the runtime and renderer
@@ -1224,7 +1224,7 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 		return &JDocumentValue{Infinity: &yes}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := quantityToProto(&quantity)
+		wire := quantityToProto(&quantity, idx)
 		if wire != nil {
 			wire.ValueType = quantityValueTypeName(value.QuantityKind(), idx)
 		}

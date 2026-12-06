@@ -580,3 +580,51 @@ exactly the bytes it produced before; the existing rendering goldens pin that.
   the parent) were considered and rejected for now: absolute coordinates are what every
   targeted format takes, and relative ones would make moving a parent a rewrite of every
   child.
+
+## Authoring the model from draw.io
+
+The round trip above is layout-only: a shape or line drawn in draw.io and a deleted cell are
+reported, and the model keeps its structure. `sysml -import-diagram <file> -import-structure`
+(`structure` on `opensysml/importDiagram` and on the MCP `import_diagram` tool) opts in to
+authoring, through the same model editor every other edit goes through:
+
+| Drawn in draw.io | Model edit |
+|---|---|
+| A shape labelled `«kind» name` or `kind name`, or a copy of an exported shape retyped to a new name | The element is declared in the element the shape is drawn inside; on the canvas, in the namespace of the elements the view draws at its top |
+| A line between two elements, its label empty, `name`, `«kind»` or `«kind» name` | A `connection` — a `transition` between states, a `succession` between actions, or the stated kind — declared in the innermost namespace holding both ends |
+| An element none of whose cells the file kept | The declaration is deleted, with its members |
+| A named connection, transition, succession, flow or binding whose line was deleted | The declaration is deleted |
+
+A deletion never cascades: an element something else still refers to is kept and the referrer
+named in a notice. So are a kind the owner does not admit, a name already taken, a shape whose
+label declares nothing, a line with a loose end, a line to a definition or package (or to a usage only one of them reaches), an exported line re-attached to other ends, a line of a declaration that draws other lines the file kept, an anonymous line (the editor deletes by name),
+a line the declaration of one of its ends states (a composition, a typing, a specialization) and
+a member drawn where it is inherited rather than declared. The structural edits are applied before
+the annotations and renames of the same import, and `-dry-run` prints them with the unified diff.
+
+The file is compared with the model as it is now, so a cell missing because the element was added
+to the model after the export reads as a deletion: import a file exported from the current model.
+An element the export left out is not one: every cell records the options that decided what the
+export drew (`render`), as does the page itself for a file whose every cell was deleted, and a file that records none — one an earlier version wrote — or other
+options than the import renders with, as one written with `-render-depth`, has its missing cells
+reported and nothing deleted, while its shapes and lines are still imported. A
+shape or line refused takes with it what is drawn inside it or attached to it. A declaration is
+written in the body of its owner, in whichever file declares it: a shape drawn in an element another
+file of the workspace declares is added to that file, which the dry run's diff shows beside the
+view's, and one whose owner is declared where the import cannot write (a library) is reported.
+A shape added this way is given a `Layout` where the file drew it, so the view draws it there with
+the lines that join it, and the import places the view's other nodes with it as it does when a
+cell is moved. A shape the view does not draw (a definition added beside the elements a view
+exposes by name) is added and reported as not placed. A line is drawn again as the view draws its kind: a general view shows a transition
+as a node of its own, never as a line between two states, and one with no name it does not draw.
+A named line the view draws as a node is given a `Layout` at the middle of the line the file drew,
+so the node stands where the line ran. A shape drawn inside a draw.io group, which declares nothing,
+is declared and placed in the element the group is drawn in, at its own position on the page; the group
+itself is not kept, and the next export draws its shapes ungrouped. A page left with no cell is the page of
+the view the export recorded on it, whatever its tab was renamed to; the layout-only import still reads
+such a page by its name.
+A copy pasted and renamed is declared beside its original wherever draw.io parents it; a line
+draw.io leaves with a loose end where its shape was deleted goes with that shape. A structural edit
+that leaves the model invalid — a `flow` between two parts, which names no feature — is refused
+like any other and the rest is imported. Re-parenting a shape and editing a type or multiplicity
+in a label are not imported.

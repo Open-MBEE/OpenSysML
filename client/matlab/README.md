@@ -105,7 +105,8 @@ record; `model.symbol(id)` and model lookup wrap it in a `Symbol` with
 A qualified name and an id can be spelled alike, so `getSymbol(model, id, 'lookup', kind)`
 and `model.symbol(id, 'lookup', kind)` state which is meant: `'qualified_name'`,
 `'element_id'`, or `'either'` (the default: a declared name first). `elementProperties`
-takes the same as a trailing `struct('lookup', kind)`. `children()` and `find` read the
+takes the same as a trailing `struct('lookup', kind)`, beside `'includeImplied', true` to
+read the model's implied relationships as elements (`element_properties_implied`). `children()` and `find` read the
 ids the service reports as ids. A service without `symbol_lookup_kind` is asked in the
 legacy form.
 `opensysml.diagnostics(model)` returns diagnostic records as a cell array.

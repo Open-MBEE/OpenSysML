@@ -1350,6 +1350,31 @@
       ]
     },
     {
+      "name": "OpenSysMLRenderings::ConnectionContext",
+      "kind": "metadata",
+      "attributes": [
+        "connectionType",
+        "endType"
+      ],
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
+      "name": "OpenSysMLRenderings::ConnectionContext::connectionType",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
+      "name": "OpenSysMLRenderings::ConnectionContext::endType",
+      "kind": "element",
+      "consumers": [
+        "internal/semantic/semantics/connection_context.go"
+      ]
+    },
+    {
       "name": "OpenSysMLRenderings::MixedView",
       "kind": "element",
       "consumers": [

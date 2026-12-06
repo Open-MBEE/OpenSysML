@@ -584,3 +584,15 @@ class TestQuantityAgainstTheService:
         assert verdict.holds
         subject = next(i for i in verdict.instances if i.id == verdict.instance_id)
         assert subject.mass == Quantity(1200.0, unit("SI::kg", GRAM, scale_num=1000.0))
+
+
+def test_a_library_unit_named_by_element_id_is_not_the_models_unit_of_its_name():
+    """Base units are one when their ids are equal, as the service judges them."""
+    library_metre = (("9b6ca5f3-2a51-5f0c-9d0e-6f4a6d2e8a11", 1.0),)
+    feet = Quantity(2.0, unit("USCustomaryUnits::ft", library_metre, scale_num=0.3048))
+    yards = Quantity(1.0, unit("USCustomaryUnits::yd", library_metre, scale_num=0.9144))
+
+    assert feet.to(yards.unit).magnitude == pytest.approx(2.0 / 3.0)
+    # ``SI::metre`` is the unit the model declares under the library unit's name.
+    with pytest.raises(IncommensurableUnitsError):
+        feet.to(unit("SI::metre"))

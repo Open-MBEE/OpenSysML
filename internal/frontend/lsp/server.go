@@ -63,6 +63,8 @@ type Server struct {
 	dependencies map[string][]string
 	// hoverMarkdown records that the client advertised Markdown for hover.
 	hoverMarkdown bool
+	// folding is what the client said of the folding ranges it accepts.
+	folding foldingClient
 	// completionMarkdown records that the client advertised Markdown for
 	// completion item documentation.
 	completionMarkdown bool

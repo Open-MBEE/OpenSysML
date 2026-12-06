@@ -564,6 +564,9 @@ func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) 
 			if derived, ok := w.derivedOverStated(subject, metaclass, key); ok {
 				value, keep = derived, true
 			}
+			if keep && w.connectorEndUnanswered(subject, metaclass, key) {
+				value, keep = nil, false
+			}
 			comparison, err := apiJSONPropertyValuesEqual(
 				w.graph, w.nameIndex, subject, predicate, key, metaclass, value, keep, w.comparisonCache,
 			)
@@ -1411,6 +1414,27 @@ func apiJSONResolveUnresolvedProperty(
 		return nil, property.Lower == 0
 	}
 	return nil, false
+}
+
+// connectorEndUnanswered reports the resolved end a connector states beside one it names and nothing resolves:
+// the element form answers neither (KerML 8.3.4.5.3), and the mapping values carry it for the way back. A
+// resolved first end stays the Relationship::source, as the semantic model answers it.
+func (w *apiJSONElementWriter) connectorEndUnanswered(subject rdf.Term, metaclass, key string) bool {
+	switch key {
+	case pSourceFeature, pTargetFeature, pSource, pTarget:
+	default:
+		return false
+	}
+	if !ontology.IsAncestorOrSelf(apiJSONOntologyMetaclass(metaclass), "Connector") {
+		return false
+	}
+	named := func(end string) bool {
+		return slices.ContainsFunc(w.graph.ObjectsView(subject, rdf.SysML+end), rdf.Term.IsLiteral)
+	}
+	if named(pSourceFeature) {
+		return true
+	}
+	return key != pSource && named(pTargetFeature)
 }
 
 // apiJSONValues spells a property's objects as the key's value: one object a

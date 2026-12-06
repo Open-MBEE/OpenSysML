@@ -1,5 +1,6 @@
 #nullable enable
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.ElementProperties = "element_properties" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ElementPropertiesImplied = "element_properties_implied" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InstancePaths = "instance_paths" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolMembers = "symbol_members" -> string!
 [OSML0001]OpenMBEE.OpenSysML.ComparisonOperator.GreaterOrEqual = 5 -> OpenMBEE.OpenSysML.ComparisonOperator
@@ -3350,7 +3351,7 @@
 [OSML0001]OpenMBEE.OpenSysML.Lookup.Either = 0 -> OpenMBEE.OpenSysML.Lookup
 [OSML0001]OpenMBEE.OpenSysML.Lookup.ElementId = 2 -> OpenMBEE.OpenSysML.Lookup
 [OSML0001]OpenMBEE.OpenSysML.Lookup.QualifiedName = 1 -> OpenMBEE.OpenSysML.Lookup
-[OSML0001]OpenMBEE.OpenSysML.Model.ElementPropertiesAsync(string! element, System.Collections.Generic.IEnumerable<string!>? properties = null, OpenMBEE.OpenSysML.Lookup lookup = OpenMBEE.OpenSysML.Lookup.Either, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ElementProperties!>!
+[OSML0001]OpenMBEE.OpenSysML.Model.ElementPropertiesAsync(string! element, System.Collections.Generic.IEnumerable<string!>? properties = null, OpenMBEE.OpenSysML.Lookup lookup = OpenMBEE.OpenSysML.Lookup.Either, bool includeImplied = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ElementProperties!>!
 [OSML0001]OpenMBEE.OpenSysML.Quantity.Quantity(OpenMBEE.OpenSysML.Value.NumberValue! magnitude, string! unit, OpenMBEE.OpenSysML.UnitTerm? reduction, string! valueType = "") -> void
 [OSML0001]OpenMBEE.OpenSysML.Quantity.ValueType.get -> string!
 [OSML0001]OpenMBEE.OpenSysML.RenderViewOptions.Direction.get -> string?

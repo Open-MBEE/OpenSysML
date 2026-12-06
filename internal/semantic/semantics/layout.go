@@ -906,24 +906,17 @@ func (m *Model) readRoute(site *LayoutSite, bindings []MetadataBinding) {
 // readGeneral reads the general a Route body names, `ref :>> general : G;`,
 // into site.General; false when G resolves to no element.
 func (m *Model) readGeneral(site *LayoutSite) bool {
-	for _, member := range metadataBody(site.Node) {
-		usage := metadataBodyFeature(member)
-		if usage == nil || redefinedFeatureName(usage) != "general" {
-			continue
-		}
-		typeRef := typingTargetName(usage)
-		if typeRef == nil {
-			continue
-		}
-		if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
-			site.General = general
-			return true
-		}
-		site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
-			Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
-		return false
+	typeRef := metadataFeatureTyping(site.Node, "general")
+	if typeRef == nil {
+		return true
 	}
-	return true
+	if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
+		site.General = general
+		return true
+	}
+	site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
+		Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
+	return false
 }
 
 // typingTargetName is the name a usage's typing clause states, nil when it
