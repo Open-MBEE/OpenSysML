@@ -158,6 +158,8 @@ var Tools = []Entry{
 		Summary: "Run a state machine over a sequence of events and report the trace."},
 	{Name: "export_graphs", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"ExportGraphs"}, Flags: []string{"graphs"},
 		Summary: "Export the lowered action and state graphs of a model."},
+	{Name: "get_instance", Group: GroupRuntime, Scope: ScopeExecute, RPCs: []string{"GetInstance"},
+		Summary: "Fetch an instantiated object by id or path, with the objects reachable from it."},
 	{Name: "import_data", Group: GroupRuntime, Scope: ScopeRead, RPCs: []string{"ImportData"},
 		Flags:   []string{"import", "import-as", "import-map", "import-format", "import-dry-run"},
 		Summary: "Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element."},

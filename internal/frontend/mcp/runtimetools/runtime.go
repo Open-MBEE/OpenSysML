@@ -33,6 +33,12 @@ type InstancePathsInput struct {
 	Object map[string]any `json:"object,omitempty" jsonschema:"the object as a protojson DocumentObject: {\"instanceId\":\"2\"} with the id instantiate answered, or {\"path\":\"Garage::car.wheels[2]\"} with the qualified name it was instantiated as, its id (#2), or a path through feature values from either (indexes count from 1)"`
 }
 
+// GetInstanceInput names the object to fetch.
+type GetInstanceInput struct {
+	ModelInput
+	Object map[string]any `json:"object,omitempty" jsonschema:"the object as a protojson DocumentObject: {\"instanceId\":\"2\"} with an id instantiate answered or a feature value names, or {\"path\":\"Garage::car.wheels[2]\"} with the qualified name it was instantiated as, its id (#2), or a path through feature values from either (indexes count from 1)"`
+}
+
 // ExecuteActionInput runs an action.
 type ExecuteActionInput struct {
 	ModelInput
@@ -129,21 +135,46 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		if err != nil {
 			return nil, nil, err
 		}
-		object := &pb.DocumentObject{}
-		if in.Object != nil {
-			raw, err := json.Marshal(in.Object)
-			if err != nil {
-				return nil, nil, err
-			}
-			if err := protojson.Unmarshal(raw, object); err != nil {
-				return nil, nil, argumentError("object does not read as a DocumentObject: %v", err)
-			}
+		object, err := documentObject(in.Object)
+		if err != nil {
+			return nil, nil, err
 		}
 		resp, err := g.svc.InstancePaths(ctx, &pb.InstancePathsRequest{ModelHash: m.hash, Object: object})
 		if err != nil {
 			return nil, nil, toolError(err)
 		}
 		return answer(resp, m, instancePathsText(resp))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_instance",
+		Description: "Fetch one object the model's population already holds, with the objects reachable from it (the GetInstance " +
+			"RPC): how to read on from an instance id a graph names but, cut at the service's bound, does not hold. Nothing is " +
+			"instantiated. The result is the GetInstanceResponse as protojson writes it.",
+		Annotations: toolkit.ReadOnly("Get instance"),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in GetInstanceInput) (*mcp.CallToolResult, Result, error) {
+		m, err := g.resolve(ctx, in.ModelInput)
+		if err != nil {
+			return nil, nil, err
+		}
+		object, err := documentObject(in.Object)
+		if err != nil {
+			return nil, nil, err
+		}
+		resp, err := g.svc.GetInstance(ctx, &pb.GetInstanceRequest{ModelHash: m.hash, Object: object})
+		if err != nil {
+			return nil, nil, toolError(err)
+		}
+		var b strings.Builder
+		b.WriteString(errorText(resp.GetError()))
+		if inst := resp.GetInstance(); inst != nil {
+			b.WriteString(instanceText(inst))
+			if n := len(resp.GetInstances()); n > 1 {
+				fmt.Fprintf(&b, "%d instances reachable\n", n)
+			}
+		}
+		b.WriteString(diagnosticsText(resp.GetDiagnostics()))
+		return answer(resp, m, b.String())
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -205,6 +236,22 @@ func (g *group) registerRuntime(s *mcp.Server) {
 		}
 		return answer(resp, m, stateRunText(resp))
 	})
+}
+
+// documentObject reads a tool's `object` argument as the DocumentObject it spells, empty when absent.
+func documentObject(in map[string]any) (*pb.DocumentObject, error) {
+	object := &pb.DocumentObject{}
+	if in == nil {
+		return object, nil
+	}
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	if err := protojson.Unmarshal(raw, object); err != nil {
+		return nil, argumentError("object does not read as a DocumentObject: %v", err)
+	}
+	return object, nil
 }
 
 // instancePathsText lists each path from its root, one per line, then whether the list was cut.
