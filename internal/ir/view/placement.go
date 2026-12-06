@@ -199,7 +199,7 @@ func (p *placement) place(node *Node, tree bool, routed map[string]bool) {
 // of a pin node has from its type, or of a parameter, places its square alone.
 func declaredPortPlaced(node *Node) bool {
 	return slices.ContainsFunc(node.Ports, func(port Port) bool {
-		return port.Geometry.placed() && !port.Inherited && !port.Parameter
+		return port.Geometry.placed() && port.Kind != ""
 	})
 }
 

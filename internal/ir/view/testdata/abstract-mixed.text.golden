@@ -3,7 +3,7 @@ AbstractViews::familyMixed - mixed rendering (render asMixedDiagram)
 abstract part def Vehicle
   attribute mass
 abstract part vehicleFamily
-  port fuel
+  abstract port fuel
   abstract part engine
   part chassis
 variation part def Models

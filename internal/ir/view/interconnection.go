@@ -317,6 +317,7 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
 		case w.borderPort(sym, member):
 			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
+			node.Ports[len(node.Ports)-1].Kind = declKind(member)
 		case isReferencedIncludedCase(member):
 			// an `include u;` is drawn by the connection to the case it names
 		case w.drawsFeature(member):

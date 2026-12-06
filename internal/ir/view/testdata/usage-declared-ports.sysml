@@ -53,3 +53,17 @@ package NestedPorts {
         render Views::asInterconnectionDiagram;
     }
 }
+
+package Unconnected {
+    part bench {
+        part lone { port q; }
+        part base { abstract port ap; }
+    }
+
+    // A declared port no connector ends at is still drawn, as any declared member is, and
+    // the text names it by its keyword as written.
+    view parts {
+        expose bench;
+        render Views::asInterconnectionDiagram;
+    }
+}

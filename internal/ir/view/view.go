@@ -480,6 +480,10 @@ type Port struct {
 	// Inherited marks a port the node's owner has from its type rather than declares:
 	// the notation prefixes its name with `^`.
 	Inherited bool `json:",omitempty"`
+	// Kind is the keyword of a port its node declares, `port` or `abstract port`; empty
+	// for a parameter and for a port the node has from its type. A declared port is
+	// drawn whatever the display shows of the other pins, as any declared member is.
+	Kind string `json:",omitempty"`
 }
 
 // PortDirection is which way a port's values flow.

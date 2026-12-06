@@ -130,7 +130,7 @@ func (v portView) of(node *Node) []Port {
 	var drawn []Port
 	for _, port := range node.Ports {
 		// Action pins are parameters, not connector ends: minimal mixed views keep them.
-		if port.Exposed || v.connected[port.ID] || v.mixed && port.Direction != PortUndirected {
+		if port.Exposed || port.Kind != "" || v.connected[port.ID] || v.mixed && port.Direction != PortUndirected {
 			drawn = append(drawn, port)
 		}
 	}

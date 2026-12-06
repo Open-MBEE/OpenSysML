@@ -543,7 +543,7 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
-	s.declaredPortNodes(snapshot, &data)
+	declaredPortNodes(&data)
 	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
@@ -587,9 +587,9 @@ type heldNode struct {
 
 // declaredPortNodes gives each port a node declares a node of its own under it, in place of
 // the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
-// A parameter stays a pin. The panel draws a port node on its owner's border as it draws a pin, and reaches the port's
+// panel draws a port node on its owner's border as it draws a pin, and reaches the port's
 // declaration by the node: it is renamed, moved, deleted and placed as any other node is.
-func (s *Server) declaredPortNodes(snapshot *model.Snapshot, data *view.Data) {
+func declaredPortNodes(data *view.Data) {
 	nodes := make([]view.NodeData, 0, len(data.Nodes))
 	declared := map[string]bool{}
 	for _, node := range data.Nodes {
@@ -597,12 +597,12 @@ func (s *Server) declaredPortNodes(snapshot *model.Snapshot, data *view.Data) {
 		node.Ports = nil
 		var ports []view.NodeData
 		for _, pin := range pins {
-			if sym := nodeSymbol(s.declaring(snapshot, pin.Origin), pin.Origin); pin.Inherited || sym == nil || sym.Kind != symbols.SymbolPortUsage {
+			if pin.Kind == "" {
 				node.Ports = append(node.Ports, pin)
 				continue
 			}
 			declared[pin.ID] = true
-			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: "port", Name: pin.Name, NameSynthesized: pin.NameSynthesized,
+			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
 				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
 			port.Shape = view.NodeShape(data.Kind, port)
 			ports = append(ports, port)

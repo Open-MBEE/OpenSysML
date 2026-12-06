@@ -85,3 +85,23 @@ func TestADeclaredPortWithNestedPortsStaysANode(t *testing.T) {
 		t.Errorf("second edge = %+v, want from tap.bus's pin %s to sink's pin %s", edge, typed.Ports[0].ID, sink.Ports[1].ID)
 	}
 }
+
+// A declared port is drawn with no connector ending at it, where the minimal display leaves
+// out such a port had from a type, and the text keeps the keyword it is declared by.
+func TestAnUnconnectedDeclaredPortIsDrawn(t *testing.T) {
+	rendering := render(t, "usage-declared-ports.sysml", "Unconnected::parts")
+	for _, form := range []Form{FormText, FormPlantUML, FormDot, FormMermaid, FormD2} {
+		out, err := rendering.Write(form)
+		if err != nil {
+			t.Fatalf("%s: %v", form, err)
+		}
+		for _, port := range []string{"q", "ap"} {
+			if pin := findNode(t, rendering.Roots, map[string]string{"q": "lone", "ap": "base"}[port]).Ports[0]; !strings.Contains(out, pin.ID) && !strings.Contains(out, " "+port) {
+				t.Errorf("%s does not draw the port %s:\n%s", form, port, out)
+			}
+		}
+	}
+	if text := rendering.Text(); !strings.Contains(text, "abstract port ap") || !strings.Contains(text, "    port q") {
+		t.Errorf("text = %s, want `port q` and `abstract port ap`", text)
+	}
+}
