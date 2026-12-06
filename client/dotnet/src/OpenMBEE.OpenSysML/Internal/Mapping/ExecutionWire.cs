@@ -20,7 +20,13 @@ internal static class ExecutionWire
             ValueWire.FromWire(response.PerformerAttributes, method, "performer_attributes"),
             response.OrderDependent,
             Trace(response.Trace, method),
-            response.TraceDropped);
+            response.TraceDropped)
+        {
+            UnitSystem = UnitSystemOf(response.UnitSystem),
+        };
+
+    /// <summary>Reads the unit system an answer names: null when it names none.</summary>
+    internal static string? UnitSystemOf(string unitSystem) => unitSystem.Length > 0 ? unitSystem : null;
 
     /// <summary>Reads one run of a state machine.</summary>
     internal static StateRun Run(Wire.ExecuteStateResponse response, string method) =>

@@ -211,3 +211,33 @@ func TestImpliedElementPropertiesAreNotAskedWithoutTheCapability(t *testing.T) {
 	_, err := c.ElementPropertiesIncludingImplied(context.Background(), &Model{Hash: "h"}, "P::Machine::t", "succession")
 	wantMissingCapability(t, "ElementProperties", err, CapabilityElementPropertiesImplied)
 }
+
+// A unit system is refused the same way without unit_system, since a service
+// without it would answer in the default units as if they were the system asked for.
+func TestUnitSystemIsNotAskedWithoutTheCapability(t *testing.T) {
+	old := &oldCaller{t: t, capabilities: []string{CapabilityEvaluateSubject}}
+	c := &client{caller: old}
+	model := &Model{Hash: "h"}
+	_, err := c.Evaluate(context.Background(), model, "1 + 1", WithUnitSystem("si"))
+	wantMissingCapability(t, "Evaluate", err, CapabilityUnitSystem)
+	_, err = c.Calculate(context.Background(), model, "P::Reach", CalcUnitSystem("si"))
+	wantMissingCapability(t, "Calculate", err, CapabilityUnitSystem)
+	_, err = c.ExecuteAction(context.Background(), model, "P::Stretch", nil, InUnitSystem("si"))
+	wantMissingCapability(t, "ExecuteAction", err, CapabilityUnitSystem)
+	_, err = c.RunAnalysis(context.Background(), model, "P::Span", UnitSystem("si"))
+	wantMissingCapability(t, "RunAnalysis", err, CapabilityUnitSystem)
+}
+
+// ExecuteState has no unit_system field, so the option is refused rather than dropped.
+func TestExecuteStateTakesNoUnitSystem(t *testing.T) {
+	c := &client{caller: &oldCaller{t: t, capabilities: []string{CapabilityUnitSystem}}}
+	_, err := c.ExecuteState(context.Background(), &Model{Hash: "h"}, "P::Machine", nil, InUnitSystem("si"))
+	var status *StatusError
+	if !errors.As(err, &status) || status.Code != CodeInvalidArgument {
+		t.Errorf("ExecuteState with a unit system = %v, want CodeInvalidArgument", err)
+	}
+	_, err = c.ExploreState(context.Background(), &Model{Hash: "h"}, "P::Machine", nil, InUnitSystem("si"))
+	if !errors.As(err, &status) || status.Code != CodeInvalidArgument {
+		t.Errorf("ExploreState with a unit system = %v, want CodeInvalidArgument", err)
+	}
+}

@@ -118,6 +118,14 @@ func (s *Session) SetSchedule(policy string) error {
 	return s.answer("SetSchedule", func() error { return s.engine.SetSchedule(policy) })
 }
 
+// SetUnitSystem makes the session report every computed quantity in one unit system,
+// "si" or "us-customary", from now on, and "" in the unit each operation gives it again.
+// It is a reporting setting: the objects the session holds, the values it evaluates and
+// every verdict stay as they are.
+func (s *Session) SetUnitSystem(system string) error {
+	return s.answer("SetUnitSystem", func() error { return s.engine.SetUnitSystem(system) })
+}
+
 // Now is the session's clock, in seconds since it opened.
 func (s *Session) Now() (now float64, err error) {
 	err = s.answer("Now", func() error {
@@ -199,6 +207,9 @@ func (s *Session) EvaluateContext(ctx context.Context, expression string, opts .
 	}
 	if options.subjectSymbolID != "" {
 		return nil, &StatusError{Code: CodeInvalidArgument, Message: "Session.Evaluate takes no subject: instantiate one and read its features instead"}
+	}
+	if options.unitSystem != "" {
+		return nil, &StatusError{Code: CodeInvalidArgument, Message: "Session.Evaluate takes no unit system: the session reports in the one SetUnitSystem gave it"}
 	}
 	err = s.answerContext(ctx, "Evaluate", func() error {
 		raw, err := s.engine.Evaluate(expression, options.contextSymbolID)
