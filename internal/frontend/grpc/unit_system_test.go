@@ -271,3 +271,45 @@ func TestGRPCRobustnessUnitSystem(t *testing.T) {
 		}
 	}
 }
+
+// A unit typed by a specialization of a unit definition is of that definition's kind: a sum
+// in a model's own LengthUnit subtype reports in the system's length unit.
+func TestUnitSystemReportsAUnitOfASpecializedUnitDefinition(t *testing.T) {
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: `package G {
+    private import SI::*;
+    private import ISQ::*;
+    private import Quantities::*;
+    private import MeasurementReferences::*;
+    attribute def SurveyUnit :> LengthUnit;
+    attribute <ch> chain : SurveyUnit { :>> unitConversion: ConversionByConvention { :>> referenceUnit = m; :>> conversionFactor = 20.1168; } }
+    attribute <rd> rod : LengthUnit { :>> unitConversion: ConversionByConvention { :>> referenceUnit = m; :>> conversionFactor = 5.0292; } }
+    action def Survey {
+        out specialized = 1 [ch] + 1 [ch];
+        out generic : ScalarQuantityValue = 1 [ch] + 1 [ch];
+        out length : LengthValue = 1 [ch] + 1 [ch];
+        out direct = 1 [rd] + 1 [rd];
+    }
+}`},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	for _, tc := range []struct{ system, unit string }{
+		{"us-customary", "USCustomaryUnits::ft"},
+		{"si", "SI::m"},
+	} {
+		action, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{
+			ModelHash: parsed.ModelHash, ActionSymbolId: "G::Survey", UnitSystem: tc.system,
+		})
+		if err != nil || action.Error != "" {
+			t.Fatalf("ExecuteAction under %s: %v %s", tc.system, err, action.GetError())
+		}
+		for _, output := range []string{"specialized", "generic", "length", "direct"} {
+			if got := reportedUnit(action.Outputs[output]); got != tc.unit {
+				t.Errorf("under %s output %s is in %s, want %s", tc.system, output, got, tc.unit)
+			}
+		}
+	}
+}

@@ -94,7 +94,7 @@ func (m *Model) systemUnitOf(unit Unit, system UnitSystem, declared *symbols.Sym
 }
 
 // unitsOfKind admits the units measuring what a result measures: those the declared type
-// restricts it to, else those declared by a unit definition the result's own named unit is (`J` and
+// restricts it to, else those declared by a unit definition the result's own named unit is one of (`J` and
 // `'ft⋅lbf'` are EnergyUnits). The base-unit spelling a bare product gets names no kind.
 func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.Symbol) bool {
 	if m.namesUnitKind(declared) {
@@ -108,7 +108,39 @@ func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.S
 	if bare, ok := m.coherentUnitOf(unit, nil, false); ok && len(bare.Product.Powers) == 1 && bare.Product.Powers[0].Unit == named {
 		return any
 	}
-	return func(sym *symbols.Symbol) bool { return m.shareUnitType([]coherentUnit{{sym: named}, {sym: sym}}) }
+	kinds := m.unitKindsOf(named)
+	return func(sym *symbols.Symbol) bool {
+		return slices.ContainsFunc(m.unitTypesOf(sym), func(typ *symbols.Symbol) bool { return slices.Contains(kinds, typ) })
+	}
+}
+
+// unitKindsOf lists the unit definitions a unit is one of: those it is declared by and the
+// concrete ones they specialize (a unit typed by `attribute def SurveyUnit :> LengthUnit` is a LengthUnit).
+func (m *Model) unitKindsOf(unit *symbols.Symbol) []*symbols.Symbol {
+	kinds := m.unitTypesOf(unit)
+	for _, typ := range m.unitTypesOf(unit) {
+		for _, super := range m.AllSupertypes(typ) {
+			if m.isUnitDefinition(super) && !symbols.IsAbstract(super) && !slices.Contains(kinds, super) {
+				kinds = append(kinds, super)
+			}
+		}
+	}
+	return kinds
+}
+
+// isUnitDefinition reports whether an attribute definition specializes what every scalar
+// quantity's measurement reference is typed by.
+func (m *Model) isUnitDefinition(typ *symbols.Symbol) bool {
+	any, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef)
+	if !ok || typ.Kind != symbols.SymbolAttributeDef {
+		return false
+	}
+	for _, unrestricted := range m.unitTypesOf(any) {
+		if typ != unrestricted && m.Conforms(typ, unrestricted) {
+			return true
+		}
+	}
+	return false
 }
 
 // namesUnitKind reports whether a declared type narrows its measurement reference below
